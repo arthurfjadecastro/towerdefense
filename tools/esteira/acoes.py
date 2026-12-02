@@ -3,21 +3,24 @@ import os
 from datetime import datetime
 
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.homologacao import ler_homologacoes
-from tools.esteira.regras import (ARTHUR, LABELS_TIPO, data_iso, origem_do_pr, pode_fazer_merge,
-                                  suite_verde, ultimo_commit_em)
+from tools.esteira.homologacao import RegistroParcial, _remover_label, ler_homologacoes
+from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_TAMANHO, LABELS_TIPO,
+                                  data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
+                                  ultimo_commit_em, validar_refino)
 
 LABEL_APROVADO = 'aprovado-arthur'
 MARCADO = "Marcado. Para concluir o merge, diga 'aprovar' no PC."
 
 
 def criar_issue(gh, tipo: str, titulo: str, descricao: str, criterios: list[str],
-                futuro: bool, autor: str) -> dict:
+                futuro: bool, autor: str, relacionada: int | None = None) -> dict:
     if tipo not in LABELS_TIPO:
         raise ValueError(f'Tipo inválido: {tipo}. Use um destes: {", ".join(sorted(LABELS_TIPO))}.')
     itens = '\n'.join(f'- [ ] {c}' for c in criterios) if criterios else 'a definir no refinamento'
     corpo = (f'## Descrição\n{descricao}\n\n## Critérios de aceite\n{itens}\n\n'
              f'Registrado por: {autor}\n')
+    if relacionada is not None:
+        corpo += f'Relacionada: #{relacionada}\n'
     r = gh.post(f'repos/{gh.repo}/issues',
                 {'title': titulo, 'body': corpo, 'labels': [tipo, 'futuro' if futuro else 'entrada']})
     return {'numero': r['number'], 'url': r['html_url']}
@@ -92,3 +95,77 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     except GitHubIndisponivel as e:
         return f'O GitHub não aceitou o merge ({e}). Nada foi alterado.'
     return f'Merge feito: {dados.get("html_url", "")}'
+
+
+class RefinoRecusado(ValueError):
+    """O refino não foi feito; a mensagem explica por quê. Nada foi escrito."""
+
+
+def _hipotese(gh, codigo: str) -> dict | None:
+    achadas = gh.get(f'repos/{gh.repo}/issues?labels=hipotese&state=all&per_page=100') or []
+    for i in achadas:
+        titulo = (i.get('title') or '').strip().upper()
+        if titulo.startswith(codigo.upper()) and not titulo[len(codigo):len(codigo) + 1].isalnum():
+            return i
+    return None
+
+
+def refinar(gh, numero: int, nivel: str, prioridade: str, tamanho: str | None,
+            pai: int | None, hipotese: str | None, ambiente=None) -> list[str]:
+    """Aplica nível, prioridade, tamanho, pai e hipótese; recusa (RefinoRecusado) sem escrever."""
+    if (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1':
+        raise RefinoRecusado('O agente do PC não pode refinar; só o Arthur ou o John.')
+    if nivel not in LABELS_NIVEL:
+        raise RefinoRecusado(f'Nível inválido: {nivel}. Use epico, historia ou tarefa.')
+    if prioridade not in LABELS_PRIORIDADE:
+        raise RefinoRecusado(f'Prioridade inválida: {prioridade}. Use P0, P1, P2 ou P3.')
+    if tamanho is not None and tamanho not in ('P', 'M', 'G'):
+        raise RefinoRecusado(f'Tamanho inválido: {tamanho}. Use P, M ou G.')
+    base = f'repos/{gh.repo}'
+    issue = gh.get(f'{base}/issues/{numero}')
+    if not issue:
+        raise RefinoRecusado(f'Não encontrei a issue #{numero}.')
+    dados_pai = None
+    if pai is not None:
+        dados_pai = gh.get(f'{base}/issues/{pai}')
+        if not dados_pai:
+            raise RefinoRecusado(f'Não encontrei a issue-pai #{pai}.')
+    h = None
+    if hipotese:
+        h = _hipotese(gh, hipotese)
+        if h is None:
+            raise RefinoRecusado(f'Não encontrei a hipótese {hipotese}.')
+    msg = validar_refino(nivel, prioridade, tamanho, nivel_de(dados_pai) if dados_pai else None,
+                         pai is not None)
+    if msg:
+        raise RefinoRecusado(msg.replace('<pai>', str(pai)) if pai is not None else msg)
+
+    label_tam = f'tam-{tamanho}' if tamanho else None
+    escolhidos = {nivel, prioridade} | ({label_tam} if label_tam else set())
+    presentes = {l.get('name') for l in issue.get('labels', [])}
+    acoes: list[str] = []
+    try:
+        for label in ('entrada', 'futuro'):
+            if _remover_label(gh, f'{base}/issues/{numero}/labels/{label}'):
+                acoes.append(f'Tirei a marca "{label}".')
+        for label in sorted((LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO) & presentes - escolhidos):
+            if _remover_label(gh, f'{base}/issues/{numero}/labels/{label}'):
+                acoes.append(f'Tirei a marca "{label}" que conflitava.')
+        marcas = ['refinando', nivel, prioridade] + ([label_tam] if label_tam else [])
+        gh.post(f'{base}/issues/{numero}/labels', {'labels': marcas})
+        acoes.append(f'Marcas aplicadas: {", ".join(marcas)}.')
+        if pai is not None:
+            gh.post(f'{base}/issues/{pai}/sub_issues', {'sub_issue_id': issue['id'], 'replace_parent': True})
+            acoes.append(f'Ligada ao pai #{pai}.')
+        if h is not None:
+            linha = f'Hipótese: #{h["number"]}'
+            corpo = issue.get('body') or ''
+            if linha not in corpo.splitlines():
+                novo = corpo.rstrip('\n') + ('\n\n' if corpo.strip() else '') + linha + '\n'
+                gh.patch(f'{base}/issues/{numero}', {'body': novo})
+                acoes.append(f'Ligada à hipótese #{h["number"]}.')
+    except Exception as erro:
+        if not acoes:
+            raise
+        raise RegistroParcial(acoes, erro) from erro
+    return acoes

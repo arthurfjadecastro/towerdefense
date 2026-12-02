@@ -51,6 +51,44 @@ class TestCliEscrita(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn('Tipo inválido', out)
 
+    def test_novo_relacionada(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 3, 'html_url': 'https://x/3'}}, repo=REPO)
+        codigo, _ = rodar(['novo', '--tipo', 'bug', '--titulo', 'T', '--descricao', 'D',
+                           '--relacionada', '8', '--autor', 'john'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Relacionada: #8', gh.chamadas[0][2]['body'])
+
+    def test_refinar_aplica(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): {'number': 12, 'id': 9, 'labels': []}}, repo=REPO)
+        codigo, out = rodar(['refinar', '--issue', '12', '--nivel', 'epico', '--prioridade', 'P1'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Marcas aplicadas', out)
+
+    def test_refinar_recusa_sem_escrita(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): {'number': 12, 'id': 9, 'labels': []},
+                         ('GET', f'{R}/issues/3'): {'number': 3, 'id': 4, 'labels': []}}, repo=REPO)
+        codigo, out = rodar(['refinar', '--issue', '12', '--nivel', 'tarefa', '--prioridade', 'P1',
+                             '--pai', '3'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Refine o #3 primeiro', out)
+        self.assertIn('Nada foi alterado', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_refinar_agente_recusa_sem_chamadas(self):
+        gh = FakeGitHub(repo=REPO)
+        with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+            codigo, out = rodar(['refinar', '--issue', '12', '--nivel', 'epico', '--prioridade', 'P1'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_refinar_erro_parcial_vira_mensagem(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): {'number': 12, 'id': 9, 'labels': []},
+                         ('POST', f'{R}/issues/12/labels'): GitHubIndisponivel('HTTP 500')}, repo=REPO)
+        codigo, out = rodar(['refinar', '--issue', '12', '--nivel', 'epico', '--prioridade', 'P1'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Parei no meio', out)
+        self.assertNotIn('Traceback', out)
+
     def test_aprovar_john_recusado(self):
         gh = FakeGitHub(repo=REPO)
         codigo, out = rodar(['aprovar', '--pr', '7', '--pessoa', 'John'], gh)

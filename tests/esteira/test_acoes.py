@@ -4,7 +4,7 @@ import unittest
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira import acoes
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.homologacao import MARCADOR
+from tools.esteira.homologacao import MARCADOR, RegistroParcial
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -69,6 +69,103 @@ class TestNovo(unittest.TestCase):
         with self.assertRaises(ValueError):
             acoes.criar_issue(gh, 'feature', 't', 'd', [], False, 'Arthur')
         self.assertEqual(gh.chamadas, [])
+
+
+    def test_novo_relacionada(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 5, 'html_url': 'u'}}, repo=REPO)
+        acoes.criar_issue(gh, 'bug', 't', 'd', ['c'], False, 'John', relacionada=9)
+        self.assertIn('Relacionada: #9', gh.chamadas[0][2]['body'])
+
+    def test_novo_processo(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 5, 'html_url': 'u'}}, repo=REPO)
+        acoes.criar_issue(gh, 'processo', 't', 'd', [], False, 'John')
+        self.assertEqual(gh.chamadas[0][2]['labels'], ['processo', 'entrada'])
+
+
+def _issue(n, labels=(), body='', id_=None):
+    return {'number': n, 'id': id_ or n * 1000, 'body': body, 'labels': [{'name': l} for l in labels]}
+
+
+HIP = ('GET', f'{R}/issues?labels=hipotese&state=all&per_page=100')
+
+
+class TestRefinar(unittest.TestCase):
+    def test_refinar_aplica_labels_e_pai(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, ['entrada'], id_=555),
+                         ('GET', f'{R}/issues/3'): _issue(3, ['epico'])}, repo=REPO)
+        r = acoes.refinar(gh, 12, 'historia', 'P1', 'M', 3, None, ambiente={})
+        self.assertIn(('DELETE', f'{R}/issues/12/labels/entrada', None), gh.chamadas)
+        self.assertIn(('DELETE', f'{R}/issues/12/labels/futuro', None), gh.chamadas)
+        self.assertIn(('POST', f'{R}/issues/12/labels',
+                       {'labels': ['refinando', 'historia', 'P1', 'tam-M']}), gh.chamadas)
+        self.assertIn(('POST', f'{R}/issues/3/sub_issues',
+                       {'sub_issue_id': 555, 'replace_parent': True}), gh.chamadas)
+        self.assertTrue(r)
+
+    def test_refinar_404_tolerado_e_falha_parcial(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         ('DELETE', f'{R}/issues/12/labels/entrada'): GitHubIndisponivel('HTTP 404'),
+                         ('POST', f'{R}/issues/12/labels'): GitHubIndisponivel('HTTP 500')}, repo=REPO)
+        with self.assertRaises(RegistroParcial) as c:
+            acoes.refinar(gh, 12, 'epico', 'P2', None, None, None, ambiente={})
+        self.assertTrue(c.exception.acoes)
+
+    def test_refinar_tarefa_sem_pai_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12)}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado) as c:
+            acoes.refinar(gh, 12, 'tarefa', 'P2', None, None, None, ambiente={})
+        self.assertIn('história-pai', str(c.exception))
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_pai_nivel_errado_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         ('GET', f'{R}/issues/3'): _issue(3, ['tarefa'])}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'tarefa', 'P2', None, 3, None, ambiente={})
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_pai_sem_nivel_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         ('GET', f'{R}/issues/3'): _issue(3, ['entrada'])}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado) as c:
+            acoes.refinar(gh, 12, 'tarefa', 'P2', None, 3, None, ambiente={})
+        self.assertIn('Refine o #3 primeiro', str(c.exception))
+        self.assertNotIn('<pai>', str(c.exception))
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_hipotese_inexistente_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         HIP: [{'number': 40, 'title': 'H-02 outra'}]}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-01', ambiente={})
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_hipotese_grava_linha(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, body='## Descrição\nx\n'),
+                         HIP: [{'number': 40, 'title': 'H-01 torres'}]}, repo=REPO)
+        acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-01', ambiente={})
+        patch = [c for c in gh.chamadas if c[0] == 'PATCH'][0]
+        self.assertEqual(patch[1], f'{R}/issues/12')
+        self.assertIn('Hipótese: #40', patch[2]['body'])
+        self.assertTrue(patch[2]['body'].startswith('## Descrição'))
+
+    def test_refinar_hipotese_ja_gravada_nao_duplica(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, body='x\nHipótese: #40\n'),
+                         HIP: [{'number': 40, 'title': 'H-01 torres'}]}, repo=REPO)
+        acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-01', ambiente={})
+        self.assertEqual([c for c in gh.chamadas if c[0] == 'PATCH'], [])
+
+    def test_refinar_agente_recusa(self):
+        gh = FakeGitHub(repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'epico', 'P2', None, None, None, ambiente={'TD_AGENTE': '1'})
+        self.assertEqual(gh.chamadas, [])
+
+    def test_refinar_troca_prioridade_remove_antiga(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, ['epico', 'P1', 'refinando'])}, repo=REPO)
+        acoes.refinar(gh, 12, 'epico', 'P0', None, None, None, ambiente={})
+        self.assertIn(('DELETE', f'{R}/issues/12/labels/P1', None), gh.chamadas)
+        self.assertNotIn(('DELETE', f'{R}/issues/12/labels/epico', None), gh.chamadas)
 
 
 class TestAprovar(unittest.TestCase):

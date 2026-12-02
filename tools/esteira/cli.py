@@ -12,7 +12,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from tools.esteira.acoes import aprovar, criar_issue
+from tools.esteira.acoes import RefinoRecusado, aprovar, criar_issue, refinar
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
@@ -213,7 +213,7 @@ def _cmd_novo(gh, args) -> int:
         return 0
     try:
         r = criar_issue(gh, args.tipo, args.titulo, args.descricao, args.criterio or [],
-                        args.futuro, autor)
+                        args.futuro, autor, args.relacionada)
     except ValueError as e:
         print(e)
         return 1
@@ -224,6 +224,26 @@ def _cmd_novo(gh, args) -> int:
         print(f'Não consegui registrar ({type(e).__name__}: {e}). Nada mais foi feito.')
         return 1
     print(f'Registrado: #{r["numero"]} {r["url"]}')
+    return 0
+
+
+def _cmd_refinar(gh, args) -> int:
+    try:
+        acoes = refinar(gh, args.issue, args.nivel, args.prioridade, args.tamanho, args.pai,
+                        args.hipotese)
+    except RefinoRecusado as e:
+        print(f'{e}. Nada foi alterado.')
+        return 1
+    except RegistroParcial as e:
+        print(f'Parei no meio. Já foi feito: {"; ".join(a.rstrip(".") for a in e.acoes)}. Falhou: {e.erro}.')
+        return 1
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        print(f'Não consegui refinar ({type(e).__name__}: {e}). Nada mais foi feito.')
+        return 1
+    print('\n'.join(acoes))
     return 0
 
 
@@ -274,6 +294,14 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     n.add_argument('--criterio', action='append')
     n.add_argument('--futuro', action='store_true')
     n.add_argument('--autor')
+    n.add_argument('--relacionada', type=int)
+    rf = sub.add_parser('refinar')
+    rf.add_argument('--issue', type=int, required=True)
+    rf.add_argument('--nivel', required=True)
+    rf.add_argument('--prioridade', required=True)
+    rf.add_argument('--tamanho', choices=['P', 'M', 'G'])
+    rf.add_argument('--pai', type=int)
+    rf.add_argument('--hipotese')
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
     a.add_argument('--pessoa')
@@ -305,6 +333,8 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         return _cmd_configurar(gh, args)
     if args.comando == 'novo':
         return _cmd_novo(gh, args)
+    if args.comando == 'refinar':
+        return _cmd_refinar(gh, args)
     if args.comando == 'aprovar':
         return _cmd_aprovar(gh, args, pessoa)
     if args.comando == 'questionario':
