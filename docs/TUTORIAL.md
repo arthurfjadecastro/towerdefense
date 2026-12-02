@@ -135,7 +135,7 @@ O que você **não** pode fazer: `aprovar` e colocar a etiqueta `pronto-para-age
 | O que você fez | Para onde vai |
 |---|---|
 | Ideia, resposta a um pedido, homologação | Direto para issues e comentários no GitHub. Não precisa de PR |
-| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR** (pedido para juntar o trabalho ao jogo). Em palavras simples: suas mudanças vão para uma cópia separada e o Arthur revisa antes de entrar no jogo. Você nunca manda nada direto para o `main` |
+| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR** (pedido para juntar o trabalho ao jogo). Em palavras simples: suas mudanças vão para uma cópia separada e o Arthur aprova antes de entrar no jogo. Você nunca manda nada direto para o `main` |
 
 Os commits dessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
 
