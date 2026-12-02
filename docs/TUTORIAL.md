@@ -107,8 +107,8 @@ Como o `aprovar` funciona:
 
 | Onde | O que faz |
 |---|---|
-| Sessão na nuvem (celular) | Só coloca a etiqueta `aprovado-arthur`. O merge não acontece ali. |
-| PC do Arthur | Faz o merge, se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. |
+| Sessão na nuvem (celular) | Só coloca a etiqueta `aprovado-arthur`. **O merge não termina ali.** Hoje ele é concluído depois, no PC do Arthur, dizendo `aprovar` de novo. A marca feita no celular pode não valer, se o GitHub não a registrar como sendo do Arthur. Nesse caso, ponha `aprovado-arthur` pelo app do GitHub ou aprove pelo PC. |
+| PC do Arthur | Faz o merge (também ao repetir `aprovar` depois da marca do celular), se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. Quando o PC 24h chegar (próximo plano), ele fará esse merge sozinho. |
 | Agente do PC | Nunca aprova. |
 
 Comandos que só leem (`menu`, `briefing`, `pendencias`, `testar`, `ajuda`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
@@ -203,7 +203,7 @@ Depois da homologação:
 | Trabalho de | Quem homologou | Falta |
 |---|---|---|
 | Arthur ou PC | Arthur | Nada: o veredito dele já vale como ok |
-| Arthur ou PC | John | O ok do Arthur (diga `aprovar`, ou ele coloca `aprovado-arthur`) |
+| Arthur ou PC | John | O ok do Arthur: `aprovar` no PC faz o merge. `aprovar` no celular só marca, e o merge fica para o PC (veja "Como o `aprovar` funciona") |
 | John | Arthur | Nada: o veredito dele já vale como ok |
 
 Se não houver testes verdes, nada disso libera. O Claude avisa.
@@ -247,7 +247,7 @@ O que ele **vai fazer**:
 | Desenvolver com o processo completo: plano, testes primeiro, verificação, revisão e PR com `Closes #N` |
 | Corrigir sozinho testes que falharam (até 2 tentativas) |
 | Retomar o trabalho quando o Arthur ou uma homologação "não" colocar `refazer` |
-| Quando houver `aprovado-arthur` do Arthur, fazer o merge no PC |
+| Quando houver `aprovado-arthur` do Arthur, fazer o merge no PC (hoje isso é feito pelo Arthur, dizendo `aprovar` no PC) |
 | Deixar um resumo em comentário na issue, para o John ver no celular |
 | Parar no limite diário de tarefas (padrão: 6) |
 
@@ -293,7 +293,7 @@ Limites para não esperar o que não existe:
 | "GitHub indisponível" | Sem internet, ou `gh` sem login (no PC) | No PC: `gh auth login`. Na nuvem: tente de novo daqui a pouco |
 | Menu sem etiquetas ou sem Sprint 1 | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
 | Commits como "não identificado" | Passo 2 do Arthur não feito, ou sessão na nuvem sem `Feito-por:` | `git config user.name "Arthur"`; na nuvem, o Claude coloca a linha `Feito-por:` |
-| `aprovar` diz que não pode | Testes não verdes, falta homologação válida, ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, o merge é no PC |
+| `aprovar` diz que não pode | Testes não verdes, falta homologação válida, ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
 | Homologação "não vale" para o PR | O PR é do John e quem homologou não foi o Arthur | Só o Arthur homologa trabalho do John |
 | Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `pronto-para-agente`, `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
 | Nada acontece com `pronto-para-agente` | O PC 24h ainda não existe | Desenvolva numa sessão sua (roteiro 3) |
