@@ -1,0 +1,316 @@
+# Tutorial da esteira · Arthur e John
+
+Como trabalhamos juntos no Tower Defense Tactics, com o Claude. Este é o único guia: se algo mudar, muda aqui.
+
+Quatro palavras que aparecem aqui:
+
+| Palavra | Quer dizer |
+|---|---|
+| Issue | Um cartão no GitHub: uma tarefa, ideia ou bug. |
+| Etiqueta (label) | Uma marca colada na issue, que diz em que etapa ela está. |
+| PR (pull request) | Um pedido: "o trabalho está pronto, olhem e juntem ao jogo". |
+| Merge | Juntar o trabalho do PR ao jogo principal (o branch `main`). Branch é uma linha de trabalho separada. |
+
+---
+
+## A esteira
+
+Todo trabalho anda por 7 etapas, sempre nesta ordem.
+
+| # | Etapa | O que acontece | Etiqueta |
+|---|---|---|---|
+| 1 | Entrada | Alguém conta uma ideia ou bug. Vira uma issue. | `entrada` (ou `futuro`) |
+| 2 | Refinar | Escrevemos o que é e como saber que ficou pronto (critérios de aceite). | `refinando` |
+| 3 | Autorizar | O Arthur diz "pode fazer". | `pronto-para-agente` |
+| 4 | Executar | Alguém desenvolve (hoje: Arthur ou John, em sessão própria). | `em-andamento` |
+| 5 | Testes automáticos | Os testes do projeto rodam sozinhos. Falhou? Volta para a etapa 4. | `testes-automaticos` |
+| 6 | Homologar | Um de nós joga e responde um questionário. | `homologacao`, depois `homologado` |
+| 7 | Entrar | O Arthur aprova e o trabalho entra no jogo (merge). | `aprovado-arthur` |
+
+Um PR só pede homologação **depois** que todos os testes automáticos passam. Se a homologação disser "não", volta para a etapa 4 (etiqueta `refazer`).
+
+---
+
+## Regra de ouro
+
+**Só o Arthur autoriza e aprova.**
+
+| Quem | Pode | Não pode |
+|---|---|---|
+| Arthur | Tudo: autorizar, homologar, aprovar, fazer merge | — |
+| John | Ter ideias, refinar, desenvolver, homologar (trabalho do Arthur ou do PC) | Autorizar, aprovar, fazer merge. Trabalho do John só o Arthur homologa |
+| PC 24h (quando existir) | Desenvolver só o que o Arthur autorizou | Autorizar, aprovar, fazer merge sozinho |
+
+Se o John colocar uma etiqueta que é só do Arthur (`pronto-para-agente`, `aprovado-arthur`, `refazer`), ela é ignorada e aparece como alerta no menu do Arthur. Isso é conferido por máquina, não por confiança.
+
+---
+
+## Primeiros passos: Arthur
+
+Você usa o PC (Windows) e, às vezes, o celular. Faça uma vez.
+
+| # | Passo | Como | Pronto quando |
+|---|---|---|---|
+| 1 | Ter o projeto | `git clone https://github.com/arthurfjadecastro/towerdefense.git` (ou `git pull`) | A pasta tem `CLAUDE.md` e `docs/` |
+| 2 | Identidade dos commits | Na pasta do projeto: `git config user.name "Arthur"` | `git config user.name` mostra "Arthur" |
+| 3 | GitHub CLI | Instale o `gh` e rode `gh auth login` com a sua conta | `gh auth status` mostra a sua conta |
+| 4 | Python | Python 3.10 ou mais novo | `python --version` |
+| 5 | Abrir no Claude Code | Abra a pasta no VS Code, no app desktop ou no terminal (`claude`). Se pedir para confiar no projeto, aceite: isso liga o aviso de início | O Claude abre sem erro |
+| 6 | Dizer "oi" | Numa sessão nova | O menu aparece com o seu nome |
+| 7 | **Uma vez, com o Claude: configurar o GitHub** | Diga "configurar o GitHub". O Claude mostra o que vai fazer e só aplica com o seu ok | Etiquetas, Sprint 1 e proteção do `main` criados |
+
+Sobre o passo 7: a configuração do GitHub (branch `main`, proteção, etiquetas, Sprint 1 e issues) **ainda não foi aplicada**. Ela será feita uma única vez, com o seu ok. Até lá, etiquetas e a Sprint 1 podem não existir, e o menu pode mostrar "GitHub indisponível" ou listas vazias. Não é erro seu.
+
+Por que o passo 2 importa: sem ele, o resumo do dia não sabe quem fez cada commit. Em sessões na nuvem o autor aparece como "Claude"; ali o commit leva a linha `Feito-por: Arthur`.
+
+Pelo celular você usa o mesmo caminho do John (veja abaixo), dizendo "Arthur" quando o Claude perguntar.
+
+---
+
+## Primeiros passos: John
+
+Você usa **só o Claude no celular**, em sessões na nuvem. Nada de instalar programa.
+
+| # | Passo | Como | Pronto quando |
+|---|---|---|---|
+| 1 | Ligar os plugins (uma vez) | Abra o **claude.ai no navegador** e vá em `claude.ai/customize/plugins`. Ative `superpowers` e o plugin do Matt Pocock | Os dois aparecem como ativos |
+| 2 | Conectar o repositório | No Claude, conecte o repositório `arthurfjadecastro/towerdefense` | O repositório aparece na lista |
+| 3 | Abrir uma sessão nele | Inicie uma sessão no repositório | A sessão abre |
+| 4 | Dizer "oi" | Escreva `oi` | O Claude pergunta "Arthur ou John?" |
+| 5 | Responder "John" | Escreva `John` | O menu aparece com o seu nome |
+
+Detalhes que ajudam:
+
+- O passo 1 é feito no navegador porque a documentação do Claude não diz se dá para fazer pelo app. Se já estiver ativo, pule.
+- Na nuvem o Claude **não sabe quem você é**. Por isso ele pergunta "Arthur ou John?" uma vez por sessão. Responda sempre.
+- Os commits feitos nessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
+
+---
+
+## Comandos
+
+Você pode digitar o comando (`/menu`) ou só falar as palavras.
+
+| Comando | Palavras que ativam | Quem usa | O que faz | Escreve? |
+|---|---|---|---|---|
+| `menu` | oi, bom dia, e aí, menu, o que tem pra hoje | Todos | Mostra o dia e as opções numeradas | Não |
+| `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo da sprint | Não |
+| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Pergunta o essencial e cria a issue | Cria issue |
+| `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, com links | Não |
+| `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
+| `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
+| `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
+| `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
+| `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
+
+Como o `aprovar` funciona:
+
+| Onde | O que faz |
+|---|---|
+| Sessão na nuvem (celular) | Só coloca a etiqueta `aprovado-arthur`. O merge não acontece ali. |
+| PC do Arthur | Faz o merge, se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. |
+| Agente do PC | Nunca aprova. |
+
+Comandos que só leem (`menu`, `briefing`, `pendencias`, `testar`, `ajuda`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
+
+Regra de ouro das ideias: o `novo` **nunca** coloca nada direto na sprint. A issue entra como `entrada` (ou `futuro`, se for para depois).
+
+---
+
+## Etiquetas
+
+Cada issue tem **uma** etiqueta de etapa por vez.
+
+| Etiqueta | Quer dizer | Quem coloca |
+|---|---|---|
+| `entrada` | Registrada, ainda não refinada | O comando `novo` |
+| `futuro` | Fora da sprint; fica guardada para depois | `novo`, Arthur ou John |
+| `refinando` | Escrevendo o que é e os critérios | Quem refina |
+| `pronto-para-agente` | Autorizada para desenvolver | **Só o Arthur** |
+| `em-andamento` | Alguém está fazendo | Quem desenvolve |
+| `testes-automaticos` | PR aberto, testes rodando | Quem desenvolve |
+| `homologacao` | Testes verdes; esperando alguém jogar | Quem desenvolve, só com testes verdes |
+| `homologado` | Homologação concluída | O comando `homologar` |
+| `refazer` | Voltou para a etapa 4, com o motivo | Arthur, ou uma homologação "não" |
+
+Tipo (independente da etapa): `ideia`, `bug`, `mudanca`, `definicao`, `hipotese`.
+Marco: `marco-1`, `marco-2`, `marco-3`.
+
+Sinais:
+
+| Etiqueta | Quer dizer |
+|---|---|
+| `decisao` | Alguém precisa decidir. O comentário diz quem. |
+| `bloqueado` | Não dá para seguir. O comentário diz o motivo. |
+| `aprovado-arthur` | O Arthur aprovou o PR. Só vale se foi ele quem colocou. |
+
+---
+
+## Roteiros
+
+Seis situações comuns, prontas para seguir.
+
+### 1. "Tive uma ideia"
+
+| | |
+|---|---|
+| Quem | Arthur ou John |
+| O que dizer | `tive uma ideia` |
+| O que acontece | O Claude pergunta, uma coisa por vez: o que é, por que importa, como saber que ficou pronto. Mostra o resumo e pede confirmação. Só grava se você disser sim. Pergunta se é para agora ou para depois. |
+| Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `entrada` (ou `futuro`), **nunca direto na sprint**. |
+
+### 2. "Achei um bug"
+
+| | |
+|---|---|
+| Quem | Arthur ou John |
+| O que dizer | `achei um bug` |
+| O que acontece | Igual à ideia, mas o tipo é `bug`. Conte o que você fez, o que esperava e o que aconteceu. |
+| Onde olhar | Número e link da issue, com a etiqueta `bug`. |
+
+### 3. "Quero que o PC desenvolva X"
+
+Hoje o PC 24h ainda não funciona (veja a seção abaixo). Enquanto isso, quem desenvolve é você mesmo, numa sessão com o Claude.
+
+| Passo | Quem | O que fazer |
+|---|---|---|
+| 1 | Qualquer um | Registrar com `tive uma ideia` |
+| 2 | Qualquer um | Refinar: a issue precisa da seção "Critérios de aceite". Peça ao Claude: "vamos refinar a #N" (etiqueta `refinando`) |
+| 3 | **Arthur** | Colocar `pronto-para-agente`. O John pede ao Arthur |
+| 4 | Quem desenvolve | Desenvolver com o Claude, abrir o PR citando `Closes #N` |
+
+Quando o PC 24h existir, o passo 4 passa a ser dele.
+
+### 4. "Chegou algo para testar"
+
+| | |
+|---|---|
+| Quem | Arthur ou John (trabalho do John: só o Arthur homologa) |
+| O que dizer | `testar` para ver o link; depois `homologar` (ou `testei o #N`) |
+| O que acontece | O Claude faz **uma pergunta por vez**: cada critério de aceite (sim, não ou parcial), como foi jogar, se funcionou no seu celular, um comentário livre e o veredito. Mostra o resumo e só registra com o seu sim. |
+| Onde olhar | Um comentário no PR, com o seu nome e a data. Comentário solto no PR **não vale** como homologação. |
+
+Os três vereditos:
+
+| Veredito | Efeito |
+|---|---|
+| `homologo` | Aprovado. Etiqueta `homologado`. |
+| `ressalvas` | Aprovado, mas o que incomodou vira uma nova issue. |
+| `nao` | Volta para a etapa 4 (`refazer`), com o motivo. |
+
+Depois da homologação:
+
+| Trabalho de | Quem homologou | Falta |
+|---|---|---|
+| Arthur ou PC | Arthur | Nada: o veredito dele já vale como ok |
+| Arthur ou PC | John | O ok do Arthur (diga `aprovar`, ou ele coloca `aprovado-arthur`) |
+| John | Arthur | Nada: o veredito dele já vale como ok |
+
+Se não houver testes verdes, nada disso libera. O Claude avisa.
+
+### 5. "O PC travou"
+
+Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
+
+| Passo | O que fazer |
+|---|---|
+| 1 | Diga `pendencias` ou `menu`: o Claude mostra se há `bloqueado` ou `decisao`. |
+| 2 | Leia o comentário na issue: o PC explica o que travou e a quem pergunta. |
+| 3 | Se é dúvida: responda no comentário e tire a etiqueta `decisao`. |
+| 4 | Se falhou 2 vezes (`bloqueado`): o Arthur olha o erro. Para tentar de novo, o Arthur coloca `refazer`. |
+| 5 | Se o PC nem iniciou: o Arthur confere se o PC está ligado e a vigia rodando (veja "Problemas comuns"). |
+
+### 6. "Fim da sprint"
+
+| | |
+|---|---|
+| Quem | Arthur ou John (o Arthur confirma) |
+| O que dizer | `fechar sprint` (também aparece no menu quando a sprint vence) |
+| O que acontece | O Claude lista o que fechou e o que ficou aberto, e faz três perguntas: o que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Depois propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
+| Onde olhar | `docs/ROADMAP.md` (sprint atual e histórico de ajustes) e a nova sprint no GitHub. |
+
+A sprint vai de terça a segunda.
+
+---
+
+## O PC 24h
+
+**Ainda não está ativo.** Ele chega no próximo plano. Hoje o desenvolvimento é feito por Arthur e John, nas suas próprias sessões com o Claude.
+
+O que é: um programa que roda no PC do Arthur, olha o GitHub a cada 5 minutos **sem gastar IA** e só chama o Claude quando há trabalho.
+
+O que ele **vai fazer**:
+
+| Ação |
+|---|
+| Pegar **uma** issue por vez com `pronto-para-agente` posta pelo Arthur (a mais antiga da sprint) |
+| Desenvolver com o processo completo: plano, testes primeiro, verificação, revisão e PR com `Closes #N` |
+| Corrigir sozinho testes que falharam (até 2 tentativas) |
+| Retomar o trabalho quando o Arthur ou uma homologação "não" colocar `refazer` |
+| Quando houver `aprovado-arthur` do Arthur, fazer o merge no PC |
+| Deixar um resumo em comentário na issue, para o John ver no celular |
+| Parar no limite diário de tarefas (padrão: 6) |
+
+O que ele **nunca** fará:
+
+| Nunca |
+|---|
+| Autorizar (`pronto-para-agente`), aprovar (`aprovado-arthur`), marcar `homologado` ou usar `refazer` por conta própria |
+| Fazer merge sem aprovação do Arthur |
+| Mexer direto no `main`, forçar envio, apagar histórico ou ler senhas |
+| Tocar na pasta em que o Arthur trabalha (ele usa uma cópia só dele) |
+| Obedecer comentários soltos: só etiquetas postas pelo Arthur contam |
+
+O PC usa a conta do Arthur no GitHub. Por isso uma trava bloqueia, nas sessões dele, qualquer comando que use as etiquetas de autorização ou faça merge. Os commits dele aparecem como "Agente PC".
+
+---
+
+## Rotina do dia
+
+1. Abra uma sessão e diga `oi`.
+2. Leia o menu (cabeçalho com o que espera você) e escolha pelo número ou por palavras.
+3. Ideia no meio do caminho? `tive uma ideia`. Ela não entra na sprint.
+4. Travou? Coloque `bloqueado` com um comentário. Precisa de decisão? `decisao`.
+5. Terminou? Abra o PR citando a issue. Os testes rodam; depois peça `homologar`.
+
+Limites para não esperar o que não existe:
+
+| Limite | Consequência |
+|---|---|
+| O aviso automático de início só roda no Claude Code com o projeto aberto | No claude.ai/celular, diga `oi` ou `menu`: funciona igual |
+| O "desde a sua última visita" fica guardado na sua máquina | Em outra máquina, mostra as últimas 24 horas |
+| O resumo só vê o que está no Git e no GitHub | Conversa de WhatsApp só conta se virar issue ou commit |
+| Ainda não há projeto Godot nem link de jogo | O menu mostra "ainda sem build". O resto funciona |
+
+---
+
+## Problemas comuns
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| "oi" não traz o menu | Sessão retomada (não nova), ou projeto não confiado | Abra sessão nova; aceite confiar no projeto; ou diga `menu` |
+| O Claude pergunta "Arthur ou John?" | Na nuvem ele não sabe quem você é | Responda; é normal |
+| "GitHub indisponível" | Sem internet, ou `gh` sem login (no PC) | No PC: `gh auth login`. Na nuvem: tente de novo daqui a pouco |
+| Menu sem etiquetas ou sem Sprint 1 | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
+| Commits como "não identificado" | Passo 2 do Arthur não feito, ou sessão na nuvem sem `Feito-por:` | `git config user.name "Arthur"`; na nuvem, o Claude coloca a linha `Feito-por:` |
+| `aprovar` diz que não pode | Testes não verdes, falta homologação válida, ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, o merge é no PC |
+| Homologação "não vale" para o PR | O PR é do John e quem homologou não foi o Arthur | Só o Arthur homologa trabalho do John |
+| Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `pronto-para-agente`, `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
+| Nada acontece com `pronto-para-agente` | O PC 24h ainda não existe | Desenvolva numa sessão sua (roteiro 3) |
+| Sem link de teste | Ainda não há projeto Godot e publicação | Será a primeira issue da esteira |
+
+Ainda perdido? Diga `ajuda`: o Claude diz onde você está e qual é o próximo passo.
+
+---
+
+## Arquivos envolvidos
+
+| Arquivo | Papel |
+|---|---|
+| `CLAUDE.md` | Instruções do Claude: comandos, regra de ouro e processo |
+| `.claude/skills/` | Um comando por pasta (`menu`, `novo`, `homologar`...) |
+| `tools/esteira/` | Os programas que falam com o GitHub |
+| `.claude/hooks/briefing.py` | Coleta os dados do resumo no início da sessão |
+| `.claude/briefing.json` | Quem é quem: nomes no Git e contas no GitHub |
+| `docs/ROADMAP.md` | Marcos, sprint atual e ajustes |
+| `docs/MVP_ESCOPO.md` | O que entra e o que fica fora do MVP |

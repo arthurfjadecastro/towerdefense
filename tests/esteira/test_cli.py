@@ -1,6 +1,8 @@
+import ast
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -184,6 +186,39 @@ class TestCli(unittest.TestCase):
         codigo, out = rodar(['questionario', '--pr', '7'], gh)
         self.assertEqual(codigo, 1)
         self.assertNotIn('Traceback', out)
+
+
+def slug_github(titulo: str) -> str:
+    """Âncora do título, do jeito do GitHub: minúsculas, sem pontuação, espaços viram hífen."""
+    s = titulo.strip().lower()
+    s = re.sub(r'[^\w\- ]', '', s)
+    return s.replace(' ', '-')
+
+
+class TestTutorial(unittest.TestCase):
+    def test_ancoras_existem(self):
+        raiz = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(raiz, 'tools', 'esteira', 'cli.py'), encoding='utf-8') as f:
+            codigo = f.read()
+        with open(os.path.join(raiz, 'docs', 'TUTORIAL.md'), encoding='utf-8') as f:
+            tutorial = f.read()
+        citadas = set(re.findall(r"TUTORIAL\.md#([a-z0-9-]+)", codigo))
+        # as âncoras de _ajuda são montadas no código: lê os literais de lá (AST)
+        for no in ast.walk(ast.parse(codigo)):
+            if isinstance(no, ast.FunctionDef) and no.name == '_ajuda':
+                for x in ast.walk(no):
+                    if isinstance(x, ast.Constant) and isinstance(x.value, str):
+                        if re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)+|comandos', x.value):
+                            citadas.add(x.value)
+                        if x.value.endswith('primeiros-passos-'):
+                            citadas |= {'primeiros-passos-arthur', 'primeiros-passos-john'}
+                citadas.discard('primeiros-passos-')
+        titulos = {slug_github(m) for m in re.findall(r'^#{1,6}\s+(.+)$', tutorial, re.M)}
+        obrigatorias = {'a-esteira', 'regra-de-ouro', 'primeiros-passos-arthur', 'primeiros-passos-john',
+                        'comandos', 'etiquetas', 'roteiros', 'o-pc-24h', 'problemas-comuns'}
+        self.assertTrue(obrigatorias <= titulos, f'faltam títulos no tutorial: {obrigatorias - titulos}')
+        faltando = sorted(a for a in citadas if a not in titulos)
+        self.assertEqual(faltando, [], f'âncoras sem título em docs/TUTORIAL.md: {faltando}')
 
 
 if __name__ == '__main__':

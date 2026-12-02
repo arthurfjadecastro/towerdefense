@@ -172,7 +172,7 @@ def montar(eu: str, desde: dt.datetime) -> str:
             linhas += [f"- {c['quando']} {c['sha']} {c['assunto']}" for c in lista[:15]]
         if any(a.startswith('não identificado') for a in por_autor):
             alertas.append('Há commits sem autor identificado: configure git user.name '
-                           '(passo 2 do docs/PLAYBOOK_DIARIO.md) ou use o trailer "Feito-por:".')
+                           '(docs/TUTORIAL.md#primeiros-passos-arthur) ou use o trailer "Feito-por:".')
     else:
         linhas.append('Nenhum commit novo.')
     pend = nao_enviados()

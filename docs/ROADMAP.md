@@ -8,6 +8,7 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 | Escopo do MVP | O que entra e o que fica fora | [`docs/MVP_ESCOPO.md`](MVP_ESCOPO.md) |
 | Issues + milestone | Tarefas, responsável, status, links | GitHub → Issues (milestone = sprint) |
 | GDD | Regras do jogo | `GGD oficial/` |
+| Tutorial da esteira | Como trabalhar: comandos, etiquetas, roteiros, primeiros passos | [`docs/TUTORIAL.md`](TUTORIAL.md) |
 
 ---
 

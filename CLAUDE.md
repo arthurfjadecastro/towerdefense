@@ -4,7 +4,7 @@ Jogo mobile de tower defense tático (Godot, Android). Equipe: Arthur e John, co
 
 ## Início de sessão
 
-- Se a primeira mensagem for uma saudação (oi, bom dia, e aí), apresente o briefing: skill `briefing` (`.claude/skills/briefing/SKILL.md`). Os dados chegam pelo gancho de início de sessão.
+- Se a primeira mensagem for uma saudação (oi, bom dia, e aí), apresente o menu: skill `menu` (`.claude/skills/menu/SKILL.md`). Na nuvem, se não souber quem fala, pergunte "Arthur ou John?".
 - Antes de trabalhar numa tarefa, confira a issue correspondente no GitHub.
 
 ## Onde está cada coisa
@@ -15,9 +15,27 @@ Jogo mobile de tower defense tático (Godot, Android). Equipe: Arthur e John, co
 | O que entra no MVP | `docs/MVP_ESCOPO.md` |
 | Marcos, sprint atual e ajustes | `docs/ROADMAP.md` |
 | Tarefas e status | GitHub Issues (milestone = sprint) |
-| Rotina e passo a passo | `docs/PLAYBOOK_DIARIO.md` |
+| Tutorial: comandos, etiquetas, roteiros, primeiros passos | `docs/TUTORIAL.md` |
 
 Uma informação, um lugar: os outros arquivos apontam, não copiam.
+
+## Regra de ouro
+
+**Só o Arthur autoriza (`pronto-para-agente`) e aprova.** John e o agente do PC nunca colocam `pronto-para-agente`, `aprovado-arthur` nem fazem merge. Ideia nova entra como issue (`entrada`/`futuro`), nunca direto na sprint. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
+
+## Comandos (skills em `.claude/skills/`)
+
+| Comando | Palavras que ativam |
+|---|---|
+| `menu` | oi, bom dia, e aí, menu |
+| `briefing` | briefing, o que rolou, onde estamos |
+| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança |
+| `pendencias` | pendências, o que está comigo, lista |
+| `testar` | testar, o que tem pra testar, link de teste |
+| `homologar` | homologar, testei o #N, homologação |
+| `aprovar` | aprovar, pode fazer merge, ok no #N (só Arthur) |
+| `ajuda` | ajuda, help, como avanço |
+| `fechar-sprint` | fechar sprint |
 
 ## Processo (obrigatório, sem atalhos)
 

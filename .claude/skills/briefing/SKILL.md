@@ -31,5 +31,5 @@ Comece cumprimentando a pessoa pelo nome. Depois, nesta ordem, só com as seçõ
 - Máximo de ~25 linhas. Links sempre clicáveis.
 - Não execute nenhuma tarefa nem altere arquivos no briefing; ele só informa. Pergunte no fim: "Por onde quer começar?".
 - Se o GitHub estiver indisponível, diga isso e mostre o resto.
-- Commits "não identificados" devem aparecer com um lembrete do passo 2 do `docs/PLAYBOOK_DIARIO.md`.
+- Commits "não identificados" devem aparecer com um lembrete do passo 2 de `docs/TUTORIAL.md#primeiros-passos-arthur`.
 - Se a etapa da sprint for "revisão" ou a sprint já terminou (faltam < 0 dias), sugira rodar `/fechar-sprint`.
