@@ -33,7 +33,7 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 - Objetivo: decisões do escopo confirmadas e um link de teste abrindo no celular
 - Milestone no GitHub: Sprint 1
 - Etapa: execução
-- Bloqueios conhecidos: decisões D1–D9 aguardam o John; D10 (2D, 2,5D ou 3D) aguarda Arthur e John e bloqueia a tela inicial
+- Bloqueios conhecidos: decisões D1–D9 aguardam o John; D10 (2D, 2,5D ou 3D) e D11 (versão do Godot) aguardam Arthur e John e bloqueia a tela inicial
 
 ### Itens da Sprint 1
 
@@ -73,6 +73,7 @@ Itens pedidos antes de a esteira estar no GitHub. Na publicação, cada um vira 
 |---|---|---|---|---|
 | 2026-12-01 | Arthur | "deixar em backlog para discutir com john sobre: Revisão crítica de gameplay" | `definicao` | Discutir com o John; escopo a definir na conversa |
 | 2026-12-02 | Arthur | "deixar pendente de definição arthur e john definirem se vai ser 2d, 2,5D ou 3d para termos a resposta em como avançar aqui no godot" | `definicao` + `decisao`, P0 | Decisão D10 do escopo; bloqueia a história da tela inicial. Entra na Sprint 1 (não em `futuro`) |
+| 2026-12-02 | Arthur | "antes vamos precisar decidir qual godot usar né, então fica pendente de arthur e john para avançarmos" | `definicao` + `decisao`, P0 | Decisão D11 do escopo (versão do Godot e renderizador); bloqueia a história da tela inicial. Entra na Sprint 1 |
 
 ---
 
