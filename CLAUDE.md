@@ -34,6 +34,9 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `testar` | testar, o que tem pra testar, link de teste |
 | `homologar` | homologar, testei o #N, homologação |
 | `aprovar` | aprovar, pode fazer merge, ok no #N (só Arthur) |
+| `refinar` | refinar, refinar o #N, detalhar |
+| `rastrear` | rastrear, de onde veio, o que liga o #N |
+| `metricas` | métricas, velocidade (dentro de `fechar-sprint`, sem skill própria) |
 | `ajuda` | ajuda, help, como avanço |
 | `fechar-sprint` | fechar sprint |
 

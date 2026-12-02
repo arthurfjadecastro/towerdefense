@@ -1,7 +1,9 @@
 """Configuração idempotente do GitHub: labels, milestone da sprint e proteção do main."""
-from tools.esteira.regras import LABELS_ETAPA, LABELS_MARCO, LABELS_SINAL, LABELS_TIPO
+from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
+                                  LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
 
-CORES = {'etapa': '1d76db', 'tipo': 'fbca04', 'marco': '5319e7', 'sinal': 'd93f0b'}
+CORES = {'etapa': '1d76db', 'tipo': 'fbca04', 'marco': '5319e7', 'sinal': 'd93f0b',
+         'nivel': '0e8a16', 'prioridade': 'b60205', 'tamanho': 'c5def5'}
 PROTECAO = {
     'required_status_checks': {'strict': False, 'contexts': ['testes']},
     'enforce_admins': False,
@@ -15,7 +17,8 @@ PROTECAO = {
 
 
 def _labels_com_cor() -> list[tuple[str, str]]:
-    grupos = [('etapa', LABELS_ETAPA), ('tipo', LABELS_TIPO), ('marco', LABELS_MARCO), ('sinal', LABELS_SINAL)]
+    grupos = [('etapa', LABELS_ETAPA), ('tipo', LABELS_TIPO), ('marco', LABELS_MARCO), ('sinal', LABELS_SINAL),
+              ('nivel', LABELS_NIVEL), ('prioridade', LABELS_PRIORIDADE), ('tamanho', LABELS_TAMANHO)]
     return [(n, CORES[k]) for k, conj in grupos for n in sorted(conj)]
 
 

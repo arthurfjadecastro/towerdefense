@@ -121,6 +121,8 @@ def _ajuda(p) -> str:
     elif itens:
         onde = f"Você tem {len(itens)} item(ns) esperando" + (f"; etapas: {', '.join(etapas)}." if etapas else '.')
         passo, palavra, ancora = f'Próximo passo: {itens[0].texto}', 'diga "pendências"', 'comandos'
+        if {'entrada', 'refinando'} & set(etapas):
+            palavra, ancora = 'diga "refinar o #N"', 'niveis-e-prioridades'
     else:
         onde = 'Nada está esperando você agora.'
         passo, palavra, ancora = 'Próximo passo: ver o menu ou adicionar algo novo.', 'diga "menu"', f'primeiros-passos-{pessoa}'

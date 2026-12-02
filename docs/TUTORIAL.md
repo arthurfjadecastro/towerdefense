@@ -100,6 +100,9 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
 | `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
 | `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
+| `refinar` | refinar, refinar o #N, detalhar | Arthur e John | Define nível, prioridade, tamanho, pai e hipótese da issue (veja "Níveis e prioridades") | Etiquetas e vínculo de pai, só após o seu sim |
+| `rastrear` | rastrear, de onde veio, o que liga o #N | Todos | Mostra de onde o item veio: hipótese, épico, história, tarefas, PR e homologação | Não |
+| `metricas` | métricas, velocidade (sem skill própria: aparecem ao `fechar sprint`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
 | `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
 | `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
 
@@ -111,7 +114,7 @@ Como o `aprovar` funciona:
 | PC do Arthur | Faz o merge (também ao repetir `aprovar` depois da marca do celular), se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. Quando o PC 24h chegar (próximo plano), ele fará esse merge sozinho. |
 | Agente do PC | Nunca aprova. |
 
-Comandos que só leem (`menu`, `briefing`, `pendencias`, `testar`, `ajuda`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
+Comandos que só leem (`menu`, `briefing`, `pendencias`, `testar`, `ajuda`, `rastrear`, `metricas`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
 
 Regra de ouro das ideias: o `novo` **nunca** coloca nada direto na sprint. A issue entra como `entrada` (ou `futuro`, se for para depois).
 
@@ -133,8 +136,9 @@ Cada issue tem **uma** etiqueta de etapa por vez.
 | `homologado` | Homologação concluída | O comando `homologar` |
 | `refazer` | Voltou para a etapa 4, com o motivo | Arthur, ou uma homologação "não" |
 
-Tipo (independente da etapa): `ideia`, `bug`, `mudanca`, `definicao`, `hipotese`.
+Tipo (independente da etapa): `ideia`, `bug`, `mudanca`, `definicao`, `hipotese`, `processo`.
 Marco: `marco-1`, `marco-2`, `marco-3`.
+Nível, prioridade e tamanho: veja "Níveis e prioridades" abaixo.
 
 Sinais:
 
@@ -143,6 +147,65 @@ Sinais:
 | `decisao` | Alguém precisa decidir. O comentário diz quem. |
 | `bloqueado` | Não dá para seguir. O comentário diz o motivo. |
 | `aprovado-arthur` | O Arthur aprovou o PR. Só vale se foi ele quem colocou, depois do último commit do PR. Um "não homologo" tira a etiqueta. |
+
+---
+
+<a id="niveis-e-prioridades"></a>
+
+## Níveis e prioridades
+
+Todo trabalho tem um **nível**, uma **prioridade** e, nas histórias, um **tamanho**. Isso diz o que é grande, o que é urgente e o que cabe na semana.
+
+### Os três níveis
+
+| Nível | Etiqueta | O que é | Exemplo |
+|---|---|---|---|
+| Épico | `epico` | Um objetivo grande, que leva mais de uma sprint | Preparação do Marco 1 |
+| História | `historia` | Algo que uma pessoa consegue ver funcionando: "Como jogador, quero… para…" | Abrir o jogo pelo link no celular |
+| Tarefa | `tarefa` | Um passo pequeno de uma história | Exportar o jogo para a web |
+
+A ordem é de cima para baixo: a tarefa fica **sob** uma história, e a história fica **sob** um épico. O épico não tem pai.
+
+### Prioridade
+
+| Etiqueta | Quer dizer |
+|---|---|
+| `P0` | Urgente: para tudo e faz primeiro |
+| `P1` | Importante: entra já na sprint |
+| `P2` | Normal |
+| `P3` | Pode esperar |
+
+Entre duas issues com a mesma prioridade, vem primeiro a de número menor.
+
+### Tamanho (só nas histórias)
+
+| Etiqueta | Quer dizer | Peso na velocidade |
+|---|---|---|
+| `tam-P` | Pequena | 1 |
+| `tam-M` | Média | 2 |
+| `tam-G` | Grande | 3 |
+
+Se uma história parece grande demais, divida em duas.
+
+### Uma história = um PR
+
+Cada história vira **um** PR, que também fecha as tarefas dela. Um PR que cita duas histórias é recusado: abra um PR para cada.
+
+### Como refinar
+
+Diga `refinar o #N`. O Claude pergunta, uma coisa por vez: nível, prioridade, tamanho, pai e hipótese (qual `H-xx` a issue ajuda a testar). Mostra o resumo e só grava com o seu sim. Se o pai ainda não foi refinado, ele pede para refinar o pai primeiro e não grava nada.
+
+### Como rastrear
+
+Diga `rastrear o #N`. O Claude mostra a árvore: a hipótese (o porquê), o épico, a história, as tarefas e o PR, com a prioridade, o tamanho e se cada um está aberto ou fechado. Serve para ver o que está solto, sem pai ou sem hipótese.
+
+### Como ver as métricas
+
+Diga `fechar sprint`: antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com a sprint anterior. "Sem dados" é normal nas primeiras sprints.
+
+### Decisões que travam histórias
+
+Uma issue com a etiqueta `decisao` é uma pergunta que alguém precisa responder. Uma história que **depende** de uma decisão não começa antes dela. Exemplo: a D10 (o jogo será 2D, 2,5D ou 3D?) trava a história de abrir o jogo no celular, porque o projeto Godot depende da resposta. Arthur e John decidem juntos.
 
 ---
 
@@ -158,6 +221,15 @@ Seis situações comuns, prontas para seguir.
 | O que dizer | `tive uma ideia` |
 | O que acontece | O Claude pergunta, uma coisa por vez: o que é, por que importa, como saber que ficou pronto. Mostra o resumo e pede confirmação. Só grava se você disser sim. Pergunta se é para agora ou para depois. |
 | Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `entrada` (ou `futuro`), **nunca direto na sprint**. |
+
+Depois, para ela entrar no trabalho:
+
+| Passo | O que fazer |
+|---|---|
+| 1 | Diga `refinar o #N`: nível, prioridade, tamanho, pai e hipótese (veja "Níveis e prioridades"). |
+| 2 | Uma história precisa de "Critérios de aceite". Tarefas ficam sob uma história. |
+| 3 | O Arthur autoriza com `pronto-para-agente`. |
+| 4 | Para ver onde ela se encaixa, diga `rastrear o #N`. |
 
 ### 2. "Achei um bug"
 
@@ -226,7 +298,7 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 |---|---|
 | Quem | Arthur ou John (o Arthur confirma) |
 | O que dizer | `fechar sprint` (também aparece no menu quando a sprint vence) |
-| O que acontece | O Claude lista o que fechou e o que ficou aberto, e faz três perguntas: o que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Depois propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
+| O que acontece | O Claude lista o que fechou e o que ficou aberto e mostra as métricas da sprint (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
 | Onde olhar | `docs/ROADMAP.md` (sprint atual e histórico de ajustes) e a nova sprint no GitHub. |
 
 A sprint vai de terça a segunda.

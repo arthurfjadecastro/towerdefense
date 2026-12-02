@@ -150,6 +150,16 @@ class TestCli(unittest.TestCase):
         self.assertIn('docs/TUTORIAL.md#', out)
         self.assertLessEqual(len(out.strip().splitlines()), 5)
 
+    def test_ajuda_de_refinamento_aponta_niveis_e_prioridades(self):
+        from tools.esteira.painel import Painel
+        issue = {'number': 5, 'title': 'Ideia', 'state': 'open', 'html_url': 'https://x/5',
+                 'labels': [{'name': 'refinando'}], 'assignees': [{'login': 'Johnmaycon15'}]}
+        p = Painel(pessoa='John', local=False, sprint={}, issues_sprint=[issue])
+        out = cli._ajuda(p)
+        self.assertIn('docs/TUTORIAL.md#niveis-e-prioridades', out)
+        issue['labels'] = [{'name': 'em-andamento'}]
+        self.assertIn('docs/TUTORIAL.md#comandos', cli._ajuda(p))
+
     def test_sem_pessoa_ou_invalida(self):
         for argv in (['painel'], ['ajuda', '--pessoa', 'Maria']):
             gh = FakeGitHub(base(), repo=REPO)
@@ -451,8 +461,10 @@ class TestTutorial(unittest.TestCase):
                             citadas |= {'primeiros-passos-arthur', 'primeiros-passos-john'}
                 citadas.discard('primeiros-passos-')
         titulos = {slug_github(m) for m in re.findall(r'^#{1,6}\s+(.+)$', tutorial, re.M)}
+        titulos |= set(re.findall(r'<a id="([a-z0-9-]+)"></a>', tutorial))  # âncora ASCII explícita (títulos com acento)
         obrigatorias = {'a-esteira', 'regra-de-ouro', 'primeiros-passos-arthur', 'primeiros-passos-john',
-                        'comandos', 'etiquetas', 'roteiros', 'o-pc-24h', 'problemas-comuns'}
+                        'comandos', 'etiquetas', 'roteiros', 'o-pc-24h', 'problemas-comuns',
+                        'niveis-e-prioridades'}
         self.assertTrue(obrigatorias <= titulos, f'faltam títulos no tutorial: {obrigatorias - titulos}')
         faltando = sorted(a for a in citadas if a not in titulos)
         self.assertEqual(faltando, [], f'âncoras sem título em docs/TUTORIAL.md: {faltando}')

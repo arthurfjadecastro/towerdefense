@@ -2,7 +2,8 @@ import unittest
 
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.configurar import configurar
-from tools.esteira.regras import LABELS_ETAPA, LABELS_MARCO, LABELS_SINAL, LABELS_TIPO
+from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
+                                  LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
 
 REPO = 'arthurfjadecastro/towerdefense'
 OK_PROT = {
@@ -13,6 +14,7 @@ OK_PROT = {
     'required_status_checks': {'strict': False, 'contexts': ['testes'], 'checks': []},
 }
 TODAS = sorted(LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL)
+NOVAS = sorted(LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO)
 P = f'repos/{REPO}'
 
 
@@ -31,20 +33,32 @@ def _escritas(gh):
 
 class ConfigurarTest(unittest.TestCase):
     def test_idempotente(self):
-        gh = _gh(labels=TODAS, milestones=['Sprint 1'])
+        gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'])
         configurar(gh, 'Sprint 1', '2026-12-07', True)
         posts = [c for c in _escritas(gh) if c[0] == 'POST']
         self.assertEqual(posts, [])
 
+    def test_cria_labels_de_nivel_prioridade_e_tamanho(self):
+        gh = _gh(labels=TODAS)
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        nomes = [c[2]['name'] for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
+        self.assertEqual(sorted(nomes), NOVAS)
+        self.assertIn('processo', TODAS)
+
+    def test_nao_recria_labels_novos_existentes(self):
+        gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'])
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual([c for c in _escritas(gh) if c[0] == 'POST'], [])
+
     def test_segunda_execucao_nao_escreve(self):
-        gh = _gh(labels=TODAS, milestones=['Sprint 1'], protecao=OK_PROT)
+        gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'], protecao=OK_PROT)
         linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
         self.assertEqual(_escritas(gh), [])
         self.assertIn('Proteção do main já configurada', linhas)
 
     def test_protecao_divergente_atualiza(self):
         ruim = dict(OK_PROT, enforce_admins={'enabled': True})
-        gh = _gh(labels=TODAS, milestones=['Sprint 1'], protecao=ruim)
+        gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'], protecao=ruim)
         linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
         self.assertEqual([c[0] for c in _escritas(gh)], ['PUT'])
         self.assertTrue(any('atualizada' in l for l in linhas))
@@ -63,7 +77,7 @@ class ConfigurarTest(unittest.TestCase):
         gh = _gh(labels=['bug'])
         configurar(gh, 'Sprint 1', '2026-12-07', True)
         nomes = [c[2]['name'] for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
-        self.assertEqual(sorted(nomes), sorted(set(TODAS) - {'bug'}))
+        self.assertEqual(sorted(nomes), sorted(set(TODAS + NOVAS) - {'bug'}))
         ms = [c for c in gh.chamadas if c[1].endswith('/milestones') and c[0] == 'POST']
         self.assertEqual(ms[0][2], {'title': 'Sprint 1', 'due_on': '2026-12-07T23:59:59Z'})
 

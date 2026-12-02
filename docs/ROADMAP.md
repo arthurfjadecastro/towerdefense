@@ -37,15 +37,18 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 ### Itens da Sprint 1
 
-| # | Item | Quem | Depende de |
-|---|---|---|---|
-| 1 | Confirmar decisões D1–D9 do escopo | John | — |
-| 2 | Configurar identidade dos commits de cada um | Arthur e John | — |
-| 3 | Criar o branch `main` e torná-lo padrão | Arthur | — |
-| 4 | Projeto Godot vazio + exportação web + GitHub Pages: link abrindo no celular | Arthur | 3 |
-| 5 | Metas de tempo para matar e tabela de status v0 | John (metas), Claude (números) | 1 |
-| 6 | Greybox do mapa da praia testado no celular (3 rotas cabem? toque nas tropas?) | Arthur | 4 |
-| 7 | Roteiro do teste e lista do que o jogo registra | John | 1 |
+Estrutura documentada aqui; as issues só são criadas na publicação, com o "ok" do Arthur. As tarefas de cada história são criadas no refinamento, quando a história for trabalhada.
+
+| Nível | Título | Prioridade | Tamanho | Responsável |
+|---|---|---|---|---|
+| Épico | Preparação do Marco 1 | P0 | — | Arthur |
+| História | Como jogador, quero abrir o jogo pelo link no celular para testar cada versão (projeto Godot, tela inicial com versão, export web, GitHub Pages). **Depende da decisão D10** | P0 | M | Arthur |
+| História | Como gestores, queremos as decisões D1–D10 do escopo confirmadas para começar o Marco 1 sem retrabalho (D10: 2D, 2,5D ou 3D, decidida por Arthur e John juntos) | P0 | M | John e Arthur |
+| História | Como gestores, queremos saber quem fez cada commit para o briefing ser confiável | P1 | P | Arthur e John |
+| História | Como jogador, quero ver as 3 rotas da praia sem rolar a tela e tocar nas tropas com o dedo (greybox) | P1 | M | Arthur |
+| História | Como gestores, queremos as metas de tempo para matar e a tabela de status v0 | P1 | M | John |
+| História | Como gestores, queremos o roteiro do teste do núcleo | P2 | P | John |
+| Hipóteses | H-01 a H-15 das Propostas P0, uma issue `hipotese` cada | — | — | — |
 
 Etapas de uma sprint, nesta ordem: **planejamento → execução → revisão → fechada**.
 
