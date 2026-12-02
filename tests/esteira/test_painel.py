@@ -157,7 +157,7 @@ class TestEsperando(unittest.TestCase):
     def test_uma_busca_por_label_restrito(self):
         gh = FakeGitHub(respostas())
         coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
-        buscas = sorted(c for m, c, d in gh.chamadas if '?labels=' in c)
+        buscas = sorted(c for m, c, d in gh.chamadas if '?labels=' in c and 'labels=decisao' not in c)
         self.assertEqual(buscas, [f'{R}/issues?labels={l}&state=open&per_page=100'
                                   for l in ('aprovado-arthur', 'pronto-para-agente', 'refazer')])
 
@@ -404,3 +404,154 @@ class TestLerSprint(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# ---------- Plano 1.3: pedidos de resposta e dependências ----------
+from datetime import date as _date  # noqa: E402
+
+from tools.esteira.pedidos import Resposta, formatar_resposta  # noqa: E402
+
+DECISAO = ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100')
+
+
+def corpo_pedido(quem=('Arthur', 'John'), regra='todos', rec='A'):
+    return ('## Pergunta\nQual versão?\n\n## Opções\n- A: 4.3\n- B: 4.4\n\n'
+            f'## Recomendação\n{rec}\n\n## Quem responde\n' + '\n'.join(f'- {q}' for q in quem) +
+            f'\n\n## Regra\n{regra}\n')
+
+
+def pedido_issue(n, titulo='D11 · Versão do Godot', labels=('decisao', 'P0'), criada='2026-12-01T10:00:00Z', **kw):
+    i = aberta(n, list(labels), titulo=titulo)
+    i['body'] = corpo_pedido(**kw)
+    i['created_at'] = criada
+    return i
+
+
+def com_resposta(pessoa, login, opcao='A', quando='2026-12-02T09:00:00Z'):
+    return {'body': formatar_resposta(Resposta(pessoa, login, opcao, '', quando)), 'user': {'login': login}}
+
+
+def coments(n, *cs):
+    return {('GET', f'{R}/issues/{n}/comments?per_page=100'): list(cs)}
+
+
+class TestPedidosNoPainel(unittest.TestCase):
+    def _coleta(self, pessoa, pedidos, comentarios=None, abertas=None, hoje=_date(2026, 12, 2), **kw):
+        extra = {DECISAO: pedidos, ABERTAS: abertas if abertas is not None else list(pedidos), **(comentarios or {})}
+        p = coleta(pessoa, extra=extra, **kw)
+        p.hoje = hoje
+        return p
+
+    def test_uma_chamada_de_decisao_e_pedido_lido(self):
+        gh = FakeGitHub(respostas(extra={DECISAO: [pedido_issue(5)], ABERTAS: [], **coments(5)}))
+        p = coletar(gh, 'John', False, {'Milestone no GitHub': 'Sprint 1'})
+        caminhos = [c[1] for c in gh.chamadas]
+        self.assertEqual(caminhos.count(DECISAO[1]), 1)
+        self.assertEqual([(x.numero, e, o) for x, e, o in p.pedidos], [(5, 'aguardando', None)])
+
+    def test_pedido_pendente_aparece_no_topo_e_sem_alerta_p0(self):
+        p5 = pedido_issue(5)
+        p = self._coleta('John', [p5], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        itens = esperando(p)
+        self.assertEqual(itens[0].texto, 'D11 · Versão do Godot · responda: A, B · recomendação: A')
+        self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
+        txt = renderizar(p)
+        self.assertNotIn('P0 aberto sem responsável', txt)
+        self.assertTrue(txt.splitlines()[[l.startswith('ESPERANDO') for l in txt.splitlines()].index(True)]
+                        .startswith('ESPERANDO VOCÊ     1 itens: D11'))
+
+    def test_quem_ja_respondeu_nao_ve_a_linha(self):
+        p = self._coleta('Arthur', [pedido_issue(5)], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        self.assertEqual([i.texto for i in esperando(p) if 'responda' in i.texto], [])
+
+    def test_pronto_e_conflito(self):
+        pronto = self._coleta('Arthur', [pedido_issue(5)], coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')))
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        conflito = lambda pessoa: self._coleta(pessoa, [pedido_issue(5)], coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro', 'A'), com_resposta('John', 'Johnmaycon15', 'B')))
+        for pessoa in ('Arthur', 'John'):
+            self.assertTrue(esperando(conflito(pessoa))[0].texto.startswith('Em conflito: #5'))
+
+    def test_pronto_so_para_quem_esta_na_lista(self):
+        p = self._coleta('John', [pedido_issue(5, quem=('Arthur',))],
+                         coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        self.assertEqual(esperando(p), [])
+
+    def test_issue_decisao_antiga_mantem_comportamento_sem_duplicar(self):
+        velha = aberta(6, ['decisao', 'P0'], titulo='D3 · antiga')
+        velha['body'] = 'texto livre'
+        p = self._coleta('Arthur', [velha], {**coments(6, {'body': '@arthurfjadecastro?', 'user': {'login': 'x'}})},
+                         issues=[velha])
+        textos = [i.texto for i in esperando(p)]
+        self.assertEqual(p.pedidos, [])
+        self.assertEqual(sum('#6' in t and 'Decisão pedida' in t for t in textos), 1)
+        self.assertIn('#6 D3 · antiga: P0 aberto sem responsável', ' '.join(textos))
+
+    def test_pedido_na_sprint_nao_duplica_a_heuristica_antiga(self):
+        p5 = pedido_issue(5)
+        p = self._coleta('Arthur', [p5], coments(5, {'body': '@arthurfjadecastro?', 'user': {'login': 'x'}}),
+                         issues=[p5])
+        textos = [i.texto for i in esperando(p)]
+        self.assertFalse(any('Decisão pedida' in t for t in textos))
+        self.assertEqual(len(textos), 1)
+
+    def test_p0_sem_responsavel_continua_para_historia_e_nao_estruturado(self):
+        h = aberta(8, ['historia', 'P0', 'tam-P', 'refinando'])
+        p = self._coleta('Arthur', [pedido_issue(5)], coments(5), abertas=[h, pedido_issue(5)])
+        self.assertIn('#8 Issue 8: P0 aberto sem responsável', alertas_de_problemas(p))
+
+    def test_menu_limitado_com_varios_pedidos(self):
+        pedidos = [pedido_issue(n, titulo=f'D{n} · Pergunta bem comprida número {n}') for n in range(10, 18)]
+        cs = {}
+        for i in pedidos:
+            cs.update(coments(i['number']))
+        p = self._coleta('John', pedidos, cs)
+        linhas = renderizar(p).splitlines()
+        esp = [l for l in linhas if l.startswith('ESPERANDO')]
+        self.assertEqual(len(esp), 1)
+        self.assertIn('8 itens', esp[0])
+        self.assertIn('…', esp[0])
+        self.assertLess(len(esp[0]), 400)
+        self.assertEqual(len(montar_menu(p)), len(montar_menu(coleta('John'))))
+
+    def test_pedido_parado_gera_alerta(self):
+        p = self._coleta('Arthur', [pedido_issue(5, criada='2026-11-28T10:00:00Z')], coments(5))
+        self.assertTrue(any('parado' in a.lower() and '#5' in a for a in
+                            [i.texto for i in esperando(p)]))
+        p2 = self._coleta('Arthur', [pedido_issue(5, criada='2026-12-01T10:00:00Z')], coments(5))
+        self.assertFalse(any('parado' in i.texto.lower() for i in esperando(p2)))
+        p3 = self._coleta('Arthur', [pedido_issue(5, criada='2026-11-20T10:00:00Z')],
+                          coments(5, com_resposta('John', 'Johnmaycon15', quando='2026-12-01T10:00:00Z')))
+        self.assertFalse(any('parado' in i.texto.lower() for i in esperando(p3)))
+
+    def test_falha_no_pedido_nao_lanca(self):
+        p = coleta('John', extra={DECISAO: GitHubIndisponivel('x'), ABERTAS: []})
+        self.assertTrue(p.erro)
+        renderizar(p)
+
+
+class TestDependencias(unittest.TestCase):
+    def _p(self, pessoa='Arthur', labels=('historia', 'P1', 'tam-P', 'refinando'), aberto_dep=True):
+        h = aberta(8, list(labels))
+        h['body'] = '## Critérios de aceite\n- [ ] x\n\nDepende de: #5\n'
+        abertas = [h] + ([aberta(5, ['decisao'])] if aberto_dep else [])
+        return coleta(pessoa, issues=[h], extra={ABERTAS: abertas, **subs(8)}), h
+
+    def test_historia_bloqueada_nao_e_oferecida_para_autorizar(self):
+        p, _ = self._p()
+        self.assertFalse(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+
+    def test_sem_dependencia_aberta_e_oferecida(self):
+        p, _ = self._p(aberto_dep=False)
+        self.assertTrue(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+
+    def test_historia_autorizada_com_dependencia_aberta_alerta(self):
+        p, _ = self._p(labels=('historia', 'P1', 'tam-P', 'pronto-para-agente'))
+        self.assertTrue(any('#8' in i.texto and 'depende de #5' in i.texto.lower() for i in esperando(p)))
+        self.assertIn('depende de #5', renderizar(p).lower())
+
+    def test_bloqueios_exposto(self):
+        from tools.esteira.painel import bloqueios
+        p, h = self._p()
+        self.assertEqual(bloqueios(p, h), [5])

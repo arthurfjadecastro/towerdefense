@@ -18,7 +18,8 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
-from tools.esteira.painel import (alertas_de_problemas, coletar, esperando, ler_sprint,
+from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, esperando, ler_sprint,
+                                  pedidos_para_responder,
                                   renderizar)
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
@@ -88,7 +89,8 @@ def _pendencias(p) -> str:
         for etapa in ETAPAS + ['sem etapa']:
             for i in por_etapa.get(etapa, []):
                 nomes = ', '.join(a.get('login', '') for a in i.get('assignees', [])) or 'sem responsável'
-                linhas.append(f"- [{etapa}] #{i['number']} {i.get('title', '')} · {nomes} · {i.get('html_url', '')}")
+                bloq = ''.join(f' · bloqueada por #{n}' for n in bloqueios(p, i))
+                linhas.append(f"- [{etapa}] #{i['number']} {i.get('title', '')} · {nomes}{bloq} · {i.get('html_url', '')}")
     return '\n'.join(linhas)
 
 
@@ -120,6 +122,12 @@ def _ajuda(p) -> str:
         onde = 'GitHub indisponível ou build quebrado.'
         passo, palavra, ancora = ('Próximo passo: avisar quem cuida do PC e tentar de novo depois.',
                                   'diga "painel" para ver de novo', 'problemas-comuns')
+    elif pedidos_para_responder(p):
+        pedido = pedidos_para_responder(p)[0]
+        onde = f'Você tem {len(pedidos_para_responder(p))} pedido(s) de resposta esperando.'
+        cod = pedido.codigo or f'o pedido #{pedido.numero}'
+        passo = f'Próximo passo: responder a {cod}' + (f' (#{pedido.numero})' if pedido.codigo else '')
+        palavra, ancora = f'diga "responder a {cod}"', 'comandos'
     elif itens:
         onde = f"Você tem {len(itens)} item(ns) esperando" + (f"; etapas: {', '.join(etapas)}." if etapas else '.')
         passo, palavra, ancora = f'Próximo passo: {itens[0].texto}', 'diga "pendências"', 'comandos'

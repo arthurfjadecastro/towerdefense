@@ -7,7 +7,7 @@ description: Menu do dia do Tower Defense Tactics, entrada principal da esteira.
 
 1. Se o contexto da sessão tem o bloco "Pessoa: Arthur" ou "Pessoa: John", use-a. Se a pessoa é desconhecida (comum no celular, na nuvem), pergunte "Arthur ou John?" uma vez e guarde a resposta pela sessão.
 2. Rode `python tools/esteira.py painel --pessoa <Arthur|John>` (em Mac/Linux, `python3`).
-3. Mostre a saída exatamente como veio: cabeçalho e opções numeradas. Não invente itens, links nem números. Alertas (estrutura das issues, P0 sem responsável, "Validação incompleta (GitHub lento)") e a linha "P0 ABERTOS" vêm do painel: mostre-os e, se pedirem, explique em português simples.
+3. Mostre a saída exatamente como veio: cabeçalho e opções numeradas. Não invente itens, links nem números. Em "ESPERANDO VOCÊ", os pedidos de resposta vêm primeiro (uma linha por pedido que a pessoa ainda precisa responder, "Pronto para registrar" e "Em conflito"); se a pessoa quiser responder, chame a skill `responder`. Histórias com "bloqueada por #n" dependem de algo ainda aberto. Alertas (estrutura das issues, P0 sem responsável, "Validação incompleta (GitHub lento)") e a linha "P0 ABERTOS" vêm do painel: mostre-os e, se pedirem, explique em português simples.
 4. Termine perguntando: "Qual opção? Pode responder com o número ou com palavras."
 5. A pessoa responde por número ou por palavras. Chame a skill da opção:
    - Testar: `testar`

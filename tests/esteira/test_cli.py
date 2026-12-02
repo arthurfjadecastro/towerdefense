@@ -168,6 +168,30 @@ class TestCli(unittest.TestCase):
         issue['labels'] = [{'name': 'em-andamento'}]
         self.assertIn('docs/TUTORIAL.md#comandos', cli._ajuda(p))
 
+    def test_ajuda_com_pedido_pendente_aponta_para_responder(self):
+        from tests.esteira.test_painel import DECISAO, pedido_issue, coments, ABERTAS
+        gh = FakeGitHub(base({DECISAO: [pedido_issue(5)], ABERTAS: [], **coments(5)}), repo=REPO)
+        codigo, out = rodar(['ajuda', '--pessoa', 'John'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Próximo passo: responder a D11 (#5)', out)
+        self.assertIn('Palavra ou comando: diga "responder a D11"', out)
+
+    def test_pendencias_mostra_pedido_primeiro_e_historia_bloqueada(self):
+        from tests.esteira.test_painel import DECISAO, pedido_issue, coments, ABERTAS, aberta
+        h = aberta(8, ['historia', 'P1', 'tam-P', 'refinando'], titulo='Montar tropa')
+        h['body'] = 'Depende de: #5'
+        h['state'] = 'open'
+        gh = FakeGitHub(base({
+            ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
+            ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): [h],
+            DECISAO: [pedido_issue(5)], ABERTAS: [pedido_issue(5), h],
+            ('GET', f'{R}/issues/8/sub_issues?per_page=100'): [], **coments(5)}), repo=REPO)
+        with mock.patch.object(cli, 'ler_sprint', return_value={'Milestone no GitHub': 'Sprint 1'}):
+            _, out = rodar(['pendencias', '--pessoa', 'John'], gh)
+        self.assertTrue(out.splitlines()[1].startswith('- D11 · Versão do Godot · responda: A, B'))
+        self.assertIn('#8 Montar tropa', out)
+        self.assertIn('bloqueada por #5', out)
+
     def test_sem_pessoa_ou_invalida(self):
         for argv in (['painel'], ['ajuda', '--pessoa', 'Maria']):
             gh = FakeGitHub(base(), repo=REPO)

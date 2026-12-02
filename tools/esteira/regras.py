@@ -200,8 +200,11 @@ class Problema:
     leve: bool
 
 
-def problemas_estruturais(issues: list[dict], pais: dict[int, int | None]) -> list[Problema]:
-    """Problemas de estrutura das issues refinadas. `pais` mapeia filho -> pai (ou None)."""
+def problemas_estruturais(issues: list[dict], pais: dict[int, int | None],
+                          isentos_p0: frozenset | set = frozenset()) -> list[Problema]:
+    """Problemas de estrutura das issues refinadas. `pais` mapeia filho -> pai (ou None).
+
+    `isentos_p0`: pedidos de resposta, cujos responsáveis são a lista "Quem responde"."""
     out: list[Problema] = []
     for i in issues:
         if not refinada(i):
@@ -211,7 +214,7 @@ def problemas_estruturais(issues: list[dict], pais: dict[int, int | None]) -> li
         prios = _do_grupo(i, LABELS_PRIORIDADE)
         if _labels(i) & {'hipotese', 'decisao'}:
             # itens de gestão: fora da hierarquia; só o P0 sem responsável vale
-            if 'P0' in prios and not i.get('assignees'):
+            if 'P0' in prios and not i.get('assignees') and n not in isentos_p0:
                 out.append(Problema(n, 'P0 aberto sem responsável', False))
             continue
         tams = _do_grupo(i, LABELS_TAMANHO)
