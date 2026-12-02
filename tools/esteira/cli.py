@@ -229,7 +229,7 @@ def _cmd_novo(gh, args) -> int:
     try:
         r = criar_issue(gh, args.tipo, args.titulo, args.descricao, args.criterio or [],
                         args.futuro, autor, args.relacionada)
-    except UmaHistoriaPorPR as e:
+    except ValueError as e:
         print(e)
         return 1
     except GitHubIndisponivel as e:

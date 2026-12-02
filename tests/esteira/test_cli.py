@@ -50,6 +50,7 @@ class TestCliEscrita(unittest.TestCase):
                              '--autor', 'Arthur'], FakeGitHub(repo=REPO))
         self.assertEqual(codigo, 1)
         self.assertIn('Tipo inválido', out)
+        self.assertNotIn('Não consegui registrar', out)
 
     def test_novo_relacionada(self):
         gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 3, 'html_url': 'https://x/3'}}, repo=REPO)
