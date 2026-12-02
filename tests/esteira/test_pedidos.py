@@ -183,6 +183,15 @@ class Estado(unittest.TestCase):
         rs = [resp('Arthur', 'A', '1'), resp('John', 'B', '2')]
         self.assertEqual(estado(p, rs, False, False)[:2], ('pronto para registrar', 'B'))
 
+    def test_nome_com_caixa_diferente_e_o_mesmo(self):
+        rs = [resp('Arthur', 'A', '1'), resp('John', 'B', '2'), resp('arthur', 'B', '3')]
+        self.assertEqual(estado(pedido(), rs, False, False)[:2], ('pronto para registrar', 'B'))
+
+    def test_pedido_lista_nome_em_minuscula(self):
+        p = pedido(quem=('arthur', 'john'))
+        rs = [resp('Arthur', 'A', '1'), resp('John', 'A', '2')]
+        self.assertEqual(estado(p, rs, False, False)[:2], ('pronto para registrar', 'A'))
+
     def test_fechado_e_registrado_decidido(self):
         rs = [resp('Arthur', 'A', '1'), resp('John', 'A', '2')]
         self.assertEqual(estado(pedido(), rs, True, True)[0], 'decidido')

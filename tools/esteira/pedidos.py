@@ -109,8 +109,12 @@ def ler_respostas(comentarios: list[dict]) -> list[Resposta]:
     return lidas
 
 
-def _mesma_pessoa(a: str, b: str) -> bool:
-    return a.strip().lower() == b.strip().lower()
+def _canonico(pessoa: str, quem: tuple[str, ...]) -> str | None:
+    """O nome listado em "Quem responde" que corresponde a `pessoa` (sem diferenciar caixa), ou None."""
+    for q in quem:
+        if q.strip().lower() == pessoa.strip().lower():
+            return q
+    return None
 
 
 def estado(pedido: Pedido, respostas: list[Resposta], fechado: bool,
@@ -118,8 +122,8 @@ def estado(pedido: Pedido, respostas: list[Resposta], fechado: bool,
     """(estado, opção escolhida ou None, avisos). Sempre calculado do pedido e das respostas atuais."""
     avisos: list[str] = []
     validas: list[Resposta] = []
-    # só pessoas listadas contam; vale a última resposta de cada uma
-    listadas = [r for r in respostas if any(_mesma_pessoa(r.pessoa, q) for q in pedido.quem)]
+    # só pessoas listadas contam (com o nome como está no pedido); vale a última resposta de cada uma
+    listadas = [replace(r, pessoa=c) for r in respostas if (c := _canonico(r.pessoa, pedido.quem))]
     for r in ultimas_por_pessoa(listadas).values():
         letra = r.opcao.strip().upper()
         if letra in pedido.opcoes:
@@ -134,8 +138,7 @@ def estado(pedido: Pedido, respostas: list[Resposta], fechado: bool,
         else:
             calculado = 'aguardando'
     else:
-        responderam = {r.pessoa.strip().lower() for r in validas}
-        if not all(q.strip().lower() in responderam for q in pedido.quem):
+        if {r.pessoa for r in validas} != set(pedido.quem):
             calculado = 'aguardando'
         elif len({r.opcao for r in validas}) == 1:
             escolhida, calculado = validas[0].opcao, 'pronto para registrar'
