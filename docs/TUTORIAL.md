@@ -89,11 +89,15 @@ Se já estiver tudo ativo, pule.
 ### 3. O que você vai ver
 
 ```
-Olá, John · Sprint 1, dia 2 de 7 · Marco 0 · Preparação
-ESPERANDO VOCÊ     D10 · Perspectiva do jogo: 2D, 2,5D ou 3D · responda: A, B, C · recomendação: A; D11 · Versão do Godot e renderizador · responda: A, B · recomendação: A; …
+Olá, John · Sprint 1 · Marco 0
+ESPERANDO VOCÊ
+  D10 · 2D, 2,5D ou 3D?
+    recomendação: A
+  D11 · Versão do Godot
+    recomendação: A
 ```
 
-Os números e os nomes mudam de dia para dia. Cada item em "ESPERANDO VOCÊ" é um **pedido de resposta**: uma pergunta que só você e o Arthur podem decidir.
+Esses são os pedidos que só você pode responder (a tela real mostra também o dia da sprint e as letras das opções). Os números e os nomes mudam de dia para dia. Cada item em "ESPERANDO VOCÊ" é um **pedido de resposta**: uma pergunta que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -105,7 +109,7 @@ Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 2. O Claude mostra a mensagem completa: a pergunta, as opções (A, B, C) e a recomendação.
 3. Ele pergunta qual opção você escolhe. Diga a letra. Se quiser, deixe um comentário.
 4. Ele pergunta se pode registrar ("Registro a opção B como resposta de John?"). Diga `sim`.
-5. A resposta fica gravada **na sua conta** do GitHub. Ninguém responde por você.
+5. A resposta fica registrada na conta usada na sessão; o Claude recusa se a conta for de outra pessoa da equipe.
 6. Faça o mesmo com `responder a D11`.
 
 Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisão. Veja "Pedidos de resposta" mais abaixo.
@@ -131,7 +135,7 @@ O que você **não** pode fazer: `aprovar` e colocar a etiqueta `pronto-para-age
 | O que você fez | Para onde vai |
 |---|---|
 | Ideia, resposta a um pedido, homologação | Direto para issues e comentários no GitHub. Não precisa de PR |
-| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR**. O Arthur aprova. Você nunca manda nada direto para o `main` |
+| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR** (pedido para juntar o trabalho ao jogo). Em palavras simples: suas mudanças vão para uma cópia separada e o Arthur revisa antes de entrar no jogo. Você nunca manda nada direto para o `main` |
 
 Os commits dessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
 
@@ -166,7 +170,7 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois | Todos | Cria um pedido de resposta (veja "Pedidos de resposta") | Cria issue |
 | `responder` | responder, minha resposta é, responder a D10 | Arthur e John (cada um por si) | Registra a sua resposta num pedido; quando todos responderam, propõe registrar a decisão | Comentário; registro só após o ok |
 | `scrum-master` | (entra sozinho no `menu`) | Todos | Facilita o dia: cobra pedidos, mostra o que trava e propõe o próximo passo. Nunca decide | Não |
-| `ajuda` | ajuda, help, como avanço, não sei o que fazer Todos | Diz onde você está e o próximo passo | Não |
+| `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
 | `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
 
 Como o `aprovar` funciona:
@@ -403,6 +407,9 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 | O que dizer | `fechar sprint` (também aparece no menu quando a sprint vence) |
 | O que acontece | O Claude lista o que fechou e o que ficou aberto e mostra as métricas da sprint (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
 | Onde olhar | `docs/ROADMAP.md` (sprint atual e histórico de ajustes) e a nova sprint no GitHub. |
+
+A sprint vai de terça a segunda.
+
 ### 7. "Uma decisão a dois"
 
 | | |
@@ -411,8 +418,6 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 | O que dizer | Quem tem a dúvida: `preciso que o John decida` (ou `pedir`). Depois cada um: `oi` e `responder a D10` |
 | O que acontece | 1) O Claude cria o pedido e mostra o link. 2) Cada um aparece em "ESPERANDO VOCÊ" no `oi` e responde pela própria sessão. 3) Se escolheram a mesma opção, o pedido fica pronto para registrar e o Claude pergunta "Posso registrar a decisão?". 4) Com o "ok", ele registra, fecha o pedido e avisa as histórias. Se escolheram opções diferentes, ele mostra as duas respostas e propõe conversar, escolher uma terceira opção ou adiar |
 | Onde olhar | O pedido no GitHub (etiqueta `decisao`, depois `decidido`) |
-
-A sprint vai de terça a segunda.
 
 ---
 
