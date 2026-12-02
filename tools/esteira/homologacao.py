@@ -43,16 +43,35 @@ def questionario(corpo_issue: str) -> list[str]:
     return criterios_da_issue(corpo_issue) + PERGUNTAS_FIXAS
 
 
+def linha_json(dados: dict) -> str:
+    """Linha `<!--json:...-->` com `<` e `>` escapados: o JSON nunca fecha o comentário HTML."""
+    texto = json.dumps(dados, ensure_ascii=True)
+    texto = texto.replace('<', '\\u003c').replace('>', '\\u003e')
+    return f'<!--json:{texto}-->'
+
+
+def ler_linha_json(corpo: str) -> dict | None:
+    """Dados da primeira linha `<!--json:...-->` do corpo; None se faltar ou não for um objeto JSON."""
+    for linha in corpo.splitlines():
+        m = _DADOS.match(linha.strip())
+        if m:
+            try:
+                d = json.loads(m.group(1))
+            except ValueError:
+                return None
+            return d if isinstance(d, dict) else None
+    return None
+
+
 def _celula(texto: str) -> str:
     return str(texto).replace('|', '\\|').replace('\r', '').replace('\n', ' ')
 
 
 def formatar_comentario(h: Homologacao) -> str:
-    dados = json.dumps({
+    dados = linha_json({
         'pessoa': h.pessoa, 'veredito': h.veredito, 'criterios': h.criterios,
-        'comentario': h.comentario, 'quando': h.quando, 'sha': h.sha}, ensure_ascii=True)
-    dados = dados.replace('<', '\\u003c').replace('>', '\\u003e')  # nunca fecha o comentário HTML
-    linhas = [MARCADOR, f'<!--json:{dados}-->', '',
+        'comentario': h.comentario, 'quando': h.quando, 'sha': h.sha})
+    linhas = [MARCADOR, dados, '',
               f'**Homologação de {_celula(h.pessoa)}**: {_celula(h.veredito)}', '',
               '| Critério | Resultado |', '| --- | --- |']
     linhas += [f'| {_celula(c)} | {_celula(r)} |' for c, r in h.criterios.items()]
@@ -67,24 +86,21 @@ def ler_homologacoes(comentarios: list[dict]) -> list[Homologacao]:
         corpo = c.get('body') or ''
         if MARCADOR not in corpo:
             continue
-        for linha in corpo.splitlines():
-            m = _DADOS.match(linha.strip())
-            if not m:
-                continue
-            try:
-                d = json.loads(m.group(1))
-                autor = (c.get('user') or {}).get('login', '')
-                lidas.append(Homologacao(
-                    pessoa=PESSOA_DA_CONTA.get(autor, d['pessoa']),  # conta conhecida manda no nome
-                    autor_login=autor,
-                    veredito=d['veredito'],
-                    criterios=dict(d.get('criterios', {})),
-                    comentario=d.get('comentario', ''),
-                    quando=d.get('quando', ''),
-                    sha=str(d.get('sha') or '')))
-            except (ValueError, KeyError, TypeError):
-                pass
-            break
+        d = ler_linha_json(corpo)
+        if d is None:
+            continue
+        try:
+            autor = (c.get('user') or {}).get('login', '')
+            lidas.append(Homologacao(
+                pessoa=PESSOA_DA_CONTA.get(autor, d['pessoa']),  # conta conhecida manda no nome
+                autor_login=autor,
+                veredito=d['veredito'],
+                criterios=dict(d.get('criterios', {})),
+                comentario=d.get('comentario', ''),
+                quando=d.get('quando', ''),
+                sha=str(d.get('sha') or '')))
+        except (ValueError, KeyError, TypeError):
+            pass
     return lidas
 
 
