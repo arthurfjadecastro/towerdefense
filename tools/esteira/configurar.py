@@ -4,7 +4,7 @@ from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABE
                                   LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
 
 CORES = {'etapa': '1d76db', 'tipo': 'fbca04', 'marco': '5319e7', 'sinal': 'd93f0b',
-         'nivel': '0e8a16', 'prioridade': 'b60205', 'tamanho': 'c5def5'}
+         'nivel': '0e8a16', 'decisao': '0e8a16', 'prioridade': 'b60205', 'tamanho': 'c5def5'}
 PROTECAO = {
     'required_status_checks': {'strict': False, 'contexts': ['testes']},
     'enforce_admins': False,
@@ -21,7 +21,8 @@ AVISO_SEM_PLANO = ('Proteção do main indisponível neste repositório (o GitHu
 
 def _labels_com_cor() -> list[tuple[str, str]]:
     grupos = [('etapa', LABELS_ETAPA), ('tipo', LABELS_TIPO), ('marco', LABELS_MARCO), ('sinal', LABELS_SINAL),
-              ('nivel', LABELS_NIVEL), ('prioridade', LABELS_PRIORIDADE), ('tamanho', LABELS_TAMANHO)]
+              ('nivel', LABELS_NIVEL), ('prioridade', LABELS_PRIORIDADE), ('tamanho', LABELS_TAMANHO),
+              ('decisao', frozenset({'decidido'}))]
     return [(n, CORES[k]) for k, conj in grupos for n in sorted(conj)]
 
 

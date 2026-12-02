@@ -127,7 +127,7 @@ def _ajuda(p) -> str:
         onde = f'Você tem {len(pedidos_para_responder(p))} pedido(s) de resposta esperando.'
         cod = pedido.codigo or f'o pedido #{pedido.numero}'
         passo = f'Próximo passo: responder a {cod}' + (f' (#{pedido.numero})' if pedido.codigo else '')
-        palavra, ancora = f'diga "responder a {cod}"', 'comandos'
+        palavra, ancora = f'diga "responder a {cod}"', 'pedidos-de-resposta'
     elif itens:
         onde = f"Você tem {len(itens)} item(ns) esperando" + (f"; etapas: {', '.join(etapas)}." if etapas else '.')
         passo, palavra, ancora = f'Próximo passo: {itens[0].texto}', 'diga "pendências"', 'comandos'

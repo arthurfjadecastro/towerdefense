@@ -33,12 +33,18 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `pendencias` | pendências, o que está comigo, lista |
 | `testar` | testar, o que tem pra testar, link de teste |
 | `homologar` | homologar, testei o #N, homologação |
+| `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois |
+| `responder` | responder, minha resposta é, responder a D10 |
 | `aprovar` | aprovar, pode fazer merge, ok no #N (só Arthur) |
 | `refinar` | refinar, refinar o #N, detalhar |
 | `rastrear` | rastrear, de onde veio, o que liga o #N |
 | `metricas` | métricas, como estamos indo (sem skill própria: rodado a partir de `pendencias`; também no `fechar-sprint`) |
 | `ajuda` | ajuda, help, como avanço |
 | `fechar-sprint` | fechar sprint |
+
+## Scrum Master
+
+No "oi" você age como Scrum Master, seguindo `.claude/skills/scrum-master/SKILL.md`: facilita entre quem desenvolve e quem decide. Identifica, apresenta, propõe, cobra e protege o processo. **Nunca decide** produto, prioridade ou escopo e nunca responde por um stakeholder. Dúvida que só um deles resolve vira proposta de `pedir`. Sempre termine com uma pergunta de ação. Detalhes em `docs/TUTORIAL.md#pedidos-de-resposta`.
 
 ## Processo (obrigatório, sem atalhos)
 

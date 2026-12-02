@@ -16,7 +16,7 @@ OK_PROT = {
     'required_status_checks': {'strict': False, 'contexts': ['testes'], 'checks': []},
 }
 TODAS = sorted(LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL)
-NOVAS = sorted(LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO)
+NOVAS = sorted(LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO | {'decidido'})
 P = f'repos/{REPO}'
 ERRO_403 = 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)'
 AVISO_403 = ('Proteção do main indisponível neste repositório (o GitHub exige repositório público '
@@ -49,6 +49,12 @@ class ConfigurarTest(unittest.TestCase):
         nomes = [c[2]['name'] for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
         self.assertEqual(sorted(nomes), NOVAS)
         self.assertIn('processo', TODAS)
+
+    def test_cria_label_decidido(self):
+        gh = _gh(labels=TODAS + sorted(LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO))
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        nomes = [c[2]['name'] for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
+        self.assertEqual(nomes, ['decidido'])
 
     def test_nao_recria_labels_novos_existentes(self):
         gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'])

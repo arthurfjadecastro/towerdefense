@@ -69,21 +69,81 @@ Pelo celular você usa o mesmo caminho do John (veja abaixo), dizendo "Arthur" q
 
 ## Primeiros passos: John
 
-Você usa **só o Claude no celular**, em sessões na nuvem. Nada de instalar programa.
+Você usa **só o Claude no celular**, em sessões na nuvem. Nada de instalar programa. Este é o roteiro do seu primeiro dia, depois que a esteira estiver publicada no repositório de verdade.
 
-| # | Passo | Como | Pronto quando |
-|---|---|---|---|
-| 1 | Ligar os plugins (uma vez) | Abra o **claude.ai no navegador** e vá em `claude.ai/customize/plugins`. Ative `superpowers` e o plugin do Matt Pocock | Os dois aparecem como ativos |
-| 2 | Conectar o repositório | No Claude, conecte o repositório `arthurfjadecastro/towerdefense` | O repositório aparece na lista |
-| 3 | Abrir uma sessão nele | Inicie uma sessão no repositório | A sessão abre |
-| 4 | Dizer "oi" | Escreva `oi` | O Claude pergunta "Arthur ou John?" |
-| 5 | Responder "John" | Escreva `John` | O menu aparece com o seu nome |
+### 1. Uma vez só, no navegador
 
-Detalhes que ajudam:
+| # | O que fazer | Pronto quando |
+|---|---|---|
+| 1 | Abra `claude.ai/customize/plugins` e ative `superpowers` e o plugin do Matt Pocock | Os dois aparecem como ativos |
+| 2 | Confira que o app do Claude enxerga o repositório `arthurfjadecastro/towerdefense` | O repositório aparece na lista ao abrir uma sessão nova |
 
-- O passo 1 é feito no navegador porque a documentação do Claude não diz se dá para fazer pelo app. Se já estiver ativo, pule.
-- Na nuvem o Claude **não sabe quem você é**. Por isso ele pergunta "Arthur ou John?" uma vez por sessão. Responda sempre.
-- Os commits feitos nessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
+Se já estiver tudo ativo, pule.
+
+### 2. Abrir a sessão e dizer "oi"
+
+1. No app do Claude, abra uma sessão nova **no repositório** `towerdefense`.
+2. Escreva `oi`.
+3. Se o Claude perguntar "Arthur ou John?", responda `John`. Na nuvem ele não sabe quem você é, então pergunta uma vez por sessão.
+
+### 3. O que você vai ver
+
+```
+Olá, John · Sprint 1, dia 2 de 7 · Marco 0 · Preparação
+ESPERANDO VOCÊ     D10 · Perspectiva do jogo: 2D, 2,5D ou 3D · responda: A, B, C · recomendação: A; D11 · Versão do Godot e renderizador · responda: A, B · recomendação: A; …
+```
+
+Os números e os nomes mudam de dia para dia. Cada item em "ESPERANDO VOCÊ" é um **pedido de resposta**: uma pergunta que só você e o Arthur podem decidir.
+
+Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
+
+> Próximo passo: responder a D10 (#4) · diga "responder a D10"
+
+### 4. Responder à D10 (e depois à D11)
+
+1. Escreva `responder a D10`.
+2. O Claude mostra a mensagem completa: a pergunta, as opções (A, B, C) e a recomendação.
+3. Ele pergunta qual opção você escolhe. Diga a letra. Se quiser, deixe um comentário.
+4. Ele pergunta se pode registrar ("Registro a opção B como resposta de John?"). Diga `sim`.
+5. A resposta fica gravada **na sua conta** do GitHub. Ninguém responde por você.
+6. Faça o mesmo com `responder a D11`.
+
+Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisão. Veja "Pedidos de resposta" mais abaixo.
+
+### 5. O que você pode dizer
+
+| Diga | O que acontece |
+|---|---|
+| `menu` ou `oi` | Mostra o seu dia e as opções |
+| `pendências` | Lista o que espera por você, com links |
+| `tive uma ideia` (ou `novo`) | Registra a ideia como issue. Não entra na sprint sozinha |
+| `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
+| `responder a D10` | Responde a um pedido |
+| `testar` | Mostra o que há para jogar e o link |
+| `homologar` | Conduz o teste do trabalho do Arthur e registra o resultado |
+| `rastrear o #N` | Mostra de onde veio uma issue e o que a liga a outras |
+| `ajuda` | Diz onde você está e o próximo passo |
+
+O que você **não** pode fazer: `aprovar` e colocar a etiqueta `pronto-para-agente`. Por quê: só o Arthur autoriza e aprova (veja "Regra de ouro"). Se a etiqueta for colocada por você, ela é ignorada.
+
+### 6. Como o seu trabalho chega ao GitHub
+
+| O que você fez | Para onde vai |
+|---|---|
+| Ideia, resposta a um pedido, homologação | Direto para issues e comentários no GitHub. Não precisa de PR |
+| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR**. O Arthur aprova. Você nunca manda nada direto para o `main` |
+
+Os commits dessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
+
+### 7. Como tirar o melhor da esteira
+
+1. Comece todo dia com `oi`.
+2. Responda primeiro os pedidos que esperam você: eles destravam o resto.
+3. Registre toda ideia com `tive uma ideia`, em vez de mandar no WhatsApp.
+4. Seja específico nos critérios de aceite: "a torre atira a cada 2 segundos" vale mais que "atira bem".
+5. Teste pelo link no celular e depois faça a homologação (`homologar`). Comentário solto não vale.
+6. Na dúvida, diga `ajuda`.
+7. Uma coisa por mensagem.
 
 ---
 
@@ -103,7 +163,10 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `refinar` | refinar, refinar o #N, detalhar | Arthur e John | Define nível, prioridade, tamanho, pai e hipótese da issue (veja "Níveis e prioridades") | Etiquetas e vínculo de pai, só após o seu sim |
 | `rastrear` | rastrear, de onde veio, o que liga o #N | Todos | Mostra de onde o item veio: hipótese, épico, história, tarefas, PR e homologação | Não |
 | `metricas` | métricas, como estamos indo (sem skill própria: o Claude roda o comando a partir de `pendencias`; também aparecem ao `fechar sprint`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
-| `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
+| `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois | Todos | Cria um pedido de resposta (veja "Pedidos de resposta") | Cria issue |
+| `responder` | responder, minha resposta é, responder a D10 | Arthur e John (cada um por si) | Registra a sua resposta num pedido; quando todos responderam, propõe registrar a decisão | Comentário; registro só após o ok |
+| `scrum-master` | (entra sozinho no `menu`) | Todos | Facilita o dia: cobra pedidos, mostra o que trava e propõe o próximo passo. Nunca decide | Não |
+| `ajuda` | ajuda, help, como avanço, não sei o que fazer Todos | Diz onde você está e o próximo passo | Não |
 | `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
 
 Como o `aprovar` funciona:
@@ -144,7 +207,8 @@ Sinais:
 
 | Etiqueta | Quer dizer |
 |---|---|
-| `decisao` | Alguém precisa decidir. O comentário diz quem. |
+| `decisao` | Pedido de resposta: alguém precisa decidir (veja "Pedidos de resposta"). |
+| `decidido` | O pedido foi respondido e a decisão registrada. |
 | `bloqueado` | Não dá para seguir. O comentário diz o motivo. |
 | `aprovado-arthur` | O Arthur aprovou o PR. Só vale se foi ele quem colocou, depois do último commit do PR. Um "não homologo" tira a etiqueta. |
 
@@ -211,9 +275,46 @@ Uma issue com a etiqueta `decisao` é uma pergunta que alguém precisa responder
 
 ---
 
+## Pedidos de resposta
+
+Um **pedido de resposta** é uma pergunta com opções, feita a quem precisa decidir. Ele é uma issue com a etiqueta `decisao` e fica no GitHub.
+
+Um pedido tem sempre estas partes: pergunta, opções (A, B, C), recomendação, quem responde (Arthur, John ou os dois), a regra e, se houver, o que ele destrava.
+
+| Regra | Quer dizer |
+|---|---|
+| `todos` | Todos da lista precisam responder, e a escolha tem de ser a mesma. É para decisão conjunta |
+| `qualquer um` | Basta uma resposta. É para pergunta do dia a dia. Se as respostas diferem, vale a mais recente |
+
+Em que estado um pedido pode estar:
+
+| Estado | Quer dizer |
+|---|---|
+| Aguardando | Falta alguém responder |
+| Em conflito | Todos responderam, mas escolheram opções diferentes. O Claude mostra as respostas lado a lado; vocês conversam. Ele não escolhe por vocês |
+| Pronto para registrar | Todos responderam a mesma opção. Falta o "ok" para registrar |
+| Decidido | A decisão foi registrada e o pedido fechado, com a etiqueta `decidido` |
+
+Como funciona:
+
+1. **Criar:** diga `preciso que o John decida` (ou `pedir`). O Claude pergunta o essencial, mostra o pedido pronto e só cria depois do seu "sim". As histórias que dependem da resposta ganham a linha `Depende de: #n`.
+2. **Responder:** cada pessoa diz `responder a D10` na sua sessão. A resposta fica na conta de quem respondeu; ninguém responde pelo outro.
+3. **Registrar:** quando todos concordam, o Claude pergunta "Posso registrar a decisão?". Com o "ok", ele comenta o resultado no pedido, coloca `decidido`, fecha o pedido e avisa as histórias que dependiam dele.
+4. **Escopo:** se a decisão tem código do escopo (por exemplo D10), o Claude propõe separadamente atualizar o `docs/MVP_ESCOPO.md`. É outro "ok".
+
+Se a decisão for registrada e o último passo falhar, a decisão continua valendo; é só pedir de novo para o Claude continuar.
+
+Uma história que depende de um pedido ainda aberto aparece no menu como "bloqueada por #n". Pedido parado há mais de 2 dias é cobrado no menu.
+
+### O Scrum Master
+
+Quando você diz `oi`, o Claude age como **Scrum Master**: o facilitador entre quem desenvolve e quem decide. Ele mostra o que avançou, o que está travado e por quem, os seus pedidos de resposta e uma proposta do dia. Ele **nunca decide** produto, prioridade ou escopo, e nunca responde por você. Sempre termina com uma pergunta, por exemplo "Responde agora a D10?".
+
+---
+
 ## Roteiros
 
-Seis situações comuns, prontas para seguir.
+Sete situações comuns, prontas para seguir.
 
 ### 1. "Tive uma ideia"
 
@@ -302,6 +403,14 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 | O que dizer | `fechar sprint` (também aparece no menu quando a sprint vence) |
 | O que acontece | O Claude lista o que fechou e o que ficou aberto e mostra as métricas da sprint (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
 | Onde olhar | `docs/ROADMAP.md` (sprint atual e histórico de ajustes) e a nova sprint no GitHub. |
+### 7. "Uma decisão a dois"
+
+| | |
+|---|---|
+| Quem | Arthur e John |
+| O que dizer | Quem tem a dúvida: `preciso que o John decida` (ou `pedir`). Depois cada um: `oi` e `responder a D10` |
+| O que acontece | 1) O Claude cria o pedido e mostra o link. 2) Cada um aparece em "ESPERANDO VOCÊ" no `oi` e responde pela própria sessão. 3) Se escolheram a mesma opção, o pedido fica pronto para registrar e o Claude pergunta "Posso registrar a decisão?". 4) Com o "ok", ele registra, fecha o pedido e avisa as histórias. Se escolheram opções diferentes, ele mostra as duas respostas e propõe conversar, escolher uma terceira opção ou adiar |
+| Onde olhar | O pedido no GitHub (etiqueta `decisao`, depois `decidido`) |
 
 A sprint vai de terça a segunda.
 

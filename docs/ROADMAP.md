@@ -72,8 +72,10 @@ Itens pedidos antes de a esteira estar no GitHub. Na publicação, cada um vira 
 | Data | Quem pediu | Texto original | Natureza | Observação |
 |---|---|---|---|---|
 | 2026-12-01 | Arthur | "deixar em backlog para discutir com john sobre: Revisão crítica de gameplay" | `definicao` | Discutir com o John; escopo a definir na conversa |
-| 2026-12-02 | Arthur | "deixar pendente de definição arthur e john definirem se vai ser 2d, 2,5D ou 3d para termos a resposta em como avançar aqui no godot" | `definicao` + `decisao`, P0 | Decisão D10 do escopo; bloqueia a história da tela inicial. Entra na Sprint 1 (não em `futuro`) |
-| 2026-12-02 | Arthur | "antes vamos precisar decidir qual godot usar né, então fica pendente de arthur e john para avançarmos" | `definicao` + `decisao`, P0 | Decisão D11 do escopo (versão do Godot e renderizador); bloqueia a história da tela inicial. Entra na Sprint 1 |
+| 2026-12-02 | Arthur | "deixar pendente de definição arthur e john definirem se vai ser 2d, 2,5D ou 3d para termos a resposta em como avançar aqui no godot" | `definicao` + `decisao`, P0 | Decisão D10 do escopo; bloqueia a história da tela inicial. Entra na Sprint 1 (não em `futuro`); será criada como **pedido** (`pedir`): quem responde Arthur e John, regra `todos`, destrava a história da tela inicial |
+| 2026-12-02 | Arthur | "antes vamos precisar decidir qual godot usar né, então fica pendente de arthur e john para avançarmos" | `definicao` + `decisao`, P0 | Decisão D11 do escopo (versão do Godot e renderizador); bloqueia a história da tela inicial. Entra na Sprint 1; será criada como **pedido** (`pedir`): quem responde Arthur e John, regra `todos`, destrava a história da tela inicial |
+
+Na publicação, a história "decisões D1–D11" vira **um pedido por decisão** (`pedir`): D10 e D11 com Arthur e John; D1–D9 com John e Arthur, conforme o escopo de cada uma.
 
 ---
 

@@ -175,6 +175,7 @@ class TestCli(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn('Próximo passo: responder a D11 (#5)', out)
         self.assertIn('Palavra ou comando: diga "responder a D11"', out)
+        self.assertIn('docs/TUTORIAL.md#pedidos-de-resposta', out)
 
     def test_pendencias_mostra_pedido_primeiro_e_historia_bloqueada(self):
         from tests.esteira.test_painel import DECISAO, pedido_issue, coments, ABERTAS, aberta
