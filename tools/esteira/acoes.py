@@ -1,9 +1,11 @@
 """Ações de escrita da esteira: registrar algo novo e aprovar um PR."""
 import os
+from datetime import datetime
 
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import ler_homologacoes
-from tools.esteira.regras import ARTHUR, LABELS_TIPO, origem_do_pr, pode_fazer_merge, suite_verde
+from tools.esteira.regras import (ARTHUR, LABELS_TIPO, data_iso, origem_do_pr, pode_fazer_merge,
+                                  suite_verde, ultimo_commit_em)
 
 LABEL_APROVADO = 'aprovado-arthur'
 MARCADO = 'Marcado; o PC fará o merge quando tudo estiver ok'
@@ -21,19 +23,30 @@ def criar_issue(gh, tipo: str, titulo: str, descricao: str, criterios: list[str]
     return {'numero': r['number'], 'url': r['html_url']}
 
 
-def quem_aprovou(gh, pr: int, labels_atuais: set[str] | None = None) -> str | None:
-    """Autor do último evento `labeled` de aprovado-arthur, se o label ainda está no PR."""
+def quem_aprovou(gh, pr: int, labels_atuais: set[str] | None = None,
+                 depois_de: datetime | None = None) -> str | None:
+    """Autor do último evento `labeled` de aprovado-arthur, se o label ainda está no PR.
+
+    Com `depois_de` (data do commit mais novo do PR), a marca só vale se foi colocada depois
+    dele: aprovação de uma versão anterior não aprova a atual.
+    """
     base = f'repos/{gh.repo}'
     if labels_atuais is None:
         dados = gh.get(f'{base}/pulls/{pr}') or {}
         labels_atuais = {l.get('name') for l in dados.get('labels', [])}
     if LABEL_APROVADO not in labels_atuais:
         return None
-    autor = None
+    ultimo = None
     for e in gh.get(f'{base}/issues/{pr}/events?per_page=100') or []:
         if e.get('event') == 'labeled' and (e.get('label') or {}).get('name') == LABEL_APROVADO:
-            autor = (e.get('actor') or {}).get('login')
-    return autor
+            ultimo = e
+    if ultimo is None:
+        return None
+    if depois_de is not None:
+        quando = data_iso(ultimo.get('created_at'))
+        if quando is None or quando <= depois_de:
+            return None
+    return (ultimo.get('actor') or {}).get('login')
 
 
 def _login_confirmado(gh) -> bool:
@@ -60,18 +73,21 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     commits = gh.get(f'{base}/pulls/{pr}/commits?per_page=100') or []
     comentarios = gh.get(f'{base}/issues/{pr}/comments?per_page=100') or []
     labels = {l.get('name') for l in dados.get('labels', [])}
-    aprovado_por = quem_aprovou(gh, pr, labels)
+    # A marca só vale se veio depois do commit mais novo; sem datas, não dá para conferir.
+    commit_mais_novo = ultimo_commit_em(commits)
+    aprovado_por = quem_aprovou(gh, pr, labels, commit_mais_novo) if commit_mais_novo else None
     identidade = _login_confirmado(gh)
     if identidade:  # o "ok" do Arthur na conversa vale, com a conta conferida
         aprovado_por = ARTHUR
     ok, motivo = pode_fazer_merge(origem_do_pr(commits), ler_homologacoes(comentarios),
-                                  aprovado_por, suite_verde(runs))
+                                  aprovado_por, suite_verde(runs), head_sha=sha)
     if not ok:
         nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '
                                       'então só vale a marca de aprovação no PR.')
         return f'Ainda não dá para fazer o merge: {motivo}.{nota}'
     try:
-        gh.put(f'{base}/pulls/{pr}/merge', {'merge_method': 'squash'})
+        # `sha` fixa a versão conferida: se o PR mudou desde então, o GitHub recusa o merge.
+        gh.put(f'{base}/pulls/{pr}/merge', {'merge_method': 'squash', 'sha': sha})
     except GitHubIndisponivel as e:
         return f'O GitHub não aceitou o merge ({e}). Nada foi alterado.'
     return f'Merge feito: {dados.get("html_url", "")}'

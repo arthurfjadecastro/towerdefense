@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira import cli
@@ -140,6 +141,7 @@ class TestCli(unittest.TestCase):
                 json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
                            'veredito': 'homologo'}, f)
             gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
                 ('GET', f'{R}/pulls/7/commits'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}]},
                 repo=REPO)
             codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
@@ -169,6 +171,7 @@ class TestCli(unittest.TestCase):
 
     def test_homologar_erro_inesperado_na_escrita_sem_traceback(self):
         codigo, out = self._homologar_com({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
             ('GET', f'{R}/pulls/7/commits'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}],
             ('POST', f'{R}/issues/7/comments'): KeyError('body')})
         self.assertEqual(codigo, 1)
@@ -180,6 +183,19 @@ class TestCli(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn('Não consegui registrar', out)
         self.assertNotIn('Traceback', out)
+
+    def test_homologar_recusado_para_o_agente_do_pc(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}}}, repo=REPO)
+            with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+                codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                     '--respostas', arq], gh)
+        self.assertIn('agente do PC', out)
+        self.assertEqual(gh.chamadas, [])
 
     def test_questionario_payload_inesperado_sem_traceback(self):
         gh = FakeGitHub({('GET', f'{R}/pulls/7'): ['nao', 'e', 'dict']}, repo=REPO)

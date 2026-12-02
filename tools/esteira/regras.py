@@ -1,5 +1,6 @@
 """Regras de autorização da esteira: labels, origem do PR, suíte e merge."""
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 ARTHUR = 'arthurfjadecastro'
@@ -56,12 +57,42 @@ class Homologacao:
     criterios: dict[str, str]
     comentario: str
     quando: str
+    sha: str = ''  # versão (commit do PR) que foi testada
+
+
+def data_iso(valor) -> datetime | None:
+    """Data ISO 8601 do GitHub ('...Z' ou com fuso); None se faltar ou for inválida."""
+    if not isinstance(valor, str) or not valor:
+        return None
+    try:
+        d = datetime.fromisoformat(valor.replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return d if d.tzinfo else None
+
+
+def ultimo_commit_em(commits: list[dict]) -> datetime | None:
+    """Data do commit mais novo do PR (data do committer). None se algum commit não tiver data."""
+    datas = [data_iso(((c.get('commit') or {}).get('committer') or {}).get('date')) for c in commits]
+    if not datas or any(d is None for d in datas):
+        return None
+    return max(datas)
 
 
 def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
-                     aprovado_por: str | None, verde: bool) -> tuple[bool, str]:
+                     aprovado_por: str | None, verde: bool, *, head_sha: str) -> tuple[bool, str]:
+    """`head_sha` é a versão atual do PR: só contam homologações feitas nessa versão.
+
+    `aprovado_por` deve vir já conferido contra a versão (aprovação depois do último commit).
+    """
     if not verde:
         return False, 'a suíte de testes ainda não está verde'
+    if not head_sha:
+        return False, 'não consegui conferir a versão do PR'
+    da_versao = [h for h in homologacoes if h.sha == head_sha]
+    if homologacoes and not da_versao:
+        return False, 'as homologações são de uma versão anterior do PR; falta homologar a versão atual'
+    homologacoes = da_versao
     ordenadas = sorted(homologacoes, key=lambda h: h.quando)  # estável: empate vale a última da lista
     if ordenadas and ordenadas[-1].veredito == 'nao':
         return False, 'a última homologação foi "não homologo"; falta nova homologação'

@@ -12,5 +12,5 @@ description: 'Conduz a homologação de um PR e registra no GitHub. Use quando d
 5. Grave num arquivo temporário (fora do repositório) um JSON assim:
    `{"criterios": {"<texto do critério>": "sim|nao|parcial"}, "comentario": "...", "veredito": "homologo|ressalvas|nao"}`
 6. Rode `python tools/esteira.py homologar --pr <N> --pessoa <Arthur|John> --respostas <arquivo.json>`.
-7. Mostre as ações devolvidas, sem acrescentar nada. Se disser que a homologação não vale para o PR, explique: só o Arthur homologa trabalho do John.
+7. Mostre as ações devolvidas, sem acrescentar nada. Se disser que a homologação não vale para o PR, explique: só o Arthur homologa trabalho do John. Se disser que a conta do GitHub é de outra pessoa, nada foi gravado: confirme quem está homologando antes de tentar de novo.
 8. Termine perguntando o próximo passo.

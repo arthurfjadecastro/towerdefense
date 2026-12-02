@@ -12,26 +12,33 @@ ARTHUR = 'arthurfjadecastro'
 JOHN = 'Johnmaycon15'
 
 
-def comentario_hom(pessoa, login, veredito='homologo', quando='2026-12-01T10:00:00'):
-    d = json.dumps({'pessoa': pessoa, 'veredito': veredito, 'criterios': {}, 'comentario': '', 'quando': quando})
+def comentario_hom(pessoa, login, veredito='homologo', quando='2026-12-01T10:00:00', sha='abc'):
+    d = json.dumps({'pessoa': pessoa, 'veredito': veredito, 'criterios': {}, 'comentario': '',
+                    'quando': quando, 'sha': sha})
     return {'body': f'{MARCADOR}\n<!--json:{d}-->', 'user': {'login': login}}
 
 
-def evento(ator, label='aprovado-arthur', tipo='labeled'):
-    return {'event': tipo, 'label': {'name': label}, 'actor': {'login': ator}}
+def evento(ator, label='aprovado-arthur', tipo='labeled', quando='2026-12-01T12:00:00Z'):
+    return {'event': tipo, 'label': {'name': label}, 'actor': {'login': ator}, 'created_at': quando}
+
+
+def commit(nome='Arthur', quando='2026-12-01T09:00:00Z'):
+    return {'commit': {'author': {'name': nome}, 'committer': {'date': quando}, 'message': 'x'}}
 
 
 def cenario(verde=True, comentarios=None, eventos=None, labels=('aprovado-arthur',), commits=None):
-    run = {'status': 'completed', 'conclusion': 'success' if verde else 'failure'}
+    run = {'name': 'testes', 'status': 'completed', 'conclusion': 'success' if verde else 'failure'}
     return {
         ('GET', f'{R}/pulls/7'): {'head': {'sha': 'abc'}, 'labels': [{'name': n} for n in labels],
                                   'html_url': 'https://github.com/x/pull/7'},
         ('GET', f'{R}/commits/abc/check-runs'): {'check_runs': [run]},
-        ('GET', f'{R}/pulls/7/commits?per_page=100'): commits if commits is not None else
-            [{'commit': {'author': {'name': 'Arthur'}, 'message': 'x'}}],
+        ('GET', f'{R}/pulls/7/commits?per_page=100'): commits if commits is not None else [commit()],
         ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios or [],
         ('GET', f'{R}/issues/7/events?per_page=100'): eventos or [],
     }
+
+
+MERGE = ('PUT', f'{R}/pulls/7/merge', {'merge_method': 'squash', 'sha': 'abc'})
 
 
 def escritas(gh):
@@ -89,7 +96,7 @@ class TestAprovar(unittest.TestCase):
         gh = FakeGitHub(resp, repo=REPO)
         r = acoes.aprovar(gh, 7, 'Arthur', True)
         self.assertIn('https://github.com/x/pull/7', r)
-        self.assertEqual(escritas(gh), [('PUT', f'{R}/pulls/7/merge', {'merge_method': 'squash'})])
+        self.assertEqual(escritas(gh), [MERGE])
 
     def test_aprovar_local_sem_homologacao_nao_escreve(self):
         gh = FakeGitHub(cenario(), repo=REPO)
@@ -138,7 +145,7 @@ class TestAprovar(unittest.TestCase):
         gh = self._so_john(ARTHUR)
         r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
         self.assertIn('Merge feito', r)
-        self.assertEqual(escritas(gh), [('PUT', f'{R}/pulls/7/merge', {'merge_method': 'squash'})])
+        self.assertEqual(escritas(gh), [MERGE])
 
     def test_ok_na_conversa_nao_vale_com_outro_login(self):
         gh = self._so_john(JOHN)
@@ -151,6 +158,75 @@ class TestAprovar(unittest.TestCase):
         r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={'TD_AGENTE': '1'})
         self.assertIn('agente do PC', r)
         self.assertEqual(escritas(gh), [])
+
+
+class TestVersaoDoAprovar(unittest.TestCase):
+    """Achado 1: aprovação e homologação valem só para a versão testada; o merge fixa o sha."""
+
+    def test_aprovado_antes_do_ultimo_commit_nao_vale(self):
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)],
+                       eventos=[evento(ARTHUR, quando='2026-12-01T08:00:00Z')],
+                       commits=[commit(quando='2026-12-01T07:00:00Z'), commit(quando='2026-12-01T09:00:00Z')])
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_aprovado_depois_do_ultimo_commit_vale(self):
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)],
+                       eventos=[evento(ARTHUR, quando='2026-12-01T09:00:01Z')])
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [MERGE])
+
+    def test_commit_sem_data_nao_confirma_aprovacao(self):
+        sem_data = {'commit': {'author': {'name': 'Arthur'}, 'message': 'x'}}
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)], eventos=[evento(ARTHUR)],
+                       commits=[sem_data])
+        gh = FakeGitHub(resp, repo=REPO)
+        acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+
+    def test_homologacao_de_versao_antiga_nao_libera(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR, sha='velho')])
+        resp[('GET', 'user')] = {'login': ARTHUR}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_repro_pr_do_agente_nao_do_arthur_cancela_aprovacao(self):
+        # 1) Arthur pôs aprovado-arthur; 2) Arthur homologou "não": o registro tira a aprovação
+        from tools.esteira.homologacao import registrar
+        from tools.esteira.regras import Homologacao
+        gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'head': {'sha': 'abc'}}}, repo=REPO)
+        registrar(gh, 7, Homologacao('Arthur', '', 'nao', {}, 'falhou', '2026-12-01T11:00:00Z'),
+                  'agente', ambiente={})
+        self.assertIn(('DELETE', f'{R}/issues/7/labels/aprovado-arthur', None), gh.chamadas)
+        # 3) John homologa depois; sem a aprovação, o merge não sai pela marca antiga
+        resp = cenario(labels=(), eventos=[evento(ARTHUR)],
+                       comentarios=[comentario_hom('Arthur', ARTHUR, 'nao', '2026-12-01T11:00:00'),
+                                    comentario_hom('John', JOHN, 'homologo', '2026-12-01T12:00:00')])
+        resp[('GET', 'user')] = GitHubIndisponivel('sem login')
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_repro_pr_do_john_arthur_declarado_pela_conta_do_john(self):
+        resp = cenario(eventos=[evento(ARTHUR)],
+                       commits=[{'commit': {'author': {'name': 'John'}, 'committer': {'date': '2026-12-01T09:00:00Z'},
+                                            'message': 'x'}}],
+                       comentarios=[comentario_hom('Arthur', ARTHUR, 'nao', '2026-12-01T11:00:00'),
+                                    comentario_hom('Arthur', JOHN, 'homologo', '2026-12-01T12:00:00')])
+        resp[('GET', 'user')] = {'login': JOHN}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertNotIn('Merge feito', r)
 
 
 if __name__ == '__main__':

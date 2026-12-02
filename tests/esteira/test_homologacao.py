@@ -7,6 +7,10 @@ from tools.esteira.homologacao import (
     questionario, registrar)
 from tools.esteira.regras import Homologacao
 
+R = 'repos/arthurfjadecastro/towerdefense'
+ARTHUR = 'arthurfjadecastro'
+JOHN = 'Johnmaycon15'
+
 CORPO = """Texto qualquer
 
 ## Critérios de aceite
@@ -21,6 +25,17 @@ CORPO = """Texto qualquer
 def hom(pessoa='Arthur', veredito='homologo', login='arthurfjadecastro', comentario='ok'):
     return Homologacao(pessoa, login, veredito, {'A torre atira': 'ok'}, comentario,
                        '2026-12-01T10:00:00Z')
+
+
+def gh_pr(extra=None, sha='abc123'):
+    """GitHub falso com o PR #7 existente (registrar lê a versão testada do PR)."""
+    r = {('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': sha}}}
+    r.update(extra or {})
+    return FakeGitHub(r)
+
+
+def escritas(gh):
+    return [c for c in gh.chamadas if c[0] != 'GET']
 
 
 class TestHomologacao(unittest.TestCase):
@@ -64,20 +79,20 @@ class TestHomologacao(unittest.TestCase):
 
     def test_remover_label_ausente_nao_quebra(self):
         base = 'repos/arthurfjadecastro/towerdefense/issues/7'
-        gh = FakeGitHub({('DELETE', base + '/labels/homologacao'):
-                         GitHubIndisponivel('gh: Label does not exist (HTTP 404)')})
+        gh = gh_pr({('DELETE', base + '/labels/homologacao'):
+                    GitHubIndisponivel('gh: Label does not exist (HTTP 404)')})
         acoes = registrar(gh, 7, hom(veredito='nao'), 'arthur')
         self.assertTrue(acoes)
 
     def test_outro_erro_ao_remover_label_continua_falhando(self):
         base = 'repos/arthurfjadecastro/towerdefense/issues/7'
-        gh = FakeGitHub({('DELETE', base + '/labels/homologacao'):
-                         GitHubIndisponivel('sem rede')})
+        gh = gh_pr({('DELETE', base + '/labels/homologacao'):
+                    GitHubIndisponivel('sem rede')})
         with self.assertRaises(GitHubIndisponivel):
             registrar(gh, 7, hom(veredito='nao'), 'arthur')
 
     def test_veredito_nao_aplica_refazer(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         acoes = registrar(gh, 7, hom(veredito='nao'), 'arthur')
         base = 'repos/arthurfjadecastro/towerdefense/issues/7'
         metodos = [(m, c) for m, c, _ in gh.chamadas]
@@ -89,36 +104,104 @@ class TestHomologacao(unittest.TestCase):
         self.assertTrue(acoes)
 
     def test_homologo_aplica_homologado(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         registrar(gh, 7, hom(), 'arthur')
         dados = [d for m, c, d in gh.chamadas if c.endswith('/labels')]
         self.assertEqual(dados, [{'labels': ['homologado']}])
 
     def test_john_nao_homologa_pr_do_john(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         registrar(gh, 7, hom(pessoa='John', login='Johnmaycon15'), 'john')
         self.assertFalse([c for m, c, d in gh.chamadas if c.endswith('/labels')])
 
     def test_john_homologa_pr_do_agente(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         registrar(gh, 7, hom(pessoa='John', login='Johnmaycon15'), 'agente')
         dados = [d for m, c, d in gh.chamadas if c.endswith('/labels')]
         self.assertEqual(dados, [{'labels': ['homologado']}])
 
     def test_arthur_homologa_pr_do_john(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         registrar(gh, 7, hom(), 'john')
         dados = [d for m, c, d in gh.chamadas if c.endswith('/labels')]
         self.assertEqual(dados, [{'labels': ['homologado']}])
 
     def test_ressalvas_cria_issue(self):
-        gh = FakeGitHub()
+        gh = gh_pr()
         registrar(gh, 7, hom(veredito='ressalvas', comentario='o som falha'), 'arthur')
         criadas = [d for m, c, d in gh.chamadas
                    if (m, c) == ('POST', 'repos/arthurfjadecastro/towerdefense/issues')]
         self.assertEqual(len(criadas), 1)
         self.assertEqual(criadas[0]['labels'], ['entrada', 'mudanca'])
         self.assertIn('o som falha', criadas[0]['body'])
+
+
+class TestVersaoEIdentidade(unittest.TestCase):
+    """Achados 1, 2 e 3 da revisão final."""
+
+    def test_nao_tira_aprovacao_e_homologado(self):
+        base = f'{R}/issues/7'
+        gh = gh_pr()
+        registrar(gh, 7, hom(veredito='nao'), 'agente')
+        apagados = [c for m, c, d in gh.chamadas if m == 'DELETE']
+        self.assertIn(base + '/labels/aprovado-arthur', apagados)
+        self.assertIn(base + '/labels/homologado', apagados)
+        self.assertIn(base + '/labels/homologacao', apagados)
+
+    def test_nao_com_labels_ausentes_nao_quebra(self):
+        base = f'{R}/issues/7'
+        e404 = GitHubIndisponivel('gh: Label does not exist (HTTP 404)')
+        gh = gh_pr({('DELETE', base + '/labels/' + n): e404
+                    for n in ('homologacao', 'aprovado-arthur', 'homologado')})
+        self.assertTrue(registrar(gh, 7, hom(veredito='nao'), 'agente'))
+
+    def test_registra_a_versao_testada(self):
+        gh = gh_pr(sha='f00d')
+        registrar(gh, 7, hom(), 'agente')
+        corpo = [d for m, c, d in gh.chamadas if c == f'{R}/issues/7/comments'][0]['body']
+        lida = ler_homologacoes([{'user': {'login': ARTHUR}, 'body': corpo}])[0]
+        self.assertEqual(lida.sha, 'f00d')
+
+    def test_pr_nao_encontrado_nao_escreve(self):
+        gh = FakeGitHub()
+        acoes = registrar(gh, 7, hom(), 'agente')
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('#7', acoes[0])
+
+    def test_leitura_usa_a_conta_conhecida(self):
+        declarado_arthur = formatar_comentario(hom(pessoa='Arthur'))
+        declarado_john = formatar_comentario(hom(pessoa='John'))
+        lidas = ler_homologacoes([
+            {'user': {'login': JOHN}, 'body': declarado_arthur},
+            {'user': {'login': ARTHUR}, 'body': declarado_john},
+            {'user': {'login': 'claude-bot'}, 'body': declarado_arthur}])
+        self.assertEqual([h.pessoa for h in lidas], ['John', 'Arthur', 'Arthur'])
+
+    def test_conta_conhecida_contradiz_pessoa_recusa(self):
+        for login, pessoa in ((JOHN, 'Arthur'), (ARTHUR, 'John')):
+            gh = gh_pr({('GET', 'user'): {'login': login}})
+            acoes = registrar(gh, 7, hom(pessoa=pessoa), 'john')
+            self.assertEqual(escritas(gh), [], login)
+            self.assertIn('Nada foi registrado', acoes[0])
+
+    def test_conta_desconhecida_ou_indisponivel_segue_r4(self):
+        for resposta in ({'login': 'claude-bot'}, GitHubIndisponivel('sem rede'), None):
+            gh = gh_pr({('GET', 'user'): resposta})
+            registrar(gh, 7, hom(pessoa='Arthur'), 'john')
+            self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def test_conta_igual_a_pessoa_registra(self):
+        gh = gh_pr({('GET', 'user'): {'login': JOHN}})
+        registrar(gh, 7, hom(pessoa='John', login=JOHN), 'agente')
+        self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def test_agente_do_pc_nao_homologa(self):
+        gh = gh_pr({('GET', 'user'): {'login': ARTHUR}})
+        acoes = registrar(gh, 7, hom(), 'agente', ambiente={'TD_AGENTE': '1'})
+        self.assertEqual(gh.chamadas, [])
+        self.assertIn('agente do PC', acoes[0])
+        registrar(gh, 7, hom(), 'agente', ambiente={})
+        self.assertTrue(escritas(gh))
 
 
 if __name__ == '__main__':

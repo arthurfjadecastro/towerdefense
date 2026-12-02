@@ -17,9 +17,15 @@ def commit(autor='John', msg='x'):
     return {'commit': {'author': {'name': autor}, 'message': msg}}
 
 
-def pr(n, labels=(), titulo='PR'):
+def pr(n, labels=(), titulo='PR', sha=None):
     return {'number': n, 'title': titulo, 'html_url': f'https://x/pull/{n}',
-            'labels': [{'name': l} for l in labels]}
+            'labels': [{'name': l} for l in labels], 'head': {'sha': sha or f'sha{n}'}}
+
+
+def comentario_hom(pessoa, login, sha='sha7', veredito='homologo'):
+    corpo = (f'{MARCADOR}\n<!--json:' + json.dumps({
+        'pessoa': pessoa, 'veredito': veredito, 'criterios': {}, 'comentario': '', 'sha': sha}) + '-->')
+    return {'body': corpo, 'user': {'login': login}, 'created_at': '2026-12-01T10:00:00Z'}
 
 
 def issue(n, labels=(), assignee=None, corpo='', state='open'):
@@ -127,14 +133,23 @@ class TestEsperando(unittest.TestCase):
         self.assertTrue(any('#5' in t for t in textos))
 
     def test_arthur_pr_do_john_ja_homologado_nao_espera(self):
-        corpo = (f'{MARCADOR}\n<!--json:' + json.dumps({
-            'pessoa': 'Arthur', 'veredito': 'homologo', 'criterios': {},
-            'comentario': ''}) + '-->')
         extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
-            {'body': corpo, 'user': {'login': 'arthurfjadecastro'},
-             'created_at': '2026-12-01T10:00:00Z'}]}
+            comentario_hom('Arthur', 'arthurfjadecastro')]}
         p = coleta(prs=[pr(7)], extra=extra)
         self.assertEqual(esperando(p), [])
+
+    def test_homologacao_de_versao_anterior_nao_tira_da_revisao(self):
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
+            comentario_hom('Arthur', 'arthurfjadecastro', sha='antigo')]}
+        p = coleta(prs=[pr(7)], extra=extra)
+        self.assertIn('Revisar PR do John', montar_menu(p))
+
+    def test_arthur_declarado_pela_conta_do_john_nao_tira_da_revisao(self):
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
+            comentario_hom('Arthur', 'Johnmaycon15')]}
+        p = coleta(prs=[pr(7)], extra=extra)
+        self.assertIn('Revisar PR do John', montar_menu(p))
+        self.assertTrue(any('#7' in i.texto for i in esperando(p)))
 
     def test_arthur_issue_refinando_com_criterios(self):
         corpo = '## Critérios de aceite\n- [ ] funciona\n'

@@ -150,6 +150,9 @@ def _cmd_homologar(gh, args) -> int:
     if not pessoa:
         print(SEM_PESSOA)
         return 0
+    if os.environ.get('TD_AGENTE') == '1':  # o agente usa a conta do Arthur: nunca homologa
+        print('O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.')
+        return 0
     try:
         with open(args.respostas, encoding='utf-8') as f:
             r = json.load(f)

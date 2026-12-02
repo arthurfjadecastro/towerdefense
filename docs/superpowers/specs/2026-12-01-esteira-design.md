@@ -312,7 +312,7 @@ O agente do PC usa o `gh` do Arthur (`arthurfjadecastro`). Para isso não abrir 
 
 | Risco | Trava |
 |---|---|
-| O agente colocar um label de autorização que pareça do Arthur | Nas sessões do agente, a vigia define `TD_AGENTE=1`. Um gancho `PreToolUse` do projeto **bloqueia**, quando `TD_AGENTE=1`, qualquer comando que mencione `pronto-para-agente`, `aprovado-arthur`, `refazer`, `homologado` ou que faça merge. Determinístico, não depende da IA obedecer |
+| O agente colocar um label de autorização que pareça do Arthur | Nas sessões do agente, a vigia define `TD_AGENTE=1`. Um gancho `PreToolUse` do projeto **bloqueia**, quando `TD_AGENTE=1`, qualquer comando que mencione `pronto-para-agente`, `aprovado-arthur`, `refazer`, `homologado`, `esteira:homologacao`, `esteira.py homologar` ou que faça merge. O próprio `esteira.py homologar` também recusa com `TD_AGENTE=1`. Determinístico, não depende da IA obedecer |
 | Não distinguir PR do agente de PR do Arthur | PR do agente = branch `agente/*`, aberto pela vigia; o corpo começa com "Feito pelo agente do PC" |
 | Não distinguir commits | O clone dedicado tem `git config user.name "Agente PC"`; o briefing já mapeia esse nome |
 | Arthur não poder "pedir mudanças" no próprio PR (R8) | Não é necessário: o retrabalho usa o label `refazer` (C2) |

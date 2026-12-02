@@ -119,7 +119,9 @@ def _citado(texto: str, pessoa: str) -> bool:
 
 def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
     hs = p.homologacoes.get(pr['number'], [])
-    return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS for h in hs)
+    versao = (pr.get('head') or {}).get('sha')  # homologação de versão anterior não conta
+    return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS and versao and h.sha == versao
+                   for h in hs)
 
 
 def _prs_do_john_esperando(p: Painel) -> list[dict]:

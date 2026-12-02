@@ -1,9 +1,17 @@
 import unittest
+from dataclasses import replace
 
 from esteira.regras import (Homologacao, label_valido, origem_do_pr,
-                            pode_fazer_merge, suite_verde)
+                            pode_fazer_merge, suite_verde, ultimo_commit_em)
 
 ARTHUR = 'arthurfjadecastro'
+JOHN = 'Johnmaycon15'
+
+
+def pode(origem, homologacoes, aprovado_por, verde):
+    """Regra pura com todas as homologações feitas na versão atual do PR."""
+    return pode_fazer_merge(origem, [replace(h, sha='v1') for h in homologacoes],
+                            aprovado_por, verde, head_sha='v1')
 
 
 class TestRegras(unittest.TestCase):
@@ -36,51 +44,83 @@ class TestRegras(unittest.TestCase):
         a = Homologacao('Arthur', 'arthurfjadecastro', 'homologo', {}, '', '')
         a_nuvem = Homologacao('Arthur', 'claude-proxy', 'homologo', {}, '', '')
         j = Homologacao('John', 'Johnmaycon15', 'homologo', {}, '', '')
-        self.assertEqual(pode_fazer_merge('agente', [a], None, True)[0], True)
-        self.assertEqual(pode_fazer_merge('agente', [a], None, False)[0], False)
-        self.assertEqual(pode_fazer_merge('agente', [j], None, True)[0], False)
-        self.assertEqual(pode_fazer_merge('agente', [j], 'arthurfjadecastro', True)[0], True)
-        self.assertEqual(pode_fazer_merge('john', [j], 'arthurfjadecastro', True)[0], False)
-        self.assertEqual(pode_fazer_merge('john', [a], None, True)[0], True)
-        self.assertEqual(pode_fazer_merge('agente', [a_nuvem], None, True)[0], False)
-        self.assertEqual(pode_fazer_merge('agente', [a_nuvem], 'arthurfjadecastro', True)[0], True)
+        self.assertEqual(pode('agente', [a], None, True)[0], True)
+        self.assertEqual(pode('agente', [a], None, False)[0], False)
+        self.assertEqual(pode('agente', [j], None, True)[0], False)
+        self.assertEqual(pode('agente', [j], 'arthurfjadecastro', True)[0], True)
+        self.assertEqual(pode('john', [j], 'arthurfjadecastro', True)[0], False)
+        self.assertEqual(pode('john', [a], None, True)[0], True)
+        self.assertEqual(pode('agente', [a_nuvem], None, True)[0], False)
+        self.assertEqual(pode('agente', [a_nuvem], 'arthurfjadecastro', True)[0], True)
         nao = Homologacao('Arthur', 'arthurfjadecastro', 'nao', {}, '', '')
-        self.assertEqual(pode_fazer_merge('agente', [nao], 'arthurfjadecastro', True)[0], False)
+        self.assertEqual(pode('agente', [nao], 'arthurfjadecastro', True)[0], False)
 
     def test_merge_motivo_em_portugues(self):
-        ok, motivo = pode_fazer_merge('agente', [], None, True)
+        ok, motivo = pode('agente', [], None, True)
         self.assertFalse(ok)
         self.assertIn('homologação', motivo)
-        ok, motivo = pode_fazer_merge('agente', [], None, False)
+        ok, motivo = pode('agente', [], None, False)
         self.assertFalse(ok)
         self.assertTrue(motivo)
 
     def test_r4_origem_john_aceita_arthur_da_nuvem_com_label(self):
         a_nuvem = Homologacao('Arthur', 'claude-proxy', 'homologo', {}, '', '')
         j = Homologacao('John', 'Johnmaycon15', 'homologo', {}, '', '')
-        self.assertFalse(pode_fazer_merge('john', [a_nuvem], None, True)[0])
-        self.assertTrue(pode_fazer_merge('john', [a_nuvem], ARTHUR, True)[0])
+        self.assertFalse(pode('john', [a_nuvem], None, True)[0])
+        self.assertTrue(pode('john', [a_nuvem], ARTHUR, True)[0])
         # John homologando o próprio trabalho continua não valendo
-        self.assertFalse(pode_fazer_merge('john', [j], ARTHUR, True)[0])
+        self.assertFalse(pode('john', [j], ARTHUR, True)[0])
 
     def test_r5_nao_mais_recente_bloqueia_e_posterior_desbloqueia(self):
         a_ok = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T10:00:00Z')
         j_nao = Homologacao('John', 'Johnmaycon15', 'nao', {}, '', '2026-12-01T11:00:00Z')
         a_ok2 = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T12:00:00Z')
-        self.assertFalse(pode_fazer_merge('agente', [a_ok, j_nao], ARTHUR, True)[0])
+        self.assertFalse(pode('agente', [a_ok, j_nao], ARTHUR, True)[0])
         # independe da ordem da lista
-        self.assertFalse(pode_fazer_merge('agente', [j_nao, a_ok], ARTHUR, True)[0])
-        self.assertTrue(pode_fazer_merge('agente', [a_ok, j_nao, a_ok2], None, True)[0])
+        self.assertFalse(pode('agente', [j_nao, a_ok], ARTHUR, True)[0])
+        self.assertTrue(pode('agente', [a_ok, j_nao, a_ok2], None, True)[0])
 
     def test_r5_nao_antigo_nao_bloqueia(self):
         nao = Homologacao('Arthur', ARTHUR, 'nao', {}, '', '2026-12-01T09:00:00Z')
         a_ok = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T10:00:00Z')
-        self.assertTrue(pode_fazer_merge('agente', [nao, a_ok], None, True)[0])
+        self.assertTrue(pode('agente', [nao, a_ok], None, True)[0])
 
     def test_r5_origem_john_so_arthur_desbloqueia(self):
         a_nao = Homologacao('Arthur', ARTHUR, 'nao', {}, '', '2026-12-01T09:00:00Z')
         j_ok = Homologacao('John', 'Johnmaycon15', 'homologo', {}, '', '2026-12-01T10:00:00Z')
-        self.assertFalse(pode_fazer_merge('john', [a_nao, j_ok], ARTHUR, True)[0])
+        self.assertFalse(pode('john', [a_nao, j_ok], ARTHUR, True)[0])
+
+
+class TestVersao(unittest.TestCase):
+    """Achado 1: homologação e aprovação valem só para a versão (commit) testada."""
+
+    def test_homologacao_de_outra_versao_nao_vale(self):
+        a_velha = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T10:00:00Z', sha='v1')
+        self.assertFalse(pode_fazer_merge('agente', [a_velha], None, True, head_sha='v2')[0])
+        self.assertTrue(pode_fazer_merge('agente', [a_velha], None, True, head_sha='v1')[0])
+
+    def test_sem_versao_conhecida_nada_vale(self):
+        a = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T10:00:00Z')
+        ok, motivo = pode_fazer_merge('agente', [a], ARTHUR, True, head_sha='')
+        self.assertFalse(ok)
+        self.assertIn('versão', motivo)
+
+    def test_nao_de_outra_versao_nao_bloqueia_nova_versao(self):
+        nao = Homologacao('Arthur', ARTHUR, 'nao', {}, '', '2026-12-01T09:00:00Z', sha='v1')
+        ok2 = Homologacao('John', JOHN, 'homologo', {}, '', '2026-12-01T08:00:00Z', sha='v2')
+        self.assertTrue(pode_fazer_merge('agente', [nao, ok2], ARTHUR, True, head_sha='v2')[0])
+
+    def test_head_sha_obrigatorio(self):
+        with self.assertRaises(TypeError):
+            pode_fazer_merge('agente', [], None, True)  # sem head_sha não há conferência de versão
+
+    def test_ultimo_commit_em(self):
+        c1 = {'commit': {'committer': {'date': '2026-12-01T10:00:00Z'}}}
+        c2 = {'commit': {'committer': {'date': '2026-12-02T08:30:00Z'}}}
+        sem = {'commit': {'committer': {}}}
+        self.assertEqual(ultimo_commit_em([c2, c1]).isoformat(), '2026-12-02T08:30:00+00:00')
+        self.assertIsNone(ultimo_commit_em([]))
+        self.assertIsNone(ultimo_commit_em([c1, sem]))  # data faltando: não dá para conferir
 
 
 if __name__ == '__main__':
