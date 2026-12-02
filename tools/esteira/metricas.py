@@ -1,18 +1,19 @@
 """Métricas da sprint (spec §10 e §13.6), calculadas do GitHub só por leitura REST.
 
-Janela da sprint: do `created_at` do milestone até o FIM DO DIA (23:59:59 UTC) da data de
-`due_on`. Sem `due_on`, a janela não tem fim. `None` em uma métrica significa "sem dados".
+Janela da sprint: do `created_at` do milestone até o FIM DO DIA, em Brasília (UTC-3 fixo,
+sem horário de verão), da data de `due_on`: 23:59:59-03:00, isto é, 02:59:59Z do dia seguinte. Sem `due_on`, a janela não tem fim. `None` em uma métrica significa "sem dados".
 `calcular` nunca levanta: erro do GitHub vira `None` na métrica afetada e um aviso.
 """
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 from statistics import median
 
 from tools.esteira.regras import (ARTHUR, data_iso, issues_citadas, nivel_de, tamanho_de)
 
 PESOS = {'tam-P': 1, 'tam-M': 2, 'tam-G': 3}
 _RELACIONADA = re.compile(r'^\s*Relacionada:\s*#(\d+)', re.I | re.M)
+BRASILIA = timezone(timedelta(hours=-3))
 _FALHAS = ('failure', 'timed_out', 'cancelled')
 
 
@@ -43,7 +44,7 @@ def _janela(milestone: dict) -> _Janela:
     if inicio is None:
         raise ValueError('o milestone não tem data de criação')
     due = data_iso(milestone.get('due_on'))
-    fim = datetime.combine(due.astimezone(timezone.utc).date(), time(23, 59, 59), timezone.utc) if due else None
+    fim = datetime.combine(due.astimezone(BRASILIA).date(), time(23, 59, 59), BRASILIA) if due else None
     return _Janela(inicio, fim, milestone['created_at'])
 
 
@@ -61,8 +62,6 @@ def _historias(issues: list[dict]) -> list[dict]:
 
 
 def _velocidade(historias: list[dict]) -> tuple[int | None, int | None]:
-    if not historias:
-        return None, None
     fechadas = [h for h in historias if h.get('state') == 'closed']
     return len(fechadas), sum(PESOS.get(tamanho_de(h), 0) for h in fechadas)
 
@@ -97,24 +96,29 @@ def _homologacao_primeira(gh, base: str, prs: list[dict]) -> float | None:
     return de_primeira / len(prs)
 
 
-def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_milestone: list[dict]) -> int | None:
+def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_milestone: list[dict],
+                    avisos: list[str]) -> int:
     conhecidas = {i['number']: i for i in historias_do_milestone}
     bugs = _lista(gh, f'{base}/issues?state=all&since={janela.inicio_txt}&labels=bug&per_page=100')
-    com_ligacao = 0
+    sem_ligacao = 0
     escapados = 0
     for b in bugs:
         nasceu = data_iso(b.get('created_at'))
         achado = _RELACIONADA.search(b.get('body') or '')
-        if b.get('pull_request') or not janela.contem(nasceu) or not achado:
+        if b.get('pull_request') or not janela.contem(nasceu):
             continue
-        com_ligacao += 1
+        if not achado:
+            sem_ligacao += 1
+            continue
         n = int(achado.group(1))
         alvo = conhecidas.get(n) or gh.get(f'{base}/issues/{n}') or {}
         fechou = data_iso(alvo.get('closed_at'))
         if (nivel_de(alvo) == 'historia' and alvo.get('state') == 'closed'
                 and (fechou is None or fechou <= nasceu)):
             escapados += 1
-    return escapados if com_ligacao else None
+    if sem_ligacao:
+        avisos.append(f'{sem_ligacao} bug(s) da sprint sem a linha "Relacionada: #n": não entraram na conta.')
+    return escapados
 
 
 def _build_verde(gh, base: str, prs: list[dict]) -> float | None:
@@ -159,7 +163,7 @@ def calcular(gh, sprint: str) -> Metricas:
         return m
     historias = _historias(issues)
     _tentar(m, 'a velocidade', ('historias_fechadas', 'pontos'), lambda: _velocidade(historias))
-    _tentar(m, 'os bugs escapados', ('bugs_escapados',), lambda: _bugs_escapados(gh, base, janela, issues))
+    _tentar(m, 'os bugs escapados', ('bugs_escapados',), lambda: _bugs_escapados(gh, base, janela, issues, m.avisos))
     try:
         prs = _prs_mesclados(gh, base, janela)
     except Exception as e:

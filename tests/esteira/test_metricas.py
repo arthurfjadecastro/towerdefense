@@ -92,7 +92,7 @@ def dados_sprint():
             {'number': 26, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #11'},  # fechou depois
             {'number': 27, 'created_at': '2026-11-06T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #30'},  # fora do milestone
             {'number': 28, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'Closes #10',
-             'pull_request': {}}],
+             'pull_request': {'url': 'x'}}],
         ('GET', f'{R}/issues/30'): {'number': 30, 'state': 'closed', 'labels': lab('historia'),
                                     'closed_at': '2026-10-20T10:00:00Z'},
     }
@@ -132,21 +132,47 @@ class TestCalcular(unittest.TestCase):
         # 100 verde; 101 falhou em b1; 102 verde (lint não conta); 106 falhou em d2; 107 sem dado
         self.assertAlmostEqual(self.m.build_verde, 0.5)
 
-    def test_sem_avisos_quando_tudo_ok(self):
-        self.assertEqual(self.m.avisos, [])
+    def test_unico_aviso_e_bug_sem_relacionada(self):
+        self.assertEqual(len(self.m.avisos), 1)  # só o #24, sem "Relacionada:"
+        self.assertIn('1 bug(s)', self.m.avisos[0])
 
 
 class TestSemDados(unittest.TestCase):
     def test_sprint_vazia(self):
         m = calcular(vazio(), 'Sprint 3')
-        self.assertEqual((m.historias_fechadas, m.pontos, m.fluxo_mediano_horas, m.homologacao_primeira,
-                          m.bugs_escapados, m.build_verde), (None,) * 6)
+        # leitura bem-sucedida sem nada: contagens são 0; médias e percentuais sem base ficam sem dados
+        self.assertEqual((m.historias_fechadas, m.pontos, m.bugs_escapados), (0, 0, 0))
+        self.assertEqual((m.fluxo_mediano_horas, m.homologacao_primeira, m.build_verde), (None,) * 3)
+        self.assertEqual(m.avisos, [])
 
-    def test_bug_sem_relacionada_nao_da_dado(self):
+    def test_bug_sem_relacionada_vale_zero_com_aviso(self):
         gh = vazio()
         gh.respostas[('GET', f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100')] = [
             {'number': 1, 'created_at': '2026-11-02T10:00:00Z', 'labels': lab('bug'), 'body': 'nada'}]
-        self.assertIsNone(calcular(gh, 'Sprint 3').bugs_escapados)
+        m = calcular(gh, 'Sprint 3')
+        self.assertEqual(m.bugs_escapados, 0)
+        self.assertTrue(any('Relacionada' in a for a in m.avisos))
+
+    def test_erro_na_busca_de_bugs_fica_sem_dados(self):
+        gh = vazio()
+        gh.respostas[('GET', f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100')] =             GitHubIndisponivel('fora')
+        m = calcular(gh, 'Sprint 3')
+        self.assertIsNone(m.bugs_escapados)
+        self.assertTrue(m.avisos)
+
+    def test_janela_vai_ate_o_fim_do_dia_em_brasilia(self):
+        r = dados_sprint()
+        r[('GET', f'{R}/pulls?state=all&per_page=100')] = [
+            pr(110, '2026-11-09T01:00:00Z', 'Closes #10'),    # 22:00 de segunda em Brasília: conta
+            pr(111, '2026-11-09T03:00:00Z', 'sem história')]  # 00:00 de terça em Brasília: fora
+        r[('GET', f'{R}/issues/110/events?per_page=100')] = []
+        r[('GET', f'{R}/pulls/110/commits?per_page=100')] = commits('f1')
+        r[('GET', f'{R}/commits/f1/check-runs')] = checks(('testes', 'success'))
+        m = calcular(FakeGitHub(r), 'Sprint 1')
+        self.assertEqual(m.homologacao_primeira, 1.0)
+        self.assertEqual(m.build_verde, 1.0)
+        # fluxo: último pronto-para-agente válido da #10 (11-04T00:00Z) até o merge 11-09T01:00Z
+        self.assertEqual(m.fluxo_mediano_horas, 121.0)
 
     def test_milestone_inexistente(self):
         m = calcular(vazio(), 'Sprint 9')
