@@ -155,6 +155,35 @@ class TestRefinar(unittest.TestCase):
         acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-01', ambiente={})
         self.assertEqual([c for c in gh.chamadas if c[0] == 'PATCH'], [])
 
+    def test_refinar_hipotese_h1_nao_casa_h10(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         HIP: [{'number': 40, 'title': 'H-10 outra coisa'}]}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-1', ambiente={})
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_hipotese_h1_com_dois_pontos(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         HIP: [{'number': 40, 'title': 'H-10 outra'}, {'number': 41, 'title': 'H-1: x'}]},
+                        repo=REPO)
+        acoes.refinar(gh, 12, 'epico', 'P2', None, None, 'H-1', ambiente={})
+        patch = [c for c in gh.chamadas if c[0] == 'PATCH'][0]
+        self.assertIn('Hipótese: #41', patch[2]['body'])
+
+    def test_refinar_tamanho_fora_de_historia_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         ('GET', f'{R}/issues/3'): _issue(3, ['historia'])}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'tarefa', 'P2', 'M', 3, None, ambiente={})
+        self.assertEqual(escritas(gh), [])
+
+    def test_refinar_historia_sem_tamanho_recusa(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12),
+                         ('GET', f'{R}/issues/3'): _issue(3, ['epico'])}, repo=REPO)
+        with self.assertRaises(acoes.RefinoRecusado):
+            acoes.refinar(gh, 12, 'historia', 'P2', None, 3, None, ambiente={})
+        self.assertEqual(escritas(gh), [])
+
     def test_refinar_agente_recusa(self):
         gh = FakeGitHub(repo=REPO)
         with self.assertRaises(acoes.RefinoRecusado):
