@@ -1,15 +1,17 @@
 ---
 name: briefing
-description: Briefing diário do Tower Defense Tactics. Use quando Arthur ou John abrirem a sessão com uma saudação (oi, bom dia, e aí) ou pedirem "briefing", "o que rolou", "onde estamos", "status da sprint".
+description: Briefing diário do Tower Defense Tactics. Relatório completo; a entrada principal é a skill menu. Use quando Arthur ou John pedirem "briefing", "o que rolou", "onde estamos", "status da sprint".
 ---
 
 # Briefing diário
 
+A entrada principal do dia é a skill `menu` (saudações como "oi" e "bom dia" vão para ela). Esta skill é o relatório completo: use quando pedirem "briefing", "o que rolou", "detalhes" ou "andamento completo". O cabeçalho e o menu do dia vêm do bloco "Painel e menu" dos dados.
+
 ## 1. Dados
 
-- Se o contexto da sessão já tem um bloco "# Dados do briefing" (injetado pelo gancho de início de sessão), use-o.
+- Se o contexto da sessão já tem um bloco "# Dados do briefing" (injetado pelo gancho de início de sessão, com o "Painel e menu" do dia), use-o.
 - Senão, ou se a pessoa pedir para atualizar, rode: `python .claude/hooks/briefing.py --texto` (em Mac/Linux, `python3`).
-- Se precisar de detalhe de uma issue específica, use `gh issue view <n>`. Não invente nada que não esteja nos dados.
+- Para detalhe de uma issue específica, use `gh api repos/<dono>/<repo>/issues/<n>` (nunca `gh issue`: o GraphQL é bloqueado na nuvem). Não invente nada que não esteja nos dados.
 
 ## 2. Formato da resposta
 

@@ -1,0 +1,129 @@
+import io
+import json
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+from tests.esteira.fake_github import FakeGitHub
+from tools.esteira import cli
+from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.homologacao import MARCADOR
+
+REPO = 'arthurfjadecastro/towerdefense'
+R = f'repos/{REPO}'
+CORPO = '## Critérios de aceite\n- [ ] Torre atira\n- [ ] Som toca\n'
+
+
+def rodar(argv, gh):
+    saida = io.StringIO()
+    with redirect_stdout(saida):
+        codigo = cli.main(argv, gh=gh)
+    return codigo, saida.getvalue()
+
+
+def base(extra=None):
+    r = {
+        ('GET', f'{R}/milestones'): [],
+        ('GET', f'{R}/pulls?state=open'): [],
+        ('GET', f'{R}/actions/runs?per_page=1&branch=main'): {'workflow_runs': []},
+        ('GET', f'{R}/pages'): {'html_url': 'https://site/jogo'},
+    }
+    r.update(extra or {})
+    return r
+
+
+class TestCli(unittest.TestCase):
+    def test_painel_mostra_cabecalho_e_menu(self):
+        codigo, out = rodar(['painel', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertIn('Olá, Arthur', out)
+        self.assertIn('1. ', out)
+
+    def test_pessoa_case_insensitive(self):
+        codigo, out = rodar(['painel', '--pessoa', 'john'], FakeGitHub(base(), repo=REPO))
+        self.assertIn('Olá, John', out)
+
+    def test_pendencias(self):
+        codigo, out = rodar(['pendencias', '--pessoa', 'John'], FakeGitHub(base(), repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertIn('O que está com você', out)
+
+    def test_testar(self):
+        codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertIn('Para testar', out)
+        self.assertIn('https://site/jogo', out)
+
+    def test_ajuda_com_link_do_tutorial(self):
+        codigo, out = rodar(['ajuda', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertIn('Próximo passo', out)
+        self.assertIn('docs/TUTORIAL.md#', out)
+        self.assertLessEqual(len(out.strip().splitlines()), 5)
+
+    def test_sem_pessoa_ou_invalida(self):
+        for argv in (['painel'], ['ajuda', '--pessoa', 'Maria']):
+            gh = FakeGitHub(base(), repo=REPO)
+            codigo, out = rodar(argv, gh)
+            self.assertEqual(codigo, 0)
+            self.assertIn('pergunte Arthur ou John', out)
+            self.assertEqual(gh.chamadas, [])
+
+    def test_github_fora_do_ar_nao_quebra(self):
+        gh = FakeGitHub({('GET', f'{R}/actions/runs?per_page=1&branch=main'):
+                         GitHubIndisponivel('sem rede')}, repo=REPO)
+        for sub in ('painel', 'pendencias', 'testar', 'ajuda'):
+            codigo, out = rodar([sub, '--pessoa', 'Arthur'], gh)
+            self.assertEqual(codigo, 0)
+            self.assertIn('indispon', out)
+
+    def test_questionario_acha_issue_pelo_closes(self):
+        gh = FakeGitHub({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'Feito.\n\ncloses #12'},
+            ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Torre atira', out)
+        self.assertIn('veredito', out)
+
+    def test_questionario_sem_issue_ou_sem_criterios(self):
+        gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'nada'}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('issue', out)
+        gh = FakeGitHub({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'Fixes #3'},
+            ('GET', f'{R}/issues/3'): {'number': 3, 'body': 'sem critérios'}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('critérios', out)
+
+    def test_homologar_registra(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7/commits'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}]},
+                repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                 '--respostas', arq], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Homologação registrada', out)
+        posts = [c for c in gh.chamadas if c[0] == 'POST']
+        self.assertIn(MARCADOR, posts[0][2]['body'])
+        self.assertIn('"pessoa": "Arthur"', posts[0][2]['body'])
+        self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def test_homologar_arquivo_ruim(self):
+        gh = FakeGitHub({}, repo=REPO)
+        codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                             '--respostas', 'nao-existe.json'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('respostas', out)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Briefing diário do projeto.
 
-Coleta o que mudou desde a última visita de quem abriu a sessão (commits, issues,
-PRs, builds, sprint do ROADMAP) e entrega como texto para o Claude apresentar.
+Coleta o que mudou desde a última visita de quem abriu a sessão (commits, sprint do
+ROADMAP) e junta o painel e o menu do dia (tools/esteira/painel.py) para o Claude apresentar.
 
 Uso:
   briefing.py --hook   saída JSON para o gancho SessionStart do Claude Code (marca a visita)
@@ -16,10 +16,8 @@ import argparse
 import datetime as dt
 import json
 import os
-import re
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(os.environ.get('CLAUDE_PROJECT_DIR') or Path(__file__).resolve().parents[2])
@@ -39,16 +37,6 @@ def run(args: list[str], timeout: int = 20) -> str | None:
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout.strip() if r.returncode == 0 else None
-
-
-def run_json(args: list[str]):
-    out = run(args)
-    if not out:
-        return None
-    try:
-        return json.loads(out)
-    except json.JSONDecodeError:
-        return None
 
 
 def parse_time(value: str | None) -> dt.datetime | None:
@@ -97,27 +85,22 @@ def quem_sou(login: str | None) -> tuple[str, str]:
     return login or email or nome or 'desconhecido', 'desconhecido'
 
 
-# ---------- ROADMAP ----------
+# ---------- biblioteca da esteira ----------
 
 def sprint_atual() -> dict:
-    path = ROOT / load_json(CONFIG).get('roadmap', 'docs/ROADMAP.md')
-    try:
-        text = path.read_text(encoding='utf-8')
-    except OSError:
-        return {}
-    m = re.search(r'^## Sprint atual\s*$(.*?)(?=^## |\Z)', text, re.M | re.S)
-    if not m:
-        return {}
-    campos = dict(re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(1), re.M))
-    datas = re.findall(r'\d{4}-\d{2}-\d{2}', campos.get('Datas', ''))
-    if len(datas) == 2:
-        ini, fim = (dt.date.fromisoformat(d) for d in datas)
-        hoje = dt.date.today()
-        total = (fim - ini).days + 1
-        campos['_dia'] = max(0, min(total, (hoje - ini).days + 1))
-        campos['_total'] = total
-        campos['_restam'] = (fim - hoje).days
-    return campos
+    sys.path.insert(0, str(ROOT))  # a biblioteca importa como tools.esteira...
+    from tools.esteira.painel import ler_sprint
+    return ler_sprint(str(ROOT / load_json(CONFIG).get('roadmap', 'docs/ROADMAP.md')))
+
+
+def painel_texto(eu: str, sprint: dict) -> str:
+    """Cabeçalho e menu do dia, pela mesma coleta que o comando `painel`."""
+    from tools.esteira.github import GitHub, repo_do_remoto
+    from tools.esteira.painel import coletar, renderizar
+    repo = repo_do_remoto(run(['git', 'remote', 'get-url', 'origin']) or '')
+    if not repo:
+        return 'GitHub indisponível: não identifiquei o repositório pelo remoto origin.'
+    return renderizar(coletar(GitHub(repo), eu, not NUVEM, sprint))
 
 
 # ---------- Git ----------
@@ -145,89 +128,15 @@ def nao_enviados() -> int:
     return int(out) if out and out.isdigit() else 0
 
 
-# ---------- GitHub ----------
-
-def nome_repo() -> str | None:
-    """owner/repo a partir do remoto (funciona também com o proxy das sessões na nuvem)."""
-    url = run(['git', 'remote', 'get-url', 'origin']) or ''
-    m = re.search(r'([^/:]+)/([^/]+?)(?:\.git)?/?$', url)
-    return f'{m.group(1)}/{m.group(2)}' if m else None
-
-
-def _issue(i: dict) -> dict:
-    return {'number': i['number'], 'title': i['title'], 'state': i['state'].upper(),
-            'assignees': [{'login': a['login']} for a in i.get('assignees') or []],
-            'labels': [{'name': l['name']} for l in i.get('labels') or []],
-            'url': i['html_url'], 'updatedAt': i.get('updated_at')}
-
-
-def github(desde: dt.datetime, milestone_nome: str | None) -> dict:
-    """Só REST (gh api): nas sessões na nuvem o GraphQL é bloqueado, então gh issue/pr/repo falham."""
-    if run(['gh', '--version']) is None:
-        return {'erro': 'o GitHub CLI (gh) não está instalado'}
-    r = nome_repo()
-    if not r:
-        return {'erro': 'não identifiquei o repositório pelo remoto origin'}
-    api = lambda caminho: ['gh', 'api', caminho]
-    pedidos = {
-        'login': ['gh', 'api', 'user', '--jq', '.login'],
-        'milestones': api(f'repos/{r}/milestones?state=open&sort=due_on&direction=asc'),
-        'issues_recentes': api(f'repos/{r}/issues?state=all&since={desde.strftime("%Y-%m-%dT%H:%M:%SZ")}&per_page=50'),
-        'prs': api(f'repos/{r}/pulls?state=all&sort=updated&direction=desc&per_page=20'),
-        'runs': api(f'repos/{r}/actions/runs?per_page=5'),
-        'pages': ['gh', 'api', f'repos/{r}/pages', '--jq', '.html_url'],
-        'release': api(f'repos/{r}/releases/latest'),
-    }
-    with ThreadPoolExecutor(max_workers=len(pedidos)) as pool:
-        futuros = {k: pool.submit(run, v) for k, v in pedidos.items()}
-        bruto = {k: f.result() for k, f in futuros.items()}
-
-    def js(k):
-        try:
-            return json.loads(bruto[k]) if bruto[k] else None
-        except json.JSONDecodeError:
-            return None
-
-    milestones = js('milestones')
-    if milestones is None:
-        return {'erro': 'sem acesso à API do GitHub (fora da nuvem: rode gh auth login)'}
-    prs = [{'number': p['number'], 'title': p['title'], 'author': {'login': p['user']['login']},
-            'state': p['state'].upper(), 'mergedAt': p.get('merged_at'), 'url': p['html_url'],
-            'updatedAt': p.get('updated_at'), 'isDraft': p.get('draft', False)} for p in js('prs') or []]
-    runs = [{'workflowName': w['name'], 'status': w['status'], 'conclusion': w.get('conclusion'),
-             'url': w['html_url'], 'headBranch': w.get('head_branch')}
-            for w in (js('runs') or {}).get('workflow_runs', [])]
-    rel = js('release')
-    release = ({'tagName': rel['tag_name'], 'url': rel['html_url'],
-                'assets': [{'name': a['name']} for a in rel.get('assets', [])]} if rel else None)
-    dados = {'repo': f'https://github.com/{r}', 'login': bruto['login'], 'pages': bruto['pages'],
-             'prs': prs, 'runs': runs, 'release': release,
-             'issues_recentes': [_issue(i) for i in js('issues_recentes') or [] if 'pull_request' not in i]}
-    atual = next((m for m in milestones if milestone_nome and m['title'] == milestone_nome),
-                 milestones[0] if milestones else None)
-    dados['milestone'] = atual
-    dados['issues_sprint'] = []
-    if atual:
-        lista = run_json(api(f"repos/{r}/issues?milestone={atual['number']}&state=all&per_page=100")) or []
-        dados['issues_sprint'] = [_issue(i) for i in lista if 'pull_request' not in i]
-    return dados
-
-
 # ---------- montagem do texto ----------
 
-def nomes_assignees(issue: dict) -> str:
-    nomes = [pessoa_por(login=a['login']) or a['login'] for a in issue.get('assignees', [])]
-    return ', '.join(nomes) or 'sem responsável'
-
-
-def labels(issue: dict) -> set[str]:
-    return {l['name'] for l in issue.get('labels', [])}
-
-
 def montar(eu: str, desde: dt.datetime) -> str:
-    sprint = sprint_atual()
-    gh = github(desde, sprint.get('Milestone no GitHub'))
+    try:
+        sprint = sprint_atual()
+    except Exception:
+        sprint = {}
     commits = commits_desde(desde)
+    alertas = []
     linhas = [f'# Dados do briefing (coletados {NOW.astimezone():%Y-%m-%d %H:%M})',
               f'Pessoa: {eu}. Janela: desde {desde.astimezone():%Y-%m-%d %H:%M} ({ORIGEM_JANELA}).', '']
     if eu == 'desconhecido':
@@ -244,69 +153,13 @@ def montar(eu: str, desde: dt.datetime) -> str:
     else:
         linhas += ['## Sprint', 'Seção "Sprint atual" não encontrada no ROADMAP.', '']
 
-    # Issues da sprint
-    alertas = []
-    if 'erro' in gh:
-        linhas += ['## GitHub', f"Indisponível: {gh['erro']}", '']
-    else:
-        iss = gh['issues_sprint']
-        if gh['milestone']:
-            fechadas = [i for i in iss if i['state'] == 'CLOSED']
-            linhas += [f"## Issues da sprint ({gh['milestone']['title']}): "
-                       f"{len(fechadas)} de {len(iss)} fechadas · {gh['milestone']['html_url']}"]
-            for i in sorted(iss, key=lambda i: (i['state'] == 'CLOSED', i['number'])):
-                tags = ', '.join(sorted(labels(i))) or '-'
-                linhas.append(f"- #{i['number']} [{i['state'].lower()}] {i['title']} · {nomes_assignees(i)} "
-                              f"· labels: {tags} · {i['url']}")
-            linhas.append('')
-            if sprint.get('_total') and iss:
-                tempo = sprint['_dia'] / sprint['_total']
-                if tempo > 0.5 and len(fechadas) / len(iss) < 1 / 3:
-                    alertas.append(f'Passou da metade da sprint e só {len(fechadas)} de {len(iss)} itens fecharam.')
-            for i in iss:
-                upd = parse_time(i.get('updatedAt'))
-                if i['state'] == 'OPEN' and 'bloqueado' in labels(i) and upd and NOW - upd > dt.timedelta(days=2):
-                    alertas.append(f"#{i['number']} está bloqueado há mais de 2 dias.")
-                if i['state'] == 'OPEN' and 'decisao' in labels(i):
-                    alertas.append(f"#{i['number']} aguarda decisão: {i['title']}.")
-        else:
-            linhas += ['## Issues da sprint', 'Nenhum milestone aberto no GitHub.', '']
-
-        ids_sprint = {i['number'] for i in iss}
-        fora = [i for i in gh['issues_recentes'] if i['number'] not in ids_sprint]
-        if fora:
-            linhas.append('## Outras issues mexidas na janela (ideias, backlog, futuro)')
-            for i in fora[:15]:
-                linhas.append(f"- #{i['number']} [{i['state'].lower()}] {i['title']} · "
-                              f"labels: {', '.join(sorted(labels(i))) or '-'} · {i['url']}")
-            linhas.append('')
-
-        prs = [p for p in gh['prs'] if (parse_time(p.get('updatedAt')) or NOW) >= desde or p['state'] == 'OPEN']
-        if prs:
-            linhas.append('## Pull requests (abertos ou mexidos na janela)')
-            for p in prs[:15]:
-                autor = pessoa_por(login=p['author']['login']) or p['author']['login']
-                estado = 'merged' if p.get('mergedAt') else p['state'].lower()
-                linhas.append(f"- #{p['number']} [{estado}{', rascunho' if p.get('isDraft') else ''}] "
-                              f"{p['title']} · {autor} · {p['url']}")
-            linhas.append('')
-
-        linhas.append('## Testar no celular')
-        linhas.append(f"- Versão web (GitHub Pages): {gh['pages'] or 'ainda não publicada'}")
-        rel = gh.get('release')
-        if rel:
-            apks = [a for a in rel.get('assets', []) if a.get('name', '').endswith('.apk')]
-            linhas.append(f"- Última release {rel['tagName']}: {rel['url']}"
-                          + (f" (APK: {apks[0]['name']})" if apks else ''))
-        if gh['runs']:
-            ultimo = gh['runs'][0]
-            linhas.append(f"- Último build: {ultimo['workflowName']} em {ultimo['headBranch']} → "
-                          f"{ultimo.get('conclusion') or ultimo['status']} · {ultimo['url']}")
-            if ultimo.get('conclusion') == 'failure':
-                alertas.append('O último build falhou: o link de teste pode estar desatualizado.')
-        else:
-            linhas.append('- Nenhum build automático configurado ainda.')
-        linhas.append('')
+    # Painel e menu do GitHub (só com a pessoa conhecida)
+    if eu != 'desconhecido':
+        try:
+            linhas += ['## Painel e menu (apresente exatamente este cabeçalho e este menu)',
+                       painel_texto(eu, sprint), '']
+        except Exception as exc:
+            linhas += ['## GitHub', f'Indisponível: {exc!r}', '']
 
     # Commits por pessoa
     linhas.append('## Commits na janela (todas as branches)')
@@ -376,7 +229,7 @@ def main() -> int:
 
     if args.hook:
         texto += ('\n\nInstrução: se a primeira mensagem desta sessão for uma saudação '
-                  '(oi, bom dia, e aí...), apresente o briefing conforme .claude/skills/briefing/SKILL.md.')
+                  '(oi, bom dia, e aí...), apresente o menu conforme .claude/skills/menu/SKILL.md.')
         print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart',
                                                  'additionalContext': texto}}, ensure_ascii=False))
     else:

@@ -1,0 +1,215 @@
+"""Comandos da esteira chamados pelas skills: `python tools/esteira.py <comando>`.
+
+Comandos de leitura (painel, pendencias, testar, ajuda) nunca escrevem no GitHub
+e nunca falham: qualquer problema vira mensagem legível e código 0.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
+from tools.esteira.homologacao import questionario, registrar
+from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
+from tools.esteira.regras import Homologacao, origem_do_pr
+
+RAIZ = Path(__file__).resolve().parents[2]
+ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
+PESSOAS = {'arthur': 'Arthur', 'john': 'John'}
+SEM_PESSOA = 'Pessoa não informada: pergunte Arthur ou John'
+ETAPAS = ['entrada', 'refinando', 'pronto-para-agente', 'em-andamento',
+          'testes-automaticos', 'homologacao', 'homologado', 'refazer', 'futuro']
+VEREDITOS = ('homologo', 'ressalvas', 'nao')
+RESULTADOS = ('sim', 'nao', 'parcial')
+
+
+def _labels(x: dict) -> set[str]:
+    return {l.get('name', '') for l in x.get('labels', [])}
+
+
+def _criar_gh():
+    try:
+        r = subprocess.run(['git', 'remote', 'get-url', 'origin'], cwd=RAIZ, capture_output=True,
+                           text=True, encoding='utf-8', timeout=20)
+        repo = repo_do_remoto(r.stdout) if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        repo = None
+    return GitHub(repo) if repo else None
+
+
+def _pessoa(valor):
+    return PESSOAS.get((valor or '').strip().lower())
+
+
+def _painel(gh, pessoa):
+    local = os.environ.get('CLAUDE_CODE_REMOTE') != 'true'
+    return coletar(gh, pessoa, local, ler_sprint(str(ROADMAP)))
+
+
+def _aviso_erro(p) -> list[str]:
+    return [f'GitHub indisponível ({p.erro}); mostrando só o que está salvo aqui.'] if p.erro else []
+
+
+def _pendencias(p) -> str:
+    linhas = ['O que está com você'] + _aviso_erro(p)
+    itens = esperando(p)
+    if itens:
+        linhas += [f'- {i.texto}' + (f' → {i.link}' if i.link else '') for i in itens]
+    elif not p.erro:
+        linhas.append('Nada esperando você agora.')
+    por_etapa = {}
+    for i in p.issues_sprint:
+        if i.get('state') != 'open':
+            continue
+        etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
+        por_etapa.setdefault(etapa, []).append(i)
+    if por_etapa:
+        linhas += ['', 'Issues abertas da sprint, por etapa:']
+        for etapa in ETAPAS + ['sem etapa']:
+            for i in por_etapa.get(etapa, []):
+                nomes = ', '.join(a.get('login', '') for a in i.get('assignees', [])) or 'sem responsável'
+                linhas.append(f"- [{etapa}] #{i['number']} {i.get('title', '')} · {nomes} · {i.get('html_url', '')}")
+    return '\n'.join(linhas)
+
+
+def _testar(p) -> str:
+    linhas = ['Para testar'] + _aviso_erro(p)
+    achou = False
+    if p.link_dia:
+        linhas.append(f'- Versão do dia: {p.link_dia}')
+        achou = True
+    for pr in p.prs:
+        if 'homologacao' in _labels(pr):
+            linhas.append(f"- PR #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
+            achou = True
+    if p.ultimo_build:
+        linhas.append(f"- Último build: {p.ultimo_build.get('conclusion') or p.ultimo_build.get('status')}"
+                      f" · {p.ultimo_build.get('html_url', '')}")
+    if not achou and not p.erro:
+        linhas.append('Nada para testar agora.')
+    return '\n'.join(linhas)
+
+
+def _ajuda(p) -> str:
+    itens = esperando(p)
+    minhas = [i for i in p.issues_sprint if i.get('state') == 'open'
+              and any(a.get('login') for a in i.get('assignees', []))]
+    etapas = sorted({e for i in minhas for e in ETAPAS if e in _labels(i)})
+    pessoa = p.pessoa.lower()
+    if p.erro or (p.ultimo_build or {}).get('conclusion') == 'failure':
+        onde = 'GitHub indisponível ou build quebrado.'
+        passo, palavra, ancora = ('Próximo passo: avisar quem cuida do PC e tentar de novo depois.',
+                                  'diga "painel" para ver de novo', 'problemas-comuns')
+    elif itens:
+        onde = f"Você tem {len(itens)} item(ns) esperando" + (f"; etapas: {', '.join(etapas)}." if etapas else '.')
+        passo, palavra, ancora = f'Próximo passo: {itens[0].texto}', 'diga "pendências"', 'comandos'
+    else:
+        onde = 'Nada está esperando você agora.'
+        passo, palavra, ancora = 'Próximo passo: ver o menu ou adicionar algo novo.', 'diga "menu"', f'primeiros-passos-{pessoa}'
+    return '\n'.join([f'Onde você está: {onde}', passo, f'Palavra ou comando: {palavra}',
+                      f'Mais detalhes: docs/TUTORIAL.md#{ancora}'])
+
+
+def _issue_do_pr(gh, n: int):
+    pr = gh.get(f'repos/{gh.repo}/pulls/{n}') or {}
+    m = re.search(r'\b(?:closes|fixes|resolve[sd]?)\s+#(\d+)', pr.get('body') or '', re.I)
+    if not m:
+        return None
+    return gh.get(f'repos/{gh.repo}/issues/{m.group(1)}')
+
+
+def _cmd_questionario(gh, args) -> int:
+    try:
+        issue = _issue_do_pr(gh, args.pr)
+        if not issue:
+            print(f'O PR #{args.pr} não aponta para nenhuma issue (faltou "Closes #n" na descrição).')
+            return 1
+        perguntas = questionario(issue.get('body') or '')
+    except ValueError:
+        print('A issue não tem a seção "Critérios de aceite". Peça os critérios antes de homologar.')
+        return 1
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    print(f'Questionário do PR #{args.pr} (issue #{issue["number"]}):')
+    print('\n'.join(f'{n}. {q}' for n, q in enumerate(perguntas, 1)))
+    return 0
+
+
+def _cmd_homologar(gh, args) -> int:
+    pessoa = _pessoa(args.pessoa)
+    if not pessoa:
+        print(SEM_PESSOA)
+        return 0
+    try:
+        with open(args.respostas, encoding='utf-8') as f:
+            r = json.load(f)
+        veredito = r['veredito']
+        criterios = {str(k): str(v) for k, v in dict(r['criterios']).items()}
+        comentario = str(r.get('comentario', ''))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f'Não consegui ler o arquivo de respostas ({e}).')
+        return 1
+    if veredito not in VEREDITOS or any(v not in RESULTADOS for v in criterios.values()):
+        print('Respostas inválidas: veredito deve ser homologo, ressalvas ou nao; '
+              'cada critério deve ser sim, nao ou parcial.')
+        return 1
+    try:
+        origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits') or [])
+        h = Homologacao(pessoa, '', veredito, criterios, comentario,
+                        datetime.now(timezone.utc).isoformat())
+        acoes = registrar(gh, args.pr, h, origem)
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    print('\n'.join(acoes))
+    return 0
+
+
+def main(argv: list[str] | None = None, gh=None) -> int:
+    ap = argparse.ArgumentParser(prog='esteira')
+    sub = ap.add_subparsers(dest='comando', required=True)
+    for nome in ('painel', 'pendencias', 'testar', 'ajuda'):
+        sub.add_parser(nome).add_argument('--pessoa')
+    q = sub.add_parser('questionario')
+    q.add_argument('--pr', type=int, required=True)
+    h = sub.add_parser('homologar')
+    h.add_argument('--pr', type=int, required=True)
+    h.add_argument('--pessoa')
+    h.add_argument('--respostas', required=True)
+    args = ap.parse_args(argv)
+
+    if hasattr(sys.stdout, 'reconfigure'):
+        try:
+            sys.stdout.reconfigure(encoding='utf-8')
+        except (OSError, ValueError):
+            pass
+
+    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda')
+    pessoa = _pessoa(getattr(args, 'pessoa', None))
+    if leitura and not pessoa:
+        print(SEM_PESSOA)
+        return 0
+    if args.comando == 'homologar' and not pessoa:
+        print(SEM_PESSOA)
+        return 0
+    gh = gh or _criar_gh()
+    if gh is None:
+        print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
+        return 0 if leitura else 1
+    if args.comando == 'questionario':
+        return _cmd_questionario(gh, args)
+    if args.comando == 'homologar':
+        return _cmd_homologar(gh, args)
+    try:
+        p = _painel(gh, pessoa)
+        texto = {'painel': renderizar, 'pendencias': _pendencias,
+                 'testar': _testar, 'ajuda': _ajuda}[args.comando](p)
+    except Exception as e:  # leitura nunca quebra a sessão
+        texto = f'GitHub indisponível ({e}).'
+    print(texto)
+    return 0

@@ -2,12 +2,9 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# A biblioteca importa como `tools.esteira...`: a raiz do repositório precisa estar no caminho.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 if __name__ == '__main__':
-    try:
-        from esteira.cli import main
-    except ModuleNotFoundError:
-        print('A esteira ainda não tem comandos instalados.')
-        raise SystemExit(0)
+    from tools.esteira.cli import main
     raise SystemExit(main(sys.argv[1:]))

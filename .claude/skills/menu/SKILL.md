@@ -1,0 +1,22 @@
+---
+name: menu
+description: Menu do dia do Tower Defense Tactics, entrada principal da esteira. Use quando Arthur ou John disserem "oi", "bom dia", "e aí", "menu" ou "o que tem pra hoje", ou abrirem a sessão com uma saudação.
+---
+
+# Menu do dia
+
+1. Se o contexto da sessão tem o bloco "Pessoa: Arthur" ou "Pessoa: John", use-a. Se a pessoa é desconhecida (comum no celular, na nuvem), pergunte "Arthur ou John?" uma vez e guarde a resposta pela sessão.
+2. Rode `python tools/esteira.py painel --pessoa <Arthur|John>` (em Mac/Linux, `python3`).
+3. Mostre a saída exatamente como veio: cabeçalho e opções numeradas. Não invente itens, links nem números.
+4. Termine perguntando: "Qual opção? Pode responder com o número ou com palavras."
+5. A pessoa responde por número ou por palavras. Chame a skill da opção:
+   - Testar: `testar`
+   - O que está comigo, Ver o que espera o Arthur, Revisar PR do John: `pendencias`
+   - Andamento completo: `briefing`
+   - Adicionar algo novo: `novo`
+   - Fechar a sprint: `fechar-sprint`
+   - Ajuda: `ajuda`
+   - Ver o que quebrou: `testar` (mostra o último build)
+   - Gestão e Ver o que o PC está fazendo: mostre o que o `briefing` já traz e diga o que ainda não existe.
+
+Esta skill só lê: nunca escreve no GitHub.
