@@ -1,0 +1,33 @@
+---
+name: briefing
+description: Briefing diário do Tower Defense Tactics. Use quando Arthur ou John abrirem a sessão com uma saudação (oi, bom dia, e aí) ou pedirem "briefing", "o que rolou", "onde estamos", "status da sprint".
+---
+
+# Briefing diário
+
+## 1. Dados
+
+- Se o contexto da sessão já tem um bloco "# Dados do briefing" (injetado pelo gancho de início de sessão), use-o.
+- Senão, ou se a pessoa pedir para atualizar, rode: `python .claude/hooks/briefing.py --texto` (em Mac/Linux, `python3`).
+- Se precisar de detalhe de uma issue específica, use `gh issue view <n>`. Não invente nada que não esteja nos dados.
+
+## 2. Formato da resposta
+
+Se os dados dizem "Pessoa: desconhecido" (comum nas sessões na nuvem, pelo celular), pergunte primeiro "Arthur ou John?" e use a resposta no briefing e no trailer `Feito-por:` dos commits da sessão. Se a pessoa pedir "desde segunda" (ou outra data), rode o script com `--desde AAAA-MM-DD`.
+
+Comece cumprimentando a pessoa pelo nome. Depois, nesta ordem, só com as seções que têm conteúdo:
+
+1. **Onde estamos** — uma linha: sprint N, dia X de Y, marco, etapa, objetivo.
+2. **Desde a sua última visita** — o que avançou, agrupado por pessoa: *Arthur fez…*, *John fez…* (commits, issues fechadas, PRs). Traduza mensagens técnicas para linguagem simples. Se nada mudou, diga isso em uma linha.
+3. **Para testar no celular** — os links (versão web, APK) e se o último build passou. Se não há link, diga o que falta para ter.
+4. **O que precisa fazer** — os itens abertos da sprint de quem está falando primeiro, depois os do outro, cada um com o link da issue.
+5. **Pendências e alertas** — decisões aguardando, bloqueios, alertas calculados. Diga quem destrava cada um.
+6. **Sugestão para hoje** — no máximo 3 itens, priorizando o que destrava o outro.
+
+## 3. Regras
+
+- Máximo de ~25 linhas. Links sempre clicáveis.
+- Não execute nenhuma tarefa nem altere arquivos no briefing; ele só informa. Pergunte no fim: "Por onde quer começar?".
+- Se o GitHub estiver indisponível, diga isso e mostre o resto.
+- Commits "não identificados" devem aparecer com um lembrete do passo 2 do `docs/PLAYBOOK_DIARIO.md`.
+- Se a etapa da sprint for "revisão" ou a sprint já terminou (faltam < 0 dias), sugira rodar `/fechar-sprint`.

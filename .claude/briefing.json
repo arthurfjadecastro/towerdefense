@@ -1,0 +1,23 @@
+{
+  "roadmap": "docs/ROADMAP.md",
+  "equipe": [
+    {
+      "nome": "Arthur",
+      "github": "arthurfjadecastro",
+      "nomes_git": ["Arthur", "ravin"],
+      "emails": []
+    },
+    {
+      "nome": "Agente PC",
+      "github": "",
+      "nomes_git": ["Agente PC"],
+      "emails": []
+    },
+    {
+      "nome": "John",
+      "github": "Johnmaycon15",
+      "nomes_git": ["John"],
+      "emails": []
+    }
+  ]
+}
