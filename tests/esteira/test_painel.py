@@ -279,19 +279,21 @@ class TestPrioridadeEValidacao(unittest.TestCase):
     def test_esperando_ordenado_por_prioridade(self):
         itens = [issue(2, ['P2', 'historia'], assignee='Johnmaycon15'),
                  issue(3, ['P0', 'tarefa'], assignee='Johnmaycon15'),
+                 issue(5, ['P3', 'tarefa'], assignee='Johnmaycon15'),
                  issue(4, ['P1', 'tarefa'], assignee='Johnmaycon15'),
                  issue(1, ['historia'], assignee='Johnmaycon15')]
         p = coleta('John', issues=itens)
-        self.assertEqual([i.texto.split()[3] for i in esperando(p)], ['#3', '#4', '#2', '#1'])
+        self.assertEqual([i.texto.split()[3] for i in esperando(p)], ['#3', '#4', '#2', '#5', '#1'])
 
     def test_pr_herda_prioridade_da_historia(self):
-        h = issue(20, ['historia', 'P0'])
-        pr7 = {**pr(7), 'body': 'Closes #20'}
-        pr8 = {**pr(8), 'body': 'Closes #21'}
+        p0 = issue(20, ['historia', 'P0'])
+        p3 = issue(21, ['historia', 'P3'])
+        pr7 = {**pr(7), 'body': 'Closes #21'}
+        pr8 = {**pr(8), 'body': 'Closes #20'}
         extra = {**PR_JOHN, ('GET', f'{R}/pulls/8/commits?per_page=100'): [commit('John')],
                  ('GET', f'{R}/issues/8/comments?per_page=100'): []}
-        p = coleta(prs=[pr8, pr7], issues=[h, issue(21, ['historia', 'P3'])], extra=extra)
-        self.assertEqual([i.texto.split(':')[1].split()[0] for i in esperando(p)], ['#7', '#8'])
+        p = coleta(prs=[pr7, pr8], issues=[p3, p0], extra=extra)
+        self.assertEqual([i.texto.split(':')[1].split()[0] for i in esperando(p)], ['#8', '#7'])
 
     def test_tarefa_sem_pai_vira_alerta_antes_dos_itens(self):
         t = aberta(5, ['tarefa', 'P1', 'refinando'], titulo='Soltinha')
