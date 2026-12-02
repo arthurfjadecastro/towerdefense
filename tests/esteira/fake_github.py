@@ -4,7 +4,9 @@ from typing import Any
 class FakeGitHub:
     """Dublê de `GitHub`: respostas por (método, caminho); registra as chamadas."""
 
-    def __init__(self, respostas: dict[tuple[str, str], Any] | None = None):
+    def __init__(self, respostas: dict[tuple[str, str], Any] | None = None,
+                 repo: str = 'arthurfjadecastro/towerdefense'):
+        self.repo = repo
         self.respostas = respostas or {}
         self.chamadas: list[tuple[str, str, dict | None]] = []
 
