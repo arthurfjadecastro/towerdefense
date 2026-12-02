@@ -124,6 +124,19 @@ class TestCli(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn('O que está com você', out)
 
+    def test_pendencias_alertas_leves_e_prioridade(self):
+        ab = ('GET', f'{R}/issues?state=open&per_page=100')
+        h = {'number': 4, 'title': 'Montar tropa', 'state': 'open', 'html_url': 'u', 'assignees': [],
+             'user': {'login': 'arthurfjadecastro'},
+             'labels': [{'name': n} for n in ('historia', 'P1', 'tam-M', 'refinando')]}
+        gh = FakeGitHub(base({ab: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'): []}), repo=REPO)
+        _, out = rodar(['pendencias', '--pessoa', 'Arthur'], gh)
+        self.assertIn('Avisos leves:', out)
+        self.assertIn('#4 Montar tropa: História sem épico', out)
+        _, menu = rodar(['painel', '--pessoa', 'Arthur'], FakeGitHub(base({
+            ab: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'): []}), repo=REPO))
+        self.assertNotIn('História sem épico', menu)
+
     def test_testar(self):
         codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
         self.assertEqual(codigo, 0)

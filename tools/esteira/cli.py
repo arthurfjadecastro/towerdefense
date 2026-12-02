@@ -16,8 +16,9 @@ from tools.esteira.acoes import RefinoRecusado, aprovar, criar_issue, refinar
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
-from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
-from tools.esteira.regras import Homologacao, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.painel import (alertas_de_problemas, coletar, esperando, ler_sprint,
+                                  renderizar)
+from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -62,13 +63,18 @@ def _aviso_erro(p) -> list[str]:
 
 def _pendencias(p) -> str:
     linhas = ['O que está com você'] + _aviso_erro(p)
+    if not p.validacao_completa:
+        linhas.append('Validação incompleta (GitHub lento): os alertas de estrutura ficaram de fora.')
     itens = esperando(p)
     if itens:
         linhas += [f'- {i.texto}' + (f' → {i.link}' if i.link else '') for i in itens]
     elif not p.erro:
         linhas.append('Nada esperando você agora.')
+    leves = [a for a in alertas_de_problemas(p, com_leves=True) if a not in alertas_de_problemas(p)]
+    if leves:
+        linhas += ['', 'Avisos leves:'] + [f'- {a}' for a in leves]
     por_etapa = {}
-    for i in p.issues_sprint:
+    for i in sorted(p.issues_sprint, key=chave_prioridade):
         if i.get('state') != 'open':
             continue
         etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')

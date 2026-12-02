@@ -7,7 +7,7 @@ description: Lista o que está esperando a pessoa, com links. Use quando pedirem
 
 1. Se a pessoa é desconhecida, pergunte "Arthur ou John?" uma vez por sessão.
 2. Rode `python tools/esteira.py pendencias --pessoa <Arthur|John>` (em Mac/Linux, `python3`).
-3. Apresente a saída sem inventar nada: o que espera a pessoa e as issues abertas por etapa, cada uma com seu link. Se o GitHub estiver indisponível, diga isso e mostre o resto.
+3. Apresente a saída sem inventar nada: os alertas primeiro, depois o que espera a pessoa (em ordem de prioridade: P0, P1, P2, P3), os "Avisos leves" quando houver e as issues abertas por etapa, cada uma com seu link. Se o GitHub estiver indisponível, diga isso e mostre o resto.
 4. Termine perguntando: "Por qual item quer começar?"
 
 Só lê: nunca escreve no GitHub.

@@ -8,10 +8,12 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.regras import (ARTHUR, JOHN, LABELS_RESTRITOS, POSITIVOS,
-                                  Homologacao, label_valido, origem_do_pr)
+                                  Homologacao, Problema, chave_prioridade, issues_citadas,
+                                  label_valido, nivel_de, origem_do_pr, prioridade_de,
+                                  problemas_estruturais)
 
 
 def ler_sprint(caminho: str, hoje: date | None = None) -> dict:
@@ -49,12 +51,17 @@ class Painel:
     link_dia: str | None = None
     ultimo_build: dict | None = None
     erro: str | None = None
+    abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
+    pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
+    problemas: list[Problema] = field(default_factory=list)
+    validacao_completa: bool = True
 
 
 @dataclass
 class Item:
     texto: str
     link: str
+    chave: tuple = (-1, 0)  # alertas (-1) vêm antes; depois, prioridade e número
 
 
 def _labels(x: dict) -> set[str]:
@@ -101,6 +108,27 @@ def _coletar(gh, base: str, p: Painel) -> None:
             i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
 
     _alertas_de_labels(gh, base, p)
+    _validar(gh, base, p)
+
+
+def _validar(gh, base: str, p: Painel) -> None:
+    """Issues abertas (com ou sem milestone), mapa de pais e problemas de estrutura.
+
+    Se o prazo de leitura acabar no meio, a validação é pulada e o painel avisa.
+    """
+    try:
+        itens = gh.get(f'{base}/issues?state=open&per_page=100') or []
+        p.abertas = [i for i in itens if 'pull_request' not in i]
+        pais: dict[int, int | None] = {}
+        for i in p.abertas:
+            if nivel_de(i) in ('epico', 'historia'):
+                for filho in gh.get(f"{base}/issues/{i['number']}/sub_issues?per_page=100") or []:
+                    pais[filho['number']] = i['number']
+        p.pais = pais
+        p.problemas = problemas_estruturais(p.abertas, pais)
+    except GitHubLento:
+        p.validacao_completa = False
+        p.problemas = []
 
 
 def _alertas_de_labels(gh, base: str, p: Painel) -> None:
@@ -153,37 +181,73 @@ def _tem_criterios(corpo: str) -> bool:
         return False
 
 
+def _por_numero(p: Painel) -> dict[int, dict]:
+    return {i['number']: i for i in p.issues_sprint + p.abertas if 'number' in i}
+
+
+def _chave_do_pr(p: Painel, pr: dict) -> tuple[int, int]:
+    """O PR herda a prioridade da história que fecha (ou da primeira issue citada)."""
+    conhecidas = _por_numero(p)
+    citadas = [conhecidas[n] for n in issues_citadas(pr.get('body')) if n in conhecidas]
+    alvo = next((i for i in citadas if nivel_de(i) == 'historia'), citadas[0] if citadas else None)
+    return (chave_prioridade(alvo)[0] if alvo else 4, pr['number'])
+
+
+def _visivel_para(p: Painel, problema: Problema) -> bool:
+    if p.pessoa == 'Arthur' or problema.texto.startswith('P0 aberto'):
+        return True
+    if p.pessoa != 'John':
+        return False
+    i = _por_numero(p).get(problema.numero, {})
+    return (i.get('user') or {}).get('login') == JOHN or JOHN in [
+        a.get('login') for a in i.get('assignees') or []]
+
+
+def alertas_de_problemas(p: Painel, com_leves: bool = False) -> list[str]:
+    """Alertas de estrutura desta pessoa. Os `leve` só entram se pedidos (pendencias)."""
+    conhecidas = _por_numero(p)
+    return [f"#{q.numero} {conhecidas.get(q.numero, {}).get('title', '')}: {q.texto}"
+            for q in p.problemas if (com_leves or not q.leve) and _visivel_para(p, q)]
+
+
 def esperando(p: Painel) -> list[Item]:
+    itens = _esperando(p)
+    alertas = [Item(a, '', (-1, 0)) for a in alertas_de_problemas(p)]
+    if p.pessoa == 'Arthur':
+        alertas = [Item(a, '', (-1, 0)) for a in p.alertas] + alertas
+    return alertas + sorted(itens, key=lambda x: x.chave)
+
+
+def _esperando(p: Painel) -> list[Item]:
     itens: list[Item] = []
     abertas = [i for i in p.issues_sprint if i.get('state') == 'open']
     if p.pessoa == 'Arthur':
         for pr in _prs_do_john_esperando(p):
             itens.append(Item(f"PR do John para revisar: #{pr['number']} {pr.get('title', '')}",
-                              pr.get('html_url', '')))
+                              pr.get('html_url', ''), _chave_do_pr(p, pr)))
         for pr in p.prs:
             if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john':
                 itens.append(Item(f"Para homologar: #{pr['number']} {pr.get('title', '')}",
-                                  pr.get('html_url', '')))
+                                  pr.get('html_url', ''), _chave_do_pr(p, pr)))
         for i in abertas:
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', '')))
+                                  i.get('html_url', ''), chave_prioridade(i)))
             if 'refinando' in _labels(i) and _tem_criterios(i.get('body') or ''):
                 itens.append(Item(f"Pronta para autorizar: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', '')))
-        itens += [Item(a, '') for a in p.alertas]
+                                  i.get('html_url', ''), chave_prioridade(i)))
     elif p.pessoa == 'John':
         for i in abertas:
             if JOHN in [a.get('login') for a in i.get('assignees', [])]:
                 itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', '')))
+                                  i.get('html_url', ''), chave_prioridade(i)))
             elif 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'John'):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', '')))
+                                  i.get('html_url', ''), chave_prioridade(i)))
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
                 itens.append(Item(f"Seu PR precisa de ajustes: #{pr['number']} {pr.get('title', '')}",
-                                  pr.get('html_url', '')))
+                                  pr.get('html_url', ''), _chave_do_pr(p, pr)))
     return itens
 
 
@@ -212,6 +276,10 @@ def montar_menu(p: Painel) -> list[str]:
     return menu
 
 
+def _curto(titulo: str, limite: int = 40) -> str:
+    return titulo if len(titulo) <= limite else titulo[:limite - 1].rstrip() + '…'
+
+
 def renderizar(p: Painel) -> str:
     s = p.sprint
     cab = f'Olá, {p.pessoa}'
@@ -224,6 +292,12 @@ def renderizar(p: Painel) -> str:
     linhas = [cab]
     if p.erro:
         linhas.append(f'ALERTA             GitHub indisponível ({p.erro}); mostrando só o que está salvo aqui')
+    p0 = sorted((i for i in p.abertas if prioridade_de(i) == 'P0'), key=chave_prioridade)
+    if p0:
+        titulos = '; '.join(_curto(i.get('title', '')) for i in p0)
+        linhas.append(f'P0 ABERTOS  {len(p0)}: {titulos}')
+    if not p.validacao_completa:
+        linhas.append('ALERTA             Validação incompleta (GitHub lento)')
     if p.link_dia:
         linhas.append(f'NOVO PARA TESTAR   {p.link_dia}')
     for pr in p.prs:
@@ -242,7 +316,7 @@ def renderizar(p: Painel) -> str:
         linhas.append(f'ANDAMENTO          {fechados} de {total} · {ritmo}')
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
         linhas.append('ALERTA             build quebrado')
-    for a in p.alertas:
+    for a in p.alertas + alertas_de_problemas(p):
         linhas.append(f'ALERTA             {a}')
     linhas.append('')
     linhas += [f'{n}. {o}' for n, o in enumerate(montar_menu(p), 1)]
