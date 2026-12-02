@@ -15,6 +15,7 @@ from pathlib import Path
 from tools.esteira.acoes import RefinoRecusado, aprovar, criar_issue, refinar
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
+from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, coletar, esperando, ler_sprint,
                                   renderizar)
@@ -326,6 +327,9 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     rf.add_argument('--hipotese')
     ra = sub.add_parser('rastrear')
     ra.add_argument('--issue', type=int, required=True)
+    mt = sub.add_parser('metricas')
+    mt.add_argument('--sprint', required=True)
+    mt.add_argument('--anterior')
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
     a.add_argument('--pessoa')
@@ -341,20 +345,29 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         except (OSError, ValueError):
             pass
 
-    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear')
+    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear', 'metricas')
     pessoa = _pessoa(getattr(args, 'pessoa', None))
-    if leitura and args.comando != 'rastrear' and not pessoa:
+    if leitura and args.comando not in ('rastrear', 'metricas') and not pessoa:
         print(SEM_PESSOA)
         return 0
     if args.comando in ('homologar', 'aprovar') and not pessoa:
         print(SEM_PESSOA)
         return 0
-    gh = gh or _criar_gh(leitura)
+    gh = gh or _criar_gh(leitura and args.comando != 'metricas')  # métricas: sem prazo curto
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
         return 0 if leitura else 1
     if args.comando == 'rastrear':
         print(rastrear(gh, args.issue))
+        return 0
+    if args.comando == 'metricas':
+        try:
+            atual = calcular(gh, args.sprint)
+            anterior = calcular(gh, args.anterior) if args.anterior else None
+            print(f'Métricas da {args.sprint}')
+            print(formatar(atual, anterior))
+        except Exception as e:  # leitura nunca quebra a sessão
+            print(f'Não consegui calcular as métricas ({type(e).__name__}: {e}).')
         return 0
     if args.comando == 'configurar':
         return _cmd_configurar(gh, args)
