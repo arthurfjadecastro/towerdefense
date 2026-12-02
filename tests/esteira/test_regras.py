@@ -91,6 +91,50 @@ class TestRegras(unittest.TestCase):
         self.assertFalse(pode('john', [a_nao, j_ok], ARTHUR, True)[0])
 
 
+class TestOrigemELabels(unittest.TestCase):
+    """Achado 4 e testes adiados da T1(d)."""
+
+    @staticmethod
+    def c(nome='ravin', msg='x', login=None):
+        return {'commit': {'author': {'name': nome}, 'message': msg},
+                'author': {'login': login} if login else None}
+
+    def test_lista_vazia_e_arthur(self):
+        self.assertEqual(origem_do_pr([]), 'arthur')
+
+    def test_autor_exatamente_john(self):
+        self.assertEqual(origem_do_pr([self.c('John')]), 'john')
+
+    def test_agente_misturado_com_arthur_e_arthur(self):
+        self.assertEqual(origem_do_pr([self.c('Agente PC'), self.c('ravin')]), 'arthur')
+
+    def test_login_do_commit(self):
+        self.assertEqual(origem_do_pr([self.c('Claude', login=JOHN)]), 'john')
+        self.assertEqual(origem_do_pr([self.c('Claude', login=ARTHUR)]), 'arthur')
+
+    def test_autor_do_pr(self):
+        self.assertEqual(origem_do_pr([self.c('Claude')], autor_pr=JOHN), 'john')
+        self.assertEqual(origem_do_pr([self.c('Agente PC')], autor_pr=ARTHUR), 'agente')
+
+    def test_trailer_sem_diferenciar_maiusculas(self):
+        for msg in ('x\n\nfeito-por: john', 'x\n\nFEITO-POR:John', 'x\n\nFeito-por:   John Maycon'):
+            self.assertEqual(origem_do_pr([self.c('Claude', msg)]), 'john', msg)
+
+    def test_nomes_do_john(self):
+        for nome in ('John Maycon', 'Johnmaycon15', 'john'):
+            self.assertEqual(origem_do_pr([self.c(nome)]), 'john', nome)
+
+    def test_commit_sem_autor_do_github(self):
+        self.assertEqual(origem_do_pr([{'commit': {'author': {'name': 'ravin'}, 'message': 'x'},
+                                        'author': None}]), 'arthur')
+
+    def test_label_desconhecido(self):
+        self.assertFalse(label_valido('qualquer', ARTHUR))
+
+    def test_arthur_aplicando_refazer(self):
+        self.assertTrue(label_valido('refazer', ARTHUR))
+
+
 class TestVersao(unittest.TestCase):
     """Achado 1: homologação e aprovação valem só para a versão (commit) testada."""
 

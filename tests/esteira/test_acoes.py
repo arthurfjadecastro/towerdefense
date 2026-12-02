@@ -160,6 +160,19 @@ class TestAprovar(unittest.TestCase):
         self.assertEqual(escritas(gh), [])
 
 
+class TestOrigemNoAprovar(unittest.TestCase):
+    def test_pr_aberto_pelo_john_exige_o_arthur(self):
+        # commits com outro nome, mas o PR é do John: homologação do John + marca não bastam
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)], eventos=[evento(ARTHUR)],
+                       commits=[commit('Claude')])
+        resp[('GET', f'{R}/pulls/7')]['user'] = {'login': JOHN}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do Arthur', r)
+
+
 class TestVersaoDoAprovar(unittest.TestCase):
     """Achado 1: aprovação e homologação valem só para a versão testada; o merge fixa o sha."""
 

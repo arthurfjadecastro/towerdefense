@@ -142,7 +142,7 @@ class TestCli(unittest.TestCase):
                            'veredito': 'homologo'}, f)
             gh = FakeGitHub({
                 ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
-                ('GET', f'{R}/pulls/7/commits'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}]},
+                ('GET', f'{R}/pulls/7/commits?per_page=100'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}]},
                 repo=REPO)
             codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
                                  '--respostas', arq], gh)
@@ -172,17 +172,33 @@ class TestCli(unittest.TestCase):
     def test_homologar_erro_inesperado_na_escrita_sem_traceback(self):
         codigo, out = self._homologar_com({
             ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
-            ('GET', f'{R}/pulls/7/commits'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}],
+            ('GET', f'{R}/pulls/7/commits?per_page=100'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}],
             ('POST', f'{R}/issues/7/comments'): KeyError('body')})
         self.assertEqual(codigo, 1)
         self.assertIn('Não consegui registrar', out)
         self.assertNotIn('Traceback', out)
 
     def test_homologar_payload_inesperado_sem_traceback(self):
-        codigo, out = self._homologar_com({('GET', f'{R}/pulls/7/commits'): [5, None]})
+        codigo, out = self._homologar_com({('GET', f'{R}/pulls/7/commits?per_page=100'): [5, None]})
         self.assertEqual(codigo, 1)
         self.assertIn('Não consegui registrar', out)
         self.assertNotIn('Traceback', out)
+
+    def test_homologar_pr_aberto_pelo_john_e_do_john(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'},
+                                          'user': {'login': 'Johnmaycon15'}},
+                ('GET', f'{R}/pulls/7/commits?per_page=100'): [
+                    {'commit': {'author': {'name': 'Claude'}, 'message': 'x'}}]}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('só o Arthur homologa trabalho do John', out)
+        self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
 
     def test_homologar_recusado_para_o_agente_do_pc(self):
         with tempfile.TemporaryDirectory() as d:

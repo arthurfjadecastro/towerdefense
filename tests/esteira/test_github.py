@@ -11,6 +11,11 @@ class TestRepoDoRemoto(unittest.TestCase):
         self.assertEqual(repo_do_remoto('git@github.com:a/b.git'), 'a/b')
         self.assertEqual(repo_do_remoto('http://127.0.0.1:9999/git/a/b'), 'a/b')
 
+    def test_ssh_com_esquema_e_porta(self):
+        self.assertEqual(repo_do_remoto('ssh://git@github.com/a/b.git'), 'a/b')
+        self.assertEqual(repo_do_remoto('ssh://git@github.com:22/a/b.git'), 'a/b')
+        self.assertEqual(repo_do_remoto('https://github.com:443/a/b'), 'a/b')
+
     def test_invalido(self):
         self.assertIsNone(repo_do_remoto(''))
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.regras import (ARTHUR, JOHN, LABELS_RESTRITOS, POSITIVOS,
-                                  Homologacao, origem_do_pr)
+                                  Homologacao, label_valido, origem_do_pr)
 
 
 def ler_sprint(caminho: str, hoje: date | None = None) -> dict:
@@ -91,7 +91,8 @@ def _coletar(gh, base: str, p: Painel) -> None:
     p.prs = gh.get(f'{base}/pulls?state=open') or []
     for pr in p.prs:
         n = pr['number']
-        pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits') or [])
+        pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits?per_page=100') or [],
+                                     autor_pr=(pr.get('user') or {}).get('login'))
         p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments') or [])
 
     for i in p.issues_sprint:
@@ -99,17 +100,31 @@ def _coletar(gh, base: str, p: Painel) -> None:
             cs = gh.get(f"{base}/issues/{i['number']}/comments") or []
             i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
 
-    abertos = [i for i in p.issues_sprint if i.get('state') == 'open'] + p.prs
-    for x in abertos:
-        for label in sorted(_labels(x) & LABELS_RESTRITOS):
-            eventos = gh.get(f"{base}/issues/{x['number']}/events") or []
-            marcados = [e for e in eventos if e.get('event') == 'labeled'
+    _alertas_de_labels(gh, base, p)
+
+
+def _alertas_de_labels(gh, base: str, p: Painel) -> None:
+    """Labels restritos em qualquer item aberto (da sprint ou não): quem colocou por último?"""
+    eventos: dict[int, list] = {}
+    for label in sorted(LABELS_RESTRITOS):
+        for x in gh.get(f'{base}/issues?labels={label}&state=open&per_page=100') or []:
+            n = x['number']
+            if n not in eventos:
+                eventos[n] = gh.get(f'{base}/issues/{n}/events?per_page=100') or []
+            marcados = [e for e in eventos[n] if e.get('event') == 'labeled'
                         and (e.get('label') or {}).get('name') == label]
-            if marcados:
-                quem = (marcados[-1].get('actor') or {}).get('login', '?')
-                if quem != ARTHUR:
-                    p.alertas.append(f"Label {label} no #{x['number']} foi colocado por "
-                                     f"{quem} e será ignorado")
+            if not marcados:
+                continue
+            quem = (marcados[-1].get('actor') or {}).get('login') or '?'
+            via_nao = False
+            if label == 'refazer' and quem != ARTHUR:
+                # `refazer` legítimo: veio de um "não homologo" registrado pela mesma conta
+                hs = p.homologacoes.get(n)
+                if hs is None:
+                    hs = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments') or [])
+                via_nao = any(h.veredito == 'nao' and h.autor_login == quem for h in hs)
+            if not label_valido(label, quem, via_veredito_nao=via_nao):
+                p.alertas.append(f'Label {label} no #{n} foi colocado por {quem} e será ignorado')
 
 
 def _citado(texto: str, pessoa: str) -> bool:

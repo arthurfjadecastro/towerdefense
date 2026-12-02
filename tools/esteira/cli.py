@@ -167,7 +167,9 @@ def _cmd_homologar(gh, args) -> int:
               'cada critério deve ser sim, nao ou parcial.')
         return 1
     try:
-        origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits') or [])
+        dados_pr = gh.get(f'repos/{gh.repo}/pulls/{args.pr}') or {}
+        origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits?per_page=100') or [],
+                              autor_pr=(dados_pr.get('user') or {}).get('login'))
         h = Homologacao(pessoa, '', veredito, criterios, comentario,
                         datetime.now(timezone.utc).isoformat())
         acoes = registrar(gh, args.pr, h, origem)

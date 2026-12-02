@@ -53,7 +53,7 @@ def coleta(pessoa='Arthur', local=False, sprint=None, **kw):
     return coletar(gh, pessoa, local, sprint if sprint is not None else {'Milestone no GitHub': 'Sprint 1'})
 
 
-PR_JOHN = {('GET', f'{R}/pulls/7/commits'): [commit('John')],
+PR_JOHN = {('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('John')],
            ('GET', f'{R}/issues/7/comments'): []}
 
 
@@ -73,7 +73,7 @@ class TestMenu(unittest.TestCase):
 
     def test_testar_aparece_com_pr_homologacao(self):
         p = coleta(prs=[pr(3, ['homologacao'])],
-                   extra={('GET', f'{R}/pulls/3/commits'): [commit('Arthur')],
+                   extra={('GET', f'{R}/pulls/3/commits?per_page=100'): [commit('Arthur')],
                           ('GET', f'{R}/issues/3/comments'): []})
         self.assertIn('Testar', montar_menu(p))
 
@@ -101,26 +101,72 @@ class TestMenu(unittest.TestCase):
         self.assertNotIn('Ver o que o PC está fazendo', montar_menu(coleta('John', local=True)))
 
 
+def com_label(label, itens):
+    """Resposta da busca de itens abertos com um label restrito (uma busca por label)."""
+    return {('GET', f'{R}/issues?labels={label}&state=open&per_page=100'): list(itens)}
+
+
+def eventos(n, *rotulos):
+    """Eventos `labeled` do item n, na ordem: pares (label, login)."""
+    return {('GET', f'{R}/issues/{n}/events?per_page=100'): [
+        {'event': 'labeled', 'label': {'name': l}, 'actor': {'login': quem}} for l, quem in rotulos]}
+
+
 class TestEsperando(unittest.TestCase):
     def test_label_invalido_vira_alerta(self):
-        ev = [{'event': 'labeled', 'label': {'name': 'aprovado-arthur'},
-               'actor': {'login': 'Johnmaycon15'}}]
         p = coleta(prs=[pr(9, ['aprovado-arthur'])],
-                   extra={('GET', f'{R}/issues/9/events'): ev,
-                          ('GET', f'{R}/pulls/9/commits'): [commit('Arthur')],
+                   extra={**com_label('aprovado-arthur', [pr(9, ['aprovado-arthur'])]),
+                          **eventos(9, ('aprovado-arthur', 'Johnmaycon15')),
+                          ('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
                           ('GET', f'{R}/issues/9/comments'): []})
         self.assertIn('Label aprovado-arthur no #9 foi colocado por Johnmaycon15 e será ignorado',
                       p.alertas)
         self.assertIn('Label aprovado-arthur no #9', renderizar(p))
 
     def test_label_do_arthur_nao_alerta(self):
-        ev = [{'event': 'labeled', 'label': {'name': 'refazer'},
-               'actor': {'login': 'Johnmaycon15'}},
-              {'event': 'labeled', 'label': {'name': 'refazer'},
-               'actor': {'login': 'arthurfjadecastro'}}]
         p = coleta(issues=[issue(4, ['refazer'])],
-                   extra={('GET', f'{R}/issues/4/events'): ev})
+                   extra={**com_label('refazer', [issue(4, ['refazer'])]),
+                          **eventos(4, ('refazer', 'Johnmaycon15'), ('refazer', 'arthurfjadecastro'))})
         self.assertEqual(p.alertas, [])
+
+    def test_refazer_do_nao_homologo_do_john_nao_alerta(self):
+        pr7 = pr(7, ['refazer'])
+        p = coleta(prs=[pr7],
+                   extra={**PR_JOHN, **com_label('refazer', [pr7]),
+                          **eventos(7, ('refazer', 'Johnmaycon15')),
+                          ('GET', f'{R}/issues/7/comments'): [
+                              comentario_hom('John', 'Johnmaycon15', veredito='nao')]})
+        self.assertEqual(p.alertas, [])
+
+    def test_refazer_do_john_sem_nao_homologo_alerta(self):
+        pr7 = pr(7, ['refazer'])
+        for comentarios in ([], [comentario_hom('John', 'claude-bot', veredito='nao')]):
+            p = coleta(prs=[pr7],
+                       extra={**PR_JOHN, **com_label('refazer', [pr7]),
+                              **eventos(7, ('refazer', 'Johnmaycon15')),
+                              ('GET', f'{R}/issues/7/comments'): comentarios})
+            self.assertEqual(p.alertas, ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])
+
+    def test_ideia_nova_fora_da_sprint_tambem_alerta(self):
+        ideia = issue(12, ['ideia', 'entrada', 'pronto-para-agente'])  # "novo": sem milestone
+        p = coleta(extra={**com_label('pronto-para-agente', [ideia]),
+                          **eventos(12, ('pronto-para-agente', 'Johnmaycon15'))})
+        self.assertIn('Label pronto-para-agente no #12 foi colocado por Johnmaycon15 e será ignorado',
+                      p.alertas)
+
+    def test_uma_busca_por_label_restrito(self):
+        gh = FakeGitHub(respostas())
+        coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        buscas = sorted(c for m, c, d in gh.chamadas if '?labels=' in c)
+        self.assertEqual(buscas, [f'{R}/issues?labels={l}&state=open&per_page=100'
+                                  for l in ('aprovado-arthur', 'pronto-para-agente', 'refazer')])
+
+    def test_pr_aberto_pelo_john_e_do_john(self):
+        # commits feitos na nuvem com outro nome; o autor do PR é o John
+        pr7 = {**pr(7), 'user': {'login': 'Johnmaycon15'}}
+        p = coleta(prs=[pr7], extra={('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Claude')],
+                                     ('GET', f'{R}/issues/7/comments'): []})
+        self.assertIn('Revisar PR do John', montar_menu(p))
 
     def test_arthur_espera_pr_do_john_e_decisao(self):
         d = issue(5, ['decisao'])

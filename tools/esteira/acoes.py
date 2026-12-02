@@ -79,7 +79,8 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     identidade = _login_confirmado(gh)
     if identidade:  # o "ok" do Arthur na conversa vale, com a conta conferida
         aprovado_por = ARTHUR
-    ok, motivo = pode_fazer_merge(origem_do_pr(commits), ler_homologacoes(comentarios),
+    origem = origem_do_pr(commits, autor_pr=(dados.get('user') or {}).get('login'))
+    ok, motivo = pode_fazer_merge(origem, ler_homologacoes(comentarios),
                                   aprovado_por, suite_verde(runs), head_sha=sha)
     if not ok:
         nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '

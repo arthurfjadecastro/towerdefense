@@ -1,4 +1,5 @@
 """Regras de autorização da esteira: labels, origem do PR, suíte e merge."""
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
@@ -27,14 +28,25 @@ def label_valido(label: str, actor: str, via_veredito_nao: bool = False) -> bool
     return actor == ARTHUR
 
 
-def origem_do_pr(commits: list[dict]) -> Literal['john', 'agente', 'arthur']:
+_TRAILER_JOHN = re.compile(r'^\s*feito-por:\s*john\b', re.I | re.M)
+
+
+def _nome_do_john(nome: str) -> bool:
+    # "John", "John Maycon", "Johnmaycon15": na dúvida, é do John (a regra mais rígida)
+    return nome.strip().lower().startswith('john')
+
+
+def origem_do_pr(commits: list[dict], autor_pr: str | None = None) -> Literal['john', 'agente', 'arthur']:
+    """De quem é o trabalho do PR. `autor_pr` é o login de quem abriu o PR (`user.login`)."""
+    if autor_pr == JOHN:
+        return 'john'
     autores = []
     for c in commits:
-        info = c.get('commit', {})
-        autor = info.get('author', {}).get('name', '')
+        info = c.get('commit') or {}
+        autor = (info.get('author') or {}).get('name') or ''
         autores.append(autor)
-        linhas = [l.strip() for l in info.get('message', '').splitlines()]
-        if autor == 'John' or 'Feito-por: John' in linhas:
+        login = (c.get('author') or {}).get('login')  # conta do GitHub do commit; pode ser null
+        if login == JOHN or _nome_do_john(autor) or _TRAILER_JOHN.search(info.get('message') or ''):
             return 'john'
     if autores and all(a == 'Agente PC' for a in autores):
         return 'agente'
