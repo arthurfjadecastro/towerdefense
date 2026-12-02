@@ -99,6 +99,14 @@ def ultimo_commit_em(commits: list[dict]) -> datetime | None:
     return max(datas)
 
 
+def ultimas_por_pessoa(homologacoes: list[Homologacao]) -> dict[str, Homologacao]:
+    """A homologação mais recente de cada pessoa (ordem por `quando`; empate vale a última da lista)."""
+    ultimas: dict[str, Homologacao] = {}
+    for h in sorted(homologacoes, key=lambda h: h.quando):  # estável
+        ultimas[h.pessoa] = h
+    return ultimas
+
+
 def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
                      aprovado_por: str | None, verde: bool, *, head_sha: str) -> tuple[bool, str]:
     """`head_sha` é a versão atual do PR: só contam homologações feitas nessa versão.
@@ -116,10 +124,7 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     ordenadas = sorted(homologacoes, key=lambda h: h.quando)  # estável: empate vale a última da lista
     if ordenadas and ordenadas[-1].veredito == 'nao':
         return False, 'a última homologação foi "não homologo"; falta nova homologação'
-    ultima_por_pessoa: dict[str, Homologacao] = {}
-    for h in ordenadas:
-        ultima_por_pessoa[h.pessoa] = h
-    validas = [h for h in ultima_por_pessoa.values() if h.veredito in POSITIVOS]
+    validas = [h for h in ultimas_por_pessoa(ordenadas).values() if h.veredito in POSITIVOS]
     arthur_confirmado = any(h.autor_login == ARTHUR for h in validas
                             if h.pessoa == 'Arthur')
     arthur_aprovou = aprovado_por == ARTHUR

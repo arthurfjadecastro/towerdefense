@@ -2,7 +2,8 @@
 import re
 
 from tools.esteira.homologacao import ler_homologacoes
-from tools.esteira.regras import issues_citadas, nivel_de, prioridade_de, suite_verde, tamanho_de
+from tools.esteira.regras import (issues_citadas, nivel_de, prioridade_de, suite_verde, tamanho_de,
+                                  ultimas_por_pessoa)
 
 NOMES = {'epico': 'Épico', 'historia': 'História', 'tarefa': 'Tarefa'}
 _HIPOTESE = re.compile(r'^\s*Hipótese:\s*#(\d+)', re.I | re.M)
@@ -31,10 +32,10 @@ def _rastrear(gh, numero: int) -> str:
         caminho.append(pais[caminho[-1]])
     raiz = caminho[-1]
 
-    linhas = [_linha_hipotese(gh, base, [por_numero[n] for n in caminho if n in por_numero], avisos)]
+    linhas = [_linha_hipotese(gh, base, [por_numero[n] for n in caminho if n in por_numero])]
     prs = _prs(gh, base, avisos)
     sob_historia = any(nivel_de(por_numero.get(n, {})) == 'historia' for n in caminho)
-    _descer(gh, base, linhas, por_numero, filhos, prs, avisos, raiz, numero, caminho, '', True, sob_historia)
+    _descer(gh, base, linhas, por_numero, filhos, prs, raiz, numero, caminho, '', True, sob_historia)
     return '\n'.join([f'Aviso: {a}' for a in avisos] + linhas)
 
 
@@ -58,7 +59,7 @@ def _varrer_pais(gh, base: str, avisos: list[str]):
     return por_numero, filhos, pais
 
 
-def _linha_hipotese(gh, base: str, cadeia: list[dict], avisos: list[str]) -> str:
+def _linha_hipotese(gh, base: str, cadeia: list[dict]) -> str:
     """Primeira linha `Hipótese: #n` do item para cima (a mais próxima vale)."""
     for i in cadeia:
         m = _HIPOTESE.search(i.get('body') or '')
@@ -96,8 +97,8 @@ def _texto_do_item(i: dict, numero: int) -> str:
     return ' · '.join(partes)
 
 
-def _descer(gh, base, linhas, por_numero, filhos, prs, avisos, n, alvo, caminho, prefixo, ultimo,
-            sob_historia, primeiro=True):
+def _descer(gh, base, linhas, por_numero, filhos, prs, n, alvo, caminho, prefixo, ultimo,
+            sob_historia):
     i = por_numero.get(n, {'number': n})
     conector = '└─ ' if ultimo else '├─ '
     linhas.append(f'{prefixo}{conector}{_texto_do_item(i, n)}')
@@ -107,15 +108,15 @@ def _descer(gh, base, linhas, por_numero, filhos, prs, avisos, n, alvo, caminho,
     if n in caminho and n != alvo and nivel_de(i) != 'historia':
         todos = [f for f in todos if f in caminho]
     for k, f in enumerate(todos):
-        _descer(gh, base, linhas, por_numero, filhos, prs, avisos, f, alvo, caminho, sub,
+        _descer(gh, base, linhas, por_numero, filhos, prs, f, alvo, caminho, sub,
                 k == len(todos) - 1, sob_historia)
     if nivel_de(i) == 'historia' or (n == alvo and not sob_historia):
         for pr in prs:
             if n in issues_citadas(pr.get('body')):
-                linhas.append(f'{sub}{_linha_pr(gh, base, pr, avisos)}')
+                linhas.append(f'{sub}{_linha_pr(gh, base, pr)}')
 
 
-def _linha_pr(gh, base: str, pr: dict, avisos: list[str]) -> str:
+def _linha_pr(gh, base: str, pr: dict) -> str:
     n = pr['number']
     citadas = ', '.join(f'#{c}' for c in issues_citadas(pr.get('body')))
     partes = [f'PR #{n} (Closes {citadas})']
@@ -130,9 +131,7 @@ def _linha_pr(gh, base: str, pr: dict, avisos: list[str]) -> str:
     except Exception:
         partes.append('testes: desconhecido')
     try:
-        ultimas = {}
-        for h in ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or []):
-            ultimas[h.pessoa] = h  # a última de cada pessoa vale
+        ultimas = ultimas_por_pessoa(ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or []))
         if ultimas:
             texto = '; '.join(f'{h.pessoa} {h.veredito} (versão {h.sha[:7] or "desconhecida"})'
                               for h in ultimas.values())

@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from esteira.regras import (Homologacao, issues_citadas, label_valido, origem_do_pr,
-                            pode_fazer_merge, suite_verde, ultimo_commit_em)
+                            pode_fazer_merge, suite_verde, ultimas_por_pessoa, ultimo_commit_em)
 
 ARTHUR = 'arthurfjadecastro'
 JOHN = 'Johnmaycon15'
@@ -296,6 +296,22 @@ class TestIssuesCitadas(unittest.TestCase):
         self.assertEqual(issues_citadas(''), [])
         self.assertEqual(issues_citadas(None), [])
         self.assertEqual(issues_citadas('disclosed #5'), [])
+
+
+class UltimasPorPessoaTest(unittest.TestCase):
+    def test_vale_a_mais_recente_de_cada_pessoa_por_quando(self):
+        velha = Homologacao('Arthur', ARTHUR, 'nao', {}, '', '2026-12-01T10:00:00Z')
+        nova = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-01T11:00:00Z')
+        john = Homologacao('John', JOHN, 'ressalvas', {}, '', '2026-12-01T09:00:00Z')
+        # a lista vem fora de ordem: o desempate é pelo campo `quando`, não pela posição
+        r = ultimas_por_pessoa([nova, velha, john])
+        self.assertEqual(r, {'Arthur': nova, 'John': john})
+
+    def test_empate_vale_a_ultima_da_lista_e_vazio_da_vazio(self):
+        a1 = Homologacao('Arthur', ARTHUR, 'nao', {}, '', '')
+        a2 = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '')
+        self.assertEqual(ultimas_por_pessoa([a1, a2]), {'Arthur': a2})
+        self.assertEqual(ultimas_por_pessoa([]), {})
 
 
 if __name__ == '__main__':
