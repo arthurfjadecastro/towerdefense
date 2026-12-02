@@ -1,6 +1,6 @@
 ---
 name: homologar
-description: Conduz a homologação de um PR e registra no GitHub. Use quando disserem "homologar", "testei o #N" ou "homologação". Comentário solto nunca vale como homologação.
+description: 'Conduz a homologação de um PR e registra no GitHub. Use quando disserem "homologar", "testei o #N" ou "homologação". Comentário solto nunca vale como homologação.'
 ---
 
 # Homologar
