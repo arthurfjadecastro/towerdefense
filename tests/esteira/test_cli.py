@@ -28,7 +28,7 @@ def rodar(argv, gh):
 def base(extra=None):
     r = {
         ('GET', f'{R}/milestones'): [],
-        ('GET', f'{R}/pulls?state=open'): [],
+        ('GET', f'{R}/pulls?state=open&per_page=100'): [],
         ('GET', f'{R}/actions/runs?per_page=1&branch=main'): {'workflow_runs': []},
         ('GET', f'{R}/pages'): {'html_url': 'https://site/jogo'},
     }
@@ -225,6 +225,45 @@ def slug_github(titulo: str) -> str:
     s = titulo.strip().lower()
     s = re.sub(r'[^\w\- ]', '', s)
     return s.replace(' ', '-')
+
+
+class TestLeituraComPrazo(unittest.TestCase):
+    def test_leitura_usa_limite_curto_e_prazo(self):
+        gh = cli._criar_gh(leitura=True)
+        if gh is None:
+            self.skipTest('sem remoto origin')
+        self.assertEqual((gh.timeout, gh.prazo), (10, 40))
+        escrita = cli._criar_gh()
+        self.assertEqual((escrita.timeout, escrita.prazo), (60, None))
+
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+class TestSkills(unittest.TestCase):
+    def _skills(self):
+        pasta = os.path.join(RAIZ, '.claude', 'skills')
+        for nome in sorted(os.listdir(pasta)):
+            caminho = os.path.join(pasta, nome, 'SKILL.md')
+            if os.path.exists(caminho):
+                with open(caminho, encoding='utf-8') as f:
+                    yield nome, f.read()
+
+    def test_skills_so_usam_gh_api(self):
+        proibido = re.compile(r'gh +(issue|pr) +(list|view|create|edit|close|merge|comment|status)|gh +repo +view')
+        for nome, texto in self._skills():
+            self.assertIsNone(proibido.search(texto), f'{nome} usa comando gh por GraphQL')
+
+    def test_fechar_sprint_atende_por_palavras(self):
+        texto = dict(self._skills())['fechar-sprint']
+        self.assertNotIn('disable-model-invocation', texto)
+        self.assertIn('fechar sprint', texto.split('---')[1].lower())
+
+
+class TestPacote(unittest.TestCase):
+    def test_tools_e_pacote_comum(self):
+        import tools
+        self.assertIsNotNone(tools.__file__)  # sem __init__.py vira namespace e pode ser sombreado
 
 
 class TestTutorial(unittest.TestCase):

@@ -142,7 +142,7 @@ Sinais:
 |---|---|
 | `decisao` | Alguém precisa decidir. O comentário diz quem. |
 | `bloqueado` | Não dá para seguir. O comentário diz o motivo. |
-| `aprovado-arthur` | O Arthur aprovou o PR. Só vale se foi ele quem colocou. |
+| `aprovado-arthur` | O Arthur aprovou o PR. Só vale se foi ele quem colocou, depois do último commit do PR. Um "não homologo" tira a etiqueta. |
 
 ---
 
@@ -293,7 +293,7 @@ Limites para não esperar o que não existe:
 | "GitHub indisponível" | Sem internet, ou `gh` sem login (no PC) | No PC: `gh auth login`. Na nuvem: tente de novo daqui a pouco |
 | Menu sem etiquetas ou sem Sprint 1 | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
 | Commits como "não identificado" | Passo 2 do Arthur não feito, ou sessão na nuvem sem `Feito-por:` | `git config user.name "Arthur"`; na nuvem, o Claude coloca a linha `Feito-por:` |
-| `aprovar` diz que não pode | Testes não verdes, falta homologação válida, ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
+| `aprovar` diz que não pode | Testes não verdes, falta homologação válida, a homologação ou a aprovação é de uma versão anterior do PR (chegou commit novo), ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
 | Homologação "não vale" para o PR | O PR é do John e quem homologou não foi o Arthur | Só o Arthur homologa trabalho do John |
 | Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `pronto-para-agente`, `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
 | Nada acontece com `pronto-para-agente` | O PC 24h ainda não existe | Desenvolva numa sessão sua (roteiro 3) |

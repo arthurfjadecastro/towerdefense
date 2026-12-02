@@ -85,19 +85,19 @@ def _coletar(gh, base: str, p: Painel) -> None:
     marcos = gh.get(f'{base}/milestones') or []
     marco = next((m for m in marcos if m.get('title') == titulo), None)
     if marco:
-        itens = gh.get(f"{base}/issues?milestone={marco['number']}&state=all") or []
+        itens = gh.get(f"{base}/issues?milestone={marco['number']}&state=all&per_page=100") or []
         p.issues_sprint = [i for i in itens if 'pull_request' not in i]
 
-    p.prs = gh.get(f'{base}/pulls?state=open') or []
+    p.prs = gh.get(f'{base}/pulls?state=open&per_page=100') or []
     for pr in p.prs:
         n = pr['number']
         pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits?per_page=100') or [],
                                      autor_pr=(pr.get('user') or {}).get('login'))
-        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments') or [])
+        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [])
 
     for i in p.issues_sprint:
         if i.get('state') == 'open' and 'decisao' in _labels(i):
-            cs = gh.get(f"{base}/issues/{i['number']}/comments") or []
+            cs = gh.get(f"{base}/issues/{i['number']}/comments?per_page=100") or []
             i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
 
     _alertas_de_labels(gh, base, p)
@@ -121,7 +121,7 @@ def _alertas_de_labels(gh, base: str, p: Painel) -> None:
                 # `refazer` legítimo: veio de um "não homologo" registrado pela mesma conta
                 hs = p.homologacoes.get(n)
                 if hs is None:
-                    hs = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments') or [])
+                    hs = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [])
                 via_nao = any(h.veredito == 'nao' and h.autor_login == quem for h in hs)
             if not label_valido(label, quem, via_veredito_nao=via_nao):
                 p.alertas.append(f'Label {label} no #{n} foi colocado por {quem} e será ignorado')

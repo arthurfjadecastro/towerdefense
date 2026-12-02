@@ -81,7 +81,7 @@ class TestAprovar(unittest.TestCase):
     def test_aprovar_nuvem_so_label(self):
         gh = FakeGitHub(cenario(), repo=REPO)
         r = acoes.aprovar(gh, 7, 'Arthur', False)
-        self.assertEqual(r, 'Marcado; o PC fará o merge quando tudo estiver ok')
+        self.assertEqual(r, "Marcado. Para concluir o merge, diga 'aprovar' no PC.")
         self.assertEqual(escritas(gh), [('POST', f'{R}/issues/7/labels', {'labels': ['aprovado-arthur']})])
 
     def test_aprovar_bloqueia_suite_vermelha(self):

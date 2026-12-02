@@ -44,7 +44,7 @@ def questionario(corpo_issue: str) -> list[str]:
 
 
 def _celula(texto: str) -> str:
-    return str(texto).replace('|', '\|').replace('\r', '').replace('\n', ' ')
+    return str(texto).replace('|', '\\|').replace('\r', '').replace('\n', ' ')
 
 
 def formatar_comentario(h: Homologacao) -> str:

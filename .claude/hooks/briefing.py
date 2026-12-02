@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(os.environ.get('CLAUDE_PROJECT_DIR') or Path(__file__).resolve().parents[2])
@@ -28,9 +29,18 @@ NUVEM = os.environ.get('CLAUDE_CODE_REMOTE') == 'true'
 ORIGEM_JANELA = 'últimas 24 h'
 MAX_JANELA = dt.timedelta(days=7)
 JANELA_PADRAO = dt.timedelta(hours=24)
+# O gancho tem 60 s (.claude/settings.json). Orçamento interno menor, com folga para responder.
+INICIO = time.monotonic()
+ORCAMENTO_S = 45
+LIMITE_GH_S, PRAZO_PAINEL_S = 10, 40  # cada chamada ao GitHub e a coleta do painel inteira
 
 
-def run(args: list[str], timeout: int = 20) -> str | None:
+def restante() -> float:
+    return ORCAMENTO_S - (time.monotonic() - INICIO)
+
+
+def run(args: list[str], timeout: float = 20) -> str | None:
+    timeout = max(2.0, min(timeout, restante()))  # comandos locais rápidos ainda rodam no fim
     try:
         r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', timeout=timeout)
@@ -100,7 +110,10 @@ def painel_texto(eu: str, sprint: dict) -> str:
     repo = repo_do_remoto(run(['git', 'remote', 'get-url', 'origin']) or '')
     if not repo:
         return 'GitHub indisponível: não identifiquei o repositório pelo remoto origin.'
-    return renderizar(coletar(GitHub(repo), eu, not NUVEM, sprint))
+    # Prazo do painel: o que sobrar do orçamento (até 40 s); acabado, mostra "GitHub lento".
+    prazo = max(0.0, min(PRAZO_PAINEL_S, restante() - 5))
+    gh = GitHub(repo, timeout=LIMITE_GH_S, prazo=prazo)
+    return renderizar(coletar(gh, eu, not NUVEM, sprint))
 
 
 # ---------- Git ----------
@@ -198,10 +211,10 @@ def main() -> int:
 
     try:
         if NUVEM and run(['git', 'rev-parse', '--is-shallow-repository']) == 'true':
-            run(['git', 'fetch', '--quiet', '--unshallow', 'origin'], timeout=40)
+            run(['git', 'fetch', '--quiet', '--unshallow', 'origin'], timeout=25)
         # Todas as branches do remoto: a nuvem pode clonar só a da sessão.
-        run(['git', 'fetch', '--quiet', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*'], timeout=30)
-        login = run(['gh', 'api', 'user', '--jq', '.login'])
+        run(['git', 'fetch', '--quiet', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*'], timeout=15)
+        login = run(['gh', 'api', 'user', '--jq', '.login'], timeout=LIMITE_GH_S)
         chave, eu = quem_sou(login)
         estado = load_json(STATE)
         minha = estado.get(chave, {})

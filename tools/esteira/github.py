@@ -2,27 +2,55 @@
 import json
 import re
 import subprocess
+import time
 from typing import Any, Callable
+
+LENTO = 'GitHub lento; tente de novo'
+CODIGO_LENTO = 124  # como o `timeout` do coreutils
 
 
 class GitHubIndisponivel(Exception):
     """GitHub fora do ar, sem login ou resposta inválida."""
 
 
-def executar_gh(args: list[str], entrada: str | None = None) -> tuple[int, str]:
+class GitHubLento(GitHubIndisponivel):
+    """Uma chamada passou do limite de tempo, ou acabou o prazo total da coleta."""
+
+
+def executar_gh(args: list[str], entrada: str | None = None,
+                timeout: float = 60) -> tuple[int, str]:
     try:
         r = subprocess.run(args, input=entrada, capture_output=True, text=True,
-                           encoding='utf-8', timeout=60)
+                           encoding='utf-8', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return CODIGO_LENTO, f'{LENTO} (sem resposta em {timeout:g} s)'
     except (OSError, subprocess.SubprocessError) as erro:
         return 127, str(erro)
     return r.returncode, (r.stdout if r.returncode == 0 else (r.stderr or r.stdout))
 
 
 class GitHub:
+    """`timeout`: limite de cada chamada, em segundos. `prazo`: tempo total, contado da criação;
+    acabado o prazo, toda chamada levanta `GitHubLento` sem chamar o `gh`."""
+
     def __init__(self, repo: str,
-                 executar: Callable[[list[str], str | None], tuple[int, str]] = executar_gh):
+                 executar: Callable[[list[str], str | None, float], tuple[int, str]] = executar_gh,
+                 timeout: float = 60, prazo: float | None = None,
+                 relogio: Callable[[], float] = time.monotonic):
         self.repo = repo
         self._executar = executar
+        self.timeout = timeout
+        self.prazo = prazo
+        self._relogio = relogio
+        self._fim = None if prazo is None else relogio() + prazo
+
+    def _limite(self) -> float:
+        if self._fim is None:
+            return self.timeout
+        restante = self._fim - self._relogio()
+        if restante <= 0:
+            raise GitHubLento(LENTO)
+        return min(self.timeout, restante)
 
     def _chamar(self, metodo: str, caminho: str, dados: dict | None = None) -> Any:
         args = ['gh', 'api', '-X', metodo, caminho]
@@ -30,7 +58,9 @@ class GitHub:
         if dados is not None:
             args += ['--input', '-']
             entrada = json.dumps(dados)
-        codigo, saida = self._executar(args, entrada)
+        codigo, saida = self._executar(args, entrada, self._limite())
+        if codigo == CODIGO_LENTO:
+            raise GitHubLento(LENTO)
         if codigo != 0:
             if metodo == 'GET' and 'HTTP 404' in saida:
                 return None

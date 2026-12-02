@@ -34,11 +34,20 @@ class TestRegras(unittest.TestCase):
         self.assertEqual(origem_do_pr([arthur]), 'arthur')
 
     def test_suite_verde(self):
-        ok = {'status': 'completed', 'conclusion': 'success'}
-        self.assertTrue(suite_verde([ok, {'status': 'completed', 'conclusion': 'skipped'}]))
+        ok = {'name': 'testes', 'status': 'completed', 'conclusion': 'success'}
+        self.assertTrue(suite_verde([ok, {'name': 'x', 'status': 'completed', 'conclusion': 'skipped'}]))
         self.assertFalse(suite_verde([]))
-        self.assertFalse(suite_verde([ok, {'status': 'in_progress', 'conclusion': None}]))
-        self.assertFalse(suite_verde([{'status': 'completed', 'conclusion': 'failure'}]))
+        self.assertFalse(suite_verde([ok, {'name': 'x', 'status': 'in_progress', 'conclusion': None}]))
+        self.assertFalse(suite_verde([{'name': 'testes', 'status': 'completed', 'conclusion': 'failure'}]))
+
+    def test_suite_verde_exige_o_check_testes(self):
+        outro = {'name': 'build', 'status': 'completed', 'conclusion': 'success'}
+        self.assertFalse(suite_verde([outro]))
+        self.assertFalse(suite_verde([{'status': 'completed', 'conclusion': 'success'}]))
+        for conclusao in ('skipped', 'neutral'):
+            self.assertFalse(suite_verde([{'name': 'testes', 'status': 'completed', 'conclusion': conclusao}]))
+        ok = {'name': 'testes', 'status': 'completed', 'conclusion': 'success'}
+        self.assertTrue(suite_verde([outro, ok, {'name': 'y', 'status': 'completed', 'conclusion': 'neutral'}]))
 
     def test_merge(self):
         a = Homologacao('Arthur', 'arthurfjadecastro', 'homologo', {}, '', '')

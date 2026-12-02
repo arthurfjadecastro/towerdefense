@@ -9,5 +9,5 @@ description: 'Aprovação de PR, só para o Arthur. Use quando disserem "aprovar
 2. Pergunte o número do PR, se não foi dito.
 3. Diga o que será conferido: suíte de testes verde, homologação válida e, na nuvem, apenas a marcação de aprovação.
 4. Rode `python tools/esteira.py aprovar --pr <N> --pessoa Arthur` (em Mac/Linux, `python3`).
-5. Mostre o resultado exatamente como veio. Na nuvem só marca a aprovação; o merge acontece depois, no PC.
+5. Mostre o resultado exatamente como veio. Na nuvem só marca a aprovação; para concluir o merge, o Arthur diz "aprovar" no PC (por enquanto nada no PC faz o merge sozinho). A marca e as homologações valem só para a versão atual do PR: se chegar commit novo, é preciso homologar e aprovar de novo.
 6. Termine perguntando o próximo passo.

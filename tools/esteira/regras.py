@@ -53,12 +53,16 @@ def origem_do_pr(commits: list[dict], autor_pr: str | None = None) -> Literal['j
     return 'arthur'
 
 
+CHECK_DOS_TESTES = 'testes'  # job de .github/workflows/testes.yml
+
+
 def suite_verde(check_runs: list[dict]) -> bool:
-    if not check_runs:
-        return False
-    return all(c.get('status') == 'completed'
-               and c.get('conclusion') in ('success', 'skipped', 'neutral')
-               for c in check_runs)
+    """Verde só com o check `testes` presente e com sucesso, e nenhum outro check pendente ou falho."""
+    testes_ok = any(c.get('name') == CHECK_DOS_TESTES and c.get('status') == 'completed'
+                    and c.get('conclusion') == 'success' for c in check_runs)
+    return testes_ok and all(c.get('status') == 'completed'
+                             and c.get('conclusion') in ('success', 'skipped', 'neutral')
+                             for c in check_runs)
 
 
 @dataclass(frozen=True)

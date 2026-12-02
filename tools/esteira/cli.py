@@ -26,6 +26,8 @@ SEM_PESSOA = 'Pessoa não informada: pergunte Arthur ou John'
 ETAPAS = ['entrada', 'refinando', 'pronto-para-agente', 'em-andamento',
           'testes-automaticos', 'homologacao', 'homologado', 'refazer', 'futuro']
 VEREDITOS = ('homologo', 'ressalvas', 'nao')
+# Leitura (menu, briefing): cada chamada até 10 s e a coleta toda até 40 s; nunca trava a sessão.
+LIMITE_LEITURA, PRAZO_LEITURA = 10, 40
 RESULTADOS = ('sim', 'nao', 'parcial')
 
 
@@ -33,14 +35,16 @@ def _labels(x: dict) -> set[str]:
     return {l.get('name', '') for l in x.get('labels', [])}
 
 
-def _criar_gh():
+def _criar_gh(leitura: bool = False):
     try:
         r = subprocess.run(['git', 'remote', 'get-url', 'origin'], cwd=RAIZ, capture_output=True,
                            text=True, encoding='utf-8', timeout=20)
         repo = repo_do_remoto(r.stdout) if r.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         repo = None
-    return GitHub(repo) if repo else None
+    if not repo:
+        return None
+    return GitHub(repo, timeout=LIMITE_LEITURA, prazo=PRAZO_LEITURA) if leitura else GitHub(repo)
 
 
 def _pessoa(valor):
@@ -273,7 +277,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     if args.comando in ('homologar', 'aprovar') and not pessoa:
         print(SEM_PESSOA)
         return 0
-    gh = gh or _criar_gh()
+    gh = gh or _criar_gh(leitura)
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
         return 0 if leitura else 1

@@ -38,8 +38,8 @@ def issue(n, labels=(), assignee=None, corpo='', state='open'):
 def respostas(prs=(), issues=(), run=None, pages=None, extra=None):
     r = {
         ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
-        ('GET', f'{R}/issues?milestone=1&state=all'): list(issues),
-        ('GET', f'{R}/pulls?state=open'): list(prs),
+        ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): list(issues),
+        ('GET', f'{R}/pulls?state=open&per_page=100'): list(prs),
         ('GET', f'{R}/actions/runs?per_page=1&branch=main'):
             {'workflow_runs': [run] if run else []},
         ('GET', f'{R}/pages'): pages,
@@ -54,7 +54,7 @@ def coleta(pessoa='Arthur', local=False, sprint=None, **kw):
 
 
 PR_JOHN = {('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('John')],
-           ('GET', f'{R}/issues/7/comments'): []}
+           ('GET', f'{R}/issues/7/comments?per_page=100'): []}
 
 
 class TestMenu(unittest.TestCase):
@@ -74,7 +74,7 @@ class TestMenu(unittest.TestCase):
     def test_testar_aparece_com_pr_homologacao(self):
         p = coleta(prs=[pr(3, ['homologacao'])],
                    extra={('GET', f'{R}/pulls/3/commits?per_page=100'): [commit('Arthur')],
-                          ('GET', f'{R}/issues/3/comments'): []})
+                          ('GET', f'{R}/issues/3/comments?per_page=100'): []})
         self.assertIn('Testar', montar_menu(p))
 
     def test_opcoes_base_na_ordem(self):
@@ -118,7 +118,7 @@ class TestEsperando(unittest.TestCase):
                    extra={**com_label('aprovado-arthur', [pr(9, ['aprovado-arthur'])]),
                           **eventos(9, ('aprovado-arthur', 'Johnmaycon15')),
                           ('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
-                          ('GET', f'{R}/issues/9/comments'): []})
+                          ('GET', f'{R}/issues/9/comments?per_page=100'): []})
         self.assertIn('Label aprovado-arthur no #9 foi colocado por Johnmaycon15 e será ignorado',
                       p.alertas)
         self.assertIn('Label aprovado-arthur no #9', renderizar(p))
@@ -134,7 +134,7 @@ class TestEsperando(unittest.TestCase):
         p = coleta(prs=[pr7],
                    extra={**PR_JOHN, **com_label('refazer', [pr7]),
                           **eventos(7, ('refazer', 'Johnmaycon15')),
-                          ('GET', f'{R}/issues/7/comments'): [
+                          ('GET', f'{R}/issues/7/comments?per_page=100'): [
                               comentario_hom('John', 'Johnmaycon15', veredito='nao')]})
         self.assertEqual(p.alertas, [])
 
@@ -144,7 +144,7 @@ class TestEsperando(unittest.TestCase):
             p = coleta(prs=[pr7],
                        extra={**PR_JOHN, **com_label('refazer', [pr7]),
                               **eventos(7, ('refazer', 'Johnmaycon15')),
-                              ('GET', f'{R}/issues/7/comments'): comentarios})
+                              ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios})
             self.assertEqual(p.alertas, ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])
 
     def test_ideia_nova_fora_da_sprint_tambem_alerta(self):
@@ -165,13 +165,13 @@ class TestEsperando(unittest.TestCase):
         # commits feitos na nuvem com outro nome; o autor do PR é o John
         pr7 = {**pr(7), 'user': {'login': 'Johnmaycon15'}}
         p = coleta(prs=[pr7], extra={('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Claude')],
-                                     ('GET', f'{R}/issues/7/comments'): []})
+                                     ('GET', f'{R}/issues/7/comments?per_page=100'): []})
         self.assertIn('Revisar PR do John', montar_menu(p))
 
     def test_arthur_espera_pr_do_john_e_decisao(self):
         d = issue(5, ['decisao'])
         p = coleta(prs=[pr(7)], issues=[d],
-                   extra={**PR_JOHN, ('GET', f'{R}/issues/5/comments'):
+                   extra={**PR_JOHN, ('GET', f'{R}/issues/5/comments?per_page=100'):
                           [{'body': '@arthurfjadecastro qual cor?', 'user': {'login': 'x'}}]})
         textos = [i.texto for i in esperando(p)]
         self.assertEqual(len(textos), 2)
@@ -179,19 +179,19 @@ class TestEsperando(unittest.TestCase):
         self.assertTrue(any('#5' in t for t in textos))
 
     def test_arthur_pr_do_john_ja_homologado_nao_espera(self):
-        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
             comentario_hom('Arthur', 'arthurfjadecastro')]}
         p = coleta(prs=[pr(7)], extra=extra)
         self.assertEqual(esperando(p), [])
 
     def test_homologacao_de_versao_anterior_nao_tira_da_revisao(self):
-        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
             comentario_hom('Arthur', 'arthurfjadecastro', sha='antigo')]}
         p = coleta(prs=[pr(7)], extra=extra)
         self.assertIn('Revisar PR do John', montar_menu(p))
 
     def test_arthur_declarado_pela_conta_do_john_nao_tira_da_revisao(self):
-        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments'): [
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
             comentario_hom('Arthur', 'Johnmaycon15')]}
         p = coleta(prs=[pr(7)], extra=extra)
         self.assertIn('Revisar PR do John', montar_menu(p))
@@ -210,7 +210,7 @@ class TestEsperando(unittest.TestCase):
         p = coleta('John', prs=[pr(7, ['refazer'])],
                    issues=[issue(2, assignee='Johnmaycon15'), d, issue(3, assignee='Johnmaycon15', state='closed')],
                    extra={**PR_JOHN, ('GET', f'{R}/issues/7/events'): [],
-                          ('GET', f'{R}/issues/5/comments'):
+                          ('GET', f'{R}/issues/5/comments?per_page=100'):
                               [{'body': 'John, o que acha?', 'user': {'login': 'x'}}]})
         textos = ' | '.join(i.texto for i in esperando(p))
         for n in ('#2', '#5', '#7'):
@@ -238,6 +238,26 @@ class TestResiliencia(unittest.TestCase):
         self.assertIn('https://site', txt)
         self.assertIn('1. Testar', txt)
         self.assertNotIn('ESPERANDO VOCÊ', txt)
+
+
+class TestPrazo(unittest.TestCase):
+    def test_github_lento_mostra_o_que_ja_tem(self):
+        from tools.esteira.github import GitHub
+        respostas_json = {'actions/runs?per_page=1&branch=main': '{"workflow_runs": [{"conclusion": "failure"}]}',
+                          'pages': '{"html_url": "https://site"}'}
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 15  # cada chamada demora 15 s
+            return 0, respostas_json.get(args[4].replace(R + '/', ''), '[]')
+
+        gh = GitHub(REPO, executar, timeout=10, prazo=40, relogio=lambda: agora[0])
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        self.assertEqual(p.erro, 'GitHub lento; tente de novo')
+        self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
+        self.assertEqual(p.link_dia, 'https://site')
+        self.assertIn('GitHub lento; tente de novo', renderizar(p))
+        self.assertIn('Ver o que quebrou', montar_menu(p))
 
 
 class TestLerSprint(unittest.TestCase):

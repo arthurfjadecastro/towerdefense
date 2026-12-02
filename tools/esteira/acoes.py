@@ -8,7 +8,7 @@ from tools.esteira.regras import (ARTHUR, LABELS_TIPO, data_iso, origem_do_pr, p
                                   suite_verde, ultimo_commit_em)
 
 LABEL_APROVADO = 'aprovado-arthur'
-MARCADO = 'Marcado; o PC fará o merge quando tudo estiver ok'
+MARCADO = "Marcado. Para concluir o merge, diga 'aprovar' no PC."
 
 
 def criar_issue(gh, tipo: str, titulo: str, descricao: str, criterios: list[str],

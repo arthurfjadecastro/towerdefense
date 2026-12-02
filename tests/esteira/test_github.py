@@ -1,7 +1,9 @@
 import json
+import sys
+import time
 import unittest
 
-from esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
+from esteira.github import GitHub, GitHubIndisponivel, GitHubLento, executar_gh, repo_do_remoto
 from tests.esteira.fake_github import FakeGitHub
 
 
@@ -25,9 +27,12 @@ class TestGitHub(unittest.TestCase):
         self.chamadas = []
         self.retorno = (0, '{"ok": true}')
 
-        def executar(args, entrada):
+        def executar(args, entrada, timeout):
             self.chamadas.append((args, entrada))
+            self.timeouts.append(timeout)
             return self.retorno
+
+        self.timeouts = []
 
         self.gh = GitHub('a/b', executar)
 
@@ -72,6 +77,50 @@ class TestGitHub(unittest.TestCase):
     def test_saida_vazia_devolve_none(self):
         self.retorno = (0, '')
         self.assertIsNone(self.gh.get('x'))
+
+
+class TestTempo(unittest.TestCase):
+    """Achado 8: cada chamada tem limite de tempo e a coleta tem um prazo total."""
+
+    def test_executar_gh_respeita_o_limite(self):
+        inicio = time.monotonic()
+        codigo, saida = executar_gh([sys.executable, '-c', 'import time; time.sleep(5)'], timeout=0.5)
+        self.assertLess(time.monotonic() - inicio, 4)
+        self.assertNotEqual(codigo, 0)
+        self.assertIn('GitHub lento; tente de novo', saida)
+
+    def _gh(self, timeout, prazo, passo, retorno=(0, '{}')):
+        self.agora, self.limites = 0.0, []
+
+        def relogio():
+            return self.agora
+
+        def executar(args, entrada, limite):
+            self.limites.append(limite)
+            self.agora += passo
+            return retorno
+        return GitHub('a/b', executar, timeout=timeout, prazo=prazo, relogio=relogio)
+
+    def test_limite_por_chamada_e_padrao(self):
+        gh = self._gh(timeout=10, prazo=None, passo=1)
+        gh.get('x')
+        self.assertEqual(self.limites, [10])
+
+    def test_prazo_total_encurta_e_depois_para(self):
+        gh = self._gh(timeout=10, prazo=25, passo=10)
+        gh.get('a')
+        gh.get('b')
+        gh.get('c')  # só restavam 5 s
+        with self.assertRaises(GitHubLento) as e:
+            gh.get('d')
+        self.assertEqual(self.limites, [10, 10, 5])
+        self.assertEqual(str(e.exception), 'GitHub lento; tente de novo')
+        self.assertIsInstance(e.exception, GitHubIndisponivel)
+
+    def test_chamada_que_estourou_o_limite_vira_lento(self):
+        gh = self._gh(timeout=10, prazo=None, passo=0, retorno=(124, 'GitHub lento; tente de novo'))
+        with self.assertRaises(GitHubLento):
+            gh.get('x')
 
 
 class TestFakeGitHub(unittest.TestCase):
