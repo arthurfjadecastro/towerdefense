@@ -128,6 +128,30 @@ class TestAprovar(unittest.TestCase):
         self.assertIn('não', r.lower())
         self.assertNotIn('Merge feito', r)
 
+    def _so_john(self, login_user):
+        resp = cenario(labels=(), comentarios=[comentario_hom('John', JOHN)])
+        resp[('GET', 'user')] = {'login': login_user}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_ok_na_conversa_vale_com_login_do_arthur(self):
+        gh = self._so_john(ARTHUR)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('Merge feito', r)
+        self.assertEqual(escritas(gh), [('PUT', f'{R}/pulls/7/merge', {'merge_method': 'squash'})])
+
+    def test_ok_na_conversa_nao_vale_com_outro_login(self):
+        gh = self._so_john(JOHN)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('não consegui confirmar', r.lower())
+        self.assertEqual(escritas(gh), [])
+
+    def test_agente_do_pc_nao_aprova(self):
+        gh = self._so_john(ARTHUR)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={'TD_AGENTE': '1'})
+        self.assertIn('agente do PC', r)
+        self.assertEqual(escritas(gh), [])
+
 
 if __name__ == '__main__':
     unittest.main()

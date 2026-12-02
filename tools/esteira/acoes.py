@@ -1,4 +1,6 @@
 """Ações de escrita da esteira: registrar algo novo e aprovar um PR."""
+import os
+
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.regras import ARTHUR, LABELS_TIPO, origem_do_pr, pode_fazer_merge, suite_verde
@@ -34,9 +36,18 @@ def quem_aprovou(gh, pr: int, labels_atuais: set[str] | None = None) -> str | No
     return autor
 
 
-def aprovar(gh, pr: int, pessoa: str, local: bool) -> str:
+def _login_confirmado(gh) -> bool:
+    try:
+        return ((gh.get('user') or {}).get('login')) == ARTHUR
+    except GitHubIndisponivel:
+        return False
+
+
+def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     if pessoa != 'Arthur':
         return 'Só o Arthur pode aprovar.'
+    if (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1':
+        return 'O agente do PC não pode aprovar; só o Arthur.'
     base = f'repos/{gh.repo}'
     if not local:
         gh.post(f'{base}/issues/{pr}/labels', {'labels': [LABEL_APROVADO]})
@@ -49,10 +60,16 @@ def aprovar(gh, pr: int, pessoa: str, local: bool) -> str:
     commits = gh.get(f'{base}/pulls/{pr}/commits?per_page=100') or []
     comentarios = gh.get(f'{base}/issues/{pr}/comments?per_page=100') or []
     labels = {l.get('name') for l in dados.get('labels', [])}
+    aprovado_por = quem_aprovou(gh, pr, labels)
+    identidade = _login_confirmado(gh)
+    if identidade:  # o "ok" do Arthur na conversa vale, com a conta conferida
+        aprovado_por = ARTHUR
     ok, motivo = pode_fazer_merge(origem_do_pr(commits), ler_homologacoes(comentarios),
-                                  quem_aprovou(gh, pr, labels), suite_verde(runs))
+                                  aprovado_por, suite_verde(runs))
     if not ok:
-        return f'Ainda não dá para fazer o merge: {motivo}.'
+        nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '
+                                      'então só vale a marca de aprovação no PR.')
+        return f'Ainda não dá para fazer o merge: {motivo}.{nota}'
     try:
         gh.put(f'{base}/pulls/{pr}/merge', {'merge_method': 'squash'})
     except GitHubIndisponivel as e:
