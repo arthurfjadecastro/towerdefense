@@ -1,4 +1,5 @@
 """Configuração idempotente do GitHub: labels, milestone da sprint e proteção do main."""
+from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
                                   LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
 
@@ -14,6 +15,8 @@ PROTECAO = {
     'restrictions': None,
     'allow_force_pushes': False,
 }
+AVISO_SEM_PLANO = ('Proteção do main indisponível neste repositório (o GitHub exige repositório público '
+                   'ou plano Pro); o resto foi configurado.')
 
 
 def _labels_com_cor() -> list[tuple[str, str]]:
@@ -46,7 +49,13 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
     if gh.get(f'{base}/branches/main') is None:
         acoes.append('Proteção do main será aplicada depois que o main existir')
         return acoes
-    atual = gh.get(f'{base}/branches/main/protection')
+    try:
+        atual = gh.get(f'{base}/branches/main/protection')
+    except GitHubIndisponivel as erro:
+        if not _sem_plano(erro):
+            raise
+        acoes.append(AVISO_SEM_PLANO)
+        return acoes
     if atual is None:
         acoes.append('Proteger main: 1 aprovação do dono do código, testes verdes, admin pode furar')
     elif _protecao_confere(atual):
@@ -55,8 +64,18 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
     else:
         acoes.append('Proteção do main será atualizada para o combinado')
     if aplicar:
-        gh.put(f'{base}/branches/main/protection', PROTECAO)
+        try:
+            gh.put(f'{base}/branches/main/protection', PROTECAO)
+        except GitHubIndisponivel as erro:
+            if not _sem_plano(erro):
+                raise
+            acoes.pop()
+            acoes.append(AVISO_SEM_PLANO)
     return acoes
+
+
+def _sem_plano(erro: Exception) -> bool:
+    return 'HTTP 403' in str(erro)
 
 
 def _protecao_confere(p: dict) -> bool:

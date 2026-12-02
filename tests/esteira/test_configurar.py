@@ -1,5 +1,7 @@
 import unittest
 
+from tools.esteira.github import GitHubIndisponivel
+
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.configurar import configurar
 from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
@@ -16,6 +18,9 @@ OK_PROT = {
 TODAS = sorted(LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL)
 NOVAS = sorted(LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO)
 P = f'repos/{REPO}'
+ERRO_403 = 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)'
+AVISO_403 = ('Proteção do main indisponível neste repositório (o GitHub exige repositório público '
+             'ou plano Pro); o resto foi configurado.')
 
 
 def _gh(labels=(), milestones=(), main=True, protecao=None):
@@ -101,6 +106,34 @@ class ConfigurarTest(unittest.TestCase):
         self.assertFalse([c for c in gh.chamadas if c[0] == 'PUT'])
         for linhas in (sim, apl):
             self.assertTrue(any('depois que o main existir' in l for l in linhas))
+
+    def test_protecao_403_no_get_na_simulacao_segue_com_o_resto(self):
+        gh = _gh()
+        gh.respostas[('GET', f'{P}/branches/main/protection')] = GitHubIndisponivel(ERRO_403)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', False)
+        self.assertTrue(any('Criar label' in l for l in linhas))
+        self.assertTrue(any('Criar milestone' in l for l in linhas))
+        self.assertIn(AVISO_403, linhas)
+        self.assertEqual(_escritas(gh), [])
+
+    def test_protecao_403_no_put_ao_aplicar_segue_com_o_resto(self):
+        gh = _gh()
+        gh.respostas[('PUT', f'{P}/branches/main/protection')] = GitHubIndisponivel(ERRO_403)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        posts = [c for c in gh.chamadas if c[0] == 'POST']
+        self.assertTrue(any(c[1].endswith('/labels') for c in posts))
+        self.assertTrue(any(c[1].endswith('/milestones') for c in posts))
+        self.assertIn(AVISO_403, linhas)
+
+    def test_outro_erro_na_protecao_continua_propagando(self):
+        gh = _gh()
+        gh.respostas[('GET', f'{P}/branches/main/protection')] = GitHubIndisponivel('gh: boom (HTTP 500)')
+        with self.assertRaises(GitHubIndisponivel):
+            configurar(gh, 'Sprint 1', '2026-12-07', False)
+        gh = _gh()
+        gh.respostas[('PUT', f'{P}/branches/main/protection')] = GitHubIndisponivel('gh: boom (HTTP 500)')
+        with self.assertRaises(GitHubIndisponivel):
+            configurar(gh, 'Sprint 1', '2026-12-07', True)
 
 
 if __name__ == '__main__':
