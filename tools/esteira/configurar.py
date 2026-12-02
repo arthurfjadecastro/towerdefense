@@ -42,8 +42,27 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
 
     if gh.get(f'{base}/branches/main') is None:
         acoes.append('Proteção do main será aplicada depois que o main existir')
-    else:
+        return acoes
+    atual = gh.get(f'{base}/branches/main/protection')
+    if atual is None:
         acoes.append('Proteger main: 1 aprovação do dono do código, testes verdes, admin pode furar')
-        if aplicar:
-            gh.put(f'{base}/branches/main/protection', PROTECAO)
+    elif _protecao_confere(atual):
+        acoes.append('Proteção do main já configurada')
+        return acoes
+    else:
+        acoes.append('Proteção do main será atualizada para o combinado')
+    if aplicar:
+        gh.put(f'{base}/branches/main/protection', PROTECAO)
     return acoes
+
+
+def _protecao_confere(p: dict) -> bool:
+    rev = p.get('required_pull_request_reviews') or {}
+    chk = p.get('required_status_checks') or {}
+    contexts = chk.get('contexts') or [c.get('context') for c in chk.get('checks') or []]
+    return (rev.get('required_approving_review_count') == 1
+            and rev.get('require_code_owner_reviews') is True
+            and (p.get('enforce_admins') or {}).get('enabled') is False
+            and (p.get('allow_force_pushes') or {}).get('enabled') is False
+            and chk.get('strict') is False
+            and list(contexts) == ['testes'])

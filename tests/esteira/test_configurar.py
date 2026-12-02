@@ -5,15 +5,23 @@ from tools.esteira.configurar import configurar
 from tools.esteira.regras import LABELS_ETAPA, LABELS_MARCO, LABELS_SINAL, LABELS_TIPO
 
 REPO = 'arthurfjadecastro/towerdefense'
+OK_PROT = {
+    'required_pull_request_reviews': {'required_approving_review_count': 1,
+                                      'require_code_owner_reviews': True},
+    'enforce_admins': {'enabled': False},
+    'allow_force_pushes': {'enabled': False},
+    'required_status_checks': {'strict': False, 'contexts': ['testes'], 'checks': []},
+}
 TODAS = sorted(LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL)
 P = f'repos/{REPO}'
 
 
-def _gh(labels=(), milestones=(), main=True):
+def _gh(labels=(), milestones=(), main=True, protecao=None):
     return FakeGitHub({
         ('GET', f'{P}/labels?per_page=100'): [{'name': n} for n in labels],
         ('GET', f'{P}/milestones?state=all&per_page=100'): [{'title': t} for t in milestones],
         ('GET', f'{P}/branches/main'): {'name': 'main'} if main else None,
+        ('GET', f'{P}/branches/main/protection'): protecao,
     }, repo=REPO)
 
 
@@ -28,11 +36,21 @@ class ConfigurarTest(unittest.TestCase):
         posts = [c for c in _escritas(gh) if c[0] == 'POST']
         self.assertEqual(posts, [])
 
-    def test_segunda_execucao_so_protecao(self):
-        gh = _gh(labels=TODAS, milestones=['Sprint 1'])
+    def test_segunda_execucao_nao_escreve(self):
+        gh = _gh(labels=TODAS, milestones=['Sprint 1'], protecao=OK_PROT)
         linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
-        self.assertTrue(any('já existe' in l for l in linhas))
-        self.assertEqual([c[0] for c in _escritas(gh)], ['PUT'])  # proteção é sobrescrita segura
+        self.assertEqual(_escritas(gh), [])
+        self.assertIn('Proteção do main já configurada', linhas)
+
+    def test_protecao_divergente_atualiza(self):
+        ruim = dict(OK_PROT, enforce_admins={'enabled': True})
+        gh = _gh(labels=TODAS, milestones=['Sprint 1'], protecao=ruim)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual([c[0] for c in _escritas(gh)], ['PUT'])
+        self.assertTrue(any('atualizada' in l for l in linhas))
+        gh2 = _gh(protecao=ruim)
+        configurar(gh2, 'Sprint 1', '2026-12-07', False)
+        self.assertEqual(_escritas(gh2), [])
 
     def test_simulacao_nao_escreve(self):
         gh = _gh()
