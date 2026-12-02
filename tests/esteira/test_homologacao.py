@@ -204,5 +204,27 @@ class TestVersaoEIdentidade(unittest.TestCase):
         self.assertTrue(escritas(gh))
 
 
+class TestVersaoTestada(unittest.TestCase):
+    def test_sha_diferente_recusa_sem_escrever(self):
+        gh = gh_pr(sha='b' * 40)
+        acoes = registrar(gh, 7, hom(), 'agente', sha_testado='a' * 40)
+        self.assertEqual(escritas(gh), [])
+        self.assertEqual(acoes, ['O PR mudou depois do seu teste (testado: aaaaaaa, atual: bbbbbbb). '
+                                 'Teste a versão nova e homologue de novo.'])
+
+    def test_sha_igual_registra(self):
+        gh = gh_pr(sha='f00dcafe1234')
+        registrar(gh, 7, hom(), 'agente', sha_testado='f00dcafe1234')
+        corpo = [d for m, c, d in gh.chamadas if c == f'{R}/issues/7/comments'][0]['body']
+        self.assertEqual(ler_homologacoes([{'user': {'login': ARTHUR}, 'body': corpo}])[0].sha, 'f00dcafe1234')
+
+    def test_sha_prefixo_aceito(self):
+        gh = gh_pr(sha='f00dcafe1234567890')
+        registrar(gh, 7, hom(), 'agente', sha_testado='f00dcaf')
+        corpo = [d for m, c, d in gh.chamadas if c == f'{R}/issues/7/comments'][0]['body']
+        self.assertEqual(ler_homologacoes([{'user': {'login': ARTHUR}, 'body': corpo}])[0].sha,
+                         'f00dcafe1234567890')
+
+
 if __name__ == '__main__':
     unittest.main()

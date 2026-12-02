@@ -6,6 +6,7 @@ import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from unittest import mock
 
 from tests.esteira.fake_github import FakeGitHub
@@ -141,11 +142,11 @@ class TestCli(unittest.TestCase):
                 json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
                            'veredito': 'homologo'}, f)
             gh = FakeGitHub({
-                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1'}},
                 ('GET', f'{R}/pulls/7/commits?per_page=100'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}]},
                 repo=REPO)
             codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
-                                 '--respostas', arq], gh)
+                                 '--respostas', arq, '--sha', 'abcdef1'], gh)
         self.assertEqual(codigo, 0)
         self.assertIn('Homologação registrada', out)
         posts = [c for c in gh.chamadas if c[0] == 'POST']
@@ -153,10 +154,44 @@ class TestCli(unittest.TestCase):
         self.assertIn('"pessoa": "Arthur"', posts[0][2]['body'])
         self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
 
+    def test_homologar_sem_sha_recusa(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = FakeGitHub({}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                 '--respostas', arq], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Informe a versão testada (--sha); rode o questionário para ver qual é', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_homologar_sha_invalido_recusa(self):
+        gh = FakeGitHub({}, repo=REPO)
+        codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                             '--respostas', 'x.json', '--sha', 'xyz'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Informe a versão testada', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_questionario_mostra_versao(self):
+        gh = FakeGitHub({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'closes #12', 'head': {'sha': 'abcdef1234567'}},
+            ('GET', f'{R}/pulls/7/commits?per_page=100'): [
+                {'commit': {'committer': {'date': '2026-12-01T10:00:00Z'}}},
+                {'commit': {'committer': {'date': '2026-12-01T12:30:00Z'}}}],
+            ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        esperado = datetime(2026, 12, 1, 12, 30, tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M')
+        self.assertEqual(codigo, 0)
+        self.assertIn(f'Versão em teste: abcdef1 (último commit em {esperado})', out)
+        self.assertLess(out.index('Versão em teste'), out.index('Torre atira'))
+
     def test_homologar_arquivo_ruim(self):
         gh = FakeGitHub({}, repo=REPO)
         codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
-                             '--respostas', 'nao-existe.json'], gh)
+                             '--respostas', 'nao-existe.json', '--sha', 'abcdef1'], gh)
         self.assertEqual(codigo, 1)
         self.assertIn('respostas', out)
 
@@ -166,12 +201,12 @@ class TestCli(unittest.TestCase):
             with open(arq, 'w', encoding='utf-8') as f:
                 json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
                            'veredito': 'homologo'}, f)
-            return rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur', '--respostas', arq],
+            return rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur', '--respostas', arq, '--sha', 'abcdef1'],
                          FakeGitHub(respostas, repo=REPO))
 
     def test_homologar_erro_inesperado_na_escrita_sem_traceback(self):
         codigo, out = self._homologar_com({
-            ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}},
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1'}},
             ('GET', f'{R}/pulls/7/commits?per_page=100'): [{'commit': {'author': {'name': 'John'}, 'message': 'x'}}],
             ('POST', f'{R}/issues/7/comments'): KeyError('body')})
         self.assertEqual(codigo, 1)
@@ -191,11 +226,11 @@ class TestCli(unittest.TestCase):
                 json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
                            'veredito': 'homologo'}, f)
             gh = FakeGitHub({
-                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'},
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1'},
                                           'user': {'login': 'Johnmaycon15'}},
                 ('GET', f'{R}/pulls/7/commits?per_page=100'): [
                     {'commit': {'author': {'name': 'Claude'}, 'message': 'x'}}]}, repo=REPO)
-            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq], gh)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq, '--sha', 'abcdef1'], gh)
         self.assertEqual(codigo, 0)
         self.assertIn('só o Arthur homologa trabalho do John', out)
         self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
@@ -206,10 +241,10 @@ class TestCli(unittest.TestCase):
             with open(arq, 'w', encoding='utf-8') as f:
                 json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
                            'veredito': 'homologo'}, f)
-            gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abc'}}}, repo=REPO)
+            gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1'}}}, repo=REPO)
             with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
                 codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
-                                     '--respostas', arq], gh)
+                                     '--respostas', arq, '--sha', 'abcdef1'], gh)
         self.assertIn('agente do PC', out)
         self.assertEqual(gh.chamadas, [])
 

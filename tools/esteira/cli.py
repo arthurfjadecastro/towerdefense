@@ -17,7 +17,7 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
-from tools.esteira.regras import Homologacao, origem_do_pr
+from tools.esteira.regras import Homologacao, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -128,6 +128,14 @@ def _issue_do_pr(gh, n: int):
     return gh.get(f'repos/{gh.repo}/issues/{m.group(1)}')
 
 
+def _linha_versao(gh, n: int) -> str:
+    sha = ((gh.get(f'repos/{gh.repo}/pulls/{n}') or {}).get('head') or {}).get('sha') or ''
+    commits = gh.get(f'repos/{gh.repo}/pulls/{n}/commits?per_page=100') or []
+    quando = ultimo_commit_em(commits)
+    hora = quando.astimezone().strftime('%Y-%m-%d %H:%M') if quando else 'data desconhecida'
+    return f'Versão em teste: {sha[:7] or "desconhecida"} (último commit em {hora})'
+
+
 def _cmd_questionario(gh, args) -> int:
     try:
         issue = _issue_do_pr(gh, args.pr)
@@ -135,6 +143,7 @@ def _cmd_questionario(gh, args) -> int:
             print(f'O PR #{args.pr} não aponta para nenhuma issue (faltou "Closes #n" na descrição).')
             return 1
         perguntas = questionario(issue.get('body') or '')
+        versao = _linha_versao(gh, args.pr)
     except ValueError:
         print('A issue não tem a seção "Critérios de aceite". Peça os critérios antes de homologar.')
         return 1
@@ -145,6 +154,7 @@ def _cmd_questionario(gh, args) -> int:
         print(f'Não consegui montar o questionário ({type(e).__name__}: {e}).')
         return 1
     print(f'Questionário do PR #{args.pr} (issue #{issue["number"]}):')
+    print(versao)
     print('\n'.join(f'{n}. {q}' for n, q in enumerate(perguntas, 1)))
     return 0
 
@@ -154,6 +164,9 @@ def _cmd_homologar(gh, args) -> int:
     if not pessoa:
         print(SEM_PESSOA)
         return 0
+    if not re.fullmatch(r'[0-9a-fA-F]{7,40}', (args.sha or '').strip()):
+        print('Informe a versão testada (--sha); rode o questionário para ver qual é')
+        return 1
     if os.environ.get('TD_AGENTE') == '1':  # o agente usa a conta do Arthur: nunca homologa
         print('O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.')
         return 0
@@ -176,7 +189,7 @@ def _cmd_homologar(gh, args) -> int:
                               autor_pr=(dados_pr.get('user') or {}).get('login'))
         h = Homologacao(pessoa, '', veredito, criterios, comentario,
                         datetime.now(timezone.utc).isoformat())
-        acoes = registrar(gh, args.pr, h, origem)
+        acoes = registrar(gh, args.pr, h, origem, sha_testado=args.sha.strip())
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')
         return 1
@@ -247,6 +260,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     h.add_argument('--pr', type=int, required=True)
     h.add_argument('--pessoa')
     h.add_argument('--respostas', required=True)
+    h.add_argument('--sha')
     n = sub.add_parser('novo')
     n.add_argument('--tipo', required=True)
     n.add_argument('--titulo', required=True)

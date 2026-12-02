@@ -103,13 +103,17 @@ def _conta_atual(gh) -> str | None:
         return None
 
 
-def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None) -> list[str]:
+def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
+              sha_testado: str | None = None) -> list[str]:
     if (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1':
         return ['O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.']
     base = f'repos/{gh.repo}/issues'
     sha = ((gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}).get('head') or {}).get('sha')
     if not sha:
         return [f'Não encontrei o PR #{pr} nem a versão dele. Nada foi registrado.']
+    if sha_testado and not sha.lower().startswith(sha_testado.strip().lower()):
+        return [f'O PR mudou depois do seu teste (testado: {sha_testado.strip()[:7]}, atual: {sha[:7]}). '
+                'Teste a versão nova e homologue de novo.']
     dono = PESSOA_DA_CONTA.get(_conta_atual(gh) or '')
     if dono and dono != h.pessoa:
         return [f'Esta sessão usa a conta do GitHub do {dono}, mas a homologação foi informada como '
