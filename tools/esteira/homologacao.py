@@ -2,6 +2,7 @@
 import json
 import re
 
+from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.regras import POSITIVOS, Homologacao
 
 MARCADOR = '<!-- esteira:homologacao:v1 -->'
@@ -45,7 +46,7 @@ def formatar_comentario(h: Homologacao) -> str:
     dados = json.dumps({
         'pessoa': h.pessoa, 'veredito': h.veredito, 'criterios': h.criterios,
         'comentario': h.comentario, 'quando': h.quando}, ensure_ascii=True)
-    dados = dados.replace('<', '\u003c').replace('>', '\u003e')  # nunca fecha o comentário HTML
+    dados = dados.replace('<', '\\u003c').replace('>', '\\u003e')  # nunca fecha o comentário HTML
     linhas = [MARCADOR, f'<!--json:{dados}-->', '',
               f'**Homologação de {_celula(h.pessoa)}**: {_celula(h.veredito)}', '',
               '| Critério | Resultado |', '| --- | --- |']
@@ -87,7 +88,11 @@ def registrar(gh, pr: int, h: Homologacao, origem: str) -> list[str]:
     acoes.append('Homologação registrada no PR.')
     if h.veredito == 'nao':
         gh.post(f'{base}/{pr}/labels', {'labels': ['refazer']})
-        gh.delete(f'{base}/{pr}/labels/homologacao')
+        try:
+            gh.delete(f'{base}/{pr}/labels/homologacao')
+        except GitHubIndisponivel as erro:
+            if 'HTTP 404' not in str(erro):  # 404: o PR não tinha o label; nada a remover
+                raise
         acoes.append('Marcado para refazer; saiu da etapa de homologação.')
     elif h.veredito in POSITIVOS:
         aceita = h.pessoa == 'Arthur' if origem == 'john' else h.pessoa in ('Arthur', 'John')

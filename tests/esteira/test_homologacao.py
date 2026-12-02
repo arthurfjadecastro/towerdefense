@@ -1,6 +1,7 @@
 import unittest
 
 from tests.esteira.fake_github import FakeGitHub
+from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import (
     MARCADOR, criterios_da_issue, formatar_comentario, ler_homologacoes,
     questionario, registrar)
@@ -48,6 +49,32 @@ class TestHomologacao(unittest.TestCase):
         self.assertEqual(lidas[0].autor_login, 'Johnmaycon15')
         self.assertEqual(lidas[0].comentario, h.comentario)
         self.assertEqual(lidas[0].criterios, h.criterios)
+
+    def test_json_nao_fecha_o_comentario_html(self):
+        h = Homologacao('Arthur', 'arthurfjadecastro', 'homologo',
+                        {'critério --> <b>x</b>': 'ok --> fim'}, 'texto --> <!-- solto', 'q')
+        c = formatar_comentario(h)
+        linha = [l for l in c.splitlines() if l.startswith('<!--json:')][0]
+        self.assertEqual(linha.count('-->'), 1)
+        self.assertTrue(linha.endswith('-->'))
+        self.assertNotIn('<!--', linha[len('<!--json:'):])
+        lida = ler_homologacoes([{'user': {'login': 'a'}, 'body': c}])[0]
+        self.assertEqual(lida.comentario, h.comentario)
+        self.assertEqual(lida.criterios, h.criterios)
+
+    def test_remover_label_ausente_nao_quebra(self):
+        base = 'repos/arthurfjadecastro/towerdefense/issues/7'
+        gh = FakeGitHub({('DELETE', base + '/labels/homologacao'):
+                         GitHubIndisponivel('gh: Label does not exist (HTTP 404)')})
+        acoes = registrar(gh, 7, hom(veredito='nao'), 'arthur')
+        self.assertTrue(acoes)
+
+    def test_outro_erro_ao_remover_label_continua_falhando(self):
+        base = 'repos/arthurfjadecastro/towerdefense/issues/7'
+        gh = FakeGitHub({('DELETE', base + '/labels/homologacao'):
+                         GitHubIndisponivel('sem rede')})
+        with self.assertRaises(GitHubIndisponivel):
+            registrar(gh, 7, hom(veredito='nao'), 'arthur')
 
     def test_veredito_nao_aplica_refazer(self):
         gh = FakeGitHub()
