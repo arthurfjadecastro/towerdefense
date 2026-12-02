@@ -10,16 +10,20 @@ JOHN = 'Johnmaycon15'
 LABELS_ETAPA = frozenset({
     'entrada', 'futuro', 'refinando', 'pronto-para-agente', 'em-andamento',
     'testes-automaticos', 'homologacao', 'homologado', 'refazer'})
-LABELS_TIPO = frozenset({'ideia', 'bug', 'mudanca', 'definicao', 'hipotese'})
+LABELS_TIPO = frozenset({'ideia', 'bug', 'mudanca', 'definicao', 'hipotese', 'processo'})
 LABELS_MARCO = frozenset({'marco-1', 'marco-2', 'marco-3'})
 LABELS_SINAL = frozenset({'decisao', 'bloqueado', 'aprovado-arthur'})
+LABELS_NIVEL = frozenset({'epico', 'historia', 'tarefa'})
+LABELS_PRIORIDADE = frozenset({'P0', 'P1', 'P2', 'P3'})
+LABELS_TAMANHO = frozenset({'tam-P', 'tam-M', 'tam-G'})
 LABELS_RESTRITOS = frozenset({'pronto-para-agente', 'aprovado-arthur', 'refazer'})
 
 POSITIVOS = ('homologo', 'ressalvas')
 
 
 def label_valido(label: str, actor: str, via_veredito_nao: bool = False) -> bool:
-    if label not in LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL:
+    if label not in (LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL
+                     | LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO):
         return False
     if label not in LABELS_RESTRITOS:
         return True
@@ -126,3 +130,103 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     if arthur_confirmado or (arthur_aprovou and validas):
         return True, 'homologado e aprovado'
     return False, 'falta a homologação do Arthur ou a aprovação dele'
+
+
+# ---- camadas ágeis: nível, prioridade, tamanho ----
+
+def _labels(issue: dict) -> set[str]:
+    return {(l.get('name') if isinstance(l, dict) else l) for l in issue.get('labels') or []}
+
+
+def _do_grupo(issue: dict, grupo: frozenset) -> list[str]:
+    return sorted(_labels(issue) & grupo)
+
+
+def _unico(issue: dict, grupo: frozenset) -> str | None:
+    achados = _do_grupo(issue, grupo)
+    return achados[0] if len(achados) == 1 else None
+
+
+def nivel_de(issue: dict) -> str | None:
+    return _unico(issue, LABELS_NIVEL)
+
+
+def prioridade_de(issue: dict) -> str | None:
+    return _unico(issue, LABELS_PRIORIDADE)
+
+
+def tamanho_de(issue: dict) -> str | None:
+    return _unico(issue, LABELS_TAMANHO)
+
+
+def chave_prioridade(issue: dict) -> tuple[int, int]:
+    """Para ordenar: P0, P1, P2, P3, sem prioridade; empate pelo número."""
+    p = prioridade_de(issue)
+    return (int(p[1]) if p else 4, issue.get('number', 0))
+
+
+def refinada(issue: dict) -> bool:
+    """Issue aberta que já saiu de `entrada`/`futuro`."""
+    return issue.get('state') == 'open' and not (_labels(issue) & {'entrada', 'futuro'})
+
+
+@dataclass(frozen=True)
+class Problema:
+    numero: int
+    texto: str
+    leve: bool
+
+
+def problemas_estruturais(issues: list[dict], pais: dict[int, int | None]) -> list[Problema]:
+    """Problemas de estrutura das issues refinadas. `pais` mapeia filho -> pai (ou None)."""
+    out: list[Problema] = []
+    for i in issues:
+        if not refinada(i):
+            continue
+        n = i['number']
+        niveis = _do_grupo(i, LABELS_NIVEL)
+        prios = _do_grupo(i, LABELS_PRIORIDADE)
+        tams = _do_grupo(i, LABELS_TAMANHO)
+        if not niveis:
+            out.append(Problema(n, 'Item refinado sem nível (épico, história ou tarefa)', False))
+        elif len(niveis) > 1:
+            out.append(Problema(n, 'Tem mais de um nível: deixe só um', False))
+        if not prios:
+            out.append(Problema(n, 'Item refinado sem prioridade (P0 a P3)', False))
+        elif len(prios) > 1:
+            out.append(Problema(n, 'Tem mais de uma prioridade: deixe só uma', False))
+        if len(tams) > 1:
+            out.append(Problema(n, 'Tem mais de um tamanho: deixe só um', False))
+        nivel = niveis[0] if len(niveis) == 1 else None
+        if nivel == 'historia' and not tams:
+            out.append(Problema(n, 'História sem tamanho (P, M ou G)', False))
+        if nivel == 'tarefa' and not pais.get(n):
+            out.append(Problema(n, 'Tarefa sem história-pai', False))
+        if nivel == 'historia' and not pais.get(n):
+            out.append(Problema(n, 'História sem épico', True))
+        if 'P0' in prios and not i.get('assignees'):
+            out.append(Problema(n, 'P0 aberto sem responsável', False))
+    return out
+
+
+_PAI_ESPERADO = {'tarefa': 'historia', 'historia': 'epico'}
+_NOME = {'epico': 'épico', 'historia': 'história', 'tarefa': 'tarefa'}
+
+
+def validar_refino(nivel: str, prioridade: str, tamanho: str | None,
+                   nivel_do_pai: str | None, tem_pai: bool) -> str | None:
+    """Mensagem de recusa para um refino inválido, ou None se estiver certo."""
+    if tamanho and nivel != 'historia':
+        return 'Só história tem tamanho: tire o tamanho'
+    if nivel == 'historia' and not tamanho:
+        return 'Toda história precisa de tamanho (P, M ou G)'
+    if nivel == 'epico':
+        return 'Um épico não tem pai' if tem_pai else None
+    if not tem_pai:
+        return 'Tarefa precisa de uma história-pai' if nivel == 'tarefa' else None
+    if nivel_do_pai is None:
+        return 'Refine o #<pai> primeiro (ele ainda não tem nível)'
+    esperado = _PAI_ESPERADO[nivel]
+    if nivel_do_pai != esperado:
+        return f'O pai de uma {_NOME[nivel]} precisa ser {"uma história" if esperado == "historia" else "um épico"}'
+    return None

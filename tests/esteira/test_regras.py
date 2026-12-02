@@ -178,3 +178,102 @@ class TestVersao(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def _issue(n, labels=(), state='open', assignees=(), autor='arthurfjadecastro'):
+    return {'number': n, 'state': state, 'user': {'login': autor},
+            'labels': [{'name': x} for x in labels],
+            'assignees': [{'login': a} for a in assignees]}
+
+
+class TestCamadas(unittest.TestCase):
+    def test_labels_novos_validos_e_nao_restritos(self):
+        from esteira.regras import LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_TAMANHO, LABELS_TIPO
+        self.assertEqual(LABELS_NIVEL, frozenset({'epico', 'historia', 'tarefa'}))
+        self.assertEqual(LABELS_PRIORIDADE, frozenset({'P0', 'P1', 'P2', 'P3'}))
+        self.assertEqual(LABELS_TAMANHO, frozenset({'tam-P', 'tam-M', 'tam-G'}))
+        self.assertIn('processo', LABELS_TIPO)
+        for l in ('epico', 'historia', 'tarefa', 'P0', 'P3', 'tam-P', 'tam-G', 'processo'):
+            self.assertTrue(label_valido(l, JOHN), l)
+        self.assertFalse(label_valido('aprovado-arthur', JOHN))
+
+    def test_nivel_prioridade_tamanho(self):
+        from esteira.regras import nivel_de, prioridade_de, tamanho_de
+        i = _issue(1, ['historia', 'P1', 'tam-M', 'bug'])
+        self.assertEqual((nivel_de(i), prioridade_de(i), tamanho_de(i)), ('historia', 'P1', 'tam-M'))
+        v = _issue(2, ['ideia'])
+        self.assertEqual((nivel_de(v), prioridade_de(v), tamanho_de(v)), (None, None, None))
+        d = _issue(3, ['epico', 'tarefa', 'P0', 'P1', 'tam-P', 'tam-G'])
+        self.assertEqual((nivel_de(d), prioridade_de(d), tamanho_de(d)), (None, None, None))
+
+    def test_chave_prioridade(self):
+        from esteira.regras import chave_prioridade
+        itens = [_issue(5, ['P3']), _issue(4), _issue(3, ['P1']), _issue(2, ['P0']), _issue(1, ['P1'])]
+        self.assertEqual([i['number'] for i in sorted(itens, key=chave_prioridade)], [2, 1, 3, 5, 4])
+        self.assertEqual(chave_prioridade(_issue(7, ['P0'])), (0, 7))
+        self.assertEqual(chave_prioridade(_issue(7)), (4, 7))
+
+    def test_refinada(self):
+        from esteira.regras import refinada
+        self.assertTrue(refinada(_issue(1, ['refinando'])))
+        self.assertTrue(refinada(_issue(1, ['em-andamento'])))
+        self.assertTrue(refinada(_issue(1, [])))
+        self.assertFalse(refinada(_issue(1, ['entrada'])))
+        self.assertFalse(refinada(_issue(1, ['futuro'])))
+        self.assertFalse(refinada(_issue(1, ['refinando'], state='closed')))
+
+    def _textos(self, issues, pais):
+        from esteira.regras import problemas_estruturais
+        return [(p.numero, p.texto, p.leve) for p in problemas_estruturais(issues, pais)]
+
+    def test_estruturais_dois_niveis(self):
+        r = self._textos([_issue(1, ['refinando', 'epico', 'historia', 'P1'])], {})
+        self.assertEqual([(n, l) for n, _, l in r], [(1, False)])
+        self.assertIn('mais de um nível', r[0][1])
+
+    def test_estruturais_duas_prioridades_e_faltas(self):
+        r = self._textos([_issue(1, ['refinando', 'epico', 'P1', 'P2']),
+                          _issue(2, ['refinando', 'epico']),
+                          _issue(3, ['refinando', 'P1'])], {})
+        textos = {n: t for n, t, _ in r}
+        self.assertIn('mais de uma prioridade', textos[1])
+        self.assertIn('sem prioridade', textos[2])
+        self.assertIn('sem nível', textos[3])
+
+    def test_estruturais_historia_sem_tamanho_e_sem_epico_leve(self):
+        r = self._textos([_issue(1, ['refinando', 'historia', 'P1'])], {1: None})
+        por = {(n, l) for n, _, l in r}
+        self.assertEqual(por, {(1, False), (1, True)})
+        self.assertTrue(any('tamanho' in t and not l for _, t, l in r))
+        self.assertTrue(any('épico' in t and l for _, t, l in r))
+        ok = self._textos([_issue(1, ['refinando', 'historia', 'P1', 'tam-M'])], {1: 9})
+        self.assertEqual(ok, [])
+
+    def test_estruturais_tarefa_sem_pai(self):
+        r = self._textos([_issue(1, ['refinando', 'tarefa', 'P2'])], {})
+        self.assertEqual([(n, l) for n, _, l in r], [(1, False)])
+        self.assertIn('história', r[0][1])
+        self.assertEqual(self._textos([_issue(1, ['refinando', 'tarefa', 'P2'])], {1: 5}), [])
+
+    def test_estruturais_p0_sem_responsavel_so_refinada(self):
+        r = self._textos([_issue(1, ['refinando', 'epico', 'P0'])], {})
+        self.assertEqual([(n, l) for n, _, l in r], [(1, False)])
+        self.assertIn('responsável', r[0][1])
+        self.assertEqual(self._textos([_issue(1, ['refinando', 'epico', 'P0'], assignees=[ARTHUR])], {}), [])
+        self.assertEqual(self._textos([_issue(1, ['entrada', 'P0'])], {}), [])
+        self.assertEqual(self._textos([_issue(1, ['P0'], state='closed')], {}), [])
+
+    def test_validar_refino(self):
+        from esteira.regras import validar_refino as v
+        self.assertIsNone(v('tarefa', 'P1', None, 'historia', True))
+        self.assertIsNone(v('historia', 'P1', 'tam-M', 'epico', True))
+        self.assertIsNone(v('historia', 'P1', 'tam-M', None, False))  # épico é recomendado, não obrigatório
+        self.assertIsNone(v('epico', 'P1', None, None, False))
+        self.assertIn('pai', v('tarefa', 'P1', None, None, False))
+        self.assertIn('história', v('tarefa', 'P1', None, 'epico', True))
+        self.assertIn('épico', v('historia', 'P1', 'tam-M', 'tarefa', True))
+        self.assertIn('épico', v('epico', 'P1', None, 'epico', True))
+        self.assertIn('ainda não tem nível', v('tarefa', 'P1', None, None, True))
+        self.assertIn('tamanho', v('tarefa', 'P1', 'tam-P', 'historia', True))
+        self.assertIn('tamanho', v('epico', 'P1', 'tam-P', None, False))
+        self.assertIn('tamanho', v('historia', 'P1', None, 'epico', True))
