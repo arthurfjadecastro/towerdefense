@@ -1,4 +1,4 @@
-"""Configuração idempotente do GitHub: labels, milestone da sprint e proteção do main."""
+"""Configuração idempotente do GitHub: labels, milestone da sprint, proteção do main e limite de interação."""
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
                                   LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
@@ -15,6 +15,9 @@ PROTECAO = {
     'restrictions': None,
     'allow_force_pushes': False,
 }
+LIMITE_INTERACAO = {'limit': 'collaborators_only', 'expiry': 'six_months'}
+AVISO_SEM_LIMITE = ('Limite de interação indisponível (o GitHub recusou: falta permissão de administrador '
+                    'ou o recurso não existe); o resto foi configurado.')
 AVISO_SEM_PLANO = ('Proteção do main indisponível neste repositório (o GitHub exige repositório público '
                    'ou plano Pro); o resto foi configurado.')
 
@@ -47,21 +50,27 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
         if aplicar:
             gh.post(f'{base}/milestones', {'title': sprint, 'due_on': f'{vencimento}T23:59:59Z'})
 
+    _protecao(gh, base, aplicar, acoes)
+    _limite_de_interacao(gh, base, aplicar, acoes)
+    return acoes
+
+
+def _protecao(gh, base: str, aplicar: bool, acoes: list[str]) -> None:
     if gh.get(f'{base}/branches/main') is None:
         acoes.append('Proteção do main será aplicada depois que o main existir')
-        return acoes
+        return
     try:
         atual = gh.get(f'{base}/branches/main/protection')
     except GitHubIndisponivel as erro:
         if not _sem_plano(erro):
             raise
         acoes.append(AVISO_SEM_PLANO)
-        return acoes
+        return
     if atual is None:
         acoes.append('Proteger main: 1 aprovação do dono do código, testes verdes, admin pode furar')
     elif _protecao_confere(atual):
         acoes.append('Proteção do main já configurada')
-        return acoes
+        return
     else:
         acoes.append('Proteção do main será atualizada para o combinado')
     if aplicar:
@@ -72,7 +81,41 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
                 raise
             acoes.pop()
             acoes.append(AVISO_SEM_PLANO)
-    return acoes
+
+
+def _limite_de_interacao(gh, base: str, aplicar: bool, acoes: list[str]) -> None:
+    """Repositório público: só colaboradores comentam e abrem issues e PRs (R3, revisão final do Plano 1.3)."""
+    repo = gh.get(base)
+    privado = repo.get('private') if isinstance(repo, dict) else None
+    if privado is True:
+        acoes.append('Limite de interação: não se aplica a repositório privado')
+        return
+    if privado is not False:
+        acoes.append('Limite de interação: não consegui conferir se o repositório é público; nada foi alterado')
+        return
+    try:
+        atual = gh.get(f'{base}/interaction-limits') or {}
+    except GitHubIndisponivel as erro:
+        if not _recusado(erro):
+            raise
+        acoes.append(AVISO_SEM_LIMITE)
+        return
+    if isinstance(atual, dict) and atual.get('limit') == LIMITE_INTERACAO['limit']:
+        acoes.append('Limite de interação já configurado (só colaboradores)')
+        return
+    acoes.append('Limitar interação a colaboradores por seis meses (repositório público)')
+    if aplicar:
+        try:
+            gh.put(f'{base}/interaction-limits', LIMITE_INTERACAO)
+        except GitHubIndisponivel as erro:
+            if not _recusado(erro):
+                raise
+            acoes.pop()
+            acoes.append(AVISO_SEM_LIMITE)
+
+
+def _recusado(erro: Exception) -> bool:
+    return 'HTTP 403' in str(erro) or 'HTTP 404' in str(erro)
 
 
 def _sem_plano(erro: Exception) -> bool:

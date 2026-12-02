@@ -142,5 +142,88 @@ class ConfigurarTest(unittest.TestCase):
             configurar(gh, 'Sprint 1', '2026-12-07', True)
 
 
+LIMITE = ('PUT', f'{P}/interaction-limits', {'limit': 'collaborators_only', 'expiry': 'six_months'})
+
+
+def _gh_publico(privado=False, limite=None, **kw):
+    gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'], protecao=OK_PROT, **kw)
+    gh.respostas[('GET', P)] = {'full_name': REPO, 'private': privado}
+    gh.respostas[('GET', f'{P}/interaction-limits')] = limite
+    return gh
+
+
+class LimiteDeInteracaoTest(unittest.TestCase):
+    """C1: repositório público, só colaboradores comentam (seis meses)."""
+
+    def test_publico_sem_limite_aplica(self):
+        gh = _gh_publico()
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [LIMITE])
+        self.assertTrue(any(l.startswith('Limitar interação') for l in linhas), linhas)
+
+    def test_publico_com_limite_vazio_aplica(self):
+        gh = _gh_publico(limite={})
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [LIMITE])
+
+    def test_simulacao_lista_sem_escrever(self):
+        gh = _gh_publico()
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', False)
+        self.assertEqual(_escritas(gh), [])
+        self.assertTrue(any(l.startswith('Limitar interação') for l in linhas), linhas)
+
+    def test_limite_ja_ativo_nao_reaplica(self):
+        gh = _gh_publico(limite={'limit': 'collaborators_only', 'origin': 'repository',
+                                 'expires_at': '2027-05-01T00:00:00Z'})
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [])
+        self.assertIn('Limite de interação já configurado (só colaboradores)', linhas)
+
+    def test_outro_limite_ativo_e_trocado(self):
+        gh = _gh_publico(limite={'limit': 'existing_users', 'origin': 'repository'})
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [LIMITE])
+
+    def test_privado_nao_se_aplica(self):
+        gh = _gh_publico(privado=True)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [])
+        self.assertIn('Limite de interação: não se aplica a repositório privado', linhas)
+        self.assertNotIn(('GET', f'{P}/interaction-limits', None), gh.chamadas)
+
+    def test_repositorio_ilegivel_nao_escreve(self):
+        gh = _gh(labels=TODAS + NOVAS, milestones=['Sprint 1'], protecao=OK_PROT)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertEqual(_escritas(gh), [])
+        self.assertTrue(any(l.startswith('Limite de interação: não consegui') for l in linhas), linhas)
+
+    def test_403_e_404_viram_linha_e_seguem(self):
+        for codigo in ('403', '404'):
+            erro = GitHubIndisponivel(f'gh: Must have admin rights to Repository. (HTTP {codigo})')
+            gh = _gh_publico()
+            gh.respostas[LIMITE[:2]] = erro
+            linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+            self.assertTrue(any(l.startswith('Limite de interação indisponível') for l in linhas), linhas)
+            self.assertIn('Proteção do main já configurada', linhas)
+            gh = _gh_publico()
+            gh.respostas[('GET', f'{P}/interaction-limits')] = erro
+            linhas = configurar(gh, 'Sprint 1', '2026-12-07', False)
+            self.assertTrue(any(l.startswith('Limite de interação indisponível') for l in linhas), linhas)
+            self.assertEqual(_escritas(gh), [])
+
+    def test_403_na_protecao_ainda_confere_o_limite(self):
+        gh = _gh_publico()
+        gh.respostas[('GET', f'{P}/branches/main/protection')] = GitHubIndisponivel(ERRO_403)
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertIn(AVISO_403, linhas)
+        self.assertEqual(_escritas(gh), [LIMITE])
+
+    def test_outro_erro_propaga(self):
+        gh = _gh_publico()
+        gh.respostas[LIMITE[:2]] = GitHubIndisponivel('gh: boom (HTTP 500)')
+        with self.assertRaises(GitHubIndisponivel):
+            configurar(gh, 'Sprint 1', '2026-12-07', True)
+
+
 if __name__ == '__main__':
     unittest.main()
