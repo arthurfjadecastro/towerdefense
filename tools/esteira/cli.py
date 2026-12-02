@@ -18,6 +18,7 @@ from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, coletar, esperando, ler_sprint,
                                   renderizar)
+from tools.esteira.rastreio import rastrear
 from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -323,6 +324,8 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     rf.add_argument('--tamanho', choices=['P', 'M', 'G'])
     rf.add_argument('--pai', type=int)
     rf.add_argument('--hipotese')
+    ra = sub.add_parser('rastrear')
+    ra.add_argument('--issue', type=int, required=True)
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
     a.add_argument('--pessoa')
@@ -338,9 +341,9 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         except (OSError, ValueError):
             pass
 
-    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda')
+    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear')
     pessoa = _pessoa(getattr(args, 'pessoa', None))
-    if leitura and not pessoa:
+    if leitura and args.comando != 'rastrear' and not pessoa:
         print(SEM_PESSOA)
         return 0
     if args.comando in ('homologar', 'aprovar') and not pessoa:
@@ -350,6 +353,9 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
         return 0 if leitura else 1
+    if args.comando == 'rastrear':
+        print(rastrear(gh, args.issue))
+        return 0
     if args.comando == 'configurar':
         return _cmd_configurar(gh, args)
     if args.comando == 'novo':
