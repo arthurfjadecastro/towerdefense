@@ -10,7 +10,7 @@ from pathlib import Path
 
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import ler_homologacoes
-from tools.esteira.pedidos import Pedido, Resposta, dependencias, estado, ler_pedido, ler_respostas
+from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, JOHN, LABELS_RESTRITOS, POSITIVOS,
                                   Homologacao, Problema, chave_prioridade, issues_citadas,
                                   label_valido, nivel_de, origem_do_pr, prioridade_de,
@@ -109,12 +109,18 @@ def _coletar(gh, base: str, p: Painel) -> None:
     _pedidos(gh, base, p)
     for i in p.issues_sprint:
         if (i.get('state') == 'open' and 'decisao' in _labels(i)
-                and i['number'] not in p.pedido_dados):
+                and i['number'] not in numeros_de_pedidos(p)):
             cs = gh.get(f"{base}/issues/{i['number']}/comments?per_page=100") or []
             i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
 
     _alertas_de_labels(gh, base, p)
     _validar(gh, base, p)
+
+
+def numeros_de_pedidos(p: Painel) -> set[int]:
+    """Issues `decisao` com as seções do pedido, lidas só dos corpos já buscados (sem chamada extra)."""
+    return {i['number'] for i in p.issues_sprint + p.abertas
+            if 'number' in i and 'decisao' in _labels(i) and ler_pedido(i) is not None}
 
 
 def _pedidos(gh, base: str, p: Painel) -> None:
@@ -152,7 +158,7 @@ def _validar(gh, base: str, p: Painel) -> None:
                 for filho in gh.get(f"{base}/issues/{i['number']}/sub_issues?per_page=100") or []:
                     pais[filho['number']] = i['number']
         p.pais = pais
-        p.problemas = problemas_estruturais(p.abertas, pais, isentos_p0=set(p.pedido_dados))
+        p.problemas = problemas_estruturais(p.abertas, pais, isentos_p0=numeros_de_pedidos(p))
     except GitHubLento:
         p.validacao_completa = False
         p.problemas = []
@@ -263,7 +269,7 @@ def _alertas_de_pedidos_parados(p: Painel) -> list[str]:
     hoje = p.hoje or date.today()
     out = []
     for pedido, est, _ in p.pedidos:
-        if p.pessoa != 'Arthur' and p.pessoa not in pedido.quem:
+        if p.pessoa != 'Arthur' and not _canonico(p.pessoa, pedido.quem):
             continue
         dados = p.pedido_dados.get(pedido.numero, {})
         datas = [_data(r.quando) for r in dados.get('respostas', [])]
@@ -280,7 +286,7 @@ def alertas_extras(p: Painel) -> list[str]:
 
 def _ainda_nao_respondeu(p: Painel, pedido: Pedido) -> bool:
     nome = p.pessoa.strip().lower()
-    if nome not in (q.strip().lower() for q in pedido.quem):
+    if not _canonico(p.pessoa, pedido.quem):
         return False
     return not any(r.pessoa.strip().lower() == nome and r.opcao.strip().upper() in pedido.opcoes
                    for r in p.pedido_dados.get(pedido.numero, {}).get('respostas', []))
@@ -307,7 +313,7 @@ def _itens_de_pedidos(p: Painel) -> list[Item]:
         titulo = pedido.titulo or f'#{pedido.numero}'
         if est == 'em conflito' and p.pessoa in ('Arthur', 'John'):
             itens.append(Item(f'Em conflito: #{pedido.numero} {titulo}', link))
-        elif est == 'pronto para registrar' and p.pessoa in pedido.quem:
+        elif est == 'pronto para registrar' and _canonico(p.pessoa, pedido.quem):
             itens.append(Item(f'Pronto para registrar: #{pedido.numero} {titulo}', link))
         elif est == 'aguardando' and _ainda_nao_respondeu(p, pedido):
             texto = f"{_curto(titulo, 60)} · responda: {', '.join(pedido.opcoes)}"
@@ -337,7 +343,7 @@ def _esperando(p: Painel) -> list[Item]:
                 itens.append(Item(f"Para homologar: #{pr['number']} {pr.get('title', '')}",
                                   pr.get('html_url', ''), _chave_do_pr(p, pr)))
         for i in abertas:
-            if i['number'] in p.pedido_dados:
+            if i['number'] in numeros_de_pedidos(p):
                 continue
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
@@ -351,7 +357,7 @@ def _esperando(p: Painel) -> list[Item]:
             if JOHN in [a.get('login') for a in i.get('assignees', [])]:
                 itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
-            elif (i['number'] not in p.pedido_dados and 'decisao' in _labels(i)
+            elif (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
                   and _citado(i.get('_ultimo_comentario', ''), 'John')):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))

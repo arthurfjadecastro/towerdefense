@@ -555,3 +555,31 @@ class TestDependencias(unittest.TestCase):
         from tools.esteira.painel import bloqueios
         p, h = self._p()
         self.assertEqual(bloqueios(p, h), [5])
+
+
+class TestPedidosFixRound1(unittest.TestCase):
+    def test_orcamento_estourado_nos_comentarios_nao_volta_o_alerta_nem_a_heuristica_antiga(self):
+        p5 = pedido_issue(5)
+        extra = {DECISAO: [p5], ABERTAS: [p5],
+                 ('GET', f'{R}/issues/5/comments?per_page=100'): GitHubLento('GitHub lento; tente de novo')}
+        p = coleta('Arthur', issues=[p5], extra=extra)
+        self.assertIsNone(p.erro)
+        self.assertFalse(p.validacao_completa)
+        self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
+        textos = [i.texto for i in esperando(p)]
+        self.assertFalse(any('Decisão pedida' in t or 'P0 aberto' in t for t in textos))
+        txt = renderizar(p)
+        self.assertIn('Validação incompleta', txt)
+        self.assertNotIn('P0 aberto sem responsável', txt)
+
+    def test_quem_responde_em_minusculas(self):
+        base_ = lambda pessoa, cs: coleta(pessoa, extra={
+            DECISAO: [pedido_issue(5, quem=('arthur', 'john'))], ABERTAS: [], **coments(5, *cs)})
+        pronto = base_('Arthur', [com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')])
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        parado = base_('Arthur', [])
+        parado.hoje = _date(2026, 12, 10)
+        self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(parado)))
+        john = base_('John', [])
+        john.hoje = _date(2026, 12, 10)
+        self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(john)))
