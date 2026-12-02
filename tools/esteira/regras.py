@@ -147,6 +147,10 @@ def _unico(issue: dict, grupo: frozenset) -> str | None:
     return achados[0] if len(achados) == 1 else None
 
 
+class UmaHistoriaPorPR(ValueError):
+    """O PR cita duas ou mais histórias."""
+
+
 def issues_citadas(corpo: str | None) -> list[int]:
     """Números citados após Closes/Fixes/Resolves (e variantes), na ordem, sem repetição.
 

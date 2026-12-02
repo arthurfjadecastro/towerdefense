@@ -200,6 +200,19 @@ class TestCli(unittest.TestCase):
         self.assertIn('Um PR, uma história', out)
         self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
 
+    def test_homologar_outro_valueerror_vai_ao_tratamento_generico(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = self._pr_com('Closes #11', {11: ['historia']})
+            with mock.patch.object(cli, 'registrar', side_effect=ValueError('detalhe interno')):
+                codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                     '--respostas', arq, '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Não consegui registrar a homologação (ValueError: detalhe interno)', out)
+
     def test_questionario_sem_issue_ou_sem_criterios(self):
         gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'nada'}}, repo=REPO)
         codigo, out = rodar(['questionario', '--pr', '7'], gh)

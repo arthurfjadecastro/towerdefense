@@ -17,7 +17,7 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
-from tools.esteira.regras import Homologacao, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import Homologacao, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -132,7 +132,7 @@ def historia_do_pr(gh, pr: int):
     historias = [i for i in issues if nivel_de(i) == 'historia']
     if len(historias) > 1:
         nums = [f"#{i['number']}" for i in historias]
-        raise ValueError(f"Um PR, uma história: este PR cita as histórias {', '.join(nums[:-1])} e {nums[-1]}.")
+        raise UmaHistoriaPorPR(f"Um PR, uma história: este PR cita as histórias {', '.join(nums[:-1])} e {nums[-1]}.")
     return historias[0] if historias else issues[0]
 
 
@@ -155,10 +155,10 @@ def _cmd_questionario(gh, args) -> int:
             return 1
         perguntas = questionario(issue.get('body') or '')
         versao = _linha_versao(gh, args.pr)
-    except ValueError as e:
-        if str(e).startswith('Um PR, uma história'):
-            print(e)
-            return 1
+    except UmaHistoriaPorPR as e:
+        print(e)
+        return 1
+    except ValueError:
         print('A issue não tem a seção "Critérios de aceite". Peça os critérios antes de homologar.')
         return 1
     except GitHubIndisponivel as e:
@@ -208,7 +208,7 @@ def _cmd_homologar(gh, args) -> int:
     except RegistroParcial as e:
         print(f'Parei no meio. Já foi feito: {"; ".join(a.rstrip(".") for a in e.acoes)}. Falhou: {e.erro}.')
         return 1
-    except ValueError as e:
+    except UmaHistoriaPorPR as e:
         print(e)
         return 1
     except GitHubIndisponivel as e:
@@ -229,7 +229,7 @@ def _cmd_novo(gh, args) -> int:
     try:
         r = criar_issue(gh, args.tipo, args.titulo, args.descricao, args.criterio or [],
                         args.futuro, autor, args.relacionada)
-    except ValueError as e:
+    except UmaHistoriaPorPR as e:
         print(e)
         return 1
     except GitHubIndisponivel as e:
