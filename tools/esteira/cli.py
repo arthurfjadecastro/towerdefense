@@ -9,7 +9,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tools.esteira.acoes import aprovar, criar_issue
@@ -128,11 +128,14 @@ def _issue_do_pr(gh, n: int):
     return gh.get(f'repos/{gh.repo}/issues/{m.group(1)}')
 
 
+BRASILIA = timezone(timedelta(hours=-3), 'Brasília')  # fixo: a nuvem roda em UTC
+
+
 def _linha_versao(gh, n: int) -> str:
     sha = ((gh.get(f'repos/{gh.repo}/pulls/{n}') or {}).get('head') or {}).get('sha') or ''
     commits = gh.get(f'repos/{gh.repo}/pulls/{n}/commits?per_page=100') or []
     quando = ultimo_commit_em(commits)
-    hora = quando.astimezone().strftime('%Y-%m-%d %H:%M') if quando else 'data desconhecida'
+    hora = quando.astimezone(BRASILIA).strftime('%Y-%m-%d %H:%M (Brasília)') if quando else 'data desconhecida'
     return f'Versão em teste: {sha[:7] or "desconhecida"} (último commit em {hora})'
 
 
@@ -164,12 +167,12 @@ def _cmd_homologar(gh, args) -> int:
     if not pessoa:
         print(SEM_PESSOA)
         return 0
-    if not re.fullmatch(r'[0-9a-fA-F]{7,40}', (args.sha or '').strip()):
-        print('Informe a versão testada (--sha); rode o questionário para ver qual é')
-        return 1
     if os.environ.get('TD_AGENTE') == '1':  # o agente usa a conta do Arthur: nunca homologa
         print('O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.')
         return 0
+    if not re.fullmatch(r'[0-9a-fA-F]{7,40}', (args.sha or '').strip()):
+        print('Informe a versão testada (--sha); rode o questionário para ver qual é')
+        return 1
     try:
         with open(args.respostas, encoding='utf-8') as f:
             r = json.load(f)

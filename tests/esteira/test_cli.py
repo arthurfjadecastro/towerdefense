@@ -183,9 +183,9 @@ class TestCli(unittest.TestCase):
                 {'commit': {'committer': {'date': '2026-12-01T12:30:00Z'}}}],
             ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
         codigo, out = rodar(['questionario', '--pr', '7'], gh)
-        esperado = datetime(2026, 12, 1, 12, 30, tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M')
         self.assertEqual(codigo, 0)
-        self.assertIn(f'Versão em teste: abcdef1 (último commit em {esperado})', out)
+        # 12:30 UTC = 09:30 em Brasília, qualquer que seja o fuso da máquina
+        self.assertIn('Versão em teste: abcdef1 (último commit em 2026-12-01 09:30 (Brasília))', out)
         self.assertLess(out.index('Versão em teste'), out.index('Torre atira'))
 
     def test_homologar_arquivo_ruim(self):
@@ -264,6 +264,15 @@ class TestCli(unittest.TestCase):
                 codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
                                      '--respostas', arq, '--sha', 'abcdef1'], gh)
         self.assertIn('agente do PC', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_homologar_agente_do_pc_recusa_mesmo_sem_sha(self):
+        gh = FakeGitHub({}, repo=REPO)
+        with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                 '--respostas', 'x.json', '--sha', 'xyz'], gh)
+        self.assertIn('agente do PC', out)
+        self.assertNotIn('Informe a versão', out)
         self.assertEqual(gh.chamadas, [])
 
     def test_questionario_payload_inesperado_sem_traceback(self):

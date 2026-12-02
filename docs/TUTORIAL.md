@@ -187,7 +187,7 @@ Quando o PC 24h existir, o passo 4 passa a ser dele.
 |---|---|
 | Quem | Arthur ou John (trabalho do John: só o Arthur homologa) |
 | O que dizer | `testar` para ver o link; depois `homologar` (ou `testei o #N`) |
-| O que acontece | O Claude faz **uma pergunta por vez**: cada critério de aceite (sim, não ou parcial), como foi jogar, se funcionou no seu celular, um comentário livre e o veredito. Mostra o resumo e só registra com o seu sim. |
+| O que acontece | O Claude começa mostrando "Versão em teste: <código> (último commit em <data hora> Brasília)" e pergunta "Você testou essa versão?". O código curto é a versão; a hora é a do último commit. Se você testou antes dessa hora, teste de novo. Depois faz **uma pergunta por vez**: cada critério de aceite (sim, não ou parcial), como foi jogar, se funcionou no seu celular, um comentário livre e o veredito. Mostra o resumo e só registra com o seu sim. |
 | Onde olhar | Um comentário no PR, com o seu nome e a data. Comentário solto no PR **não vale** como homologação. |
 
 Os três vereditos:
@@ -294,6 +294,8 @@ Limites para não esperar o que não existe:
 | Menu sem etiquetas ou sem Sprint 1 | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
 | Commits como "não identificado" | Passo 2 do Arthur não feito, ou sessão na nuvem sem `Feito-por:` | `git config user.name "Arthur"`; na nuvem, o Claude coloca a linha `Feito-por:` |
 | `aprovar` diz que não pode | Testes não verdes, falta homologação válida, a homologação ou a aprovação é de uma versão anterior do PR (chegou commit novo), ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
+| O PR mudou depois do seu teste | Alguém enviou algo novo depois de você testar | Abra o link de novo, teste a versão nova e homologue outra vez |
+| Parei no meio | O GitHub falhou no meio do registro | Diga "homologar" de novo para o mesmo PR; repetir é seguro |
 | Homologação "não vale" para o PR | O PR é do John e quem homologou não foi o Arthur | Só o Arthur homologa trabalho do John |
 | Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `pronto-para-agente`, `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
 | Nada acontece com `pronto-para-agente` | O PC 24h ainda não existe | Desenvolva numa sessão sua (roteiro 3) |
