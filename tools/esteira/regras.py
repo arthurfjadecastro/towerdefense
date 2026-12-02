@@ -209,6 +209,11 @@ def problemas_estruturais(issues: list[dict], pais: dict[int, int | None]) -> li
         n = i['number']
         niveis = _do_grupo(i, LABELS_NIVEL)
         prios = _do_grupo(i, LABELS_PRIORIDADE)
+        if _labels(i) & {'hipotese', 'decisao'}:
+            # itens de gestão: fora da hierarquia; só o P0 sem responsável vale
+            if 'P0' in prios and not i.get('assignees'):
+                out.append(Problema(n, 'P0 aberto sem responsável', False))
+            continue
         tams = _do_grupo(i, LABELS_TAMANHO)
         if not niveis:
             out.append(Problema(n, 'Item refinado sem nível (épico, história ou tarefa)', False))

@@ -75,6 +75,14 @@ class TestCliEscrita(unittest.TestCase):
         self.assertIn('Nada foi alterado', out)
         self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
 
+    def test_refinar_recusa_sem_ponto_duplo(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): {'number': 12, 'id': 9, 'labels': []},
+                         ('GET', f'{R}/issues?labels=hipotese&state=all&per_page=100'): []}, repo=REPO)
+        codigo, out = rodar(['refinar', '--issue', '12', '--nivel', 'epico', '--prioridade', 'P1',
+                             '--hipotese', 'H-09'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertEqual(out, 'Não encontrei a hipótese H-09. Nada foi alterado.\n')
+
     def test_refinar_agente_recusa_sem_chamadas(self):
         gh = FakeGitHub(repo=REPO)
         with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):

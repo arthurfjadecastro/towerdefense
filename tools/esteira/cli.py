@@ -257,7 +257,7 @@ def _cmd_refinar(gh, args) -> int:
         acoes = refinar(gh, args.issue, args.nivel, args.prioridade, args.tamanho, args.pai,
                         args.hipotese)
     except RefinoRecusado as e:
-        print(f'{e}. Nada foi alterado.')
+        print(f'{str(e).rstrip(".")}. Nada foi alterado.')
         return 1
     except RegistroParcial as e:
         print(f'Parei no meio. Já foi feito: {"; ".join(a.rstrip(".") for a in e.acoes)}. Falhou: {e.erro}.')

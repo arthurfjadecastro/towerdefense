@@ -261,6 +261,15 @@ class TestCamadas(unittest.TestCase):
         self.assertEqual(self._textos([_issue(1, ['entrada', 'P0'])], {}), [])
         self.assertEqual(self._textos([_issue(1, ['P0'], state='closed')], {}), [])
 
+    def test_r5_hipotese_e_decisao_fora_da_hierarquia(self):
+        self.assertEqual(self._textos([_issue(1, ['refinando', 'hipotese']),
+                                       _issue(2, ['decisao'])], {}), [])
+        r = self._textos([_issue(3, ['decisao', 'P0'])], {})
+        self.assertEqual(len(r), 1)
+        self.assertIn('responsável', r[0][1])
+        r = self._textos([_issue(4, ['hipotese', 'P0'])], {})
+        self.assertIn('responsável', r[0][1])
+
     def test_validar_refino(self):
         from esteira.regras import validar_refino as v
         self.assertIsNone(v('tarefa', 'P1', None, 'historia', True))

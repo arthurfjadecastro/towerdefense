@@ -4,7 +4,7 @@ from datetime import datetime
 
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import RegistroParcial, _remover_label, ler_homologacoes
-from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_TAMANHO, LABELS_TIPO,
+from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_ETAPA, LABELS_TAMANHO, LABELS_TIPO,
                                   data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
                                   ultimo_commit_em, validar_refino)
 
@@ -151,7 +151,9 @@ def refinar(gh, numero: int, nivel: str, prioridade: str, tamanho: str | None,
         for label in sorted((LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO) & presentes - escolhidos):
             if _remover_label(gh, f'{base}/issues/{numero}/labels/{label}'):
                 acoes.append(f'Tirei a marca "{label}" que conflitava.')
-        marcas = ['refinando', nivel, prioridade] + ([label_tam] if label_tam else [])
+        # troca entrada/futuro por refinando; quem já está adiante na esteira mantém a etapa
+        adiante = presentes & LABELS_ETAPA - {'entrada', 'futuro', 'refinando'}
+        marcas = ([] if adiante else ['refinando']) + [nivel, prioridade] + ([label_tam] if label_tam else [])
         gh.post(f'{base}/issues/{numero}/labels', {'labels': marcas})
         acoes.append(f'Marcas aplicadas: {", ".join(marcas)}.')
         if pai is not None:

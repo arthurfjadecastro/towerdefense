@@ -233,7 +233,8 @@ def _esperando(p: Painel) -> list[Item]:
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
-            if 'refinando' in _labels(i) and _tem_criterios(i.get('body') or ''):
+            if ('refinando' in _labels(i) and nivel_de(i) in ('historia', None)
+                    and _tem_criterios(i.get('body') or '')):
                 itens.append(Item(f"Pronta para autorizar: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
     elif p.pessoa == 'John':

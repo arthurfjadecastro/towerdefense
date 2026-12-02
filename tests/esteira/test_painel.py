@@ -197,6 +197,15 @@ class TestEsperando(unittest.TestCase):
         self.assertIn('Revisar PR do John', montar_menu(p))
         self.assertTrue(any('#7' in i.texto for i in esperando(p)))
 
+    def test_so_historia_e_oferecida_para_autorizar(self):
+        corpo = '## Critérios de aceite\n- [ ] algo\n'
+        p = coleta(issues=[issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
+                           issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
+                           issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo)])
+        textos = [x.texto for x in esperando(p)]
+        self.assertEqual([t for t in textos if 'Pronta para autorizar' in t],
+                         ['Pronta para autorizar: #9 Issue 9'])
+
     def test_arthur_issue_refinando_com_criterios(self):
         corpo = '## Critérios de aceite\n- [ ] funciona\n'
         p = coleta(issues=[issue(6, ['refinando'], corpo=corpo),

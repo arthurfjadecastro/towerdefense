@@ -119,7 +119,7 @@ def _descer(gh, base, linhas, por_numero, filhos, prs, n, alvo, caminho, prefixo
 def _linha_pr(gh, base: str, pr: dict) -> str:
     n = pr['number']
     citadas = ', '.join(f'#{c}' for c in issues_citadas(pr.get('body')))
-    partes = [f'PR #{n} (Closes {citadas})']
+    partes = [f'PR #{n} (fecha {citadas})']
     if pr.get('merged_at'):
         partes.append('mesclado')
     elif pr.get('state') == 'closed':

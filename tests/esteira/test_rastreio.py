@@ -69,7 +69,7 @@ ARVORE_DA_HISTORIA = '\n'.join([
     '   └─ História #7  Como jogador, quero montar uma tropa · P1 · tam-M',
     '      ├─ Tarefa #8  Regra de bloqueio garantido · fechada',
     '      └─ Tarefa #9  Montagem 2-10 unidades · aberta',
-    '      PR #12 (Closes #7, #8, #9) · mesclado · testes: verde · '
+    '      PR #12 (fecha #7, #8, #9) · mesclado · testes: verde · '
     'homologação: Arthur homologo (versão 3f2a9c1)',
 ])
 
@@ -94,8 +94,8 @@ class RastrearTest(unittest.TestCase):
         self.assertIn('   ├─ História #7', saida)
         self.assertIn('   └─ História #30  Como jogador, quero ver o alcance · P2 · tam-P', saida)
         self.assertIn('\n      └─ Tarefa #31  Desenhar o círculo de alcance · aberta', saida)
-        self.assertIn('   │  PR #12 (Closes', saida)  # histórias seguintes: a barra continua
-        self.assertIn('PR #13 (Closes #30) · testes: verde · homologação: nenhuma', saida)
+        self.assertIn('   │  PR #12 (fecha', saida)  # histórias seguintes: a barra continua
+        self.assertIn('PR #13 (fecha #30) · testes: verde · homologação: nenhuma', saida)
 
     def test_cada_pr_fica_sob_a_sua_historia(self):
         linhas = rastrear(cenario(), 3).splitlines()

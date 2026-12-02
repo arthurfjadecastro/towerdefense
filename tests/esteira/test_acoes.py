@@ -196,6 +196,19 @@ class TestRefinar(unittest.TestCase):
         self.assertIn(('DELETE', f'{R}/issues/12/labels/P1', None), gh.chamadas)
         self.assertNotIn(('DELETE', f'{R}/issues/12/labels/epico', None), gh.chamadas)
 
+    def test_refinar_de_novo_nao_duplica_etapa(self):
+        for etapa in ('pronto-para-agente', 'em-andamento', 'testes-automaticos', 'homologacao'):
+            gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, ['epico', 'P1', etapa])}, repo=REPO)
+            acoes.refinar(gh, 12, 'epico', 'P0', None, None, None, ambiente={})
+            posts = [c for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
+            self.assertEqual(posts[0][2], {'labels': ['epico', 'P0']}, etapa)
+            self.assertNotIn(('DELETE', f'{R}/issues/12/labels/{etapa}', None), gh.chamadas)
+
+    def test_refinar_sem_etapa_adiciona_refinando(self):
+        gh = FakeGitHub({('GET', f'{R}/issues/12'): _issue(12, [])}, repo=REPO)
+        acoes.refinar(gh, 12, 'epico', 'P0', None, None, None, ambiente={})
+        self.assertIn(('POST', f'{R}/issues/12/labels', {'labels': ['refinando', 'epico', 'P0']}), gh.chamadas)
+
 
 class TestAprovar(unittest.TestCase):
     def test_aprovar_recusa_john(self):
