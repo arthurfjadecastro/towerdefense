@@ -176,8 +176,6 @@ class TestVersao(unittest.TestCase):
         self.assertIsNone(ultimo_commit_em([c1, sem]))  # data faltando: não dá para conferir
 
 
-if __name__ == '__main__':
-    unittest.main()
 
 
 def _issue(n, labels=(), state='open', assignees=(), autor='arthurfjadecastro'):
@@ -277,3 +275,13 @@ class TestCamadas(unittest.TestCase):
         self.assertIn('tamanho', v('tarefa', 'P1', 'tam-P', 'historia', True))
         self.assertIn('tamanho', v('epico', 'P1', 'tam-P', None, False))
         self.assertIn('tamanho', v('historia', 'P1', None, 'epico', True))
+
+    def test_estruturais_mais_de_um_tamanho(self):
+        r = self._textos([_issue(1, ['refinando', 'historia', 'P1', 'tam-P', 'tam-G'])], {1: 9})
+        self.assertEqual(len(r), 1)
+        self.assertFalse(r[0][2])
+        self.assertIn('mais de um tamanho', r[0][1])
+
+
+if __name__ == '__main__':
+    unittest.main()
