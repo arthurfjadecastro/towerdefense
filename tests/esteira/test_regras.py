@@ -1,7 +1,7 @@
 import unittest
 from dataclasses import replace
 
-from esteira.regras import (Homologacao, label_valido, origem_do_pr,
+from esteira.regras import (Homologacao, issues_citadas, label_valido, origem_do_pr,
                             pode_fazer_merge, suite_verde, ultimo_commit_em)
 
 ARTHUR = 'arthurfjadecastro'
@@ -281,6 +281,21 @@ class TestCamadas(unittest.TestCase):
         self.assertEqual(len(r), 1)
         self.assertFalse(r[0][2])
         self.assertIn('mais de um tamanho', r[0][1])
+
+
+class TestIssuesCitadas(unittest.TestCase):
+    def test_variantes(self):
+        self.assertEqual(issues_citadas('Closes #7, #8'), [7, 8])
+        self.assertEqual(issues_citadas('Closes #7, Closes #8\nfixed #9'), [7, 8, 9])
+        self.assertEqual(issues_citadas('RESOLVES #3 e resolved #4, Fix #5'), [3, 4, 5])
+        self.assertEqual(issues_citadas('closes #7\nCloses #7'), [7])
+        self.assertEqual(issues_citadas('Closed #2, #3 e #4'), [2, 3])
+
+    def test_sem_palavra_ou_vazio(self):
+        self.assertEqual(issues_citadas('veja #5'), [])
+        self.assertEqual(issues_citadas(''), [])
+        self.assertEqual(issues_citadas(None), [])
+        self.assertEqual(issues_citadas('disclosed #5'), [])
 
 
 if __name__ == '__main__':

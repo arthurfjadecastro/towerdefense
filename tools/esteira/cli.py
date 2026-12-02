@@ -17,7 +17,7 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
-from tools.esteira.regras import Homologacao, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import Homologacao, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -120,12 +120,20 @@ def _ajuda(p) -> str:
                       f'Mais detalhes: docs/TUTORIAL.md#{ancora}'])
 
 
-def _issue_do_pr(gh, n: int):
-    pr = gh.get(f'repos/{gh.repo}/pulls/{n}') or {}
-    m = re.search(r'\b(?:closes|fixes|resolve[sd]?)\s+#(\d+)', pr.get('body') or '', re.I)
-    if not m:
+def historia_do_pr(gh, pr: int):
+    """A issue-história do PR (label `historia`), ou a primeira citada; None se não cita nenhuma.
+
+    Duas ou mais histórias: ValueError("Um PR, uma história: ...").
+    """
+    corpo = (gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}).get('body')
+    issues = [gh.get(f'repos/{gh.repo}/issues/{n}') or {'number': n} for n in issues_citadas(corpo)]
+    if not issues:
         return None
-    return gh.get(f'repos/{gh.repo}/issues/{m.group(1)}')
+    historias = [i for i in issues if nivel_de(i) == 'historia']
+    if len(historias) > 1:
+        nums = [f"#{i['number']}" for i in historias]
+        raise ValueError(f"Um PR, uma história: este PR cita as histórias {', '.join(nums[:-1])} e {nums[-1]}.")
+    return historias[0] if historias else issues[0]
 
 
 BRASILIA = timezone(timedelta(hours=-3), 'Brasília')  # fixo: a nuvem roda em UTC
@@ -141,13 +149,16 @@ def _linha_versao(gh, n: int) -> str:
 
 def _cmd_questionario(gh, args) -> int:
     try:
-        issue = _issue_do_pr(gh, args.pr)
+        issue = historia_do_pr(gh, args.pr)
         if not issue:
             print(f'O PR #{args.pr} não aponta para nenhuma issue (faltou "Closes #n" na descrição).')
             return 1
         perguntas = questionario(issue.get('body') or '')
         versao = _linha_versao(gh, args.pr)
-    except ValueError:
+    except ValueError as e:
+        if str(e).startswith('Um PR, uma história'):
+            print(e)
+            return 1
         print('A issue não tem a seção "Critérios de aceite". Peça os critérios antes de homologar.')
         return 1
     except GitHubIndisponivel as e:
@@ -187,6 +198,7 @@ def _cmd_homologar(gh, args) -> int:
               'cada critério deve ser sim, nao ou parcial.')
         return 1
     try:
+        historia_do_pr(gh, args.pr)  # recusa PR com mais de uma história, antes de qualquer escrita
         dados_pr = gh.get(f'repos/{gh.repo}/pulls/{args.pr}') or {}
         origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits?per_page=100') or [],
                               autor_pr=(dados_pr.get('user') or {}).get('login'))
@@ -195,6 +207,9 @@ def _cmd_homologar(gh, args) -> int:
         acoes = registrar(gh, args.pr, h, origem, sha_testado=args.sha.strip())
     except RegistroParcial as e:
         print(f'Parei no meio. Já foi feito: {"; ".join(a.rstrip(".") for a in e.acoes)}. Falhou: {e.erro}.')
+        return 1
+    except ValueError as e:
+        print(e)
         return 1
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')

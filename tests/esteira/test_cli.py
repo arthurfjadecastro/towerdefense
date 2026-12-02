@@ -161,6 +161,45 @@ class TestCli(unittest.TestCase):
         self.assertIn('Torre atira', out)
         self.assertIn('veredito', out)
 
+    def _pr_com(self, corpo, issues):
+        r = {('GET', f'{R}/pulls/7'): {'number': 7, 'body': corpo, 'head': {'sha': 'abcdef1'}}}
+        for n, labels in issues.items():
+            r[('GET', f'{R}/issues/{n}')] = {'number': n, 'body': CORPO,
+                                             'labels': [{'name': l} for l in labels]}
+        return FakeGitHub(r, repo=REPO)
+
+    def test_questionario_escolhe_historia_fora_da_primeira_posicao(self):
+        gh = self._pr_com('Closes #11, Closes #12', {11: ['tarefa'], 12: ['historia']})
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('issue #12', out)
+
+    def test_questionario_sem_historia_usa_a_primeira(self):
+        gh = self._pr_com('Closes #11, #12', {11: ['tarefa'], 12: ['tarefa']})
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('issue #11', out)
+
+    def test_questionario_duas_historias_recusa(self):
+        gh = self._pr_com('Closes #11, Closes #12', {11: ['historia'], 12: ['historia']})
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Um PR, uma história: este PR cita as histórias #11 e #12.', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_homologar_duas_historias_recusa_sem_escrita(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                           'veredito': 'homologo'}, f)
+            gh = self._pr_com('Closes #11, Closes #12', {11: ['historia'], 12: ['historia']})
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',
+                                 '--respostas', arq, '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Um PR, uma história', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
     def test_questionario_sem_issue_ou_sem_criterios(self):
         gh = FakeGitHub({('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'nada'}}, repo=REPO)
         codigo, out = rodar(['questionario', '--pr', '7'], gh)

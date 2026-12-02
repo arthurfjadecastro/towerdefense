@@ -147,6 +147,20 @@ def _unico(issue: dict, grupo: frozenset) -> str | None:
     return achados[0] if len(achados) == 1 else None
 
 
+def issues_citadas(corpo: str | None) -> list[int]:
+    """Números citados após Closes/Fixes/Resolves (e variantes), na ordem, sem repetição.
+
+    Aceita `Closes #7`, `Closes #7, #8` e `Closes #7, Closes #8`.
+    """
+    achados: list[int] = []
+    for m in re.finditer(r'\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+(#\d+(?:\s*,\s*#\d+)*)',
+                         corpo or '', re.I):
+        for n in re.findall(r'#(\d+)', m.group(1)):
+            if int(n) not in achados:
+                achados.append(int(n))
+    return achados
+
+
 def nivel_de(issue: dict) -> str | None:
     return _unico(issue, LABELS_NIVEL)
 
