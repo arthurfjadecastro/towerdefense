@@ -1,0 +1,232 @@
+"""Painel de leitura: estado da sprint, o que espera cada pessoa e o menu dinâmico.
+
+Só lê (nunca escreve no GitHub). `coletar` nunca lança: se o GitHub falhar,
+devolve um painel utilizável com `erro` preenchido.
+"""
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.homologacao import ler_homologacoes
+from tools.esteira.regras import (ARTHUR, JOHN, LABELS_RESTRITOS, POSITIVOS,
+                                  Homologacao, origem_do_pr)
+
+
+def ler_sprint(caminho: str, hoje: date | None = None) -> dict:
+    try:
+        texto = Path(caminho).read_text(encoding='utf-8')
+    except OSError:
+        return {}
+    m = re.search(r'^## Sprint atual\s*$(.*?)(?=^## |\Z)', texto, re.M | re.S)
+    if not m:
+        return {}
+    campos = dict(re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(1), re.M))
+    datas = re.findall(r'\d{4}-\d{2}-\d{2}', campos.get('Datas', ''))
+    if len(datas) == 2:
+        try:
+            ini, fim = (date.fromisoformat(d) for d in datas)
+        except ValueError:
+            return campos
+        hoje = hoje or date.today()
+        total = (fim - ini).days + 1
+        campos['_dia'] = max(0, min(total, (hoje - ini).days + 1))
+        campos['_total'] = total
+        campos['_restam'] = (fim - hoje).days
+    return campos
+
+
+@dataclass
+class Painel:
+    pessoa: str
+    local: bool
+    sprint: dict
+    issues_sprint: list[dict] = field(default_factory=list)
+    prs: list[dict] = field(default_factory=list)
+    homologacoes: dict[int, list[Homologacao]] = field(default_factory=dict)
+    alertas: list[str] = field(default_factory=list)
+    link_dia: str | None = None
+    ultimo_build: dict | None = None
+    erro: str | None = None
+
+
+@dataclass
+class Item:
+    texto: str
+    link: str
+
+
+def _labels(x: dict) -> set[str]:
+    return {l.get('name', '') for l in x.get('labels', [])}
+
+
+def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
+    p = Painel(pessoa=pessoa, local=local, sprint=sprint)
+    base = f'repos/{gh.repo}'
+    try:
+        _coletar(gh, base, p)
+    except GitHubIndisponivel as e:
+        p.erro = str(e) or 'sem resposta'
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        p.erro = f'resposta inesperada do GitHub ({e})'
+    return p
+
+
+def _coletar(gh, base: str, p: Painel) -> None:
+    runs = gh.get(f'{base}/actions/runs?per_page=1&branch=main') or {}
+    lista = runs.get('workflow_runs') or []
+    p.ultimo_build = lista[0] if lista else None
+    pages = gh.get(f'{base}/pages')
+    p.link_dia = (pages or {}).get('html_url')
+
+    titulo = p.sprint.get('Milestone no GitHub') or (
+        f"Sprint {p.sprint['Sprint']}" if p.sprint.get('Sprint') else None)
+    marcos = gh.get(f'{base}/milestones') or []
+    marco = next((m for m in marcos if m.get('title') == titulo), None)
+    if marco:
+        itens = gh.get(f"{base}/issues?milestone={marco['number']}&state=all") or []
+        p.issues_sprint = [i for i in itens if 'pull_request' not in i]
+
+    p.prs = gh.get(f'{base}/pulls?state=open') or []
+    for pr in p.prs:
+        n = pr['number']
+        pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits') or [])
+        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments') or [])
+
+    for i in p.issues_sprint:
+        if i.get('state') == 'open' and 'decisao' in _labels(i):
+            cs = gh.get(f"{base}/issues/{i['number']}/comments") or []
+            i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
+
+    abertos = [i for i in p.issues_sprint if i.get('state') == 'open'] + p.prs
+    for x in abertos:
+        for label in sorted(_labels(x) & LABELS_RESTRITOS):
+            eventos = gh.get(f"{base}/issues/{x['number']}/events") or []
+            marcados = [e for e in eventos if e.get('event') == 'labeled'
+                        and (e.get('label') or {}).get('name') == label]
+            if marcados:
+                quem = (marcados[-1].get('actor') or {}).get('login', '?')
+                if quem != ARTHUR:
+                    p.alertas.append(f"Label {label} no #{x['number']} foi colocado por "
+                                     f"{quem} e será ignorado")
+
+
+def _citado(texto: str, pessoa: str) -> bool:
+    nome, login = (('Arthur', ARTHUR) if pessoa == 'Arthur' else ('John', JOHN))
+    return bool(re.search(rf'@{login}\b|\b{nome}\b', texto or '', re.I))
+
+
+def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
+    hs = p.homologacoes.get(pr['number'], [])
+    return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS for h in hs)
+
+
+def _prs_do_john_esperando(p: Painel) -> list[dict]:
+    return [pr for pr in p.prs
+            if pr.get('_origem') == 'john' and _sem_homologacao_do_arthur(p, pr)]
+
+
+def _tem_criterios(corpo: str) -> bool:
+    from tools.esteira.homologacao import criterios_da_issue
+    try:
+        criterios_da_issue(corpo)
+        return True
+    except ValueError:
+        return False
+
+
+def esperando(p: Painel) -> list[Item]:
+    itens: list[Item] = []
+    abertas = [i for i in p.issues_sprint if i.get('state') == 'open']
+    if p.pessoa == 'Arthur':
+        for pr in _prs_do_john_esperando(p):
+            itens.append(Item(f"PR do John para revisar: #{pr['number']} {pr.get('title', '')}",
+                              pr.get('html_url', '')))
+        for pr in p.prs:
+            if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john':
+                itens.append(Item(f"Para homologar: #{pr['number']} {pr.get('title', '')}",
+                                  pr.get('html_url', '')))
+        for i in abertas:
+            if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
+                itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
+                                  i.get('html_url', '')))
+            if 'refinando' in _labels(i) and _tem_criterios(i.get('body') or ''):
+                itens.append(Item(f"Pronta para autorizar: #{i['number']} {i.get('title', '')}",
+                                  i.get('html_url', '')))
+        itens += [Item(a, '') for a in p.alertas]
+    elif p.pessoa == 'John':
+        for i in abertas:
+            if JOHN in [a.get('login') for a in i.get('assignees', [])]:
+                itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
+                                  i.get('html_url', '')))
+            elif 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'John'):
+                itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
+                                  i.get('html_url', '')))
+        for pr in p.prs:
+            if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
+                itens.append(Item(f"Seu PR precisa de ajustes: #{pr['number']} {pr.get('title', '')}",
+                                  pr.get('html_url', '')))
+    return itens
+
+
+def _para_testar(p: Painel) -> bool:
+    return bool(p.link_dia) or any('homologacao' in _labels(pr) for pr in p.prs)
+
+
+def montar_menu(p: Painel) -> list[str]:
+    menu: list[str] = []
+    if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
+        menu.append('Ver o que quebrou')
+    esperando_arthur = bool(_prs_do_john_esperando(p))
+    if p.pessoa == 'Arthur' and esperando_arthur:
+        menu.append('Revisar PR do John')
+    if _para_testar(p):
+        menu.append('Testar')
+    if p.pessoa == 'John' and esperando_arthur:
+        menu.append('Ver o que espera o Arthur')
+    menu += ['O que está comigo', 'Andamento completo', 'Adicionar algo novo']
+    if p.sprint.get('Etapa') == 'revisão' or p.sprint.get('_restam', 0) < 0:
+        menu.append('Fechar a sprint')
+    menu.append('Gestão (riscos, decisões, roadmap, sprint)')
+    if p.pessoa == 'Arthur' and p.local:
+        menu.append('Ver o que o PC está fazendo')
+    menu.append('Ajuda')
+    return menu
+
+
+def renderizar(p: Painel) -> str:
+    s = p.sprint
+    cab = f'Olá, {p.pessoa}'
+    if s.get('Sprint'):
+        cab += f" · Sprint {s['Sprint']}"
+        if '_dia' in s:
+            cab += f", dia {s['_dia']} de {s['_total']}"
+    if s.get('Marco'):
+        cab += f" · Marco {s['Marco']}"
+    linhas = [cab]
+    if p.erro:
+        linhas.append(f'ALERTA             GitHub indisponível ({p.erro}); mostrando só o que está salvo aqui')
+    if p.link_dia:
+        linhas.append(f'NOVO PARA TESTAR   {p.link_dia}')
+    for pr in p.prs:
+        if 'homologacao' in _labels(pr):
+            linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
+    itens = esperando(p)
+    if itens:
+        resumo = '; '.join(i.texto for i in itens[:3]) + ('…' if len(itens) > 3 else '')
+        linhas.append(f'ESPERANDO VOCÊ     {len(itens)} itens: {resumo}')
+    total = len(p.issues_sprint)
+    if total:
+        fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')
+        ritmo = 'no ritmo'
+        if s.get('_total') and fechados / total + 0.2 < s.get('_dia', 0) / s['_total']:
+            ritmo = 'atrasado'
+        linhas.append(f'ANDAMENTO          {fechados} de {total} · {ritmo}')
+    if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
+        linhas.append('ALERTA             build quebrado')
+    for a in p.alertas:
+        linhas.append(f'ALERTA             {a}')
+    linhas.append('')
+    linhas += [f'{n}. {o}' for n, o in enumerate(montar_menu(p), 1)]
+    return '\n'.join(linhas)
