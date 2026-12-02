@@ -1,0 +1,75 @@
+import unittest
+
+from tests.esteira.fake_github import FakeGitHub
+from tools.esteira.configurar import configurar
+from tools.esteira.regras import LABELS_ETAPA, LABELS_MARCO, LABELS_SINAL, LABELS_TIPO
+
+REPO = 'arthurfjadecastro/towerdefense'
+TODAS = sorted(LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL)
+P = f'repos/{REPO}'
+
+
+def _gh(labels=(), milestones=(), main=True):
+    return FakeGitHub({
+        ('GET', f'{P}/labels?per_page=100'): [{'name': n} for n in labels],
+        ('GET', f'{P}/milestones?state=all&per_page=100'): [{'title': t} for t in milestones],
+        ('GET', f'{P}/branches/main'): {'name': 'main'} if main else None,
+    }, repo=REPO)
+
+
+def _escritas(gh):
+    return [c for c in gh.chamadas if c[0] != 'GET']
+
+
+class ConfigurarTest(unittest.TestCase):
+    def test_idempotente(self):
+        gh = _gh(labels=TODAS, milestones=['Sprint 1'])
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        posts = [c for c in _escritas(gh) if c[0] == 'POST']
+        self.assertEqual(posts, [])
+
+    def test_segunda_execucao_so_protecao(self):
+        gh = _gh(labels=TODAS, milestones=['Sprint 1'])
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertTrue(any('já existe' in l for l in linhas))
+        self.assertEqual([c[0] for c in _escritas(gh)], ['PUT'])  # proteção é sobrescrita segura
+
+    def test_simulacao_nao_escreve(self):
+        gh = _gh()
+        linhas = configurar(gh, 'Sprint 1', '2026-12-07', False)
+        self.assertEqual(_escritas(gh), [])
+        self.assertTrue(any('Criar label' in l for l in linhas))
+        self.assertTrue(any('Criar milestone' in l for l in linhas))
+
+    def test_aplicar_cria_faltantes(self):
+        gh = _gh(labels=['bug'])
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        nomes = [c[2]['name'] for c in gh.chamadas if c[0] == 'POST' and c[1].endswith('/labels')]
+        self.assertEqual(sorted(nomes), sorted(set(TODAS) - {'bug'}))
+        ms = [c for c in gh.chamadas if c[1].endswith('/milestones') and c[0] == 'POST']
+        self.assertEqual(ms[0][2], {'title': 'Sprint 1', 'due_on': '2026-12-07T23:59:59Z'})
+
+    def test_protecao_permite_admin(self):
+        gh = _gh()
+        configurar(gh, 'Sprint 1', '2026-12-07', True)
+        puts = [c for c in gh.chamadas if c[0] == 'PUT']
+        self.assertEqual(puts[0][1], f'{P}/branches/main/protection')
+        d = puts[0][2]
+        self.assertIs(d['enforce_admins'], False)
+        self.assertIs(d['allow_force_pushes'], False)
+        self.assertIsNone(d['restrictions'])
+        self.assertEqual(d['required_status_checks'], {'strict': False, 'contexts': ['testes']})
+        self.assertEqual(d['required_pull_request_reviews'],
+                         {'required_approving_review_count': 1, 'require_code_owner_reviews': True})
+
+    def test_sem_main_pula_protecao(self):
+        gh = _gh(main=False)
+        sim = configurar(gh, 'Sprint 1', '2026-12-07', False)
+        apl = configurar(gh, 'Sprint 1', '2026-12-07', True)
+        self.assertFalse([c for c in gh.chamadas if c[0] == 'PUT'])
+        for linhas in (sim, apl):
+            self.assertTrue(any('depois que o main existir' in l for l in linhas))
+
+
+if __name__ == '__main__':
+    unittest.main()

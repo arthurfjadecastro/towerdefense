@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from tools.esteira.acoes import aprovar, criar_issue
+from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
@@ -211,6 +212,21 @@ def _cmd_aprovar(gh, args, pessoa) -> int:
     return 0
 
 
+def _cmd_configurar(gh, args) -> int:
+    try:
+        acoes = configurar(gh, args.sprint, args.vencimento, args.aplicar)
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        print(f'Não consegui configurar ({type(e).__name__}: {e}). Nada mais foi feito.')
+        return 1
+    print('\n'.join(acoes))
+    if not args.aplicar:
+        print('Simulação: nada foi alterado. Use --aplicar para executar.')
+    return 0
+
+
 def main(argv: list[str] | None = None, gh=None) -> int:
     ap = argparse.ArgumentParser(prog='esteira')
     sub = ap.add_subparsers(dest='comando', required=True)
@@ -232,6 +248,10 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
     a.add_argument('--pessoa')
+    c = sub.add_parser('configurar')
+    c.add_argument('--sprint', required=True)
+    c.add_argument('--vencimento', required=True)
+    c.add_argument('--aplicar', action='store_true')
     args = ap.parse_args(argv)
 
     if hasattr(sys.stdout, 'reconfigure'):
@@ -252,6 +272,8 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
         return 0 if leitura else 1
+    if args.comando == 'configurar':
+        return _cmd_configurar(gh, args)
     if args.comando == 'novo':
         return _cmd_novo(gh, args)
     if args.comando == 'aprovar':
