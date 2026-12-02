@@ -135,6 +135,9 @@ def _cmd_questionario(gh, args) -> int:
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')
         return 1
+    except Exception as e:
+        print(f'Não consegui montar o questionário ({type(e).__name__}: {e}).')
+        return 1
     print(f'Questionário do PR #{args.pr} (issue #{issue["number"]}):')
     print('\n'.join(f'{n}. {q}' for n, q in enumerate(perguntas, 1)))
     return 0
@@ -165,6 +168,9 @@ def _cmd_homologar(gh, args) -> int:
         acoes = registrar(gh, args.pr, h, origem)
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')
+        return 1
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        print(f'Não consegui registrar a homologação ({type(e).__name__}: {e}). Nada mais foi feito.')
         return 1
     print('\n'.join(acoes))
     return 0
