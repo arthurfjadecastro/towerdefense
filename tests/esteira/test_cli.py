@@ -33,6 +33,38 @@ def base(extra=None):
     return r
 
 
+class TestCliEscrita(unittest.TestCase):
+    def test_novo_registra(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 3, 'html_url': 'https://x/3'}}, repo=REPO)
+        codigo, out = rodar(['novo', '--tipo', 'ideia', '--titulo', 'T', '--descricao', 'D',
+                             '--criterio', 'A', '--autor', 'john'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('#3', out)
+
+    def test_novo_tipo_invalido_sem_traceback(self):
+        codigo, out = rodar(['novo', '--tipo', 'x', '--titulo', 'T', '--descricao', 'D',
+                             '--autor', 'Arthur'], FakeGitHub(repo=REPO))
+        self.assertEqual(codigo, 1)
+        self.assertIn('Tipo inválido', out)
+
+    def test_aprovar_john_recusado(self):
+        gh = FakeGitHub(repo=REPO)
+        codigo, out = rodar(['aprovar', '--pr', '7', '--pessoa', 'John'], gh)
+        self.assertIn('Só o Arthur', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_aprovar_erro_inesperado_vira_mensagem(self):
+        gh = FakeGitHub({('GET', f'{R}/pulls/7'): RuntimeError('boom')}, repo=REPO)
+        old = os.environ.pop('CLAUDE_CODE_REMOTE', None)
+        try:
+            codigo, out = rodar(['aprovar', '--pr', '7', '--pessoa', 'Arthur'], gh)
+        finally:
+            if old is not None:
+                os.environ['CLAUDE_CODE_REMOTE'] = old
+        self.assertEqual(codigo, 1)
+        self.assertIn('Não consegui aprovar', out)
+
+
 class TestCli(unittest.TestCase):
     def test_painel_mostra_cabecalho_e_menu(self):
         codigo, out = rodar(['painel', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))

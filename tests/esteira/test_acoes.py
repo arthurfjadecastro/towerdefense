@@ -1,0 +1,133 @@
+import json
+import unittest
+
+from tests.esteira.fake_github import FakeGitHub
+from tools.esteira import acoes
+from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.homologacao import MARCADOR
+
+REPO = 'arthurfjadecastro/towerdefense'
+R = f'repos/{REPO}'
+ARTHUR = 'arthurfjadecastro'
+JOHN = 'Johnmaycon15'
+
+
+def comentario_hom(pessoa, login, veredito='homologo', quando='2026-12-01T10:00:00'):
+    d = json.dumps({'pessoa': pessoa, 'veredito': veredito, 'criterios': {}, 'comentario': '', 'quando': quando})
+    return {'body': f'{MARCADOR}\n<!--json:{d}-->', 'user': {'login': login}}
+
+
+def evento(ator, label='aprovado-arthur', tipo='labeled'):
+    return {'event': tipo, 'label': {'name': label}, 'actor': {'login': ator}}
+
+
+def cenario(verde=True, comentarios=None, eventos=None, labels=('aprovado-arthur',), commits=None):
+    run = {'status': 'completed', 'conclusion': 'success' if verde else 'failure'}
+    return {
+        ('GET', f'{R}/pulls/7'): {'head': {'sha': 'abc'}, 'labels': [{'name': n} for n in labels],
+                                  'html_url': 'https://github.com/x/pull/7'},
+        ('GET', f'{R}/commits/abc/check-runs'): {'check_runs': [run]},
+        ('GET', f'{R}/pulls/7/commits?per_page=100'): commits if commits is not None else
+            [{'commit': {'author': {'name': 'Arthur'}, 'message': 'x'}}],
+        ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios or [],
+        ('GET', f'{R}/issues/7/events?per_page=100'): eventos or [],
+    }
+
+
+def escritas(gh):
+    return [c for c in gh.chamadas if c[0] != 'GET']
+
+
+class TestNovo(unittest.TestCase):
+    def test_novo_nunca_entra_na_sprint(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 12, 'html_url': 'https://x/12'}}, repo=REPO)
+        r = acoes.criar_issue(gh, 'ideia', 'Torre de gelo', 'Desacelera', ['Torre desacelera'], False, 'John')
+        self.assertEqual(r, {'numero': 12, 'url': 'https://x/12'})
+        _, _, dados = gh.chamadas[0]
+        self.assertNotIn('milestone', dados)
+        self.assertEqual(dados['labels'], ['ideia', 'entrada'])
+        self.assertIn('## Descrição', dados['body'])
+        self.assertIn('- [ ] Torre desacelera', dados['body'])
+        self.assertIn('Registrado por: John', dados['body'])
+
+    def test_novo_futuro_e_sem_criterios(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 1, 'html_url': 'u'}}, repo=REPO)
+        acoes.criar_issue(gh, 'bug', 't', 'd', [], True, 'Arthur')
+        dados = gh.chamadas[0][2]
+        self.assertEqual(dados['labels'], ['bug', 'futuro'])
+        self.assertIn('a definir no refinamento', dados['body'])
+
+    def test_novo_tipo_invalido(self):
+        gh = FakeGitHub(repo=REPO)
+        with self.assertRaises(ValueError):
+            acoes.criar_issue(gh, 'feature', 't', 'd', [], False, 'Arthur')
+        self.assertEqual(gh.chamadas, [])
+
+
+class TestAprovar(unittest.TestCase):
+    def test_aprovar_recusa_john(self):
+        gh = FakeGitHub(cenario(), repo=REPO)
+        r = acoes.aprovar(gh, 7, 'John', True)
+        self.assertIn('Arthur', r)
+        self.assertEqual(escritas(gh), [])
+
+    def test_aprovar_nuvem_so_label(self):
+        gh = FakeGitHub(cenario(), repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', False)
+        self.assertEqual(r, 'Marcado; o PC fará o merge quando tudo estiver ok')
+        self.assertEqual(escritas(gh), [('POST', f'{R}/issues/7/labels', {'labels': ['aprovado-arthur']})])
+
+    def test_aprovar_bloqueia_suite_vermelha(self):
+        gh = FakeGitHub(cenario(verde=False, comentarios=[comentario_hom('Arthur', ARTHUR)]), repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertIn('suíte', r)
+        self.assertEqual(escritas(gh), [])
+
+    def test_aprovar_local_faz_merge(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertIn('https://github.com/x/pull/7', r)
+        self.assertEqual(escritas(gh), [('PUT', f'{R}/pulls/7/merge', {'merge_method': 'squash'})])
+
+    def test_aprovar_local_sem_homologacao_nao_escreve(self):
+        gh = FakeGitHub(cenario(), repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertIn('falta', r)
+        self.assertEqual(escritas(gh), [])
+
+    def test_r7_ultimo_labeled_vale(self):
+        # John pôs por último: o label atual não vale como aprovação do Arthur
+        resp = cenario(comentarios=[comentario_hom('Arthur', JOHN)],
+                       eventos=[evento(ARTHUR), evento(JOHN)])
+        gh = FakeGitHub(resp, repo=REPO)
+        self.assertEqual(acoes.quem_aprovou(gh, 7), JOHN)
+        r = acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_r7_ultimo_labeled_do_arthur(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', JOHN)],
+                       eventos=[evento(JOHN), evento(ARTHUR), evento(JOHN, 'bug')])
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        self.assertEqual(acoes.quem_aprovou(gh, 7), ARTHUR)
+        acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertEqual(len(escritas(gh)), 1)
+
+    def test_label_removido_nao_conta(self):
+        gh = FakeGitHub(cenario(labels=(), eventos=[evento(ARTHUR)]), repo=REPO)
+        self.assertIsNone(acoes.quem_aprovou(gh, 7))
+
+    def test_merge_recusado_pela_api(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        resp[('PUT', f'{R}/pulls/7/merge')] = GitHubIndisponivel('HTTP 405')
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True)
+        self.assertIn('não', r.lower())
+        self.assertNotIn('Merge feito', r)
+
+
+if __name__ == '__main__':
+    unittest.main()

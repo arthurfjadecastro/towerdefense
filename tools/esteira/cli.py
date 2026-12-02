@@ -12,6 +12,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from tools.esteira.acoes import aprovar, criar_issue
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.homologacao import questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
@@ -176,6 +177,40 @@ def _cmd_homologar(gh, args) -> int:
     return 0
 
 
+def _cmd_novo(gh, args) -> int:
+    autor = _pessoa(args.autor)
+    if not autor:
+        print(SEM_PESSOA)
+        return 0
+    try:
+        r = criar_issue(gh, args.tipo, args.titulo, args.descricao, args.criterio or [],
+                        args.futuro, autor)
+    except ValueError as e:
+        print(e)
+        return 1
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        print(f'Não consegui registrar ({type(e).__name__}: {e}). Nada mais foi feito.')
+        return 1
+    print(f'Registrado: #{r["numero"]} {r["url"]}')
+    return 0
+
+
+def _cmd_aprovar(gh, args, pessoa) -> int:
+    local = os.environ.get('CLAUDE_CODE_REMOTE') != 'true'
+    try:
+        print(aprovar(gh, args.pr, pessoa, local))
+    except GitHubIndisponivel as e:
+        print(f'GitHub indisponível: {e}')
+        return 1
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        print(f'Não consegui aprovar ({type(e).__name__}: {e}). Nada mais foi feito.')
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None, gh=None) -> int:
     ap = argparse.ArgumentParser(prog='esteira')
     sub = ap.add_subparsers(dest='comando', required=True)
@@ -187,6 +222,16 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     h.add_argument('--pr', type=int, required=True)
     h.add_argument('--pessoa')
     h.add_argument('--respostas', required=True)
+    n = sub.add_parser('novo')
+    n.add_argument('--tipo', required=True)
+    n.add_argument('--titulo', required=True)
+    n.add_argument('--descricao', required=True)
+    n.add_argument('--criterio', action='append')
+    n.add_argument('--futuro', action='store_true')
+    n.add_argument('--autor')
+    a = sub.add_parser('aprovar')
+    a.add_argument('--pr', type=int, required=True)
+    a.add_argument('--pessoa')
     args = ap.parse_args(argv)
 
     if hasattr(sys.stdout, 'reconfigure'):
@@ -200,13 +245,17 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     if leitura and not pessoa:
         print(SEM_PESSOA)
         return 0
-    if args.comando == 'homologar' and not pessoa:
+    if args.comando in ('homologar', 'aprovar') and not pessoa:
         print(SEM_PESSOA)
         return 0
     gh = gh or _criar_gh()
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
         return 0 if leitura else 1
+    if args.comando == 'novo':
+        return _cmd_novo(gh, args)
+    if args.comando == 'aprovar':
+        return _cmd_aprovar(gh, args, pessoa)
     if args.comando == 'questionario':
         return _cmd_questionario(gh, args)
     if args.comando == 'homologar':
