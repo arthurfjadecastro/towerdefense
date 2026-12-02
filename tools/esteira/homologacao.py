@@ -88,12 +88,24 @@ def ler_homologacoes(comentarios: list[dict]) -> list[Homologacao]:
     return lidas
 
 
-def _remover_label(gh, caminho: str) -> None:
+class RegistroParcial(Exception):
+    """Falha no meio do registro: `acoes` já foram feitas no GitHub; `erro` é o que falhou."""
+
+    def __init__(self, acoes: list[str], erro: Exception):
+        super().__init__(str(erro))
+        self.acoes = list(acoes)
+        self.erro = erro
+
+
+def _remover_label(gh, caminho: str) -> bool:
+    """True se removeu; False se o label já não estava lá (404)."""
     try:
         gh.delete(caminho)
+        return True
     except GitHubIndisponivel as erro:
         if 'HTTP 404' not in str(erro):  # 404: o PR não tinha o label; nada a remover
             raise
+        return False
 
 
 def _conta_atual(gh) -> str | None:
@@ -120,14 +132,31 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
                 f'de {h.pessoa}. Nada foi registrado; confirme quem está homologando.']
     h = replace(h, sha=sha)
     acoes: list[str] = []
-    gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
-    acoes.append('Homologação registrada no PR.')
-    if h.veredito == 'nao':
-        gh.post(f'{base}/{pr}/labels', {'labels': ['refazer']})
-        for label in ('homologacao', 'aprovado-arthur', 'homologado'):
-            _remover_label(gh, f'{base}/{pr}/labels/{label}')
-        acoes.append('Marcado para refazer; saiu da etapa de homologação e a aprovação anterior foi retirada.')
-    elif h.veredito in POSITIVOS:
+    try:
+        if h.veredito == 'nao':
+            # Primeiro tira tudo o que parece aprovado; só depois comenta e pede para refazer.
+            for label, texto in (('aprovado-arthur', 'Aprovação do Arthur retirada.'),
+                                 ('homologado', 'Marca de homologado retirada.'),
+                                 ('homologacao', 'PR tirado da etapa de homologação.')):
+                if _remover_label(gh, f'{base}/{pr}/labels/{label}'):
+                    acoes.append(texto)
+            gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
+            acoes.append('Homologação registrada no PR.')
+            gh.post(f'{base}/{pr}/labels', {'labels': ['refazer']})
+            acoes.append('Marcado para refazer.')
+        else:
+            gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
+            acoes.append('Homologação registrada no PR.')
+            _veredito_positivo(gh, base, pr, h, origem, acoes)
+    except Exception as erro:
+        if not acoes:
+            raise  # nada foi feito: o erro original basta
+        raise RegistroParcial(acoes, erro) from erro
+    return acoes
+
+
+def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str]) -> None:
+    if h.veredito in POSITIVOS:
         aceita = h.pessoa == 'Arthur' if origem == 'john' else h.pessoa in ('Arthur', 'John')
         if aceita:
             gh.post(f'{base}/{pr}/labels', {'labels': ['homologado']})
@@ -140,4 +169,3 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
                 'body': f'Ressalvas registradas por {h.pessoa} na homologação do PR {pr}:\n\n{h.comentario}',
                 'labels': ['entrada', 'mudanca']})
             acoes.append('Criada uma issue em "entrada" com as ressalvas.')
-    return acoes

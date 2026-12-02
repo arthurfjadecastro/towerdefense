@@ -15,7 +15,7 @@ from pathlib import Path
 from tools.esteira.acoes import aprovar, criar_issue
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
-from tools.esteira.homologacao import questionario, registrar
+from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import coletar, esperando, ler_sprint, renderizar
 from tools.esteira.regras import Homologacao, origem_do_pr, ultimo_commit_em
 
@@ -190,6 +190,9 @@ def _cmd_homologar(gh, args) -> int:
         h = Homologacao(pessoa, '', veredito, criterios, comentario,
                         datetime.now(timezone.utc).isoformat())
         acoes = registrar(gh, args.pr, h, origem, sha_testado=args.sha.strip())
+    except RegistroParcial as e:
+        print(f'Parei no meio. Já foi feito: {"; ".join(a.rstrip(".") for a in e.acoes)}. Falhou: {e.erro}.')
+        return 1
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')
         return 1

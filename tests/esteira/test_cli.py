@@ -213,6 +213,24 @@ class TestCli(unittest.TestCase):
         self.assertIn('Não consegui registrar', out)
         self.assertNotIn('Traceback', out)
 
+    def test_cli_mensagem_de_escrita_parcial(self):
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'nao'}, 'comentario': 'ruim',
+                           'veredito': 'nao'}, f)
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1'}},
+                ('GET', f'{R}/pulls/7/commits?per_page=100'): [],
+                ('DELETE', f'{R}/issues/7/labels/homologacao'): GitHubIndisponivel('sem rede')}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur', '--respostas', arq,
+                                 '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Parei no meio. Já foi feito: ', out)
+        self.assertIn('Falhou: ', out)
+        self.assertIn('sem rede', out)
+        self.assertNotIn('Nada mais foi feito', out)
+
     def test_homologar_payload_inesperado_sem_traceback(self):
         codigo, out = self._homologar_com({('GET', f'{R}/pulls/7/commits?per_page=100'): [5, None]})
         self.assertEqual(codigo, 1)

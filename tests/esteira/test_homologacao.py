@@ -4,7 +4,7 @@ from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import (
     MARCADOR, criterios_da_issue, formatar_comentario, ler_homologacoes,
-    questionario, registrar)
+    RegistroParcial, questionario, registrar)
 from tools.esteira.regras import Homologacao
 
 R = 'repos/arthurfjadecastro/towerdefense'
@@ -88,8 +88,9 @@ class TestHomologacao(unittest.TestCase):
         base = 'repos/arthurfjadecastro/towerdefense/issues/7'
         gh = gh_pr({('DELETE', base + '/labels/homologacao'):
                     GitHubIndisponivel('sem rede')})
-        with self.assertRaises(GitHubIndisponivel):
+        with self.assertRaises(RegistroParcial) as e:
             registrar(gh, 7, hom(veredito='nao'), 'arthur')
+        self.assertIsInstance(e.exception.erro, GitHubIndisponivel)
 
     def test_veredito_nao_aplica_refazer(self):
         gh = gh_pr()
@@ -154,6 +155,31 @@ class TestVersaoEIdentidade(unittest.TestCase):
         gh = gh_pr({('DELETE', base + '/labels/' + n): e404
                     for n in ('homologacao', 'aprovado-arthur', 'homologado')})
         self.assertTrue(registrar(gh, 7, hom(veredito='nao'), 'agente'))
+
+    def test_nao_remove_aprovacao_antes_de_comentar(self):
+        base = f'{R}/issues/7'
+        gh = gh_pr()
+        registrar(gh, 7, hom(veredito='nao'), 'agente')
+        self.assertEqual(escritas(gh)[:5], [
+            ('DELETE', base + '/labels/aprovado-arthur', None),
+            ('DELETE', base + '/labels/homologado', None),
+            ('DELETE', base + '/labels/homologacao', None),
+            ('POST', base + '/comments', escritas(gh)[3][2]),
+            ('POST', base + '/labels', {'labels': ['refazer']})])
+
+    def test_falha_ao_remover_aprovacao_nao_posta_comentario(self):
+        base = f'{R}/issues/7'
+        gh = gh_pr({('DELETE', base + '/labels/aprovado-arthur'): GitHubIndisponivel('sem rede')})
+        with self.assertRaises(GitHubIndisponivel):
+            registrar(gh, 7, hom(veredito='nao'), 'agente')
+        self.assertFalse([c for c in gh.chamadas if c[0] == 'POST'])
+
+    def test_falha_no_comentario_informa_o_que_ja_foi_feito(self):
+        base = f'{R}/issues/7'
+        gh = gh_pr({('POST', base + '/comments'): GitHubIndisponivel('sem rede')})
+        with self.assertRaises(RegistroParcial) as e:
+            registrar(gh, 7, hom(veredito='nao'), 'agente')
+        self.assertEqual(len(e.exception.acoes), 3)
 
     def test_registra_a_versao_testada(self):
         gh = gh_pr(sha='f00d')
