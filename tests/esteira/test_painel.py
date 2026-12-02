@@ -140,7 +140,8 @@ class TestEsperando(unittest.TestCase):
 
     def test_refazer_do_john_sem_nao_homologo_alerta(self):
         pr7 = pr(7, ['refazer'])
-        for comentarios in ([], [comentario_hom('John', 'claude-bot', veredito='nao')]):
+        outra_conta = dict(comentario_hom('John', 'claude-bot', veredito='nao'), author_association='COLLABORATOR')
+        for comentarios in ([], [outra_conta]):
             p = coleta(prs=[pr7],
                        extra={**PR_JOHN, **com_label('refazer', [pr7]),
                               **eventos(7, ('refazer', 'Johnmaycon15')),
@@ -583,3 +584,106 @@ class TestPedidosFixRound1(unittest.TestCase):
         john = base_('John', [])
         john.hoje = _date(2026, 12, 10)
         self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(john)))
+
+
+# ---------- revisão final do Plano 1.3 ----------
+from tools.esteira.pedidos import MARCADOR_RESPOSTA  # noqa: E402
+
+
+def resposta_bruta(dados, login, assoc=None):
+    c = {'body': f'{MARCADOR_RESPOSTA}\n<!--json:{json.dumps(dados)}-->', 'user': {'login': login}}
+    if assoc:
+        c['author_association'] = assoc
+    return c
+
+
+class TestComentarioMalformadoNaoDerrubaOPainel(unittest.TestCase):
+    """C2 (dos.py): um comentário quebrado não pode tirar o "oi" de ninguém."""
+
+    def _p(self, ruim, pessoa='John'):
+        p5 = pedido_issue(5)
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), ruim)}))
+        p = coletar(gh, pessoa, False, {'Milestone no GitHub': 'Sprint 1'})
+        p.hoje = _date(2026, 12, 2)
+        return p
+
+    def test_payloads_ruins_de_conta_da_equipe(self):
+        for ruim in ({'pessoa': ['John'], 'opcao': 'A', 'quando': '2026'},
+                     {'pessoa': 'John', 'opcao': 'A', 'quando': 5},
+                     {'pessoa': 'John', 'opcao': 7, 'quando': '2026-12-02'}):
+            for login in ('Johnmaycon15', 'stranger'):
+                p = self._p(resposta_bruta(ruim, login, 'COLLABORATOR' if login == 'stranger' else None))
+                self.assertIsNone(p.erro, (ruim, login))
+                txt = renderizar(p)
+                self.assertNotIn('GitHub indisponível', txt)
+                self.assertIn('D11', txt)
+                self.assertEqual([(x.numero, e) for x, e, _ in p.pedidos], [(5, 'aguardando')])
+
+    def test_dos_original_de_estranho(self):
+        p = self._p(resposta_bruta({'pessoa': ['John'], 'opcao': 'A', 'quando': '2026'}, 'stranger'))
+        self.assertIsNone(p.erro)
+        self.assertTrue(renderizar(p).startswith('Olá, John'))
+
+    def test_data_nunca_lanca(self):
+        from tools.esteira.painel import _data
+        for valor in (5, None, ['2026-12-01'], {'a': 1}, '', 'xx', 3.5, '2026-13-45'):
+            self.assertIsNone(_data(valor), valor)
+        self.assertEqual(_data('2026-12-01T10:00:00Z'), _date(2026, 12, 1))
+
+    def test_created_at_estranho_nao_quebra(self):
+        p5 = pedido_issue(5, criada=12345)
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(5)}))
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        p.hoje = _date(2026, 12, 2)
+        self.assertIsNone(p.erro)
+        renderizar(p)
+
+
+class TestConfiancaR3NoPainel(unittest.TestCase):
+    def test_resposta_forjada_ignorada_com_alerta(self):
+        p5 = pedido_issue(5)
+        forjada = resposta_bruta({'pessoa': 'John', 'opcao': 'A', 'quando': '2026-12-02T10:00:00Z'},
+                                 'random-stranger', 'NONE')
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), forjada)}))
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        self.assertEqual([e for _, e, _ in p.pedidos], ['aguardando'])
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #5', p.alertas)
+        self.assertIn('fora da equipe no #5', renderizar(p))
+
+    def test_homologacao_forjada_nao_tira_pr_do_john_da_revisao(self):
+        forjada = dict(comentario_hom('Arthur', 'random-stranger'), author_association='CONTRIBUTOR')
+        p = coleta(prs=[pr(7)], extra={**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [forjada]})
+        self.assertIn('Revisar PR do John', montar_menu(p))
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #7', p.alertas)
+
+
+class TestDependenciaFalhaFechado(unittest.TestCase):
+    """I1 (failopen.py): sem a lista de abertas, toda dependência conta como aberta."""
+    CORPO = '## Critérios de aceite\n- [ ] x\n\nDepende de: #4'
+
+    def _p(self, abertas, labels=('historia', 'refinando', 'P0', 'tam-M')):
+        hist = issue(9, labels, corpo=self.CORPO)
+        return coleta('Arthur', issues=[hist], extra={ABERTAS: abertas})
+
+    def test_controle_com_dependencia_fechada_oferece(self):
+        p = self._p([])
+        self.assertTrue(any('Pronta para autorizar: #9' in i.texto for i in esperando(p)))
+
+    def test_lista_de_abertas_lenta_nao_oferece(self):
+        p = self._p(GitHubLento('lento'))
+        self.assertFalse(p.validacao_completa)
+        self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
+
+    def test_erro_no_github_nao_oferece(self):
+        from tools.esteira.painel import bloqueios
+        p = self._p([])
+        p.erro = 'sem rede'
+        self.assertEqual(bloqueios(p, p.issues_sprint[0]), [4])
+        self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
+
+    def test_autorizada_com_lista_lenta_alerta(self):
+        p = self._p(GitHubLento('lento'), labels=('historia', 'pronto-para-agente', 'P0', 'tam-M'))
+        self.assertTrue(any('#9' in i.texto and 'depende de #4' in i.texto.lower() for i in esperando(p)))
+        self.assertIn('depende de #4', renderizar(p).lower())

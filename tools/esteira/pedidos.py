@@ -2,7 +2,7 @@
 import re
 from dataclasses import dataclass, replace
 
-from tools.esteira.homologacao import PESSOA_DA_CONTA, ler_linha_json, linha_json
+from tools.esteira.homologacao import PESSOA_DA_CONTA, como_texto, dados_da_equipe, linha_json
 from tools.esteira.regras import ultimas_por_pessoa
 
 MARCADOR_RESPOSTA = '<!-- esteira:resposta:v1 -->'
@@ -87,26 +87,32 @@ def formatar_resposta(r: Resposta) -> str:
     return '\n'.join(linhas)
 
 
-def ler_respostas(comentarios: list[dict]) -> list[Resposta]:
+def ler_respostas(comentarios: list[dict], avisos: list[str] | None = None) -> list[Resposta]:
+    """Respostas escritas pela equipe (R3; as de fora viram um aviso em `avisos`).
+
+    Conta conhecida manda no nome; conta da equipe desconhecida vale o declarado.
+    Dados com tipo errado são ignorados: um comentário quebrado nunca derruba quem lê.
+    """
     lidas = []
-    for c in comentarios:
-        corpo = c.get('body') or ''
-        if MARCADOR_RESPOSTA not in corpo:
-            continue
-        d = ler_linha_json(corpo)
+    for autor, d in dados_da_equipe(comentarios, MARCADOR_RESPOSTA, avisos):
         if d is None:
             continue
-        try:
-            autor = (c.get('user') or {}).get('login', '')
-            lidas.append(Resposta(
-                pessoa=PESSOA_DA_CONTA.get(autor, d['pessoa']),  # conta conhecida manda no nome
-                autor_login=autor,
-                opcao=str(d['opcao']),
-                comentario=d.get('comentario', ''),
-                quando=d.get('quando', '')))
-        except (KeyError, TypeError):
-            pass
+        pessoa, opcao, quando = d.get('pessoa'), d.get('opcao'), d.get('quando', '')
+        if not all(isinstance(x, str) for x in (pessoa, opcao, quando)):
+            continue
+        lidas.append(Resposta(pessoa=PESSOA_DA_CONTA.get(autor, pessoa), autor_login=autor, opcao=opcao,
+                              comentario=como_texto(d.get('comentario')), quando=quando))
     return lidas
+
+
+def ler_registros(comentarios: list[dict], avisos: list[str] | None = None) -> list[dict]:
+    """Registros de decisão escritos pela equipe (R3), na ordem dos comentários; os malformados ficam de fora."""
+    lidos = []
+    for _, d in dados_da_equipe(comentarios, MARCADOR_DECISAO, avisos):
+        if d is not None and isinstance(d.get('opcao'), str) and all(
+                isinstance(d.get(campo, ''), str) for campo in ('quando', 'quem_registrou')):
+            lidos.append(d)
+    return lidos
 
 
 def _canonico(pessoa: str, quem: tuple[str, ...]) -> str | None:

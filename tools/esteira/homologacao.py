@@ -63,6 +63,53 @@ def ler_linha_json(corpo: str) -> dict | None:
     return None
 
 
+# R3: só a equipe registra resposta, decisão ou homologação (o repositório é público).
+ASSOCIACOES_DA_EQUIPE = frozenset({'OWNER', 'MEMBER', 'COLLABORATOR'})
+
+
+def login_do_autor(comentario: dict) -> str:
+    """Login de quem escreveu o comentário; '' se faltar ou vier num formato inesperado."""
+    user = comentario.get('user')
+    login = user.get('login') if isinstance(user, dict) else None
+    return login if isinstance(login, str) else ''
+
+
+def da_equipe(comentario: dict) -> bool:
+    """R3: conta conhecida (Arthur ou John) ou `author_association` OWNER, MEMBER ou COLLABORATOR."""
+    return (login_do_autor(comentario) in PESSOA_DA_CONTA
+            or comentario.get('author_association') in ASSOCIACOES_DA_EQUIPE)
+
+
+def aviso_fora_da_equipe(n: int) -> str:
+    return f'Ignorei {n} comentário(s) de conta fora da equipe.'
+
+
+def dados_da_equipe(comentarios: list, marcador: str,
+                    avisos: list[str] | None = None) -> list[tuple[str, dict | None]]:
+    """(login, dados) de cada comentário com `marcador` escrito pela equipe; dados None se ilegíveis.
+
+    Os de conta fora da equipe são ignorados e, com `avisos`, contados num aviso só.
+    """
+    achados: list[tuple[str, dict | None]] = []
+    fora = 0
+    for c in comentarios or []:
+        corpo = c.get('body') if isinstance(c, dict) else None
+        if not isinstance(corpo, str) or marcador not in corpo:
+            continue
+        if not da_equipe(c):
+            fora += 1
+            continue
+        achados.append((login_do_autor(c), ler_linha_json(corpo)))
+    if fora and avisos is not None:
+        avisos.append(aviso_fora_da_equipe(fora))
+    return achados
+
+
+def como_texto(valor) -> str:
+    """Campo livre vindo do JSON como texto: None vira '', o resto vira str."""
+    return '' if valor is None else valor if isinstance(valor, str) else str(valor)
+
+
 def _celula(texto: str) -> str:
     return str(texto).replace('|', '\\|').replace('\r', '').replace('\n', ' ')
 
@@ -80,27 +127,25 @@ def formatar_comentario(h: Homologacao) -> str:
     return '\n'.join(linhas)
 
 
-def ler_homologacoes(comentarios: list[dict]) -> list[Homologacao]:
+def ler_homologacoes(comentarios: list[dict], avisos: list[str] | None = None) -> list[Homologacao]:
+    """Homologações registradas pela equipe (R3). Conta conhecida manda no nome; conta da equipe
+    desconhecida (ex.: sessão na nuvem) vale o declarado (R4). Dados com tipo errado são ignorados."""
     lidas = []
-    for c in comentarios:
-        corpo = c.get('body') or ''
-        if MARCADOR not in corpo:
-            continue
-        d = ler_linha_json(corpo)
+    for autor, d in dados_da_equipe(comentarios, MARCADOR, avisos):
         if d is None:
             continue
-        try:
-            autor = (c.get('user') or {}).get('login', '')
-            lidas.append(Homologacao(
-                pessoa=PESSOA_DA_CONTA.get(autor, d['pessoa']),  # conta conhecida manda no nome
-                autor_login=autor,
-                veredito=d['veredito'],
-                criterios=dict(d.get('criterios', {})),
-                comentario=d.get('comentario', ''),
-                quando=d.get('quando', ''),
-                sha=str(d.get('sha') or '')))
-        except (ValueError, KeyError, TypeError):
-            pass
+        pessoa, veredito, quando = d.get('pessoa'), d.get('veredito'), d.get('quando', '')
+        criterios = d.get('criterios', {})
+        if not all(isinstance(x, str) for x in (pessoa, veredito, quando)) or not isinstance(criterios, dict):
+            continue
+        lidas.append(Homologacao(
+            pessoa=PESSOA_DA_CONTA.get(autor, pessoa),
+            autor_login=autor,
+            veredito=veredito,
+            criterios={como_texto(k): como_texto(v) for k, v in criterios.items()},
+            comentario=como_texto(d.get('comentario')),
+            quando=quando,
+            sha=como_texto(d.get('sha'))))
     return lidas
 
 

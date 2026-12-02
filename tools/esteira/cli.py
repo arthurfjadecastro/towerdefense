@@ -351,7 +351,8 @@ def _pedidos_da_pessoa(gh, pessoa: str) -> str:
         if pedido is None or pessoa.lower() not in (q.lower() for q in pedido.quem):
             continue
         comentarios = gh.get(f'repos/{gh.repo}/issues/{pedido.numero}/comments?per_page=100') or []
-        respostas = ler_respostas(comentarios)
+        de_fora: list[str] = []
+        respostas = ler_respostas(comentarios, de_fora)
         st, escolhida, avisos = estado(pedido, respostas, False, False)
         minha = any(r.pessoa.lower() == pessoa.lower() for r in respostas)
         if st == 'aguardando' and minha:
@@ -365,7 +366,7 @@ def _pedidos_da_pessoa(gh, pessoa: str) -> str:
         linhas += [f'Recomendação: {pedido.recomendacao or "sem recomendação"}',
                    f'Quem responde: {", ".join(pedido.quem)} (regra: {pedido.regra})']
         linhas += [f'Respostas até agora: {r.pessoa}: opção {r.opcao}' for r in respostas] or []
-        linhas += avisos
+        linhas += avisos + de_fora
         if issue.get('html_url'):
             linhas.append(f'Link: {issue["html_url"]}')
     if not mostrou:

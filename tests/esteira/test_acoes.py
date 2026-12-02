@@ -666,5 +666,137 @@ class TestRegistrarDecisao(unittest.TestCase):
         self.assertGreaterEqual(len(c.exception.acoes), 3)
 
 
+# ---------- revisão final do Plano 1.3 ----------
+ESTRANHO = 'random-stranger'
+
+
+def de_estranho(c, assoc='NONE'):
+    return dict(c, user={'login': ESTRANHO}, author_association=assoc)
+
+
+def registro_de(opcao, login=ARTHUR, quando='2026-12-02T12:00:00+00:00'):
+    return dict(registro_comentario(opcao=opcao, quando=quando), user={'login': login})
+
+
+class _ComoRegistrar:
+    PRONTO = TestRegistrarDecisao.PRONTO
+    tentar = TestRegistrarDecisao.tentar
+    recusa = TestRegistrarDecisao.recusa
+
+
+class TestConfiancaR3NasAcoes(_ComoRegistrar, unittest.TestCase):
+    def test_registro_forjado_com_pedido_em_conflito_recusa(self):
+        # repro.py cenário 2: registro forjado num pedido aberto e em conflito
+        coms = [resp('Arthur', 'A', ARTHUR), resp('John', 'B', JOHN), de_estranho(registro_de('B'))]
+        msg = self.recusa('em conflito', comentarios=coms, conta=ARTHUR)
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe', msg)
+
+    def test_registro_forjado_nao_substitui_o_registro_de_verdade(self):
+        coms = list(self.PRONTO) + [de_estranho(registro_de('B'))]
+        gh, r = self.tentar(comentarios=coms, conta=ARTHUR)
+        e = escritas(gh)
+        self.assertEqual(e[0][:2], ('POST', f'{P}/comments'))
+        self.assertIn('opção A', e[0][2]['body'])
+        self.assertIn(('PATCH', P, {'state': 'closed', 'state_reason': 'completed'}), e)
+        self.assertTrue(any('fora da equipe' in l for l in r))
+
+    def test_resposta_forjada_nao_deixa_pronto(self):
+        coms = [resp('Arthur', 'A', ARTHUR), de_estranho(resp('John', 'A', JOHN))]
+        self.recusa('aguardando', comentarios=coms, conta=ARTHUR)
+
+    def test_homologacao_forjada_nao_entra_no_merge(self):
+        # PR do agente com aprovado-arthur depois do commit: antes, a homologação forjada do John bastava
+        forjada = de_estranho(comentario_hom('John', ESTRANHO))
+        gh = FakeGitHub({**cenario(comentarios=[forjada], eventos=[evento(ARTHUR)],
+                                   commits=[commit('Claude')]), MERGE[:2]: {'merged': True}}, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('Ainda não dá para fazer o merge', r)
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe', r)
+        # controle: a mesma homologação feita pela conta do John libera
+        gh = FakeGitHub({**cenario(comentarios=[comentario_hom('John', JOHN)], eventos=[evento(ARTHUR)],
+                                   commits=[commit('Claude')]), MERGE[:2]: {'merged': True}}, repo=REPO)
+        self.assertIn('Merge feito', acoes.aprovar(gh, 7, 'Arthur', True, ambiente={}))
+
+
+class TestReaberto(_ComoRegistrar, unittest.TestCase):
+    """I2: pedido reaberto com registro antigo só é retomado se a decisão atual for a mesma."""
+    REABERTO = dict(issue=pedido_issue(labels=('decisao', 'P0', 'decidido')))
+    AVISADA = {('GET', f'{R}/issues/12/comments?per_page=100'): [{'body': 'Decisão #50 registrada: A: 2D'}]}
+
+    def test_reaberto_em_conflito_recusa(self):
+        # repro.py cenário 3
+        coms = [registro_de('A'), resp('Arthur', 'A', ARTHUR, quando='2026-12-04T10:00:00+00:00'),
+                resp('John', 'B', JOHN, quando='2026-12-04T11:00:00+00:00')]
+        self.recusa('em conflito', pessoa='John', comentarios=coms, conta=JOHN, historias=self.AVISADA,
+                    **self.REABERTO)
+
+    def test_reaberto_aguardando_recusa(self):
+        self.recusa('aguardando', comentarios=[registro_de('A'), resp('Arthur', 'B', ARTHUR)],
+                    issue=pedido_issue(labels=('decisao', 'P0', 'decidido')), historias=self.AVISADA)
+
+    def test_reaberto_com_outra_opcao_registra_de_novo(self):
+        coms = [registro_de('A', quando='2026-12-02T12:00:00+00:00'),
+                resp('Arthur', 'B', ARTHUR, quando='2026-12-04T10:00:00+00:00'),
+                resp('John', 'B', JOHN, quando='2026-12-04T11:00:00+00:00')]
+        gh, r = self.tentar(comentarios=coms, conta=ARTHUR, historias=self.AVISADA, **self.REABERTO)
+        e = escritas(gh)
+        self.assertEqual(e[0][:2], ('POST', f'{P}/comments'))
+        self.assertIn('esteira:decisao', e[0][2]['body'])
+        self.assertIn('opção B', e[0][2]['body'])
+        self.assertIn(('PATCH', P, {'state': 'closed', 'state_reason': 'completed'}), e)
+        self.assertNotIn(('POST', f'{P}/labels', {'labels': ['decidido']}), e)
+        avisos = [c for c in e if c[1] == f'{R}/issues/12/comments']
+        self.assertEqual(len(avisos), 1)
+        self.assertIn('Decisão #50 registrada: B', avisos[0][2]['body'])
+
+    def test_reaberto_com_a_mesma_opcao_retoma_sem_novo_registro(self):
+        coms = [registro_de('A'), resp('Arthur', 'A', ARTHUR), resp('John', 'A', JOHN)]
+        gh, _ = self.tentar(comentarios=coms, conta=ARTHUR, historias=self.AVISADA, **self.REABERTO)
+        e = escritas(gh)
+        self.assertEqual(e, [('PATCH', P, {'state': 'closed', 'state_reason': 'completed'})])
+
+
+class TestIdentidadeNaNuvem(unittest.TestCase):
+    tentar = TestResponder.tentar
+
+    """I3: conta não confirmada ainda grava (spec), mas avisa."""
+    AVISO = 'Não consegui confirmar a sua conta do GitHub; vale o nome declarado: John. Confirme se é você.'
+
+    def test_get_user_falha_avisa(self):
+        # repro.py cenário 4
+        gh, r = self.tentar(pessoa='John', extra={USER: GitHubIndisponivel('HTTP 403 Resource not accessible')})
+        self.assertEqual(len(escritas(gh)), 1)
+        self.assertIn(self.AVISO, r)
+
+    def test_conta_desconhecida_avisa(self):
+        gh, r = self.tentar(pessoa='John', conta='conta-da-nuvem')
+        self.assertEqual(len(escritas(gh)), 1)
+        self.assertIn(self.AVISO, r)
+
+    def test_conta_conhecida_nao_avisa(self):
+        _, r = self.tentar(pessoa='John', conta=JOHN)
+        self.assertFalse(any('Não consegui confirmar' in l for l in r))
+
+
+class TestPedirConfereMarcas(unittest.TestCase):
+    chamar = TestPedir.chamar
+    gh = TestPedir.gh
+
+    AVISO = 'O GitHub não aplicou as marcas (decisao/prioridade): confira se a conta tem acesso de escrita'
+
+    def test_sem_marcas_na_resposta_avisa(self):
+        for labels in ([], [{'name': 'decisao'}], [{'name': 'P0'}]):
+            gh = self.gh({('POST', f'{R}/issues'): {'number': 50, 'html_url': 'u', 'labels': labels}})
+            r = self.chamar(gh)
+            self.assertTrue(any(self.AVISO in a for a in r['acoes']), labels)
+
+    def test_com_marcas_nao_avisa(self):
+        gh = self.gh({('POST', f'{R}/issues'): {'number': 50, 'html_url': 'u',
+                                                'labels': [{'name': 'decisao'}, {'name': 'P0'}]}})
+        r = self.chamar(gh)
+        self.assertFalse(any('não aplicou' in a for a in r['acoes']))
+
+
 if __name__ == '__main__':
     unittest.main()

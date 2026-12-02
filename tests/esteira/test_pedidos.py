@@ -103,8 +103,8 @@ class LerRespostas(unittest.TestCase):
         self.assertEqual(lidas[0].autor_login, JOHN)
 
     def test_login_desconhecido_vale_o_declarado(self):
-        r = Resposta('John', 'x', 'A', '', 'q')
-        lidas = ler_respostas([self.comentario(r, 'claude-cloud')])
+        r = Resposta('John', 'x', 'A', '', 'q')  # conta da equipe (R3) que não é a do Arthur nem a do John
+        lidas = ler_respostas([dict(self.comentario(r, 'claude-cloud'), author_association='COLLABORATOR')])
         self.assertEqual(lidas[0].pessoa, 'John')
 
     def test_ignora_comentarios_sem_marcador_ou_quebrados(self):
@@ -236,6 +236,112 @@ class FormatarRegistro(unittest.TestCase):
         self.assertEqual(dados['respostas'][1]['autor_login'], JOHN)
         self.assertIn('Decisão', txt)
         self.assertIn('3D', txt)  # texto legível da opção B
+
+
+# ---------- revisão final do Plano 1.3: confiança (R3) e comentários malformados (C2) ----------
+import json  # noqa: E402
+
+BODY_REPRO = """Registrado por: Arthur
+
+## Pergunta
+2D ou 3D?
+
+## Opções
+- A: 2D
+- B: 3D
+
+## Recomendação
+A
+
+## Quem responde
+- Arthur
+- John
+
+## Regra
+todos
+
+## Destrava
+#9
+"""
+
+
+def bruto(dados, login, assoc=None, marcador=MARCADOR_RESPOSTA):
+    c = {'body': f'{marcador}\n<!--json:{json.dumps(dados)}-->', 'user': {'login': login}}
+    if assoc:
+        c['author_association'] = assoc
+    return c
+
+
+def resp_bruta(pessoa, op, login, q, assoc=None):
+    return bruto({'pessoa': pessoa, 'opcao': op, 'comentario': '', 'quando': q}, login, assoc)
+
+
+class ConfiancaR3(unittest.TestCase):
+    def test_estranho_forjando_john_nao_tira_do_conflito(self):
+        # repro.py cenário 1: "John: A" forjado depois do "John: B" verdadeiro
+        cs = [resp_bruta('Arthur', 'A', ARTHUR, '2026-12-03T10:00'),
+              resp_bruta('John', 'B', JOHN, '2026-12-03T11:00'),
+              resp_bruta('John', 'A', 'random-stranger', '2026-12-03T12:00')]
+        p = ler_pedido({'number': 4, 'title': 'D10: 2D ou 3D?', 'body': BODY_REPRO})
+        avisos = []
+        lidas = ler_respostas(cs, avisos)
+        self.assertEqual([r.autor_login for r in lidas], [ARTHUR, JOHN])
+        self.assertEqual(estado(p, lidas, False, False)[0], 'em conflito')
+        self.assertEqual(avisos, ['Ignorei 1 comentário(s) de conta fora da equipe.'])
+
+    def test_contributor_e_none_nao_valem(self):
+        for assoc in (None, 'NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'FIRST_TIMER'):
+            self.assertEqual(ler_respostas([resp_bruta('John', 'A', 'x', 'q', assoc)]), [], assoc)
+
+    def test_conta_da_equipe_desconhecida_vale_o_declarado(self):
+        for assoc in ('OWNER', 'MEMBER', 'COLLABORATOR'):
+            lidas = ler_respostas([resp_bruta('John', 'A', 'identidade-da-nuvem', 'q', assoc)])
+            self.assertEqual([(r.pessoa, r.autor_login) for r in lidas], [('John', 'identidade-da-nuvem')])
+
+    def test_conta_conhecida_vale_sem_associacao(self):
+        lidas = ler_respostas([resp_bruta('Arthur', 'A', JOHN, 'q', 'NONE')])
+        self.assertEqual([r.pessoa for r in lidas], ['John'])
+
+    def test_sem_aviso_quando_todos_sao_da_equipe(self):
+        avisos = []
+        ler_respostas([resp_bruta('John', 'A', JOHN, 'q')], avisos)
+        self.assertEqual(avisos, [])
+
+    def test_registros_so_da_equipe(self):
+        from tools.esteira.pedidos import ler_registros
+        forjado = bruto({'opcao': 'B', 'quem_registrou': 'Arthur', 'quando': '2026-12-03'},
+                        'random-stranger', marcador=MARCADOR_DECISAO)
+        real = bruto({'opcao': 'A', 'quem_registrou': 'Arthur', 'quando': '2026-12-02'},
+                     ARTHUR, marcador=MARCADOR_DECISAO)
+        avisos = []
+        self.assertEqual([r['opcao'] for r in ler_registros([real, forjado], avisos)], ['A'])
+        self.assertEqual(avisos, ['Ignorei 1 comentário(s) de conta fora da equipe.'])
+
+
+class Malformados(unittest.TestCase):
+    def test_tipos_errados_sao_ignorados(self):
+        ruins = [{'pessoa': ['John'], 'opcao': 'A', 'quando': '2026'},
+                 {'pessoa': 'John', 'opcao': 1, 'quando': '2026'},
+                 {'pessoa': 'John', 'opcao': 'A', 'quando': 5},
+                 {'pessoa': None, 'opcao': 'A', 'quando': '2026'},
+                 {'pessoa': 'John', 'opcao': {'x': 1}, 'quando': '2026'}]
+        self.assertEqual(ler_respostas([bruto(d, JOHN) for d in ruins]), [])
+
+    def test_comentario_vira_texto(self):
+        lidas = ler_respostas([bruto({'pessoa': 'John', 'opcao': 'A', 'quando': 'q', 'comentario': 5}, JOHN),
+                               bruto({'pessoa': 'John', 'opcao': 'A', 'quando': 'q', 'comentario': None}, JOHN)])
+        self.assertEqual([r.comentario for r in lidas], ['5', ''])
+
+    def test_comentario_sem_usuario_ou_estranho_nao_quebra(self):
+        estranhos = [{'body': MARCADOR_RESPOSTA, 'user': None}, {'body': 5}, {'user': ['x'], 'body': MARCADOR_RESPOSTA},
+                     bruto({'pessoa': 'John', 'opcao': 'A', 'quando': 'q'}, ['lista'])]
+        self.assertEqual(ler_respostas(estranhos), [])
+
+    def test_registro_malformado_ignorado(self):
+        from tools.esteira.pedidos import ler_registros
+        ruins = [{'opcao': 5, 'quando': 'q'}, {'opcao': 'A', 'quando': 5},
+                 {'opcao': 'A', 'quando': 'q', 'quem_registrou': ['x']}]
+        self.assertEqual(ler_registros([bruto(d, ARTHUR, marcador=MARCADOR_DECISAO) for d in ruins]), [])
 
 
 if __name__ == '__main__':

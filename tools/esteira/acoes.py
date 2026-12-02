@@ -5,14 +5,17 @@ from datetime import datetime, timezone
 
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import (PESSOA_DA_CONTA, RegistroParcial, _conta_atual, _remover_label,
-                                       ler_homologacoes, ler_linha_json)
+                                       da_equipe, dados_da_equipe, ler_homologacoes, login_do_autor)
 from tools.esteira.pedidos import (MARCADOR_DECISAO, Resposta, _canonico, dependencias, estado,
-                                   formatar_registro, formatar_resposta, ler_pedido, ler_respostas)
+                                   formatar_registro, formatar_resposta, ler_pedido, ler_registros,
+                                   ler_respostas)
 from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_ETAPA, LABELS_TAMANHO, LABELS_TIPO,
                                   data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
                                   ultimas_por_pessoa, ultimo_commit_em, validar_refino)
 
 LABEL_APROVADO = 'aprovado-arthur'
+AVISO_SEM_MARCAS = ('O GitHub não aplicou as marcas (decisao/prioridade): confira se a conta tem '
+                    'acesso de escrita')
 MARCADO = "Marcado. Para concluir o merge, diga 'aprovar' no PC."
 
 
@@ -87,18 +90,20 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     if identidade:  # o "ok" do Arthur na conversa vale, com a conta conferida
         aprovado_por = ARTHUR
     origem = origem_do_pr(commits, autor_pr=(dados.get('user') or {}).get('login'))
-    ok, motivo = pode_fazer_merge(origem, ler_homologacoes(comentarios),
+    avisos: list[str] = []  # homologações de conta fora da equipe não entram (R3)
+    ok, motivo = pode_fazer_merge(origem, ler_homologacoes(comentarios, avisos),
                                   aprovado_por, suite_verde(runs), head_sha=sha)
+    extra = ''.join(f' {a}' for a in avisos)
     if not ok:
         nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '
                                       'então só vale a marca de aprovação no PR.')
-        return f'Ainda não dá para fazer o merge: {motivo}.{nota}'
+        return f'Ainda não dá para fazer o merge: {motivo}.{nota}{extra}'
     try:
         # `sha` fixa a versão conferida: se o PR mudou desde então, o GitHub recusa o merge.
         gh.put(f'{base}/pulls/{pr}/merge', {'merge_method': 'squash', 'sha': sha})
     except GitHubIndisponivel as e:
         return f'O GitHub não aceitou o merge ({e}). Nada foi alterado.'
-    return f'Merge feito: {dados.get("html_url", "")}'
+    return f'Merge feito: {dados.get("html_url", "")}{extra}'
 
 
 class RefinoRecusado(ValueError):
@@ -229,6 +234,9 @@ def pedir(gh, titulo: str, pergunta: str, opcoes: dict, recomendacao: str, quem:
     r = gh.post(f'{base}/issues', {'title': _linha(titulo), 'body': corpo, 'labels': ['decisao', prioridade]})
     numero = r['number']
     feitas = [f'Pedido criado: #{numero}.']
+    aplicadas = {l.get('name') for l in r.get('labels') or [] if isinstance(l, dict)}
+    if not {'decisao', prioridade} <= aplicadas:  # sem acesso de escrita, o GitHub ignora as marcas
+        feitas.append(AVISO_SEM_MARCAS)
     ligadas: list[int] = []
     try:
         for n in historias:
@@ -265,12 +273,14 @@ def _carregar_pedido(gh, numero: int, pessoa: str):
     return issue, pedido, nome
 
 
-def _conferir_conta(gh, nome: str) -> None:
+def _conferir_conta(gh, nome: str) -> str | None:
+    """A conta atual do GitHub (None se não deu para ler); recusa se for a conta de outra pessoa."""
     conta = _conta_atual(gh)
     dona = PESSOA_DA_CONTA.get(conta or '')
     if dona and dona != nome:
         raise PedidoRecusado(f'Esta conta do GitHub ({conta}) é de {dona}, não de {nome}. '
                              'Cada pessoa responde pela própria conta.')
+    return conta
 
 
 def _resumo_estado(pedido, respostas, fechado=False, registrado=False) -> str:
@@ -297,13 +307,21 @@ def responder(gh, numero: int, pessoa: str, opcao: str, comentario: str = '', am
     if letra not in pedido.opcoes:
         raise PedidoRecusado(f'A opção "{opcao}" não existe no pedido #{numero}. '
                              f'Opções: {", ".join(pedido.opcoes)}.')
-    _conferir_conta(gh, nome)
+    conta = _conferir_conta(gh, nome)
     base = f'repos/{gh.repo}/issues/{numero}'
-    anteriores = ler_respostas(gh.get(f'{base}/comments?per_page=100') or [])
-    nova = Resposta(nome, _conta_atual(gh) or '', letra, (comentario or '').strip(), _agora())
-    gh.post(f'{base}/comments', {'body': formatar_resposta(nova)})
-    return [f'Resposta registrada no pedido #{numero}: {nome} escolheu a opção {letra} ({pedido.opcoes[letra]}).',
-            _resumo_estado(pedido, anteriores + [nova])]
+    avisos: list[str] = []
+    anteriores = ler_respostas(gh.get(f'{base}/comments?per_page=100') or [], avisos)
+    nova = Resposta(nome, conta or '', letra, (comentario or '').strip(), _agora())
+    criado = gh.post(f'{base}/comments', {'body': formatar_resposta(nova)})
+    linhas = [f'Resposta registrada no pedido #{numero}: {nome} escolheu a opção {letra} ({pedido.opcoes[letra]}).',
+              _resumo_estado(pedido, anteriores + [nova])]
+    if conta not in PESSOA_DA_CONTA:  # spec: grava com o nome declarado, mas avisa
+        linhas.append(f'Não consegui confirmar a sua conta do GitHub; vale o nome declarado: {nome}. '
+                      'Confirme se é você.')
+    if isinstance(criado, dict) and isinstance(criado.get('user'), dict) and not da_equipe(criado):
+        linhas.append(f'Atenção: o GitHub gravou a resposta pela conta {login_do_autor(criado) or "?"}, '
+                      'que não é da equipe; ela não vai contar. Peça ao Arthur para dar acesso a essa conta.')
+    return linhas + avisos
 
 
 def _validas(pedido, respostas):
@@ -317,8 +335,9 @@ def _so_listada(r: Resposta, pedido):
     return Resposta(c, r.autor_login, r.opcao.strip().upper(), r.comentario, r.quando) if c else None
 
 
-def _ja_comentou(gh, historia: int, numero: int) -> bool:
-    padrao = re.compile(rf'Decisão #{numero} registrada\b')
+def _ja_comentou(gh, historia: int, numero: int, opcao: str = '') -> bool:
+    """A história já tem o aviso desta decisão (com esta opção, se informada)."""
+    padrao = re.compile(rf'Decisão #{numero} registrada' + (rf': {re.escape(opcao)}\b' if opcao else r'\b'))
     comentarios = gh.get(f'repos/{gh.repo}/issues/{historia}/comments?per_page=100') or []
     return any(padrao.search(c.get('body') or '') for c in comentarios)
 
@@ -327,6 +346,8 @@ def registrar_decisao(gh, numero: int, pessoa: str, ambiente=None) -> list[str]:
     """Spec §6 passos 1 a 3: comentário de registro, label `decidido` + fechar, aviso nas histórias.
 
     Retomável: o que já existe (registro, label, issue fechada, comentário na história) não se repete.
+    Pedido aberto (inclusive reaberto) só registra se estiver "pronto para registrar"; o registro
+    anterior só é reaproveitado se tiver a mesma opção. Só valem comentários da equipe (R3).
     """
     if _agente(ambiente):
         raise PedidoRecusado('O agente do PC não pode registrar decisões; só o Arthur ou o John.')
@@ -334,25 +355,34 @@ def registrar_decisao(gh, numero: int, pessoa: str, ambiente=None) -> list[str]:
     _conferir_conta(gh, nome)
     base = f'repos/{gh.repo}/issues/{numero}'
     comentarios = gh.get(f'{base}/comments?per_page=100') or []
-    respostas = ler_respostas(comentarios)
+    avisos: list[str] = []
+    respostas = ler_respostas(comentarios, avisos)
+    registros = ler_registros(comentarios, avisos)
+    registro = registros[-1] if registros else None
     fechado = issue.get('state') == 'closed'
-    registro = next((d for c in reversed(comentarios) if MARCADOR_DECISAO in (c.get('body') or '')
-                     and (d := ler_linha_json(c.get('body') or '')) is not None), None)
-    if registro is None and any(MARCADOR_DECISAO in (c.get('body') or '') for c in comentarios):
-        registro = {}  # comentário de registro sem dados legíveis: conta como existente
     labels = {l.get('name') for l in issue.get('labels', [])}
-    if registro is None:
-        st, escolhida, _ = estado(pedido, respostas, fechado, False)
+    if not fechado:
+        st, opcao, _ = estado(pedido, respostas, False, False)
         if st != 'pronto para registrar':
-            raise PedidoRecusado(f'O pedido #{numero} está {st}; só dá para registrar quando estiver pronto para registrar.')
-        opcao = escolhida
+            raise PedidoRecusado(' '.join([f'O pedido #{numero} está {st}; só dá para registrar quando '
+                                           'estiver pronto para registrar.'] + avisos))
+        if registro is not None and registro['opcao'].strip().upper() != opcao:
+            registro = None  # reaberto e decidido de outro jeito: vale um registro novo
     else:
-        opcao = str(registro.get('opcao') or estado(pedido, respostas, False, False)[1] or '')
-        faltam = [h for h in pedido.destrava if _historia_existe(gh, h) and not _ja_comentou(gh, h, numero)]
-        if fechado and 'decidido' in labels and not faltam:
-            quem = registro.get('quem_registrou') or 'alguém'
-            quando = str(registro.get('quando') or '')[:10] or 'data desconhecida'
-            raise PedidoRecusado(f'Decisão já registrada por {quem} em {quando} (pedido #{numero}).')
+        if registro is None and dados_da_equipe(comentarios, MARCADOR_DECISAO):
+            registro = {}  # registro da equipe sem dados legíveis: conta como existente
+        if registro is None:
+            st, opcao, _ = estado(pedido, respostas, True, False)
+            if st != 'pronto para registrar':
+                raise PedidoRecusado(' '.join([f'O pedido #{numero} está {st}; só dá para registrar quando '
+                                               'estiver pronto para registrar.'] + avisos))
+        else:
+            opcao = (registro.get('opcao') or estado(pedido, respostas, False, False)[1] or '').strip().upper()
+            faltam = [h for h in pedido.destrava if _historia_existe(gh, h) and not _ja_comentou(gh, h, numero, opcao)]
+            if 'decidido' in labels and not faltam:
+                quem = registro.get('quem_registrou') or 'alguém'
+                quando = str(registro.get('quando') or '')[:10] or 'data desconhecida'
+                raise PedidoRecusado(f'Decisão já registrada por {quem} em {quando} (pedido #{numero}).')
     feitas: list[str] = []
     try:
         if registro is None:
@@ -369,7 +399,7 @@ def registrar_decisao(gh, numero: int, pessoa: str, ambiente=None) -> list[str]:
         for h in pedido.destrava:
             if not _historia_existe(gh, h):
                 feitas.append(f'Não encontrei a história #{h}; ela não foi avisada.')
-            elif _ja_comentou(gh, h, numero):
+            elif _ja_comentou(gh, h, numero, opcao):
                 feitas.append(f'A história #{h} já tinha o aviso.')
             else:
                 gh.post(f'repos/{gh.repo}/issues/{h}/comments',
@@ -379,7 +409,7 @@ def registrar_decisao(gh, numero: int, pessoa: str, ambiente=None) -> list[str]:
         if not feitas:
             raise
         raise RegistroParcial(feitas, erro) from erro
-    return feitas or ['Nada a fazer: tudo já estava registrado.']
+    return (feitas or ['Nada a fazer: tudo já estava registrado.']) + avisos
 
 
 def _historia_existe(gh, numero: int) -> bool:

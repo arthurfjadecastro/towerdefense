@@ -104,7 +104,9 @@ def _coletar(gh, base: str, p: Painel) -> None:
         n = pr['number']
         pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits?per_page=100') or [],
                                      autor_pr=(pr.get('user') or {}).get('login'))
-        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [])
+        avisos: list[str] = []
+        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [], avisos)
+        _avisar(p, avisos, n)
 
     _pedidos(gh, base, p)
     for i in p.issues_sprint:
@@ -115,6 +117,11 @@ def _coletar(gh, base: str, p: Painel) -> None:
 
     _alertas_de_labels(gh, base, p)
     _validar(gh, base, p)
+
+
+def _avisar(p: Painel, avisos: list[str], numero: int) -> None:
+    """Comentários de conta fora da equipe (R3) viram alerta, com o número do item."""
+    p.alertas += [f'{a.rstrip(".")} no #{numero}' for a in avisos]
 
 
 def numeros_de_pedidos(p: Painel) -> set[int]:
@@ -136,7 +143,9 @@ def _pedidos(gh, base: str, p: Painel) -> None:
             if pedido is None:
                 continue
             cs = gh.get(f"{base}/issues/{i['number']}/comments?per_page=100") or []
-            respostas = ler_respostas(cs)
+            avisos: list[str] = []
+            respostas = ler_respostas(cs, avisos)
+            _avisar(p, avisos, pedido.numero)
             est, opcao, _ = estado(pedido, respostas, fechado=False, registrado=False)
             p.pedidos.append((pedido, est, opcao))
             p.pedido_dados[pedido.numero] = {'issue': i, 'respostas': respostas}
@@ -243,24 +252,40 @@ def alertas_de_problemas(p: Painel, com_leves: bool = False) -> list[str]:
             for q in p.problemas if (com_leves or not q.leve) and _visivel_para(p, q)]
 
 
+def _abertas_conhecidas(p: Painel) -> bool:
+    """A lista de issues abertas veio inteira (sem erro nem prazo estourado)."""
+    return p.validacao_completa and not p.erro
+
+
 def bloqueios(p: Painel, issue: dict) -> list[int]:
-    """Dependências (`Depende de: #n`) da issue que ainda estão abertas."""
+    """Dependências (`Depende de: #n`) da issue que ainda estão abertas.
+
+    Sem a lista completa de abertas, falha fechado: toda dependência conta como aberta.
+    """
+    deps = dependencias(issue.get('body'))
+    if not _abertas_conhecidas(p):
+        return deps
     abertas = {i['number'] for i in p.abertas if 'number' in i}
-    return [n for n in dependencias(issue.get('body')) if n in abertas]
+    return [n for n in deps if n in abertas]
 
 
 def _alertas_de_dependencia(p: Painel) -> list[str]:
     out = []
-    for i in p.abertas:
-        if nivel_de(i) == 'historia' and 'pronto-para-agente' in _labels(i):
+    situacao = 'que ainda está aberto' if _abertas_conhecidas(p) else 'que pode ainda estar aberto (não consegui conferir)'
+    for i in _por_numero(p).values():  # da sprint e as abertas: a lista de abertas pode ter falhado
+        if (i.get('state', 'open') == 'open' and nivel_de(i) == 'historia'
+                and 'pronto-para-agente' in _labels(i)):
             for n in bloqueios(p, i):
-                out.append(f"#{i['number']} {i.get('title', '')}: autorizada, mas depende de #{n}, que ainda está aberto")
+                out.append(f"#{i['number']} {i.get('title', '')}: autorizada, mas depende de #{n}, {situacao}")
     return out
 
 
-def _data(texto: str | None) -> date | None:
+def _data(valor) -> date | None:
+    """Data do começo de um texto ISO; None para qualquer outra coisa (nunca lança)."""
+    if not isinstance(valor, str):
+        return None
     try:
-        return date.fromisoformat((texto or '')[:10])
+        return date.fromisoformat(valor[:10])
     except ValueError:
         return None
 

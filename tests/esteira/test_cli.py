@@ -512,6 +512,14 @@ class TestCliPedidos(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertTrue(any(c[0] == 'POST' for c in gh.chamadas))
 
+    def test_responder_conta_nao_confirmada_avisa_e_grava(self):
+        gh = self.gh(extra={('GET', 'user'): GitHubIndisponivel('HTTP 403')})
+        codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'john', '--opcao', 'a'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Não consegui confirmar a sua conta do GitHub; vale o nome declarado: John. '
+                      'Confirme se é você.', out)
+        self.assertTrue(any(c[0] == 'POST' for c in gh.chamadas))
+
     def test_responder_conta_do_arthur_como_john_recusa(self):
         gh = self.gh(conta='arthurfjadecastro')
         codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'John', '--opcao', 'A'], gh)
@@ -576,6 +584,18 @@ class TestCliPedidos(unittest.TestCase):
         self.assertNotIn('#51', out)  # Arthur já respondeu o 51 e ele está aguardando o John
         self.assertNotIn('#9 ', out)
         self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_pedidos_ignora_resposta_de_fora_da_equipe_e_avisa(self):
+        from tests.esteira.test_acoes import resp
+        forjada = dict(resp('Arthur', 'B', 'random-stranger'), author_association='NONE')
+        gh = FakeGitHub({
+            ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'): [self.pedido()],
+            ('GET', f'{R}/issues/50/comments?per_page=100'): [forjada]}, repo=REPO)
+        codigo, out = rodar(['pedidos', '--pessoa', 'Arthur'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('#50', out)  # a resposta forjada não conta como do Arthur
+        self.assertNotIn('Respostas até agora', out)
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe.', out)
 
     def test_pedidos_github_fora_do_ar_sai_com_zero(self):
         gh = FakeGitHub({('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'):

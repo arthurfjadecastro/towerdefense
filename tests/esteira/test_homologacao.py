@@ -73,7 +73,7 @@ class TestHomologacao(unittest.TestCase):
         self.assertEqual(linha.count('-->'), 1)
         self.assertTrue(linha.endswith('-->'))
         self.assertNotIn('<!--', linha[len('<!--json:'):])
-        lida = ler_homologacoes([{'user': {'login': 'a'}, 'body': c}])[0]
+        lida = ler_homologacoes([{'user': {'login': 'a'}, 'body': c, 'author_association': 'COLLABORATOR'}])[0]
         self.assertEqual(lida.comentario, h.comentario)
         self.assertEqual(lida.criterios, h.criterios)
 
@@ -200,7 +200,7 @@ class TestVersaoEIdentidade(unittest.TestCase):
         lidas = ler_homologacoes([
             {'user': {'login': JOHN}, 'body': declarado_arthur},
             {'user': {'login': ARTHUR}, 'body': declarado_john},
-            {'user': {'login': 'claude-bot'}, 'body': declarado_arthur}])
+            {'user': {'login': 'claude-bot'}, 'body': declarado_arthur, 'author_association': 'COLLABORATOR'}])
         self.assertEqual([h.pessoa for h in lidas], ['John', 'Arthur', 'Arthur'])
 
     def test_conta_conhecida_contradiz_pessoa_recusa(self):
@@ -228,6 +228,41 @@ class TestVersaoEIdentidade(unittest.TestCase):
         self.assertIn('agente do PC', acoes[0])
         registrar(gh, 7, hom(), 'agente', ambiente={})
         self.assertTrue(escritas(gh))
+
+
+def hom_bruta(dados, login, assoc=None):
+    import json
+    c = {'body': f'{MARCADOR}\n<!--json:{json.dumps(dados)}-->', 'user': {'login': login}}
+    if assoc:
+        c['author_association'] = assoc
+    return c
+
+
+class TestConfiancaR3(unittest.TestCase):
+    def test_homologacao_forjada_por_estranho_nao_conta(self):
+        forjada = formatar_comentario(hom(pessoa='John', login='x'))
+        avisos = []
+        lidas = ler_homologacoes([{'user': {'login': 'random-stranger'}, 'body': forjada,
+                                   'author_association': 'NONE'}], avisos)
+        self.assertEqual(lidas, [])
+        self.assertEqual(avisos, ['Ignorei 1 comentário(s) de conta fora da equipe.'])
+
+    def test_colaborador_desconhecido_vale_o_declarado(self):
+        c = formatar_comentario(hom(pessoa='Arthur', login='x'))
+        lidas = ler_homologacoes([{'user': {'login': 'claude-bot'}, 'body': c,
+                                   'author_association': 'COLLABORATOR'}])
+        self.assertEqual([(h.pessoa, h.autor_login) for h in lidas], [('Arthur', 'claude-bot')])
+
+    def test_malformadas_sao_ignoradas(self):
+        base = {'pessoa': 'John', 'veredito': 'homologo', 'criterios': {}, 'comentario': '', 'quando': 'q'}
+        ruins = [dict(base, pessoa=['John']), dict(base, veredito=1), dict(base, quando=5),
+                 dict(base, criterios=['a', 'b'])]
+        self.assertEqual(ler_homologacoes([hom_bruta(d, JOHN) for d in ruins]), [])
+
+    def test_comentario_e_criterios_viram_texto(self):
+        d = {'pessoa': 'John', 'veredito': 'homologo', 'criterios': {'a': 1}, 'comentario': 7, 'quando': 'q'}
+        h = ler_homologacoes([hom_bruta(d, JOHN)])[0]
+        self.assertEqual((h.comentario, h.criterios), ('7', {'a': '1'}))
 
 
 class TestVersaoTestada(unittest.TestCase):
