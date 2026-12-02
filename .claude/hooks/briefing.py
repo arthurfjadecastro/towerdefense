@@ -49,6 +49,26 @@ def run(args: list[str], timeout: float = 20) -> str | None:
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def argumentos_fetch(unshallow: bool) -> list[str]:
+    """Comando do fetch. Abaixo de 1 kB/s por 10 s o git desiste sozinho (rede lenta)."""
+    base = ['git', '-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=10', 'fetch', '--quiet']
+    if unshallow:
+        return base + ['--unshallow', 'origin']
+    # Todas as branches do remoto: a nuvem pode clonar só a da sessão.
+    return base + ['--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*']
+
+
+def fazer_fetch(unshallow: bool, timeout: float) -> None:
+    """Fetch sem canais de saída: a saída não é usada e, no Windows, um filho (git-remote-https)
+    que herdasse os pipes seguraria o gancho depois do timeout. Nunca levanta."""
+    timeout = max(2.0, min(timeout, restante()))
+    try:
+        subprocess.run(argumentos_fetch(unshallow), cwd=ROOT, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def parse_time(value: str | None) -> dt.datetime | None:
     if not value:
         return None
@@ -211,9 +231,8 @@ def main() -> int:
 
     try:
         if NUVEM and run(['git', 'rev-parse', '--is-shallow-repository']) == 'true':
-            run(['git', 'fetch', '--quiet', '--unshallow', 'origin'], timeout=25)
-        # Todas as branches do remoto: a nuvem pode clonar só a da sessão.
-        run(['git', 'fetch', '--quiet', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*'], timeout=15)
+            fazer_fetch(True, timeout=25)
+        fazer_fetch(False, timeout=15)
         login = run(['gh', 'api', 'user', '--jq', '.login'], timeout=LIMITE_GH_S)
         chave, eu = quem_sou(login)
         estado = load_json(STATE)
