@@ -62,6 +62,14 @@ Etapas de uma sprint, nesta ordem: **planejamento → execução → revisão �
 
 Datas só existem para a sprint atual. As demais ganham data quando entram como sprint.
 
+### Backlog a criar na publicação
+
+Itens pedidos antes de a esteira estar no GitHub. Na publicação, cada um vira uma issue `futuro` com o texto original no corpo; depois disso, esta lista é apagada (o GitHub passa a ser a fonte).
+
+| Data | Quem pediu | Texto original | Natureza | Observação |
+|---|---|---|---|---|
+| 2026-12-01 | Arthur | "deixar em backlog para discutir com john sobre: Revisão crítica de gameplay" | `definicao` | Discutir com o John; escopo a definir na conversa |
+
 ---
 
 ## Como o roadmap se adapta
