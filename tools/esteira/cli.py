@@ -12,13 +12,15 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from tools.esteira.acoes import RefinoRecusado, aprovar, criar_issue, refinar
+from tools.esteira.acoes import (PedidoRecusado, RefinoRecusado, aprovar, criar_issue, pedir, refinar,
+                                 registrar_decisao, responder)
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, coletar, esperando, ler_sprint,
                                   renderizar)
+from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
 from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
@@ -285,6 +287,84 @@ def _cmd_aprovar(gh, args, pessoa) -> int:
     return 0
 
 
+def _escrita(acao, verbo: str, *a, **kw):
+    """Roda uma ação de pedido; devolve (código, linhas). Nenhuma falha mostra traceback."""
+    try:
+        return 0, acao(*a, **kw)
+    except PedidoRecusado as e:
+        return 1, [f'{str(e).rstrip(".")}. Nada foi alterado.']
+    except RegistroParcial as e:
+        return 1, [f'Parei no meio. Já foi feito: {"; ".join(x.rstrip(".") for x in e.acoes)}. Falhou: {e.erro}.']
+    except GitHubIndisponivel as e:
+        return 1, [f'GitHub indisponível: {e}']
+    except Exception as e:  # nunca mostrar traceback a quem usa pelo celular
+        return 1, [f'Não consegui {verbo} ({type(e).__name__}: {e}). Nada mais foi feito.']
+
+
+def _cmd_pedir(gh, args, autor) -> int:
+    opcoes = {}
+    for item in args.opcao or []:
+        letra, igual, texto = item.partition('=')
+        if not igual:
+            print(f'Opção "{item}" inválida: use LETRA="texto", por exemplo A="2D". Nada foi alterado.')
+            return 1
+        opcoes[letra.strip()] = texto.strip()
+    quem = [_pessoa(q) or q for q in args.quem or []]
+    codigo, linhas = _escrita(pedir, 'criar o pedido', gh, args.titulo, args.pergunta, opcoes,
+                              args.recomendacao or '', quem, args.regra, args.destrava or [],
+                              args.prioridade, autor)
+    if codigo == 0:
+        r = linhas
+        linhas = [f'Pedido criado: #{r["numero"]} {r["url"]}'] + [a for a in r['acoes'][1:]]
+    print('\n'.join(linhas))
+    return codigo
+
+
+def _cmd_responder(gh, args, pessoa) -> int:
+    codigo, linhas = _escrita(responder, 'responder', gh, args.pedido, pessoa, args.opcao,
+                              args.comentario or '')
+    print('\n'.join(linhas))
+    return codigo
+
+
+def _cmd_registrar_decisao(gh, args, pessoa) -> int:
+    codigo, linhas = _escrita(registrar_decisao, 'registrar a decisão', gh, args.pedido, pessoa)
+    print('\n'.join(linhas))
+    return codigo
+
+
+def _pedidos_da_pessoa(gh, pessoa: str) -> str:
+    """Pedidos abertos que esperam esta pessoa, com a mensagem completa. Só lê."""
+    linhas = [f'Pedidos esperando {pessoa}']
+    achados = gh.get(f'repos/{gh.repo}/issues?labels=decisao&state=open&per_page=100') or []
+    mostrou = False
+    for issue in achados:
+        pedido = None if issue.get('pull_request') else ler_pedido(issue)
+        if pedido is None or pessoa.lower() not in (q.lower() for q in pedido.quem):
+            continue
+        comentarios = gh.get(f'repos/{gh.repo}/issues/{pedido.numero}/comments?per_page=100') or []
+        respostas = ler_respostas(comentarios)
+        st, escolhida, avisos = estado(pedido, respostas, False, False)
+        minha = any(r.pessoa.lower() == pessoa.lower() for r in respostas)
+        if st == 'aguardando' and minha:
+            continue
+        mostrou = True
+        prioridade = next((l for l in sorted(_labels(issue)) if l in ('P0', 'P1', 'P2', 'P3')), '')
+        linhas += ['', f'#{pedido.numero} {pedido.titulo}' + (f' · {prioridade}' if prioridade else ''),
+                   f'Situação: {st}' + (f' (opção {escolhida})' if escolhida else ''),
+                   f'Pergunta: {pedido.pergunta}', 'Opções:']
+        linhas += [f'  {l}: {t}' for l, t in pedido.opcoes.items()]
+        linhas += [f'Recomendação: {pedido.recomendacao or "sem recomendação"}',
+                   f'Quem responde: {", ".join(pedido.quem)} (regra: {pedido.regra})']
+        linhas += [f'Respostas até agora: {r.pessoa}: opção {r.opcao}' for r in respostas] or []
+        linhas += avisos
+        if issue.get('html_url'):
+            linhas.append(f'Link: {issue["html_url"]}')
+    if not mostrou:
+        linhas.append('Nenhum pedido esperando você agora.')
+    return '\n'.join(linhas)
+
+
 def _cmd_configurar(gh, args) -> int:
     try:
         acoes = configurar(gh, args.sprint, args.vencimento, args.aplicar)
@@ -335,6 +415,26 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
     a.add_argument('--pessoa')
+    pd = sub.add_parser('pedir')
+    pd.add_argument('--titulo', required=True)
+    pd.add_argument('--pergunta', required=True)
+    pd.add_argument('--opcao', action='append')
+    pd.add_argument('--recomendacao')
+    pd.add_argument('--quem', action='append')
+    pd.add_argument('--regra', default='todos')
+    pd.add_argument('--destrava', type=int, action='append')
+    pd.add_argument('--prioridade', required=True)
+    pd.add_argument('--autor')
+    rs = sub.add_parser('responder')
+    rs.add_argument('--pedido', type=int, required=True)
+    rs.add_argument('--pessoa')
+    rs.add_argument('--opcao', required=True)
+    rs.add_argument('--comentario')
+    rg = sub.add_parser('registrar-decisao')
+    rg.add_argument('--pedido', type=int, required=True)
+    rg.add_argument('--pessoa')
+    pds = sub.add_parser('pedidos')
+    pds.add_argument('--pessoa')
     c = sub.add_parser('configurar')
     c.add_argument('--sprint', required=True)
     c.add_argument('--vencimento', required=True)
@@ -347,12 +447,12 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         except (OSError, ValueError):
             pass
 
-    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear', 'metricas')
+    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear', 'metricas', 'pedidos')
     pessoa = _pessoa(getattr(args, 'pessoa', None))
     if leitura and args.comando not in ('rastrear', 'metricas') and not pessoa:
         print(SEM_PESSOA)
         return 0
-    if args.comando in ('homologar', 'aprovar') and not pessoa:
+    if args.comando in ('homologar', 'aprovar', 'responder', 'registrar-decisao') and not pessoa:
         print(SEM_PESSOA)
         return 0
     gh = gh or _criar_gh(leitura and args.comando != 'metricas')  # métricas: sem prazo curto
@@ -373,6 +473,22 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         return 0
     if args.comando == 'configurar':
         return _cmd_configurar(gh, args)
+    if args.comando == 'pedir':
+        autor = _pessoa(args.autor)
+        if not autor:
+            print(SEM_PESSOA)
+            return 0
+        return _cmd_pedir(gh, args, autor)
+    if args.comando == 'responder':
+        return _cmd_responder(gh, args, pessoa)
+    if args.comando == 'registrar-decisao':
+        return _cmd_registrar_decisao(gh, args, pessoa)
+    if args.comando == 'pedidos':
+        try:
+            print(_pedidos_da_pessoa(gh, pessoa))
+        except Exception as e:  # leitura nunca quebra a sessão
+            print(f'GitHub indisponível ({e}).')
+        return 0
     if args.comando == 'novo':
         return _cmd_novo(gh, args)
     if args.comando == 'refinar':

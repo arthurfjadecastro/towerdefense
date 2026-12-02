@@ -1,12 +1,16 @@
-"""Ações de escrita da esteira: registrar algo novo e aprovar um PR."""
+"""Ações de escrita da esteira: registrar algo novo, aprovar um PR, refinar e pedidos de resposta."""
 import os
-from datetime import datetime
+import re
+from datetime import datetime, timezone
 
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.homologacao import RegistroParcial, _remover_label, ler_homologacoes
+from tools.esteira.homologacao import (PESSOA_DA_CONTA, RegistroParcial, _conta_atual, _remover_label,
+                                       ler_homologacoes, ler_linha_json)
+from tools.esteira.pedidos import (MARCADOR_DECISAO, Resposta, _canonico, dependencias, estado,
+                                   formatar_registro, formatar_resposta, ler_pedido, ler_respostas)
 from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_ETAPA, LABELS_TAMANHO, LABELS_TIPO,
                                   data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
-                                  ultimo_commit_em, validar_refino)
+                                  ultimas_por_pessoa, ultimo_commit_em, validar_refino)
 
 LABEL_APROVADO = 'aprovado-arthur'
 MARCADO = "Marcado. Para concluir o merge, diga 'aprovar' no PC."
@@ -171,3 +175,212 @@ def refinar(gh, numero: int, nivel: str, prioridade: str, tamanho: str | None,
             raise
         raise RegistroParcial(acoes, erro) from erro
     return acoes
+
+
+# ---------------------------------------------------------------- pedidos de resposta
+class PedidoRecusado(ValueError):
+    """O pedido, a resposta ou o registro não foi feito; a mensagem explica por quê. Nada foi escrito."""
+
+
+def _agente(ambiente) -> bool:
+    return (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1'
+
+
+def _agora() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _linha(texto: str) -> str:
+    return ' '.join((texto or '').split())
+
+
+def pedir(gh, titulo: str, pergunta: str, opcoes: dict, recomendacao: str, quem: list[str],
+          regra: str, destrava: list[int], prioridade: str, autor: str, ambiente=None) -> dict:
+    """Cria o pedido de resposta e liga as histórias de `destrava` com `Depende de: #n`.
+
+    O agente pode pedir (não há checagem de TD_AGENTE). Recusa (PedidoRecusado) sem escrever.
+    """
+    if not _linha(titulo):
+        raise PedidoRecusado('Falta o título do pedido.')
+    if not _linha(pergunta):
+        raise PedidoRecusado('Falta a pergunta do pedido.')
+    letras = {}
+    for letra, texto in (opcoes or {}).items():
+        if not re.fullmatch(r'[A-Za-z0-9]+', str(letra).strip()) or not _linha(texto):
+            raise PedidoRecusado(f'Opção inválida: "{letra}". Use uma letra e um texto, por exemplo A="2D".')
+        letras[str(letra).strip().upper()] = _linha(texto)
+    if not letras:
+        raise PedidoRecusado('Informe pelo menos uma opção.')
+    lista = list(dict.fromkeys(quem or []))
+    if not lista or any(q not in PESSOA_DA_CONTA.values() for q in lista):
+        raise PedidoRecusado('Quem responde deve ser Arthur, John ou os dois.')
+    if regra not in ('todos', 'qualquer um'):
+        raise PedidoRecusado('A regra deve ser "todos" ou "qualquer um".')
+    if prioridade not in LABELS_PRIORIDADE:
+        raise PedidoRecusado(f'Prioridade inválida: {prioridade}. Use P0, P1, P2 ou P3.')
+    historias = list(dict.fromkeys(destrava or []))
+    corpo = (f'Registrado por: {autor}\n\n## Pergunta\n{_linha(pergunta)}\n\n## Opções\n'
+             + '\n'.join(f'- {l}: {t}' for l, t in letras.items())
+             + f'\n\n## Recomendação\n{_linha(recomendacao) or "sem recomendação"}\n\n## Quem responde\n'
+             + '\n'.join(f'- {q}' for q in lista) + f'\n\n## Regra\n{regra}\n')
+    if historias:
+        corpo += '\n## Destrava\n' + ', '.join(f'#{n}' for n in historias) + '\n'
+    base = f'repos/{gh.repo}'
+    r = gh.post(f'{base}/issues', {'title': _linha(titulo), 'body': corpo, 'labels': ['decisao', prioridade]})
+    numero = r['number']
+    feitas = [f'Pedido criado: #{numero}.']
+    ligadas: list[int] = []
+    try:
+        for n in historias:
+            issue = gh.get(f'{base}/issues/{n}')
+            if not issue:
+                feitas.append(f'Não encontrei a história #{n}; ela não foi ligada.')
+                continue
+            texto = issue.get('body') or ''
+            if numero in dependencias(texto):
+                feitas.append(f'A história #{n} já dependia de #{numero}.')
+                ligadas.append(n)
+                continue
+            novo = texto.rstrip('\n') + ('\n\n' if texto.strip() else '') + f'Depende de: #{numero}\n'
+            gh.patch(f'{base}/issues/{n}', {'body': novo})
+            feitas.append(f'História #{n} agora depende de #{numero}.')
+            ligadas.append(n)
+    except Exception as erro:
+        raise RegistroParcial(feitas, erro) from erro
+    return {'numero': numero, 'url': r.get('html_url', ''), 'destravadas': ligadas, 'acoes': feitas}
+
+
+def _carregar_pedido(gh, numero: int, pessoa: str):
+    """(issue, pedido, comentários, nome como está em "Quem responde"); recusa sem escrever."""
+    base = f'repos/{gh.repo}/issues/{numero}'
+    issue = gh.get(base)
+    if not issue:
+        raise PedidoRecusado(f'Não encontrei a issue #{numero}.')
+    pedido = ler_pedido(issue)
+    if pedido is None:
+        raise PedidoRecusado(f'A issue #{numero} não é um pedido de resposta (faltam as seções do pedido).')
+    nome = _canonico(pessoa or '', pedido.quem)
+    if nome is None:
+        raise PedidoRecusado(f'{pessoa or "Essa pessoa"} não está na lista de quem responde o pedido #{numero}.')
+    return issue, pedido, nome
+
+
+def _conferir_conta(gh, nome: str) -> None:
+    conta = _conta_atual(gh)
+    dona = PESSOA_DA_CONTA.get(conta or '')
+    if dona and dona != nome:
+        raise PedidoRecusado(f'Esta conta do GitHub ({conta}) é de {dona}, não de {nome}. '
+                             'Cada pessoa responde pela própria conta.')
+
+
+def _resumo_estado(pedido, respostas, fechado=False, registrado=False) -> str:
+    st, escolhida, avisos = estado(pedido, respostas, fechado, registrado)
+    if st == 'pronto para registrar':
+        texto = f'O pedido está pronto para registrar (opção {escolhida}).'
+    elif st == 'em conflito':
+        texto = 'O pedido está em conflito: as respostas são diferentes.'
+    else:
+        ja = {r.pessoa.lower() for r in respostas}
+        faltam = [q for q in pedido.quem if q.lower() not in ja]
+        texto = 'O pedido está aguardando' + (f': falta {", ".join(faltam)}.' if faltam else '.')
+    return ' '.join([texto] + avisos)
+
+
+def responder(gh, numero: int, pessoa: str, opcao: str, comentario: str = '', ambiente=None) -> list[str]:
+    """Registra a resposta de `pessoa`; recusa (PedidoRecusado) sem escrever."""
+    if _agente(ambiente):
+        raise PedidoRecusado('O agente do PC não pode responder por ninguém; só o Arthur ou o John.')
+    issue, pedido, nome = _carregar_pedido(gh, numero, pessoa)
+    if issue.get('state') == 'closed':
+        raise PedidoRecusado(f'O pedido #{numero} está fechado.')
+    letra = (opcao or '').strip().upper()
+    if letra not in pedido.opcoes:
+        raise PedidoRecusado(f'A opção "{opcao}" não existe no pedido #{numero}. '
+                             f'Opções: {", ".join(pedido.opcoes)}.')
+    _conferir_conta(gh, nome)
+    base = f'repos/{gh.repo}/issues/{numero}'
+    anteriores = ler_respostas(gh.get(f'{base}/comments?per_page=100') or [])
+    nova = Resposta(nome, _conta_atual(gh) or '', letra, (comentario or '').strip(), _agora())
+    gh.post(f'{base}/comments', {'body': formatar_resposta(nova)})
+    return [f'Resposta registrada no pedido #{numero}: {nome} escolheu a opção {letra} ({pedido.opcoes[letra]}).',
+            _resumo_estado(pedido, anteriores + [nova])]
+
+
+def _validas(pedido, respostas):
+    """As respostas que contam: a última de cada pessoa listada, com letra que existe."""
+    listadas = [r for r in (_so_listada(r, pedido) for r in respostas) if r]
+    return [r for r in ultimas_por_pessoa(listadas).values() if r.opcao.strip().upper() in pedido.opcoes]
+
+
+def _so_listada(r: Resposta, pedido):
+    c = _canonico(r.pessoa, pedido.quem)
+    return Resposta(c, r.autor_login, r.opcao.strip().upper(), r.comentario, r.quando) if c else None
+
+
+def _ja_comentou(gh, historia: int, numero: int) -> bool:
+    padrao = re.compile(rf'Decisão #{numero} registrada\b')
+    comentarios = gh.get(f'repos/{gh.repo}/issues/{historia}/comments?per_page=100') or []
+    return any(padrao.search(c.get('body') or '') for c in comentarios)
+
+
+def registrar_decisao(gh, numero: int, pessoa: str, ambiente=None) -> list[str]:
+    """Spec §6 passos 1 a 3: comentário de registro, label `decidido` + fechar, aviso nas histórias.
+
+    Retomável: o que já existe (registro, label, issue fechada, comentário na história) não se repete.
+    """
+    if _agente(ambiente):
+        raise PedidoRecusado('O agente do PC não pode registrar decisões; só o Arthur ou o John.')
+    issue, pedido, nome = _carregar_pedido(gh, numero, pessoa)
+    _conferir_conta(gh, nome)
+    base = f'repos/{gh.repo}/issues/{numero}'
+    comentarios = gh.get(f'{base}/comments?per_page=100') or []
+    respostas = ler_respostas(comentarios)
+    fechado = issue.get('state') == 'closed'
+    registro = next((d for c in reversed(comentarios) if MARCADOR_DECISAO in (c.get('body') or '')
+                     and (d := ler_linha_json(c.get('body') or '')) is not None), None)
+    if registro is None and any(MARCADOR_DECISAO in (c.get('body') or '') for c in comentarios):
+        registro = {}  # comentário de registro sem dados legíveis: conta como existente
+    labels = {l.get('name') for l in issue.get('labels', [])}
+    if registro is None:
+        st, escolhida, _ = estado(pedido, respostas, fechado, False)
+        if st != 'pronto para registrar':
+            raise PedidoRecusado(f'O pedido #{numero} está {st}; só dá para registrar quando estiver pronto para registrar.')
+        opcao = escolhida
+    else:
+        opcao = str(registro.get('opcao') or estado(pedido, respostas, False, False)[1] or '')
+        faltam = [h for h in pedido.destrava if _historia_existe(gh, h) and not _ja_comentou(gh, h, numero)]
+        if fechado and 'decidido' in labels and not faltam:
+            quem = registro.get('quem_registrou') or 'alguém'
+            quando = str(registro.get('quando') or '')[:10] or 'data desconhecida'
+            raise PedidoRecusado(f'Decisão já registrada por {quem} em {quando} (pedido #{numero}).')
+    feitas: list[str] = []
+    try:
+        if registro is None:
+            gh.post(f'{base}/comments', {'body': formatar_registro(
+                pedido, opcao, _validas(pedido, respostas), nome, _agora())})
+            feitas.append(f'Decisão registrada no pedido #{numero}: opção {opcao}.')
+        if 'decidido' not in labels:
+            gh.post(f'{base}/labels', {'labels': ['decidido']})
+            feitas.append('Marca "decidido" aplicada.')
+        if not fechado:
+            gh.patch(base, {'state': 'closed', 'state_reason': 'completed'})
+            feitas.append(f'Pedido #{numero} fechado.')
+        texto = pedido.opcoes.get(opcao, '')
+        for h in pedido.destrava:
+            if not _historia_existe(gh, h):
+                feitas.append(f'Não encontrei a história #{h}; ela não foi avisada.')
+            elif _ja_comentou(gh, h, numero):
+                feitas.append(f'A história #{h} já tinha o aviso.')
+            else:
+                gh.post(f'repos/{gh.repo}/issues/{h}/comments',
+                        {'body': f'Decisão #{numero} registrada: {opcao}: {texto}'})
+                feitas.append(f'História #{h} avisada.')
+    except Exception as erro:
+        if not feitas:
+            raise
+        raise RegistroParcial(feitas, erro) from erro
+    return feitas or ['Nada a fazer: tudo já estava registrado.']
+
+
+def _historia_existe(gh, numero: int) -> bool:
+    return bool(gh.get(f'repos/{gh.repo}/issues/{numero}'))

@@ -1,10 +1,13 @@
 import json
+import os
 import unittest
+from unittest import mock
 
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira import acoes
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.homologacao import MARCADOR, RegistroParcial
+from tools.esteira.pedidos import (Resposta, ler_pedido, ler_respostas, formatar_registro, formatar_resposta)
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -379,6 +382,288 @@ class TestVersaoDoAprovar(unittest.TestCase):
         r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
         self.assertEqual(escritas(gh), [])
         self.assertNotIn('Merge feito', r)
+
+
+# ---------------------------------------------------------------- pedidos de resposta
+def corpo_pedido(regra='todos', destrava='#12', quem=('Arthur', 'John')):
+    itens = '\n'.join(f'- {q}' for q in quem)
+    extra = f'\n\n## Destrava\n{destrava}' if destrava else ''
+    return (f'## Pergunta\n2D ou 3D?\n\n## Opções\n- A: 2D\n- B: 3D\n\n## Recomendação\nA, mais barato\n\n'
+            f'## Quem responde\n{itens}\n\n## Regra\n{regra}{extra}\n')
+
+
+def pedido_issue(n=50, estado='open', labels=('decisao', 'P0'), **kw):
+    return {'number': n, 'title': 'D10: 2D ou 3D?', 'state': estado, 'body': corpo_pedido(**kw),
+            'labels': [{'name': l} for l in labels]}
+
+
+def resp(pessoa, opcao, login, quando='2026-12-02T10:00:00+00:00', comentario=''):
+    c = formatar_resposta(Resposta(pessoa, login, opcao, comentario, quando))
+    return {'body': c, 'user': {'login': login}}
+
+
+def registro_comentario(opcao='A', por='Arthur', quando='2026-12-02T12:00:00+00:00'):
+    pedido = ler_pedido(pedido_issue())
+    return {'body': formatar_registro(pedido, opcao, [], por, quando), 'user': {'login': ARTHUR}}
+
+
+P = f'{R}/issues/50'
+COMS = ('GET', f'{P}/comments?per_page=100')
+USER = ('GET', 'user')
+
+
+def cena(comentarios=(), issue=None, conta=None, extra=None):
+    r = {('GET', P): issue or pedido_issue(), COMS: list(comentarios)}
+    if conta:
+        r[USER] = {'login': conta}
+    r.update(extra or {})
+    return r
+
+
+class TestPedir(unittest.TestCase):
+    def chamar(self, gh, **kw):
+        args = dict(titulo='D10: 2D ou 3D?', pergunta='2D ou 3D?', opcoes={'A': '2D', 'B': '3D'},
+                    recomendacao='A, mais barato', quem=['Arthur', 'John'], regra='todos', destrava=[12],
+                    prioridade='P0', autor='Arthur')
+        args.update(kw)
+        return acoes.pedir(gh, **args)
+
+    def gh(self, extra=None):
+        r = {('POST', f'{R}/issues'): {'number': 50, 'html_url': 'https://x/50'},
+             ('GET', f'{R}/issues/12'): {'number': 12, 'body': 'Como jogador...'}}
+        r.update(extra or {})
+        return FakeGitHub(r, repo=REPO)
+
+    def test_cria_issue_com_labels_e_corpo_que_o_leitor_entende(self):
+        gh = self.gh()
+        r = self.chamar(gh)
+        self.assertEqual(r['numero'], 50)
+        self.assertEqual(r['url'], 'https://x/50')
+        post = next(c for c in gh.chamadas if c[0] == 'POST')
+        self.assertEqual(post[2]['labels'], ['decisao', 'P0'])
+        pedido = ler_pedido({'number': 50, 'title': post[2]['title'], 'body': post[2]['body']})
+        self.assertEqual(pedido.opcoes, {'A': '2D', 'B': '3D'})
+        self.assertEqual(pedido.quem, ('Arthur', 'John'))
+        self.assertEqual(pedido.regra, 'todos')
+        self.assertEqual(pedido.destrava, (12,))
+        self.assertEqual(pedido.recomendacao, 'A, mais barato')
+        self.assertEqual(pedido.codigo, 'D10')
+
+    def test_regra_qualquer_um_e_sem_destrava(self):
+        gh = self.gh()
+        self.chamar(gh, regra='qualquer um', destrava=[], quem=['John'])
+        post = next(c for c in gh.chamadas if c[0] == 'POST')
+        pedido = ler_pedido({'number': 50, 'title': 't', 'body': post[2]['body']})
+        self.assertEqual(pedido.regra, 'qualquer um')
+        self.assertEqual(pedido.destrava, ())
+        self.assertEqual([c for c in escritas(gh) if c[0] != 'POST'], [])
+
+    def test_destrava_acrescenta_depende_de_uma_vez(self):
+        gh = self.gh()
+        r = self.chamar(gh)
+        patch = next(c for c in gh.chamadas if c[0] == 'PATCH')
+        self.assertEqual(patch[1], f'{R}/issues/12')
+        self.assertEqual(patch[2]['body'], 'Como jogador...\n\nDepende de: #50\n')
+        self.assertTrue(r['destravadas'] == [12])
+
+    def test_destrava_idempotente(self):
+        gh = self.gh({('GET', f'{R}/issues/12'): {'number': 12, 'body': 'X\n\nDepende de: #7, #50\n'}})
+        self.chamar(gh)
+        self.assertEqual([c for c in gh.chamadas if c[0] == 'PATCH'], [])
+
+    def test_pode_pedir_com_agente(self):
+        gh = self.gh()
+        with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+            r = acoes.pedir(gh, 'T', 'P?', {'A': 'x'}, 'sem recomendação', ['John'], 'todos', [], 'P1', 'Arthur')
+        self.assertEqual(r['numero'], 50)
+
+    def test_recusas_sem_escrever(self):
+        for kw in ({'prioridade': 'P9'}, {'opcoes': {}}, {'quem': []}, {'quem': ['Maria']},
+                   {'regra': 'talvez'}, {'titulo': ' '}, {'pergunta': ''}):
+            gh = self.gh()
+            with self.assertRaises(acoes.PedidoRecusado, msg=str(kw)):
+                self.chamar(gh, **kw)
+            self.assertEqual(escritas(gh), [], str(kw))
+
+    def test_falha_no_meio_vira_registro_parcial(self):
+        gh = self.gh({('PATCH', f'{R}/issues/12'): GitHubIndisponivel('HTTP 500')})
+        with self.assertRaises(RegistroParcial) as c:
+            self.chamar(gh)
+        self.assertTrue(any('#50' in a for a in c.exception.acoes))
+
+    def test_falha_ao_criar_nao_e_parcial(self):
+        gh = self.gh({('POST', f'{R}/issues'): GitHubIndisponivel('HTTP 500')})
+        with self.assertRaises(GitHubIndisponivel):
+            self.chamar(gh)
+
+
+class TestResponder(unittest.TestCase):
+    def tentar(self, pessoa='John', opcao='A', comentario='', conta=None, ambiente=None, **cena_kw):
+        gh = FakeGitHub(cena(conta=conta, **cena_kw), repo=REPO)
+        try:
+            return gh, acoes.responder(gh, 50, pessoa, opcao, comentario, ambiente=ambiente or {})
+        except acoes.PedidoRecusado as e:
+            return gh, e
+
+    def recusa(self, texto, **kw):
+        gh, r = self.tentar(**kw)
+        self.assertIsInstance(r, acoes.PedidoRecusado)
+        self.assertIn(texto, str(r))
+        self.assertEqual(escritas(gh), [])
+
+    def test_escreve_comentario_de_resposta(self):
+        gh, r = self.tentar(opcao='b', comentario='prefiro 3D', conta=JOHN)
+        post = escritas(gh)
+        self.assertEqual(len(post), 1)
+        self.assertEqual(post[0][:2], ('POST', f'{P}/comments'))
+        corpo = post[0][2]['body']
+        lida = ler_respostas([{'body': corpo, 'user': {'login': JOHN}}])[0]
+        self.assertEqual((lida.pessoa, lida.opcao, lida.comentario), ('John', 'B', 'prefiro 3D'))
+        self.assertTrue(r)
+
+    def test_conta_desconhecida_vale_a_declarada(self):
+        gh, _ = self.tentar(conta='conta-da-nuvem')
+        self.assertEqual(len(escritas(gh)), 1)
+
+    def test_sem_conta_vale_a_declarada(self):
+        gh, _ = self.tentar(extra={USER: GitHubIndisponivel('sem login')})
+        self.assertEqual(len(escritas(gh)), 1)
+
+    def test_pessoa_sem_diferenca_de_caixa(self):
+        gh, _ = self.tentar(pessoa='john')
+        self.assertEqual(len(escritas(gh)), 1)
+
+    def test_avisa_quando_fica_pronto(self):
+        _, r = self.tentar(pessoa='John', comentarios=[resp('Arthur', 'A', ARTHUR)], conta=JOHN)
+        self.assertTrue(any('pronto para registrar' in l for l in r))
+
+    def test_avisa_conflito(self):
+        _, r = self.tentar(pessoa='John', opcao='B', comentarios=[resp('Arthur', 'A', ARTHUR)])
+        self.assertTrue(any('em conflito' in l for l in r))
+
+    def test_recusa_conta_do_arthur_respondendo_como_john(self):
+        self.recusa('conta', pessoa='John', conta=ARTHUR)
+
+    def test_recusa_conta_do_john_respondendo_como_arthur(self):
+        self.recusa('conta', pessoa='Arthur', conta=JOHN)
+
+    def test_recusa_agente(self):
+        self.recusa('agente', ambiente={'TD_AGENTE': '1'})
+
+    def test_recusa_nao_e_pedido(self):
+        self.recusa('não é um pedido', issue={'number': 50, 'title': 'x', 'body': 'nada', 'labels': []})
+
+    def test_recusa_issue_inexistente(self):
+        self.recusa('Não encontrei', extra={('GET', P): None})
+
+    def test_recusa_pessoa_fora_da_lista(self):
+        self.recusa('não está na lista', pessoa='John', issue=pedido_issue(quem=('Arthur',)))
+
+    def test_recusa_letra_inexistente(self):
+        self.recusa('não existe', opcao='Z')
+
+    def test_recusa_pedido_fechado(self):
+        self.recusa('fechado', issue=pedido_issue(estado='closed'))
+
+
+class TestRegistrarDecisao(unittest.TestCase):
+    PRONTO = [resp('Arthur', 'A', ARTHUR), resp('John', 'A', JOHN)]
+
+    def tentar(self, pessoa='Arthur', ambiente=None, historias=None, **cena_kw):
+        extra = {('GET', f'{R}/issues/12'): {'number': 12, 'body': 'Depende de: #50', 'state': 'open'},
+                 ('GET', f'{R}/issues/12/comments?per_page=100'): []}
+        extra.update(historias or {})
+        extra.update(cena_kw.pop('extra', {}))
+        gh = FakeGitHub(cena(extra=extra, **cena_kw), repo=REPO)
+        try:
+            return gh, acoes.registrar_decisao(gh, 50, pessoa, ambiente=ambiente or {})
+        except acoes.PedidoRecusado as e:
+            return gh, e
+
+    def recusa(self, texto, **kw):
+        gh, r = self.tentar(**kw)
+        self.assertIsInstance(r, acoes.PedidoRecusado, r)
+        self.assertIn(texto, str(r))
+        self.assertEqual(escritas(gh), [])
+        return str(r)
+
+    def test_registra_fecha_e_comenta_na_historia(self):
+        gh, r = self.tentar(comentarios=self.PRONTO, conta=ARTHUR)
+        e = escritas(gh)
+        self.assertEqual(e[0][:2], ('POST', f'{P}/comments'))
+        self.assertIn('<!-- esteira:decisao:v1 -->', e[0][2]['body'])
+        self.assertIn('opção A', e[0][2]['body'])
+        self.assertEqual(e[1], ('POST', f'{P}/labels', {'labels': ['decidido']}))
+        self.assertEqual(e[2], ('PATCH', P, {'state': 'closed', 'state_reason': 'completed'}))
+        self.assertEqual(e[3][:2], ('POST', f'{R}/issues/12/comments'))
+        self.assertIn('Decisão #50 registrada: A', e[3][2]['body'])
+        self.assertEqual(len(e), 4)
+        self.assertTrue(r)
+
+    def test_regra_qualquer_um_com_uma_resposta(self):
+        gh, _ = self.tentar(pessoa='John', comentarios=[resp('John', 'B', JOHN)],
+                            issue=pedido_issue(regra='qualquer um'))
+        self.assertIn('opção B', escritas(gh)[0][2]['body'])
+
+    def test_recusa_agente(self):
+        self.recusa('agente', comentarios=self.PRONTO, ambiente={'TD_AGENTE': '1'})
+
+    def test_recusa_aguardando(self):
+        self.recusa('aguardando', comentarios=[resp('Arthur', 'A', ARTHUR)])
+
+    def test_recusa_conflito(self):
+        self.recusa('em conflito', comentarios=[resp('Arthur', 'A', ARTHUR), resp('John', 'B', JOHN)])
+
+    def test_recusa_pessoa_fora_da_lista(self):
+        self.recusa('não está na lista', pessoa='John', comentarios=self.PRONTO, issue=pedido_issue(quem=('Arthur',)))
+
+    def test_recusa_conta_de_outra_pessoa(self):
+        self.recusa('conta', pessoa='John', comentarios=self.PRONTO, conta=ARTHUR)
+
+    def test_recusa_nao_e_pedido(self):
+        self.recusa('não é um pedido', issue={'number': 50, 'title': 'x', 'body': '', 'labels': []})
+
+    def test_segundo_registro_recusa_sem_escrever(self):
+        completo = list(self.PRONTO) + [registro_comentario()]
+        msg = self.recusa(
+            'já registrada por Arthur em 2026-12-02', comentarios=completo,
+            issue=pedido_issue(estado='closed', labels=('decisao', 'P0', 'decidido')),
+            historias={('GET', f'{R}/issues/12/comments?per_page=100'):
+                       [{'body': 'Decisão #50 registrada: A'}]})
+        self.assertIn('registrada', msg)
+
+    def test_passo_3_retomavel_nao_repete_comentario(self):
+        extra = {('GET', f'{R}/issues/15'): {'number': 15, 'body': 'Depende de: #50', 'state': 'open'},
+                 ('GET', f'{R}/issues/15/comments?per_page=100'): [],
+                 ('GET', f'{R}/issues/12/comments?per_page=100'): [{'body': 'Decisão #50 registrada: A'}]}
+        gh, _ = self.tentar(comentarios=self.PRONTO + [registro_comentario()],
+                            issue=pedido_issue(estado='closed', labels=('decisao', 'P0', 'decidido'),
+                                               destrava='#12, #15'), historias=extra)
+        e = escritas(gh)
+        self.assertEqual([c[:2] for c in e], [('POST', f'{R}/issues/15/comments')])
+
+    def test_retoma_registro_ja_comentado_mas_issue_aberta(self):
+        gh, _ = self.tentar(comentarios=self.PRONTO + [registro_comentario()])
+        e = escritas(gh)
+        self.assertNotIn('esteira:decisao', json.dumps([c[2] for c in e]))
+        self.assertIn(('POST', f'{P}/labels', {'labels': ['decidido']}), e)
+        self.assertIn(('PATCH', P, {'state': 'closed', 'state_reason': 'completed'}), e)
+        self.assertIn(('POST', f'{R}/issues/12/comments'), [c[:2] for c in e])
+
+    def test_numero_parecido_nao_conta_como_ja_comentado(self):
+        gh, _ = self.tentar(comentarios=self.PRONTO,
+                            historias={('GET', f'{R}/issues/12/comments?per_page=100'):
+                                       [{'body': 'Decisão #500 registrada: A'}]})
+        self.assertIn(('POST', f'{R}/issues/12/comments'), [c[:2] for c in escritas(gh)])
+
+    def test_falha_no_passo_3_vira_registro_parcial(self):
+        gh = FakeGitHub(cena(comentarios=self.PRONTO, extra={
+            ('GET', f'{R}/issues/12'): {'number': 12, 'body': '', 'state': 'open'},
+            ('GET', f'{R}/issues/12/comments?per_page=100'): [],
+            ('POST', f'{R}/issues/12/comments'): GitHubIndisponivel('HTTP 500')}), repo=REPO)
+        with self.assertRaises(RegistroParcial) as c:
+            acoes.registrar_decisao(gh, 50, 'Arthur', ambiente={})
+        self.assertGreaterEqual(len(c.exception.acoes), 3)
 
 
 if __name__ == '__main__':

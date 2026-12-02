@@ -424,6 +424,158 @@ class TestLeituraComPrazo(unittest.TestCase):
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
+class TestCliPedidos(unittest.TestCase):
+    CORPO = ('## Pergunta\n2D ou 3D?\n\n## Opções\n- A: 2D\n- B: 3D\n\n## Recomendação\nA\n\n'
+             '## Quem responde\n- Arthur\n- John\n\n## Regra\ntodos\n')
+
+    def pedido(self, estado='open'):
+        extra = [{'name': 'decidido'}] if estado == 'closed' else []
+        return {'number': 50, 'title': 'D10: 2D ou 3D?', 'state': estado, 'body': self.CORPO,
+                'labels': [{'name': 'decisao'}, {'name': 'P0'}] + extra}
+
+    def gh(self, comentarios=(), conta=None, extra=None):
+        r = {('GET', f'{R}/issues/50'): self.pedido(),
+             ('GET', f'{R}/issues/50/comments?per_page=100'): list(comentarios)}
+        if conta:
+            r[('GET', 'user')] = {'login': conta}
+        r.update(extra or {})
+        return FakeGitHub(r, repo=REPO)
+
+    def test_pedir_cria(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 50, 'html_url': 'https://x/50'},
+                         ('GET', f'{R}/issues/12'): {'number': 12, 'body': ''}}, repo=REPO)
+        codigo, out = rodar(['pedir', '--titulo', 'D10: 2D ou 3D?', '--pergunta', '2D ou 3D?',
+                             '--opcao', 'A=2D', '--opcao', 'B=3D = com igual', '--recomendacao', 'A',
+                             '--quem', 'Arthur', '--quem', 'john', '--regra', 'todos', '--destrava', '12',
+                             '--prioridade', 'P0', '--autor', 'arthur'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('#50', out)
+        post = next(c for c in gh.chamadas if c[0] == 'POST')
+        self.assertIn('- B: 3D = com igual', post[2]['body'])
+        self.assertIn('- John', post[2]['body'])
+        self.assertTrue(any(c[0] == 'PATCH' for c in gh.chamadas))
+
+    def test_pedir_recusa_sem_escrever(self):
+        gh = FakeGitHub(repo=REPO)
+        codigo, out = rodar(['pedir', '--titulo', 'T', '--pergunta', 'P', '--opcao', 'sem-igual',
+                             '--quem', 'Arthur', '--prioridade', 'P0', '--autor', 'arthur'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Nada foi alterado', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_pedir_prioridade_invalida(self):
+        gh = FakeGitHub(repo=REPO)
+        codigo, out = rodar(['pedir', '--titulo', 'T', '--pergunta', 'P', '--opcao', 'A=x',
+                             '--quem', 'Arthur', '--prioridade', 'P7', '--autor', 'arthur'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_pedir_falha_parcial(self):
+        gh = FakeGitHub({('POST', f'{R}/issues'): {'number': 50, 'html_url': 'u'},
+                         ('GET', f'{R}/issues/12'): {'number': 12, 'body': ''},
+                         ('PATCH', f'{R}/issues/12'): GitHubIndisponivel('HTTP 500')}, repo=REPO)
+        codigo, out = rodar(['pedir', '--titulo', 'T', '--pergunta', 'P', '--opcao', 'A=x',
+                             '--quem', 'Arthur', '--destrava', '12', '--prioridade', 'P1',
+                             '--autor', 'arthur'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Parei no meio', out)
+
+    def test_responder_grava(self):
+        gh = self.gh(conta='Johnmaycon15')
+        codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'john', '--opcao', 'a',
+                             '--comentario', 'ok'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertTrue(any(c[0] == 'POST' for c in gh.chamadas))
+
+    def test_responder_conta_do_arthur_como_john_recusa(self):
+        gh = self.gh(conta='arthurfjadecastro')
+        codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'John', '--opcao', 'A'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertIn('Nada foi alterado', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_responder_agente_recusa_sem_chamadas(self):
+        gh = self.gh()
+        with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+            codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'John', '--opcao', 'A'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_responder_sem_pessoa(self):
+        gh = self.gh()
+        codigo, out = rodar(['responder', '--pedido', '50', '--opcao', 'A'], gh)
+        self.assertIn('Pessoa não informada', out)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_responder_erro_inesperado_vira_mensagem(self):
+        gh = self.gh(extra={('GET', f'{R}/issues/50'): RuntimeError('boom')})
+        codigo, out = rodar(['responder', '--pedido', '50', '--pessoa', 'John', '--opcao', 'A'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertNotIn('Traceback', out)
+
+    def test_registrar_decisao_e_segunda_vez_recusa(self):
+        from tests.esteira.test_acoes import resp, registro_comentario
+        coms = [resp('Arthur', 'A', 'arthurfjadecastro'), resp('John', 'A', 'Johnmaycon15')]
+        gh = self.gh(coms, conta='arthurfjadecastro')
+        codigo, out = rodar(['registrar-decisao', '--pedido', '50', '--pessoa', 'Arthur'], gh)
+        self.assertEqual(codigo, 0, out)
+        self.assertIn('registrada', out.lower())
+        gh2 = self.gh(coms + [registro_comentario()], conta='arthurfjadecastro',
+                      extra={('GET', f'{R}/issues/50'): self.pedido('closed')})
+        codigo, out = rodar(['registrar-decisao', '--pedido', '50', '--pessoa', 'Arthur'], gh2)
+        self.assertEqual(codigo, 1)
+        self.assertIn('já registrada por Arthur', out)
+        self.assertEqual([c for c in gh2.chamadas if c[0] != 'GET'], [])
+
+    def test_registrar_decisao_agente_recusa(self):
+        gh = self.gh()
+        with mock.patch.dict(os.environ, {'TD_AGENTE': '1'}):
+            codigo, _ = rodar(['registrar-decisao', '--pedido', '50', '--pessoa', 'Arthur'], gh)
+        self.assertEqual(codigo, 1)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_pedidos_lista_pendentes_com_mensagem_completa_sem_escrever(self):
+        from tests.esteira.test_acoes import resp
+        outro = dict(self.pedido(), number=51, title='D11: outra')
+        gh = FakeGitHub({
+            ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'):
+                [self.pedido(), outro, {'number': 9, 'title': 'antiga', 'body': 'sem seções', 'labels': []}],
+            ('GET', f'{R}/issues/50/comments?per_page=100'): [resp('John', 'B', 'Johnmaycon15')],
+            ('GET', f'{R}/issues/51/comments?per_page=100'): [resp('Arthur', 'A', 'arthurfjadecastro')]}, repo=REPO)
+        codigo, out = rodar(['pedidos', '--pessoa', 'Arthur'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('#50', out)
+        self.assertIn('2D ou 3D?', out)
+        self.assertIn('A: 2D', out)
+        self.assertIn('Recomendação', out)
+        self.assertNotIn('#51', out)  # Arthur já respondeu o 51 e ele está aguardando o John
+        self.assertNotIn('#9 ', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
+
+    def test_pedidos_github_fora_do_ar_sai_com_zero(self):
+        gh = FakeGitHub({('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'):
+                         GitHubIndisponivel('sem rede')}, repo=REPO)
+        codigo, out = rodar(['pedidos', '--pessoa', 'John'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('GitHub indisponível', out)
+
+    def test_pedidos_sem_pessoa(self):
+        codigo, out = rodar(['pedidos'], FakeGitHub(repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertIn('Pessoa não informada', out)
+
+    def test_skills_pedir_e_responder(self):
+        for nome, gatilhos in (('pedir', ('preciso que o John decida', 'pedir decisão', 'pergunta para os dois')),
+                               ('responder', ('responder', 'minha resposta é', 'responder a D10'))):
+            with open(os.path.join(RAIZ, '.claude', 'skills', nome, 'SKILL.md'), encoding='utf-8') as f:
+                texto = f.read()
+            cab = texto.split('---')[1]
+            self.assertRegex(cab, r"description: '.*'")
+            for g in gatilhos:
+                self.assertIn(g, cab)
+            self.assertIn('tools/esteira.py', texto)
+
+
 class TestSkills(unittest.TestCase):
     def _skills(self):
         pasta = os.path.join(RAIZ, '.claude', 'skills')
