@@ -36,7 +36,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `aprovar` | aprovar, pode fazer merge, ok no #N (só Arthur) |
 | `refinar` | refinar, refinar o #N, detalhar |
 | `rastrear` | rastrear, de onde veio, o que liga o #N |
-| `metricas` | métricas, velocidade (dentro de `fechar-sprint`, sem skill própria) |
+| `metricas` | métricas, como estamos indo (sem skill própria: rodado a partir de `pendencias`; também no `fechar-sprint`) |
 | `ajuda` | ajuda, help, como avanço |
 | `fechar-sprint` | fechar sprint |
 

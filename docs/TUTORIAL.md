@@ -102,7 +102,7 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
 | `refinar` | refinar, refinar o #N, detalhar | Arthur e John | Define nível, prioridade, tamanho, pai e hipótese da issue (veja "Níveis e prioridades") | Etiquetas e vínculo de pai, só após o seu sim |
 | `rastrear` | rastrear, de onde veio, o que liga o #N | Todos | Mostra de onde o item veio: hipótese, épico, história, tarefas, PR e homologação | Não |
-| `metricas` | métricas, velocidade (sem skill própria: aparecem ao `fechar sprint`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
+| `metricas` | métricas, como estamos indo (sem skill própria: o Claude roda o comando a partir de `pendencias`; também aparecem ao `fechar sprint`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
 | `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
 | `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
 
@@ -170,12 +170,14 @@ A ordem é de cima para baixo: a tarefa fica **sob** uma história, e a históri
 
 | Etiqueta | Quer dizer |
 |---|---|
-| `P0` | Urgente: para tudo e faz primeiro |
-| `P1` | Importante: entra já na sprint |
-| `P2` | Normal |
-| `P3` | Pode esperar |
+| `P0` | Bloqueia o marco atual ou quebra o jogo |
+| `P1` | Necessária para fechar o marco atual |
+| `P2` | Próximo horizonte |
+| `P3` | Algum dia |
 
-Entre duas issues com a mesma prioridade, vem primeiro a de número menor.
+A prioridade é sempre relativa ao marco atual e é revista no fechamento de cada sprint. Entre duas issues com a mesma prioridade, vem primeiro a de número menor.
+
+Hipóteses (`hipotese`) e decisões (`decisao`) são itens de gestão: ficam fora de épico, história e tarefa, então não precisam de nível, prioridade, tamanho nem pai. Só o P0 sem responsável continua valendo para elas.
 
 ### Tamanho (só nas histórias)
 
@@ -189,7 +191,7 @@ Se uma história parece grande demais, divida em duas.
 
 ### Uma história = um PR
 
-Cada história vira **um** PR, que também fecha as tarefas dela. Um PR que cita duas histórias é recusado: abra um PR para cada.
+Cada história vira **um** PR, que também fecha as tarefas dela. O PR cita cada issue com a sua própria palavra, por exemplo `Closes #7, closes #8, closes #9`: o GitHub só fecha o número que vem logo depois de cada `Closes`. Um PR que cita duas histórias é recusado: o Claude recusa o questionário e a homologação de um PR que cite duas histórias. Abra um PR para cada.
 
 ### Como refinar
 
@@ -201,7 +203,7 @@ Diga `rastrear o #N`. O Claude mostra a árvore: a hipótese (o porquê), o épi
 
 ### Como ver as métricas
 
-Diga `fechar sprint`: antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com a sprint anterior. "Sem dados" é normal nas primeiras sprints.
+Diga "métricas" ou "como estamos indo": o Claude roda `python tools/esteira.py metricas --sprint "<Sprint atual do docs/ROADMAP.md>"` e mostra os números da sprint em andamento. No `fechar sprint`, antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com a sprint anterior. "Sem dados" é normal nas primeiras sprints.
 
 ### Decisões que travam histórias
 
@@ -249,7 +251,7 @@ Hoje o PC 24h ainda não funciona (veja a seção abaixo). Enquanto isso, quem d
 | 1 | Qualquer um | Registrar com `tive uma ideia` |
 | 2 | Qualquer um | Refinar: a issue precisa da seção "Critérios de aceite". Peça ao Claude: "vamos refinar a #N" (etiqueta `refinando`) |
 | 3 | **Arthur** | Colocar `pronto-para-agente`. O John pede ao Arthur |
-| 4 | Quem desenvolve | Desenvolver com o Claude, abrir o PR citando `Closes #N` |
+| 4 | Quem desenvolve | Desenvolver com o Claude, abrir o PR citando `Closes #N` (uma palavra por issue) |
 
 Quando o PC 24h existir, o passo 4 passa a ser dele.
 

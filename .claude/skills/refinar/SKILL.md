@@ -9,7 +9,7 @@ description: 'Refina uma issue: nível, prioridade, tamanho, pai e hipótese. Us
 2. Descubra a issue (número). Se não disseram, pergunte qual.
 3. Pergunte, **uma pergunta por vez**:
    - Nível: épico, história ou tarefa?
-   - Prioridade, explicando em uma linha: P0 = urgente, para tudo; P1 = importante, entra já; P2 = normal; P3 = pode esperar.
+   - Prioridade, explicando em uma linha: P0 = bloqueia o marco atual ou quebra o jogo; P1 = necessária para fechar o marco atual; P2 = próximo horizonte; P3 = algum dia (sempre relativa ao marco atual, revista no fechamento da sprint).
    - Tamanho (só se for história): P, M ou G?
    - Pai: tarefa vai sob uma história; história vai sob um épico; épico não tem pai. Qual o número?
    - Hipótese (opcional): qual (`H-xx`) esta issue ajuda a testar?
