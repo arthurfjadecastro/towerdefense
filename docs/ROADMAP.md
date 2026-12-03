@@ -37,13 +37,13 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 ### Itens da Sprint 1
 
-Estrutura documentada aqui; as issues só são criadas na publicação, com o "ok" do Arthur. As tarefas de cada história são criadas no refinamento, quando a história for trabalhada.
+As issues estão no GitHub, no milestone **Sprint 1** (épico #17). As tarefas de cada história são criadas no refinamento, quando a história for trabalhada.
 
 | Nível | Título | Prioridade | Tamanho | Responsável |
 |---|---|---|---|---|
 | Épico | Preparação do Marco 1 | P0 | — | Arthur |
 | História | Como jogador, quero abrir o jogo pelo link no celular para testar cada versão (projeto Godot, tela inicial com versão, export web, GitHub Pages). **Depende das decisões D10 e D11** | P0 | M | Arthur |
-| História | Como gestores, queremos as decisões D1–D11 do escopo confirmadas para começar o Marco 1 sem retrabalho (D10: 2D, 2,5D ou 3D; D11: versão do Godot e renderizador, decididas por Arthur e John juntos) | P0 | M | John e Arthur |
+| Pedidos | Decisões D1–D11 do escopo, um pedido de resposta cada (#23–#33). D10 e D11 são P0 e travam a tela inicial | P0/P1 | — | Arthur e John |
 | História | Como gestores, queremos saber quem fez cada commit para o briefing ser confiável | P1 | P | Arthur e John |
 | História | Como jogador, quero ver as 3 rotas da praia sem rolar a tela e tocar nas tropas com o dedo (greybox) | P1 | M | Arthur |
 | História | Como gestores, queremos as metas de tempo para matar e a tabela de status v0 | P1 | M | John |
@@ -64,18 +64,6 @@ Etapas de uma sprint, nesta ordem: **planejamento → execução → revisão �
 | Mais adiante | Marcos 2 e 3 | Veredito do teste do Marco 1 |
 
 Datas só existem para a sprint atual. As demais ganham data quando entram como sprint.
-
-### Backlog a criar na publicação
-
-Itens pedidos antes de a esteira estar no GitHub. Na publicação, cada um vira uma issue `futuro` com o texto original no corpo; depois disso, esta lista é apagada (o GitHub passa a ser a fonte).
-
-| Data | Quem pediu | Texto original | Natureza | Observação |
-|---|---|---|---|---|
-| 2026-12-01 | Arthur | "deixar em backlog para discutir com john sobre: Revisão crítica de gameplay" | `definicao` | Discutir com o John; escopo a definir na conversa |
-| 2026-12-02 | Arthur | "deixar pendente de definição arthur e john definirem se vai ser 2d, 2,5D ou 3d para termos a resposta em como avançar aqui no godot" | `definicao` + `decisao`, P0 | Decisão D10 do escopo; bloqueia a história da tela inicial. Entra na Sprint 1 (não em `futuro`); será criada como **pedido** (`pedir`): quem responde Arthur e John, regra `todos`, destrava a história da tela inicial |
-| 2026-12-02 | Arthur | "antes vamos precisar decidir qual godot usar né, então fica pendente de arthur e john para avançarmos" | `definicao` + `decisao`, P0 | Decisão D11 do escopo (versão do Godot e renderizador); bloqueia a história da tela inicial. Entra na Sprint 1; será criada como **pedido** (`pedir`): quem responde Arthur e John, regra `todos`, destrava a história da tela inicial |
-
-Na publicação, a história "decisões D1–D11" vira **um pedido por decisão** (`pedir`): D10 e D11 com Arthur e John; D1–D9 com John e Arthur, conforme o escopo de cada uma.
 
 ---
 
@@ -119,4 +107,5 @@ Quem decide o ajuste são vocês.
 
 | Data | Sprint | O que mudou | Por quê |
 |---|---|---|---|
+| 2026-12-03 | 1 | Esteira publicada; Sprint 1 criada no GitHub; a história "decisões D1–D11" virou 11 pedidos de resposta; "Revisão crítica de gameplay" no backlog futuro (#34) | Publicação da esteira (#1) |
 | 2026-12-01 | 1 | Roadmap criado; MVP em 3 marcos + preparação | Propostas P0 e escopo v1.0 |
