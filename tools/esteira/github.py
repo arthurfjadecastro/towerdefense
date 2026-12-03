@@ -1,0 +1,104 @@
+"""Cliente GitHub só-REST sobre a CLI `gh` (GraphQL é bloqueado na nuvem)."""
+import json
+import re
+import subprocess
+import time
+from typing import Any, Callable
+
+LENTO = 'GitHub lento; tente de novo'
+CODIGO_LENTO = 124  # como o `timeout` do coreutils
+
+
+class GitHubIndisponivel(Exception):
+    """GitHub fora do ar, sem login ou resposta inválida."""
+
+
+class GitHubLento(GitHubIndisponivel):
+    """Uma chamada passou do limite de tempo, ou acabou o prazo total da coleta."""
+
+
+def executar_gh(args: list[str], entrada: str | None = None,
+                timeout: float = 60) -> tuple[int, str]:
+    try:
+        r = subprocess.run(args, input=entrada, capture_output=True, text=True,
+                           encoding='utf-8', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return CODIGO_LENTO, f'{LENTO} (sem resposta em {timeout:g} s)'
+    except (OSError, subprocess.SubprocessError) as erro:
+        return 127, str(erro)
+    return r.returncode, (r.stdout if r.returncode == 0 else (r.stderr or r.stdout))
+
+
+class GitHub:
+    """`timeout`: limite de cada chamada, em segundos. `prazo`: tempo total, contado da criação;
+    acabado o prazo, toda chamada levanta `GitHubLento` sem chamar o `gh`."""
+
+    def __init__(self, repo: str,
+                 executar: Callable[[list[str], str | None, float], tuple[int, str]] = executar_gh,
+                 timeout: float = 60, prazo: float | None = None,
+                 relogio: Callable[[], float] = time.monotonic):
+        self.repo = repo
+        self._executar = executar
+        self.timeout = timeout
+        self.prazo = prazo
+        self._relogio = relogio
+        self._fim = None if prazo is None else relogio() + prazo
+
+    def _limite(self) -> float:
+        if self._fim is None:
+            return self.timeout
+        restante = self._fim - self._relogio()
+        if restante <= 0:
+            raise GitHubLento(LENTO)
+        return min(self.timeout, restante)
+
+    def _chamar(self, metodo: str, caminho: str, dados: dict | None = None) -> Any:
+        args = ['gh', 'api', '-X', metodo, caminho]
+        entrada = None
+        if dados is not None:
+            args += ['--input', '-']
+            entrada = json.dumps(dados)
+        codigo, saida = self._executar(args, entrada, self._limite())
+        if codigo == CODIGO_LENTO:
+            raise GitHubLento(LENTO)
+        if codigo != 0:
+            if metodo == 'GET' and 'HTTP 404' in saida:
+                return None
+            raise GitHubIndisponivel(saida.strip() or f'gh terminou com código {codigo}')
+        if not saida.strip():
+            return None
+        try:
+            return json.loads(saida)
+        except ValueError as erro:
+            raise GitHubIndisponivel(f'resposta inválida do GitHub: {erro}')
+
+    def get(self, caminho: str) -> Any:
+        return self._chamar('GET', caminho)
+
+    def post(self, caminho: str, dados: dict) -> Any:
+        return self._chamar('POST', caminho, dados)
+
+    def put(self, caminho: str, dados: dict) -> Any:
+        return self._chamar('PUT', caminho, dados)
+
+    def patch(self, caminho: str, dados: dict) -> Any:
+        return self._chamar('PATCH', caminho, dados)
+
+    def delete(self, caminho: str) -> None:
+        self._chamar('DELETE', caminho)
+
+
+def repo_do_remoto(url: str) -> str | None:
+    """Extrai `owner/repo` de URL https, ssh ou de proxy."""
+    url = url.strip()
+    if url.endswith('.git'):
+        url = url[:-4]
+    url = url.rstrip('/')
+    if re.match(r'^[\w.-]+@[\w.-]+:', url):
+        caminho = url.split(':', 1)[1]
+    else:
+        caminho = re.sub(r'^[a-z+]+://[^/]+', '', url)
+    partes = [p for p in caminho.split('/') if p]
+    if len(partes) < 2:
+        return None
+    return f'{partes[-2]}/{partes[-1]}'

@@ -1,0 +1,689 @@
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from tests.esteira.fake_github import FakeGitHub
+from tools.esteira.github import GitHubIndisponivel, GitHubLento
+from tools.esteira.homologacao import MARCADOR
+from tools.esteira.painel import alertas_de_problemas, coletar, esperando, ler_sprint, montar_menu, renderizar
+
+REPO = 'arthurfjadecastro/towerdefense'
+R = f'repos/{REPO}'
+
+
+def commit(autor='John', msg='x'):
+    return {'commit': {'author': {'name': autor}, 'message': msg}}
+
+
+def pr(n, labels=(), titulo='PR', sha=None):
+    return {'number': n, 'title': titulo, 'html_url': f'https://x/pull/{n}',
+            'labels': [{'name': l} for l in labels], 'head': {'sha': sha or f'sha{n}'}}
+
+
+def comentario_hom(pessoa, login, sha='sha7', veredito='homologo'):
+    corpo = (f'{MARCADOR}\n<!--json:' + json.dumps({
+        'pessoa': pessoa, 'veredito': veredito, 'criterios': {}, 'comentario': '', 'sha': sha}) + '-->')
+    return {'body': corpo, 'user': {'login': login}, 'created_at': '2026-12-01T10:00:00Z'}
+
+
+def issue(n, labels=(), assignee=None, corpo='', state='open'):
+    return {'number': n, 'title': f'Issue {n}', 'html_url': f'https://x/issues/{n}',
+            'state': state, 'body': corpo,
+            'labels': [{'name': l} for l in labels],
+            'assignees': [{'login': assignee}] if assignee else []}
+
+
+def respostas(prs=(), issues=(), run=None, pages=None, extra=None):
+    r = {
+        ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
+        ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): list(issues),
+        ('GET', f'{R}/pulls?state=open&per_page=100'): list(prs),
+        ('GET', f'{R}/actions/runs?per_page=1&branch=main'):
+            {'workflow_runs': [run] if run else []},
+        ('GET', f'{R}/pages'): pages,
+    }
+    r.update(extra or {})
+    return r
+
+
+def coleta(pessoa='Arthur', local=False, sprint=None, **kw):
+    gh = FakeGitHub(respostas(**kw))
+    return coletar(gh, pessoa, local, sprint if sprint is not None else {'Milestone no GitHub': 'Sprint 1'})
+
+
+PR_JOHN = {('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('John')],
+           ('GET', f'{R}/issues/7/comments?per_page=100'): []}
+
+
+class TestMenu(unittest.TestCase):
+    def test_build_quebrado_vem_primeiro(self):
+        p = coleta(run={'conclusion': 'failure', 'html_url': 'https://x/run'})
+        self.assertEqual(montar_menu(p)[0], 'Ver o que quebrou')
+
+    def test_pr_do_john_no_topo_para_arthur(self):
+        kw = dict(prs=[pr(7)], extra=PR_JOHN, pages={'html_url': 'https://site'})
+        m = montar_menu(coleta('Arthur', **kw))
+        self.assertLess(m.index('Revisar PR do John'), m.index('Testar'))
+        self.assertNotIn('Revisar PR do John', montar_menu(coleta('John', **kw)))
+
+    def test_testar_some_sem_nada(self):
+        self.assertNotIn('Testar', montar_menu(coleta()))
+
+    def test_testar_aparece_com_pr_homologacao(self):
+        p = coleta(prs=[pr(3, ['homologacao'])],
+                   extra={('GET', f'{R}/pulls/3/commits?per_page=100'): [commit('Arthur')],
+                          ('GET', f'{R}/issues/3/comments?per_page=100'): []})
+        self.assertIn('Testar', montar_menu(p))
+
+    def test_opcoes_base_na_ordem(self):
+        m = montar_menu(coleta(pages={'html_url': 'https://site'}))
+        self.assertEqual(m, ['Testar', 'O que está comigo', 'Andamento completo',
+                             'Adicionar algo novo',
+                             'Gestão (riscos, decisões, roadmap, sprint)', 'Ajuda'])
+
+    def test_fechar_sprint(self):
+        self.assertIn('Fechar a sprint', montar_menu(coleta(sprint={'Etapa': 'revisão'})))
+        self.assertIn('Fechar a sprint', montar_menu(coleta(sprint={'_restam': -1})))
+        self.assertNotIn('Fechar a sprint', montar_menu(coleta(sprint={'_restam': 2})))
+
+    def test_john_nunca_ve_aprovar(self):
+        p = coleta('John', prs=[pr(7)], extra=PR_JOHN, pages={'html_url': 'https://s'},
+                   run={'conclusion': 'failure'})
+        m = montar_menu(p)
+        self.assertFalse([o for o in m if 'Aprovar' in o])
+        self.assertIn('Ver o que espera o Arthur', m)
+
+    def test_arthur_local_ve_pc(self):
+        self.assertIn('Ver o que o PC está fazendo', montar_menu(coleta('Arthur', local=True)))
+        self.assertNotIn('Ver o que o PC está fazendo', montar_menu(coleta('Arthur', local=False)))
+        self.assertNotIn('Ver o que o PC está fazendo', montar_menu(coleta('John', local=True)))
+
+
+def com_label(label, itens):
+    """Resposta da busca de itens abertos com um label restrito (uma busca por label)."""
+    return {('GET', f'{R}/issues?labels={label}&state=open&per_page=100'): list(itens)}
+
+
+def eventos(n, *rotulos):
+    """Eventos `labeled` do item n, na ordem: pares (label, login)."""
+    return {('GET', f'{R}/issues/{n}/events?per_page=100'): [
+        {'event': 'labeled', 'label': {'name': l}, 'actor': {'login': quem}} for l, quem in rotulos]}
+
+
+class TestEsperando(unittest.TestCase):
+    def test_label_invalido_vira_alerta(self):
+        p = coleta(prs=[pr(9, ['aprovado-arthur'])],
+                   extra={**com_label('aprovado-arthur', [pr(9, ['aprovado-arthur'])]),
+                          **eventos(9, ('aprovado-arthur', 'Johnmaycon15')),
+                          ('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
+                          ('GET', f'{R}/issues/9/comments?per_page=100'): []})
+        self.assertIn('Label aprovado-arthur no #9 foi colocado por Johnmaycon15 e será ignorado',
+                      p.alertas)
+        self.assertIn('Label aprovado-arthur no #9', renderizar(p))
+
+    def test_label_do_arthur_nao_alerta(self):
+        p = coleta(issues=[issue(4, ['refazer'])],
+                   extra={**com_label('refazer', [issue(4, ['refazer'])]),
+                          **eventos(4, ('refazer', 'Johnmaycon15'), ('refazer', 'arthurfjadecastro'))})
+        self.assertEqual(p.alertas, [])
+
+    def test_refazer_do_nao_homologo_do_john_nao_alerta(self):
+        pr7 = pr(7, ['refazer'])
+        p = coleta(prs=[pr7],
+                   extra={**PR_JOHN, **com_label('refazer', [pr7]),
+                          **eventos(7, ('refazer', 'Johnmaycon15')),
+                          ('GET', f'{R}/issues/7/comments?per_page=100'): [
+                              comentario_hom('John', 'Johnmaycon15', veredito='nao')]})
+        self.assertEqual(p.alertas, [])
+
+    def test_refazer_do_john_sem_nao_homologo_alerta(self):
+        pr7 = pr(7, ['refazer'])
+        outra_conta = dict(comentario_hom('John', 'claude-bot', veredito='nao'), author_association='COLLABORATOR')
+        for comentarios in ([], [outra_conta]):
+            p = coleta(prs=[pr7],
+                       extra={**PR_JOHN, **com_label('refazer', [pr7]),
+                              **eventos(7, ('refazer', 'Johnmaycon15')),
+                              ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios})
+            self.assertEqual(p.alertas, ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])
+
+    def test_ideia_nova_fora_da_sprint_tambem_alerta(self):
+        ideia = issue(12, ['ideia', 'entrada', 'pronto-para-agente'])  # "novo": sem milestone
+        p = coleta(extra={**com_label('pronto-para-agente', [ideia]),
+                          **eventos(12, ('pronto-para-agente', 'Johnmaycon15'))})
+        self.assertIn('Label pronto-para-agente no #12 foi colocado por Johnmaycon15 e será ignorado',
+                      p.alertas)
+
+    def test_uma_busca_por_label_restrito(self):
+        gh = FakeGitHub(respostas())
+        coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        buscas = sorted(c for m, c, d in gh.chamadas if '?labels=' in c and 'labels=decisao' not in c)
+        self.assertEqual(buscas, [f'{R}/issues?labels={l}&state=open&per_page=100'
+                                  for l in ('aprovado-arthur', 'pronto-para-agente', 'refazer')])
+
+    def test_pr_aberto_pelo_john_e_do_john(self):
+        # commits feitos na nuvem com outro nome; o autor do PR é o John
+        pr7 = {**pr(7), 'user': {'login': 'Johnmaycon15'}}
+        p = coleta(prs=[pr7], extra={('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Claude')],
+                                     ('GET', f'{R}/issues/7/comments?per_page=100'): []})
+        self.assertIn('Revisar PR do John', montar_menu(p))
+
+    def test_arthur_espera_pr_do_john_e_decisao(self):
+        d = issue(5, ['decisao'])
+        p = coleta(prs=[pr(7)], issues=[d],
+                   extra={**PR_JOHN, ('GET', f'{R}/issues/5/comments?per_page=100'):
+                          [{'body': '@arthurfjadecastro qual cor?', 'user': {'login': 'x'}}]})
+        textos = [i.texto for i in esperando(p)]
+        self.assertEqual(len(textos), 2)
+        self.assertTrue(any('#7' in t for t in textos))
+        self.assertTrue(any('#5' in t for t in textos))
+
+    def test_arthur_pr_do_john_ja_homologado_nao_espera(self):
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
+            comentario_hom('Arthur', 'arthurfjadecastro')]}
+        p = coleta(prs=[pr(7)], extra=extra)
+        self.assertEqual(esperando(p), [])
+
+    def test_homologacao_de_versao_anterior_nao_tira_da_revisao(self):
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
+            comentario_hom('Arthur', 'arthurfjadecastro', sha='antigo')]}
+        p = coleta(prs=[pr(7)], extra=extra)
+        self.assertIn('Revisar PR do John', montar_menu(p))
+
+    def test_arthur_declarado_pela_conta_do_john_nao_tira_da_revisao(self):
+        extra = {**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [
+            comentario_hom('Arthur', 'Johnmaycon15')]}
+        p = coleta(prs=[pr(7)], extra=extra)
+        self.assertIn('Revisar PR do John', montar_menu(p))
+        self.assertTrue(any('#7' in i.texto for i in esperando(p)))
+
+    def test_so_historia_e_oferecida_para_autorizar(self):
+        corpo = '## Critérios de aceite\n- [ ] algo\n'
+        p = coleta(issues=[issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
+                           issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
+                           issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo)])
+        textos = [x.texto for x in esperando(p)]
+        self.assertEqual([t for t in textos if 'Pronta para autorizar' in t],
+                         ['Pronta para autorizar: #9 Issue 9'])
+
+    def test_arthur_issue_refinando_com_criterios(self):
+        corpo = '## Critérios de aceite\n- [ ] funciona\n'
+        p = coleta(issues=[issue(6, ['refinando'], corpo=corpo),
+                           issue(8, ['refinando'], corpo='sem nada')])
+        textos = [i.texto for i in esperando(p)]
+        self.assertEqual(len(textos), 1)
+        self.assertIn('#6', textos[0])
+
+    def test_john_espera(self):
+        d = issue(5, ['decisao'])
+        p = coleta('John', prs=[pr(7, ['refazer'])],
+                   issues=[issue(2, assignee='Johnmaycon15'), d, issue(3, assignee='Johnmaycon15', state='closed')],
+                   extra={**PR_JOHN, ('GET', f'{R}/issues/7/events'): [],
+                          ('GET', f'{R}/issues/5/comments?per_page=100'):
+                              [{'body': 'John, o que acha?', 'user': {'login': 'x'}}]})
+        textos = ' | '.join(i.texto for i in esperando(p))
+        for n in ('#2', '#5', '#7'):
+            self.assertIn(n, textos)
+        self.assertNotIn('#3', textos)
+
+
+class TestResiliencia(unittest.TestCase):
+    def test_github_fora_do_ar(self):
+        class Fora(FakeGitHub):
+            def _chamar(self, *a, **k):
+                raise GitHubIndisponivel('sem rede')
+        p = coletar(Fora(), 'Arthur', False, {})
+        self.assertTrue(p.erro)
+        txt = renderizar(p)
+        self.assertIn('GitHub indisponível', txt)
+        self.assertIn('Ajuda', txt)
+        self.assertIsInstance(montar_menu(p), list)
+
+    def test_renderizar_cabecalho_e_numeracao(self):
+        p = coleta(sprint={'Sprint': '1', 'Marco': '0 · Preparação', '_dia': 2, '_total': 7},
+                   pages={'html_url': 'https://site'})
+        txt = renderizar(p)
+        self.assertIn('Sprint 1, dia 2 de 7', txt)
+        self.assertIn('https://site', txt)
+        self.assertIn('1. Testar', txt)
+        self.assertNotIn('ESPERANDO VOCÊ', txt)
+
+
+class TestPrazo(unittest.TestCase):
+    def test_github_lento_mostra_o_que_ja_tem(self):
+        from tools.esteira.github import GitHub
+        respostas_json = {'actions/runs?per_page=1&branch=main': '{"workflow_runs": [{"conclusion": "failure"}]}',
+                          'pages': '{"html_url": "https://site"}'}
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 15  # cada chamada demora 15 s
+            return 0, respostas_json.get(args[4].replace(R + '/', ''), '[]')
+
+        gh = GitHub(REPO, executar, timeout=10, prazo=40, relogio=lambda: agora[0])
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        self.assertEqual(p.erro, 'GitHub lento; tente de novo')
+        self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
+        self.assertEqual(p.link_dia, 'https://site')
+        self.assertIn('GitHub lento; tente de novo', renderizar(p))
+        self.assertIn('Ver o que quebrou', montar_menu(p))
+
+
+ABERTAS = ('GET', f'{R}/issues?state=open&per_page=100')
+
+
+def aberta(n, labels=(), autor='arthurfjadecastro', assignee=None, titulo=None):
+    i = issue(n, labels, assignee)
+    i['user'] = {'login': autor}
+    if titulo:
+        i['title'] = titulo
+    return i
+
+
+def subs(n, *filhos):
+    return {('GET', f'{R}/issues/{n}/sub_issues?per_page=100'): [{'number': f} for f in filhos]}
+
+
+class TestPrioridadeEValidacao(unittest.TestCase):
+    def test_esperando_ordenado_por_prioridade(self):
+        itens = [issue(2, ['P2', 'historia'], assignee='Johnmaycon15'),
+                 issue(3, ['P0', 'tarefa'], assignee='Johnmaycon15'),
+                 issue(5, ['P3', 'tarefa'], assignee='Johnmaycon15'),
+                 issue(4, ['P1', 'tarefa'], assignee='Johnmaycon15'),
+                 issue(1, ['historia'], assignee='Johnmaycon15')]
+        p = coleta('John', issues=itens)
+        self.assertEqual([i.texto.split()[3] for i in esperando(p)], ['#3', '#4', '#2', '#5', '#1'])
+
+    def test_pr_herda_prioridade_da_historia(self):
+        p0 = issue(20, ['historia', 'P0'])
+        p3 = issue(21, ['historia', 'P3'])
+        pr7 = {**pr(7), 'body': 'Closes #21'}
+        pr8 = {**pr(8), 'body': 'Closes #20'}
+        extra = {**PR_JOHN, ('GET', f'{R}/pulls/8/commits?per_page=100'): [commit('John')],
+                 ('GET', f'{R}/issues/8/comments?per_page=100'): []}
+        p = coleta(prs=[pr7, pr8], issues=[p3, p0], extra=extra)
+        self.assertEqual([i.texto.split(':')[1].split()[0] for i in esperando(p)], ['#8', '#7'])
+
+    def test_tarefa_sem_pai_vira_alerta_antes_dos_itens(self):
+        t = aberta(5, ['tarefa', 'P1', 'refinando'], titulo='Soltinha')
+        d = issue(6, ['decisao'])
+        p = coleta(issues=[d], extra={ABERTAS: [t], **subs(9), ('GET', f'{R}/issues/6/comments?per_page=100'):
+                                      [{'body': '@arthurfjadecastro?', 'user': {'login': 'x'}}]})
+        itens = esperando(p)
+        self.assertIn('#5 Soltinha: Tarefa sem história-pai', itens[0].texto)
+        self.assertIn('#6', itens[1].texto)
+        self.assertIn('ALERTA             #5 Soltinha: Tarefa sem história-pai', renderizar(p))
+
+    def test_tarefa_com_pai_nao_alerta(self):
+        h = aberta(4, ['historia', 'P1', 'tam-P', 'refinando'])
+        t = aberta(5, ['tarefa', 'P1', 'refinando'])
+        p = coleta(extra={ABERTAS: [h, t], **subs(4, 5)})
+        self.assertEqual(p.pais, {5: 4})
+        self.assertEqual([q.texto for q in p.problemas], ['História sem épico'])
+        self.assertNotIn('História sem épico', renderizar(p))
+
+    def test_john_so_ve_alertas_dos_seus_itens(self):
+        meu = aberta(5, ['tarefa', 'P1', 'refinando'], autor='Johnmaycon15')
+        atribuido = aberta(6, ['tarefa', 'P1', 'refinando'], assignee='Johnmaycon15')
+        alheio = aberta(7, ['tarefa', 'P1', 'refinando'])
+        p0 = aberta(8, ['tarefa', 'P0', 'refinando'])
+        extra = {ABERTAS: [meu, atribuido, alheio, p0]}
+        textos = lambda pessoa: ' | '.join(a for a in alertas_de_problemas(coleta(pessoa, extra=extra)))
+        john = textos('John')
+        for n in ('#5', '#6'):
+            self.assertIn(n, john)
+        self.assertNotIn('#7', john)
+        self.assertIn('#8 Issue 8: P0 aberto sem responsável', john)
+        arthur = textos('Arthur')
+        for n in ('#5', '#6', '#7', '#8'):
+            self.assertIn(n, arthur)
+
+    def test_issue_sem_milestone_entra_na_validacao(self):
+        p = coleta(issues=[], extra={ABERTAS: [aberta(5, ['historia', 'P1', 'refinando'])]})
+        self.assertIn('História sem tamanho (P, M ou G)', [q.texto for q in p.problemas])
+
+    def test_prs_na_listagem_sao_ignorados(self):
+        pr_na_lista = {**aberta(9, ['P0']), 'pull_request': {}}
+        p = coleta(extra={ABERTAS: [pr_na_lista]})
+        self.assertEqual(p.abertas, [])
+
+    def test_linha_p0_abertos(self):
+        p = coleta(extra={ABERTAS: [aberta(5, ['P0', 'tarefa'], assignee='x', titulo='Corrigir tiro'),
+                                    aberta(6, ['P1'])]})
+        self.assertIn('P0 ABERTOS  1: Corrigir tiro', renderizar(p))
+        self.assertNotIn('P0 ABERTOS', renderizar(coleta()))
+
+    def test_prazo_esgotado_na_varredura_de_pais(self):
+        h = aberta(4, ['historia', 'P1', 'refinando'])
+        p = coleta(extra={ABERTAS: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'):
+                          GitHubLento('GitHub lento; tente de novo')})
+        self.assertFalse(p.validacao_completa)
+        self.assertEqual(p.problemas, [])
+        self.assertIsNone(p.erro)
+        txt = renderizar(p)
+        self.assertIn('Validação incompleta (GitHub lento)', txt)
+        self.assertIn('Ajuda', txt)
+
+    def test_validacao_completa_por_padrao(self):
+        p = coleta()
+        self.assertTrue(p.validacao_completa)
+        self.assertNotIn('Validação incompleta', renderizar(p))
+
+
+class TestLerSprint(unittest.TestCase):
+    def _arq(self, texto):
+        d = tempfile.mkdtemp()
+        c = Path(d) / 'ROADMAP.md'
+        c.write_text(texto, encoding='utf-8')
+        return str(c)
+
+    TEXTO = ('# R\n\n## Sprint atual\n\n- Sprint: 1\n- Datas: 2026-12-01 a 2026-12-07\n'
+             '- Objetivo: algo: bom\n\n## Outra\n- X: y\n')
+
+    def test_campos_e_calculos(self):
+        s = ler_sprint(self._arq(self.TEXTO), hoje=date(2026, 12, 3))
+        self.assertEqual(s['Sprint'], '1')
+        self.assertEqual(s['Objetivo'], 'algo: bom')
+        self.assertNotIn('X', s)
+        self.assertEqual((s['_dia'], s['_total'], s['_restam']), (3, 7, 4))
+
+    def test_limites(self):
+        s = ler_sprint(self._arq(self.TEXTO), hoje=date(2026, 11, 20))
+        self.assertEqual(s['_dia'], 0)
+        s = ler_sprint(self._arq(self.TEXTO), hoje=date(2026, 12, 20))
+        self.assertEqual((s['_dia'], s['_restam']), (7, -13))
+
+    def test_sem_arquivo_ou_secao(self):
+        self.assertEqual(ler_sprint('/nao/existe.md'), {})
+        self.assertEqual(ler_sprint(self._arq('# nada\n')), {})
+
+    def test_sem_datas(self):
+        s = ler_sprint(self._arq('## Sprint atual\n- Sprint: 2\n'))
+        self.assertEqual(s, {'Sprint': '2'})
+
+
+if __name__ == '__main__':
+    unittest.main()
+
+
+# ---------- Plano 1.3: pedidos de resposta e dependências ----------
+from datetime import date as _date  # noqa: E402
+
+from tools.esteira.pedidos import Resposta, formatar_resposta  # noqa: E402
+
+DECISAO = ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100')
+
+
+def corpo_pedido(quem=('Arthur', 'John'), regra='todos', rec='A'):
+    return ('## Pergunta\nQual versão?\n\n## Opções\n- A: 4.3\n- B: 4.4\n\n'
+            f'## Recomendação\n{rec}\n\n## Quem responde\n' + '\n'.join(f'- {q}' for q in quem) +
+            f'\n\n## Regra\n{regra}\n')
+
+
+def pedido_issue(n, titulo='D11 · Versão do Godot', labels=('decisao', 'P0'), criada='2026-12-01T10:00:00Z', **kw):
+    i = aberta(n, list(labels), titulo=titulo)
+    i['body'] = corpo_pedido(**kw)
+    i['created_at'] = criada
+    return i
+
+
+def com_resposta(pessoa, login, opcao='A', quando='2026-12-02T09:00:00Z'):
+    return {'body': formatar_resposta(Resposta(pessoa, login, opcao, '', quando)), 'user': {'login': login}}
+
+
+def coments(n, *cs):
+    return {('GET', f'{R}/issues/{n}/comments?per_page=100'): list(cs)}
+
+
+class TestPedidosNoPainel(unittest.TestCase):
+    def _coleta(self, pessoa, pedidos, comentarios=None, abertas=None, hoje=_date(2026, 12, 2), **kw):
+        extra = {DECISAO: pedidos, ABERTAS: abertas if abertas is not None else list(pedidos), **(comentarios or {})}
+        p = coleta(pessoa, extra=extra, **kw)
+        p.hoje = hoje
+        return p
+
+    def test_uma_chamada_de_decisao_e_pedido_lido(self):
+        gh = FakeGitHub(respostas(extra={DECISAO: [pedido_issue(5)], ABERTAS: [], **coments(5)}))
+        p = coletar(gh, 'John', False, {'Milestone no GitHub': 'Sprint 1'})
+        caminhos = [c[1] for c in gh.chamadas]
+        self.assertEqual(caminhos.count(DECISAO[1]), 1)
+        self.assertEqual([(x.numero, e, o) for x, e, o in p.pedidos], [(5, 'aguardando', None)])
+
+    def test_pedido_pendente_aparece_no_topo_e_sem_alerta_p0(self):
+        p5 = pedido_issue(5)
+        p = self._coleta('John', [p5], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        itens = esperando(p)
+        self.assertEqual(itens[0].texto, 'D11 · Versão do Godot · responda: A, B · recomendação: A')
+        self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
+        txt = renderizar(p)
+        self.assertNotIn('P0 aberto sem responsável', txt)
+        self.assertTrue(txt.splitlines()[[l.startswith('ESPERANDO') for l in txt.splitlines()].index(True)]
+                        .startswith('ESPERANDO VOCÊ     1 itens: D11'))
+
+    def test_quem_ja_respondeu_nao_ve_a_linha(self):
+        p = self._coleta('Arthur', [pedido_issue(5)], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        self.assertEqual([i.texto for i in esperando(p) if 'responda' in i.texto], [])
+
+    def test_pronto_e_conflito(self):
+        pronto = self._coleta('Arthur', [pedido_issue(5)], coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')))
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        conflito = lambda pessoa: self._coleta(pessoa, [pedido_issue(5)], coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro', 'A'), com_resposta('John', 'Johnmaycon15', 'B')))
+        for pessoa in ('Arthur', 'John'):
+            self.assertTrue(esperando(conflito(pessoa))[0].texto.startswith('Em conflito: #5'))
+
+    def test_pronto_so_para_quem_esta_na_lista(self):
+        p = self._coleta('John', [pedido_issue(5, quem=('Arthur',))],
+                         coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
+        self.assertEqual(esperando(p), [])
+
+    def test_issue_decisao_antiga_mantem_comportamento_sem_duplicar(self):
+        velha = aberta(6, ['decisao', 'P0'], titulo='D3 · antiga')
+        velha['body'] = 'texto livre'
+        p = self._coleta('Arthur', [velha], {**coments(6, {'body': '@arthurfjadecastro?', 'user': {'login': 'x'}})},
+                         issues=[velha])
+        textos = [i.texto for i in esperando(p)]
+        self.assertEqual(p.pedidos, [])
+        self.assertEqual(sum('#6' in t and 'Decisão pedida' in t for t in textos), 1)
+        self.assertIn('#6 D3 · antiga: P0 aberto sem responsável', ' '.join(textos))
+
+    def test_pedido_na_sprint_nao_duplica_a_heuristica_antiga(self):
+        p5 = pedido_issue(5)
+        p = self._coleta('Arthur', [p5], coments(5, {'body': '@arthurfjadecastro?', 'user': {'login': 'x'}}),
+                         issues=[p5])
+        textos = [i.texto for i in esperando(p)]
+        self.assertFalse(any('Decisão pedida' in t for t in textos))
+        self.assertEqual(len(textos), 1)
+
+    def test_p0_sem_responsavel_continua_para_historia_e_nao_estruturado(self):
+        h = aberta(8, ['historia', 'P0', 'tam-P', 'refinando'])
+        p = self._coleta('Arthur', [pedido_issue(5)], coments(5), abertas=[h, pedido_issue(5)])
+        self.assertIn('#8 Issue 8: P0 aberto sem responsável', alertas_de_problemas(p))
+
+    def test_menu_limitado_com_varios_pedidos(self):
+        pedidos = [pedido_issue(n, titulo=f'D{n} · Pergunta bem comprida número {n}') for n in range(10, 18)]
+        cs = {}
+        for i in pedidos:
+            cs.update(coments(i['number']))
+        p = self._coleta('John', pedidos, cs)
+        linhas = renderizar(p).splitlines()
+        esp = [l for l in linhas if l.startswith('ESPERANDO')]
+        self.assertEqual(len(esp), 1)
+        self.assertIn('8 itens', esp[0])
+        self.assertIn('…', esp[0])
+        self.assertLess(len(esp[0]), 400)
+        self.assertEqual(len(montar_menu(p)), len(montar_menu(coleta('John'))))
+
+    def test_pedido_parado_gera_alerta(self):
+        p = self._coleta('Arthur', [pedido_issue(5, criada='2026-11-28T10:00:00Z')], coments(5))
+        self.assertTrue(any('parado' in a.lower() and '#5' in a for a in
+                            [i.texto for i in esperando(p)]))
+        p2 = self._coleta('Arthur', [pedido_issue(5, criada='2026-12-01T10:00:00Z')], coments(5))
+        self.assertFalse(any('parado' in i.texto.lower() for i in esperando(p2)))
+        p3 = self._coleta('Arthur', [pedido_issue(5, criada='2026-11-20T10:00:00Z')],
+                          coments(5, com_resposta('John', 'Johnmaycon15', quando='2026-12-01T10:00:00Z')))
+        self.assertFalse(any('parado' in i.texto.lower() for i in esperando(p3)))
+
+    def test_falha_no_pedido_nao_lanca(self):
+        p = coleta('John', extra={DECISAO: GitHubIndisponivel('x'), ABERTAS: []})
+        self.assertTrue(p.erro)
+        renderizar(p)
+
+
+class TestDependencias(unittest.TestCase):
+    def _p(self, pessoa='Arthur', labels=('historia', 'P1', 'tam-P', 'refinando'), aberto_dep=True):
+        h = aberta(8, list(labels))
+        h['body'] = '## Critérios de aceite\n- [ ] x\n\nDepende de: #5\n'
+        abertas = [h] + ([aberta(5, ['decisao'])] if aberto_dep else [])
+        return coleta(pessoa, issues=[h], extra={ABERTAS: abertas, **subs(8)}), h
+
+    def test_historia_bloqueada_nao_e_oferecida_para_autorizar(self):
+        p, _ = self._p()
+        self.assertFalse(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+
+    def test_sem_dependencia_aberta_e_oferecida(self):
+        p, _ = self._p(aberto_dep=False)
+        self.assertTrue(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+
+    def test_historia_autorizada_com_dependencia_aberta_alerta(self):
+        p, _ = self._p(labels=('historia', 'P1', 'tam-P', 'pronto-para-agente'))
+        self.assertTrue(any('#8' in i.texto and 'depende de #5' in i.texto.lower() for i in esperando(p)))
+        self.assertIn('depende de #5', renderizar(p).lower())
+
+    def test_bloqueios_exposto(self):
+        from tools.esteira.painel import bloqueios
+        p, h = self._p()
+        self.assertEqual(bloqueios(p, h), [5])
+
+
+class TestPedidosFixRound1(unittest.TestCase):
+    def test_orcamento_estourado_nos_comentarios_nao_volta_o_alerta_nem_a_heuristica_antiga(self):
+        p5 = pedido_issue(5)
+        extra = {DECISAO: [p5], ABERTAS: [p5],
+                 ('GET', f'{R}/issues/5/comments?per_page=100'): GitHubLento('GitHub lento; tente de novo')}
+        p = coleta('Arthur', issues=[p5], extra=extra)
+        self.assertIsNone(p.erro)
+        self.assertFalse(p.validacao_completa)
+        self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
+        textos = [i.texto for i in esperando(p)]
+        self.assertFalse(any('Decisão pedida' in t or 'P0 aberto' in t for t in textos))
+        txt = renderizar(p)
+        self.assertIn('Validação incompleta', txt)
+        self.assertNotIn('P0 aberto sem responsável', txt)
+
+    def test_quem_responde_em_minusculas(self):
+        base_ = lambda pessoa, cs: coleta(pessoa, extra={
+            DECISAO: [pedido_issue(5, quem=('arthur', 'john'))], ABERTAS: [], **coments(5, *cs)})
+        pronto = base_('Arthur', [com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')])
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        parado = base_('Arthur', [])
+        parado.hoje = _date(2026, 12, 10)
+        self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(parado)))
+        john = base_('John', [])
+        john.hoje = _date(2026, 12, 10)
+        self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(john)))
+
+
+# ---------- revisão final do Plano 1.3 ----------
+from tools.esteira.pedidos import MARCADOR_RESPOSTA  # noqa: E402
+
+
+def resposta_bruta(dados, login, assoc=None):
+    c = {'body': f'{MARCADOR_RESPOSTA}\n<!--json:{json.dumps(dados)}-->', 'user': {'login': login}}
+    if assoc:
+        c['author_association'] = assoc
+    return c
+
+
+class TestComentarioMalformadoNaoDerrubaOPainel(unittest.TestCase):
+    """C2 (dos.py): um comentário quebrado não pode tirar o "oi" de ninguém."""
+
+    def _p(self, ruim, pessoa='John'):
+        p5 = pedido_issue(5)
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), ruim)}))
+        p = coletar(gh, pessoa, False, {'Milestone no GitHub': 'Sprint 1'})
+        p.hoje = _date(2026, 12, 2)
+        return p
+
+    def test_payloads_ruins_de_conta_da_equipe(self):
+        for ruim in ({'pessoa': ['John'], 'opcao': 'A', 'quando': '2026'},
+                     {'pessoa': 'John', 'opcao': 'A', 'quando': 5},
+                     {'pessoa': 'John', 'opcao': 7, 'quando': '2026-12-02'}):
+            for login in ('Johnmaycon15', 'stranger'):
+                p = self._p(resposta_bruta(ruim, login, 'COLLABORATOR' if login == 'stranger' else None))
+                self.assertIsNone(p.erro, (ruim, login))
+                txt = renderizar(p)
+                self.assertNotIn('GitHub indisponível', txt)
+                self.assertIn('D11', txt)
+                self.assertEqual([(x.numero, e) for x, e, _ in p.pedidos], [(5, 'aguardando')])
+
+    def test_dos_original_de_estranho(self):
+        p = self._p(resposta_bruta({'pessoa': ['John'], 'opcao': 'A', 'quando': '2026'}, 'stranger'))
+        self.assertIsNone(p.erro)
+        self.assertTrue(renderizar(p).startswith('Olá, John'))
+
+    def test_data_nunca_lanca(self):
+        from tools.esteira.painel import _data
+        for valor in (5, None, ['2026-12-01'], {'a': 1}, '', 'xx', 3.5, '2026-13-45'):
+            self.assertIsNone(_data(valor), valor)
+        self.assertEqual(_data('2026-12-01T10:00:00Z'), _date(2026, 12, 1))
+
+    def test_created_at_estranho_nao_quebra(self):
+        p5 = pedido_issue(5, criada=12345)
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(5)}))
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        p.hoje = _date(2026, 12, 2)
+        self.assertIsNone(p.erro)
+        renderizar(p)
+
+
+class TestConfiancaR3NoPainel(unittest.TestCase):
+    def test_resposta_forjada_ignorada_com_alerta(self):
+        p5 = pedido_issue(5)
+        forjada = resposta_bruta({'pessoa': 'John', 'opcao': 'A', 'quando': '2026-12-02T10:00:00Z'},
+                                 'random-stranger', 'NONE')
+        gh = FakeGitHub(respostas(extra={DECISAO: [p5], ABERTAS: [p5], **coments(
+            5, com_resposta('Arthur', 'arthurfjadecastro'), forjada)}))
+        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        self.assertEqual([e for _, e, _ in p.pedidos], ['aguardando'])
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #5', p.alertas)
+        self.assertIn('fora da equipe no #5', renderizar(p))
+
+    def test_homologacao_forjada_nao_tira_pr_do_john_da_revisao(self):
+        forjada = dict(comentario_hom('Arthur', 'random-stranger'), author_association='CONTRIBUTOR')
+        p = coleta(prs=[pr(7)], extra={**PR_JOHN, ('GET', f'{R}/issues/7/comments?per_page=100'): [forjada]})
+        self.assertIn('Revisar PR do John', montar_menu(p))
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #7', p.alertas)
+
+
+class TestDependenciaFalhaFechado(unittest.TestCase):
+    """I1 (failopen.py): sem a lista de abertas, toda dependência conta como aberta."""
+    CORPO = '## Critérios de aceite\n- [ ] x\n\nDepende de: #4'
+
+    def _p(self, abertas, labels=('historia', 'refinando', 'P0', 'tam-M')):
+        hist = issue(9, labels, corpo=self.CORPO)
+        return coleta('Arthur', issues=[hist], extra={ABERTAS: abertas})
+
+    def test_controle_com_dependencia_fechada_oferece(self):
+        p = self._p([])
+        self.assertTrue(any('Pronta para autorizar: #9' in i.texto for i in esperando(p)))
+
+    def test_lista_de_abertas_lenta_nao_oferece(self):
+        p = self._p(GitHubLento('lento'))
+        self.assertFalse(p.validacao_completa)
+        self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
+
+    def test_erro_no_github_nao_oferece(self):
+        from tools.esteira.painel import bloqueios
+        p = self._p([])
+        p.erro = 'sem rede'
+        self.assertEqual(bloqueios(p, p.issues_sprint[0]), [4])
+        self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
+
+    def test_autorizada_com_lista_lenta_alerta(self):
+        p = self._p(GitHubLento('lento'), labels=('historia', 'pronto-para-agente', 'P0', 'tam-M'))
+        self.assertTrue(any('#9' in i.texto and 'depende de #4' in i.texto.lower() for i in esperando(p)))
+        self.assertIn('depende de #4', renderizar(p).lower())

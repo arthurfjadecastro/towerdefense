@@ -1,0 +1,8 @@
+# Claude Code: estado local de cada máquina
+.claude/settings.local.json
+.claude/briefing-state.local.json
+__pycache__/
+
+# Godot 4 (os arquivos .import e export_presets.cfg são versionados)
+.godot/
+build/
