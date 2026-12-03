@@ -323,7 +323,12 @@ def pedidos_para_responder(p: Painel) -> list[Pedido]:
                   key=lambda x: x.numero)
 
 
-_OPCOES_NO_INICIO = re.compile(r'([A-Z0-9]+(?:\s*(?:,|/|\bou\b|\be\b)\s*[A-Z0-9]+)*)\s*(?:[:.\-—]|$)')
+_OPCOES_NO_INICIO = re.compile(r'([A-Z0-9]+(?:\s*(?:,|/|\bou\b|\be\b)\s*[A-Z0-9]+)*)\s*(?=[:,(–—]|[.\-](?:\s|$)|$)')
+
+
+def _pedidos_lidos_do_john(p: Painel) -> set[int]:
+    """Pedidos lidos nesta coleta em que o John está na lista: o menu já os mostra pelo estado."""
+    return {pd.numero for pd, _, _ in p.pedidos if _canonico('John', pd.quem)}
 
 
 def _recomendacao(pedido: Pedido) -> str:
@@ -385,12 +390,12 @@ def _esperando(p: Painel) -> list[Item]:
                                   i.get('html_url', ''), chave_prioridade(i)))
     elif p.pessoa == 'John':
         for i in abertas:
-            if i['number'] in numeros_de_pedidos(p):
-                continue  # pedidos aparecem pelo estado (responder, registrar, conflito), não por atribuição
+            if i['number'] in _pedidos_lidos_do_john(p):
+                continue  # aparecem pelo estado do pedido (responder, registrar, conflito), não por atribuição
             if JOHN in [a.get('login') for a in i.get('assignees', [])]:
                 itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
-            elif ('decisao' in _labels(i)
+            elif (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
                   and _citado(i.get('_ultimo_comentario', ''), 'John')):
                 itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
