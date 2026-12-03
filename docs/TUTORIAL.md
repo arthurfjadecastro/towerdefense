@@ -43,6 +43,17 @@ Um PR só pede homologação **depois** que todos os testes automáticos passam.
 
 Se o John colocar uma etiqueta que é só do Arthur (`pronto-para-agente`, `aprovado-arthur`, `refazer`), ela é ignorada e aparece como alerta no menu do Arthur. Isso é conferido por máquina, não por confiança.
 
+### Voz final por área
+
+Combinado em 2026-12-03: quando vocês dois discordam, a palavra final depende do assunto.
+
+| Área | Exemplos | Voz final |
+|---|---|---|
+| Técnica | Godot, renderizador, ferramentas, arquitetura, build e publicação, esteira | Arthur |
+| Negócio e regras do jogo | Regras e números do GDD, escopo de produto, ondas, economia, testadores | John |
+
+Vocês continuam decidindo juntos: a voz final só desempata. Para desempatar, quem ficou com a outra opção muda a própria resposta (`responder a D10`), e o pedido fica pronto para registrar. Ela não muda quem autoriza e aprova (sempre o Arthur). Quando o assunto mistura as duas áreas (por exemplo a D10, 2D ou 3D, que afeta arte e técnica), o Claude pergunta aos dois qual área pesa mais, em vez de supor.
+
 ---
 
 ## Primeiros passos: Arthur
@@ -295,7 +306,7 @@ Em que estado um pedido pode estar:
 | Estado | Quer dizer |
 |---|---|
 | Aguardando | Falta alguém responder |
-| Em conflito | Todos responderam, mas escolheram opções diferentes. O Claude mostra as respostas lado a lado; vocês conversam. Ele não escolhe por vocês |
+| Em conflito | Todos responderam, mas escolheram opções diferentes. O Claude mostra as respostas lado a lado e diz de quem é a voz final pela área do assunto (veja "Voz final por área"); vocês conversam. Ele não escolhe por vocês |
 | Pronto para registrar | Todos responderam a mesma opção. Falta o "ok" para registrar |
 | Decidido | A decisão foi registrada e o pedido fechado, com a etiqueta `decidido` |
 
