@@ -1,0 +1,5 @@
+{
+  "dirs": ["res://testes"],
+  "include_subdirs": true,
+  "should_exit": true
+}
