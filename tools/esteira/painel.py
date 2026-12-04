@@ -85,7 +85,7 @@ def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
 
 
 def _coletar(gh, base: str, p: Painel) -> None:
-    runs = gh.get(f'{base}/actions/runs?per_page=1&branch=main') or {}
+    runs = gh.get(f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main') or {}
     lista = runs.get('workflow_runs') or []
     p.ultimo_build = lista[0] if lista else None
     pages = gh.get(f'{base}/pages')

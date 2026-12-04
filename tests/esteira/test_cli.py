@@ -30,7 +30,7 @@ def base(extra=None):
     r = {
         ('GET', f'{R}/milestones'): [],
         ('GET', f'{R}/pulls?state=open&per_page=100'): [],
-        ('GET', f'{R}/actions/runs?per_page=1&branch=main'): {'workflow_runs': []},
+        ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'): {'workflow_runs': []},
         ('GET', f'{R}/pages'): {'html_url': 'https://site/jogo'},
     }
     r.update(extra or {})
@@ -202,7 +202,7 @@ class TestCli(unittest.TestCase):
             self.assertEqual(gh.chamadas, [])
 
     def test_github_fora_do_ar_nao_quebra(self):
-        gh = FakeGitHub({('GET', f'{R}/actions/runs?per_page=1&branch=main'):
+        gh = FakeGitHub({('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
                          GitHubIndisponivel('sem rede')}, repo=REPO)
         for sub in ('painel', 'pendencias', 'testar', 'ajuda'):
             codigo, out = rodar([sub, '--pessoa', 'Arthur'], gh)
