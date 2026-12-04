@@ -33,7 +33,7 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 - Objetivo: decisões do escopo confirmadas e um link de teste abrindo no celular
 - Milestone no GitHub: Sprint 1
 - Etapa: execução
-- Bloqueios conhecidos: D2–D5 aguardam o Arthur (o John já respondeu); D8 ainda não virou pedido (D1, D6, D7, D9, D10 e D11 decididas em 2026-12-04; a tela inicial e a tabela de status estão destravadas)
+- Bloqueios conhecidos: D2–D5 e D8 (#47) aguardam o Arthur (o John já respondeu) (D1, D6, D7, D9, D10 e D11 decididas em 2026-12-04; a tela inicial e a tabela de status estão destravadas)
 
 ### Itens da Sprint 1
 
