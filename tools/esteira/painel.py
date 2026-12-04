@@ -323,11 +323,22 @@ def pedidos_para_responder(p: Painel) -> list[Pedido]:
                   key=lambda x: x.numero)
 
 
+_OPCOES_NO_INICIO = re.compile(r'([A-Z0-9]+(?:\s*(?:,|/|\bou\b|\be\b)\s*[A-Z0-9]+)*)\s*(?=[:,(–—]|[.\-](?:\s|$)|$)')
+
+
+def _pedidos_lidos_do_john(p: Painel) -> set[int]:
+    """Pedidos lidos nesta coleta em que o John está na lista: o menu já os mostra pelo estado."""
+    return {pd.numero for pd, _, _ in p.pedidos if _canonico('John', pd.quem)}
+
+
 def _recomendacao(pedido: Pedido) -> str:
+    """As opções recomendadas no começo do texto ("A", "A ou B"); senão, o texto curto.
+
+    Só letra maiúscula conta como opção, para "a arte..." não virar "A"."""
     r = pedido.recomendacao.strip()
-    m = re.match(r'([A-Za-z0-9]+)\b', r)
-    if m and m.group(1).upper() in pedido.opcoes:
-        return m.group(1).upper()
+    m = _OPCOES_NO_INICIO.match(r)
+    if m and all(x in pedido.opcoes for x in re.findall(r'[A-Z0-9]+', m.group(1))):
+        return ' '.join(m.group(1).split())
     return _curto(r, 30)
 
 
@@ -379,6 +390,8 @@ def _esperando(p: Painel) -> list[Item]:
                                   i.get('html_url', ''), chave_prioridade(i)))
     elif p.pessoa == 'John':
         for i in abertas:
+            if i['number'] in _pedidos_lidos_do_john(p):
+                continue  # aparecem pelo estado do pedido (responder, registrar, conflito), não por atribuição
             if JOHN in [a.get('login') for a in i.get('assignees', [])]:
                 itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
                                   i.get('html_url', ''), chave_prioridade(i)))
@@ -453,7 +466,8 @@ def renderizar(p: Painel) -> str:
     if total:
         fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')
         ritmo = 'no ritmo'
-        if s.get('_total') and fechados / total + 0.2 < s.get('_dia', 0) / s['_total']:
+        # regra do docs/ROADMAP.md: passou da metade da sprint e menos de um terço dos itens fechou
+        if s.get('_total') and s.get('_dia', 0) * 2 > s['_total'] and fechados * 3 < total:
             ritmo = 'atrasado'
         linhas.append(f'ANDAMENTO          {fechados} de {total} · {ritmo}')
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':

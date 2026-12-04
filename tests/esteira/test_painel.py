@@ -687,3 +687,106 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
         p = self._p(GitHubLento('lento'), labels=('historia', 'pronto-para-agente', 'P0', 'tam-M'))
         self.assertTrue(any('#9' in i.texto and 'depende de #4' in i.texto.lower() for i in esperando(p)))
         self.assertIn('depende de #4', renderizar(p).lower())
+
+
+class TestCorrecoesPosPublicacao(unittest.TestCase):
+    """Achados do teste do Scrum Master no repositório real (#35, #36, #37)."""
+    _coleta = TestPedidosNoPainel._coleta
+
+    def test_35_pedido_atribuido_ao_john_aparece_uma_vez(self):
+        p5 = pedido_issue(5)
+        p5['assignees'] = [{'login': 'Johnmaycon15'}]
+        p = self._coleta('John', [p5], coments(5), issues=[p5])
+        textos = [i.texto for i in esperando(p)]
+        self.assertEqual(textos, ['D11 · Versão do Godot · responda: A, B · recomendação: A'])
+
+    def test_35_pedido_respondido_e_atribuido_some_do_john(self):
+        p5 = pedido_issue(5)
+        p5['assignees'] = [{'login': 'Johnmaycon15'}]
+        p = self._coleta('John', [p5], coments(5, com_resposta('John', 'Johnmaycon15')), issues=[p5])
+        self.assertEqual(esperando(p), [])
+
+    def _rec(self, rec):
+        p = self._coleta('John', [pedido_issue(5, rec=rec)], coments(5))
+        return esperando(p)[0].texto.split(' · recomendação: ')[1]
+
+    def test_36_recomendacao_com_duas_opcoes_aparece_inteira(self):
+        self.assertEqual(self._rec('A ou B: a arte de referência é pintada'), 'A ou B')
+
+    def test_36_recomendacao_de_uma_opcao_continua_a_letra(self):
+        self.assertEqual(self._rec('A: é a estável mais recente'), 'A')
+        self.assertEqual(self._rec('B'), 'B')
+
+    def test_36_palavra_minuscula_nao_vira_opcao(self):
+        self.assertEqual(self._rec('a arte decide'), 'a arte decide')
+
+
+class TestRitmoDaSprint(unittest.TestCase):
+    """#37: regra do docs/ROADMAP.md: passou da metade da sprint e menos de um terço fechou."""
+
+    def _andamento(self, dia, fechados, total=17):
+        itens = [issue(n, state='closed' if n <= fechados else 'open') for n in range(1, total + 1)]
+        p = coleta(issues=itens, sprint={'Milestone no GitHub': 'Sprint 1', 'Sprint': '1',
+                                          '_dia': dia, '_total': 7})
+        return next(l for l in renderizar(p).splitlines() if l.startswith('ANDAMENTO'))
+
+    def test_antes_da_metade_nao_e_atraso(self):
+        self.assertTrue(self._andamento(3, 0).endswith('0 de 17 · no ritmo'))
+
+    def test_depois_da_metade_com_menos_de_um_terco_e_atraso(self):
+        self.assertTrue(self._andamento(4, 5).endswith('5 de 17 · atrasado'))
+
+    def test_depois_da_metade_com_um_terco_ou_mais_esta_no_ritmo(self):
+        self.assertTrue(self._andamento(4, 6).endswith('6 de 17 · no ritmo'))
+
+
+class TestCorrecoesPosPublicacaoRevisao(unittest.TestCase):
+    """Achados da revisão do PR #43."""
+    _coleta = TestPedidosNoPainel._coleta
+
+    def test_pedido_de_outra_pessoa_atribuido_ao_john_continua_visivel(self):
+        p5 = pedido_issue(5, quem=('Arthur',))
+        p5['assignees'] = [{'login': 'Johnmaycon15'}]
+        p = self._coleta('John', [p5], coments(5), issues=[p5])
+        self.assertEqual([i.texto for i in esperando(p)], ['Atribuída a você: #5 D11 · Versão do Godot'])
+
+    def test_pedido_nao_lido_github_lento_continua_visivel_ao_john(self):
+        p5 = pedido_issue(5)
+        p5['assignees'] = [{'login': 'Johnmaycon15'}]
+        gh = FakeGitHub(respostas(issues=[p5], extra={DECISAO: GitHubLento('lento'), ABERTAS: [p5]}))
+        p = coletar(gh, 'John', False, {'Milestone no GitHub': 'Sprint 1'})
+        self.assertIn('Atribuída a você: #5 D11 · Versão do Godot', [i.texto for i in esperando(p)])
+
+    def _rec(self, rec):
+        p = self._coleta('John', [pedido_issue(5, rec=rec)], coments(5))
+        return esperando(p)[0].texto.split(' · recomendação: ')[1]
+
+    def test_variantes_com_varias_opcoes(self):
+        for rec, esperado in [('A e B: tanto faz', 'A e B'), ('A, B: tanto faz', 'A, B'), ('A/B', 'A/B'),
+                              ('B, mas com cuidado', 'B'), ('A (estável)', 'A'), ('A – motivo', 'A'),
+                              ('A - motivo', 'A'), ('A.', 'A')]:
+            with self.subTest(rec=rec):
+                self.assertEqual(self._rec(rec), esperado)
+
+    def test_letra_colada_ou_fora_das_opcoes_nao_vira_opcao(self):
+        for rec in ('A.5 depois', 'A-B', 'A ou D: x', 'A arte é pintada', 'Ambas'):
+            with self.subTest(rec=rec):
+                self.assertEqual(self._rec(rec), rec)
+
+
+class TestRitmoLimites(unittest.TestCase):
+    def test_sprint_par(self):
+        self.assertIn('no ritmo', self._andamento_de(3, 6, 0, 9))
+        self.assertIn('atrasado', self._andamento_de(4, 6, 0, 9))
+
+    def test_exatamente_um_terco_esta_no_ritmo(self):
+        self.assertIn('3 de 9 · no ritmo', self._andamento_de(5, 7, 3, 9))
+
+    def test_um_item_so(self):
+        self.assertIn('0 de 1 · atrasado', self._andamento_de(5, 7, 0, 1))
+
+    def _andamento_de(self, dia, dias, fechados, total):
+        itens = [issue(n, state='closed' if n <= fechados else 'open') for n in range(1, total + 1)]
+        p = coleta(issues=itens, sprint={'Milestone no GitHub': 'Sprint 1', 'Sprint': '1',
+                                          '_dia': dia, '_total': dias})
+        return next(l for l in renderizar(p).splitlines() if l.startswith('ANDAMENTO'))
