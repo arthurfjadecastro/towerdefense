@@ -84,8 +84,8 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | D7 | Testadores | Marco 1: equipe + 1–2 de fora; Marco 3: testadora + ≥3 de fora, decisão por maioria | ⚠ confirmar (P0-08) |
 | D8 | Build de teste | Web no GitHub Pages | ⚠ confirmar |
 | D9 | Metas de status (tempo para matar) | Lista da P0-02 | ⚠ John define |
-| D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **Em aberto** — define como o projeto Godot nasce (nós 2D ou 3D, câmera, arte) | ⚠ Arthur e John decidem juntos; **bloqueia** a história "abrir o jogo pelo link" |
-| D11 | Versão do Godot e renderizador | **Em aberto**. Fatos (2026-12-02): estável mais recente é a 4.7.2 (ago/2026); a 4.8 está em release candidate. Para o link no celular (web), o Godot 4 só usa o renderizador **Compatibility** | ⚠ Arthur e John decidem juntos; **bloqueia** a história "abrir o jogo pelo link" |
+| D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
+| D11 | Versão do Godot e renderizador | **Godot 4.7.2 estável + Compatibility** (o link no celular, web, exige o Compatibility); migrar para a 4.8 quando sair estável | ✅ Arthur e John, 2026-12-04 (#24) |
 
 Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 
