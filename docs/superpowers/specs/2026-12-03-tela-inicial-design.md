@@ -37,7 +37,7 @@ Nascer o projeto do jogo já organizado (módulos, regras separadas do visual, t
 - Export web **sem threads** (a opção "Thread Support" desligada): o GitHub Pages não deixa configurar os cabeçalhos COOP/COEP que a versão com threads exige.
 - O branch principal é o `main` (padrão do repositório; os PRs apontam para ele).
 - Origem do Pages: branch `gh-pages` com subpastas, como já decidido no desenho da esteira (`2026-12-01-esteira-design.md`, seção 10, decisão C4). O modo "GitHub Actions" substitui o site inteiro a cada deploy e não comporta os links por PR.
-- A arte em `arte/referencias/tela-inicial/` é referência e tem `.gdignore`. O fundo usado no jogo é uma **cópia** de `fundo-sem-botoes.png` dentro de `jogo/`, marcada como provisória.
+- A arte em `arte/referencias/tela-inicial/` é referência e fica fora de `jogo/`, então o Godot nunca a importa (não precisa de `.gdignore`). O fundo usado no jogo é uma **cópia** de `fundo-sem-botoes.png` dentro de `jogo/`, marcada como provisória.
 - A arte tem o logo "MYTHOLOGY DEFENSE" desenhado; o nome do jogo é "Tower Defense Tactics".
 - O Godot não está instalado no PC do Arthur; a instalação faz parte do trabalho.
 - O CI atual (`.github/workflows/testes.yml`) roda os testes Python da esteira; ele continua como está.
@@ -60,6 +60,7 @@ Fundo da tela: **arte de referência como fundo provisório** (escolhido) em vez
 ```
 jogo/
   project.godot
+  principal.tscn / principal.gd   cena raiz que troca as telas
   nucleo/              regras puras, sem nós de cena (vazio por agora, com LEIAME)
   telas/
     tela_inicial/      tela_inicial.tscn, tela_inicial.gd
@@ -67,7 +68,6 @@ jogo/
   compartilhado/
     versao/            versao.gd (lê a versão do build)
     tema/              tema.tres (fontes, cores, botões)
-    navegacao/         troca de telas
   arte/provisoria/     fundo_tela_inicial.png (cópia da referência)
   dados/               números do jogo (vazio por agora, com LEIAME)
   testes/              testes GUT, espelhando as pastas acima
@@ -103,6 +103,7 @@ Regra da estrutura: nada em `nucleo/` depende de nós, cenas ou do motor além d
 - A arte cobre a tela inteira (corta as sobras nas bordas quando a proporção do celular for diferente de 9:16).
 - Título, botões e rodapé ficam numa área segura que sempre cabe na tela visível, em qualquer proporção de celular em pé, respeitando o recorte da câmera e as barras do sistema.
 - A placa do título cobre o logo da arte na posição dele.
+- O título diminui até caber inteiro na placa, e as margens usam o maior entre 5% / 6% da tela e a área segura real do aparelho.
 - Botões com tamanho de toque confortável (pelo menos 48 dp de altura).
 
 ### Navegação
@@ -122,6 +123,7 @@ Regra da estrutura: nada em `nucleo/` depende de nós, cenas ou do motor além d
   - Push no `main`: publica na raiz (link do dia), sem apagar as pastas `pr-<n>/`.
   - PR de branch do próprio repositório (aberto ou atualizado): publica em `pr-<n>/`.
   - PR fechado: apaga `pr-<n>/`.
+- O build do PR usa o commit da cabeça do PR (não o merge com o `main`), então o rodapé mostra exatamente o código publicado.
 - Teste falhando impede a publicação.
 - Ligar o GitHub Pages com origem na branch `gh-pages` é um passo único no repositório, feito pelo Arthur com o seu ok.
 - O painel da esteira (`tools/esteira/painel.py`) hoje mostra o último run de qualquer workflow no `main`. Ele passa a mostrar o último run do **workflow do jogo**, que é o build. (Decisão do construtor, registrada.)
