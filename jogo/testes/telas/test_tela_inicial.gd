@@ -74,3 +74,56 @@ func test_placa_cobre_o_logo_da_arte_em_todos_os_formatos():
 		var logo := TelaInicial.retangulo_do_logo(Vector2(1080, altura), tela.get_node("%Fundo").texture.get_size())
 		assert_lte(absf(placa.get_center().y - logo.get_center().y), 5.0, "centro vertical em %d" % altura)
 		assert_gte(placa.size.y, logo.size.y * 0.95, "altura em %d" % altura)
+
+
+func test_titulo_cabe_inteiro_na_placa_em_todos_os_formatos():
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		var titulo: Label = tela.get_node("%Titulo")
+		var fonte := titulo.get_theme_font("font")
+		var tamanho := titulo.get_theme_font_size("font_size")
+		var texto := fonte.get_string_size(titulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho)
+		var conteudo := titulo.size - titulo.get_theme_stylebox("normal").get_minimum_size()
+		assert_lte(texto.x, conteudo.x, "largura do título em %d" % altura)
+		assert_lte(texto.y, conteudo.y, "altura do título em %d" % altura)
+
+
+func test_botoes_placa_e_rodape_visiveis():
+	var tela := await _montar(1920)
+	for nome in ["%Placa", "%Titulo", "%BotaoJogar", "%BotaoConfiguracoes", "%BotaoCreditos", "%Rodape"]:
+		assert_true(tela.get_node(nome).is_visible_in_tree(), "%s visível" % nome)
+
+
+func _margens(tela: Vector2, janela: Vector2i, segura: Rect2i) -> Dictionary:
+	return TelaInicial.margens_seguras(tela, janela, segura)
+
+
+func test_margens_seguras_sem_recorte_usa_os_minimos():
+	var tela := Vector2(1080, 2337)
+	var minimos := {
+		"margin_top": ceili(2337 * 0.05), "margin_bottom": ceili(2337 * 0.05),
+		"margin_left": ceili(1080 * 0.06), "margin_right": ceili(1080 * 0.06),
+	}
+	assert_eq(_margens(tela, Vector2i(1170, 2532), Rect2i(0, 0, 1170, 2532)), minimos, "janela inteira")
+	assert_eq(_margens(tela, Vector2i(1170, 2532), Rect2i()), minimos, "área vazia")
+
+
+func test_margens_seguras_respeitam_o_recorte_da_camera():
+	var tela := Vector2(1080, 2337)
+	var janela := Vector2i(1170, 2532)
+	var escala := 1170.0 / 1080.0
+	var m := _margens(tela, janela, Rect2i(0, 120, 1170, 2532 - 120))
+	assert_gte(float(m["margin_top"]), 120.0 / escala, "recorte de 120 px")
+	assert_gte(float(m["margin_top"]), 2337 * 0.05, "mínimo de 5%")
+	m = _margens(tela, janela, Rect2i(0, 200, 1170, 2532 - 200))
+	assert_almost_eq(float(m["margin_top"]), 200.0 / escala, 1.5, "recorte de 200 px passa o mínimo")
+	assert_eq(m["margin_bottom"], ceili(2337 * 0.05), "embaixo fica o mínimo")
+
+
+func test_margens_seguras_respeitam_a_barra_de_baixo():
+	var tela := Vector2(1080, 2337)
+	var janela := Vector2i(1170, 2532)
+	var escala := 1170.0 / 1080.0
+	var m := _margens(tela, janela, Rect2i(0, 0, 1170, 2532 - 200))
+	assert_almost_eq(float(m["margin_bottom"]), 200.0 / escala, 1.5, "barra de 200 px")
+	assert_eq(m["margin_top"], ceili(2337 * 0.05), "em cima fica o mínimo")
