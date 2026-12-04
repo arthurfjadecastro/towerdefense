@@ -48,7 +48,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Pausa de menu, pausa tática, aceleração 2x | §3.2 |
 | Registro automático da partida para o teste | P0-08 |
 
-**Teste do Marco 1:** John, Arthur e 1–2 pessoas de fora. **A testadora do §18 não joga ainda.**
+**Teste do Marco 1:** John e Arthur (só os produtores). **A testadora do §18 não joga ainda.**
 
 ### Marco 2 · Eras e evoluções
 
@@ -69,7 +69,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Retrato do herói no HUD | §6 |
 | Tutorial com dicas dentro da fase | §13.1 |
 
-**Teste do Marco 3:** teste completo do §2.5, com a testadora do §18 e pelo menos 3 pessoas de fora.
+**Teste do Marco 3:** teste completo do §2.5, com a testadora do §18 e um grupo de pessoas de fora, ainda a definir, para tirar o viés de decisão dos produtores.
 
 ## 4. Decisões incorporadas a este escopo
 
@@ -81,7 +81,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | D4 | Espera entre ondas | 75 s fixos no 1º teste | ⚠ confirmar (P0-03) |
 | D5 | Bandeira | Começa no portão, não é removível, só movida | ⚠ confirmar (P0-05) |
 | D6 | Comandos durante a espera | Todos liberados: todo comando é dado em tempo de partida, com ou sem onda ativa; a pausa só permite ver o mapa e o HUD | ✅ Arthur e John, 2026-12-04 (#30) |
-| D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
+| D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: a testadora do §18 e um grupo de fora ainda a definir, para tirar o viés | ✅ Arthur e John, 2026-12-04 (#31) |
 | D8 | Build de teste | Web no GitHub Pages | ⚠ confirmar |
 | D9 | Metas de status (tempo para matar) | **5 a 7 s para matar no caso base** (infantaria contra o inimigo fraco de nível 1); os demais casos são ajustados na #21 | ✅ John, 2026-12-04 (#33) |
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
