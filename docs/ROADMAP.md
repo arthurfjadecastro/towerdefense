@@ -33,7 +33,7 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 - Objetivo: decisões do escopo confirmadas e um link de teste abrindo no celular
 - Milestone no GitHub: Sprint 1
 - Etapa: execução
-- Bloqueios conhecidos: decisões D1–D9 aguardam o John; D10 (2D, 2,5D ou 3D) e D11 (versão do Godot) aguardam Arthur e John e bloqueiam a tela inicial
+- Bloqueios conhecidos: nenhum. Decisões D1–D11 confirmadas em 2026-12-04 (`docs/MVP_ESCOPO.md`, seção 4)
 
 ### Itens da Sprint 1
 
