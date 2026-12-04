@@ -5,8 +5,10 @@ signal opcao_escolhida(opcao: String)
 
 const MARGEM_VERTICAL := 0.05
 const MARGEM_LATERAL := 0.06
-# Posição do logo desenhado na arte, em fração da imagem (x0, y0, x1, y1).
-const LOGO_NA_ARTE := Rect2(0.12, 0.233, 0.76, 0.19)
+# Placa de texto do logo desenhado na arte (do frontão às bordas), em fração da imagem
+# (x, y, largura, altura), medida em fundo_tela_inicial.png (941 x 1672): x 112-826, y 490-702.
+# O emblema acima da placa não tem texto e fica visível.
+const LOGO_NA_ARTE := Rect2(0.119, 0.293, 0.759, 0.127)
 const FOLGA_LATERAL_PLACA := 24.0
 
 @onready var _fundo: TextureRect = %Fundo

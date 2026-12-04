@@ -1,6 +1,6 @@
 extends GutTest
 
-const ALTURAS := [1920, 2340, 2520]  # 9:16, 9:19,5, 9:21
+const ALTURAS := [1920, 2340, 2520, 1440]  # 9:16, 9:19,5, 9:21 e 3:4 (rede de segurança)
 const CENA := preload("res://telas/tela_inicial/tela_inicial.tscn")
 
 
@@ -22,6 +22,9 @@ func test_elementos_dentro_da_area_visivel_em_todos_os_formatos():
 				tela.get_node("%BotaoConfiguracoes"), tela.get_node("%BotaoCreditos"),
 				tela.get_node("%Rodape")]:
 			assert_true(visivel.encloses(no.get_global_rect()), "%s cabe em %d" % [no.name, altura])
+		assert_lte(tela.get_node("%Placa").get_global_rect().end.y,
+				tela.get_node("%BotaoJogar").get_global_rect().position.y,
+				"Placa acima de Jogar em %d" % altura)
 
 
 func test_margem_de_seguranca_no_topo_e_no_rodape():
@@ -43,6 +46,7 @@ func test_botoes_nao_se_sobrepoem_e_sao_grandes():
 func test_fundo_cobre_a_tela():
 	var tela := await _montar(2520)
 	assert_true(tela.get_node("%Fundo").get_global_rect().encloses(Rect2(0, 0, 1080, 2520)))
+	assert_eq(tela.get_node("%Fundo").stretch_mode, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
 
 
 func test_textos():
@@ -67,6 +71,6 @@ func test_placa_cobre_o_logo_da_arte_em_todos_os_formatos():
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		var placa: Rect2 = tela.get_node("%Placa").get_global_rect()
-		var logo := TelaInicial.retangulo_do_logo(Vector2(1080, altura), Vector2(941, 1672))
+		var logo := TelaInicial.retangulo_do_logo(Vector2(1080, altura), tela.get_node("%Fundo").texture.get_size())
 		assert_lte(absf(placa.get_center().y - logo.get_center().y), 5.0, "centro vertical em %d" % altura)
 		assert_gte(placa.size.y, logo.size.y * 0.95, "altura em %d" % altura)
