@@ -19,7 +19,9 @@ func test_toque_duplo_nao_empilha_telas() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
 	var jogar: Button = p.tela_atual.get_node("%BotaoJogar")
 	jogar.pressed.emit()
+	var em_breve := p.tela_atual
 	jogar.pressed.emit()
+	assert_same(p.tela_atual, em_breve, "o segundo toque, no botão da tela velha, não troca de tela")
 	await wait_physics_frames(2)
 	var telas := p.get_children().filter(func(c: Node) -> bool: return c is EmBreve or c is TelaInicial)
 	assert_eq(telas.size(), 1)
