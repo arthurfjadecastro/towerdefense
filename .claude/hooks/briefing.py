@@ -16,6 +16,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -103,6 +104,33 @@ def pessoa_por(nome: str = '', email: str = '', login: str = '') -> str | None:
     return None
 
 
+# Linha "Feito-por: Nome" em qualquer posição da mensagem. O painel tem a sua regra, só para
+# saber se o trabalho é do John (tools/esteira/regras.py); aqui o nome vale para toda a equipe.
+_FEITO_POR = re.compile(r'^[ \t]*feito-por:[ \t]*(.+?)[ \t]*\r?$', re.I | re.M)
+
+
+def pessoa_do_feito_por(valor: str) -> str | None:
+    """A pessoa de um valor de Feito-por: começa com um dos nomes dela (palavra inteira, então
+    "John Maycon" e "John <e-mail>" valem, "Johnny" não) ou é o login dela no GitHub."""
+    valor = valor.strip().lower()
+    for p in equipe():
+        if valor and valor == p.get('github', '').lower():
+            return p['nome']
+        for nome in p.get('nomes_git', []):
+            if nome and re.match(re.escape(nome.lower()) + r'(?!\w)', valor):
+                return p['nome']
+    return None
+
+
+def autor_do_commit(nome: str, email: str, mensagem: str) -> str | None:
+    """Quem fez o commit: o primeiro Feito-por que é da equipe; sem ele, o autor do git."""
+    for feito in _FEITO_POR.findall(mensagem or ''):
+        pessoa = pessoa_do_feito_por(feito)
+        if pessoa:
+            return pessoa
+    return pessoa_por(nome=nome, email=email)
+
+
 def quem_sou(login: str | None) -> tuple[str, str]:
     """Devolve (chave para o estado, nome para exibir). Nunca adivinha: sem match, 'desconhecido'."""
     if login and pessoa_por(login=login):
@@ -138,22 +166,31 @@ def painel_texto(eu: str, sprint: dict) -> str:
 
 # ---------- Git ----------
 
-def commits_desde(desde: dt.datetime) -> list[dict]:
-    # Marcadores visíveis: str.strip() apagaria separadores de controle (\x1e, \x1f) no fim da saída.
-    fs, rs = '<<F>>', '<<C>>'
-    fmt = f'%H{fs}%an{fs}%ae{fs}%aI{fs}%s{fs}%(trailers:key=Feito-por,valueonly,separator=;){rs}'
-    # Só branches locais e remotos: --all traria refs internas (checkpoints de sessões de agente).
-    out = run(['git', 'log', '--branches', '--remotes', f'--since={desde.isoformat()}', f'--format={fmt}'])
+# Cada campo termina em NUL (%x00): mensagem de commit nunca tem NUL, então nenhum texto se
+# confunde com separador, e str.strip() não o apaga (apagaria \x1e e \x1f no fim da saída).
+# %B é a mensagem inteira, que traz o Feito-por onde ele estiver.
+FORMATO_DO_LOG = '%H%x00%an%x00%ae%x00%aI%x00%s%x00%B%x00'
+_CAMPOS_DO_LOG = 6
+
+
+def ler_commits(saida: str) -> list[dict]:
+    """Commits da saída do `git log --format=FORMATO_DO_LOG`. Registro cortado é ignorado."""
+    campos = saida.split('\x00')
     commits = []
-    for rec in (out or '').split(rs):
-        parts = rec.strip().split(fs)
-        if len(parts) < 6:
-            continue
-        sha, nome, email, quando, assunto, feito = parts
-        autor = (pessoa_por(nome=feito.strip()) if feito.strip() else None) or pessoa_por(nome=nome, email=email)
-        commits.append({'sha': sha[:7], 'autor': autor or f'não identificado ({nome})',
+    for i in range(0, len(campos) - _CAMPOS_DO_LOG + 1, _CAMPOS_DO_LOG):
+        sha, nome, email, quando, assunto, mensagem = campos[i:i + _CAMPOS_DO_LOG]
+        autor = autor_do_commit(nome, email, mensagem)
+        # O git separa os registros com uma quebra de linha, que cai no começo do sha seguinte.
+        commits.append({'sha': sha.strip()[:7], 'autor': autor or f'não identificado ({nome})',
                         'quando': quando[:16].replace('T', ' '), 'assunto': assunto})
     return commits
+
+
+def commits_desde(desde: dt.datetime) -> list[dict]:
+    # Só branches locais e remotos: --all traria refs internas (checkpoints de sessões de agente).
+    out = run(['git', 'log', '--branches', '--remotes', f'--since={desde.isoformat()}',
+               f'--format={FORMATO_DO_LOG}'])
+    return ler_commits(out or '')
 
 
 def nao_enviados() -> int:

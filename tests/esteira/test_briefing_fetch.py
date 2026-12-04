@@ -1,17 +1,8 @@
-import importlib.util
 import subprocess
 import unittest
-from pathlib import Path
 from unittest import mock
 
-CAMINHO = Path(__file__).resolve().parents[2] / '.claude' / 'hooks' / 'briefing.py'
-
-
-def carregar():
-    spec = importlib.util.spec_from_file_location('briefing_hook', CAMINHO)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
+from tests.esteira.gancho_briefing import carregar
 
 
 class FetchDoGancho(unittest.TestCase):
