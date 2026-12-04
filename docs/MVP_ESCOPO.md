@@ -83,7 +83,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | D6 | Comandos durante a espera | Todos liberados | ⚠ confirmar (P0-05) |
 | D7 | Testadores | Marco 1: equipe + 1–2 de fora; Marco 3: testadora + ≥3 de fora, decisão por maioria | ⚠ confirmar (P0-08) |
 | D8 | Build de teste | Web no GitHub Pages | ⚠ confirmar |
-| D9 | Metas de status (tempo para matar) | Lista da P0-02 | ⚠ John define |
+| D9 | Metas de status (tempo para matar) | **5 a 7 s para matar no caso base** (infantaria contra o inimigo fraco de nível 1); os demais casos são ajustados na #21 | ✅ John, 2026-12-04 (#33) |
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
 | D11 | Versão do Godot e renderizador | **Godot 4.7.2 estável + Compatibility** (o link no celular, web, exige o Compatibility); migrar para a 4.8 quando sair estável | ✅ Arthur e John, 2026-12-04 (#24) |
 
