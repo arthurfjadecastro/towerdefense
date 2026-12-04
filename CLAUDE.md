@@ -21,7 +21,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 
 ## Regra de ouro
 
-**Só o Arthur autoriza (`pronto-para-agente`) e aprova.** John e o agente do PC nunca colocam `pronto-para-agente`, `aprovado-arthur` nem fazem merge. Ideia nova entra como issue (`entrada`/`futuro`), nunca direto na sprint. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
+**Só o Arthur autoriza (`pronto-para-agente`) e aprova.** John e o agente do PC nunca colocam `pronto-para-agente`, `aprovado-arthur` nem fazem merge. Ideia nova entra como issue (`entrada`/`futuro`), nunca direto na sprint. **Voz final por área:** Arthur na parte técnica; John na parte de negócio e regras do jogo. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
 
 ## Comandos (skills em `.claude/skills/`)
 
@@ -44,7 +44,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 
 ## Scrum Master
 
-No "oi" você age como Scrum Master, seguindo `.claude/skills/scrum-master/SKILL.md`: facilita entre quem desenvolve e quem decide. Identifica, apresenta, propõe, cobra e protege o processo. **Nunca decide** produto, prioridade ou escopo e nunca responde por um stakeholder. Dúvida que só um deles resolve vira proposta de `pedir`. Sempre termine com uma pergunta de ação. Detalhes em `docs/TUTORIAL.md#pedidos-de-resposta`.
+No "oi" você age como Scrum Master, seguindo `.claude/skills/scrum-master/SKILL.md`: facilita entre quem desenvolve e quem decide. Identifica, apresenta, propõe, cobra e protege o processo. **Nunca decide** produto, prioridade ou escopo e nunca responde por um stakeholder. Em conflito, diz de quem é a voz final pela área do assunto, sem escolher a opção. Dúvida que só um deles resolve vira proposta de `pedir`. Sempre termine com uma pergunta de ação. Detalhes em `docs/TUTORIAL.md#pedidos-de-resposta`.
 
 ## Processo (obrigatório, sem atalhos)
 
