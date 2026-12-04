@@ -6,3 +6,4 @@ __pycache__/
 # Godot 4 (os arquivos .import e export_presets.cfg são versionados)
 .godot/
 build/
+jogo/compartilhado/versao/commit.txt

@@ -40,7 +40,7 @@ def respostas(prs=(), issues=(), run=None, pages=None, extra=None):
         ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
         ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): list(issues),
         ('GET', f'{R}/pulls?state=open&per_page=100'): list(prs),
-        ('GET', f'{R}/actions/runs?per_page=1&branch=main'):
+        ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
             {'workflow_runs': [run] if run else []},
         ('GET', f'{R}/pages'): pages,
     }
@@ -253,7 +253,7 @@ class TestResiliencia(unittest.TestCase):
 class TestPrazo(unittest.TestCase):
     def test_github_lento_mostra_o_que_ja_tem(self):
         from tools.esteira.github import GitHub
-        respostas_json = {'actions/runs?per_page=1&branch=main': '{"workflow_runs": [{"conclusion": "failure"}]}',
+        respostas_json = {'actions/workflows/jogo.yml/runs?per_page=1&branch=main': '{"workflow_runs": [{"conclusion": "failure"}]}',
                           'pages': '{"html_url": "https://site"}'}
         agora = [0.0]
 
