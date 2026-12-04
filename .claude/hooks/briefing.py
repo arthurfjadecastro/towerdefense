@@ -16,6 +16,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -103,6 +104,19 @@ def pessoa_por(nome: str = '', email: str = '', login: str = '') -> str | None:
     return None
 
 
+# Linha "Feito-por: Nome" em qualquer posição da mensagem, como o painel (tools/esteira/regras.py).
+_FEITO_POR = re.compile(r'^[ \t]*feito-por:[ \t]*(.+?)[ \t]*\r?$', re.I | re.M)
+
+
+def autor_do_commit(nome: str, email: str, mensagem: str) -> str | None:
+    """Quem fez o commit: o primeiro Feito-por que é da equipe; sem ele, o autor do git."""
+    for feito in _FEITO_POR.findall(mensagem or ''):
+        pessoa = pessoa_por(nome=feito)
+        if pessoa:
+            return pessoa
+    return pessoa_por(nome=nome, email=email)
+
+
 def quem_sou(login: str | None) -> tuple[str, str]:
     """Devolve (chave para o estado, nome para exibir). Nunca adivinha: sem match, 'desconhecido'."""
     if login and pessoa_por(login=login):
@@ -141,7 +155,8 @@ def painel_texto(eu: str, sprint: dict) -> str:
 def commits_desde(desde: dt.datetime) -> list[dict]:
     # Marcadores visíveis: str.strip() apagaria separadores de controle (\x1e, \x1f) no fim da saída.
     fs, rs = '<<F>>', '<<C>>'
-    fmt = f'%H{fs}%an{fs}%ae{fs}%aI{fs}%s{fs}%(trailers:key=Feito-por,valueonly,separator=;){rs}'
+    # %B (a mensagem inteira) por último: tem quebras de linha e traz o Feito-por onde ele estiver.
+    fmt = f'%H{fs}%an{fs}%ae{fs}%aI{fs}%s{fs}%B{rs}'
     # Só branches locais e remotos: --all traria refs internas (checkpoints de sessões de agente).
     out = run(['git', 'log', '--branches', '--remotes', f'--since={desde.isoformat()}', f'--format={fmt}'])
     commits = []
@@ -149,8 +164,8 @@ def commits_desde(desde: dt.datetime) -> list[dict]:
         parts = rec.strip().split(fs)
         if len(parts) < 6:
             continue
-        sha, nome, email, quando, assunto, feito = parts
-        autor = (pessoa_por(nome=feito.strip()) if feito.strip() else None) or pessoa_por(nome=nome, email=email)
+        sha, nome, email, quando, assunto = parts[:5]
+        autor = autor_do_commit(nome, email, fs.join(parts[5:]))
         commits.append({'sha': sha[:7], 'autor': autor or f'não identificado ({nome})',
                         'quando': quando[:16].replace('T', ' '), 'assunto': assunto})
     return commits
