@@ -1,9 +1,7 @@
-import importlib.util
 import unittest
-from pathlib import Path
 from unittest import mock
 
-CAMINHO = Path(__file__).resolve().parents[2] / '.claude' / 'hooks' / 'briefing.py'
+from tests.esteira.gancho_briefing import CAMINHO, carregar
 
 EQUIPE = [
     {'nome': 'Arthur', 'github': 'arthurfjadecastro', 'nomes_git': ['Arthur', 'ravin'], 'emails': []},
@@ -21,20 +19,20 @@ MENSAGEM_55554C7 = (
 )
 
 
-def carregar():
-    spec = importlib.util.spec_from_file_location('briefing_hook', CAMINHO)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
+def registro(sha, nome, email, quando, assunto, mensagem):
+    """Um commit como o `git log` devolve com o formato do briefing: cada campo termina em NUL."""
+    return ''.join(campo + '\x00' for campo in (sha, nome, email, quando, assunto, mensagem))
 
 
-class AutorDoCommit(unittest.TestCase):
+class ComEquipeFixa(unittest.TestCase):
     def setUp(self):
         self.b = carregar()
         patch = mock.patch.object(self.b, 'equipe', return_value=EQUIPE)
         patch.start()
         self.addCleanup(patch.stop)
 
+
+class AutorDoCommit(ComEquipeFixa):
     def autor(self, nome, mensagem):
         return self.b.autor_do_commit(nome, 'noreply@anthropic.com', mensagem)
 
@@ -62,6 +60,51 @@ class AutorDoCommit(unittest.TestCase):
 
     def test_sem_feito_por_e_autor_desconhecido_fica_sem_autor(self):
         self.assertIsNone(self.autor('Claude', 'Assunto (#1)\n'))
+
+    def test_nome_com_sobrenome_ponto_ou_email_ainda_e_a_pessoa(self):
+        # O painel (tools/esteira/regras.py) já trata "Feito-por: John Maycon" como John.
+        for valor in ('John Maycon', 'John.', 'John <john@exemplo.com>', 'JOHN MAYCON'):
+            self.assertEqual(self.autor('Claude', f'Assunto (#1)\n\nFeito-por: {valor}\n'), 'John', valor)
+
+    def test_login_do_github_no_feito_por_vale(self):
+        self.assertEqual(self.autor('Claude', 'Assunto (#1)\n\nFeito-por: Johnmaycon15\n'), 'John')
+
+    def test_nome_que_so_comeca_igual_nao_e_a_pessoa(self):
+        self.assertIsNone(self.autor('Claude', 'Assunto (#1)\n\nFeito-por: Johnny\n'))
+
+
+class LerCommits(ComEquipeFixa):
+    def test_um_commit_com_feito_por(self):
+        saida = registro('55554c7aaaaaaaaa', 'Claude', 'noreply@anthropic.com',
+                         '2026-12-04T00:44:10-03:00', 'Escopo: D10 decidida', MENSAGEM_55554C7)
+        self.assertEqual(self.b.ler_commits(saida), [
+            {'sha': '55554c7', 'autor': 'John', 'quando': '2026-12-04 00:44', 'assunto': 'Escopo: D10 decidida'},
+        ])
+
+    def test_varios_commits_separados_por_quebra_de_linha(self):
+        # O git põe uma quebra de linha entre um registro e o seguinte.
+        saida = (registro('a' * 40, 'ravin', 'r@x', '2026-12-03T10:00:00-03:00', 'Um (#1)', 'Um (#1)\n')
+                 + '\n'
+                 + registro('b' * 40, 'Claude', 'c@x', '2026-12-03T09:00:00-03:00', 'Dois (#2)', 'Dois (#2)\n'))
+        commits = self.b.ler_commits(saida)
+        self.assertEqual([c['sha'] for c in commits], ['aaaaaaa', 'bbbbbbb'])
+        self.assertEqual([c['autor'] for c in commits], ['Arthur', 'não identificado (Claude)'])
+        self.assertEqual([c['assunto'] for c in commits], ['Um (#1)', 'Dois (#2)'])
+
+    def test_mensagem_com_os_marcadores_antigos_nao_quebra_a_leitura(self):
+        mensagem = 'Troca <<F>> e <<C>> (#9)\n\nO texto cita <<C>> e <<F>>.\n\nFeito-por: John\n'
+        saida = registro('c' * 40, 'Claude', 'c@x', '2026-12-03T09:00:00-03:00', 'Troca <<F>> e <<C>> (#9)', mensagem)
+        commits = self.b.ler_commits(saida)
+        self.assertEqual(len(commits), 1)
+        self.assertEqual(commits[0]['autor'], 'John')
+        self.assertEqual(commits[0]['assunto'], 'Troca <<F>> e <<C>> (#9)')
+
+    def test_saida_vazia_ou_cortada_nao_levanta(self):
+        self.assertEqual(self.b.ler_commits(''), [])
+        self.assertEqual(self.b.ler_commits('abc\x00ravin\x00'), [])
+
+    def test_formato_do_log_tem_um_nul_depois_de_cada_campo(self):
+        self.assertEqual(self.b.FORMATO_DO_LOG, '%H%x00%an%x00%ae%x00%aI%x00%s%x00%B%x00')
 
 
 class EquipeReal(unittest.TestCase):

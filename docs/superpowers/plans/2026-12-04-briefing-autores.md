@@ -51,3 +51,16 @@
 ## Task 3 · Conferir no repositório real
 
 `python .claude/hooks/briefing.py --texto --desde 2026-12-01`: nenhum grupo "não identificado (Claude)" para commits com `Feito-por`, nenhum "não identificado (Arthur de Castro)". Registrar a saída no PR.
+
+## Ajustes da revisão (2026-12-04)
+
+A revisão em dois eixos (padrões e spec) apontou dois problemas reais, corrigidos com teste antes do código:
+
+- **Nome com sobrenome.** O painel já trata `Feito-por: John Maycon` como John; o briefing exigia o nome exato. Agora `pessoa_do_feito_por(valor)` aceita o valor que **começa** com um dos nomes da pessoa (palavra inteira: "John Maycon", "John.", "John <e-mail>" valem; "Johnny" não) ou que é o login dela no GitHub.
+- **Leitura da mensagem.** Com a mensagem inteira (`%B`) na saída do `git log`, um texto com os marcadores `<<F>>` ou `<<C>>` cortava o registro. Agora cada campo termina em NUL (`FORMATO_DO_LOG`), que nunca aparece em mensagem de commit, e a leitura virou a função `ler_commits(saida)`, com testes próprios.
+
+Ficou como está, por decisão do construtor:
+
+- Num commit com mais de um `Feito-por` (por exemplo o squash de um PR com commits dos dois), vale o primeiro que é da equipe.
+- A expressão do `Feito-por` continua separada da do painel: lá a pergunta é "o trabalho é do John?" (regra de aprovação); aqui é "quem fez?", para toda a equipe.
+- Os commits do `github-actions[bot]` (publicação na `gh-pages`) seguem como "não identificado" e mantêm o alerta do briefing: fora do escopo desta história.
