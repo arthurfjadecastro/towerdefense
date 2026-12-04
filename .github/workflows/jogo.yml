@@ -8,7 +8,13 @@ on:
     types: [opened, synchronize, reopened, closed]
 
 permissions:
-  contents: write
+  contents: read
+
+# Dois pushes seguidos no mesmo PR: o run antigo é cancelado, para não
+# publicar fora de ordem. O run de PR fechado (só o limpar) nunca cancela.
+concurrency:
+  group: jogo-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
 
 env:
   GODOT_VERSAO: 4.7.2
@@ -21,6 +27,8 @@ jobs:
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Testar o script de publicação
         run: bash .github/scripts/testar-publicar-pages.sh
@@ -57,8 +65,12 @@ jobs:
       (github.event.action != 'closed' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Um grupo por destino: a raiz e cada PR publicam em paralelo; o script
+    # resolve a corrida no push da gh-pages.
     concurrency:
-      group: pages
+      group: ${{ github.event_name == 'push' && 'pages-raiz' || format('pages-pr-{0}', github.event.pull_request.number) }}
       cancel-in-progress: false
     env:
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -138,8 +150,10 @@ jobs:
       github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     concurrency:
-      group: pages
+      group: pages-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     env:
       DESTINO: pr-${{ github.event.pull_request.number }}

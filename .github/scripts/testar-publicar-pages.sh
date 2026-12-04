@@ -41,6 +41,39 @@ atualiza_olhar() {
 ultima_mensagem() { git -C "$olhar" log -1 --format=%s; }
 total_commits() { git -C "$olhar" rev-list --count HEAD; }
 
+echo "# 0a. --remover sem gh-pages: sai 0 e não cria nada"
+if bash "$script" --remover pr-7 "$remoto" "pr-7 removido"; then
+	ok "--remover sem gh-pages sai 0"
+else
+	falha "--remover sem gh-pages sai 0"
+fi
+if git ls-remote --exit-code --heads "$remoto" gh-pages >/dev/null 2>&1; then
+	falha "--remover sem gh-pages não cria a branch"
+else
+	ok "--remover sem gh-pages não cria a branch"
+fi
+
+echo "# 0b. Repositório inválido: publicar e --remover falham"
+invalido="file://$tmp/nao-existe.git"
+if bash "$script" "$invalido" "$tmp/build-pr1" pr-7 "x" 2>/dev/null; then
+	falha "publicar com repositório inválido falha"
+else
+	ok "publicar com repositório inválido falha"
+fi
+if bash "$script" --remover pr-7 "$invalido" "x" 2>/dev/null; then
+	falha "--remover com repositório inválido falha"
+else
+	ok "--remover com repositório inválido falha"
+fi
+
+echo "# 0c. Build sem index.html é recusado"
+mkdir -p "$tmp/build-vazio"
+if bash "$script" "$remoto" "$tmp/build-vazio" pr-7 "x" 2>/dev/null; then
+	falha "build sem index.html recusado"
+else
+	ok "build sem index.html recusado"
+fi
+
 echo "# 1. PR 7 publica (gh-pages ainda não existe)"
 bash "$script" "$remoto" "$tmp/build-pr1" pr-7 "pr-7 aaaaaaa"
 atualiza_olhar
@@ -82,7 +115,20 @@ confere_ausente pr-7 "pr-7/ apagado"
 confere_conteudo index.html "main v2" "raiz intacta"
 confere_existe .nojekyll ".nojekyll mantido"
 
-echo "# 6. Destino inválido é recusado"
+echo "# 6. Publicação concorrente: pr-8 entra entre o clone e o push da raiz"
+mkdir -p "$tmp/build-pr8" "$tmp/build-main3"
+echo "pr8 v1" > "$tmp/build-pr8/index.html"
+echo "main v3" > "$tmp/build-main3/index.html"
+# Gancho só para testes: roda uma vez, antes do primeiro push.
+PUBLICAR_PAGES_ANTES_DO_PUSH="env -u PUBLICAR_PAGES_ANTES_DO_PUSH bash '$script' '$remoto' '$tmp/build-pr8' pr-8 'pr-8 eeeeeee'" \
+	bash "$script" "$remoto" "$tmp/build-main3" raiz "main fffffff"
+atualiza_olhar
+confere_conteudo index.html "main v3" "raiz publicada apesar da corrida"
+confere_conteudo pr-8/index.html "pr8 v1" "pr-8/ da corrida preservado"
+confere_existe .nojekyll ".nojekyll mantido"
+if [ "$(ultima_mensagem)" = "main fffffff" ]; then ok "commit da raiz por cima do pr-8"; else falha "commit da raiz por cima do pr-8"; fi
+
+echo "# 7. Destino inválido é recusado"
 if bash "$script" "$remoto" "$tmp/build-pr2" "../fora" "x" 2>/dev/null; then
 	falha "destino inválido recusado"
 else

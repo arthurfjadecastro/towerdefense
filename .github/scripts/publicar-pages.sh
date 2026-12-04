@@ -18,7 +18,12 @@
 #   - --remover pr-<N>: apaga só a pasta pr-<N>/.
 #   - Garante o arquivo .nojekyll na raiz.
 #   - Se nada mudou, não faz commit nem push.
-# Execuções simultâneas são serializadas pelo "concurrency" do workflow.
+#   - Falha (código diferente de zero) se não conseguir consultar o repositório.
+#   - Push recusado (outro destino publicou ao mesmo tempo): pega a gh-pages
+#     de novo, reaplica e tenta outra vez, até 5 vezes. Nunca força o push.
+#
+# Só para testes: PUBLICAR_PAGES_ANTES_DO_PUSH, se definida, é um comando
+# rodado uma vez antes do primeiro push (simula uma publicação concorrente).
 set -euo pipefail
 
 uso() {
@@ -56,8 +61,9 @@ else
 	build="$(cd "$build" && pwd)"
 fi
 
-trabalho="$(mktemp -d)"
-trap 'rm -rf "$trabalho"' EXIT
+tentativas=5
+trabalho=""
+trap 'if [ -n "$trabalho" ]; then rm -rf "$trabalho"; fi' EXIT
 
 git_bot() {
 	git -C "$trabalho" \
@@ -66,42 +72,84 @@ git_bot() {
 		"$@"
 }
 
-if git ls-remote --exit-code --heads "$repositorio" gh-pages >/dev/null 2>&1; then
-	git clone -q --depth 1 --branch gh-pages --single-branch "$repositorio" "$trabalho"
-else
+# Diz se a gh-pages existe no remoto. Só o código 2 do ls-remote significa
+# "não existe"; qualquer outro erro (acesso, rede, URL) interrompe tudo.
+gh_pages_existe() {
+	local rc=0
+	git ls-remote --exit-code --heads "$repositorio" gh-pages >/dev/null || rc=$?
+	case "$rc" in
+		0) return 0 ;;
+		2) return 1 ;;
+		*)
+			echo "Falha ao consultar o repositório (git ls-remote saiu com $rc)." >&2
+			exit 1
+			;;
+	esac
+}
+
+# Prepara uma cópia nova da gh-pages em $trabalho (ou uma órfã vazia).
+preparar_copia() {
+	if [ -n "$trabalho" ]; then rm -rf "$trabalho"; fi
+	trabalho="$(mktemp -d)"
+	if gh_pages_existe; then
+		git clone -q --depth 1 --branch gh-pages --single-branch "$repositorio" "$trabalho"
+	else
+		if [ -n "$remover" ]; then
+			echo "gh-pages não existe; nada a remover."
+			exit 0
+		fi
+		echo "gh-pages não existe; criando órfã."
+		git init -q "$trabalho"
+		git -C "$trabalho" checkout -q --orphan gh-pages
+		git -C "$trabalho" remote add origin "$repositorio"
+	fi
+	# O build tem binários (.wasm, .pck): nada de conversão de fim de linha.
+	git -C "$trabalho" config core.autocrlf false
+}
+
+# Aplica a mudança pedida na cópia de trabalho.
+aplicar() {
 	if [ -n "$remover" ]; then
-		echo "gh-pages não existe; nada a remover."
+		rm -rf "${trabalho:?}/$remover"
+	elif [ "$destino" = "raiz" ]; then
+		find "$trabalho" -mindepth 1 -maxdepth 1 \
+			! -name .git ! \( -type d -name 'pr-*' \) \
+			-exec rm -rf {} +
+		cp -R "$build/." "$trabalho/"
+	else
+		rm -rf "${trabalho:?}/$destino"
+		mkdir -p "$trabalho/$destino"
+		cp -R "$build/." "$trabalho/$destino/"
+	fi
+	touch "$trabalho/.nojekyll"
+}
+
+# Outro destino pode publicar ao mesmo tempo. Se o push for recusado,
+# pega a gh-pages de novo, reaplica a mudança e tenta outra vez (sem forçar).
+for tentativa in $(seq 1 "$tentativas"); do
+	preparar_copia
+	aplicar
+
+	git -C "$trabalho" add -A
+	if git -C "$trabalho" rev-parse -q --verify HEAD >/dev/null &&
+		git -C "$trabalho" diff --cached --quiet; then
+		echo "Nada mudou em $destino; sem commit."
 		exit 0
 	fi
-	echo "gh-pages não existe; criando órfã."
-	git init -q "$trabalho"
-	git -C "$trabalho" checkout -q --orphan gh-pages
-	git -C "$trabalho" remote add origin "$repositorio"
-fi
-# O build tem binários (.wasm, .pck): nada de conversão de fim de linha.
-git -C "$trabalho" config core.autocrlf false
+	git_bot commit -q -m "$mensagem"
 
-if [ -n "$remover" ]; then
-	rm -rf "${trabalho:?}/$remover"
-elif [ "$destino" = "raiz" ]; then
-	find "$trabalho" -mindepth 1 -maxdepth 1 \
-		! -name .git ! \( -type d -name 'pr-*' \) \
-		-exec rm -rf {} +
-	cp -R "$build/." "$trabalho/"
-else
-	rm -rf "${trabalho:?}/$destino"
-	mkdir -p "$trabalho/$destino"
-	cp -R "$build/." "$trabalho/$destino/"
-fi
+	# Gancho só para os testes: simula outra publicação antes do primeiro push.
+	if [ "$tentativa" -eq 1 ] && [ -n "${PUBLICAR_PAGES_ANTES_DO_PUSH:-}" ]; then
+		bash -c "$PUBLICAR_PAGES_ANTES_DO_PUSH"
+	fi
 
-touch "$trabalho/.nojekyll"
+	if git -C "$trabalho" push -q origin HEAD:refs/heads/gh-pages; then
+		echo "Publicado em $destino: $mensagem"
+		exit 0
+	fi
+	echo "Push recusado (tentativa $tentativa de $tentativas); tentando de novo." >&2
+	sleep "$((tentativa * 2))"
+done
 
-git -C "$trabalho" add -A
-if git -C "$trabalho" diff --cached --quiet 2>/dev/null && git -C "$trabalho" rev-parse -q --verify HEAD >/dev/null; then
-	echo "Nada mudou em $destino; sem commit."
-	exit 0
-fi
-
-git_bot commit -q -m "$mensagem"
-git -C "$trabalho" push -q origin HEAD:refs/heads/gh-pages
-echo "Publicado em $destino: $mensagem"
+echo "Não foi possível publicar em $destino depois de $tentativas tentativas." >&2
+exit 1
