@@ -36,7 +36,7 @@ Issue: #18. Branch: `tela-inicial/18`. Commits citam `#18` e terminam com o trai
 
 ---
 
-### Tarefa 1: Godot no PC, projeto vazio e GUT rodando
+### Task 1 (Tarefa 1): Godot no PC, projeto vazio e GUT rodando
 
 **Arquivos:**
 - Criar: `jogo/project.godot`, `jogo/icon.svg` (ícone padrão do Godot), `jogo/nucleo/LEIAME.md`, `jogo/dados/LEIAME.md`, `jogo/addons/gut/` (do GUT v9.7.1), `jogo/.gutconfig.json`
@@ -77,7 +77,7 @@ func test_nome_do_jogo():
 - [ ] **Passo 6: Rodar os testes.** Esperado: 6 passam, 0 falham, e o processo sai com código 0.
 - [ ] **Passo 7: Commit** — `git add jogo arte/referencias/tela-inicial/LEIAME.md` · mensagem `Projeto Godot 4.7.2 com GUT (#18)`.
 
-### Tarefa 2: Versão do build
+### Task 2 (Tarefa 2): Versão do build
 
 **Arquivos:**
 - Criar: `jogo/compartilhado/versao/versao.gd`
@@ -114,7 +114,7 @@ func test_atual_sem_arquivo_no_pc():
 - [ ] **Passo 4: Rodar.** Esperado: todos passam.
 - [ ] **Passo 5: Commit** — `Versão do build no formato v0.1.0 · commit (#18)`.
 
-### Tarefa 3: Tela inicial
+### Task 3 (Tarefa 3): Tela inicial
 
 **Arquivos:**
 - Criar: `jogo/arte/provisoria/fundo_tela_inicial.png` (cópia de `arte/referencias/tela-inicial/fundo-sem-botoes.png`), `jogo/arte/provisoria/LEIAME.md` (diz que é provisória e de onde veio)
@@ -185,7 +185,7 @@ func test_cada_botao_emite_sua_opcao():
 - [ ] **Passo 5: Olhar a tela.** Rodar o jogo no PC numa janela 540 × 1170 e numa 1280 × 720 (deitado), tirar print de cada uma e conferir: título cobre o logo, nada cortado, faixas laterais no deitado. Mostrar os prints ao Arthur.
 - [ ] **Passo 6: Commit** — `Tela inicial com fundo provisório, título e botões (#18)`.
 
-### Tarefa 4: Tela "Em breve" e navegação
+### Task 4 (Tarefa 4): Tela "Em breve" e navegação
 
 **Arquivos:**
 - Criar: `jogo/telas/em_breve/em_breve.tscn`, `jogo/telas/em_breve/em_breve.gd`
@@ -241,7 +241,7 @@ func test_cena_principal_do_projeto():
 - [ ] **Passo 4: Rodar todos os testes.** Esperado: todos passam.
 - [ ] **Passo 5: Commit** — `Tela Em breve e navegação entre telas (#18)`.
 
-### Tarefa 5: Export web com PWA
+### Task 5 (Tarefa 5): Export web com PWA
 
 **Arquivos:**
 - Criar: `jogo/export_presets.cfg` (preset `Web`, caminho `../build/web/index.html`)
@@ -257,7 +257,7 @@ func test_cena_principal_do_projeto():
 - [ ] **Passo 5: Exportar de verdade:** `echo abc1234 > jogo/compartilhado/versao/commit.txt`, depois `"$GODOT" --headless --path jogo --export-release "Web" ../build/web/index.html`. Esperado: `build/web/index.html`, `.wasm`, `.pck` e `manifest.json` criados, sem erro. Servir `build/web` com `python -m http.server` e abrir no navegador do PC: tela inicial aparece com rodapé `v0.1.0 · abc1234`. Depois apagar `commit.txt`.
 - [ ] **Passo 6: Commit** — `Export web sem threads, em tela cheia e retrato (#18)`.
 
-### Tarefa 6: Workflow do jogo e publicação no Pages
+### Task 6 (Tarefa 6): Workflow do jogo e publicação no Pages
 
 **Arquivos:**
 - Criar: `.github/workflows/jogo.yml`
@@ -281,7 +281,7 @@ Comportamento:
 - [ ] **Passo 3: Commit** — `Workflow do jogo: testes, export web e Pages (#18)`.
 - [ ] **Passo 4: Verificação real (depende do push, que só acontece com o ok do Arthur):** abrir o PR, conferir que `testes` e `publicar` passam e que a `gh-pages` ganhou `pr-<n>/` com o rodapé mostrando o commit do PR. Com o ok do Arthur, ligar o Pages: `gh api -X POST repos/{dono}/{repo}/pages -f "source[branch]=gh-pages" -f "source[path]=/"`. Abrir `https://arthurfjadecastro.github.io/towerdefense/pr-<n>/` no navegador.
 
-### Tarefa 7: Painel mostra o build do jogo
+### Task 7 (Tarefa 7): Painel mostra o build do jogo
 
 **Arquivos:**
 - Modificar: `tools/esteira/painel.py:88`
@@ -296,7 +296,7 @@ Comportamento:
 - [ ] **Passo 4: Rodar a suíte Python.** Esperado: tudo passa.
 - [ ] **Passo 5: Commit** — `Painel acompanha o build do jogo (#18)`.
 
-### Tarefa 8: Verificação final
+### Task 8 (Tarefa 8): Verificação final
 
 - [ ] **Passo 1:** rodar a suíte GUT e a suíte Python; as duas passam.
 - [ ] **Passo 2:** revisão do branch inteiro (`mattpocock-skills:code-review`).
