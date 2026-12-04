@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Status | **Proposta de fechamento — aguarda confirmação do John** (itens marcados ⚠ na seção 4) |
+| Status | **Fechado** — decisões D1 a D11 confirmadas por Arthur e John em 2026-12-03/04 (seção 4) |
 | Base | GDD v0.10 §2, §18 e §19 + documento "Propostas P0" (claude.ai) |
 | Data | 2026-12-01 |
 | Quem aprova | Arthur ou John (qualquer um dos dois) |
@@ -26,7 +26,7 @@ Se dois desses sinais falharem, o núcleo muda antes de seguir (GDD §2.5).
 ## 2. Plataforma e forma de teste
 
 - Godot, tela vertical, offline (GDD §2.6).
-- **Build de teste:** versão web publicada no GitHub Pages a cada mudança no branch principal, aberta pelo navegador do celular. APK Android só quando o teste web não bastar (desempenho ou toque).
+- **Build de teste:** versão web publicada no GitHub Pages a cada mudança no branch principal, aberta pelo navegador do celular; cada PR tem o seu link em `/pr-<n>/`. Só o link web nos testes; o APK Android vem quando a base estiver consolidada (D8, #47).
 
 ## 3. O que entra, por marco
 
@@ -43,12 +43,12 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Tropas: montagem 2–10 unidades, compra instantânea, Repetir última tropa, presets | §5.1 |
 | Bandeira de ponto de encontro, movimento coletivo em bloco único | §5.2, §5.3 |
 | Combate completo do §11 (raios, bloqueio, arqueiros, retirada, fórmula de dano) | §11 |
-| Torre: 1 tipo, 2 flechas, pontos fixos, trava de alvo, **1ª e 2ª evolução** ⚠ | §9 |
+| Torre: 1 tipo, 2 flechas, pontos fixos, trava de alvo, **1ª e 2ª evolução** (D2) | §9 |
 | Sinalizador e antecipação de onda | §3.1, §4.3 |
 | Pausa de menu, pausa tática, aceleração 2x | §3.2 |
 | Registro automático da partida para o teste | P0-08 |
 
-**Teste do Marco 1:** John, Arthur e 1–2 pessoas de fora. **A testadora do §18 não joga ainda.**
+**Teste do Marco 1:** só os produtores, John e Arthur (D7). **A testadora do §18 não joga ainda.**
 
 ### Marco 2 · Eras e evoluções
 
@@ -69,21 +69,21 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Retrato do herói no HUD | §6 |
 | Tutorial com dicas dentro da fase | §13.1 |
 
-**Teste do Marco 3:** teste completo do §2.5, com a testadora do §18 e pelo menos 3 pessoas de fora.
+**Teste do Marco 3:** teste completo do §2.5; entram novos testadores pontuais (D7).
 
 ## 4. Decisões incorporadas a este escopo
 
 | # | Decisão | Valor adotado | Status |
 |---|---|---|---|
-| D1 | MVP em 3 marcos, teste ao fim de cada | Seção 3 | ⚠ confirmar (P0-01) |
-| D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ⚠ confirmar — sem ela o Ouro sobra |
-| D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | 1 / 1,5 / 2 pontos | ⚠ confirmar (P0-03) |
-| D4 | Espera entre ondas | 75 s fixos no 1º teste | ⚠ confirmar (P0-03) |
-| D5 | Bandeira | Começa no portão, não é removível, só movida | ⚠ confirmar (P0-05) |
-| D6 | Comandos durante a espera | Todos liberados | ⚠ confirmar (P0-05) |
-| D7 | Testadores | Marco 1: equipe + 1–2 de fora; Marco 3: testadora + ≥3 de fora, decisão por maioria | ⚠ confirmar (P0-08) |
-| D8 | Build de teste | Web no GitHub Pages | ⚠ confirmar |
-| D9 | Metas de status (tempo para matar) | Lista da P0-02 | ⚠ John define |
+| D1 | MVP em 3 marcos, teste ao fim de cada | Seção 3 | ✅ Arthur e John, 2026-12-04 (#25) |
+| D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ✅ Arthur e John, 2026-12-04 (#26) |
+| D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | **1 / 2 / 3 pontos** | ✅ Arthur e John, 2026-12-04 (#27) |
+| D4 | Espera entre ondas | 75 s fixos no 1º teste | ✅ Arthur e John, 2026-12-04 (#28) |
+| D5 | Bandeira | Começa no portão, não é removível, só movida | ✅ Arthur e John, 2026-12-04 (#29) |
+| D6 | Comandos durante a espera | Todos liberados: todo comando vale em tempo de partida, com ou sem onda ativa. A pausa só deixa ver o mapa e o HUD, sem ação do jogador | ✅ Arthur e John, 2026-12-04 (#30) |
+| D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
+| D8 | Build de teste | Web no GitHub Pages, só o link web nos testes; APK quando a base estiver consolidada | ✅ Arthur e John, 2026-12-04 (#32, #47) |
+| D9 | Metas de status (tempo para matar) | Referência: 5 a 7 s para matar no caso base (infantaria contra inimigo fraco nível 1); demais casos na #21 | ✅ John, 2026-12-04 (#33) |
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
 | D11 | Versão do Godot e renderizador | **Godot 4.7.2 estável + Compatibility** (o link no celular, web, exige o Compatibility); migrar para a 4.8 quando sair estável | ✅ Arthur e John, 2026-12-04 (#24) |
 
