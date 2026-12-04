@@ -147,8 +147,11 @@ for tentativa in $(seq 1 "$tentativas"); do
 		echo "Publicado em $destino: $mensagem"
 		exit 0
 	fi
-	echo "Push recusado (tentativa $tentativa de $tentativas); tentando de novo." >&2
-	sleep "$((tentativa * 2))"
+	echo "Push recusado (tentativa $tentativa de $tentativas)." >&2
+	# Depois da última tentativa não há por que esperar.
+	if [ "$tentativa" -lt "$tentativas" ]; then
+		sleep "$((tentativa * 2))"
+	fi
 done
 
 echo "Não foi possível publicar em $destino depois de $tentativas tentativas." >&2

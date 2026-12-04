@@ -77,9 +77,12 @@ jobs:
       DESTINO: ${{ github.event_name == 'push' && 'raiz' || format('pr-{0}', github.event.pull_request.number) }}
       ROTULO: ${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number) }}
     steps:
+      # No PR, o build usa o commit da cabeça do PR (não o merge com o main),
+      # para o rodapé mostrar exatamente o código publicado.
       - name: Baixar o código
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Guardar o download do Godot
