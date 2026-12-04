@@ -75,13 +75,13 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 
 | # | Decisão | Valor adotado | Status |
 |---|---|---|---|
-| D1 | MVP em 3 marcos, teste ao fim de cada | Seção 3 | ⚠ confirmar (P0-01) |
+| D1 | MVP em 3 marcos, teste ao fim de cada | Seção 3 | ✅ Arthur e John, 2026-12-04 (#25) |
 | D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ⚠ confirmar — sem ela o Ouro sobra |
 | D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | 1 / 1,5 / 2 pontos | ⚠ confirmar (P0-03) |
 | D4 | Espera entre ondas | 75 s fixos no 1º teste | ⚠ confirmar (P0-03) |
 | D5 | Bandeira | Começa no portão, não é removível, só movida | ⚠ confirmar (P0-05) |
-| D6 | Comandos durante a espera | Todos liberados | ⚠ confirmar (P0-05) |
-| D7 | Testadores | Marco 1: equipe + 1–2 de fora; Marco 3: testadora + ≥3 de fora, decisão por maioria | ⚠ confirmar (P0-08) |
+| D6 | Comandos durante a espera | Todos liberados: todo comando é dado em tempo de partida, com ou sem onda ativa; a pausa só permite ver o mapa e o HUD | ✅ Arthur e John, 2026-12-04 (#30) |
+| D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
 | D8 | Build de teste | Web no GitHub Pages | ⚠ confirmar |
 | D9 | Metas de status (tempo para matar) | **5 a 7 s para matar no caso base** (infantaria contra o inimigo fraco de nível 1); os demais casos são ajustados na #21 | ✅ John, 2026-12-04 (#33) |
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
