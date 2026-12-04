@@ -1,0 +1,158 @@
+name: Jogo
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSAO: 4.7.2
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+
+jobs:
+  testes:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Testar o script de publicação
+        run: bash .github/scripts/testar-publicar-pages.sh
+
+      - name: Guardar o download do Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-baixado
+          key: godot-${{ env.GODOT_VERSAO }}-linux
+
+      - name: Baixar o Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-baixado
+          curl -fsSL -o ~/godot-baixado/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSAO}-stable_linux.x86_64.zip"
+
+      - name: Instalar o Godot
+        run: |
+          mkdir -p ~/godot
+          unzip -q -o ~/godot-baixado/godot.zip -d ~/godot
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSAO}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Importar o projeto
+        run: '"$GODOT" --headless --path jogo --import'
+
+      - name: Rodar os testes do jogo
+        run: '"$GODOT" --headless --path jogo -s addons/gut/gut_cmdln.gd -gdir=res://testes -ginclude_subdirs -gexit'
+
+  publicar:
+    needs: testes
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.action != 'closed' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    env:
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      DESTINO: ${{ github.event_name == 'push' && 'raiz' || format('pr-{0}', github.event.pull_request.number) }}
+      ROTULO: ${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number) }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Guardar o download do Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-baixado
+          key: godot-${{ env.GODOT_VERSAO }}-linux
+
+      - name: Baixar o Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-baixado
+          curl -fsSL -o ~/godot-baixado/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSAO}-stable_linux.x86_64.zip"
+
+      - name: Instalar o Godot
+        run: |
+          mkdir -p ~/godot
+          unzip -q -o ~/godot-baixado/godot.zip -d ~/godot
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSAO}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Guardar o download dos modelos de export
+        id: cache-modelos
+        uses: actions/cache@v4
+        with:
+          path: ~/modelos-baixados
+          key: godot-${{ env.GODOT_VERSAO }}-modelos-de-export
+
+      - name: Baixar os modelos de export
+        if: steps.cache-modelos.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/modelos-baixados
+          curl -fsSL -o ~/modelos-baixados/modelos.tpz "$GODOT_URL/Godot_v${GODOT_VERSAO}-stable_export_templates.tpz"
+
+      - name: Instalar os modelos de export (só os da web)
+        run: |
+          destino_modelos="$HOME/.local/share/godot/export_templates/${GODOT_VERSAO}.stable"
+          mkdir -p "$destino_modelos"
+          unzip -q -o -j ~/modelos-baixados/modelos.tpz 'templates/web_*' 'templates/version.txt' -d "$destino_modelos"
+          ls "$destino_modelos"
+
+      - name: Gravar o commit do build
+        run: |
+          echo "${COMMIT::7}" > jogo/compartilhado/versao/commit.txt
+          cat jogo/compartilhado/versao/commit.txt
+
+      - name: Importar o projeto
+        run: '"$GODOT" --headless --path jogo --import'
+
+      - name: Exportar para a web
+        run: |
+          mkdir -p build/web
+          "$GODOT" --headless --path jogo --export-release Web "$GITHUB_WORKSPACE/build/web/index.html"
+          test -f build/web/index.html
+          test -f build/web/index.pck
+          test -f build/web/index.wasm
+
+      - name: Publicar na gh-pages
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          bash .github/scripts/publicar-pages.sh
+          "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          build/web "$DESTINO" "$ROTULO ${COMMIT::7}"
+
+  limpar:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    env:
+      DESTINO: pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Apagar a pasta do PR na gh-pages
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          bash .github/scripts/publicar-pages.sh --remover "$DESTINO"
+          "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          "$DESTINO removido"
