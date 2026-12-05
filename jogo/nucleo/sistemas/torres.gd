@@ -155,7 +155,7 @@ func escolher_alvos(inimigos: Array[Inimigo]) -> void:
 			torre.alvo = torre.na_mira[0] if not torre.na_mira.is_empty() else 0
 
 
-## O raio é medido em linha reta do ponto da torre [P, #65]: ela alcança outra rota. Deixa em
+## O raio é medido em linha reta do ponto da torre (decidido no #65): ela alcança outra rota. Deixa em
 ## `_distancias` a distância de cada inimigo que está na mira, por id. A mira muda no lugar: sai
 ## quem não está mais no raio, e quem entrou vai para o fim, na ordem dos ids.
 func _atualizar_mira(torre: Torre, inimigos: Array[Inimigo]) -> void:
