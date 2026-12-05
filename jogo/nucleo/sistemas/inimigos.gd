@@ -39,9 +39,10 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 
 
 ## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota.
-## O bloqueado não anda (GDD §11), e quem está fora do caminho é movido pelo `Combate`.
+## O bloqueado não anda (GDD §11), nem o arqueiro com uma unidade na mira (§11.4); quem está fora
+## do caminho é movido pelo `Combate`.
 func mover() -> void:
 	for inimigo in vivos:
-		if inimigo.bloqueador != 0 or inimigo.fora_da_rota:
+		if inimigo.bloqueador != 0 or inimigo.fora_da_rota or inimigo.mira != 0:
 			continue
 		inimigo.s += inimigo.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO

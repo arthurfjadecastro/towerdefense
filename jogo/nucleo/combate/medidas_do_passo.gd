@@ -1,8 +1,8 @@
 class_name MedidasDoPasso
 extends RefCounted
-## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas` e a `Passagens`: as
-## tropas paradas, os inimigos livres e a distância a pé de cada par (tropa, inimigo), calculada
-## só quando alguém precisa dela e uma vez só.
+## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros` e a
+## `Passagens`: as tropas paradas e as em marcha, os inimigos livres e a distância a pé de cada par
+## (tropa parada, inimigo), calculada só quando alguém precisa dela e uma vez só.
 ##
 ## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé). No caminho, a pé do ponto
 ## de defesa até o inimigo, pelo `s`. Fora do caminho (decisão #64), em linha reta do ponto de
@@ -28,6 +28,9 @@ class Parada:
 
 
 var paradas: Array[Parada] = []
+## As tropas em campo fora do ponto (andando), só com a tropa e o círculo das unidades: o arqueiro
+## inimigo atira nelas também.
+var em_marcha: Array[Parada] = []
 ## Os inimigos livres no começo da decisão, do mais avançado para o menos.
 var livres: Array[Inimigo] = []
 ## `minimos[j * paradas.size() + i]`: um limite por baixo, só com linhas retas, da distância de
@@ -51,9 +54,10 @@ var _indice_da_tropa: Dictionary = {}
 var _grupos_prontos := false
 
 
-func _init(mapa: Mapa, paradas_do_passo: Array[Parada], livres_do_passo: Array[Inimigo]) -> void:
+func _init(mapa: Mapa, paradas_do_passo: Array[Parada], livres_do_passo: Array[Inimigo], em_marcha_do_passo: Array[Parada] = []) -> void:
 	_mapa = mapa
 	paradas = paradas_do_passo
+	em_marcha = em_marcha_do_passo
 	livres = livres_do_passo
 	for inimigo in livres:
 		var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
@@ -129,15 +133,22 @@ func indice_da_tropa(id: int) -> int:
 	return _indice_da_tropa.get(id, -1)
 
 
-## Calcula o círculo que cobre as unidades de cada parada (para a presa), uma vez.
+## Calcula o círculo que cobre as unidades de cada tropa, parada ou em marcha (para a presa e
+## para o arqueiro inimigo), uma vez.
 func preparar_grupos() -> void:
 	if _grupos_prontos:
 		return
 	_grupos_prontos = true
 	for parada in paradas:
-		var unidades := parada.tropa.unidades
-		for unidade in unidades:
-			parada.centro += unidade.pos
-		parada.centro /= unidades.size()
-		for unidade in unidades:
-			parada.espalhamento = maxf(parada.espalhamento, parada.centro.distance_to(unidade.pos))
+		_cobrir(parada)
+	for andando in em_marcha:
+		_cobrir(andando)
+
+
+static func _cobrir(grupo: Parada) -> void:
+	var unidades := grupo.tropa.unidades
+	for unidade in unidades:
+		grupo.centro += unidade.pos
+	grupo.centro /= unidades.size()
+	for unidade in unidades:
+		grupo.espalhamento = maxf(grupo.espalhamento, grupo.centro.distance_to(unidade.pos))

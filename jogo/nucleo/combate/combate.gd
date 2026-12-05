@@ -1,9 +1,10 @@
 class_name Combate
 extends RefCounted
 ## Combate (GDD §11 e §2.6): um bloqueador por inimigo, as ajudantes, a herança e a troca do
-## bloqueio, e o excedente que para e ataca (decisão #64, em `Presas`). Muda o que é de combate
-## (alvo, bloqueador, presa, espera, vida e a posição das unidades e de quem sai do caminho) e
-## resolve as mortes. A `Partida` chama as etapas na ordem do passo.
+## bloqueio, o excedente que para e ataca (decisão #64, em `Presas`) e os arqueiros dos dois lados
+## (§11.4, em `Arqueiros`). Muda o que é de combate (alvo, bloqueador, presa, mira, espera, vida e
+## a posição das unidades e de quem sai do caminho) e resolve as mortes. A `Partida` chama as
+## etapas na ordem do passo.
 
 ## Um golpe do passo, guardado até todos baterem.
 class Golpe:
@@ -75,12 +76,16 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_soltar_pendurados(inimigos)
 	var por_id := _indices.inimigo_por_id
 	var paradas: Array[MedidasDoPasso.Parada] = []
+	var em_marcha: Array[MedidasDoPasso.Parada] = []
 	var portao := Posicao.no_castelo(_mapa.portao)
 	for tropa in tropas.em_campo:
-		if tropa.unidades.is_empty() or not tropas.esta_no_ponto(tropa):
+		if tropa.unidades.is_empty():
 			continue
 		var parada := MedidasDoPasso.Parada.new()
 		parada.tropa = tropa
+		if not tropas.esta_no_ponto(tropa):
+			em_marcha.append(parada)
+			continue
 		for unidade in tropa.unidades:
 			parada.alcance = maxf(parada.alcance, unidade.ficha.raio)
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
@@ -89,7 +94,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		parada.falta = _mapa.distancia_a_pe(tropa.ponto_de_defesa, portao)
 		parada.ponto = _mapa.ponto_de(tropa.ponto_de_defesa)
 		paradas.append(parada)
-	var medidas := MedidasDoPasso.new(_mapa, paradas, _do_mais_avancado(inimigos, false))
+	var medidas := MedidasDoPasso.new(_mapa, paradas, _do_mais_avancado(inimigos, false), em_marcha)
 	_bloquear_livres(medidas, por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, _indices.unidade_por_id)
@@ -179,7 +184,7 @@ static func _primeiro_ao_alcance(medidas: MedidasDoPasso, parada: MedidasDoPasso
 ## Disparo dos arqueiros (GDD §11.4, em `Arqueiros`), depois do movimento e junto com o das torres,
 ## contra a mira decidida com os bloqueios.
 func disparar_arqueiros(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis) -> void:
-	_arqueiros.disparar(tropas, projeteis, indices(tropas, inimigos))
+	_arqueiros.disparar(tropas, inimigos, projeteis, indices(tropas, inimigos))
 
 
 ## Um passo de quem está fora do caminho (decisão #64): até a presa ou de volta ao caminho.

@@ -68,6 +68,43 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 
+## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) com a bandeira no meio da rota do centro
+## e a primeira onda chamada, até a partida acabar.
+func _praia_com_tres_e_tres() -> Partida:
+	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var centro := partida.mapa.rotas[1]
+	var meio := centro.ponto_em(centro.comprimento / 2.0)
+	var inf := Catalogo.unidade(&"infantaria")
+	var arq := Catalogo.unidade(&"arqueiro")
+	var tropa := Fabrica.lista([inf, inf, inf, arq, arq, arq])
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(tropa), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
+	]
+	Roteiro.rodar(partida, 20000, acoes)
+	return partida
+
+
+func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_reproduzivel() -> void:
+	var a := _praia_com_tres_e_tres()
+	var b := _praia_com_tres_e_tres()
+	assert_ne(a.estado, Partida.Estado.EM_CURSO)
+	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 0)
+	# Âncoras de regressão, tiradas da execução na N9b: mudam com qualquer regra do combate, das
+	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
+	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
+	# arqueiros inimigos.
+	assert_eq(a.estado, Partida.Estado.DERROTA)
+	assert_eq(a.registro.passos, 4496)
+	assert_eq(a.registro.abates, 16)
+	assert_eq(a.registro.valor_de("abates por fonte"), "5, 11, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 0")
+	assert_eq(a.registro.como_texto(), b.registro.como_texto())
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+
+
 ## Torres nos pontos 0 e 3 e a primeira onda chamada, sem tropas; 2000 passos.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))

@@ -21,6 +21,9 @@ var fora_da_rota := false
 var pos: Vector2
 ## Id da unidade do jogador que ele ataca sem estar bloqueado; 0 = nenhuma.
 var presa: int
+## Arqueiro inimigo: id da unidade do jogador em que ele atira neste passo; 0 = nenhuma. Com mira
+## ele não anda. Decidida na etapa de bloqueios e apagada no disparo.
+var mira: int
 ## Já tomou uma presa na vida (o registro conta o ataque sem bloqueio uma vez por inimigo).
 var atacou_sem_bloqueio := false
 ## Ids das tropas paradas em cujo alcance ele está, livre, e pelas quais ainda não foi bloqueado.

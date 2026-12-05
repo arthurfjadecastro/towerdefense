@@ -377,16 +377,24 @@ func test_tropa_andando_nao_serve_de_presa() -> void:
 	assert_eq(partida.vidas, 19)
 
 
-func test_arqueiro_inimigo_segue_a_rota_com_unidade_no_raio() -> void:
+func test_arqueiro_inimigo_nao_toma_presa_nem_sai_do_caminho() -> void:
+	# Mudou na N9b: antes ele seguia a rota e chegava ao portão; agora para no caminho para atirar
+	# nos arqueiros quando o do meio, em (0,-15), fica a 3 u (o raio dele): na decisão da 141, em
+	# s = 7 (a regra dele está em test_arqueiro_inimigo.gd). Morto o do meio, os outros dois se
+	# juntam a 3,04 u e ele avança um pouco. A presa e a saída do caminho continuam só do corpo a
+	# corpo.
 	var ficha := _duro()
 	ficha.a_distancia = true
+	ficha.velocidade_do_projetil = 20.0
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(3))
 	var inimigo := _inimigo(ficha)
 	for n in range(1, 500):
 		_ate_a_chamada(n)
 		assert_eq(inimigo.presa, 0, "chamada %d" % n)
-	_ate_a_chamada(500)
-	assert_eq(partida.vidas, 19)
+		assert_false(inimigo.fora_da_rota, "chamada %d" % n)
+		if n >= 141 and n <= 300:
+			assert_almost_eq(inimigo.s, 7.0, 0.0001, "parou para atirar (chamada %d)" % n)
+	assert_lt(inimigo.s, 10.0, "não passou da tropa")
 
 
 func test_ponto_do_inimigo_fora_da_rota_e_a_posicao_real_e_a_posicao_a_pe_e_a_do_s() -> void:
