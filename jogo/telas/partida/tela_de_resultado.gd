@@ -20,6 +20,9 @@ const LARGURA_DO_BOTAO := 560
 const SEPARACAO := 40
 const ESTRELAS_NO_MAXIMO := 3
 
+## Quantas vezes `mostrar` foi chamado (os testes conferem que a tela só mostra o fim uma vez).
+var vezes_mostrada := 0
+
 var _titulo: Label
 var _linha_das_estrelas: HBoxContainer
 var _estrelas: Label
@@ -99,6 +102,7 @@ func montar(dono: Node) -> void:
 ## jogo, não de relógio de parede.
 func mostrar(vitoria: bool, estrelas: int, vidas: int, vidas_totais: int, onda: int, ondas: int,
 		abates: int, duracao_em_segundos: int) -> void:
+	vezes_mostrada += 1
 	_titulo.text = "Vitória" if vitoria else "Derrota"
 	_linha_das_estrelas.visible = vitoria
 	_estrelas.text = "%d estrela" % estrelas if estrelas == 1 else "%d estrelas" % estrelas
@@ -108,7 +112,7 @@ func mostrar(vitoria: bool, estrelas: int, vidas: int, vidas_totais: int, onda: 
 		"Vidas: %d de %d" % [vidas, vidas_totais],
 		"Ondas: %d de %d" % [onda, ondas],
 		"Inimigos abatidos: %d" % abates,
-		"Tempo de partida: %d min %d s" % [duracao_em_segundos / 60, duracao_em_segundos % 60],
+		"Tempo de partida: %d min %d s" % [floori(duracao_em_segundos / 60.0), duracao_em_segundos % 60],
 	])
 	visible = true
 

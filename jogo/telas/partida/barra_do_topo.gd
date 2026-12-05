@@ -15,9 +15,14 @@ var botao_menu: Button
 var onda: Label
 var medidas: Label
 
+## Quantas vezes cada texto foi refeito (só quando o número mudou; os testes conferem).
+var refeitos := 0
+
 var _vidas: Label
 var _comida: Label
 var _ouro: Label
+var _ultimos: Array[int] = [-1, -1, -1]
+var _chave_da_onda_mostrada: Array[int] = []
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%Vidas`, `%BotaoMenu` etc.) valerem nela.
@@ -70,10 +75,34 @@ func montar(dono: Node, com_medidas: bool) -> void:
 
 
 func atualizar(partida: Partida) -> void:
-	_vidas.text = "Vidas %d" % partida.vidas
-	_comida.text = "Comida %d" % partida.economia.comida
-	_ouro.text = "Ouro %d" % partida.economia.ouro
-	onda.text = _texto_da_onda(partida)
+	if partida.vidas != _ultimos[0]:
+		_ultimos[0] = partida.vidas
+		_vidas.text = "Vidas %d" % partida.vidas
+		refeitos += 1
+	if partida.economia.comida != _ultimos[1]:
+		_ultimos[1] = partida.economia.comida
+		_comida.text = "Comida %d" % partida.economia.comida
+		refeitos += 1
+	if partida.economia.ouro != _ultimos[2]:
+		_ultimos[2] = partida.economia.ouro
+		_ouro.text = "Ouro %d" % partida.economia.ouro
+		refeitos += 1
+	var chave := _chave_da_onda(partida)
+	if chave != _chave_da_onda_mostrada:
+		_chave_da_onda_mostrada = chave
+		onda.text = _texto_da_onda(partida)
+		refeitos += 1
+
+
+## O que muda o texto da onda: se já começou, quantas iniciaram e os segundos até a próxima.
+func _chave_da_onda(partida: Partida) -> Array[int]:
+	var ondas := partida.ondas
+	if not ondas.ja_comecou():
+		return [0, 0, 0]
+	var segundos := -1
+	if ondas.ha_proxima():
+		segundos = ceili(float(ondas.passos_para_a_proxima(partida.relogio.passo)) / Relogio.PASSOS_POR_SEGUNDO)
+	return [1, ondas.iniciadas, segundos]
 
 
 ## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.

@@ -279,6 +279,28 @@ func test_os_quatro_botoes_da_barra_cabem_e_nao_cruzam_os_sinalizadores_nem_a_ba
 			assert_true(barra.encloses(rect))
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(barra.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
+		# Nenhum botão cobre o que o jogador precisa tocar: o portão do castelo e os pontos de torre.
+		var alvos: Array[Vector2] = [tela.vista.na_tela(tela.partida.mapa.portao)]
+		for ponto in tela.partida.mapa.pontos_de_torre:
+			alvos.append(tela.vista.na_tela(ponto))
+		for alvo in alvos:
+			for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
+				assert_false(_botao(tela, nome).get_global_rect().has_point(alvo), "%s cobre %s em %d" % [nome, alvo, altura])
+
+
+func test_os_textos_da_barra_de_acoes_so_sao_refeitos_quando_mudam() -> void:
+	var tela := await _montar()
+	tela._process(0.0)
+	var acoes: BarraDeAcoes = tela.get_node("%BarraDeAcoes")
+	var antes := acoes.refeitos
+	for _i in 30:
+		tela._process(1.0 / 60.0)
+	assert_eq(acoes.refeitos, antes, "sem mudança, nenhum texto refeito")
+	_botao(tela, "BotaoVelocidade").pressed.emit()
+	assert_eq(acoes.refeitos, antes + 1)
+	for _i in 30:
+		tela._process(1.0 / 60.0)
+	assert_eq(acoes.refeitos, antes + 1)
 
 
 func test_a_marca_de_pausa_cabe_na_tela_e_nao_cobre_o_mapa_nem_os_paineis() -> void:

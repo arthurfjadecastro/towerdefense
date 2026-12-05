@@ -185,10 +185,13 @@ func test_o_resultado_aparece_uma_vez_e_os_numeros_nao_mudam() -> void:
 	tela._process(0.0)
 	var resultado: TelaDeResultado = tela.get_node("%TelaDeResultado")
 	var antes := _texto(resultado, "ResumoDoResultado")
-	tela.partida.economia.comida += 5
-	watch_signals(resultado)
-	for _i in 5:
-		tela._process(0.5)
+	var mostradas := resultado.vezes_mostrada
+	assert_eq(mostradas, 1)
+	tela.partida.registro.abates += 7
+	tela.partida.vidas = 9
+	tela._mostrar_fim()
+	tela._process(0.5)
+	assert_eq(resultado.vezes_mostrada, 1, "mostrar não foi chamado de novo")
 	assert_eq(_texto(resultado, "ResumoDoResultado"), antes)
 	assert_eq(tela.get_children().filter(func(no: Node) -> bool: return no is TelaDeResultado).size(), 1)
 
@@ -234,13 +237,17 @@ func test_o_resultado_fecha_o_que_estava_aberto() -> void:
 	assert_false(tela.get_node("%MarcaDePausa").visible)
 
 
+## Só o filtro da tela de resultado protege estes alvos: a partida segue em curso (o resultado é
+## mostrado direto, só no teste), então nenhum estado da partida recusaria o toque.
 func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_tras() -> void:
 	var tela := await _montar()
-	_avancar_ate_o_fim(tela)
-	tela._process(0.0)
+	tela._mostrar_fim()
+	tela.get_node("%BarraDeAcoes").visible = true
 	await wait_process_frames(2)
+	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 	var alvos: Array[Vector2] = [
 		tela.get_node("%BotaoMenu").get_global_rect().get_center(),
+		tela.get_node("%BotaoVelocidade").get_global_rect().get_center(),
 		tela.get_node("%BotaoCastelo").get_global_rect().get_center(),
 		tela.vista.na_tela(tela.partida.mapa.portao),
 		tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]),
@@ -257,9 +264,9 @@ func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_
 		await wait_process_frames(1)
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA, "o Menu não respondeu")
 	assert_false(tela.get_node("%MenuDePausa").visible)
+	assert_eq(tela.partida.relogio.velocidade, 1, "a velocidade não mudou")
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(tela.get_node("%CardDaTorre").visible)
-	assert_eq(tela.partida.comandos.size(), 1, "só o comando de chamar a onda, nenhum depois do fim")
 
 
 func test_o_resultado_cobre_a_tela_nas_quatro_alturas_e_o_botao_tem_120_de_altura() -> void:
@@ -286,3 +293,24 @@ func test_as_estrelas_cabem_na_tela_na_vitoria() -> void:
 		var visivel := Rect2(0, 0, 1080, altura)
 		for nome in ["LinhaDasEstrelas", "TituloDoResultado", "ResumoDoResultado", "BotaoVoltarDoResultado"]:
 			assert_true(visivel.encloses(resultado.get_node("%" + nome).get_global_rect()), "%s cabe em %d" % [nome, altura])
+
+
+## Os limites da fase de teste são os da fábrica: 3 estrelas a partir de 17 vidas, 2 a partir de 10.
+func test_as_estrelas_nas_bordas_na_vitoria_pela_tela() -> void:
+	var casos := [[17, 3, "3 estrelas"], [16, 2, "2 estrelas"], [10, 2, "2 estrelas"],
+			[9, 1, "1 estrela"], [1, 1, "1 estrela"]]
+	for caso in casos:
+		var tela := await _montar(1920, _fase_de_uma_onda(20))
+		tela.partida.chamar_primeira_onda()
+		# Os dois inimigos da fase chegam ao castelo e tiram 1 vida cada.
+		tela.partida.vidas = caso[0] + 2
+		_avancar_ate_o_fim(tela)
+		tela._process(0.0)
+		var resultado: TelaDeResultado = tela.get_node("%TelaDeResultado")
+		assert_eq(tela.partida.estado, Partida.Estado.VITORIA, "vitória com %d vidas" % caso[0])
+		assert_eq(tela.partida.vidas, caso[0])
+		assert_eq(_texto(resultado, "Estrelas"), caso[2], "texto com %d vidas" % caso[0])
+		var cheios: Array[bool] = []
+		for i in 3:
+			cheios.append(i < caso[1])
+		assert_eq(_cheios(resultado), cheios, "quadrados com %d vidas" % caso[0])

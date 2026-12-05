@@ -69,7 +69,7 @@ func atualizar() -> void:
 	var relogio := _partida.relogio
 	var tatica := relogio.pausa == Relogio.Pausa.TATICA
 	marca.visible = tatica
-	_acoes.definir_textos("Continuar" if tatica else "Pausa", "%dx" % relogio.velocidade)
+	_acoes.definir_textos("Continuar" if tatica else "Pausa", relogio.velocidade)
 	_acoes.desligar_as_ordens(not relogio.aceita_comandos())
 	_torres.so_olhar = not relogio.aceita_comandos()
 	var entrou := tatica and _pausa_anterior == Relogio.Pausa.NENHUMA

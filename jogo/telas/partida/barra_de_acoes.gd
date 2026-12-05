@@ -15,8 +15,12 @@ const LARGURA := 240
 const TAMANHO_DO_TEXTO := 30
 const SEPARACAO := 16
 
+## Quantas vezes os textos foram refeitos (só quando mudam; os testes conferem).
+var refeitos := 0
+
 var _pausa: Button
 var _velocidade: Button
+var _velocidade_mostrada := 1
 var _bandeira: Button
 var _castelo: Button
 
@@ -42,9 +46,13 @@ func montar(dono: Node) -> void:
 
 
 ## O texto do botão de pausa (`Pausa` ou `Continuar`) e o da velocidade atual (`1x` ou `2x`).
-func definir_textos(da_pausa: String, da_velocidade: String) -> void:
+func definir_textos(da_pausa: String, velocidade: int) -> void:
+	if da_pausa == _pausa.text and velocidade == _velocidade_mostrada:
+		return
+	refeitos += 1
+	_velocidade_mostrada = velocidade
 	_pausa.text = da_pausa
-	_velocidade.text = da_velocidade
+	_velocidade.text = "%dx" % velocidade
 
 
 ## Na pausa tática os botões que dão ordem ficam desligados (decisão do pedido #69).

@@ -183,7 +183,7 @@ func test_perder_o_foco_com_a_partida_em_curso_abre_o_menu_e_pausa() -> void:
 	assert_true(_menu(tela).visible)
 
 
-func test_a_aba_escondida_no_navegador_chega_como_perda_de_foco_da_janela() -> void:
+func test_perder_o_foco_da_janela_abre_o_menu() -> void:
 	var tela := await _montar()
 	tela.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.MENU)
@@ -284,8 +284,14 @@ func test_a_aba_visivel_sozinha_nao_pausa() -> void:
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
 
 
-func test_fora_do_navegador_ouvir_a_aba_nao_faz_nada_e_sair_da_arvore_nao_quebra() -> void:
+func test_fora_do_navegador_ouvir_a_aba_nao_faz_nada() -> void:
 	var tela := await _montar()
+	var pausas: LigacaoDasPausas = tela._pausas
+	pausas.ouvir_a_aba_do_navegador()
+	assert_null(pausas._escuta)
+	pausas.parar_de_ouvir_a_aba_do_navegador()
+	assert_null(pausas._escuta)
+	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
 	tela.get_parent().remove_child(tela)
 	tela.free()
-	assert_true(true)
+	assert_engine_error_count(0)

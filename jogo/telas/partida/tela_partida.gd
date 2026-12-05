@@ -325,7 +325,7 @@ func _mostrar_fim() -> void:
 	var registro := partida.registro
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
-			registro.passos / Relogio.PASSOS_POR_SEGUNDO)
+			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
 	_acoes.visible = false
 	_castelo.fechar()
 	_torres.fechar()

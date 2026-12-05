@@ -80,6 +80,20 @@ func test_o_texto_da_onda_acompanha_a_contagem() -> void:
 	assert_eq(tela.get_node("%Onda").text, "Onda 2 de 2")
 
 
+func test_os_textos_da_barra_do_topo_so_sao_refeitos_quando_o_valor_muda() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela._process(0.0)
+	var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
+	var antes := barra.refeitos
+	for _i in 30:
+		tela._process(0.05)
+	assert_eq(barra.refeitos, antes, "antes da 1ª onda só a renda não corre: nada muda")
+	tela.partida.vidas = 7
+	tela._process(0.0)
+	assert_eq(barra.refeitos, antes + 1)
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 7")
+
+
 func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	tela.partida.chamar_primeira_onda()
