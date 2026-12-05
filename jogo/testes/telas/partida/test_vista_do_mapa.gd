@@ -156,3 +156,11 @@ func test_acima_do_horizonte_nao_toca_o_chao() -> void:
 	var ceu := Vector2(540, -5000)
 	assert_false(vista.toca_o_chao(ceu))
 	assert_eq(vista.no_mapa(ceu), Vector2.INF)
+
+
+func test_o_castelo_e_translucido_para_deixar_ver_o_portao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	var material := (vista.get_node("Castelo") as MeshInstance3D).mesh.material as StandardMaterial3D
+	assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)
+	assert_almost_eq(material.albedo_color.a, VistaDoMapa.ALFA_DO_CASTELO, 0.001)

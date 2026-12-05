@@ -16,6 +16,9 @@ const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
 const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
 const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
+## O castelo é meio transparente: o portão (onde nascem as tropas e fica a bandeira) cai
+## atrás dele, vendo-se da câmera, e sem isso ninguém veria as tropas saindo.
+const ALFA_DO_CASTELO := 0.45
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
 const FAIXA_DO_MAR := 3.0
@@ -66,7 +69,10 @@ func montar(fase: FichaFase) -> void:
 		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
 
 	_disco(self, "CirculoDoCastelo", fase.raio_do_castelo, ESPESSURA, no_mundo(fase.portao) + Vector3(0, Y_DO_CIRCULO, 0), COR_DO_CIRCULO)
-	_caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
+	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
+	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
+	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
 
 	var torres := Node3D.new()
 	torres.name = "PontosDeTorre"
