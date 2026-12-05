@@ -21,6 +21,12 @@ var fora_da_rota := false
 var pos: Vector2
 ## Id da unidade do jogador que ele ataca sem estar bloqueado; 0 = nenhuma.
 var presa: int
+## Já tomou uma presa na vida (o registro conta o ataque sem bloqueio uma vez por inimigo).
+var atacou_sem_bloqueio := false
+## Ids das tropas paradas em cujo alcance ele está, livre, e pelas quais ainda não foi bloqueado.
+var ao_alcance_de: Array[int] = []
+## Ids das tropas cuja passagem já foi decidida: contada, ou ele foi bloqueado por ela.
+var passagens_encerradas: Array[int] = []
 ## Passos até poder golpear de novo; 0 = pode.
 var espera: int
 ## De quem veio o último dano. É por ela que a morte é contada.

@@ -17,6 +17,21 @@ class Golpe:
 		dano = valor
 
 
+## Uma tropa parada no ponto, com o que o passo calcula dela uma vez.
+class Parada:
+	var tropa: Tropa
+	## As unidades que podem bloquear neste passo: corpo a corpo, vivas, sem inimigo bloqueado.
+	var aptas: Array[Unidade] = []
+	var raio_das_aptas := 0.0
+	## O maior raio entre todas as unidades: o alcance da tropa no registro do bloqueio.
+	var alcance := 0.0
+	## A distância a pé do ponto de defesa até o portão.
+	var falta := 0.0
+	## O ponto de defesa no mapa, e o quadrado da distância além da qual nada a alcança.
+	var ponto: Vector2
+	var longe_ao_quadrado := 0.0
+
+
 var _mapa: Mapa
 var _fase: FichaFase
 var _economia: Economia
@@ -35,7 +50,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
-	_presas = Presas.new(mapa, fase)
+	_presas = Presas.new(mapa, fase, registro)
 
 
 ## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
@@ -59,43 +74,58 @@ func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_soltar_pendurados(tropas, inimigos)
 	var por_id := _inimigos_por_id(inimigos)
-	var paradas: Array[Tropa] = []
-	var aptas_por_tropa: Array[Array] = []
-	var maior_raio: Array[float] = []
+	var paradas: Array[Parada] = []
+	var portao := Posicao.no_castelo(_mapa.portao)
 	for tropa in tropas.em_campo:
-		if not tropas.esta_no_ponto(tropa):
+		if tropa.unidades.is_empty() or not tropas.esta_no_ponto(tropa):
 			continue
-		var aptas: Array[Unidade] = []
-		var raio := 0.0
+		var parada := Parada.new()
+		parada.tropa = tropa
 		for unidade in tropa.unidades:
+			parada.alcance = maxf(parada.alcance, unidade.ficha.raio)
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
-				aptas.append(unidade)
-				raio = maxf(raio, unidade.ficha.raio)
-		if not aptas.is_empty():
-			paradas.append(tropa)
-			aptas_por_tropa.append(aptas)
-			maior_raio.append(raio)
-	if not paradas.is_empty():
-		_bloquear_livres(paradas, aptas_por_tropa, maior_raio, inimigos, por_id)
-		_distribuir_ajuda(paradas, aptas_por_tropa, inimigos)
+				parada.aptas.append(unidade)
+				parada.raio_das_aptas = maxf(parada.raio_das_aptas, unidade.ficha.raio)
+		parada.falta = _mapa.distancia_a_pe(tropa.ponto_de_defesa, portao)
+		parada.ponto = _mapa.ponto_de(tropa.ponto_de_defesa)
+		var longe := maxf(parada.alcance, parada.raio_das_aptas) + Mapa.FOLGA_DO_ALCANCE
+		parada.longe_ao_quadrado = longe * longe
+		paradas.append(parada)
+	var livres := _do_mais_avancado(inimigos, false)
+	# A distância a pé de cada inimigo livre (na ordem de `livres`) a cada tropa parada. A pé nunca
+	# é menos que em linha reta: quem está longe em linha reta fica com INF, sem a conta a pé.
+	var a_pe: Array[PackedFloat64Array] = []
+	for inimigo in livres:
+		var onde := _mapa.posicao_do(inimigo)
+		var ponto := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+		var linha := PackedFloat64Array()
+		for parada in paradas:
+			if ponto.distance_squared_to(parada.ponto) > parada.longe_ao_quadrado:
+				linha.append(INF)
+			else:
+				linha.append(_mapa.distancia_a_pe(parada.tropa.ponto_de_defesa, onde))
+		a_pe.append(linha)
+	_bloquear_livres(paradas, livres, a_pe, por_id)
+	_distribuir_ajuda(paradas, inimigos)
 	_presas.escolher(tropas, inimigos)
+	_acompanhar_passagens(paradas, livres, a_pe)
 
 
 ## Os inimigos livres, do mais avançado para o menos, ficam cada um com a unidade mais próxima
 ## entre as que o alcançam.
-func _bloquear_livres(paradas: Array[Tropa], aptas_por_tropa: Array[Array], maior_raio: Array[float], inimigos: Array[Inimigo], por_id: Dictionary) -> void:
-	for inimigo in _do_mais_avancado(inimigos, false):
+func _bloquear_livres(paradas: Array[Parada], livres: Array[Inimigo], a_pe: Array[PackedFloat64Array], por_id: Dictionary) -> void:
+	for j in livres.size():
+		var inimigo := livres[j]
 		var ponto := _mapa.ponto_do(inimigo)
-		var onde := _mapa.posicao_em(inimigo, ponto)
 		var escolhida: Unidade = null
 		var menor := INF
 		for i in paradas.size():
-			var a_pe := _mapa.distancia_a_pe(paradas[i].ponto_de_defesa, onde)
-			if a_pe > maior_raio[i] + Mapa.FOLGA_DO_ALCANCE:
+			var parada := paradas[i]
+			if a_pe[j][i] > parada.raio_das_aptas + Mapa.FOLGA_DO_ALCANCE:
 				continue
-			for unidade: Unidade in aptas_por_tropa[i]:
+			for unidade in parada.aptas:
 				# Quem já foi escolhida neste passo não está mais livre.
-				if _e_bloqueadora(unidade, por_id) or not _no_raio(a_pe, unidade):
+				if _e_bloqueadora(unidade, por_id) or not _no_raio(a_pe[j][i], unidade):
 					continue
 				var distancia := unidade.pos.distance_to(ponto)
 				if distancia < menor or (distancia == menor and _vem_antes(unidade, escolhida)):
@@ -104,6 +134,45 @@ func _bloquear_livres(paradas: Array[Tropa], aptas_por_tropa: Array[Array], maio
 		if escolhida != null:
 			escolhida.alvo = inimigo.id
 			inimigo.bloqueador = escolhida.id
+			_encerrar_passagem(inimigo, escolhida)
+
+
+## Registro do bloqueio (H-05) [C]: o inimigo livre que esteve ao alcance de uma tropa parada e
+## sai dele pelo lado do castelo (menos caminho até o portão que o ponto de defesa) sem ter sido
+## bloqueado por ela passou por ela; conta uma vez por par (inimigo, tropa), na onda dele. Tropa
+## que saiu de campo ou foi mandada andar antes disso não conta. O alcance é o maior raio entre as
+## unidades dela, a pé do ponto de defesa, como o do bloqueio.
+func _acompanhar_passagens(paradas: Array[Parada], livres: Array[Inimigo], a_pe: Array[PackedFloat64Array]) -> void:
+	for j in livres.size():
+		var inimigo := livres[j]
+		if inimigo.bloqueador != 0:
+			continue
+		var falta := _mapa.falta_para_o_portao(inimigo)
+		var dentro: Array[int] = []
+		var saiu_para_o_castelo: Array[int] = []
+		for i in paradas.size():
+			if a_pe[j][i] <= paradas[i].alcance + Mapa.FOLGA_DO_ALCANCE:
+				dentro.append(paradas[i].tropa.id)
+			elif falta < paradas[i].falta:
+				saiu_para_o_castelo.append(paradas[i].tropa.id)
+		var seguem: Array[int] = []
+		for id in inimigo.ao_alcance_de:
+			if dentro.has(id):
+				seguem.append(id)
+			elif saiu_para_o_castelo.has(id):
+				inimigo.passagens_encerradas.append(id)
+				_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
+		for id in dentro:
+			if not seguem.has(id) and not inimigo.passagens_encerradas.has(id):
+				seguem.append(id)
+		inimigo.ao_alcance_de = seguem
+
+
+## O inimigo bloqueado por uma unidade não conta passagem pela tropa dela.
+static func _encerrar_passagem(inimigo: Inimigo, bloqueadora: Unidade) -> void:
+	inimigo.ao_alcance_de.erase(bloqueadora.tropa)
+	if not inimigo.passagens_encerradas.has(bloqueadora.tropa):
+		inimigo.passagens_encerradas.append(bloqueadora.tropa)
 
 
 ## Desempate de quem bloqueia, à mesma distância [C]: a livre antes da ajudante (que teria de
@@ -120,20 +189,25 @@ static func _vem_antes(unidade: Unidade, escolhida: Unidade) -> bool:
 ## livre depois dos bloqueios bate no inimigo bloqueado mais avançado ao alcance da tropa dela
 ## [C], sem virar a bloqueadora; assim as ajudantes de uma tropa concentram no mesmo alvo. Sem
 ## limite de ajudantes por inimigo ("sem limite de unidades por área").
-func _distribuir_ajuda(paradas: Array[Tropa], aptas_por_tropa: Array[Array], inimigos: Array[Inimigo]) -> void:
-	var bloqueados := _do_mais_avancado(inimigos, true)
-	if bloqueados.is_empty():
-		return
-	for i in paradas.size():
+func _distribuir_ajuda(paradas: Array[Parada], inimigos: Array[Inimigo]) -> void:
+	# Ordenados só se alguma tropa tem quem ajudar.
+	var bloqueados: Array[Inimigo] = []
+	var ordenados := false
+	for parada in paradas:
 		var livres: Array[Unidade] = []
-		for unidade: Unidade in aptas_por_tropa[i]:
+		for unidade in parada.aptas:
 			if unidade.alvo == 0:
 				livres.append(unidade)
 		if livres.is_empty():
 			continue
+		if not ordenados:
+			bloqueados = _do_mais_avancado(inimigos, true)
+			ordenados = true
+		if bloqueados.is_empty():
+			return
 		var a_pe: Array[float] = []
 		for inimigo in bloqueados:
-			a_pe.append(_mapa.distancia_a_pe(paradas[i].ponto_de_defesa, _mapa.posicao_do(inimigo)))
+			a_pe.append(_mapa.distancia_a_pe(parada.tropa.ponto_de_defesa, _mapa.posicao_do(inimigo)))
 		for unidade in livres:
 			for j in bloqueados.size():
 				if _no_raio(a_pe[j], unidade):
@@ -226,6 +300,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 			presa.alvo = inimigo.id
 			inimigo.bloqueador = presa.id
 			inimigo.presa = 0
+			_encerrar_passagem(inimigo, presa)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
@@ -285,7 +360,10 @@ func _passar_o_bloqueio(tropas: Tropas, inimigos: Array[Inimigo], morta: Unidade
 				if distancia < menor or (distancia == menor and unidade.id < herdeira.id):
 					herdeira = unidade
 					menor = distancia
-		inimigo.bloqueador = herdeira.id if herdeira != null else 0
+		inimigo.bloqueador = 0
+		if herdeira != null:
+			inimigo.bloqueador = herdeira.id
+			_encerrar_passagem(inimigo, herdeira)
 
 
 ## A ordem do jogador soltou a unidade: o inimigo que ela bloqueava fica livre e, se ninguém o

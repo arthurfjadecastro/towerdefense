@@ -335,7 +335,6 @@ func test_ponto_do_inimigo_fora_da_rota_e_a_posicao_real_e_a_posicao_a_pe_e_a_do
 	var no_castelo := partida.mapa.posicao_do(inimigo)
 	assert_true(no_castelo.esta_no_castelo())
 	Ajuda.assert_vetor(self, no_castelo.ponto, Vector2(0, -3))
-	Ajuda.assert_vetor(self, partida.mapa.posicao_em(inimigo, partida.mapa.ponto_do(inimigo)).ponto, Vector2(0, -3))
 
 
 func test_a_torre_mira_o_inimigo_fora_da_rota_na_posicao_real() -> void:

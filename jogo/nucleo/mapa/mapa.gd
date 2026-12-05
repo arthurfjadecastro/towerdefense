@@ -90,15 +90,6 @@ func posicao_do(inimigo: Inimigo) -> Posicao:
 	return Posicao.no_castelo(ponto_no_caminho(inimigo.rota, inimigo.s))
 
 
-## Igual a `posicao_do`, para quem já calculou `ponto_do(inimigo)` e não quer calcular de novo.
-func posicao_em(inimigo: Inimigo, ponto: Vector2) -> Posicao:
-	if inimigo.s <= rotas[inimigo.rota].comprimento:
-		return Posicao.na_rota(inimigo.rota, inimigo.s)
-	if inimigo.fora_da_rota:
-		return Posicao.no_castelo(ponto_no_caminho(inimigo.rota, inimigo.s))
-	return Posicao.no_castelo(ponto)
-
-
 ## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no
 ## máximo o passo, com a folga do alcance.
 static func chega_no_passo(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> bool:

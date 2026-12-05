@@ -50,6 +50,11 @@ var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
 var torres_construidas := 0
 var evolucoes_de_torre := 0
 var ouro_gasto_em_torres := 0
+## Bloqueio (GDD §11.3, hipótese H-05), por onda do inimigo (índice = número da onda, 0 = fora de
+## onda; cresce conforme a necessidade): inimigos que atacaram sem estar bloqueados (decisão #64)
+## e passagens por uma tropa sem serem bloqueados por ela.
+var atacaram_sem_bloqueio_por_onda: Array[int] = []
+var passaram_sem_bloqueio_por_onda: Array[int] = []
 
 
 func _init(numero_de_rotas: int) -> void:
@@ -81,6 +86,22 @@ func registrar_dano_por_fonte(fonte: Fonte.Tipo, dano: float) -> void:
 func registrar_abate_por_fonte(fonte: Fonte.Tipo) -> void:
 	if fonte != Fonte.Tipo.NENHUMA:
 		abates_por_fonte[fonte] += 1
+
+
+## Um inimigo que atacou sem estar bloqueado (decisão #64), na onda dele.
+func registrar_ataque_sem_bloqueio(onda: int) -> void:
+	_somar_na_onda(atacaram_sem_bloqueio_por_onda, onda)
+
+
+## Um inimigo que passou por uma tropa sem ser bloqueado por ela, na onda dele.
+func registrar_passagem_sem_bloqueio(onda: int) -> void:
+	_somar_na_onda(passaram_sem_bloqueio_por_onda, onda)
+
+
+static func _somar_na_onda(lista: Array[int], onda: int) -> void:
+	while lista.size() <= onda:
+		lista.append(0)
+	lista[onda] += 1
 
 
 ## Unidade perdida, pela linha dela e pela do inimigo do último dano (-1: nenhuma).
@@ -211,6 +232,8 @@ func linhas() -> Array:
 		["torres construídas", str(torres_construidas)],
 		["evoluções de torre", str(evolucoes_de_torre)],
 		["ouro gasto em torres", str(ouro_gasto_em_torres)],
+		["atacaram sem bloqueio por onda", _lista_em_texto(atacaram_sem_bloqueio_por_onda)],
+		["passaram sem bloqueio por onda", _lista_em_texto(passaram_sem_bloqueio_por_onda)],
 	]
 
 

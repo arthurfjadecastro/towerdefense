@@ -16,18 +16,20 @@ class GrupoDePresas:
 
 var _mapa: Mapa
 var _fase: FichaFase
+var _registro: Registro
 
 
-func _init(mapa: Mapa, fase: FichaFase) -> void:
+func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 	_mapa = mapa
 	_fase = fase
+	_registro = registro
 
 
 ## Depois dos bloqueios do passo. O bloqueado esquece a presa: bloqueio vale mais. O corpo a
 ## corpo livre fica com a presa que tem enquanto ela está viva, numa tropa parada, e a até o raio
 ## dele em linha reta do ponto dele [C]; senão escolhe de novo a mais próxima (empate, menor id).
 ## Qualquer linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho,
-## no ponto onde está.
+## no ponto onde está; a primeira da vida dele conta no registro, na onda dele.
 func escolher(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var grupos := _grupos_de_presas(tropas)
 	# Só para consulta por id; nunca percorrido.
@@ -47,9 +49,14 @@ func escolher(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		if atual != null and atual.pos.distance_to(ponto) <= alcance:
 			continue
 		inimigo.presa = _mais_proxima(grupos, ponto, alcance)
-		if inimigo.presa != 0 and not inimigo.fora_da_rota:
+		if inimigo.presa == 0:
+			continue
+		if not inimigo.fora_da_rota:
 			inimigo.fora_da_rota = true
 			inimigo.pos = ponto
+		if not inimigo.atacou_sem_bloqueio:
+			inimigo.atacou_sem_bloqueio = true
+			_registro.registrar_ataque_sem_bloqueio(inimigo.onda)
 
 
 ## Um passo de quem está fora do caminho e não está bloqueado: com presa, em linha reta até o
