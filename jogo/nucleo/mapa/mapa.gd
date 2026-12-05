@@ -40,9 +40,31 @@ func ponto_de(p: Posicao) -> Vector2:
 	return rotas[p.rota].ponto_em(p.s)
 
 
-## Onde o inimigo está, pela rota e pelo s dele.
+## Quanto o inimigo desta rota anda da entrada até o portão: a rota inteira mais a travessia do
+## castelo (do fim da rota ao portão, em linha reta). Decisão do #83: a vida é tirada no portão.
+func comprimento_ate_o_portao(rota: int) -> float:
+	return rotas[rota].comprimento + rotas[rota].fim().distance_to(portao)
+
+
+## Quanto falta para o inimigo chegar ao portão.
+func falta_para_o_portao(inimigo: Inimigo) -> float:
+	return comprimento_ate_o_portao(inimigo.rota) - inimigo.s
+
+
+## Onde o inimigo está: na rota enquanto o s dele cabe nela; depois, no ponto da travessia do
+## castelo, sem passar do portão.
 func ponto_do(inimigo: Inimigo) -> Vector2:
-	return rotas[inimigo.rota].ponto_em(inimigo.s)
+	var rota := rotas[inimigo.rota]
+	if inimigo.s <= rota.comprimento:
+		return rota.ponto_em(inimigo.s)
+	return rota.fim().move_toward(portao, inimigo.s - rota.comprimento)
+
+
+## Onde o inimigo está, como `Posicao`: na rota enquanto o s dele cabe nela; depois, no castelo.
+func posicao_do(inimigo: Inimigo) -> Posicao:
+	if inimigo.s <= rotas[inimigo.rota].comprimento:
+		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	return Posicao.no_castelo(ponto_do(inimigo))
 
 
 ## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no

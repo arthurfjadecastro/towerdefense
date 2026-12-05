@@ -336,3 +336,43 @@ func test_caminho_com_origem_igual_ao_destino_e_um_ponto_so() -> void:
 
 func test_caminho_do_fim_da_rota_nao_repete_o_ponto() -> void:
 	_assert_caminho(Posicao.na_rota(0, 20.0), Posicao.na_rota(1, 20.0), [Vector2(0, -5), Vector2(-5, 0)])
+
+
+# N12 (#130, decisão #83): o caminho do inimigo é a rota mais a travessia do castelo até o portão.
+func _inimigo_em(rota: int, s: float) -> Inimigo:
+	var inimigo := Inimigo.new()
+	inimigo.rota = rota
+	inimigo.s = s
+	return inimigo
+
+
+func test_comprimento_ate_o_portao_soma_a_travessia() -> void:
+	# Rota 0: 20 u + 5 u do fim (0,-5) ao portão (0,0). Rota 2: 30 u + 5 u do fim (5,0) ao portão.
+	assert_almost_eq(mapa.comprimento_ate_o_portao(0), 25.0, 0.001)
+	assert_almost_eq(mapa.comprimento_ate_o_portao(1), 25.0, 0.001)
+	assert_almost_eq(mapa.comprimento_ate_o_portao(2), 35.0, 0.001)
+
+
+func test_falta_para_o_portao() -> void:
+	assert_almost_eq(mapa.falta_para_o_portao(_inimigo_em(0, 0.0)), 25.0, 0.001)
+	assert_almost_eq(mapa.falta_para_o_portao(_inimigo_em(0, 20.0)), 5.0, 0.001, "no fim da rota ainda falta a travessia")
+	assert_almost_eq(mapa.falta_para_o_portao(_inimigo_em(2, 32.0)), 3.0, 0.001)
+	assert_almost_eq(mapa.falta_para_o_portao(_inimigo_em(0, 25.0)), 0.0, 0.001)
+
+
+func test_ponto_do_na_travessia() -> void:
+	Ajuda.assert_vetor(self, mapa.ponto_do(_inimigo_em(0, 22.0)), Vector2(0, -3))
+	Ajuda.assert_vetor(self, mapa.ponto_do(_inimigo_em(0, 25.0)), Vector2(0, 0))
+	Ajuda.assert_vetor(self, mapa.ponto_do(_inimigo_em(2, 33.0)), Vector2(2, 0))
+
+
+func test_ponto_do_nao_passa_do_portao() -> void:
+	Ajuda.assert_vetor(self, mapa.ponto_do(_inimigo_em(0, 40.0)), Vector2(0, 0))
+
+
+func test_posicao_do_na_rota_e_no_castelo() -> void:
+	_assert_na_rota(mapa.posicao_do(_inimigo_em(0, 10.0)), 0, 10.0)
+	_assert_na_rota(mapa.posicao_do(_inimigo_em(0, 20.0)), 0, 20.0)
+	var dentro := mapa.posicao_do(_inimigo_em(0, 22.0))
+	assert_true(dentro.esta_no_castelo())
+	Ajuda.assert_vetor(self, dentro.ponto, Vector2(0, -3))
