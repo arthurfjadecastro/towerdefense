@@ -1,6 +1,6 @@
 class_name Inimigos
 extends RefCounted
-## Os inimigos vivos da partida (GDD §10 e §12): criação e movimento na rota.
+## Os inimigos vivos da partida (GDD §10 e §12): criação e movimento na rota e na travessia do castelo.
 
 ## Só os vivos, na ordem de criação. A mesma instância a partida inteira: a tela guarda a
 ## referência, e quem tira um inimigo dela (combate, castelo) tira no lugar.
@@ -38,7 +38,8 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	return inimigo
 
 
-## Um passo na rota. O bloqueado não anda (GDD §11).
+## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota.
+## O bloqueado não anda (GDD §11).
 func mover() -> void:
 	for inimigo in vivos:
 		if inimigo.bloqueador != 0:

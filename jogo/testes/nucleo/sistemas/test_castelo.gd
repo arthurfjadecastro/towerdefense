@@ -1,6 +1,8 @@
 extends GutTest
-# O castelo: vidas, chegada dos inimigos ao fim da rota e estrelas (GDD §3.4 e §10).
-# Fase de teste: 20 vidas; rota 0 de 20 u; 3 estrelas com 17 vidas ou mais, 2 com 10 ou mais.
+# O castelo: vidas, chegada dos inimigos ao portão e estrelas (GDD §3.4 e §10).
+# Fase de teste: 20 vidas; rota 0 de 20 u mais 5 u de travessia até o portão (25 u); rota 2 de 30 u
+# mais 5 (35 u); 3 estrelas com 17 vidas ou mais, 2 com 10 ou mais.
+# Na N12 (#130, decisão #83) a chegada passou do fim da rota para o portão.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 
@@ -44,17 +46,26 @@ func test_comeca_com_as_vidas_da_fase() -> void:
 	assert_false(castelo.caiu())
 
 
-func test_quem_nao_chegou_ao_fim_da_rota_fica() -> void:
-	var inimigos := _lista([_inimigo(1, 0, 19.9)])
+func test_quem_nao_chegou_ao_portao_fica() -> void:
+	var inimigos := _lista([_inimigo(1, 0, 24.9)])
 	castelo.receber_chegadas(inimigos)
 	assert_eq(inimigos.size(), 1)
 	assert_eq(castelo.vidas, 20)
 	assert_eq(eventos.recolher().size(), 0)
 
 
+func test_o_fim_da_rota_nao_tira_vida() -> void:
+	# Na N12 a vida passou do fim da rota (s = 20) para o portão (s = 25).
+	var inimigos := _lista([_inimigo(1, 0, 20.0), _inimigo(2, 2, 30.0), _inimigo(3, 0, 22.0)])
+	castelo.receber_chegadas(inimigos)
+	assert_eq(inimigos.size(), 3)
+	assert_eq(castelo.vidas, 20)
+	assert_eq(eventos.recolher().size(), 0)
+
+
 func test_chegada_tira_vidas_sai_da_lista_conta_e_avisa() -> void:
 	relogio.passo = 399
-	var chegou := _inimigo(1, 0, 20.0, 2, 3)
+	var chegou := _inimigo(1, 0, 25.0, 2, 3)
 	var longe := _inimigo(2, 1, 5.0)
 	var inimigos := _lista([chegou, longe])
 	castelo.receber_chegadas(inimigos)
@@ -74,7 +85,7 @@ func test_chegada_tira_vidas_sai_da_lista_conta_e_avisa() -> void:
 
 func test_vidas_nunca_ficam_negativas() -> void:
 	castelo.vidas = 1
-	castelo.receber_chegadas(_lista([_inimigo(1, 0, 20.0, 2)]))
+	castelo.receber_chegadas(_lista([_inimigo(1, 0, 25.0, 2)]))
 	assert_eq(castelo.vidas, 0)
 	assert_true(castelo.caiu())
 	assert_eq(eventos.recolher()[0].valor, 1, "só a vida que existia")
@@ -83,7 +94,7 @@ func test_vidas_nunca_ficam_negativas() -> void:
 
 func test_duas_chegadas_no_mesmo_passo_com_a_ultima_vida() -> void:
 	castelo.vidas = 1
-	var inimigos := _lista([_inimigo(1, 0, 20.0), _inimigo(2, 2, 30.0)])
+	var inimigos := _lista([_inimigo(1, 0, 25.0), _inimigo(2, 2, 35.0)])
 	castelo.receber_chegadas(inimigos)
 	assert_eq(castelo.vidas, 0)
 	assert_true(inimigos.is_empty())

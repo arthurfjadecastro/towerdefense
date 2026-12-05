@@ -2,7 +2,8 @@ extends GutTest
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 # A partida: inimigos nas rotas, vidas do castelo, vitória e derrota (GDD §3.4, §10 e §12).
-# Fase de teste: rota 0 com 20 u, velocidade_base 1, 20 passos por segundo (0,05 u por passo).
+# Fase de teste: rota 0 com 20 u mais 5 u até o portão, velocidade_base 1, 20 passos por segundo
+# (0,05 u por passo): o inimigo da rota 0 chega ao portão no passo 500 (decisão #83, N12).
 
 var partida: Partida
 var ficha_da_fase: FichaFase
@@ -69,10 +70,11 @@ func test_velocidade_base_da_fase_multiplica() -> void:
 	assert_almost_eq(inimigo.s, 0.1, 0.000001)
 
 
-func test_chegada_no_passo_400() -> void:
+func test_chegada_no_passo_500() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.recolher_eventos()
-	Ajuda.rodar(partida, 399)
+	Ajuda.rodar(partida, 499)
 	assert_eq(partida.inimigos.size(), 1, "ainda na rota")
 	assert_eq(partida.vidas, 20)
 	assert_eq(partida.recolher_eventos().size(), 0)
@@ -85,20 +87,22 @@ func test_chegada_no_passo_400() -> void:
 	assert_eq(eventos[0].inimigo, 1)
 	assert_eq(eventos[0].rota, 0)
 	assert_eq(eventos[0].valor, 1)
-	assert_eq(eventos[0].passo, 399)
+	assert_eq(eventos[0].passo, 499)
 
 
 func test_inimigo_que_tira_duas_vidas() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(1.0, 2), 0)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.vidas, 18)
 
 
 func test_vidas_nao_ficam_negativas() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.vidas = 1
 	partida.criar_inimigo(Fabrica.inimigo(1.0, 2), 0)
 	partida.recolher_eventos()
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.vidas, 0)
 	var chegadas := Ajuda.eventos_do_tipo(partida.recolher_eventos(), Evento.Tipo.INIMIGO_CHEGOU)
 	assert_eq(chegadas.size(), 1)
@@ -106,24 +110,26 @@ func test_vidas_nao_ficam_negativas() -> void:
 
 
 func test_derrota_quando_as_vidas_zeram() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.vidas = 1
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.recolher_eventos()
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.estrelas(), 0)
 	var fins := Ajuda.eventos_do_tipo(partida.recolher_eventos(), Evento.Tipo.FIM_DE_FASE)
 	assert_eq(fins.size(), 1)
 	assert_eq(fins[0].valor, Partida.Estado.DERROTA)
-	assert_eq(fins[0].passo, 399)
+	assert_eq(fins[0].passo, 499)
 
 
 func test_depois_do_fim_nada_muda() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.vidas = 1
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	Ajuda.rodar(partida, 10)
 	var segundo := partida.criar_inimigo(Fabrica.inimigo(), 1)
-	Ajuda.rodar(partida, 390)
+	Ajuda.rodar(partida, 490)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	partida.recolher_eventos()
 	var passo := partida.relogio.passo
@@ -142,9 +148,10 @@ func test_mapa_vazio_sem_entrada_encerrada_nao_e_vitoria() -> void:
 
 
 func test_vitoria_quando_o_ultimo_inimigo_chega_com_vidas_sobrando() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.entrada_encerrada = true
-	Ajuda.rodar(partida, 399)
+	Ajuda.rodar(partida, 499)
 	assert_eq(partida.estado, Partida.Estado.EM_CURSO, "ainda há um inimigo vivo")
 	partida.avancar_passo()
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
@@ -161,12 +168,13 @@ func test_vitoria_com_entrada_encerrada_e_nenhum_inimigo() -> void:
 
 
 func test_duas_chegadas_no_mesmo_passo_zerando_as_vidas_e_derrota() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.vidas = 1
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.entrada_encerrada = true
 	partida.recolher_eventos()
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.vidas, 0)
 	var eventos := partida.recolher_eventos()
@@ -231,19 +239,21 @@ func test_avancar_em_pausa_nao_roda() -> void:
 
 
 func test_recolher_eventos_esvazia_a_lista() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	var eventos := partida.recolher_eventos()
 	assert_eq(eventos.size(), 2, "entrada e chegada, acumuladas em vários passos")
 	assert_eq(partida.recolher_eventos().size(), 0)
 
 
 func test_dois_inimigos_na_mesma_rota_chegam_na_ordem_de_criacao() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	Ajuda.rodar(partida, 10)
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.recolher_eventos()
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	var chegadas := Ajuda.eventos_do_tipo(partida.recolher_eventos(), Evento.Tipo.INIMIGO_CHEGOU)
 	assert_eq(chegadas.size(), 2)
 	assert_eq(chegadas[0].inimigo, 1)
@@ -252,21 +262,23 @@ func test_dois_inimigos_na_mesma_rota_chegam_na_ordem_de_criacao() -> void:
 
 
 func test_registro_conta_chegada_por_rota_e_por_onda() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0, 2)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.registro.chegadas_por_rota, [1, 0, 0] as Array[int])
 	assert_eq(partida.registro.vidas_perdidas_por_rota, [1, 0, 0] as Array[int])
 	assert_eq(partida.registro.vidas_perdidas_por_onda, [0, 0, 1] as Array[int])
 
 
 func test_fim_de_fase_preenche_o_registro() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.entrada_encerrada = true
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.registro.resultado, Partida.Estado.VITORIA)
 	assert_eq(partida.registro.vidas_no_fim, 19)
 	assert_eq(partida.registro.estrelas, 3)
-	assert_eq(partida.registro.passos, 400)
+	assert_eq(partida.registro.passos, 500)
 
 
 func test_desistir_registra_o_passo_do_relogio() -> void:
@@ -279,25 +291,28 @@ func test_desistir_registra_o_passo_do_relogio() -> void:
 
 
 func test_a_lista_de_inimigos_e_sempre_a_mesma_instancia() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	var lista := partida.inimigos
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.criar_inimigo(Fabrica.inimigo(1.5), 0)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_same(partida.inimigos, lista)
 	assert_eq(lista.size(), 0)
 
 
 func test_onda_negativa_vale_fora_de_onda() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0, -3)
 	assert_eq(inimigo.onda, 0)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.registro.vidas_perdidas_por_onda, [1] as Array[int])
 
 
 func test_derrota_por_chegada_registra_duracao_e_vidas() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, 25 u = 500 passos (eram 20 u = 400).
 	partida.vidas = 1
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
-	Ajuda.rodar(partida, 400)
+	Ajuda.rodar(partida, 500)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
-	assert_eq(partida.registro.passos, 400)
+	assert_eq(partida.registro.passos, 500)
 	assert_eq(partida.registro.vidas_no_fim, 0)

@@ -10,7 +10,7 @@ const TOLERANCIA_DA_BORDA := 0.05
 const DISTANCIA_MINIMA_ENTRE_FINS := 0.5
 ## Folgas das comparações de distância, em u: sem elas, um erro de arredondamento custaria um
 ## passo a mais.
-## Chegada ao fim da rota (o castelo) e ao ponto de defesa: o s soma passos em precisão dupla.
+## Chegada ao portão e ao ponto de defesa: o s soma passos em precisão dupla.
 const FOLGA_DA_CHEGADA := 0.000001
 ## Raio, contato e chegada da unidade ao seu lugar: `Vector2` é de precisão simples e o s do
 ## inimigo acumula 0,05 por passo (6,99999999999998 depois de 140 passos). 1/10 000 de u,

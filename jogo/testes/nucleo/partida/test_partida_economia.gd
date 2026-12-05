@@ -126,7 +126,8 @@ func test_a_lista_de_inimigos_continua_a_mesma_instancia() -> void:
 func test_morrer_no_passo_em_que_chegaria_nao_tira_vida() -> void:
 	_partida_sem_ondas()
 	var morto := partida.criar_inimigo(inimigo, 0)
-	morto.s = partida.mapa.rotas[0].comprimento - 0.05
+	# Mudou na N12 (#83): um passo antes do portão (25 u), não do fim da rota (20 u).
+	morto.s = partida.mapa.comprimento_ate_o_portao(0) - 0.05
 	morto.vida = 0.0
 	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.vidas, 20)
@@ -138,7 +139,8 @@ func test_morrer_no_passo_em_que_chegaria_nao_tira_vida() -> void:
 func test_chegar_ao_castelo_nao_da_recompensa() -> void:
 	_partida_sem_ondas()
 	var vivo := partida.criar_inimigo(inimigo, 0)
-	vivo.s = partida.mapa.rotas[0].comprimento - 0.05
+	# Mudou na N12 (#83): um passo antes do portão (25 u), não do fim da rota (20 u).
+	vivo.s = partida.mapa.comprimento_ate_o_portao(0) - 0.05
 	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.vidas, 19)
 	assert_eq(partida.economia.comida, 1000)

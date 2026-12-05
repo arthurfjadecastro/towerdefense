@@ -71,15 +71,20 @@ func test_fica_no_primeiro_mesmo_com_o_segundo_no_raio_e_passa_ao_segundo_quando
 
 
 func test_alvo_que_chega_ao_castelo_da_lugar_ao_seguinte() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, a 14,1 u da torre do ponto 1, fora do raio de 12;
+	# o teste dá à torre o raio de 20 para o alvo estar no raio até chegar.
+	var fase := Fabrica.fase_de_teste()
+	fase.torre.niveis[0].raio = 20.0
+	partida = Partida.new(fase)
 	partida.construir_torre(1)
 	var primeiro: Inimigo = partida.criar_inimigo(_duro(), 0)
 	var segundo: Array[Inimigo] = []
 	var acoes: Array[Dictionary] = [
 		{ "passo": 20, "fazer": func(p: Partida) -> void: segundo.append(p.criar_inimigo(_duro(), 0)) },
 	]
-	# O primeiro chega ao fim da rota (s = 20) com o movimento do passo 399 e sai no castelo desse
-	# passo; no passo 400 a torre já não o encontra. A rota 0 acaba dentro do raio (|−5 + 10| = 5).
-	Roteiro.rodar(partida, 400, acoes)
+	# O primeiro chega ao portão (s = 25) com o movimento do passo 499 e sai no castelo desse
+	# passo; no passo 500 a torre já não o encontra. O portão fica dentro do raio de 20 (14,1 u).
+	Roteiro.rodar(partida, 500, acoes)
 	assert_eq(_torre().alvo, primeiro.id)
 	assert_eq(partida.registro.chegadas_por_rota[0], 1)
 	Ajuda.rodar(partida, 1)
