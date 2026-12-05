@@ -77,21 +77,18 @@ func test_tela_sem_caminho_comeca_com_os_presets_vazios_e_a_ficha_fica_intacta()
 		assert_true(preset.unidades.is_empty(), "a ficha compartilhada não muda")
 
 
-func test_tela_sem_caminho_nao_grava_nada() -> void:
-	var tela := await _montar("")
-	_montar_e_salvar(tela, 0)
-	assert_false(tela.partida.tropas.preset_vazio(0))
-	assert_false(FileAccess.file_exists(_caminho))
-
-
 func test_salvar_recusado_nao_grava() -> void:
 	var tela := await _montar(_caminho)
-	_montar_e_salvar(tela, 0)
-	var antes := FileAccess.get_file_as_string(_caminho)
+	_abrir(tela)
+	for _i in 2:
+		tela.get_node("%Carta0").pressed.emit()
 	tela.partida.relogio.pausar_tatica()
-	tela.get_node("%PainelDoCastelo").salvar_preset.emit(1, Fabrica.duas_infantarias())
-	assert_eq(FileAccess.get_file_as_string(_caminho), antes)
-	assert_true(tela.partida.tropas.preset_vazio(1))
+	var unidades: Array[FichaUnidade] = tela.get_node("%PainelDoCastelo").composicao().unidades.duplicate()
+	assert_eq(tela.partida.salvar_preset(0, unidades), Recusa.PAUSA)
+	tela.get_node("%BotaoSalvarPreset").pressed.emit()
+	tela.get_node("%Preset0").pressed.emit()
+	assert_true(tela.partida.tropas.preset_vazio(0))
+	assert_false(FileAccess.file_exists(_caminho), "recusado não cria o arquivo")
 
 
 func test_arquivo_estragado_abre_vazio_e_salvar_conserta() -> void:

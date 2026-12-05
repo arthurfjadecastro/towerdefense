@@ -27,7 +27,7 @@ static func aplicar(fase: FichaFase, cartas: Array[FichaUnidade], caminho: Strin
 	return copia
 
 
-## Grava os presets atuais da partida. Falso se não conseguiu.
+## Grava os presets atuais da partida (só os da fase atual, nem mais nem menos). Falso se não conseguiu.
 static func guardar(tropas: Tropas, caminho: String) -> bool:
 	var ids: Array[PackedStringArray] = []
 	for i in tropas.quantidade_de_presets():

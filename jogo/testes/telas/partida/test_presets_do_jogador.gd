@@ -58,6 +58,7 @@ func test_a_ficha_original_nao_muda() -> void:
 	var copia := PresetsDoJogador.aplicar(fase, _cartas, _caminho)
 	copia.presets[0].nome = "Mudado"
 	assert_same(fase.presets, presets_de_antes)
+	assert_not_same(copia.presets, fase.presets)
 	for preset in fase.presets:
 		assert_true(preset.unidades.is_empty())
 	assert_eq(fase.presets[0].nome, "Pouco recurso")
