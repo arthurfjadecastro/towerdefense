@@ -7,13 +7,6 @@ extends RefCounted
 ## usa é o `Combate`: a escolha da presa entra depois da decisão de bloqueios e o desvio, no
 ## movimento.
 
-## As unidades de uma tropa que podem ser presa e o círculo que as cobre.
-class GrupoDePresas:
-	var unidades: Array[Unidade] = []
-	var centro := Vector2.ZERO
-	var raio := 0.0
-
-
 var _mapa: Mapa
 var _fase: FichaFase
 var _registro: Registro
@@ -25,30 +18,32 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 	_registro = registro
 
 
-## Depois dos bloqueios do passo. O bloqueado esquece a presa: bloqueio vale mais. O corpo a
-## corpo livre fica com a presa que tem enquanto ela está viva, numa tropa parada, e a até o raio
-## dele em linha reta do ponto dele [C]; senão escolhe de novo a mais próxima (empate, menor id).
-## Qualquer linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho,
-## no ponto onde está; a primeira da vida dele conta no registro, na onda dele.
-func escolher(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
-	var grupos := _grupos_de_presas(tropas)
-	# Só para consulta por id; nunca percorrido.
-	var por_id: Dictionary = {}
-	for grupo in grupos:
-		for unidade in grupo.unidades:
-			por_id[unidade.id] = unidade
-	for inimigo in inimigos:
+## Depois dos bloqueios do passo, com o que a decisão mediu. O bloqueado esquece a presa: bloqueio
+## vale mais. O corpo a corpo livre fica com a presa que tem enquanto ela está viva, numa tropa
+## parada e é presa possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
+## linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho, no ponto
+## onde está; a primeira da vida dele conta no registro, na onda dele.
+func escolher(medidas: MedidasDoPasso) -> void:
+	# Id da unidade -> índice da tropa parada dela; montado só se alguém já tem presa.
+	var parada_da_unidade: Dictionary = {}
+	for j in medidas.livres.size():
+		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
 			inimigo.presa = 0
 			continue
 		if inimigo.ficha.a_distancia:
 			continue
 		var ponto := _mapa.ponto_do(inimigo)
-		var alcance := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
-		var atual: Unidade = por_id.get(inimigo.presa)
-		if atual != null and atual.pos.distance_to(ponto) <= alcance:
-			continue
-		inimigo.presa = _mais_proxima(grupos, ponto, alcance)
+		var raio := inimigo.ficha.raio
+		if inimigo.presa != 0:
+			if parada_da_unidade.is_empty():
+				parada_da_unidade = _paradas_das_unidades(medidas)
+			if parada_da_unidade.has(inimigo.presa):
+				var i: int = parada_da_unidade[inimigo.presa]
+				var atual := _unidade(medidas.paradas[i], inimigo.presa)
+				if _presa_possivel(medidas, j, i, atual, ponto, raio):
+					continue
+		inimigo.presa = _mais_proxima(medidas, j, ponto, raio)
 		if inimigo.presa == 0:
 			continue
 		if not inimigo.fora_da_rota:
@@ -87,40 +82,55 @@ func mover(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			inimigo.pos = Mapa.aproximar(inimigo.pos, volta, passo)
 
 
-## Quem pode ser presa, por tropa: as unidades vivas das tropas paradas no ponto. A tropa andando
-## por ordem do jogador não serve de presa [C] (regra provisória até a retirada da N9c, pedido
-## #129). Cada grupo leva o círculo que cobre as unidades, para pular a tropa inteira de longe.
-func _grupos_de_presas(tropas: Tropas) -> Array[GrupoDePresas]:
-	var grupos: Array[GrupoDePresas] = []
-	for tropa in tropas.em_campo:
-		if tropa.unidades.is_empty() or not tropas.esta_no_ponto(tropa):
-			continue
-		var grupo := GrupoDePresas.new()
-		for unidade in tropa.unidades:
-			if unidade.vida > 0.0:
-				grupo.unidades.append(unidade)
-				grupo.centro += unidade.pos
-		if grupo.unidades.is_empty():
-			continue
-		grupo.centro /= grupo.unidades.size()
-		for unidade in grupo.unidades:
-			grupo.raio = maxf(grupo.raio, grupo.centro.distance_to(unidade.pos))
-		grupos.append(grupo)
-	return grupos
+## A unidade viva de uma tropa parada é presa possível do livre `j` [C]: a até o raio dele em
+## linha reta, do ponto dele até ela, e com o caminho a pé cabendo no raio (decisão #65: o corpo a
+## corpo mede a pé). Para o caminho a pé até a unidade vale um limite por baixo: a pé (pelo `s`)
+## até o ponto de defesa da tropa, menos a linha reta da unidade a esse ponto. É generoso na mesma
+## rota e no castelo e barra a rota vizinha, onde o caminho dá a volta pelo castelo. A tropa
+## andando por ordem do jogador não serve de presa [C] (provisório até a retirada da N9c, #129).
+static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, ponto: Vector2, raio: float) -> bool:
+	if unidade == null or unidade.vida <= 0.0:
+		return false
+	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	if unidade.pos.distance_to(ponto) > limite:
+		return false
+	var parada := medidas.paradas[i]
+	var ate_o_ponto := unidade.pos.distance_to(parada.ponto)
+	# A pé nunca é menos que em linha reta: poupa a conta a pé de quem está longe.
+	if parada.ponto.distance_to(medidas.caminho(j)) - ate_o_ponto > limite:
+		return false
+	return medidas.a_pe(j, i) - ate_o_ponto <= limite
 
 
-## O id da unidade mais próxima de `ponto` a até `alcance` (empate, menor id); 0 se ninguém.
-static func _mais_proxima(grupos: Array[GrupoDePresas], ponto: Vector2, alcance: float) -> int:
+## O id da presa possível mais próxima do livre `j` (empate, menor id); 0 se ninguém.
+static func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float) -> int:
 	var escolhida: Unidade = null
 	var menor := INF
-	for grupo in grupos:
-		if grupo.centro.distance_to(ponto) - grupo.raio > alcance:
+	for i in medidas.paradas.size():
+		var parada := medidas.paradas[i]
+		if parada.centro.distance_to(ponto) - parada.espalhamento > raio + Mapa.FOLGA_DO_ALCANCE:
 			continue
-		for unidade in grupo.unidades:
-			var distancia := unidade.pos.distance_to(ponto)
-			if distancia > alcance:
+		for unidade in parada.tropa.unidades:
+			if not _presa_possivel(medidas, j, i, unidade, ponto, raio):
 				continue
+			var distancia := unidade.pos.distance_to(ponto)
 			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
 				escolhida = unidade
 				menor = distancia
 	return escolhida.id if escolhida != null else 0
+
+
+## Só para consulta por id; nunca percorrido.
+static func _paradas_das_unidades(medidas: MedidasDoPasso) -> Dictionary:
+	var por_id: Dictionary = {}
+	for i in medidas.paradas.size():
+		for unidade in medidas.paradas[i].tropa.unidades:
+			por_id[unidade.id] = i
+	return por_id
+
+
+static func _unidade(parada: MedidasDoPasso.Parada, id: int) -> Unidade:
+	for unidade in parada.tropa.unidades:
+		if unidade.id == id:
+			return unidade
+	return null

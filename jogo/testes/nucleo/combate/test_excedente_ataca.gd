@@ -400,3 +400,78 @@ func test_a_torre_mira_o_inimigo_fora_da_rota_na_posicao_real() -> void:
 	inimigo.pos = Vector2(5, -10)
 	_ate_a_chamada(1)
 	assert_eq(partida.torres.no_ponto(1).alvo, inimigo.id)
+
+
+# Corpo a corpo não luta entre rotas (decisão #65: só o corpo a corpo mede a pé) [C, revisão da
+# N9a]. Fase própria: a rota 0 da `Fabrica`, de (0,-25) a (0,-5), e uma rota 1 paralela a 2 u, de
+# (-2,-25) a (-2;-4,5826) (o fim na borda do círculo de raio 5; 20,4174 u). Entre as duas, a pé,
+# só pelo castelo: do fim de uma ao fim da outra são |(0,-5) − (-2;-4,5826)| = 2,0431 u.
+# - Presa: além da linha reta até a unidade ≤ raio, a pé do inimigo (pelo s) até o ponto de
+#   defesa, menos a linha reta da unidade a esse ponto, ≤ raio.
+# - Bloqueio de quem saiu do caminho: além da linha reta do ponto de defesa à posição real ≤ raio,
+#   a pé (pelo s) menos o desvio (linha reta da posição real ao ponto do caminho) ≤ raio.
+
+func _fase_de_rotas_vizinhas() -> FichaFase:
+	var fase := Fabrica.fase_de_teste()
+	fase.rotas = [
+		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
+		PackedVector2Array([Vector2(-2, -25), Vector2(-2, -sqrt(21.0))]),
+	]
+	return fase
+
+
+func test_unidade_da_rota_vizinha_nao_e_presa_e_a_tropa_nao_o_bloqueia() -> void:
+	partida = Partida.new(_fase_de_rotas_vizinhas())
+	# Tropa de 2 infantarias na rota 1, s = 10, ponto (-2,-15): unidades em (-1,5;-15) e (-2,5;-15).
+	# O inimigo da rota 0 passa por x = 0 e fica a 3 u em linha reta da de (-1,5;-15) a partir de
+	# s = 7,45 (|y + 15| ≤ 2,598). A pé, de (rota 0, s) até o ponto: (20 − s) + 2,0431 + 10,4174,
+	# 25,41 u em s = 7,45 e nunca menos que 12,46 na rota; menos 0,5 (a unidade ao ponto), muito
+	# mais que 3: não é presa. Ele segue e chega ao portão na chamada 500 (25 u).
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	Ajuda.assert_vetor(self, tropa.unidades[0].pos, Vector2(-1.5, -15))
+	var inimigo := _inimigo()
+	for n in range(1, 500):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.presa, 0, "chamada %d" % n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_false(inimigo.fora_da_rota)
+	_ate_a_chamada(500)
+	assert_eq(partida.vidas, 19)
+
+
+func test_a_tropa_da_rota_vizinha_nao_bloqueia_quem_saiu_do_caminho_perto_dela() -> void:
+	partida = Partida.new(_fase_de_rotas_vizinhas())
+	# Arqueiros na rota 0, s = 10, em (±0,5;-15): o inimigo toma o de (0,5;-15) como presa em s = 7,05
+	# (chamada 142; 0,25 + 2,95² ≤ 9) e encosta nele em (0,3329;-15,9859), a √(2,3329² + 0,9859²) =
+	# 2,53 u do ponto (-2,-15) da tropa de infantarias da rota 1. Em linha reta está ao alcance; a pé,
+	# do s 7,05 até o ponto, são 12,95 + 2,0431 + 10,4174 = 25,41 u, menos o desvio (1,99 u da
+	# posição real ao ponto do caminho, (0,-17,95)): mais que 3. Ela não o bloqueia.
+	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
+	var vizinha := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	var inimigo := _inimigo()
+	_ate_a_chamada(142)
+	assert_ne(inimigo.presa, 0)
+	for n in range(143, 400):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		for unidade in vizinha.unidades:
+			assert_eq(unidade.alvo, 0, "chamada %d" % n)
+	assert_lt(Ajuda.ponto_do(partida, inimigo).distance_to(Vector2(-2, -15)), 3.0, "em linha reta, perto da vizinha")
+
+
+func test_no_castelo_o_caminho_a_pe_cabe_e_ele_toma_a_presa() -> void:
+	partida = Partida.new(_fase_de_rotas_vizinhas())
+	# Tropa de 2 infantarias no castelo, ponto (-2,5;-2): unidades em (-2;-2) e (-3;-2). O inimigo da
+	# rota 0 entra no círculo em s = 20 e cruza por (0; −25 + s). Fica a 3 u em linha reta da de
+	# (-2;-2) em s = 20,8, (0;-4,2), chamada 417 (√(4 + 4,84) = 2,973; em s = 20,75, 3,010). No
+	# castelo a pé é linha reta: do ponto (0;-4,2) ao ponto de defesa, √(6,25 + 4,84) = 3,330, menos
+	# 0,5 (a unidade ao ponto) = 2,830 ≤ 3: é presa. (Ao alcance da tropa ele só chegaria em
+	# s = 21,35, 3 u em linha reta do ponto de defesa.)
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2(-2.5, -2)))
+	Ajuda.assert_vetor(self, tropa.unidades[0].pos, Vector2(-2, -2))
+	var inimigo := _inimigo()
+	_ate_a_chamada(416)
+	assert_eq(inimigo.presa, 0)
+	_ate_a_chamada(417)
+	assert_eq(inimigo.presa, tropa.unidades[0].id)
+	assert_almost_eq(inimigo.s, 20.8, 0.0001)

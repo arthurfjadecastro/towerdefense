@@ -16,12 +16,12 @@ func _init(mapa: Mapa, registro: Registro) -> void:
 	_registro = registro
 
 
-## Depois das decisões do passo. `livres` são os inimigos que estavam livres no começo dele;
-## `distancias[j][i]` é a distância do livre `j` à tropa parada `i`, a do alcance. O alcance é o
-## maior raio entre as unidades da tropa, como o do bloqueio.
-func acompanhar(paradas: Array[Combate.Parada], livres: Array[Inimigo], distancias: Array[PackedFloat64Array]) -> void:
-	for j in livres.size():
-		var inimigo := livres[j]
+## Depois das decisões do passo, com os livres do começo dela e as tropas paradas. O alcance é
+## o maior raio entre as unidades da tropa, medido como o do bloqueio.
+func acompanhar(medidas: MedidasDoPasso) -> void:
+	var paradas := medidas.paradas
+	for j in medidas.livres.size():
+		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
 			continue
 		# Fora do caminho ele não passa por ninguém (o s não muda): só pode entrar no alcance.
@@ -30,7 +30,7 @@ func acompanhar(paradas: Array[Combate.Parada], livres: Array[Inimigo], distanci
 		var dentro: Array[int] = []
 		var saiu_para_o_castelo: Array[int] = []
 		for i in paradas.size():
-			if distancias[j][i] <= paradas[i].alcance + Mapa.FOLGA_DO_ALCANCE:
+			if medidas.ao_alcance(j, i, paradas[i].alcance):
 				dentro.append(paradas[i].tropa.id)
 			elif falta < paradas[i].falta:
 				saiu_para_o_castelo.append(paradas[i].tropa.id)
