@@ -43,6 +43,17 @@ static func fase_de_teste() -> FichaFase:
 	return f
 
 
+## A fase de teste com os três presets vazios, como a praia de Troia (GDD §5.1; pedido #92).
+static func fase_com_presets_vazios() -> FichaFase:
+	var f := fase_de_teste()
+	f.presets = [
+		preset("Pouco recurso", lista([])),
+		preset("Médio recurso", lista([])),
+		preset("Muito recurso", lista([])),
+	]
+	return f
+
+
 ## Preço 300; a flecha anda 1 u por passo e as flechas de um disparo saem a cada 3 passos. Base:
 ## 2 flechas de 10, uma vez por segundo, raio 12; 1ª evolução (150): ataque 15 e raio 14; 2ª
 ## evolução (300): a terceira flecha. Nenhum nível exige era.

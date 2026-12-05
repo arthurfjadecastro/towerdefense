@@ -1,13 +1,10 @@
-[gd_resource type="Resource" script_class="FichaFase" load_steps=77 format=3]
+[gd_resource type="Resource" script_class="FichaFase" load_steps=74 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_onda.gd" id="onda"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_preset.gd" id="preset"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="unidade"]
-[ext_resource type="Resource" path="res://dados/unidades/infantaria.tres" id="t_inf"]
-[ext_resource type="Resource" path="res://dados/unidades/arqueiro.tres" id="t_arq"]
-[ext_resource type="Resource" path="res://dados/unidades/cavalaria.tres" id="t_cav"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_arqueiro_1.tres" id="arq1"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_arqueiro_2.tres" id="arq2"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_arqueiro_3.tres" id="arq3"]
@@ -422,17 +419,17 @@ grupos = Array[ExtResource("grupo")]([SubResource("o10_r0_g0"), SubResource("o10
 [sub_resource type="Resource" id="preset_1"]
 script = ExtResource("preset")
 nome = "Pouco recurso"
-unidades = Array[ExtResource("unidade")]([ExtResource("t_inf"), ExtResource("t_inf")])
+unidades = Array[ExtResource("unidade")]([])
 
 [sub_resource type="Resource" id="preset_2"]
 script = ExtResource("preset")
 nome = "Médio recurso"
-unidades = Array[ExtResource("unidade")]([ExtResource("t_inf"), ExtResource("t_inf"), ExtResource("t_inf"), ExtResource("t_arq"), ExtResource("t_arq")])
+unidades = Array[ExtResource("unidade")]([])
 
 [sub_resource type="Resource" id="preset_3"]
 script = ExtResource("preset")
 nome = "Muito recurso"
-unidades = Array[ExtResource("unidade")]([ExtResource("t_inf"), ExtResource("t_inf"), ExtResource("t_inf"), ExtResource("t_inf"), ExtResource("t_arq"), ExtResource("t_arq"), ExtResource("t_arq"), ExtResource("t_cav"), ExtResource("t_cav")])
+unidades = Array[ExtResource("unidade")]([])
 
 [resource]
 script = ExtResource("1")
