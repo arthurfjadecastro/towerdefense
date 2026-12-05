@@ -49,8 +49,16 @@ func test_pior_caso_sem_ninguem_ao_alcance_tambem_roda_em_menos_de_4_s() -> void
 
 
 func test_4_torres_no_nivel_maximo_e_60_inimigos_rodam_200_passos_em_menos_de_4_s() -> void:
-	# Inimigos parados e com vida alta, espalhados pelas três rotas: as quatro torres ficam com a
-	# mira cheia e atiram os 200 passos inteiros, e nenhum inimigo sai da lista.
+	# Inimigos parados e com vida alta, 20 por rota em s = 0, 1, …, 19: as quatro torres atiram os
+	# 200 passos inteiros e nenhum inimigo sai da lista. Na mira, com raio 14 (alcança onde
+	# dx² + dy² ≤ 196):
+	# - (-10,-10): rota 0, (0, −25 + s), e rota 1, (−25 + s, 0), onde (s − 15)² ≤ 96, s de 6 a 19:
+	#   14 + 14 = 28; a rota 2 fica a mais de 25 em x.
+	# - (10,-10): rota 0, 14; rota 2 no trecho y = 0, (35 − s, 0), onde (25 − s)² ≤ 96, s de 16 a
+	#   19: 4; total 18. O trecho x = 25 está a 15 em x, e a rota 1 a 16 ou mais.
+	# - (-15,-5): a rota 1 inteira, a 5 em y e no máximo 10 em x: 20; as outras a 15 ou mais em x.
+	# - (15,-5): a rota 2 inteira: em x = 25, 100 + (s − 5)² ≤ 196 para s de 0 a 10; em y = 0, a
+	#   no máximo 9 em x: 11 + 9 = 20.
 	var fase := Fabrica.fase_de_teste()
 	fase.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(-15, -5), Vector2(15, -5)])
 	fase.ouro_inicial = 10000
@@ -70,5 +78,9 @@ func test_4_torres_no_nivel_maximo_e_60_inimigos_rodam_200_passos_em_menos_de_4_
 	var gasto := Time.get_ticks_msec() - inicio
 	gut.p("200 passos com 4 torres no nível máximo e 60 inimigos: %d ms" % gasto)
 	assert_eq(partida.inimigos.size(), 60)
+	var na_mira: Array[int] = []
+	for torre in partida.torres.construidas:
+		na_mira.append(torre.na_mira.size())
+	assert_eq(na_mira, [28, 18, 20, 20] as Array[int])
 	assert_gt(partida.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0)
 	assert_lt(gasto, LIMITE_EM_MS)
