@@ -23,9 +23,8 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 ## parada e é presa possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
 ## linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho, no ponto
 ## onde está; a primeira da vida dele conta no registro, na onda dele.
-func escolher(medidas: MedidasDoPasso) -> void:
-	# Id da unidade -> índice da tropa parada dela; montado só se alguém já tem presa.
-	var parada_da_unidade: Dictionary = {}
+## `unidade_por_id` é o índice do passo do `Combate`, só para consulta.
+func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
@@ -36,13 +35,11 @@ func escolher(medidas: MedidasDoPasso) -> void:
 		var ponto := _mapa.ponto_do(inimigo)
 		var raio := inimigo.ficha.raio
 		if inimigo.presa != 0:
-			if parada_da_unidade.is_empty():
-				parada_da_unidade = _paradas_das_unidades(medidas)
-			if parada_da_unidade.has(inimigo.presa):
-				var i: int = parada_da_unidade[inimigo.presa]
-				var atual := _unidade(medidas.paradas[i], inimigo.presa)
-				if _presa_possivel(medidas, j, i, atual, ponto, raio):
-					continue
+			var atual: Unidade = unidade_por_id.get(inimigo.presa)
+			var i := medidas.indice_da_tropa(atual.tropa) if atual != null else -1
+			if i >= 0 and _presa_possivel(medidas, j, i, atual, ponto, raio):
+				continue
+		medidas.preparar_grupos()
 		inimigo.presa = _mais_proxima(medidas, j, ponto, raio)
 		if inimigo.presa == 0:
 			continue
@@ -56,21 +53,14 @@ func escolher(medidas: MedidasDoPasso) -> void:
 
 ## Um passo de quem está fora do caminho e não está bloqueado: com presa, em linha reta até o
 ## contato com ela; sem presa, em linha reta de volta ao ponto do caminho em `s`, de onde saiu,
-## e, chegando, volta ao caminho (segue no passo seguinte). Na velocidade dele.
-func mover(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
-	# Só para consulta por id; nunca percorrido. Montado só se alguém tem presa.
-	var por_id: Dictionary = {}
-	for inimigo in inimigos:
-		if inimigo.presa != 0:
-			for tropa in tropas.em_campo:
-				for unidade in tropa.unidades:
-					por_id[unidade.id] = unidade
-			break
+## e, chegando, volta ao caminho (segue no passo seguinte). Na velocidade dele. `unidade_por_id`
+## é o índice do passo do `Combate`, só para consulta.
+func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	for inimigo in inimigos:
 		if not inimigo.fora_da_rota or inimigo.bloqueador != 0:
 			continue
 		var passo := inimigo.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
-		var presa: Unidade = por_id.get(inimigo.presa)
+		var presa: Unidade = unidade_por_id.get(inimigo.presa)
 		if presa != null:
 			inimigo.pos = Mapa.aproximar(inimigo.pos, presa.pos, passo, _fase.contato_corpo_a_corpo)
 			continue
@@ -118,19 +108,3 @@ static func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio:
 				escolhida = unidade
 				menor = distancia
 	return escolhida.id if escolhida != null else 0
-
-
-## Só para consulta por id; nunca percorrido.
-static func _paradas_das_unidades(medidas: MedidasDoPasso) -> Dictionary:
-	var por_id: Dictionary = {}
-	for i in medidas.paradas.size():
-		for unidade in medidas.paradas[i].tropa.unidades:
-			por_id[unidade.id] = i
-	return por_id
-
-
-static func _unidade(parada: MedidasDoPasso.Parada, id: int) -> Unidade:
-	for unidade in parada.tropa.unidades:
-		if unidade.id == id:
-			return unidade
-	return null

@@ -20,31 +20,35 @@ func _init(mapa: Mapa, registro: Registro) -> void:
 ## o maior raio entre as unidades da tropa, medido como o do bloqueio.
 func acompanhar(medidas: MedidasDoPasso) -> void:
 	var paradas := medidas.paradas
+	var n := paradas.size()
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
 			continue
-		# Fora do caminho ele não passa por ninguém (o s não muda): só pode entrar no alcance.
-		var fora := inimigo.fora_da_rota
-		var falta := _mapa.falta_para_o_portao(inimigo)
-		var dentro: Array[int] = []
-		var saiu_para_o_castelo: Array[int] = []
-		for i in paradas.size():
-			if medidas.ao_alcance(j, i, paradas[i].alcance):
-				dentro.append(paradas[i].tropa.id)
-			elif falta < paradas[i].falta:
-				saiu_para_o_castelo.append(paradas[i].tropa.id)
-		var seguem: Array[int] = []
-		for id in inimigo.ao_alcance_de:
-			if dentro.has(id) or fora:
-				seguem.append(id)
-			elif saiu_para_o_castelo.has(id):
-				inimigo.passagens_encerradas.append(id)
-				_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
-		for id in dentro:
-			if not seguem.has(id) and not inimigo.passagens_encerradas.has(id):
-				seguem.append(id)
-		inimigo.ao_alcance_de = seguem
+		var ao_alcance_de := inimigo.ao_alcance_de
+		# As tropas em cujo alcance ele estava: fora do caminho ele não passa por ninguém (o s não
+		# muda); no caminho, quem saiu do alcance pelo lado do castelo passou.
+		if not inimigo.fora_da_rota and not ao_alcance_de.is_empty():
+			var falta := _mapa.falta_para_o_portao(inimigo)
+			for k in range(ao_alcance_de.size() - 1, -1, -1):
+				var i := medidas.indice_da_tropa(ao_alcance_de[k])
+				if i >= 0 and medidas.ao_alcance(j, i, paradas[i].alcance):
+					continue
+				var id := ao_alcance_de[k]
+				ao_alcance_de.remove_at(k)
+				if i >= 0 and falta < paradas[i].falta:
+					inimigo.passagens_encerradas.append(id)
+					_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
+		# As tropas em cujo alcance ele entrou.
+		for i in n:
+			var parada := paradas[i]
+			if medidas.minimos[j * n + i] > parada.alcance + Mapa.FOLGA_DO_ALCANCE:
+				continue
+			var id := parada.tropa.id
+			if ao_alcance_de.has(id) or inimigo.passagens_encerradas.has(id):
+				continue
+			if medidas.ao_alcance(j, i, parada.alcance):
+				ao_alcance_de.append(id)
 
 
 ## Quem chega ao portão (e tira a vida) estando ao alcance de uma tropa que continua parada e
