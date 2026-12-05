@@ -3,20 +3,20 @@ extends RefCounted
 ## Os projéteis em voo (GDD §11.7): acompanham o alvo até o impacto, somem se ele não existe mais,
 ## sem buscar outro, e continuam quando quem atirou troca de alvo ou recebe outra ordem. O alvo é
 ## um inimigo (torres e arqueiros do jogador) ou uma unidade do jogador (arqueiros inimigos). O
-## dano da chegada entra no acúmulo do passo do `Combate`: no inimigo, com a fonte de quem atirou;
-## na unidade, com a linha do inimigo que atirou.
+## dano da chegada entra no acúmulo do passo (`DanoDoPasso`): no inimigo, com a fonte de quem
+## atirou; na unidade, com a linha do inimigo que atirou.
 
 ## Na ordem de lançamento. A mesma instância a partida inteira (a tela pode guardar a referência).
 var em_voo: Array[Projetil] = []
 
 var _mapa: Mapa
-var _combate: Combate
+var _dano: DanoDoPasso
 var _proximo_id := 1
 
 
-func _init(mapa: Mapa, combate: Combate) -> void:
+func _init(mapa: Mapa, dano: DanoDoPasso) -> void:
 	_mapa = mapa
-	_combate = combate
+	_dano = dano
 
 
 ## Flecha num inimigo, de quem atirou (`fonte`).
@@ -72,9 +72,9 @@ func avancar(indices: IndicesDoPasso) -> Array[Projetil]:
 			seguem.append(projetil)
 			continue
 		if unidade != null:
-			_combate.somar_dano_na_unidade(unidade, Dano.por_golpe(projetil.ataque, unidade.ficha.defesa), projetil.linha_do_inimigo)
+			_dano.somar_dano_na_unidade(unidade, Dano.por_golpe(projetil.ataque, unidade.ficha.defesa), projetil.linha_do_inimigo)
 		else:
-			_combate.somar_dano(inimigo, Dano.por_golpe(projetil.ataque, inimigo.ficha.defesa), projetil.fonte)
+			_dano.somar_dano(inimigo, Dano.por_golpe(projetil.ataque, inimigo.ficha.defesa), projetil.fonte)
 		chegaram.append(projetil)
 	em_voo.assign(seguem)
 	return chegaram

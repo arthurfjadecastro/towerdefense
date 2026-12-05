@@ -1,8 +1,8 @@
 extends GutTest
 # Projéteis em voo (GDD §11.7): acompanham o alvo até o impacto e somem se ele não existe mais, sem
 # buscar outro. O alvo é um inimigo (torre e arqueiro do jogador) ou uma unidade do jogador
-# (arqueiro inimigo, N9b). Sem partida: o mapa da fase de teste, um combate para receber o dano, a
-# lista de inimigos montada à mão e as unidades criadas pelas tropas.
+# (arqueiro inimigo, N9b). Sem partida: o mapa da fase de teste, o acúmulo do dano do passo e um
+# combate para aplicá-lo, a lista de inimigos montada à mão e as unidades criadas pelas tropas.
 #
 # A rota 0 da fase de teste é a reta x = 0 de (0,-25), em s = 0, a (0,-5), em s = 20. Com
 # velocidade 20 a flecha anda 20 × 0,05 = 1 u por chamada.
@@ -25,8 +25,9 @@ func before_each() -> void:
 	registro = Registro.new(mapa.rotas.size())
 	var economia := Economia.new(0, 0, registro)
 	tropas = Tropas.new(fase, mapa, economia, registro, eventos)
-	combate = Combate.new(mapa, fase, economia, registro, eventos)
-	projeteis = Projeteis.new(mapa, combate)
+	var dano := DanoDoPasso.new(registro)
+	combate = Combate.new(mapa, fase, economia, registro, eventos, dano)
+	projeteis = Projeteis.new(mapa, dano)
 	inimigos = []
 
 

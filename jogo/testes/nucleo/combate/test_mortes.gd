@@ -23,7 +23,7 @@ func before_each() -> void:
 	eventos = Eventos.new(relogio)
 	economia = Economia.new(0, 0, registro)
 	tropas = Tropas.new(fase, mapa, economia, registro, eventos)
-	combate = Combate.new(mapa, fase, economia, registro, eventos)
+	combate = Combate.new(mapa, fase, economia, registro, eventos, DanoDoPasso.new(registro))
 	inimigos = []
 
 

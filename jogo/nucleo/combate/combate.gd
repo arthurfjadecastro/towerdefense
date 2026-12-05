@@ -6,18 +6,6 @@ extends RefCounted
 ## que é de combate (alvo, bloqueador, presa, mira, espera, vida e a posição das unidades e de
 ## quem sai do caminho) e resolve as mortes. A `Partida` chama as etapas na ordem do passo.
 
-## Um golpe do passo, guardado até todos baterem.
-class Golpe:
-	var dano: float
-	## Golpe num inimigo: quem bateu, para o registro.
-	var fonte := Fonte.Tipo.NENHUMA
-	## Golpe numa unidade: a linha do inimigo que bateu.
-	var linha_do_inimigo := -1
-
-	func _init(valor: float) -> void:
-		dano = valor
-
-
 var _mapa: Mapa
 var _fase: FichaFase
 var _economia: Economia
@@ -27,14 +15,13 @@ var _presas: Presas
 var _passagens: Passagens
 var _arqueiros: Arqueiros
 var _retirada: Retirada
-## Os golpes do passo, ainda não aplicados, nos inimigos e nas unidades: id do alvo -> os golpes,
-## na ordem em que saíram. As flechas (`somar_dano` e `somar_dano_na_unidade`) entram antes dos
-## golpes corpo a corpo, e `trocar_golpes` aplica tudo junto e esvazia.
-var _em_inimigos: Dictionary = {}
-var _em_unidades: Dictionary = {}
+## O acúmulo do passo, o mesmo dos `Projeteis`: as flechas que chegam já estão nele quando os golpes
+## corpo a corpo entram, e `trocar_golpes` aplica tudo junto.
+var _dano: DanoDoPasso
 
 
-func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
+func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos, dano: DanoDoPasso) -> void:
+	_dano = dano
 	_mapa = mapa
 	_fase = fase
 	_economia = economia
@@ -44,21 +31,6 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_passagens = Passagens.new(mapa, registro)
 	_arqueiros = Arqueiros.new(mapa, fase)
 	_retirada = Retirada.new(mapa, fase)
-
-
-## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
-## corpo, em `trocar_golpes`, e a morte é contada em `resolver_mortes`, como a de um golpe.
-func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
-	var golpe := Golpe.new(dano)
-	golpe.fonte = fonte
-	_anotar(_em_inimigos, inimigo.id, golpe)
-
-
-## A flecha do arqueiro inimigo no acúmulo do passo, como um golpe da linha dele.
-func somar_dano_na_unidade(unidade: Unidade, dano: float, linha_do_inimigo: int) -> void:
-	var golpe := Golpe.new(dano)
-	golpe.linha_do_inimigo = linha_do_inimigo
-	_anotar(_em_unidades, unidade.id, golpe)
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
@@ -214,9 +186,9 @@ func mover_unidades(tropas: Tropas, indices: IndicesDoPasso) -> void:
 
 ## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
 ## dele. Primeiro o revide. Bate quem tem par (a unidade, o seu alvo; o inimigo, o seu bloqueador
-## ou, sem ele, a sua presa), está em contato com ele e tem a espera zerada; todo golpe acerta. O dano é somado por alvo, junto com o de
-## `somar_dano`, e só descontado depois que todos bateram: dois que se matam no mesmo passo
-## morrem os dois.
+## ou, sem ele, a sua presa), está em contato com ele e tem a espera zerada; todo golpe acerta. O
+## dano entra no acúmulo do passo, depois das flechas que já chegaram, e só é descontado depois que
+## todos bateram (`DanoDoPasso`): dois que se matam no mesmo passo morrem os dois.
 func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	var unidades := indices.unidades
 	var inimigo_por_id := indices.inimigo_por_id
@@ -229,26 +201,15 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
-			var golpe := Golpe.new(Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa))
-			golpe.fonte = Fonte.de_linha(unidade.ficha.linha)
-			_anotar(_em_inimigos, alvo.id, golpe)
+			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa), Fonte.de_linha(unidade.ficha.linha))
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		# O bloqueado bate só no bloqueador; a presa só existe sem bloqueador.
 		var alvo: Unidade = unidade_por_id.get(inimigo.bloqueador if inimigo.bloqueador != 0 else inimigo.presa)
 		if alvo != null and inimigo.espera == 0 and _em_contato(alvo, inimigo):
-			var golpe := Golpe.new(Dano.por_golpe(inimigo.ficha.ataque, alvo.ficha.defesa))
-			golpe.linha_do_inimigo = inimigo.ficha.linha
-			_anotar(_em_unidades, alvo.id, golpe)
+			_dano.somar_dano_na_unidade(alvo, Dano.por_golpe(inimigo.ficha.ataque, alvo.ficha.defesa), inimigo.ficha.linha)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
-	for inimigo in inimigos:
-		if _em_inimigos.has(inimigo.id):
-			_aplicar_no_inimigo(inimigo, _em_inimigos[inimigo.id])
-	_em_inimigos = {}
-	for unidade in unidades:
-		if _em_unidades.has(unidade.id):
-			_aplicar_na_unidade(unidade, _em_unidades[unidade.id])
-	_em_unidades = {}
+	_dano.aplicar(inimigos, unidades)
 
 
 ## Revide [C]: a unidade corpo a corpo livre que é presa de um inimigo em contato com ela passa a
@@ -363,32 +324,6 @@ func _soltar_pendurados(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> vo
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
 	return unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
-
-
-static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
-	if not golpes_por_alvo.has(id_do_alvo):
-		golpes_por_alvo[id_do_alvo] = []
-	golpes_por_alvo[id_do_alvo].append(golpe)
-
-
-## Desconta a soma dos golpes e anota a fonte do último. O registro conta, por fonte, só o que
-## de fato saiu da vida.
-func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
-	var restante := maxf(inimigo.vida, 0.0)
-	for golpe: Golpe in golpes:
-		inimigo.vida -= golpe.dano
-		var descontado := minf(golpe.dano, restante)
-		restante -= descontado
-		_registro.registrar_dano_por_fonte(golpe.fonte, descontado)
-	var ultimo: Golpe = golpes.back()
-	inimigo.fonte_do_ultimo_dano = ultimo.fonte
-
-
-func _aplicar_na_unidade(unidade: Unidade, golpes: Array) -> void:
-	for golpe: Golpe in golpes:
-		unidade.vida -= golpe.dano
-	var ultimo: Golpe = golpes.back()
-	unidade.linha_do_ultimo_dano = ultimo.linha_do_inimigo
 
 
 ## Só bloqueia (e só ajuda) quem está vivo e tem capacidade de bloqueio: é o corpo a corpo.
