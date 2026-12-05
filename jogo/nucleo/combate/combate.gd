@@ -24,6 +24,7 @@ var _registro: Registro
 var _eventos: Eventos
 var _presas: Presas
 var _passagens: Passagens
+var _arqueiros: Arqueiros
 ## Os golpes do passo, ainda não aplicados, nos inimigos e nas unidades: id do alvo -> os golpes,
 ## na ordem em que saíram. As flechas (`somar_dano` e `somar_dano_na_unidade`) entram antes dos
 ## golpes corpo a corpo, e `trocar_golpes` aplica tudo junto e esvazia.
@@ -40,6 +41,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_eventos = eventos
 	_presas = Presas.new(mapa, fase, registro)
 	_passagens = Passagens.new(mapa, registro)
+	_arqueiros = Arqueiros.new(mapa)
 
 
 ## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
@@ -61,8 +63,8 @@ func somar_dano_na_unidade(unidade: Unidade, dano: float, linha_do_inimigo: int)
 ## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. A ajudante também
 ## pode: ela larga o inimigo que ajudava, porque bloquear todo inimigo livre vem antes de
 ## concentrar. O bloqueado para de andar já neste passo, mesmo com o bloqueador longe. Depois,
-## as unidades que sobraram livres ajudam, e o excedente corpo a corpo toma presa (decisão #64,
-## em `Presas`). O inimigo com presa continua livre aqui: quem o alcança o bloqueia, e o
+## as unidades que sobraram livres ajudam, o excedente corpo a corpo toma presa (decisão #64,
+## em `Presas`) e os arqueiros miram (`Arqueiros`). O inimigo com presa continua livre aqui: quem o alcança o bloqueia, e o
 ## alcance de quem saiu do caminho vale pela posição real dele e pelo caminho a pé
 ## (`MedidasDoPasso`).
 ## Roda em todo passo com todas as tropas e todos os inimigos, então o que não muda no passo é
@@ -91,6 +93,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_bloquear_livres(medidas, por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, _indices.unidade_por_id)
+	_arqueiros.mirar(medidas, inimigos)
 	_passagens.acompanhar(medidas)
 
 
@@ -171,6 +174,12 @@ static func _primeiro_ao_alcance(medidas: MedidasDoPasso, parada: MedidasDoPasso
 		if medidas.ao_alcance_de(parada, inimigo, raio):
 			return inimigo
 	return null
+
+
+## Disparo dos arqueiros (GDD §11.4, em `Arqueiros`), depois do movimento e junto com o das torres,
+## contra a mira decidida com os bloqueios.
+func disparar_arqueiros(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis) -> void:
+	_arqueiros.disparar(tropas, projeteis, indices(tropas, inimigos))
 
 
 ## Um passo de quem está fora do caminho (decisão #64): até a presa ou de volta ao caminho.

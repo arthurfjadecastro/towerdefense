@@ -45,6 +45,14 @@ func _inimigo(ficha: FichaUnidade = Fabrica.inimigo(), rota: int = 0) -> Inimigo
 	return partida.criar_inimigo(ficha, rota)
 
 
+## Desde a N9b os arqueiros atiram: nas cenas em que eles são só a presa, o inimigo tem vida 1000
+## para aguentar as flechas (no máximo 34 de 10 até a tropa morrer) e as contas do teste ficam as
+## mesmas. Arqueiros não saem do lugar para atirar.
+func _duro(ficha: FichaUnidade = Fabrica.inimigo()) -> FichaUnidade:
+	ficha.vida = 1000.0
+	return ficha
+
+
 func _ate_a_chamada(chamada: int) -> void:
 	Ajuda.rodar(partida, chamada - partida.relogio.passo)
 
@@ -234,7 +242,7 @@ func test_mortas_as_presas_ele_volta_ao_mesmo_s_segue_e_chega_ao_castelo() -> vo
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
 	var primeiro := tropa.unidades[0]
 	var segundo := tropa.unidades[1]
-	var inimigo := _inimigo()
+	var inimigo := _inimigo(_duro())
 	_ate_a_chamada(141)
 	assert_eq(inimigo.presa, 0)
 	_ate_a_chamada(142)
@@ -279,7 +287,7 @@ func test_mortas_as_presas_ele_volta_ao_mesmo_s_segue_e_chega_ao_castelo() -> vo
 
 func test_unidade_morta_pela_presa_conta_na_linha_do_inimigo_e_paga_o_retorno() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
-	_inimigo()
+	_inimigo(_duro())
 	# A mesma cena do teste anterior: o 1º arqueiro morre na 361.
 	_ate_a_chamada(361)
 	assert_eq(tropa.unidades.size(), 1)
@@ -370,7 +378,7 @@ func test_tropa_andando_nao_serve_de_presa() -> void:
 
 
 func test_arqueiro_inimigo_segue_a_rota_com_unidade_no_raio() -> void:
-	var ficha := Fabrica.inimigo()
+	var ficha := _duro()
 	ficha.a_distancia = true
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(3))
 	var inimigo := _inimigo(ficha)
@@ -573,7 +581,7 @@ func test_dois_encostam_com_a_mesma_falta_revida_contra_o_de_menor_id() -> void:
 func test_encostado_em_cima_do_portao_nao_tira_vida_antes_de_voltar_ao_caminho() -> void:
 	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.arqueiro()]), Posicao.no_castelo(Vector2(0, 1)))
 	var arqueiro := tropa.unidades[0]
-	var inimigo := _inimigo()
+	var inimigo := _inimigo(_duro())
 	_ate_a_chamada(460)
 	assert_eq(inimigo.presa, 0)
 	_ate_a_chamada(461)

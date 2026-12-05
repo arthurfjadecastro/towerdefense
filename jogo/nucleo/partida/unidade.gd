@@ -13,6 +13,9 @@ var tropa: int
 var pos: Vector2
 ## Id do inimigo que ela bloqueia e ataca; 0 = nenhum.
 var alvo: int
+## Arqueiro: id do inimigo em que ele atira neste passo; 0 = nenhum. Decidida na etapa de
+## bloqueios e apagada no disparo.
+var mira: int
 ## Passos até poder golpear de novo; 0 = pode.
 var espera: int
 ## Linha do inimigo que deu o último dano nela; -1 = nenhum. É por ela que a perda é contada.

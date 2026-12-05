@@ -58,8 +58,10 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# inimigos param e atacam sem estar bloqueados (decisão #64); as mesmas 3 vidas e nenhuma
 	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
 	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
-	assert_eq(a.vidas, 17)
-	assert_eq(a.registro.abates, 7)
+	# Mudou na N9b: os arqueiros passaram a atirar. 18 vidas e 8 abates, 4 deles dos arqueiros.
+	assert_eq(a.vidas, 18)
+	assert_eq(a.registro.abates, 8)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")

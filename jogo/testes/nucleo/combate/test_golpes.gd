@@ -165,8 +165,12 @@ func test_morto_o_alvo_a_unidade_volta_ao_lugar_e_fica_livre() -> void:
 
 
 func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
-	# Infantaria de ataque 25 e um arqueiro, que não bloqueia: só a infantaria segura alguém.
-	var unidades: Array[FichaUnidade] = [_infantaria(25.0), Fabrica.arqueiro()]
+	# Infantaria de ataque 25 e um arqueiro, que não bloqueia: só a infantaria segura alguém. Mudou
+	# na N9b: o arqueiro passou a atirar, e o teste é só da espera da infantaria; ele fica sem atirar
+	# (a_distancia falso) para não mudar a vida dos inimigos.
+	var quieto := Fabrica.arqueiro()
+	quieto.a_distancia = false
+	var unidades: Array[FichaUnidade] = [_infantaria(25.0), quieto]
 	var tropa := Fabrica.tropa_parada(partida, unidades, Posicao.na_rota(0, 10.0))
 	var infantaria := tropa.unidades[0]
 	var primeiro := _inimigo()
