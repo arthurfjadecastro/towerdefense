@@ -10,9 +10,12 @@ const INIMIGOS: Array[StringName] = [
 	&"fraco_cavalaria_1", &"fraco_cavalaria_2", &"fraco_cavalaria_3",
 ]
 
+const FASES: Array[StringName] = [&"praia_de_troia"]
+
 const _PASTA_TROPAS := "res://dados/unidades/%s.tres"
 const _PASTA_INIMIGOS := "res://dados/inimigos/%s.tres"
 const _TORRE := "res://dados/torres/torre.tres"
+const _PASTA_FASES := "res://dados/fases/%s.tres"
 
 
 ## Ficha de uma tropa do jogador ou de um inimigo, ou nulo se o id não existe.
@@ -26,3 +29,10 @@ static func unidade(id: StringName) -> FichaUnidade:
 
 static func torre() -> FichaTorre:
 	return load(_TORRE) as FichaTorre
+
+
+## Ficha de uma fase, ou nulo se o id não existe.
+static func fase(id: StringName) -> FichaFase:
+	if FASES.has(id):
+		return load(_PASTA_FASES % id) as FichaFase
+	return null
