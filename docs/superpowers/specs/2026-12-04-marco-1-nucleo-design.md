@@ -70,6 +70,7 @@ Regras:
 - `nucleo/` não usa `Node`, `SceneTree`, entrada, relógio de parede nem sorteio sem semente.
 - `telas/` não muda estado por conta própria: chama comandos da partida.
   Duas exceções, as duas da tela: o modo de carga cria inimigos direto (`criar_inimigo`), porque existe só para medir desempenho e não é partida de verdade; e a tela recolhe os eventos a cada quadro para a lista não crescer.
+- Guardar e ler o que é do jogador (os presets, em `user://`) é da camada da tela (`telas/guarda_de_presets.gd` e `telas/partida/presets_do_jogador.gd`), nunca do núcleo: ele não lê nem grava arquivo. A tela monta uma cópia da ficha da fase com o que está guardado e a entrega à partida; a ficha do catálogo nunca muda (história N14, #138).
 - As regras recebem fichas prontas. Só quem monta a partida (ou um teste) chama o catálogo.
 - **Teste de regra usa ficha criada no próprio teste**, para não quebrar quando o John ajustar um número. Só os testes de dados leem os arquivos de `jogo/dados/`.
 - Cada sistema novo (economia, tropas, combate, torres) entra como classe própria em `nucleo/sistemas/` ou `nucleo/combate/`. `Partida` só coordena: guarda a ordem do passo e repassa os comandos.
@@ -246,6 +247,7 @@ Base da pilha: PR #61 (#60, os testes do jogo falham quando um arquivo de teste 
 | N11 | Ondas como o John decidiu (#67): sinalizador e antecipação só nos últimos 15 s da espera | N5, N6, T2 |
 | N12 | O inimigo tira a vida no portão (#83): cruza o círculo do castelo, e a travessia e o marco do portão aparecem na tela (#130) | N8, N10, T5 |
 | N13 | Presets vazios: a partida começa sem preset (#92) | N7a |
+| N14 | Os presets que o jogador salva ficam guardados no aparelho (#135, #138) | N13, T3 |
 | N9a | Bloqueio completo: garantido, herança e troca do excedente, e o excedente que para e ataca (#64) | N8 |
 | N9b | Arqueiros dos dois lados | N9a, N10 |
 | N9c | Retirada e movimento durante o combate | N9b |
@@ -272,7 +274,7 @@ Nos que ainda esperam, o desenvolvimento segue com a proposta; a resposta do Joh
 | Lista das 10 ondas | **Decidido no #80 (opção A):** ponto de partida, a ajustar depois do teste do Marco 1. Orçamento do GDD §12 com os pontos da D3, quantidade crescendo de 10 a 23 | #80 |
 | Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | **Decidido no #74 (opção A):** ponto de partida, a ajustar depois do teste. Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
 | Recompensa por abate em cada nível | **Decidido no #81 (opção A):** ponto de partida. 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
-| Presets: o que cada faixa compra | **Decidido no #92 (opção C):** a partida começa sem preset; entra na história N13 | #92 |
+| Presets: o que cada faixa compra | **Decidido no #92 (opção C) e no #135 (opção B):** a partida começa sem preset; o que o jogador salva fica guardado no aparelho e a próxima partida já começa com isso. Entram nas histórias N13 e N14 | #92, #135 |
 | Regras de bloqueio: raio do ponto de defesa, inimigo para na hora, o mais avançado primeiro | **Decidido no #105 (opção A):** mantidas como estão no combate mínimo | #105 |
 
 Depende dos dois: qual variante do greybox vira a câmera do jogo (#59).
