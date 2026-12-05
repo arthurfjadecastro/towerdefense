@@ -1,0 +1,114 @@
+class_name DesenhoDaSelecao
+extends Node3D
+## O que a seleção de tropa mostra no chão (GDD §11.1): o raio da tropa selecionada, um disco
+## translúcido, e o caminho da última ordem, uma faixa fina. Só desenha: quem decide é a
+## `SelecaoDeTropa`. Sem MultiMesh; materiais sem luz.
+
+const COR_DO_RAIO := Color(1, 1, 1, 0.22)
+const COR_DO_CAMINHO := Color(1, 0.9, 0.2, 0.8)
+const LARGURA_DO_CAMINHO := 0.4
+const ESPESSURA := 0.02
+## Alturas do centro das peças: acima das rotas (0,01), do círculo do castelo (0,012) e dos
+## pontos de torre, e o caminho um fio acima do raio.
+const Y_DO_RAIO := 0.04
+const Y_DO_CAMINHO := 0.06
+const SEGMENTOS_DO_DISCO := 48
+
+var _raio: MeshInstance3D
+var _malha_do_raio: CylinderMesh
+var _caminho: Node3D
+var _faixas: Array[MeshInstance3D] = []
+var _material_do_caminho: StandardMaterial3D
+var _pontos := PackedVector2Array()
+
+
+func _init() -> void:
+	_malha_do_raio = CylinderMesh.new()
+	_malha_do_raio.height = ESPESSURA
+	_malha_do_raio.radial_segments = SEGMENTOS_DO_DISCO
+	_malha_do_raio.rings = 1
+	_raio = MeshInstance3D.new()
+	_raio.name = "Raio"
+	_raio.mesh = _malha_do_raio
+	_raio.material_override = _material(COR_DO_RAIO)
+	_raio.visible = false
+	add_child(_raio)
+	_material_do_caminho = _material(COR_DO_CAMINHO)
+	_caminho = Node3D.new()
+	_caminho.name = "Caminho"
+	add_child(_caminho)
+
+
+func mostrar_raio(centro_no_mapa: Vector2, raio: float) -> void:
+	_malha_do_raio.top_radius = raio
+	_malha_do_raio.bottom_radius = raio
+	_raio.position = Vector3(centro_no_mapa.x, Y_DO_RAIO, centro_no_mapa.y)
+	_raio.visible = true
+
+
+func esconder_raio() -> void:
+	_raio.visible = false
+
+
+func raio_visivel() -> bool:
+	return _raio.visible
+
+
+func raio_mostrado() -> float:
+	return _malha_do_raio.top_radius
+
+
+func centro_do_raio() -> Vector2:
+	return Vector2(_raio.position.x, _raio.position.z)
+
+
+## Uma faixa por trecho entre pontos seguidos; as peças são reaproveitadas. Menos de dois
+## pontos não têm o que desenhar.
+func mostrar_caminho(pontos: PackedVector2Array) -> void:
+	_pontos = pontos if pontos.size() >= 2 else PackedVector2Array()
+	var trechos := maxi(_pontos.size() - 1, 0)
+	while _faixas.size() < trechos:
+		_faixas.append(_nova_faixa(_faixas.size()))
+	for i in _faixas.size():
+		var faixa := _faixas[i]
+		if i >= trechos:
+			faixa.visible = false
+			continue
+		var de := _pontos[i]
+		var ate := _pontos[i + 1]
+		(faixa.mesh as BoxMesh).size = Vector3(LARGURA_DO_CAMINHO, ESPESSURA, de.distance_to(ate))
+		faixa.position = Vector3((de.x + ate.x) / 2.0, Y_DO_CAMINHO, (de.y + ate.y) / 2.0)
+		faixa.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
+		faixa.visible = true
+
+
+func esconder_caminho() -> void:
+	_pontos = PackedVector2Array()
+	for faixa in _faixas:
+		faixa.visible = false
+
+
+func caminho_visivel() -> bool:
+	return not _pontos.is_empty()
+
+
+func pontos_do_caminho() -> PackedVector2Array:
+	return _pontos
+
+
+func _nova_faixa(indice: int) -> MeshInstance3D:
+	var faixa := MeshInstance3D.new()
+	faixa.name = "Faixa%d" % indice
+	faixa.mesh = BoxMesh.new()
+	faixa.material_override = _material_do_caminho
+	faixa.visible = false
+	_caminho.add_child(faixa)
+	return faixa
+
+
+func _material(cor: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = cor
+	return material

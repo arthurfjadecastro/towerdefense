@@ -252,3 +252,19 @@ func test_tropa_sem_unidades_tem_area_vazia() -> void:
 	var tropa := _tropa(Fabrica.duas_infantarias())
 	tropa.unidades.clear()
 	assert_eq(_projetar(vista, tropa).size, Vector2.ZERO)
+
+
+func test_destacar_pinta_de_amarelo_so_o_numero_da_tropa_escolhida() -> void:
+	_tropa(Fabrica.duas_infantarias())
+	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.cor_do_numero(0), Color.WHITE)
+	assert_eq(desenho.cor_do_numero(1), Color.WHITE)
+	desenho.destacar(2)
+	desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.cor_do_numero(0), Color.WHITE)
+	assert_eq(desenho.cor_do_numero(1), DesenhoDeTropas.COR_DO_DESTAQUE)
+	assert_eq(DesenhoDeTropas.COR_DO_DESTAQUE, Color(1, 0.9, 0.2))
+	desenho.destacar(0)
+	desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.cor_do_numero(1), Color.WHITE)

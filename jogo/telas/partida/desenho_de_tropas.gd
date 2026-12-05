@@ -21,11 +21,14 @@ const FOLGA_DO_NUMERO := 0.6
 const TAMANHO_DA_FONTE := 48
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12
+## O número da tropa selecionada.
+const COR_DO_DESTAQUE := Color(1, 0.9, 0.2)
 
 var _malhas: Dictionary = {}
 var _pecas: Array[MeshInstance3D] = []
 var _numeros: Array[Label3D] = []
 var _usadas := 0
+var _destacada := 0
 var _numeros_usados := 0
 ## Um material por cor, repartido entre as peças.
 var _materiais: Dictionary = {}
@@ -58,6 +61,11 @@ func atualizar(tropas: Array[Tropa]) -> void:
 	for i in range(_numeros_usados, _numeros.size()):
 		if _numeros[i].visible:
 			_numeros[i].visible = false
+
+
+## Pinta de amarelo o número da tropa `id_da_tropa` (0 = nenhuma) na próxima `atualizar`.
+func destacar(id_da_tropa: int) -> void:
+	_destacada = id_da_tropa
 
 
 ## Área de toque de uma tropa na tela: o retângulo que envolve as caixas das unidades vivas
@@ -106,6 +114,10 @@ func numeros_visiveis() -> PackedStringArray:
 	return textos
 
 
+func cor_do_numero(indice: int) -> Color:
+	return _numeros[indice].modulate
+
+
 func posicao_do_numero(indice: int) -> Vector3:
 	return _numeros[indice].position
 
@@ -132,6 +144,9 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 	var texto := str(id_da_tropa)
 	if numero.text != texto:
 		numero.text = texto
+	var cor := COR_DO_DESTAQUE if id_da_tropa == _destacada else Color.WHITE
+	if numero.modulate != cor:
+		numero.modulate = cor
 	if not numero.visible:
 		numero.visible = true
 
