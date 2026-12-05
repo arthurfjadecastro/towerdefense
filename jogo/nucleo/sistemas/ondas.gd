@@ -14,6 +14,8 @@ var _espera: int
 var _janela: int
 var _inicio_da_ultima := 0
 var _inicio_da_primeira := -1
+## As entradas marcadas, sempre na ordem de entrada (`EntradaDeOnda.vem_antes_de`): as devidas num
+## passo são as do começo da fila.
 var _fila: Array[EntradaDeOnda] = []
 var _economia: Economia
 var _registro: Registro
@@ -81,6 +83,7 @@ func iniciar_proxima(passo: int) -> void:
 			entrada.ficha = grupo.inimigo
 			entrada.rota = grupo.rota
 			_fila.append(entrada)
+	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
 	iniciadas = numero
 	_inicio_da_ultima = passo
 	if numero == 1:
@@ -153,17 +156,16 @@ func antecipar(passo: int, por_toque_duplo: bool) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k.
+## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k. Roda
+## em todo passo; quase sempre a primeira da fila ainda não é devida e nada muda.
 func entradas_de(passo: int) -> Array[EntradaDeOnda]:
 	var devidas: Array[EntradaDeOnda] = []
-	var restantes: Array[EntradaDeOnda] = []
-	for entrada in _fila:
-		if entrada.passo <= passo:
-			devidas.append(entrada)
-		else:
-			restantes.append(entrada)
-	_fila = restantes
-	devidas.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
+	var quantas := 0
+	while quantas < _fila.size() and _fila[quantas].passo <= passo:
+		devidas.append(_fila[quantas])
+		quantas += 1
+	if quantas > 0:
+		_fila = _fila.slice(quantas)
 	return devidas
 
 
