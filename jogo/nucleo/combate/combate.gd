@@ -194,13 +194,13 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_revidar(inimigos, unidade_por_id)
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
-		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
+		if alvo != null and unidade.espera == 0 and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(alvo)):
 			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa), Fonte.de_linha(unidade.ficha.linha))
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		# O bloqueado bate só no bloqueador; a presa só existe sem bloqueador.
 		var alvo: Unidade = unidade_por_id.get(inimigo.bloqueador if inimigo.bloqueador != 0 else inimigo.presa)
-		if alvo != null and inimigo.espera == 0 and _em_contato(alvo, inimigo):
+		if alvo != null and inimigo.espera == 0 and MedidasDoPasso.em_contato(_fase, alvo, _mapa.ponto_do(inimigo)):
 			_dano.somar_dano_na_unidade(alvo, Dano.por_golpe(inimigo.ficha.ataque, alvo.ficha.defesa), inimigo.ficha.linha)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	_dano.aplicar(inimigos, unidades)
@@ -216,7 +216,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 		if inimigo.bloqueador != 0 or inimigo.presa == 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
-		if presa != null and presa.alvo == 0 and _pode_bloquear(presa) and _em_contato(presa, inimigo):
+		if presa != null and presa.alvo == 0 and _pode_bloquear(presa) and MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
 			encostados.append(inimigo)
 	if encostados.size() > 1:
 		encostados = _do_mais_avancado(encostados, false)
@@ -314,10 +314,6 @@ func _soltar_pendurados(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> vo
 		var alvo: Inimigo = indices.inimigo_por_id.get(unidade.alvo)
 		if alvo == null or alvo.bloqueador == 0:
 			unidade.alvo = 0
-
-
-func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
-	return unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
 ## Só bloqueia (e só ajuda) quem está vivo e tem capacidade de bloqueio (GDD §5.6). Não é o mesmo

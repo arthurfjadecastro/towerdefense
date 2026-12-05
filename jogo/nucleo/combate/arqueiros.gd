@@ -117,14 +117,13 @@ static func _unidade_mais_proxima(medidas: MedidasDoPasso, id: int, ponto: Vecto
 
 ## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id.
 func _mirar_quem_encostou(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
-	var contato := _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 	for inimigo in inimigos:
 		if inimigo.presa == 0 or inimigo.bloqueador != 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
 		if presa == null or presa.mira != 0 or not _pronto(presa):
 			continue
-		if presa.pos.distance_to(_mapa.ponto_do(inimigo)) <= contato:
+		if MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
 			presa.mira = inimigo.id
 
 

@@ -3,7 +3,8 @@ extends RefCounted
 ## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros`, a
 ## `Passagens` e à `Retirada`: as tropas em campo, paradas no ponto ou em marcha, os inimigos livres
 ## e a distância a pé de cada par (tropa, inimigo), calculada só quando alguém precisa dela e uma
-## vez só.
+## vez só. E, para qualquer etapa do combate, as medidas que não dependem do passo: o contato do
+## corpo a corpo (`em_contato`) e o alcance a pé de uma tropa até um inimigo (`alcanca`).
 ##
 ## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé), medido de onde ela está: o
 ## ponto de defesa, se parada nele; a posição atual, se anda [C] (a luta no caminho, GDD §5.3). No
@@ -177,6 +178,12 @@ func distancia(j: int, i: int) -> float:
 			guardada = maxf(guardada, grupos[i].ponto.distance_to(livres[j].pos))
 		_distancia[k] = guardada
 	return guardada
+
+
+## Contato [C]: o corpo a corpo bate a até `contato_corpo_a_corpo` da fase. Vale para o golpe, o
+## revide, o arqueiro alcançado e a tropa que não abandona quem apanha.
+static func em_contato(fase: FichaFase, unidade: Unidade, ponto_do_inimigo: Vector2) -> bool:
+	return unidade.pos.distance_to(ponto_do_inimigo) <= fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
 ## O mesmo que `ao_alcance` para um inimigo que não está entre os livres (o bloqueado, na ajuda),

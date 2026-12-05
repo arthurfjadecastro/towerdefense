@@ -146,12 +146,11 @@ func marcar_quem_luta(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade
 			if grupo.ponto.distance_to(pontos[k]) <= limite and not tropa.recua_de(inimigos[k].id):
 				tropa.lutando_no_caminho = true
 				break
-	var contato := _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 	for inimigo in inimigos:
 		if inimigo.presa == 0 or inimigo.bloqueador != 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
-		if presa != null and presa.pos.distance_to(_mapa.ponto_do(inimigo)) <= contato:
+		if presa != null and MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
 			var i := medidas.indice_da_tropa(presa.tropa)
 			if i >= 0 and not medidas.grupos[i].no_ponto:
 				medidas.grupos[i].tropa.lutando_no_caminho = true
