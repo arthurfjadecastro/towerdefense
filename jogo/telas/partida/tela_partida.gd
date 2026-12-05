@@ -9,18 +9,13 @@ signal voltar
 ## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
 enum Modo { NORMAL, BANDEIRA }
 
-const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
-const ALTURA_DO_BOTAO := 120
-const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
 ## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 ## Medido: com 1077 de área a coluna única cruza um sinalizador; com 1557 cabe folgada.
 const ALTURA_DA_AREA_PARA_UMA_COLUNA := 1300
-const TAMANHO_DO_TEXTO_DA_BARRA := 40
-const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -51,17 +46,12 @@ var enquadramentos := 0
 var recomposicoes_do_resumo := 0
 
 var _fase: FichaFase
-var _barra: MarginContainer
-var _vidas: Label
-var _comida: Label
-var _ouro: Label
-var _onda: Label
+var _barra: BarraDoTopo
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
 var _torres: LigacaoDasTorres
 var _pausas: LigacaoDasPausas
-var _botao_do_menu: Button
 var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
@@ -69,7 +59,6 @@ var _faixa_do_modo: FaixaDoModo
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
-var _medidas: Label
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
@@ -121,7 +110,7 @@ func _ready() -> void:
 
 	_montar_interface()
 	_enquadrar()
-	_atualizar_barra()
+	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_atualizar_tropas_e_bandeira()
 	_pausas.atualizar()
@@ -228,13 +217,13 @@ func _process(delta: float) -> void:
 	var antes := Time.get_ticks_usec()
 	var rodados := partida.avancar(delta)
 	if _modo_de_carga != null:
-		_medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
+		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
-	_atualizar_barra()
+	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
 	_pausas.atualizar()
@@ -326,25 +315,6 @@ func _rotulo_do_botao_da_onda() -> String:
 	return "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
 
 
-func _atualizar_barra() -> void:
-	_vidas.text = "Vidas %d" % partida.vidas
-	_comida.text = "Comida %d" % partida.economia.comida
-	_ouro.text = "Ouro %d" % partida.economia.ouro
-	_onda.text = _texto_da_onda()
-
-
-## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.
-func _texto_da_onda() -> String:
-	var ondas := partida.ondas
-	if not ondas.ja_comecou():
-		return "Toque no sinalizador para começar" if ondas.total() > 0 else ""
-	var texto := "Onda %d de %d" % [ondas.iniciadas, ondas.total()]
-	if ondas.ha_proxima():
-		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
-		texto += " · próxima em %d s" % ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
-	return texto
-
-
 ## Uma vez só, com os números do fim, e fecha tudo o que estava aberto por baixo.
 func _mostrar_fim() -> void:
 	if _resultado.visible:
@@ -404,52 +374,11 @@ func _posicionar_as_acoes() -> void:
 
 
 func _montar_interface() -> void:
-	_barra = MarginContainer.new()
-	_barra.name = "BarraDoTopo"
-	_barra.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_barra.add_theme_constant_override("margin_top", MARGEM_DO_RECORTE)
-	_barra.add_theme_constant_override("margin_left", MARGEM_LATERAL)
-	_barra.add_theme_constant_override("margin_right", MARGEM_LATERAL)
-	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_registrar(_barra)
-
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_barra.add_child(coluna)
-	var linha := HBoxContainer.new()
-	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha.add_theme_constant_override("separation", 24)
-	coluna.add_child(linha)
-
-	_vidas = _texto_da_barra("Vidas", linha)
-	_comida = _texto_da_barra("Comida", linha)
-	_ouro = _texto_da_barra("Ouro", linha)
-
-	_botao_do_menu = Button.new()
-	_botao_do_menu.name = "BotaoMenu"
-	_botao_do_menu.unique_name_in_owner = true
-	_botao_do_menu.text = "Menu"
-	_botao_do_menu.custom_minimum_size = Vector2(200, ALTURA_DO_BOTAO)
-	linha.add_child(_botao_do_menu)
-	_botao_do_menu.owner = self
-
-	_onda = Label.new()
-	_onda.name = "Onda"
-	_onda.unique_name_in_owner = true
-	_onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_ONDA)
-	coluna.add_child(_onda)
-	_onda.owner = self
-
-	_medidas = Label.new()
-	_medidas.name = "Medidas"
-	_medidas.unique_name_in_owner = true
-	_medidas.custom_minimum_size.y = ALTURA_DAS_MEDIDAS
-	_medidas.add_theme_font_size_override("font_size", 36)
-	_medidas.visible = carga > 0
-	coluna.add_child(_medidas)
-	_medidas.owner = self
+	_barra = BarraDoTopo.new()
+	add_child(_barra)
+	_barra.montar(self, carga > 0)
 	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
-			SelecaoDeTropa.novo_texto(_onda, self), _onda)
+			SelecaoDeTropa.novo_texto(_barra.onda, self), _barra.onda)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"
@@ -502,24 +431,12 @@ func _montar_interface() -> void:
 	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 	_pausas.desistiu.connect(_ao_desistir)
-	_botao_do_menu.pressed.connect(_pausas.abrir_o_menu)
+	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)
 
 	_resultado = TelaDeResultado.new()
 	add_child(_resultado)
 	_resultado.montar(self)
 	_resultado.voltar.connect(voltar.emit)
-
-
-func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:
-	var texto := Label.new()
-	texto.name = nome
-	texto.unique_name_in_owner = true
-	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_BARRA)
-	linha.add_child(texto)
-	texto.owner = self
-	return texto
 
 
 func _registrar(no: Control) -> void:
