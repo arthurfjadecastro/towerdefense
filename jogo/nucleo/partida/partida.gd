@@ -27,8 +27,13 @@ var comandos: Array[Comando] = []
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
+var torres: Torres
 var combate: Combate
+## As flechas em voo, de todas as torres.
+var projeteis: Projeteis
 var castelo: Castelo
+## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
+var era := 1
 ## A bandeira de reunião, que é das tropas.
 var bandeira: Posicao:
 	get:
@@ -48,6 +53,8 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos)
+	projeteis = Projeteis.new(mapa, combate)
+	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
@@ -70,9 +77,13 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	combate.decidir_bloqueios(tropas, inimigos)
+	torres.escolher_alvos(inimigos)
 	_inimigos.mover()
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
+	torres.disparar()
+	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
+	projeteis.avancar(inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos)
 	castelo.receber_chegadas(inimigos)
@@ -160,6 +171,16 @@ func mover_bandeira(ponto: Vector2) -> StringName:
 ## ordem para uma unidade só. Devolve uma `Recusa`.
 func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
+
+
+## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
+func construir_torre(indice: int) -> StringName:
+	return _comandar(&"construir_torre", torres.construir.bind(indice), { "ponto": indice })
+
+
+## Evolui a torre do ponto `indice` (GDD §9). Devolve uma `Recusa`.
+func evoluir_torre(indice: int) -> StringName:
+	return _comandar(&"evoluir_torre", torres.evoluir.bind(indice, era), { "ponto": indice })
 
 
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.

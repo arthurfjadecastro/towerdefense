@@ -9,6 +9,9 @@ extends Resource
 @export var portao: Vector2
 @export var raio_do_castelo: float
 @export var pontos_de_torre: PackedVector2Array
+## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
+## ponto aceita construção.
+@export var torre: FichaTorre
 ## Só para a tela e para as fileiras.
 @export var largura_da_rota: float
 ## Área do mapa, para a tela enquadrar.

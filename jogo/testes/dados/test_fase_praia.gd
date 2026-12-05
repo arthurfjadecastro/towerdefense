@@ -101,3 +101,9 @@ func test_medidas_de_formacao_e_de_contato() -> void:
 	assert_eq(ficha.profundidade_da_vaga, 2.5)
 	assert_eq(ficha.distancia_do_mesmo_ponto, 2.5)
 	assert_eq(ficha.contato_corpo_a_corpo, 1.0)
+
+
+func test_a_praia_usa_a_torre_do_catalogo() -> void:
+	assert_not_null(ficha.torre)
+	assert_eq(ficha.torre.resource_path, "res://dados/torres/torre.tres")
+	assert_eq(ficha.torre.custo_ouro, Catalogo.torre().custo_ouro)

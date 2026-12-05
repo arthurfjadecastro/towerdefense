@@ -136,3 +136,33 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))
+
+
+## Uma torre no ponto 0, (-10,-10), que alcança as rotas 0 e 1, uma tropa comprada que fica no
+## portão e as duas ondas da `Fabrica` (rota 0 e rota 1).
+func _partida_com_torre() -> Partida:
+	var inimigo := Fabrica.inimigo()
+	var ondas: Array[FichaOnda] = [Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)]
+	var partida := Partida.new(Fabrica.fase_com_ondas(ondas, 10.0))
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(0), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
+		{ "passo": 100, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(0), Recusa.NENHUMA) },
+	]
+	Roteiro.rodar(partida, 5000, acoes)
+	return partida
+
+
+func test_roteiro_com_torre_e_reproduzivel() -> void:
+	var a := _partida_com_torre()
+	var b := _partida_com_torre()
+	assert_ne(a.estado, Partida.Estado.EM_CURSO)
+	assert_eq(a.registro.valor_de("torres construídas"), "1")
+	assert_eq(a.registro.valor_de("evoluções de torre"), "1")
+	assert_eq(a.registro.valor_de("ouro gasto em torres"), "450")
+	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], 0)
+	assert_eq(a.comandos_como_texto().split("
+")[0], "0 construir_torre ponto=0")
+	assert_eq(a.registro.como_texto(), b.registro.como_texto())
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

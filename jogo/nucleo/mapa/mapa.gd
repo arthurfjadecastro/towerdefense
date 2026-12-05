@@ -40,6 +40,28 @@ func ponto_de(p: Posicao) -> Vector2:
 	return rotas[p.rota].ponto_em(p.s)
 
 
+## Onde o inimigo está, pela rota e pelo s dele.
+func ponto_do(inimigo: Inimigo) -> Vector2:
+	return rotas[inimigo.rota].ponto_em(inimigo.s)
+
+
+## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no
+## máximo o passo, com a folga do alcance.
+static func chega_no_passo(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> bool:
+	return de.distance_to(para) - parar_a <= passo + FOLGA_DO_ALCANCE
+
+
+## Anda `passo` de `de` rumo a `para`, em linha reta, e para a `parar_a` de distância dele.
+## Quem já está a essa distância, ou menos, não se mexe; quem chega neste passo para exatamente lá.
+static func aproximar(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> Vector2:
+	var distancia := de.distance_to(para)
+	if distancia - parar_a <= 0.0:
+		return de
+	if chega_no_passo(de, para, passo, parar_a):
+		return para + (de - para) / distancia * parar_a
+	return de + (para - de) / distancia * passo
+
+
 func distancia_reta(a: Posicao, b: Posicao) -> float:
 	return ponto_de(a).distance_to(ponto_de(b))
 

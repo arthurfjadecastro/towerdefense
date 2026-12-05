@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="FichaFase" load_steps=76 format=3]
+[gd_resource type="Resource" script_class="FichaFase" load_steps=77 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
@@ -17,6 +17,7 @@
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_1.tres" id="inf1"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_2.tres" id="inf2"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_3.tres" id="inf3"]
+[ext_resource type="Resource" path="res://dados/torres/torre.tres" id="torre"]
 
 [sub_resource type="Resource" id="o1_r1_g0"]
 script = ExtResource("grupo")
@@ -441,6 +442,7 @@ rotas = Array[PackedVector2Array]([PackedVector2Array(-15.5, -32, -16.2, -18, -1
 portao = Vector2(0, 27)
 raio_do_castelo = 7.0
 pontos_de_torre = PackedVector2Array(-7.5, -21, 8.4, -11, -6.8, -1, 4.7, 15)
+torre = ExtResource("torre")
 largura_da_rota = 5.0
 limites = Rect2(-20, -36, 40, 72)
 velocidade_base = 1.2
