@@ -70,7 +70,7 @@ var _faixa_do_modo: FaixaDoModo
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
 var _medidas: Label
-var _fim: PainelDoFim
+var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
 
@@ -221,6 +221,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _resultado.visible:
+		return
 	if _modo_de_carga != null and partida.estado == Partida.Estado.EM_CURSO:
 		_modo_de_carga.completar(partida)
 	var antes := Time.get_ticks_usec()
@@ -343,10 +345,19 @@ func _texto_da_onda() -> String:
 	return texto
 
 
+## Uma vez só, com os números do fim, e fecha tudo o que estava aberto por baixo.
 func _mostrar_fim() -> void:
-	_fim.mostrar("Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota")
+	if _resultado.visible:
+		return
+	var registro := partida.registro
+	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
+			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
+			registro.passos / Relogio.PASSOS_POR_SEGUNDO)
 	_acoes.visible = false
 	_castelo.fechar()
+	_torres.fechar()
+	_painel_da_onda.visible = false
+	_pausas.menu.fechar()
 	_definir_modo(Modo.NORMAL)
 
 
@@ -493,10 +504,10 @@ func _montar_interface() -> void:
 	_pausas.desistiu.connect(_ao_desistir)
 	_botao_do_menu.pressed.connect(_pausas.abrir_o_menu)
 
-	_fim = PainelDoFim.new()
-	add_child(_fim)
-	_fim.montar(self)
-	_fim.voltar.connect(voltar.emit)
+	_resultado = TelaDeResultado.new()
+	add_child(_resultado)
+	_resultado.montar(self)
+	_resultado.voltar.connect(voltar.emit)
 
 
 func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:

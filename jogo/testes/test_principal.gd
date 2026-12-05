@@ -15,7 +15,7 @@ func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	tela.get_node("%BotaoMenu").pressed.emit()
 	tela.get_node("%BotaoDesistir").pressed.emit()
 	tela.get_node("%BotaoConfirmarDesistir").pressed.emit()
-	tela.get_node("%BotaoVoltarFim").pressed.emit()
+	tela.get_node("%BotaoVoltarDoResultado").pressed.emit()
 	assert_true(p.tela_atual is TelaInicial)
 
 
