@@ -5,9 +5,6 @@ extends RefCounted
 
 enum Estado { EM_CURSO, VITORIA, DERROTA }
 
-## Folga para o erro de soma do ponto flutuante na comparação com o comprimento da rota.
-const FOLGA_DA_CHEGADA := 0.000001
-
 var fase: FichaFase
 var mapa: Mapa
 var relogio: Relogio
@@ -379,7 +376,7 @@ func _etapa_de_mortes() -> void:
 func _chegadas_ao_castelo() -> void:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
-		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - FOLGA_DA_CHEGADA:
+		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - Mapa.FOLGA_DA_CHEGADA:
 			chegaram.append(inimigo)
 	for inimigo in chegaram:
 		inimigos.erase(inimigo)

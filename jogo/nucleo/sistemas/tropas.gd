@@ -150,7 +150,7 @@ func retirar_vazias() -> Array[Tropa]:
 
 
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
-	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
+	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Mapa.FOLGA_DA_CHEGADA
 
 
 ## Um passo de movimento (GDD §5.2): cada tropa fora do ponto de defesa anda o que a sua

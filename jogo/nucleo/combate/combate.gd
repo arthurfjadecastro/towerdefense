@@ -6,10 +6,6 @@ extends RefCounted
 
 ## Corpo a corpo bate a até 1 u do alvo [C].
 const CONTATO := 1.0
-## Folga das comparações de distância: `Vector2` é de precisão simples e o `s` do inimigo soma
-## 0,05 a cada passo; sem ela, um erro de arredondamento atrasaria em um passo a chegada ao
-## lugar, o contato ou a entrada no raio. É 1/10 000 de u, invisível no jogo.
-const FOLGA := 0.0001
 
 ## Um golpe do passo, guardado até todos baterem. `fonte` é a linha de quem bateu.
 class Golpe:
@@ -72,7 +68,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		var menor := INF
 		for i in paradas.size():
 			var a_pe := _mapa.distancia_a_pe(paradas[i].ponto_de_defesa, onde)
-			if a_pe > maior_raio[i] + FOLGA:
+			if a_pe > maior_raio[i] + Mapa.FOLGA_DO_ALCANCE:
 				continue
 			for unidade: Unidade in aptas_por_tropa[i]:
 				# Quem já foi escolhida neste passo não está mais livre.
@@ -96,7 +92,7 @@ func ao_alcance(tropa: Tropa, unidade: Unidade, inimigo: Inimigo) -> bool:
 
 ## `a_pe`: distância a pé do ponto de defesa da tropa da unidade até o inimigo.
 static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
-	return a_pe <= unidade.ficha.raio + FOLGA
+	return a_pe <= unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE
 
 
 ## Um passo de movimento das unidades. Com alvo, a unidade anda em linha reta até o contato com
@@ -179,7 +175,7 @@ func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
-	return unidade.pos.distance_to(_ponto_do(inimigo)) <= CONTATO + FOLGA
+	return unidade.pos.distance_to(_ponto_do(inimigo)) <= CONTATO + Mapa.FOLGA_DO_ALCANCE
 
 
 static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
@@ -271,6 +267,6 @@ static func _aproximar(de: Vector2, para: Vector2, passo: float, parar_a: float 
 	var falta := distancia - parar_a
 	if falta <= 0.0:
 		return de
-	if falta <= passo + FOLGA:
+	if falta <= passo + Mapa.FOLGA_DO_ALCANCE:
 		return para + (de - para) / distancia * parar_a
 	return de + (para - de) / distancia * passo
