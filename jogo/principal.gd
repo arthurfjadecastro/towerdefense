@@ -21,6 +21,13 @@ func mostrar_em_breve(opcao: String) -> void:
 	tela.configurar(opcao)
 
 
+# PROTÓTIPO DESCARTÁVEL (#20): o Jogar abre o greybox do mapa enquanto a H-04 é testada.
+func mostrar_greybox() -> void:
+	var tela: PrototipoGreyboxMapa = load("res://prototipos/greybox_mapa/greybox_mapa.tscn").instantiate()
+	tela.voltar.connect(_ao_voltar.bind(tela))
+	_trocar_para(tela)
+
+
 func _trocar_para(tela: Control) -> void:
 	if tela_atual != null:
 		remove_child(tela_atual)
@@ -31,7 +38,11 @@ func _trocar_para(tela: Control) -> void:
 
 # Sinais de uma tela já substituída (toque duplo no mesmo quadro) são ignorados.
 func _ao_escolher_opcao(opcao: String, tela: Control) -> void:
-	if tela == tela_atual:
+	if tela != tela_atual:
+		return
+	if opcao == "Jogar":
+		mostrar_greybox()
+	else:
 		mostrar_em_breve(opcao)
 
 
