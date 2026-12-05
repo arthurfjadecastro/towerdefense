@@ -17,11 +17,12 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ## Depois dos bloqueios e das presas do passo. Arqueiro do jogador pronto (vivo, espera zerada):
 ## - Alcançado (GDD §5.6, "bloqueia mantendo ataque e intervalo"): com um inimigo em contato que o
 ##   tem como presa, mira esse inimigo; com vários, o de menor id [C]. Não vira bloqueador.
-## - Senão, de tropa parada no ponto: o inimigo mais avançado (menor falta até o portão; empate,
-##   menor id) entre os que estão a até o raio dele, em linha reta do ponto de defesa da tropa [C].
-## Escolhido a cada disparo, sem trava. Tropa andando não atira [C] (provisório até a luta no
-## caminho, N9c). E o arqueiro inimigo (`_mirar_unidades`). `unidade_por_id` é o índice do passo
-## do `Combate`, só para consulta.
+## - Senão, o inimigo mais avançado (menor falta até o portão; empate, menor id) entre os que estão
+##   a até o raio dele, em linha reta de onde a tropa está [C]: o ponto de defesa, se parada nele;
+##   a posição atual, se anda (a luta no caminho, GDD §5.3). Menos quem a tropa soltou e de quem
+##   recua (GDD §11.5).
+## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). `unidade_por_id`
+## é o índice do passo do `Combate`, só para consulta.
 func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	_mirar_unidades(medidas, inimigos)
 	_mirar_quem_encostou(inimigos, unidade_por_id)
@@ -30,8 +31,6 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 	var pontos := PackedVector2Array()
 	var ordenou := false
 	for grupo in medidas.grupos:
-		if not grupo.no_ponto:
-			continue
 		var maior := -1.0
 		for unidade in grupo.tropa.unidades:
 			if _pronto(unidade) and unidade.mira == 0:
@@ -44,13 +43,14 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 				pontos.append(_mapa.ponto_do(inimigo))
 			ordenou = true
 		# O primeiro ao alcance pelo maior raio vale para todos que têm esse raio.
-		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, maior)
+		var recuando_de := grupo.tropa.recuando_de
+		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, maior, recuando_de)
 		for unidade in grupo.tropa.unidades:
 			if not _pronto(unidade) or unidade.mira != 0:
 				continue
 			var alvo := primeiro
 			if unidade.ficha.raio < maior:
-				alvo = _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio)
+				alvo = _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio, recuando_de)
 			if alvo != null:
 				unidade.mira = alvo.id
 
@@ -138,11 +138,14 @@ static func _pronto(unidade: Unidade) -> bool:
 	return unidade.ficha.a_distancia and unidade.espera == 0 and unidade.vida > 0.0
 
 
-## O primeiro de `ordenados` a até `raio` de `ponto` em linha reta (`pontos` na mesma ordem).
-static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float) -> Inimigo:
+## O primeiro de `ordenados` a até `raio` de `ponto` em linha reta (`pontos` na mesma ordem), fora
+## os de `ignorar` (ids).
+static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float, ignorar: Array[int]) -> Inimigo:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	for k in ordenados.size():
-		if ponto.distance_to(pontos[k]) <= limite:
+		if ponto.distance_to(pontos[k]) > limite:
+			continue
+		if ignorar.is_empty() or not ignorar.has(ordenados[k].id):
 			return ordenados[k]
 	return null
 

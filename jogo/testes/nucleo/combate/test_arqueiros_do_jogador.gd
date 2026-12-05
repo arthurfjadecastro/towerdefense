@@ -190,14 +190,30 @@ func test_tropa_mista_as_infantarias_bloqueiam_os_arqueiros_atiram_e_ele_morre_m
 	assert_eq(partida.registro.dano_por_fonte, [30.0, 70.0, 0.0, 0.0] as Array[float])
 
 
-func test_tropa_andando_nao_atira_e_atira_quando_chega() -> void:
-	# Tropa parada em s = 10 mandada a s = 12 antes da chamada 1: anda 2 u a 0,05 por chamada e
-	# chega no movimento da 40. O inimigo parado em s = 5 está no raio do ponto novo, (0,-13), a 7 u,
-	# e do velho. A decisão da 41 já a vê no ponto: a 1ª flecha sai na 41.
+func test_tropa_andando_atira_no_inimigo_ao_alcance_e_para_ate_ele_morrer() -> void:
+	# Mudou na N9c: era "tropa andando não atira e atira quando chega" (regra provisória, a 1ª
+	# flecha na 41). Agora a tropa andando atira e, com inimigo ao alcance, para (GDD §5.3). Tropa
+	# parada em s = 10 mandada a s = 12 antes da chamada 1; o inimigo parado em s = 5, a 5 u do
+	# lugar dela, não tinha vínculo com ela (ninguém atirou ainda). Na decisão da 1 ela ainda está
+	# em s = 10: os dois atiram, a cada 20 passos (1, 21, 41, 61, 81), e as flechas chegam 5
+	# chamadas depois: 20 por vez, ele morre na 86. Ela não sai de s = 10 até lá; na 87 segue, e
+	# chega a s = 12 depois de 40 passos, na 126.
 	var tropa := _dois_arqueiros()
 	var inimigo := _parado(5.0)
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -13)), Recusa.NENHUMA)
-	assert_eq(_lancamentos_ate(41), [[41, inimigo.id], [41, inimigo.id]])
+	assert_eq(_lancamentos_ate(41), [[1, inimigo.id], [1, inimigo.id], [21, inimigo.id], [21, inimigo.id], [41, inimigo.id], [41, inimigo.id]])
+	assert_almost_eq(tropa.posicao.s, 10.0, 0.0001, "parada enquanto ele está ao alcance")
+	_ate_a_chamada(85)
+	assert_true(partida.inimigos.has(inimigo))
+	_ate_a_chamada(86)
+	assert_false(partida.inimigos.has(inimigo))
+	assert_almost_eq(tropa.posicao.s, 10.0, 0.0001)
+	_ate_a_chamada(87)
+	assert_almost_eq(tropa.posicao.s, 10.05, 0.0001, "segue na 87")
+	_ate_a_chamada(125)
+	assert_false(partida.tropas.esta_no_ponto(tropa))
+	_ate_a_chamada(126)
+	assert_true(partida.tropas.esta_no_ponto(tropa))
 
 
 func test_flecha_no_ar_quando_o_alvo_morre_por_outra_causa_some() -> void:

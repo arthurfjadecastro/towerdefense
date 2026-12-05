@@ -59,14 +59,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
 	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
 	# Mudou na N9b: os arqueiros passaram a atirar. 18 vidas e 8 abates, 4 deles dos arqueiros.
-	# Mudou na N9c (retirada): as tropas ainda andam para a bandeira quando a onda chega, e a unidade
-	# de tropa andando passou a servir de presa: os inimigos param nelas no caminho em vez de passar.
-	# 20 vidas e 10 abates; 8 atacaram sem bloqueio e nenhum passou.
+	# Mudou na N9c (retirada e luta no caminho): as tropas ainda andam para a bandeira quando a onda
+	# chega; agora a unidade de tropa andando serve de presa e a tropa andando bloqueia, atira e para
+	# para lutar. Elas seguram a onda no caminho: 20 vidas e 10 abates, 8 deles dos arqueiros; 3
+	# atacaram sem bloqueio e nenhum passou.
 	assert_eq(a.vidas, 20)
 	assert_eq(a.registro.abates, 10)
-	assert_eq(a.registro.valor_de("abates por fonte"), "5, 5, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "2, 8, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 8")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -98,15 +99,16 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
-	# Mudou na N9c (retirada): a unidade de tropa andando serve de presa, e a tropa é atacada a
-	# caminho da bandeira. Derrota no passo 4387, com 15 abates (9 dos arqueiros); 5 das 6 unidades
-	# perdidas para a infantaria inimiga.
+	# Mudou na N9c (retirada e luta no caminho): a tropa luta a caminho da bandeira, parada e com os
+	# arqueiros atirando, em vez de ser atacada andando. Derrota no passo 5280, com 27 abates (21 dos
+	# arqueiros) e só 2 unidades perdidas, para os arqueiros inimigos: a tropa sobrevive, mas os
+	# inimigos das outras rotas tiram as vidas.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 4387)
-	assert_eq(a.registro.abates, 15)
-	assert_eq(a.registro.valor_de("abates por fonte"), "6, 9, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "5, 1, 0")
+	assert_eq(a.registro.passos, 5280)
+	assert_eq(a.registro.abates, 27)
+	assert_eq(a.registro.valor_de("abates por fonte"), "6, 21, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 1, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 2, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

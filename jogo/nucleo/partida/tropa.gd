@@ -15,6 +15,9 @@ var vaga := 0
 ## ela chegar ao ponto de defesa. Cresce a cada ordem, sem repetir; esvazia na chegada; quem
 ## morre ou chega ao castelo sai.
 var recuando_de: Array[int] = []
+## Fora do ponto de defesa, parou para lutar no caminho (GDD §5.3): decidido a cada passo, na
+## decisão de bloqueios (`Retirada.marcar_quem_luta`); enquanto verdadeiro, ela não anda.
+var lutando_no_caminho := false
 
 
 ## A composição, na ordem.
