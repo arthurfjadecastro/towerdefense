@@ -130,13 +130,13 @@ O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova
 
 1. Ondas: contagem da espera, entrada de inimigos.
 2. Economia: renda por tempo.
-3. Bloqueio: quem luta com quem.
+3. Bloqueio: quem luta com quem (bloqueios, ajuda e a presa do excedente).
 4. Alvos das torres: a trava de cada torre, com os inimigos onde estão antes de andar.
-5. Movimento: inimigos na rota, tropas para o destino, unidades para o alvo ou para o seu lugar.
+5. Movimento: inimigos na rota, inimigos fora dela (até a presa ou de volta ao caminho), tropas para o destino, unidades para o alvo ou para o seu lugar.
 6. Disparos das torres: flechas novas, contra o alvo escolhido no item 4.
 7. Voo das flechas: cada uma anda; a que chega soma o dano no acúmulo do passo, com a fonte de quem atirou.
-8. Golpes corpo a corpo, somados no mesmo acúmulo depois das flechas, e a aplicação do dano somado. O dano do passo é **somado primeiro e aplicado depois**; só então as mortes. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
-9. Mortes: inimigos (recompensa e abate pela fonte do último dano), depois unidades (retorno) e tropas vazias.
+8. Revide e golpes corpo a corpo, somados no mesmo acúmulo depois das flechas, e a aplicação do dano somado. O dano do passo é **somado primeiro e aplicado depois**; só então as mortes. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
+9. Mortes: inimigos (recompensa e abate pela fonte do último dano), depois unidades (retorno e herança do bloqueio) e tropas vazias.
 10. Castelo: inimigo que chegou ao portão tira as vidas dele e some.
 11. Fim de fase.
 
@@ -150,20 +150,33 @@ O GDD §2.6 pede duas etapas: primeiro o mínimo (um bloqueador por inimigo), de
 
 Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o John:
 
-- **Quando o inimigo corpo a corpo para.** Só quando é bloqueado, ou quando um arqueiro do jogador entra no raio dele (aí ele vai até o arqueiro, GDD §11.4). Com todas as unidades por perto já ocupadas, o excedente segue a rota (GDD §5.6). Um arqueiro pode ser atacado por qualquer número de inimigos. [P]
+- **Quando o inimigo corpo a corpo para.** Decidido pelo John no #64 (opção B): "Para e ataca qualquer unidade do jogador que esteja no raio dele, mesmo sem ser bloqueado. O excedente ataca a tropa do jogador; só avança quando não tiver mais ninguém vivo no raio dele." Entrou na N9a; as regras estão em "O excedente que para e ataca", abaixo. Qualquer unidade pode ser atacada por qualquer número de inimigos.
 - **De onde o raio é medido.** O da tropa parte do **ponto de defesa**, não de onde a unidade está no momento; senão a tropa seria arrastada rota acima. O do inimigo e o da torre partem de onde eles estão. [P] (#105)
 - **Corpo a corpo mede a pé; quem atira mede em linha reta.** Então arqueiros e torre alcançam outra rota; infantaria e cavalaria não correm para ela (GDD §11.1). Decidido no #65.
 - **Contato:** corpo a corpo bate a até 1 u do alvo. [C]
 - **Primeiro golpe:** imediato se o intervalo já acabou; o intervalo é estado da unidade e conta sempre (GDD §11.5).
 - **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [P] (#105)
 - **O inimigo bloqueado para na hora**, mesmo que a unidade ainda precise andar até ele; nesse tempo nenhum dos dois bate. [P] (#105)
-- **O raio do inimigo corpo a corpo** só é usado contra arqueiros do jogador (história dos arqueiros). Contra corpo a corpo, quem decide o encontro é o raio da tropa. [C]
+- **O raio do inimigo corpo a corpo** decide quando o inimigo sem bloqueador para para atacar (decisão #64). Quem decide o bloqueio continua sendo o raio da tropa, a pé do ponto de defesa. [C]
 - **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2) e solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
 - **Arqueiro inimigo não atira em quem está recuando.** Decidido no #66.
 - **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). A flecha nasce no ponto da torre e, a cada passo, anda em linha reta rumo ao ponto atual do alvo; chega quando falta no máximo o que ela anda num passo. O dano `Dano.por_golpe(ataque, defesa do alvo)` entra no mesmo acúmulo do passo que os golpes (`Combate.somar_dano`), com a fonte de quem atirou: não há outro caminho de dano, de morte nem de contagem de abate. Alvo que morreu ou chegou ao castelo: a flecha some, sem buscar outro. A flecha leva o ataque do nível da torre no momento do lançamento e continua depois de a torre trocar de alvo ou ser evoluída. [C]
 - **Disparo da torre (GDD §9):** com alvo e a espera zerada, a primeira flecha sai no passo e as outras do disparo a cada pausa da ficha (0,15 s); a espera volta ao intervalo do nível e diminui 1 por passo, com ou sem alvo. Cada flecha restante vai contra o alvo que a torre tiver no momento dela; sem alvo, é perdida. Com pausa 0, sai uma flecha por passo (o passo é a menor unidade de tempo). Um disparo novo descarta as flechas que faltavam do anterior (com os dados de hoje isso não acontece: a sequência acaba antes do intervalo). O disparo usa o alvo escolhido antes do movimento, mesmo que ele tenha acabado de sair do raio. [C]
 - **Abate (GDD §11.7 e registro):** é de quem deu o último golpe do passo na ordem do acúmulo (flechas primeiro, golpes corpo a corpo depois), mesmo que esse golpe tenha descontado 0 porque outro dano do mesmo passo já tinha zerado a vida. O dano fica com cada fonte, só o que de fato saiu da vida; o abate, com a última. [C]
 - **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer, mesmo bloqueado e mesmo com outro mais perto ou mais avançado; morto (ou chegado ao castelo), passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo dentro dele (empate, menor id). Com inimigos de rotas diferentes vale a mesma regra. Dois que entram no mesmo passo entram na ordem dos ids. O raio é o do nível atual, medido em linha reta do ponto da torre (decidido no #65).
+- **Ajuda (N9a, GDD §11.3, "concentrar vários no mesmo alvo"):** depois dos bloqueios do passo, cada unidade corpo a corpo livre de tropa parada no ponto, com um inimigo já bloqueado ao alcance da tropa, passa a bater nele sem virar a bloqueadora: é ajudante. Ajuda o bloqueado mais avançado ao alcance (menor falta até o portão; empate, menor id) [C], para as ajudantes de uma tropa concentrarem. Sem limite de ajudantes. O inimigo bloqueado bate só no bloqueador. Morto o alvo, a ajudante fica livre. Arqueiros (bloqueio 0) não ajudam corpo a corpo.
+- **Herança (N9a, GDD §11.3):** morto o bloqueador, a ajudante desse inimigo mais próxima dele em linha reta (empate, menor id) vira a bloqueadora no mesmo passo, na etapa de mortes: o inimigo não fica um passo livre. Sem ajudante, ele fica livre. A espera de quem herda continua: sem golpe grátis. [C]
+- **Bloqueio garantido e troca do excedente (N9a, GDD §11.3):** na decisão de bloqueios a ajudante vale como unidade livre: ela larga o inimigo que ajudava para bloquear um livre ao alcance. Bloquear todo inimigo livre vem antes de concentrar. Quem bloqueia um livre: a mais próxima em linha reta; empate de distância, a livre antes da ajudante; depois, menor id. [C]
+- **O excedente que para e ataca (N9a, decisão #64):** vale para o inimigo corpo a corpo sem bloqueador; o arqueiro inimigo tem a regra dele na história dos arqueiros.
+  - Depois da decisão de bloqueios do passo, o inimigo que tem uma unidade viva do jogador a até o raio dele, em linha reta do ponto dele até a unidade [C], sai do caminho e a toma como presa: a mais próxima (empate, menor id). Qualquer linha serve de presa, ocupada ou não.
+  - Fica nela enquanto ela está viva, numa tropa parada, e dentro do raio dele [C]; senão escolhe de novo no passo seguinte.
+  - Anda em linha reta, na velocidade dele, até o contato e bate pelo intervalo dele; o dano entra no acúmulo do passo. O `s` dele não muda fora do caminho; o `Mapa.ponto_do` devolve a posição real, e é por ele que combate, torres, flechas e tela chegam ao inimigo.
+  - Sem ninguém vivo no raio, volta em linha reta ao ponto do caminho em `s`, de onde saiu, e, chegando, volta a seguir o caminho no passo seguinte; se alguém entrar no raio enquanto volta, toma presa de novo. Não corta caminho nem chega ao portão por fora (a vida só é tirada pelo `s`).
+  - Bloqueio vale mais que presa: na decisão de bloqueios o inimigo com presa é livre, e quem o alcança o bloqueia; aí ele para onde está e esquece a presa. O alcance da tropa até um inimigo fora do caminho é medido pela posição dele no caminho, no `s` de onde saiu. [C]
+  - Revide: a unidade corpo a corpo sem alvo que é presa de um inimigo em contato com ela passa a bloqueá-lo no passo do contato, mesmo fora do alcance do ponto de defesa. [C]
+  - Tropa andando por ordem do jogador não serve de presa (provisório até a retirada da N9c; pedido #129, opção A). [C]
+  - Na prática, como as unidades andam até o alvo, o excedente que chega depois costuma entrar no raio de uma unidade antes de entrar no alcance da tropa, que é medido do ponto de defesa: ele então ataca a unidade da frente (muitas vezes a bloqueadora) sem ser bloqueado, e só a unidade livre que ele ataca revida.
+- **Registro do bloqueio (N9a, H-05):** por onda do inimigo, "atacaram sem bloqueio" (uma vez por inimigo, quando ele toma a primeira presa) e "passaram sem bloqueio" (uma vez por par inimigo e tropa, quando o inimigo livre sai do alcance de uma tropa parada pelo lado do castelo sem ter sido bloqueado por ela; tropa eliminada ou andando não conta). [C]
 - **2ª evolução da torre:** o GDD §9 exige a 2ª era, que é do Marco 2, mas a D2 pôs a evolução no Marco 1. No Marco 1 ela fica liberada sem era (decidido no #68; a exigência de era volta no Marco 2).
 
 ### 8. Tropas
@@ -249,7 +262,7 @@ Nos que ainda esperam, o desenvolvimento segue com a proposta; a resposta do Joh
 | Metas e tabela de status v0 | `docs/STATUS_V0.md` do PR #55 | Homologação do PR #55 |
 | Efeito da 2ª evolução da torre | **Decidido no #58 (opção A):** terceira flecha por disparo | #58 |
 | 2ª evolução da torre sem era no Marco 1 | **Decidido no #68 (opção A):** liberada; a exigência de era volta no Marco 2 | #68 |
-| Quando o inimigo corpo a corpo para | **Decidido no #64 (opção B):** para e ataca qualquer unidade do jogador no raio dele; só avança sem ninguém vivo no raio. Entra na história N9a | #64 |
+| Quando o inimigo corpo a corpo para | **Decidido no #64 (opção B):** para e ataca qualquer unidade do jogador no raio dele; só avança sem ninguém vivo no raio. Entrou na história N9a | #64 |
 | Arqueiros e torre atiram entre rotas | **Decidido no #65 (opção A):** sim, quem atira mede em linha reta | #65 |
 | Arqueiro inimigo atira em quem recua | **Decidido no #66 (opção A):** não | #66 |
 | Espera, antecipação em cadeia e extra | **Decidido no #67 (opção C):** seção 9 | #67 |
