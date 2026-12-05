@@ -9,16 +9,18 @@ var construidas: Array[Torre] = []
 var _ficha: FichaTorre
 var _mapa: Mapa
 var _economia: Economia
+var _projeteis: Projeteis
 var _registro: Registro
 var _eventos: Eventos
 var _proximo_id := 1
 
 
 ## A ficha da torre vem da fase (nula: a fase não tem torre e nenhum ponto aceita construção).
-func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, eventos: Eventos) -> void:
+func _init(fase: FichaFase, mapa: Mapa, economia: Economia, projeteis: Projeteis, registro: Registro, eventos: Eventos) -> void:
 	_ficha = fase.torre
 	_mapa = mapa
 	_economia = economia
+	_projeteis = projeteis
 	_registro = registro
 	_eventos = eventos
 
@@ -68,6 +70,38 @@ func evoluir(indice: int, era: int) -> StringName:
 	_registro.registrar_evolucao_de_torre(proximo.custo_ouro)
 	_eventos.emitir(Evento.Tipo.TORRE_EVOLUIDA, 0, -1, indice)
 	return Recusa.NENHUMA
+
+
+## Disparo (GDD §9: várias flechas em sequência), depois do movimento. A espera diminui 1 por
+## passo, com ou sem alvo. Com alvo e espera zerada, a torre lança a primeira flecha e as outras
+## do disparo saem a cada pausa da ficha, contra o alvo que a torre tiver no momento de cada uma;
+## sem alvo nesse momento, a flecha é perdida [C]. O ataque é o do nível no momento do lançamento.
+func disparar() -> void:
+	if construidas.is_empty():
+		return
+	# Pelo menos um passo entre duas flechas do mesmo disparo, mesmo com pausa zero na ficha.
+	var pausa := maxi(1, Relogio.passos_de(_ficha.pausa_entre_flechas))
+	for torre in construidas:
+		if torre.flechas_por_lancar > 0:
+			torre.passos_ate_a_flecha -= 1
+			if torre.passos_ate_a_flecha <= 0:
+				_lancar(torre)
+				torre.flechas_por_lancar -= 1
+				torre.passos_ate_a_flecha = pausa
+		torre.espera = maxi(0, torre.espera - 1)
+		if torre.espera == 0 and torre.alvo != 0:
+			var nivel := _ficha.niveis[torre.nivel]
+			_lancar(torre)
+			torre.flechas_por_lancar = nivel.flechas_por_disparo - 1
+			torre.passos_ate_a_flecha = pausa
+			torre.espera = Relogio.passos_de(nivel.intervalo)
+
+
+func _lancar(torre: Torre) -> void:
+	if torre.alvo == 0:
+		return
+	var ataque := _ficha.niveis[torre.nivel].ataque_por_flecha
+	_projeteis.lancar(torre.pos, torre.alvo, ataque, Fonte.Tipo.TORRE, _ficha.velocidade_da_flecha)
 
 
 ## Trava de alvo (GDD §9, ao pé da letra), antes do movimento. A mira de cada torre perde quem

@@ -29,6 +29,8 @@ var economia: Economia
 var tropas: Tropas
 var torres: Torres
 var combate: Combate
+## As flechas em voo, de todas as torres.
+var projeteis: Projeteis
 var castelo: Castelo
 ## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
 var era := 1
@@ -50,8 +52,9 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
-	torres = Torres.new(ficha_da_fase, mapa, economia, registro, eventos)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos)
+	projeteis = Projeteis.new(mapa, combate)
+	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
@@ -78,6 +81,9 @@ func avancar_passo() -> void:
 	_inimigos.mover()
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
+	torres.disparar()
+	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
+	projeteis.avancar(inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos)
 	castelo.receber_chegadas(inimigos)

@@ -13,3 +13,8 @@ var nivel: int
 var alvo: int
 ## Ids dos inimigos dentro do raio, na ordem em que entraram.
 var na_mira: Array[int] = []
+## Passos até o próximo disparo; 0 = pode disparar.
+var espera: int
+## Flechas que faltam sair do disparo em curso, e os passos até a próxima delas.
+var flechas_por_lancar: int
+var passos_ate_a_flecha: int
