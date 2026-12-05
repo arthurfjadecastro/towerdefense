@@ -39,6 +39,9 @@ var tropa_selecionada: int:
 		return _selecao.tropa
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
+## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
+## Definir antes de entrar na árvore.
+var caminho_dos_presets := ""
 var modo := Modo.NORMAL
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
@@ -86,6 +89,8 @@ func _ready() -> void:
 	if _cartas.is_empty():
 		for id in Catalogo.TROPAS:
 			_cartas.append(Catalogo.unidade(id))
+	if not caminho_dos_presets.is_empty():
+		_fase = PresetsDoJogador.aplicar(_fase, _cartas, caminho_dos_presets)
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
@@ -438,7 +443,7 @@ func _montar_interface() -> void:
 	painel_do_castelo.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(painel_do_castelo)
 	painel_do_castelo.montar(_cartas, self)
-	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
+	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo, caminho_dos_presets)
 	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
 	painel_do_castelo.visibility_changed.connect(_atualizar_a_barra_de_acoes)
 

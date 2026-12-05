@@ -14,6 +14,12 @@ func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	assert_true(p.tela_atual is TelaInicial)
 
 
+func test_a_partida_aberta_recebe_o_caminho_dos_presets_guardados() -> void:
+	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
+	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
+	assert_eq((p.tela_atual as TelaPartida).caminho_dos_presets, PresetsDoJogador.CAMINHO_PADRAO)
+
+
 func test_toque_duplo_nao_empilha_telas() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
 	var creditos: Button = p.tela_atual.get_node("%BotaoCreditos")

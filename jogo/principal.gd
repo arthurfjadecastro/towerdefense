@@ -16,6 +16,7 @@ func mostrar_tela_inicial() -> void:
 
 func mostrar_partida() -> void:
 	var tela: TelaPartida = load("res://telas/partida/tela_partida.tscn").instantiate()
+	tela.caminho_dos_presets = PresetsDoJogador.CAMINHO_PADRAO
 	tela.voltar.connect(_ao_voltar.bind(tela))
 	_trocar_para(tela)
 
