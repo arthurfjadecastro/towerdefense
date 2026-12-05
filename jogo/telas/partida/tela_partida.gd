@@ -6,12 +6,15 @@ extends Control
 
 signal voltar
 
-## Modo normal: o toque no mapa ainda não faz nada. Bandeira: o próximo toque no chão move a bandeira.
+## Modo normal: o toque no castelo abre o painel de treinar. Bandeira: o próximo toque no chão move a bandeira.
 enum Modo { NORMAL, BANDEIRA }
 
 const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
+## O painel do castelo é o mais alto; só cabe sem cobrir os sinalizadores nas telas curtas
+## (1080 x 1440) se ficar mais perto da borda de baixo.
+const MARGEM_DE_BAIXO_DO_CASTELO := 12
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
@@ -44,6 +47,8 @@ var _ouro: Label
 var _onda: Label
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
+var _painel_do_castelo: PainelDoCastelo
+var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
 var _faixa_do_modo: FaixaDoModo
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
@@ -56,6 +61,11 @@ var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
 
 
+## Opcional, antes de entrar na árvore; o padrão são as três tropas do catálogo, nessa ordem.
+func configurar_cartas(fichas: Array[FichaUnidade]) -> void:
+	_cartas = fichas
+
+
 ## Opcional, antes de entrar na árvore; o padrão é a praia de Troia do catálogo.
 func configurar_fase(fase: FichaFase) -> void:
 	_fase = fase
@@ -66,6 +76,9 @@ func _ready() -> void:
 		carga = ModoDeCarga.pedida()
 	if _fase == null:
 		_fase = Catalogo.fase(FASE_PADRAO)
+	if _cartas.is_empty():
+		for id in Catalogo.TROPAS:
+			_cartas.append(Catalogo.unidade(id))
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
@@ -118,7 +131,8 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 			partida.mover_bandeira(ponto)
 			_definir_modo(Modo.NORMAL)
 		Modo.NORMAL:
-			pass
+			if ponto_da_tela.y >= _barra.get_global_rect().end.y and vista.e_o_castelo(vista.no_mapa(ponto_da_tela)):
+				_abrir_o_painel_do_castelo()
 
 
 func _definir_modo(novo: Modo) -> void:
@@ -126,6 +140,7 @@ func _definir_modo(novo: Modo) -> void:
 	_faixa_do_modo.visible = novo == Modo.BANDEIRA
 	if novo == Modo.BANDEIRA:
 		_painel_da_onda.visible = false
+		_painel_do_castelo.visible = false
 
 
 func _ao_pedir_a_bandeira() -> void:
@@ -133,8 +148,48 @@ func _ao_pedir_a_bandeira() -> void:
 		_definir_modo(Modo.BANDEIRA)
 
 
-func _ao_pedir_a_tropa() -> void:
-	partida.comprar_preset(0)
+func _abrir_o_painel_do_castelo() -> void:
+	if partida.estado != Partida.Estado.EM_CURSO:
+		return
+	_painel_da_onda.visible = false
+	_painel_do_castelo.visible = true
+	_atualizar_o_painel_do_castelo()
+	_reabastecer_os_presets()
+
+
+## Aceita a compra: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.
+func _ao_confirmar_a_tropa(unidades: Array[FichaUnidade], preset: int) -> void:
+	var recusa := partida.comprar_preset(preset) if preset >= 0 else partida.comprar_tropa(unidades)
+	if recusa == Recusa.NENHUMA:
+		_painel_do_castelo.limpar_montagem()
+
+
+func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
+	if partida.salvar_preset(indice, unidades) == Recusa.NENHUMA:
+		_reabastecer_os_presets()
+
+
+func _reabastecer_os_presets() -> void:
+	var nomes := PackedStringArray()
+	var composicoes := []
+	for i in partida.tropas.quantidade_de_presets():
+		nomes.append(partida.tropas.nome_do_preset(i))
+		composicoes.append(partida.tropas.composicao_do_preset(i))
+	_painel_do_castelo.definir_presets(nomes, composicoes)
+
+
+func _atualizar_o_painel_do_castelo() -> void:
+	var ultima := partida.tropas.ultima_composicao
+	_painel_do_castelo.atualizar(partida.economia.comida, partida.tropas.tem_ultima(),
+			Composicao.custo_de(ultima), _texto_do_destino())
+
+
+## O botão de confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
+func _texto_do_destino() -> String:
+	var bandeira := partida.bandeira
+	if bandeira.esta_no_castelo():
+		return "Enviar para o castelo"
+	return "Enviar para a rota %s" % char(65 + bandeira.rota)
 
 
 func _enter_tree() -> void:
@@ -162,6 +217,8 @@ func _process(delta: float) -> void:
 	_atualizar_tropas_e_bandeira()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
+	if _painel_do_castelo.visible:
+		_atualizar_o_painel_do_castelo()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
@@ -182,6 +239,7 @@ func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
 			_sinalizadores.toque.registrar_aceito(agora_ms)
 	else:
+		_painel_do_castelo.visible = false
 		_painel_da_onda.visible = true
 		_atualizar_painel()
 
@@ -255,6 +313,7 @@ func _mostrar_fim() -> void:
 	_texto_fim.text = "Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota"
 	_painel_fim.visible = true
 	_acoes.visible = false
+	_painel_do_castelo.visible = false
 	_definir_modo(Modo.NORMAL)
 
 
@@ -352,7 +411,7 @@ func _montar_interface() -> void:
 	add_child(_acoes)
 	_acoes.montar(self)
 	_acoes.bandeira_pedida.connect(_ao_pedir_a_bandeira)
-	_acoes.tropa_pedida.connect(_ao_pedir_a_tropa)
+	_acoes.castelo_pedido.connect(_abrir_o_painel_do_castelo)
 
 	_painel_da_onda = PainelDaOnda.new()
 	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -365,6 +424,20 @@ func _montar_interface() -> void:
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
+
+	_painel_do_castelo = PainelDoCastelo.new()
+	_painel_do_castelo.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_painel_do_castelo.offset_left = MARGEM_LATERAL
+	_painel_do_castelo.offset_right = -MARGEM_LATERAL
+	_painel_do_castelo.offset_bottom = -MARGEM_DE_BAIXO_DO_CASTELO
+	_painel_do_castelo.offset_top = -MARGEM_DE_BAIXO_DO_CASTELO
+	_painel_do_castelo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_painel_do_castelo)
+	_painel_do_castelo.montar(_cartas, self)
+	_painel_do_castelo.confirmar.connect(_ao_confirmar_a_tropa)
+	_painel_do_castelo.repetir.connect(partida.repetir_ultima_tropa)
+	_painel_do_castelo.salvar_preset.connect(_ao_salvar_o_preset)
+	_painel_do_castelo.fechar.connect(_painel_do_castelo.hide)
 
 	_faixa_do_modo = FaixaDoModo.new()
 	add_child(_faixa_do_modo)

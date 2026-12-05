@@ -4,7 +4,7 @@ extends VBoxContainer
 ## manda comando é a tela. Os botões têm pelo menos 120 x 120 px.
 
 signal bandeira_pedida
-signal tropa_pedida
+signal castelo_pedido
 
 const LADO := 140
 const TAMANHO_DO_TEXTO := 30
@@ -20,8 +20,7 @@ func montar(dono: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", SEPARACAO)
 	_botao("BotaoBandeira", "Bandeira", dono).pressed.connect(bandeira_pedida.emit)
-	# Provisório: o botão Tropa sai na T3b, quando o painel do castelo passa a comprar.
-	_botao("BotaoTropaProvisorio", "Tropa", dono).pressed.connect(tropa_pedida.emit)
+	_botao("BotaoCastelo", "Castelo", dono).pressed.connect(castelo_pedido.emit)
 
 
 func _botao(nome: String, texto: String, dono: Node) -> Button:

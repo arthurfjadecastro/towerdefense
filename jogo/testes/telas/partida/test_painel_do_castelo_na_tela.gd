@@ -1,0 +1,239 @@
+extends GutTest
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const CENA := preload("res://telas/partida/tela_partida.tscn")
+const ALTURAS := [1920, 2340, 2520, 1440]
+
+var _vp: SubViewport
+
+
+## Uma onda com grupos nas três rotas: os três sinalizadores aparecem. Comida 1000, presets
+## "Pequeno" (2 infantarias, 140) e "Grande" (310) da fábrica.
+func _fase() -> FichaFase:
+	var grupos: Array[FichaGrupoDeOnda] = []
+	for rota in 3:
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
+	return Fabrica.fase_com_ondas(ondas, 10.0)
+
+
+func _montar(altura := 1920) -> TelaPartida:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, altura)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(_fase())
+	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	return tela
+
+
+func _painel(tela: TelaPartida) -> PainelDoCastelo:
+	return tela.get_node("%PainelDoCastelo")
+
+
+func _abrir(tela: TelaPartida) -> PainelDoCastelo:
+	tela.get_node("%BotaoCastelo").pressed.emit()
+	tela._process(0.05)
+	return _painel(tela)
+
+
+func _carta(tela: TelaPartida, indice: int, vezes := 1) -> void:
+	for _i in vezes:
+		tela.get_node("%" + "Carta%d" % indice).pressed.emit()
+
+
+func _comprar_duas_infantarias(tela: TelaPartida) -> void:
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+
+
+func _ultimo_comando(tela: TelaPartida) -> Comando:
+	return tela.partida.comandos[tela.partida.comandos.size() - 1]
+
+
+func test_painel_comeca_escondido_e_o_botao_provisorio_saiu() -> void:
+	var tela := await _montar()
+	assert_false(_painel(tela).visible)
+	assert_null(tela.get_node_or_null("%BotaoTropaProvisorio"))
+
+
+func test_toque_no_castelo_e_o_botao_abrem_e_o_chao_nao() -> void:
+	var tela := await _montar()
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
+	assert_false(_painel(tela).visible, "chão fora do castelo")
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
+	assert_true(_painel(tela).visible, "portão")
+	_painel(tela).visible = false
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(5, 4)))
+	assert_true(_painel(tela).visible, "corpo do castelo")
+	_painel(tela).visible = false
+	tela.get_node("%BotaoCastelo").pressed.emit()
+	assert_true(_painel(tela).visible, "botão")
+
+
+func test_clique_de_verdade_no_castelo_abre_o_painel() -> void:
+	var tela := await _montar()
+	var ponto := tela.vista.na_tela(Vector2(0, 0))
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = ponto
+		evento.global_position = ponto
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+	assert_true(_painel(tela).visible)
+
+
+func test_montar_duas_infantarias_e_confirmar_compra_a_tropa_e_limpa_a_montagem() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_eq(tela.partida.economia.comida, 860)
+	assert_eq(_ultimo_comando(tela).nome, &"comprar_tropa")
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
+	tela._process(0.05)
+	assert_eq(_painel(tela).composicao().quantidade(), 0)
+	assert_true(_painel(tela).visible)
+
+
+func test_a_tropa_comprada_aparece_no_desenho() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	assert_eq(tela.desenho_de_tropas.pecas_visiveis(), 2)
+
+
+func test_preset_confirmado_conta_como_preset() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%Preset0").pressed.emit()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
+	assert_eq(tela.partida.registro.compras_por_preset, 1)
+
+
+func test_preset_alterado_vira_compra_por_montagem() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%Preset0").pressed.emit()
+	_carta(tela, 1)
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
+	assert_eq(tela.partida.registro.compras_por_preset, 0)
+
+
+func test_repetir_compra_uma_tropa_igual() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(tela.partida.registro.compras_por_repetir, 1)
+	assert_eq(tela.partida.economia.comida, 720)
+
+
+func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para o castelo")
+	tela.partida.mover_bandeira(Vector2(-15, 0))
+	tela._process(0.05)
+	assert_eq(tela.partida.bandeira.rota, 1)
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para a rota B")
+
+
+func test_o_saldo_nao_muda_durante_a_montagem() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	for i in 10:
+		_carta(tela, i % 2)
+		tela._process(0.05)
+	assert_eq(tela.partida.economia.comida, 1000)
+	assert_eq(_painel(tela).composicao().quantidade(), 10)
+
+
+func test_compra_recusada_pela_partida_mantem_montagem_e_painel() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.partida.relogio.pausar_tatica()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 0)
+	assert_eq(_painel(tela).composicao().quantidade(), 2)
+	assert_true(_painel(tela).visible)
+
+
+func test_salvar_preset_pela_tela_troca_o_preset_e_o_custo() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 2, 2)
+	tela.get_node("%BotaoSalvarPreset").pressed.emit()
+	tela.get_node("%Preset0").pressed.emit()
+	var guardada := tela.partida.tropas.composicao_do_preset(0)
+	assert_eq(guardada.size(), 2)
+	assert_eq(guardada[0].linha, FichaUnidade.Linha.CAVALARIA)
+	tela._process(0.05)
+	assert_eq(tela.get_node("%Preset0").text, "Pequeno (220)")
+
+
+func test_abrir_um_painel_fecha_o_outro_e_a_bandeira_fecha_os_dois() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.tocar_sinalizador(0, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_false(_painel(tela).visible)
+	_abrir(tela)
+	assert_true(_painel(tela).visible)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	tela.tocar_sinalizador(0, 5000)
+	_abrir(tela)
+	tela.get_node("%BotaoBandeira").pressed.emit()
+	assert_false(_painel(tela).visible)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+
+
+func test_fechar_e_reabrir_mantem_a_montagem() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 3)
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	assert_false(_painel(tela).visible)
+	_abrir(tela)
+	assert_eq(_painel(tela).composicao().quantidade(), 3)
+
+
+func test_partida_encerrada_fecha_o_painel_e_ele_nao_abre_mais() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.partida.desistir()
+	tela._process(0.0)
+	assert_false(_painel(tela).visible)
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
+	assert_false(_painel(tela).visible)
+	tela.get_node("%BotaoCastelo").pressed.emit()
+	assert_false(_painel(tela).visible)
+
+
+func test_com_o_painel_aberto_a_area_do_mapa_nao_muda() -> void:
+	var tela := await _montar()
+	var antes := tela.vista.camera.global_transform
+	_abrir(tela)
+	await wait_process_frames(2)
+	assert_eq(tela.vista.camera.global_transform, antes)
+
+
+func test_painel_aberto_nao_cobre_a_barra_do_topo_nem_os_sinalizadores() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		_abrir(tela)
+		await wait_process_frames(2)
+		var rect := _painel(tela).get_global_rect()
+		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "painel dentro da tela em %d (%s)" % [altura, rect])
+		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])

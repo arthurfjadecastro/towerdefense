@@ -11,15 +11,15 @@ signal repetir
 signal salvar_preset(indice: int, unidades: Array[FichaUnidade])
 signal fechar
 
-const TAMANHO_DO_TITULO := 44
-const TAMANHO_DO_TEXTO := 30
-const TAMANHO_DA_CARTA := 26
+const TAMANHO_DO_TITULO := 30
+const TAMANHO_DO_TEXTO := 26
+const TAMANHO_DA_CARTA := 22
 const TAMANHO_DO_BOTAO := 30
 const ALTURA_DO_BOTAO := 120
-const ALTURA_DA_CARTA := 190
+const ALTURA_DA_CARTA := 120
 const LARGURA_DO_FECHAR := 220
-const MARGEM := 24
-const SEPARACAO := 8
+const MARGEM := 6
+const SEPARACAO := 6
 const FUNDO_ALFA := 0.9
 const PRESETS_NA_TELA := 3
 const COR_DA_CARTA_SEM_SALDO := Color(1, 0.55, 0.5)
@@ -56,6 +56,11 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
 	if fundo is StyleBoxFlat:
 		fundo.bg_color.a = FUNDO_ALFA
+		# A margem de dentro é a do MarginContainer: cada pixel de altura conta nas telas curtas.
+		fundo.content_margin_left = 0
+		fundo.content_margin_right = 0
+		fundo.content_margin_top = 0
+		fundo.content_margin_bottom = 0
 	add_theme_stylebox_override("panel", fundo)
 	var margem := MarginContainer.new()
 	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -65,15 +70,28 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
 
+	# Título, montagem e Fechar na mesma faixa e os botões em três filas: o painel precisa ser
+	# baixo para não cobrir os sinalizadores quando a tela é curta.
 	var topo := HBoxContainer.new()
+	topo.add_theme_constant_override("separation", SEPARACAO)
 	coluna.add_child(topo)
+	var resumo := VBoxContainer.new()
+	resumo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resumo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	resumo.add_theme_constant_override("separation", 0)
+	topo.add_child(resumo)
 	var titulo := Label.new()
 	titulo.text = "Castelo"
-	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titulo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	titulo.add_theme_font_size_override("font_size", TAMANHO_DO_TITULO)
-	topo.add_child(titulo)
+	resumo.add_child(titulo)
+	_texto_da_montagem = Label.new()
+	_texto_da_montagem.name = "TextoDaMontagem"
+	_texto_da_montagem.unique_name_in_owner = true
+	_texto_da_montagem.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	resumo.add_child(_texto_da_montagem)
+	_texto_da_montagem.owner = raiz
 	var botao_fechar := _botao("BotaoFecharCastelo", "Fechar", topo, raiz)
+	botao_fechar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	botao_fechar.custom_minimum_size.x = LARGURA_DO_FECHAR
 	botao_fechar.pressed.connect(fechar.emit)
 
@@ -83,18 +101,10 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	for i in cartas.size():
 		var carta := _botao("Carta%d" % i, _texto_da_carta(cartas[i]), _linha_das_cartas, raiz)
 		carta.custom_minimum_size = Vector2(0, ALTURA_DA_CARTA)
-		carta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		carta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		carta.add_theme_font_size_override("font_size", TAMANHO_DA_CARTA)
 		carta.pressed.connect(_ao_tocar_na_carta.bind(i))
 		_botoes_das_cartas.append(carta)
-
-	_texto_da_montagem = Label.new()
-	_texto_da_montagem.name = "TextoDaMontagem"
-	_texto_da_montagem.unique_name_in_owner = true
-	_texto_da_montagem.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
-	coluna.add_child(_texto_da_montagem)
-	_texto_da_montagem.owner = raiz
 
 	var acoes := HBoxContainer.new()
 	acoes.add_theme_constant_override("separation", SEPARACAO)
