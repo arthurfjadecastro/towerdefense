@@ -9,3 +9,9 @@ var ficha: FichaUnidade
 var vida: float
 ## Id da tropa a que pertence.
 var tropa: int
+## Onde a unidade está no mapa. Nasce no seu lugar do bloco.
+var pos: Vector2
+## Id do inimigo que ela bloqueia e ataca; 0 = nenhum.
+var alvo: int
+## Passos até poder golpear de novo; 0 = pode.
+var espera: int

@@ -24,6 +24,7 @@ var comandos: Array[Comando] = []
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
+var combate: Combate
 ## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
 var bandeira: Posicao
 
@@ -39,6 +40,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
+	combate = Combate.new(mapa, ficha_da_fase)
 	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
@@ -61,6 +63,7 @@ func avancar_passo() -> void:
 	_etapa_de_renda()
 	_mover_inimigos()
 	_mover_tropas()
+	combate.mover_unidades(tropas, inimigos)
 	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
@@ -285,6 +288,7 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
 	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
 	tropas.definir_ponto(tropa, bandeira, mapa)
+	combate.colocar_no_lugar(tropas, tropa)
 	registro.registrar_compra(unidades, origem, custo)
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)
