@@ -16,11 +16,12 @@ func _init(mapa: Mapa, registro: Registro) -> void:
 	_registro = registro
 
 
-## Depois das decisões do passo, com os livres do começo dela e as tropas paradas. O alcance é
-## o maior raio entre as unidades da tropa, medido como o do bloqueio.
+## Depois das decisões do passo, com os livres do começo dela e as tropas paradas no ponto (as
+## que andam não contam). O alcance é o maior raio entre as unidades da tropa, medido como o do
+## bloqueio.
 func acompanhar(medidas: MedidasDoPasso) -> void:
-	var paradas := medidas.paradas
-	var n := paradas.size()
+	var grupos := medidas.grupos
+	var n := grupos.size()
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
@@ -32,22 +33,23 @@ func acompanhar(medidas: MedidasDoPasso) -> void:
 			var falta := _mapa.falta_para_o_portao(inimigo)
 			for k in range(ao_alcance_de.size() - 1, -1, -1):
 				var i := medidas.indice_da_tropa(ao_alcance_de[k])
-				if i >= 0 and medidas.ao_alcance(j, i, paradas[i].alcance):
+				var parada := i >= 0 and grupos[i].no_ponto
+				if parada and medidas.ao_alcance(j, i, grupos[i].alcance):
 					continue
 				var id := ao_alcance_de[k]
 				ao_alcance_de.remove_at(k)
-				if i >= 0 and falta < paradas[i].falta:
+				if parada and falta < grupos[i].falta:
 					inimigo.passagens_encerradas.append(id)
 					_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
 		# As tropas em cujo alcance ele entrou.
 		for i in n:
-			var parada := paradas[i]
-			if medidas.minimos[j * n + i] > parada.alcance + Mapa.FOLGA_DO_ALCANCE:
+			var grupo := grupos[i]
+			if not grupo.no_ponto or medidas.minimos[j * n + i] > grupo.alcance + Mapa.FOLGA_DO_ALCANCE:
 				continue
-			var id := parada.tropa.id
+			var id := grupo.tropa.id
 			if ao_alcance_de.has(id) or inimigo.passagens_encerradas.has(id):
 				continue
-			if medidas.ao_alcance(j, i, parada.alcance):
+			if medidas.ao_alcance(j, i, grupo.alcance):
 				ao_alcance_de.append(id)
 
 

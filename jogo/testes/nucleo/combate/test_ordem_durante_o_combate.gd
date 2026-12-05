@@ -139,10 +139,12 @@ func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_e_bloqueado_de_novo() -> 
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -15)), Recusa.NENHUMA)
 	assert_true(_ninguem_com_alvo(tropa), "os vínculos foram soltos")
 	assert_eq(inimigo.bloqueador, 0)
+	assert_eq(tropa.recuando_de, [] as Array[int])
 	Ajuda.rodar(partida, 1)
-	# Comportamento fixado até a história N9c (a retirada): a tropa já está parada no ponto e o
-	# inimigo continua ao alcance, então o bloqueio é decidido de novo no passo seguinte, pela
-	# unidade mais próxima (a que já estava em contato), e o inimigo não anda.
+	# Continua igual depois da retirada (N9c): a tropa já está no ponto, então "chega" na hora e a
+	# lista de quem ela soltou esvazia, como em qualquer chegada. O inimigo continua ao alcance e o
+	# bloqueio é decidido de novo no passo seguinte, pela unidade mais próxima (a que já estava em
+	# contato), e ele não anda.
 	assert_eq(inimigo.bloqueador, antigo)
 	assert_almost_eq(inimigo.s, 7.0, 0.0001)
 

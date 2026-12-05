@@ -119,20 +119,17 @@ func test_tropa_andando_nao_bloqueia_quem_passa_por_ela() -> void:
 	# A tropa anda do portão (0,0) até rota 0, s = 10: 5 u de castelo + 10 u de rota = 300
 	# passos. O inimigo fica a ≤ 3 u do ponto de defesa de s = 7 a s = 13 (chamadas 141 a 261),
 	# com a tropa ainda andando; eles se cruzam em s = 12,5, na chamada 250.
-	for n in 299:
+	# Mudou na N9c: a unidade de tropa andando serve de presa (test_excedente_ataca.gd). Depois de
+	# m passos as unidades estão em (±0,5; −0,05m) e ele em (0; −25 + 0,05m): a 3 u (o raio dele)
+	# com 0,25 + (25 − 0,1m)² ≤ 9, m ≥ 220,4. Até a chamada 221 ninguém o bloqueia; na 222 ele a toma
+	# como presa (e ela revida no contato).
+	for n in 221:
 		partida.avancar_passo()
 		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
+		assert_eq(inimigo.presa, 0, "chamada %d" % (n + 1))
 	assert_false(partida.tropas.esta_no_ponto(tropa))
 	Ajuda.rodar(partida, 1)
-	assert_true(partida.tropas.esta_no_ponto(tropa))
-	assert_eq(inimigo.bloqueador, 0)
-	# Mudou na N12 (#83): o inimigo chega ao portão na chamada 500; da 300 faltam 199 e depois 1.
-	Ajuda.rodar(partida, 199)
-	assert_eq(partida.vidas, 20)
-	Ajuda.rodar(partida, 1)
-	assert_eq(partida.vidas, 19)
-	for unidade in tropa.unidades:
-		assert_eq(unidade.alvo, 0)
+	assert_eq(inimigo.presa, tropa.unidades[0].id)
 
 
 func test_tropa_no_castelo_bloqueia_pelo_alcance_a_pe() -> void:

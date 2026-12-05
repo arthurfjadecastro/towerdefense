@@ -11,6 +11,10 @@ var posicao: Posicao
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
+## Ids dos inimigos que ela soltou por ordem do jogador (GDD §11.5): ela e eles se ignoram até
+## ela chegar ao ponto de defesa. Cresce a cada ordem, sem repetir; esvazia na chegada; quem
+## morre ou chega ao castelo sai.
+var recuando_de: Array[int] = []
 
 
 ## A composição, na ordem.

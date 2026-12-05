@@ -258,7 +258,8 @@ func esta_no_ponto(tropa: Tropa) -> bool:
 
 
 ## Um passo de movimento (GDD §5.2): cada tropa fora do ponto de defesa anda o que a sua
-## velocidade dá, sem passar do destino. Devolve as que chegaram neste passo.
+## velocidade dá, sem passar do destino. Chegando, esquece de quem recuava (GDD §11.5). Devolve as
+## que chegaram neste passo.
 func mover() -> Array[Tropa]:
 	var chegaram: Array[Tropa] = []
 	for tropa in em_campo:
@@ -268,6 +269,7 @@ func mover() -> Array[Tropa]:
 		tropa.posicao = _mapa.andar(tropa.posicao, tropa.ponto_de_defesa, distancia)
 		if esta_no_ponto(tropa):
 			tropa.posicao = tropa.ponto_de_defesa.copia()
+			tropa.recuando_de.clear()
 			chegaram.append(tropa)
 			_eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 	return chegaram

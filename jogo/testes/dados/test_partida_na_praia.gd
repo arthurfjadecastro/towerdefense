@@ -59,12 +59,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
 	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
 	# Mudou na N9b: os arqueiros passaram a atirar. 18 vidas e 8 abates, 4 deles dos arqueiros.
-	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.abates, 8)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 0, 0")
+	# Mudou na N9c (retirada): as tropas ainda andam para a bandeira quando a onda chega, e a unidade
+	# de tropa andando passou a servir de presa: os inimigos param nelas no caminho em vez de passar.
+	# 20 vidas e 10 abates; 8 atacaram sem bloqueio e nenhum passou.
+	assert_eq(a.vidas, 20)
+	assert_eq(a.registro.abates, 10)
+	assert_eq(a.registro.valor_de("abates por fonte"), "5, 5, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
-	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 8")
+	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 
@@ -95,12 +98,15 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
+	# Mudou na N9c (retirada): a unidade de tropa andando serve de presa, e a tropa é atacada a
+	# caminho da bandeira. Derrota no passo 4387, com 15 abates (9 dos arqueiros); 5 das 6 unidades
+	# perdidas para a infantaria inimiga.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 4496)
-	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("abates por fonte"), "5, 11, 0, 0")
+	assert_eq(a.registro.passos, 4387)
+	assert_eq(a.registro.abates, 15)
+	assert_eq(a.registro.valor_de("abates por fonte"), "6, 9, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "5, 1, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

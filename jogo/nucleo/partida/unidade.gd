@@ -16,6 +16,9 @@ var alvo: int
 ## Arqueiro: id do inimigo em que ele atira neste passo; 0 = nenhum. Decidida na etapa de
 ## bloqueios e apagada no disparo.
 var mira: int
+## Arqueiro: id do inimigo do último disparo; 0 = nenhum. É por ele que a ordem de mover sabe em
+## quem a tropa atirava (a retirada).
+var ultimo_disparo: int
 ## Passos até poder golpear de novo; 0 = pode.
 var espera: int
 ## Linha do inimigo que deu o último dano nela; -1 = nenhum. É por ela que a perda é contada.
