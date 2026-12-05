@@ -38,4 +38,28 @@ static func inimigo(velocidade: float = 1.0, vidas_que_tira: int = 1) -> FichaUn
 	u.bloqueio = 1
 	u.velocidade = velocidade
 	u.vidas_que_tira = vidas_que_tira
+	u.pontos_de_onda = 1
 	return u
+
+
+static func grupo(inimigo_do_grupo: FichaUnidade, quantidade: int, rota: int, atraso: float = 0.0, espacamento: float = 1.0) -> FichaGrupoDeOnda:
+	var g := FichaGrupoDeOnda.new()
+	g.inimigo = inimigo_do_grupo
+	g.quantidade = quantidade
+	g.rota = rota
+	g.atraso = atraso
+	g.espacamento = espacamento
+	return g
+
+
+static func onda(grupos: Array[FichaGrupoDeOnda]) -> FichaOnda:
+	var o := FichaOnda.new()
+	o.grupos = grupos
+	return o
+
+
+static func fase_com_ondas(ondas: Array[FichaOnda], espera: float = 10.0) -> FichaFase:
+	var f := fase_de_teste()
+	f.ondas = ondas
+	f.espera_entre_ondas = espera
+	return f
