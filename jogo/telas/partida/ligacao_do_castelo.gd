@@ -40,8 +40,10 @@ func fechar() -> void:
 func atualizar() -> void:
 	if not painel.visible:
 		return
-	painel.atualizar(_partida.economia.comida, _partida.tropas.tem_ultima(),
-			Composicao.custo_de(_partida.tropas.ultima_composicao), texto_do_destino())
+	var ultima := _partida.tropas.ultima_composicao
+	var saldo := _partida.economia.comida
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), Composicao.custo_de(ultima),
+			texto_do_destino(), Composicao.cabe_no_saldo(ultima, saldo))
 
 
 ## O botão de confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.

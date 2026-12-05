@@ -38,6 +38,7 @@ var _saldo := 0
 var _tem_ultima := false
 var _custo_da_ultima := 0
 var _destino := ""
+var _pode_repetir_agora := false
 var _preset_intacto := -1
 var _modo_salvar := false
 var _nomes_dos_presets := PackedStringArray()
@@ -142,9 +143,12 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 
 
 ## Chamado a cada quadro pela tela. `destino` é o texto do botão de confirmar (GDD §5.1).
-func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, destino: String) -> void:
+## `pode_repetir` vem pronto de quem conhece a lista da última tropa.
+func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, destino: String,
+		pode_repetir := false) -> void:
 	if saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima \
-			or destino != _destino:
+			or destino != _destino or pode_repetir != _pode_repetir_agora:
+		_pode_repetir_agora = pode_repetir
 		_saldo = saldo_de_comida
 		_tem_ultima = tem_ultima
 		_custo_da_ultima = custo_da_ultima
@@ -237,9 +241,8 @@ func _pode_confirmar() -> bool:
 	return Composicao.cabe_no_saldo(_composicao.unidades, _saldo)
 
 
-## O painel só recebe o custo da última tropa (a lista dela é da partida).
 func _pode_repetir() -> bool:
-	return _tem_ultima and _custo_da_ultima <= _saldo
+	return _tem_ultima and _pode_repetir_agora
 
 
 func _atualizar_tudo() -> void:

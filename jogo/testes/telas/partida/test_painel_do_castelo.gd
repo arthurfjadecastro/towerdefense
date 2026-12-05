@@ -145,12 +145,12 @@ func test_limpar_e_limpar_montagem_zeram() -> void:
 
 func test_repetir_mostra_o_custo_e_avisa() -> void:
 	_montar()
-	_painel.atualizar(1000, true, 190, "x")
+	_painel.atualizar(1000, true, 190, "x", true)
 	assert_eq(_no("BotaoRepetir").text, "Repetir (190)")
 	assert_false(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
-	_painel.atualizar(189, true, 190, "x")
+	_painel.atualizar(189, true, 190, "x", false)
 	assert_true(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
@@ -329,3 +329,22 @@ func test_saldo_que_cai_abaixo_da_montagem_desliga_confirmar_e_marca_as_cartas()
 	assert_true(_no("BotaoConfirmar").disabled)
 	for i in 3:
 		assert_true(_no("Carta%d" % i).disabled, "carta %d" % i)
+
+
+func test_repetir_so_liga_quando_quem_conhece_a_lista_diz_que_pode() -> void:
+	_montar()
+	_painel.atualizar(10000, true, 190, "x", false)
+	assert_true(_no("BotaoRepetir").disabled, "o painel não faz a conta: obedece ao booleano")
+	_painel.atualizar(10000, true, 190, "x", true)
+	assert_false(_no("BotaoRepetir").disabled)
+
+
+func test_painel_limpo_refaz_o_destino_e_o_custo_do_preset_quando_mudam() -> void:
+	_montar()
+	_painel.atualizar(1000, false, 0, "Enviar para o castelo")
+	_painel.atualizar(1000, false, 0, "Enviar para o castelo")
+	_painel.atualizar(1000, false, 0, "Enviar para a rota B")
+	assert_eq(_no("BotaoConfirmar").text, "Enviar para a rota B")
+	_painel.definir_presets(PackedStringArray(["Pequeno", "Grande"]),
+			[Fabrica.lista([_fichas[2], _fichas[2]]), Fabrica.lista([_fichas[0], _fichas[0], _fichas[0], _fichas[1], _fichas[1]])])
+	assert_eq(_no("Preset0").text, "Pequeno (220)")

@@ -296,25 +296,39 @@ func _clicar(posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void:
-	var tela := await _montar()
+## Em `Modo.BANDEIRA` um clique que vaza para o mapa move a bandeira. O painel aberto com o
+## modo ligado à força (só aqui) é onde o vazamento tem efeito visível. Em 1440 de altura o
+## painel cobre chão do mapa; nas telas altas ele fica todo abaixo do chão e nada vazaria.
+func _painel_aberto_em_modo_bandeira() -> TelaPartida:
+	var tela := await _montar(1440)
 	_abrir(tela)
+	tela.modo = TelaPartida.Modo.BANDEIRA
 	await wait_process_frames(2)
+	return tela
+
+
+func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void:
+	var tela := await _painel_aberto_em_modo_bandeira()
+	var antes := tela.partida.bandeira.copia()
+	assert_true(tela.vista.toca_o_chao(tela.get_node("%Carta0").get_global_rect().get_center()))
 	await _clicar(tela.get_node("%Carta0").get_global_rect().get_center())
 	assert_eq(_painel(tela).composicao().quantidade(), 1)
-	assert_eq(tela.partida.comandos.size(), 0)
+	assert_eq(tela.partida.comandos.size(), 0, "nenhum mover_bandeira")
+	assert_eq(tela.partida.bandeira.ponto, antes.ponto)
 	assert_true(_painel(tela).visible)
 
 
-func test_clique_numa_area_vazia_do_painel_nao_faz_nada_no_mapa() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	await wait_process_frames(2)
+func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
+	var tela := await _painel_aberto_em_modo_bandeira()
+	var antes := tela.partida.bandeira.copia()
+	# Na borda de cima do painel, no meio: ali o chão do mapa existe (nas pontas, não).
 	var rect := _painel(tela).get_global_rect()
-	await _clicar(rect.position + Vector2(3, 3))
+	assert_true(tela.vista.toca_o_chao(Vector2(rect.get_center().x, rect.position.y + 3)))
+	await _clicar(Vector2(rect.get_center().x, rect.position.y + 3))
+	assert_eq(tela.partida.comandos.size(), 0, "nenhum mover_bandeira")
+	assert_eq(tela.partida.bandeira.ponto, antes.ponto)
 	assert_true(_painel(tela).visible, "não fecha")
 	assert_eq(_painel(tela).composicao().quantidade(), 0)
-	assert_eq(tela.partida.comandos.size(), 0)
 
 
 func test_bandeira_do_painel_fecha_o_painel_e_entra_no_modo_bandeira() -> void:
