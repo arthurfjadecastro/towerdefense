@@ -46,11 +46,11 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
-	tropas = Tropas.new(Formacao.new(ficha_da_fase), registro, eventos, ficha_da_fase.presets, mapa.portao)
-	combate = Combate.new(mapa, ficha_da_fase, registro, eventos)
+	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
+	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
-	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas), registro, eventos)
+	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
 
 
 ## Pergunta ao relógio quantos passos rodar e roda. Devolve quantos rodou.
@@ -71,10 +71,10 @@ func avancar_passo() -> void:
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	combate.decidir_bloqueios(tropas, inimigos)
 	_inimigos.mover()
-	tropas.mover(mapa, fase.velocidade_base)
+	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
-	combate.resolver_mortes(tropas, inimigos, economia)
+	combate.resolver_mortes(tropas, inimigos)
 	castelo.receber_chegadas(inimigos)
 	# O fim de fase é dentro do passo: o evento leva o passo atual; o registro, os rodados (este conta).
 	_conferir_fim_de_fase(relogio.passo + 1)
@@ -129,7 +129,7 @@ func chamar_primeira_onda() -> StringName:
 func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		recusa = ondas.antecipar(relogio.passo, origem == &"toque_duplo", economia, fase)
+		recusa = ondas.antecipar(relogio.passo, origem == &"toque_duplo")
 	return _registrar_se_aceito(recusa, &"antecipar_onda", { "origem": origem })
 
 
@@ -137,7 +137,7 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		recusa = tropas.comprar(unidades, economia, mapa)
+		recusa = tropas.comprar(unidades)
 	return _registrar_compra_se_aceita(recusa, &"montagem")
 
 
@@ -145,7 +145,7 @@ func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
 func comprar_preset(indice: int) -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		recusa = tropas.comprar_preset(indice, economia, mapa)
+		recusa = tropas.comprar_preset(indice)
 	return _registrar_compra_se_aceita(recusa, &"preset", { "preset": indice })
 
 
@@ -164,7 +164,7 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 func repetir_ultima_tropa() -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		recusa = tropas.repetir_ultima(economia, mapa)
+		recusa = tropas.repetir_ultima()
 	return _registrar_compra_se_aceita(recusa, &"repetir")
 
 
@@ -172,7 +172,7 @@ func repetir_ultima_tropa() -> StringName:
 func mover_bandeira(ponto: Vector2) -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		tropas.mover_bandeira(ponto, mapa)
+		tropas.mover_bandeira(ponto)
 	return _registrar_se_aceito(recusa, &"mover_bandeira", { "x": ponto.x, "y": ponto.y })
 
 
@@ -181,7 +181,7 @@ func mover_bandeira(ponto: Vector2) -> StringName:
 func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		recusa = tropas.mandar(id_da_tropa, ponto, mapa)
+		recusa = tropas.mandar(id_da_tropa, ponto)
 	if recusa == Recusa.NENHUMA:
 		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
 	return _registrar_se_aceito(recusa, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
@@ -191,7 +191,7 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_momento() != Recusa.NENHUMA:
 		return Premio.new()
-	return ondas.premio_de_antecipar(relogio.passo, fase)
+	return ondas.premio_de_antecipar(relogio.passo)
 
 
 ## A parte da recusa que é da partida: encerrada ou em pausa (D6).

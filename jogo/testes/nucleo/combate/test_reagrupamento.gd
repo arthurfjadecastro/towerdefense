@@ -18,7 +18,7 @@ func before_each() -> void:
 
 
 func _folga_do_lugar(tropa: Tropa, indice: int) -> float:
-	return tropa.unidades[indice].pos.distance_to(partida.tropas.lugares(tropa, partida.mapa)[indice])
+	return tropa.unidades[indice].pos.distance_to(partida.tropas.lugares(tropa)[indice])
 
 
 func test_unidade_tirada_do_lugar_volta_a_0_075_por_passo() -> void:
@@ -62,4 +62,4 @@ func test_ordem_no_contato_a_unidade_alcanca_o_bloco_em_movimento_e_fica_nele() 
 	for n in 50:
 		Ajuda.rodar(partida, 1)
 		assert_almost_eq(_folga_do_lugar(tropa, 0), 0.0, 0.0001, "passo %d depois" % (83 + n))
-	assert_false(partida.tropas.esta_no_ponto(tropa, partida.mapa))
+	assert_false(partida.tropas.esta_no_ponto(tropa))

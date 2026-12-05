@@ -15,7 +15,13 @@ func before_each() -> void:
 	inimigo = Fabrica.inimigo()
 	onda_a = Fabrica.onda_a(inimigo)
 	onda_b = Fabrica.onda_b(inimigo)
-	ondas = Ondas.new([onda_a, onda_b], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	ondas = _ondas([onda_a, onda_b])
+
+
+## Ondas sobre a fase de teste com estas fichas e a espera de `ESPERA` passos.
+func _ondas(fichas: Array[FichaOnda]) -> Ondas:
+	var fase := Fabrica.fase_com_ondas(fichas, ESPERA / float(Relogio.PASSOS_POR_SEGUNDO))
+	return Ondas.new(fase, Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
 
 
 func test_antes_de_comecar() -> void:
@@ -89,7 +95,7 @@ func test_mesmo_passo_dois_grupos_na_ordem_da_ficha() -> void:
 	var x := Fabrica.inimigo()
 	var y := Fabrica.inimigo()
 	var onda := Fabrica.onda([Fabrica.grupo(x, 1, 0), Fabrica.grupo(y, 1, 1)])
-	var o := Ondas.new([onda], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	var o := _ondas([onda])
 	o.iniciar_proxima(10)
 	var entradas := o.entradas_de(10)
 	assert_eq(entradas.size(), 2)
@@ -101,7 +107,7 @@ func test_mesmo_passo_dois_grupos_na_ordem_da_ficha() -> void:
 
 func test_grupo_de_quantidade_zero_nao_gera_entrada() -> void:
 	var onda := Fabrica.onda([Fabrica.grupo(inimigo, 0, 0)])
-	var o := Ondas.new([onda], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	var o := _ondas([onda])
 	o.iniciar_proxima(0)
 	assert_eq(o.entradas_de(1000).size(), 0)
 	assert_true(o.entrada_encerrada())
@@ -112,7 +118,7 @@ func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
 	var y := Fabrica.inimigo()
 	# X (primeiro na ficha) entra no passo 140; Y, no 120.
 	var onda := Fabrica.onda([Fabrica.grupo(x, 1, 0, 2.0), Fabrica.grupo(y, 1, 1, 1.0)])
-	var o := Ondas.new([onda], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	var o := _ondas([onda])
 	o.iniciar_proxima(100)
 	var atrasadas := o.entradas_de(1000)
 	assert_eq(atrasadas.size(), 2)
@@ -139,7 +145,7 @@ func test_mesmo_passo_a_onda_menor_vem_primeiro() -> void:
 
 
 func test_iniciar_sem_proxima_nao_faz_nada() -> void:
-	var o := Ondas.new([] as Array[FichaOnda], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	var o := _ondas([] as Array[FichaOnda])
 	o.iniciar_proxima(0)
 	assert_eq(o.iniciadas, 0)
 	assert_eq(o.entradas_de(10).size(), 0)
@@ -159,13 +165,16 @@ func test_inicio_da_primeira_onda() -> void:
 var relogio: Relogio
 var registro: Registro
 var eventos: Eventos
+var economia: Economia
 
 
 func _ondas_da_partida() -> Ondas:
 	relogio = Relogio.new()
 	registro = Registro.new(3)
 	eventos = Eventos.new(relogio)
-	return Ondas.new([onda_a, onda_b], ESPERA, registro, eventos)
+	economia = Economia.new(0, 0, registro)
+	var fase := Fabrica.fase_com_ondas([onda_a, onda_b], ESPERA / float(Relogio.PASSOS_POR_SEGUNDO))
+	return Ondas.new(fase, economia, registro, eventos)
 
 
 func _tipos(lista: Array[Evento]) -> Array[int]:
@@ -193,7 +202,7 @@ func test_chamar_a_primeira() -> void:
 	assert_eq(o.iniciadas, 1)
 	assert_eq(o.chamar_primeira(5), Recusa.ONDA_JA_CHAMADA)
 	assert_eq(o.iniciadas, 1)
-	var sem_ondas := Ondas.new([] as Array[FichaOnda], ESPERA, Fabrica.registro(), Fabrica.eventos())
+	var sem_ondas := _ondas([] as Array[FichaOnda])
 	assert_eq(sem_ondas.chamar_primeira(0), Recusa.SEM_PROXIMA_ONDA)
 
 
@@ -220,28 +229,25 @@ func test_recusa_de_antecipar() -> void:
 	assert_eq(o.recusa_de_antecipar(), Recusa.NENHUMA)
 	o.iniciar_proxima(50)
 	assert_eq(o.recusa_de_antecipar(), Recusa.SEM_PROXIMA_ONDA, "todas começaram")
-	assert_eq(Ondas.new([] as Array[FichaOnda], ESPERA, Fabrica.registro(), Fabrica.eventos()).recusa_de_antecipar(), Recusa.SEM_PROXIMA_ONDA)
+	assert_eq(_ondas([] as Array[FichaOnda]).recusa_de_antecipar(), Recusa.SEM_PROXIMA_ONDA)
 
 
 func test_premio_de_antecipar() -> void:
-	var fase := Fabrica.fase_de_teste()
 	var o := _ondas_da_partida()
-	assert_eq(o.premio_de_antecipar(0, fase).comida, 0, "recusada: zeros")
+	assert_eq(o.premio_de_antecipar(0).comida, 0, "recusada: zeros")
 	o.chamar_primeira(0)
 	# Pulando 100 passos (5 s): renda de 5 + 10% × 100/200 de 30 (2 inimigos de 15) = 1,5 → 2.
-	var premio := o.premio_de_antecipar(100, fase)
+	var premio := o.premio_de_antecipar(100)
 	assert_eq(premio.comida, 7)
 	assert_eq(premio.ouro, 6)
 
 
 func test_antecipar_paga_conta_avisa_e_comeca() -> void:
-	var fase := Fabrica.fase_de_teste()
 	var o := _ondas_da_partida()
-	var economia := Economia.new(0, 0, registro)
 	o.chamar_primeira(0)
 	eventos.recolher()
 	relogio.passo = 100
-	assert_eq(o.antecipar(100, true, economia, fase), Recusa.NENHUMA)
+	assert_eq(o.antecipar(100, true), Recusa.NENHUMA)
 	assert_eq(o.iniciadas, 2)
 	assert_eq(economia.comida, 7)
 	assert_eq(economia.ouro, 6)
@@ -255,12 +261,10 @@ func test_antecipar_paga_conta_avisa_e_comeca() -> void:
 
 
 func test_antecipar_sem_passos_pulados_so_comeca() -> void:
-	var fase := Fabrica.fase_de_teste()
 	var o := _ondas_da_partida()
-	var economia := Economia.new(0, 0, registro)
 	o.chamar_primeira(0)
 	eventos.recolher()
-	assert_eq(o.antecipar(200, false, economia, fase), Recusa.NENHUMA)
+	assert_eq(o.antecipar(200, false), Recusa.NENHUMA)
 	assert_eq(o.iniciadas, 2)
 	assert_eq(economia.comida, 0)
 	assert_eq(registro.antecipacoes, 0)
@@ -268,9 +272,7 @@ func test_antecipar_sem_passos_pulados_so_comeca() -> void:
 
 
 func test_antecipar_recusado_nao_muda_nada() -> void:
-	var fase := Fabrica.fase_de_teste()
 	var o := _ondas_da_partida()
-	var economia := Economia.new(0, 0, registro)
-	assert_eq(o.antecipar(0, false, economia, fase), Recusa.SEM_PROXIMA_ONDA)
+	assert_eq(o.antecipar(0, false), Recusa.SEM_PROXIMA_ONDA)
 	assert_eq(o.iniciadas, 0)
 	assert_eq(eventos.recolher().size(), 0)

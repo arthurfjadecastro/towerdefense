@@ -144,9 +144,9 @@ func test_tropa_andando_nao_bloqueia_quem_passa_por_ela() -> void:
 	for n in 299:
 		partida.avancar_passo()
 		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
-	assert_false(partida.tropas.esta_no_ponto(tropa, partida.mapa))
+	assert_false(partida.tropas.esta_no_ponto(tropa))
 	Ajuda.rodar(partida, 1)
-	assert_true(partida.tropas.esta_no_ponto(tropa, partida.mapa))
+	assert_true(partida.tropas.esta_no_ponto(tropa))
 	assert_eq(inimigo.bloqueador, 0)
 	Ajuda.rodar(partida, 100)
 	assert_eq(partida.vidas, 19)

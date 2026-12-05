@@ -51,6 +51,11 @@ static func eventos() -> Eventos:
 	return Eventos.new(Relogio.new())
 
 
+## Tropas montadas fora da partida, sobre a fase e o mapa dados, com economia sem saldo.
+static func tropas_sobre(fase: FichaFase, mapa: Mapa) -> Tropas:
+	return Tropas.new(fase, mapa, Economia.new(0, 0), registro(), eventos())
+
+
 ## A formação com as medidas da fase de teste.
 static func formacao_de_teste() -> Formacao:
 	return Formacao.new(fase_de_teste())
@@ -173,8 +178,8 @@ static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
 ## o ponto de defesa definido e as unidades nos seus lugares do bloco.
 static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto: Posicao) -> Tropa:
 	var tropa := partida.tropas.criar(unidades, ponto)
-	partida.tropas.definir_ponto(tropa, ponto, partida.mapa)
-	partida.tropas.colocar_no_lugar(tropa, partida.mapa)
+	partida.tropas.definir_ponto(tropa, ponto)
+	partida.tropas.colocar_no_lugar(tropa)
 	return tropa
 
 

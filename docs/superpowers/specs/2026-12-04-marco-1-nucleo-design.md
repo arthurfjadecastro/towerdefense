@@ -73,6 +73,7 @@ Regras:
 - As regras recebem fichas prontas. Só quem monta a partida (ou um teste) chama o catálogo.
 - **Teste de regra usa ficha criada no próprio teste**, para não quebrar quando o John ajustar um número. Só os testes de dados leem os arquivos de `jogo/dados/`.
 - Cada sistema novo (economia, tropas, combate, torres) entra como classe própria em `nucleo/sistemas/` ou `nucleo/combate/`. `Partida` só coordena: guarda a ordem do passo e repassa os comandos.
+- Dependências dos sistemas: o que é fixo pela partida inteira (a ficha da fase, o mapa, a economia, o registro, os eventos) vai no construtor; o que muda a cada chamada (o passo, o ponto tocado, a composição) vai por parâmetro.
 
 ### 2. Medidas [C]
 

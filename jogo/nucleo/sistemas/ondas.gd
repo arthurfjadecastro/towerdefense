@@ -7,18 +7,23 @@ extends RefCounted
 ## Quantas ondas já começaram.
 var iniciadas := 0
 
+var _fase: FichaFase
 var _fichas: Array[FichaOnda]
 var _espera: int
 var _inicio_da_ultima := 0
 var _inicio_da_primeira := -1
 var _fila: Array[EntradaDeOnda] = []
+var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
 
 
-func _init(fichas: Array[FichaOnda], espera_em_passos: int, registro: Registro, eventos: Eventos) -> void:
-	_fichas = fichas
-	_espera = espera_em_passos
+## As ondas e a espera entre elas vêm da fase.
+func _init(fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
+	_fase = fase
+	_fichas = fase.ondas
+	_espera = Relogio.passos_de(fase.espera_entre_ondas)
+	_economia = economia
 	_registro = registro
 	_eventos = eventos
 
@@ -105,22 +110,22 @@ func recusa_de_antecipar() -> StringName:
 
 
 ## O que antecipar pagaria neste passo; zeros quando seria recusado.
-func premio_de_antecipar(passo: int, fase: FichaFase) -> Premio:
+func premio_de_antecipar(passo: int) -> Premio:
 	if recusa_de_antecipar() != Recusa.NENHUMA:
 		return Premio.new()
-	return Premio.de_antecipar(fase, proxima(), passos_para_a_proxima(passo), _espera)
+	return Premio.de_antecipar(_fase, proxima(), passos_para_a_proxima(passo), _espera)
 
 
 ## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1), e paga o prêmio.
 ## Devolve uma `Recusa`.
-func antecipar(passo: int, por_toque_duplo: bool, economia: Economia, fase: FichaFase) -> StringName:
+func antecipar(passo: int, por_toque_duplo: bool) -> StringName:
 	var recusa := recusa_de_antecipar()
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	var pulados := passos_para_a_proxima(passo)
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
-		economia.receber_antecipacao(premio_de_antecipar(passo, fase))
+		_economia.receber_antecipacao(premio_de_antecipar(passo))
 		_registro.registrar_antecipacao(pulados, por_toque_duplo)
 		_eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	iniciar_proxima(passo)

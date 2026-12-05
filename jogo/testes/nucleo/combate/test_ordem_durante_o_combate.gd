@@ -56,7 +56,7 @@ func test_as_unidades_andam_com_o_bloco() -> void:
 	# velocidade, acompanha com essa folga de 0,05 u.
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA)
 	Ajuda.rodar(partida, 200)
-	var lugares := partida.tropas.lugares(tropa, partida.mapa)
+	var lugares := partida.tropas.lugares(tropa)
 	for i in tropa.unidades.size():
 		assert_lt(tropa.unidades[i].pos.distance_to(lugares[i]), 1.5, "unidade %d perto do lugar" % i)
 		assert_gt(tropa.unidades[i].pos.distance_to(Vector2(0, -15)), 9.0, "unidade %d longe do ponto antigo" % i)

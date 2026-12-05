@@ -12,7 +12,7 @@ func before_each() -> void:
 
 
 func _assert_nos_lugares(tropa: Tropa, contexto: String) -> void:
-	var lugares := partida.tropas.lugares(tropa, partida.mapa)
+	var lugares := partida.tropas.lugares(tropa)
 	for i in tropa.unidades.size():
 		var pos := tropa.unidades[i].pos
 		assert_almost_eq(pos.x, lugares[i].x, 0.001, "%s: x da unidade %d" % [contexto, i])
@@ -49,7 +49,7 @@ func test_andando_as_unidades_acompanham_o_bloco_ate_a_chegada() -> void:
 	for n in 300:
 		partida.avancar_passo()
 		_assert_nos_lugares(tropa, "passo %d" % (n + 1))
-	assert_true(partida.tropas.esta_no_ponto(tropa, partida.mapa))
+	assert_true(partida.tropas.esta_no_ponto(tropa))
 	assert_almost_eq(tropa.unidades[0].pos.x, 0.5, 0.001)
 	assert_almost_eq(tropa.unidades[0].pos.y, -15.0, 0.001)
 	assert_almost_eq(tropa.unidades[1].pos.x, -0.5, 0.001)

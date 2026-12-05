@@ -18,13 +18,15 @@ class Golpe:
 
 var _mapa: Mapa
 var _fase: FichaFase
+var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
 
 
-func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) -> void:
+func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
 	_mapa = mapa
 	_fase = fase
+	_economia = economia
 	_registro = registro
 	_eventos = eventos
 
@@ -41,7 +43,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var aptas_por_tropa: Array[Array] = []
 	var maior_raio: Array[float] = []
 	for tropa in tropas.em_campo:
-		if not tropas.esta_no_ponto(tropa, _mapa):
+		if not tropas.esta_no_ponto(tropa):
 			continue
 		var aptas: Array[Unidade] = []
 		var raio := 0.0
@@ -94,7 +96,7 @@ static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
 func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var por_id := _inimigos_por_id(inimigos)
 	for tropa in tropas.em_campo:
-		var lugares := tropas.lugares(tropa, _mapa)
+		var lugares := tropas.lugares(tropa)
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := _passo_de(unidade.ficha)
@@ -144,7 +146,7 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
 ## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
 ## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
-func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo], economia: Economia) -> void:
+func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var mortos: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if inimigo.vida <= 0.0:
@@ -152,12 +154,12 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo], economia: Economi
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
 		soltar_bloqueador(tropas, inimigo)
-		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		_economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 	for unidade in tropas.retirar_mortas():
 		soltar_bloqueado(inimigos, unidade)
-		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
+		_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
 		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():

@@ -22,8 +22,8 @@ func before_each() -> void:
 	registro = Registro.new(mapa.rotas.size())
 	eventos = Eventos.new(relogio)
 	economia = Economia.new(0, 0, registro)
-	tropas = Tropas.new(Formacao.new(fase), registro, eventos)
-	combate = Combate.new(mapa, fase, registro, eventos)
+	tropas = Tropas.new(fase, mapa, economia, registro, eventos)
+	combate = Combate.new(mapa, fase, economia, registro, eventos)
 	inimigos = []
 
 
@@ -40,7 +40,7 @@ func _inimigo(id: int) -> Inimigo:
 func test_ninguem_zerado_nada_acontece() -> void:
 	_inimigo(1)
 	tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2.ZERO))
-	combate.resolver_mortes(tropas, inimigos, economia)
+	combate.resolver_mortes(tropas, inimigos)
 	assert_eq(inimigos.size(), 1)
 	assert_eq(tropas.em_campo[0].unidades.size(), 2)
 	assert_eq(eventos.recolher().size(), 0)
@@ -54,7 +54,7 @@ func test_inimigo_morto_sai_paga_conta_solta_e_avisa() -> void:
 	morto.fonte_do_ultimo_dano = Fonte.Tipo.CAVALARIA
 	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2.ZERO))
 	tropa.unidades[0].alvo = 2
-	combate.resolver_mortes(tropas, inimigos, economia)
+	combate.resolver_mortes(tropas, inimigos)
 	assert_eq(inimigos, [vivo] as Array[Inimigo])
 	assert_eq(tropa.unidades[0].alvo, 0, "quem o bloqueava ficou livre")
 	assert_eq(economia.comida, 15)
@@ -79,7 +79,7 @@ func test_unidade_morta_devolve_conta_solta_e_a_tropa_vazia_sai() -> void:
 	tropa.unidades[1].vida = 0.0
 	tropa.unidades[1].linha_do_ultimo_dano = FichaUnidade.Linha.ARQUEIRO
 	outra.unidades[0].vida = -1.0
-	combate.resolver_mortes(tropas, inimigos, economia)
+	combate.resolver_mortes(tropas, inimigos)
 	assert_eq(inimigo.bloqueador, 0, "o inimigo bloqueado ficou livre")
 	# 15% de 70 = 10,5, meio para cima: 11 por unidade.
 	assert_eq(economia.comida, 33)
@@ -102,7 +102,7 @@ func test_inimigos_antes_das_unidades() -> void:
 	inimigo.vida = 0.0
 	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2.ZERO))
 	tropa.unidades[0].vida = 0.0
-	combate.resolver_mortes(tropas, inimigos, economia)
+	combate.resolver_mortes(tropas, inimigos)
 	var recolhidos := eventos.recolher()
 	assert_eq(recolhidos.size(), 2)
 	assert_eq(recolhidos[0].tipo, Evento.Tipo.INIMIGO_MORREU)
