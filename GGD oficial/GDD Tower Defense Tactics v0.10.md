@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65 e #66 (combate), #69 (pausa tática), #83 e #84 (portão e vitória), #92 (presets) e #105 (bloqueio).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65 e #66 (combate), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -178,7 +178,7 @@ Cada unidade que morre devolve 15% do seu custo em Comida, por unidade, na hora.
 - Uma carta fica vermelha quando o saldo não cobre o acumulado mais ela. O botão Confirmar só habilita com 2 unidades (máximo 10).
 - A compra é instantânea: ao confirmar, a tropa sai do castelo e vai para a bandeira.
 - **Repetir última tropa:** um botão recompra a última composição.
-- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. Na partida: castelo, preset, confirmar. O botão mostra o destino, por exemplo "Enviar para a rota A".
+- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. O que ele salva fica guardado no aparelho, e a próxima partida já começa com os presets que ele salvou. Na partida: castelo, preset, confirmar. O botão mostra o destino, por exemplo "Enviar para a rota A".
 - **Sem reforço:** uma tropa incompleta não é completada; o jogador produz outra.
 - **Sem teto de tropas no mapa:** a Comida é o limite natural.
 
