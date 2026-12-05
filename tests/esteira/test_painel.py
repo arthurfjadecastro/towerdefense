@@ -80,7 +80,7 @@ class TestMenu(unittest.TestCase):
     def test_opcoes_base_na_ordem(self):
         m = montar_menu(coleta(pages={'html_url': 'https://site'}))
         self.assertEqual(m, ['Testar', 'O que está comigo', 'Andamento completo',
-                             'Adicionar algo novo',
+                             'Como estamos na sprint (barras de progresso)', 'Adicionar algo novo',
                              'Gestão (riscos, decisões, roadmap, sprint)', 'Ajuda'])
 
     def test_fechar_sprint(self):
