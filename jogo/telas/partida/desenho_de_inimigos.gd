@@ -1,10 +1,13 @@
 class_name DesenhoDeInimigos
 extends Node3D
-## Mostra os inimigos em lote: um MultiMesh por linha de unidade. Provisório no visual
-## (caixas), definitivo na estrutura. Não guarda estado de partida: a cada `atualizar`
-## reescreve tudo, então não há instância velha sobrando.
+## Mostra os inimigos: uma caixa por inimigo, reaproveitada entre quadros. Provisório no
+## visual, definitivo na estrutura. Não guarda estado de partida: a cada `atualizar`
+## reposiciona tudo, então não há peça velha sobrando.
+##
+## Por que não MultiMesh: no export web (WebGL), as instâncias de um MultiMesh alteradas
+## depois do primeiro desenho saíam erradas na tela (testado em 2026-12-04). Com dezenas
+## de unidades, uma peça por inimigo é leve o bastante e usa o mesmo caminho do cenário.
 
-const LOTE_DA_CAPACIDADE := 64
 ## Tamanho desenhado (largura, altura, profundidade), constante da tela (H-04 aberta).
 const TAMANHOS := {
 	FichaUnidade.Linha.INFANTARIA: Vector3(0.8, 1.2, 0.8),
@@ -24,11 +27,12 @@ const DIVISOR_DA_FAIXA := 6.0
 
 var _mapa: Mapa
 var _largura_da_rota := 1.0
-## Por linha: MultiMesh.
-var _multimeshes: Dictionary = {}
-## Por linha: onde cada instância foi posta. O servidor de render sem tela (testes e
-## exportação headless) não devolve o que recebeu, então a leitura vem daqui.
-var _posicoes: Dictionary = {}
+## Por linha (FichaUnidade.Linha): a malha da caixa, as peças já criadas e quantas estão em uso.
+var _malhas: Dictionary = {}
+var _pecas: Dictionary = {}
+var _usadas: Dictionary = {}
+## Um material por cor, repartido entre as peças (são 9: três linhas em três níveis).
+var _materiais: Dictionary = {}
 
 
 func montar(mapa: Mapa, largura_da_rota: float) -> void:
@@ -37,67 +41,59 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 	for linha in TAMANHOS:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.vertex_color_use_as_albedo = true
-		caixa.material = material
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = caixa
-		multimesh.instance_count = 0
-		var no := MultiMeshInstance3D.new()
-		no.name = "Linha%d" % linha
-		no.multimesh = multimesh
-		add_child(no)
-		_multimeshes[linha] = multimesh
-		var vazia: Array[Vector3] = []
-		_posicoes[linha] = vazia
+		_malhas[linha] = caixa
+		var pecas: Array[MeshInstance3D] = []
+		_pecas[linha] = pecas
+		_usadas[linha] = 0
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
 ## já andou desde o último passo.
 func atualizar(inimigos: Array[Inimigo], avanco_em_u: float) -> void:
-	var usados := {}
-	for linha in _multimeshes:
-		usados[linha] = 0
-		(_posicoes[linha] as Array[Vector3]).resize(_contar(inimigos, linha))
-		_garantir_capacidade(linha, _contar(inimigos, linha))
+	for linha in _usadas:
+		_usadas[linha] = 0
 	for inimigo in inimigos:
 		var linha := inimigo.ficha.linha
-		var indice: int = usados[linha]
-		usados[linha] = indice + 1
-		var multimesh: MultiMesh = _multimeshes[linha]
-		var posicao := _posicao_de(inimigo, avanco_em_u)
-		(_posicoes[linha] as Array[Vector3])[indice] = posicao
-		multimesh.set_instance_transform(indice, Transform3D(Basis.IDENTITY, posicao))
-		multimesh.set_instance_color(indice, _cor_de(inimigo.ficha))
-	for linha in _multimeshes:
-		(_multimeshes[linha] as MultiMesh).visible_instance_count = usados[linha]
+		var peca := _peca(linha, _usadas[linha])
+		_usadas[linha] += 1
+		peca.position = _posicao_de(inimigo, avanco_em_u)
+		peca.material_override = _material(_cor_de(inimigo.ficha))
+		peca.visible = true
+	for linha in _pecas:
+		var pecas: Array[MeshInstance3D] = _pecas[linha]
+		for i in range(_usadas[linha], pecas.size()):
+			pecas[i].visible = false
 
 
 func instancias_visiveis(linha: FichaUnidade.Linha) -> int:
-	return (_multimeshes[linha] as MultiMesh).visible_instance_count
+	return _usadas[linha]
 
 
 func posicao_da_instancia(linha: FichaUnidade.Linha, indice: int) -> Vector3:
-	return (_posicoes[linha] as Array[Vector3])[indice]
+	var pecas: Array[MeshInstance3D] = _pecas[linha]
+	return pecas[indice].position
 
 
-func _contar(inimigos: Array[Inimigo], linha: FichaUnidade.Linha) -> int:
-	var total := 0
-	for inimigo in inimigos:
-		if inimigo.ficha.linha == linha:
-			total += 1
-	return total
+## A peça de índice `indice` da linha; cria quando ainda não existe. As peças nunca são
+## destruídas: as que sobram ficam escondidas.
+func _peca(linha: FichaUnidade.Linha, indice: int) -> MeshInstance3D:
+	var pecas: Array[MeshInstance3D] = _pecas[linha]
+	while pecas.size() <= indice:
+		var nova := MeshInstance3D.new()
+		nova.mesh = _malhas[linha]
+		nova.visible = false
+		add_child(nova)
+		pecas.append(nova)
+	return pecas[indice]
 
 
-## Só cresce, de 64 em 64. Mudar `instance_count` apaga as instâncias, mas `atualizar`
-## reescreve todas em seguida.
-func _garantir_capacidade(linha: FichaUnidade.Linha, necessario: int) -> void:
-	var multimesh: MultiMesh = _multimeshes[linha]
-	if necessario > multimesh.instance_count:
-		multimesh.instance_count = ceili(necessario / float(LOTE_DA_CAPACIDADE)) * LOTE_DA_CAPACIDADE
+func _material(cor: Color) -> StandardMaterial3D:
+	if not _materiais.has(cor):
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = cor
+		_materiais[cor] = material
+	return _materiais[cor]
 
 
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float) -> Vector3:

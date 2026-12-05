@@ -37,7 +37,7 @@ func _avancar_ate_o_fim(tela: TelaPartida, limite := 5000) -> void:
 
 func test_ao_entrar_a_partida_comeca_com_a_primeira_onda_chamada() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
-	assert_eq(tela.get_node("%Vidas").text, "♥ 20")
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
 	assert_false(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 	assert_true(tela.partida.ondas.ja_comecou())
@@ -58,7 +58,7 @@ func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
 	await wait_process_frames(1)
 	assert_true(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.get_node("%TextoFim").text, "Derrota")
-	assert_eq(tela.get_node("%Vidas").text, "♥ 0")
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 0")
 
 
 func test_vitoria_mostra_o_painel() -> void:
@@ -68,7 +68,7 @@ func test_vitoria_mostra_o_painel() -> void:
 	assert_eq(tela.partida.estado, Partida.Estado.VITORIA)
 	assert_true(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.get_node("%TextoFim").text, "Vitória")
-	assert_eq(tela.get_node("%Vidas").text, "♥ 18")
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 18")
 
 
 func test_depois_do_fim_a_tela_para_de_avancar() -> void:
@@ -122,7 +122,7 @@ func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_acima_da_margem_de_baixo() ->
 func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 	var tela := await _montar(1920)
 	assert_eq(tela.partida.fase.id, &"praia_de_troia")
-	assert_eq(tela.get_node("%Vidas").text, "♥ %d" % tela.partida.fase.vidas)
+	assert_eq(tela.get_node("%Vidas").text, "Vidas %d" % tela.partida.fase.vidas)
 
 
 func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:

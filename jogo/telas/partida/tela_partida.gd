@@ -139,7 +139,7 @@ func _medir(microssegundos: int, passos: int) -> void:
 
 
 func _atualizar_vidas() -> void:
-	_vidas.text = "♥ %d" % partida.vidas
+	_vidas.text = "Vidas %d" % partida.vidas
 
 
 func _mostrar_fim() -> void:
