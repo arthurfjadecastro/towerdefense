@@ -10,10 +10,13 @@ signal bandeira_pedida
 var painel: PainelDoCastelo
 
 var _partida: Partida
+## Onde gravar os presets quando um salvar é aceito; vazio, não grava.
+var _caminho_dos_presets: String
 
 
-func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
+func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_presets := "") -> void:
 	_partida = partida
+	_caminho_dos_presets = caminho_dos_presets
 	painel = painel_do_castelo
 	painel.confirmar.connect(_ao_confirmar)
 	painel.repetir.connect(_partida.repetir_ultima_tropa)
@@ -64,6 +67,9 @@ func _ao_confirmar(unidades: Array[FichaUnidade], preset: int) -> void:
 func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 	if _partida.salvar_preset(indice, unidades) == Recusa.NENHUMA:
 		_reabastecer_os_presets()
+		# Falha ao gravar não quebra nada nem avisa o jogador [C]: o preset vale na partida.
+		if not _caminho_dos_presets.is_empty():
+			PresetsDoJogador.guardar(_partida.tropas, _caminho_dos_presets)
 
 
 func _reabastecer_os_presets() -> void:
