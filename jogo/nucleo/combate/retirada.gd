@@ -1,14 +1,14 @@
 class_name Retirada
 extends RefCounted
 ## A retirada e a luta no caminho. Retirada (GDD §11.5): a ordem de mover encerra o combate da
-## tropa e solta os inimigos que tinham vínculo com ela; a tropa e eles se ignoram até ela chegar
-## ao ponto de defesa novo (`Tropa.recuando_de`), "assim a retirada sempre funciona" (decisões #66
-## e #129, opção A). Sem lentidão, ataque de oportunidade, custo ou recarga: a ordem não mexe na
-## espera de ninguém nem no andar da tropa. Chegar não apaga a lista (decisão do controlador
-## depois da revisão [C]): parada no ponto, cada um continua ignorado enquanto continua ao alcance
-## dela e sai quando sai (`podar`); "a não ser que outra unidade entre no raio dele": quem pode
-## pegá-lo é outra tropa. Luta no caminho (GDD §5.3): a tropa que anda e encontra
-## outro inimigo para e luta, e só depois segue (`marcar_quem_luta`). Quem usa é o `Combate`.
+## tropa e solta os inimigos que tinham vínculo com ela (`Tropa.recuando_de`); a tropa e eles se
+## ignoram, "assim a retirada sempre funciona" (decisões #66 e #129, opção A). Sem lentidão, ataque
+## de oportunidade, custo ou recarga: a ordem não mexe na espera de ninguém nem no andar da tropa.
+## Enquanto ela anda, ninguém sai da lista por distância. Chegar não apaga a lista (decisões do
+## controlador na revisão [C]): parada no ponto, cada um sai quando sai do alcance dela ou quando
+## outra tropa o pega ("a não ser que outra unidade entre no raio dele"), em `podar`. Quem morre
+## ou chega ao castelo sai sempre. Luta no caminho (GDD §5.3): a tropa que anda e encontra outro
+## inimigo para e luta, e só depois segue (`marcar_quem_luta`). Quem usa é o `Combate`.
 
 var _mapa: Mapa
 var _fase: FichaFase
@@ -37,7 +37,7 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		# Vínculo [C]: bloqueado ou ajudado por unidade dela, com presa nela, ou ao alcance.
 		var vinculo := da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id)
-		if not tropa.recuando_de.has(inimigo.id) and (vinculo or _ao_alcance(tropa, inimigo, ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)):
+		if not tropa.recuando_de.has(inimigo.id) and (vinculo or _ao_alcance(tropa, inimigo, _mapa.ponto_do(inimigo), ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)):
 			tropa.recuando_de.append(inimigo.id)
 		if da_tropa.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
@@ -48,10 +48,16 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	tropa.lutando_no_caminho = false
 
 
-## No começo da decisão de bloqueios: a tropa parada no ponto tira da lista quem saiu do alcance
-## dela (ou de campo). Andando, ninguém sai por distância.
-func podar(grupos: Array[MedidasDoPasso.Grupo], inimigo_por_id: Dictionary) -> void:
-	for grupo in grupos:
+## No começo da decisão de bloqueios, logo depois de montar as medidas: a tropa parada no ponto
+## tira da lista quem saiu de campo, quem está engajado com outra tropa [C] (`_com_outra_tropa`)
+## e quem saiu do alcance dela. Andando, ninguém sai da lista por isso. Os vínculos olhados são os
+## do passo anterior; as posições, as do começo do passo.
+func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: Dictionary) -> void:
+	# Uma vez por passo, por inimigo da lista: o ponto dele e, se arqueiro, os ids das tropas com
+	# unidade viva no raio dele.
+	var pontos: Dictionary = {}
+	var tropas_no_raio: Dictionary = {}
+	for grupo in medidas.grupos:
 		var lista := grupo.tropa.recuando_de
 		if not grupo.no_ponto or lista.is_empty():
 			continue
@@ -59,8 +65,51 @@ func podar(grupos: Array[MedidasDoPasso.Grupo], inimigo_por_id: Dictionary) -> v
 		var raio_do_corpo_a_corpo := _maior_raio(grupo.tropa, false)
 		for k in range(lista.size() - 1, -1, -1):
 			var inimigo: Inimigo = inimigo_por_id.get(lista[k])
-			if inimigo == null or not _ao_alcance(grupo.tropa, inimigo, grupo.ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo):
+			if inimigo == null:
 				lista.remove_at(k)
+				continue
+			if not pontos.has(inimigo.id):
+				pontos[inimigo.id] = _mapa.ponto_do(inimigo)
+			var ponto_dele: Vector2 = pontos[inimigo.id]
+			var ao_alcance := _ao_alcance(grupo.tropa, inimigo, ponto_dele, grupo.ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)
+			if not ao_alcance or _com_outra_tropa(grupo.tropa, inimigo, ponto_dele, medidas, unidade_por_id, tropas_no_raio):
+				lista.remove_at(k)
+
+
+## Outra tropa o pegou (GDD §11.5, "a não ser que outra unidade entre no raio dele") [C]: ele está
+## bloqueado por unidade de outra tropa, tem presa em unidade de outra tropa, ou é arqueiro inimigo
+## livre com unidade viva de outra tropa no raio dele, que não recua dele (é nela que ele atira).
+func _com_outra_tropa(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, medidas: MedidasDoPasso, unidade_por_id: Dictionary, tropas_no_raio: Dictionary) -> bool:
+	var bloqueadora: Unidade = unidade_por_id.get(inimigo.bloqueador)
+	if bloqueadora != null and bloqueadora.tropa != tropa.id:
+		return true
+	var presa: Unidade = unidade_por_id.get(inimigo.presa)
+	if presa != null and presa.tropa != tropa.id:
+		return true
+	if not inimigo.ficha.a_distancia or inimigo.bloqueador != 0:
+		return false
+	if not tropas_no_raio.has(inimigo.id):
+		tropas_no_raio[inimigo.id] = _tropas_no_raio(medidas, inimigo, ponto_dele)
+	for id: int in tropas_no_raio[inimigo.id]:
+		if id != tropa.id and not medidas.grupos[medidas.indice_da_tropa(id)].tropa.recuando_de.has(inimigo.id):
+			return true
+	return false
+
+
+## Os ids das tropas com unidade viva a até o raio do inimigo, em linha reta; as tropas longe são
+## puladas pelo círculo das unidades.
+func _tropas_no_raio(medidas: MedidasDoPasso, inimigo: Inimigo, ponto: Vector2) -> Array[int]:
+	medidas.preparar_grupos()
+	var limite := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
+	var ids: Array[int] = []
+	for grupo in medidas.grupos:
+		if grupo.centro.distance_to(ponto) - grupo.espalhamento > limite:
+			continue
+		for unidade in grupo.tropa.unidades:
+			if unidade.vida > 0.0 and unidade.pos.distance_to(ponto) <= limite:
+				ids.append(grupo.tropa.id)
+				break
+	return ids
 
 
 ## A tropa fora do ponto de defesa em combate não anda (controle coletivo, GDD §5.3) [C]: para
@@ -124,8 +173,7 @@ static func esquecer(tropas: Tropas, inimigo: Inimigo) -> void:
 ## "encontrar um inimigo no trajeto", GDD §5.3, é encontrar um que não estava ao alcance na hora
 ## da ordem) e a de quem continua na lista depois da chegada. Cobre toda interação do passo: o
 ## bloqueio, a ajuda, a mira, a presa e o arqueiro inimigo medem igual ou menos.
-func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto: Vector2, raio_dos_arqueiros: float, raio_do_corpo_a_corpo: float) -> bool:
-	var ponto_dele := _mapa.ponto_do(inimigo)
+func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, ponto: Vector2, raio_dos_arqueiros: float, raio_do_corpo_a_corpo: float) -> bool:
 	if raio_dos_arqueiros >= 0.0 and ponto.distance_to(ponto_dele) <= raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE:
 		return true
 	if raio_do_corpo_a_corpo >= 0.0 and MedidasDoPasso.alcanca(_mapa, tropa.posicao, ponto, inimigo, raio_do_corpo_a_corpo):

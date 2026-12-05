@@ -241,3 +241,46 @@ func test_20_tropas_andando_em_meio_a_60_inimigos_rodam_200_passos_em_menos_de_4
 	assert_gt(recuando, 20, "as tropas recuam de vários inimigos")
 	assert_gt(lutando, 0, "e param para lutar no caminho")
 	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_20_tropas_paradas_com_listas_grandes_rodam_200_passos_em_menos_de_4_s() -> void:
+	# Segunda rodada da revisão da N9c: o caso em que a poda de `recuando_de` trabalha. Tropas de 10
+	# arqueiros de raio 60 (alcançam o mapa todo) nas três rotas, de s = 1 a s = 19, e 60 inimigos
+	# imortais andando. Todas recebem ordem para o próprio ponto: cada uma recua dos 60 e fica parada
+	# no ponto, então em todo passo a poda confere 20 × 60 ids (ao alcance e engajado com outra
+	# tropa, que inclui o arqueiro inimigo contra as unidades das outras tropas).
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 60.0
+	var dez: Array[FichaUnidade] = []
+	for _i in 10:
+		dez.append(arqueiro)
+	for i in 20:
+		Fabrica.tropa_parada(partida, dez, Posicao.na_rota(i % 3, 1.0 + (i / 3) * 3.0))
+	var corpo_a_corpo := Fabrica.inimigo()
+	corpo_a_corpo.vida = 1000000.0
+	var arqueiro_inimigo := Fabrica.inimigo()
+	arqueiro_inimigo.vida = 1000000.0
+	arqueiro_inimigo.linha = FichaUnidade.Linha.ARQUEIRO
+	arqueiro_inimigo.a_distancia = true
+	arqueiro_inimigo.raio = 2.0
+	arqueiro_inimigo.velocidade_do_projetil = 20.0
+	for i in 60:
+		var inimigo := partida.criar_inimigo(arqueiro_inimigo if i % 3 == 0 else corpo_a_corpo, i % 3)
+		inimigo.s = (i / 3) * 1.0
+	var ids := 0
+	for tropa in partida.tropas.em_campo:
+		assert_eq(partida.mover_tropa(tropa.id, partida.mapa.ponto_de(tropa.ponto_de_defesa)), Recusa.NENHUMA)
+		assert_true(partida.tropas.esta_no_ponto(tropa))
+		ids += tropa.recuando_de.size()
+	assert_eq(ids, 1200, "cada tropa recua dos 60")
+	var inicio := Time.get_ticks_msec()
+	var conferidos := 0
+	for _i in 200:
+		for tropa in partida.tropas.em_campo:
+			conferidos += tropa.recuando_de.size()
+		partida.avancar_passo()
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("20 tropas paradas com listas grandes, 200 passos: %d ms (%d ids conferidos pela poda)" % [gasto, conferidos])
+	assert_gt(conferidos, 100000, "as listas continuam grandes: a poda trabalha em todo passo")
+	assert_lt(gasto, LIMITE_EM_MS)

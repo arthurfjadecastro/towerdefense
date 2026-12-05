@@ -88,6 +88,13 @@ func _ids(inimigos: Array) -> Array[int]:
 	return ids
 
 
+func _ids_das_unidades(tropa: Tropa) -> Array[int]:
+	var ids: Array[int] = []
+	for unidade in tropa.unidades:
+		ids.append(unidade.id)
+	return ids
+
+
 # --- Quem entra em `recuando_de` ---
 
 
@@ -224,6 +231,9 @@ func test_chegando_com_o_solto_ao_alcance_ele_continua_ignorado_e_sai_da_lista_a
 	var inimigo := _rapido_em(7.0)
 	_ate_a_chamada(50)
 	partida.mover_tropa(tropa.id, Vector2(0, -10))
+	_ate_a_chamada(149)
+	assert_eq(tropa.recuando_de, _ids([inimigo]))
+	assert_false(partida.tropas.esta_no_ponto(tropa), "ainda andando na 149")
 	_ate_a_chamada(150)
 	assert_true(partida.tropas.esta_no_ponto(tropa))
 	assert_almost_eq(inimigo.s, 17.0, 0.0001)
@@ -497,6 +507,134 @@ func test_a_tropa_de_arqueiros_mandada_embora_sai_do_lugar() -> void:
 	assert_almost_eq(tropa.posicao.s, 13.0, 0.0001)
 	assert_false(tropa.lutando_no_caminho)
 	assert_eq(outro.vida, 100.0)
+
+
+# --- Quando outra tropa o pega (segunda rodada da revisão, decisão do controlador [C]) ---
+
+
+## Lançamentos novos (chamada, alvo) até a chamada `ultima`, sem contar as flechas já no ar.
+func _lancamentos_novos_ate(ultima: int) -> Array:
+	var vistos: Dictionary = {}
+	for projetil in partida.projeteis.em_voo:
+		vistos[projetil.id] = true
+	var lancamentos: Array = []
+	while partida.relogio.passo < ultima:
+		partida.avancar_passo()
+		for projetil in partida.projeteis.em_voo:
+			if not vistos.has(projetil.id):
+				vistos[projetil.id] = true
+				lancamentos.append([partida.relogio.passo, projetil.alvo])
+	return lancamentos
+
+
+func test_parada_ela_atira_no_solto_que_outra_tropa_bloqueia_ao_alcance_dela() -> void:
+	# Arqueiros (raio 7) da tropa A em s = 10; o inimigo (vida 1000) nasce em s = 3,5, a 6,5 u: os
+	# arqueiros atiram nele na 1. Ordem depois da 1 para s = 15, (0,-10): 5 u, A chega na 101. A
+	# tropa B, de infantaria, parada em s = 12. A decisão da chamada n o vê em s = 3,5 + 0,05 ×
+	# (n − 1): A, parada desde a 101, o tem ao alcance e o ignora enquanto ele só passa (não está
+	# engajado com ninguém); B o bloqueia na 111 (s = 9, a 3 u a pé). Na 112 ele sai da lista de A
+	# (engajado com outra tropa) e os arqueiros dela atiram nele, a 6 u.
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(7.0))
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 12.0)
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = 3.5
+	_ate_a_chamada(1)
+	partida.mover_tropa(a.id, Vector2(0, -10))
+	assert_eq(a.recuando_de, _ids([inimigo]))
+	_ate_a_chamada(101)
+	assert_true(partida.tropas.esta_no_ponto(a))
+	var lancamentos := _lancamentos_novos_ate(110)
+	assert_eq(lancamentos, [], "ao alcance e só passando: continua ignorado")
+	assert_eq(a.recuando_de, _ids([inimigo]))
+	_ate_a_chamada(111)
+	assert_true(_ids_das_unidades(b).has(inimigo.bloqueador), "B o bloqueia na 111")
+	assert_eq(a.recuando_de, _ids([inimigo]))
+	lancamentos = _lancamentos_novos_ate(112)
+	assert_eq(a.recuando_de, [] as Array[int], "engajado com B: sai da lista na 112")
+	assert_eq(lancamentos, [[112, inimigo.id], [112, inimigo.id]], "e os arqueiros de A atiram nele")
+
+
+func test_parada_ela_ajuda_a_bater_no_solto_que_outra_tropa_bloqueia() -> void:
+	# A, de 2 infantarias em s = 10, bloqueia o inimigo posto em s = 7 na 1 e recebe ordem para o
+	# próprio ponto: as duas ficam livres e ele, na lista, anda desde a 2; a decisão da chamada n o
+	# vê em s = 7 + 0,05 × (n − 2). B, de 1 infantaria em s = 14, o bloqueia na 82 (s = 11, a 3 u a
+	# pé), ao alcance de A (1 u a pé). Na 83 ele sai da lista de A e as duas passam a ajudar.
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 14.0, [Fabrica.infantaria()])
+	var inimigo := _parado_em(7.0, Fabrica.inimigo())
+	_ate_a_chamada(1)
+	assert_eq(inimigo.bloqueador, a.unidades[0].id)
+	partida.mover_tropa(a.id, Vector2(0, -15))
+	_ate_a_chamada(81)
+	assert_eq(inimigo.bloqueador, 0)
+	assert_eq(a.recuando_de, _ids([inimigo]))
+	_ate_a_chamada(82)
+	assert_eq(inimigo.bloqueador, b.unidades[0].id, "B o bloqueia na 82")
+	for unidade in a.unidades:
+		assert_eq(unidade.alvo, 0, "na 82 ainda na lista de A")
+	_ate_a_chamada(83)
+	assert_eq(a.recuando_de, [] as Array[int])
+	for unidade in a.unidades:
+		assert_eq(unidade.alvo, inimigo.id, "na 83 A ajuda")
+
+
+func test_andando_ela_continua_ignorando_o_solto_que_outra_tropa_bloqueia() -> void:
+	# A cena do primeiro teste desta parte, com A mandada para s = 19, (0,-6): 9 u, chega na 181.
+	# B bloqueia o inimigo na 111, quando A ainda anda (s = 15,5, a 6,5 u dele): ele continua na
+	# lista, ela não atira nem para. Chegando, ela está a 10 u dele: sai da lista na 182 por estar
+	# fora do alcance.
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(7.0))
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 12.0)
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = 3.5
+	_ate_a_chamada(1)
+	partida.mover_tropa(a.id, Vector2(0, -6))
+	var lancamentos := _lancamentos_novos_ate(181)
+	assert_true(_ids_das_unidades(b).has(inimigo.bloqueador))
+	assert_eq(lancamentos, [], "andando, não atira nele")
+	assert_eq(a.recuando_de, _ids([inimigo]), "andando, ele continua na lista")
+	assert_true(partida.tropas.esta_no_ponto(a), "chega na 181, sem parar")
+	_ate_a_chamada(182)
+	assert_eq(a.recuando_de, [] as Array[int])
+
+
+func test_o_arqueiro_inimigo_com_outra_tropa_no_raio_dele_sai_da_lista() -> void:
+	# A, de arqueiros (raio 7) em s = 10; o arqueiro inimigo (raio 7) nasce em s = 4, a 6 u: os dois
+	# lados atiram na 1. Ordem para o próprio ponto depois da 1: ele entra na lista e anda desde a 2;
+	# a decisão da chamada n o vê em s = 4 + 0,05 × (n − 2). B, de infantaria em s = 15, unidades em
+	# (±0,5;-10): ele as tem no raio quando 0,25 + (15 − s)² ≤ 49, s ≥ 8,018: na 83 (s = 8,05). A
+	# poda olha as posições do começo do passo: na 83 ele já tem unidade de B no raio, sai da lista
+	# de A, e na mesma decisão mira a unidade viva mais próxima, que é de A (a 1,96 u; empate, a de
+	# menor id). Os arqueiros de A atiram nele, ele atira em A e para.
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(7.0))
+	Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	var arqueiro := partida.criar_inimigo(_ficha_do_arqueiro_inimigo(), 0)
+	arqueiro.s = 4.0
+	_ate_a_chamada(1)
+	partida.mover_tropa(a.id, Vector2(0, -15))
+	assert_eq(a.recuando_de, _ids([arqueiro]))
+	var vistos: Dictionary = {}
+	for projetil in partida.projeteis.em_voo:
+		vistos[projetil.id] = true
+	for n in range(2, 84):
+		_ate_a_chamada(n)
+		var novos: Array = []
+		for projetil in partida.projeteis.em_voo:
+			if not vistos.has(projetil.id):
+				vistos[projetil.id] = true
+				novos.append([projetil.lado_do_alvo, projetil.alvo])
+		if n < 83:
+			assert_eq(novos, [], "chamada %d" % n)
+			assert_eq(a.recuando_de, _ids([arqueiro]), "chamada %d" % n)
+		else:
+			assert_eq(a.recuando_de, [] as Array[int], "sai da lista de A na 83")
+			var inimigo := FichaUnidade.Lado.INIMIGO
+			assert_eq(novos, [[inimigo, arqueiro.id], [inimigo, arqueiro.id], [FichaUnidade.Lado.JOGADOR, a.unidades[0].id]], "A atira nele e ele em A")
+	assert_almost_eq(arqueiro.s, 8.05, 0.0001, "parou para atirar")
 
 
 # --- A lista cresce e encolhe ---
