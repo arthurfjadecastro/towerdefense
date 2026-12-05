@@ -134,3 +134,24 @@ func test_as_recusas_das_torres_direto_no_sistema() -> void:
 	assert_eq(partida.torres.recusa_de_evoluir(0, 1), Recusa.SEM_TORRE)
 	partida.relogio.pausar_tatica()
 	assert_eq(partida.torres.recusa_de_construir(0), Recusa.NENHUMA, "a pausa é da partida, não das torres")
+
+
+# Revisão da N15: custo negativo na ficha não é Ouro de graça. Antes da N15 o comando devolvia
+# SEM_OURO (o pagamento recusa quantia negativa); a consulta e o comando têm de concordar.
+func test_custo_negativo_de_construir_e_sem_ouro_e_nada_e_construido() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.torre.custo_ouro = -10
+	partida = Partida.new(fase)
+	var ouro := partida.economia.ouro
+	assert_eq(_confere_construir(0), Recusa.SEM_OURO)
+	assert_null(partida.torres.no_ponto(0))
+	assert_eq(partida.economia.ouro, ouro)
+
+
+func test_custo_negativo_de_evoluir_e_sem_ouro_e_nada_evolui() -> void:
+	partida.fase.torre.niveis[1].custo_ouro = -10
+	assert_eq(partida.construir_torre(0), Recusa.NENHUMA)
+	var ouro := partida.economia.ouro
+	assert_eq(_confere_evoluir(0), Recusa.SEM_OURO)
+	assert_eq(partida.torres.no_ponto(0).nivel, 0)
+	assert_eq(partida.economia.ouro, ouro)

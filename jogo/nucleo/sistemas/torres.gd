@@ -64,7 +64,7 @@ func recusa_de_construir(indice: int) -> StringName:
 		return Recusa.PONTO_INVALIDO
 	if no_ponto(indice) != null:
 		return Recusa.PONTO_OCUPADO
-	if _ficha.custo_ouro > _economia.ouro:
+	if not _economia.pode_pagar_ouro(_ficha.custo_ouro):
 		return Recusa.SEM_OURO
 	return Recusa.NENHUMA
 
@@ -96,7 +96,7 @@ func recusa_de_evoluir(indice: int, era: int) -> StringName:
 	var proximo := _ficha.niveis[torre.nivel + 1]
 	if proximo.era_exigida > era:
 		return Recusa.ERA_INSUFICIENTE
-	if proximo.custo_ouro > _economia.ouro:
+	if not _economia.pode_pagar_ouro(proximo.custo_ouro):
 		return Recusa.SEM_OURO
 	return Recusa.NENHUMA
 

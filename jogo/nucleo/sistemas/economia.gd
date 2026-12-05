@@ -88,10 +88,16 @@ func pagar_comida(quantia: int) -> bool:
 
 
 func pagar_ouro(quantia: int) -> bool:
-	if quantia < 0 or quantia > ouro:
+	if not pode_pagar_ouro(quantia):
 		return false
 	ouro -= quantia
 	return true
+
+
+## O que `pagar_ouro` aceita: quantia não negativa que o saldo cobre. Quem confere antes de pagar
+## (as recusas das torres) usa isto, para a consulta e o pagamento não divergirem.
+func pode_pagar_ouro(quantia: int) -> bool:
+	return quantia >= 0 and quantia <= ouro
 
 
 ## Fração de uma quantia, arredondada para o inteiro mais próximo, meio para cima.
