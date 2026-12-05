@@ -1,0 +1,64 @@
+extends GutTest
+# A praia de Troia como dado (GDD §2.2, §9, §10). Números [P]: proposta aguardando o John.
+
+var ficha: FichaFase
+var mapa: Mapa
+
+
+func before_each() -> void:
+	ficha = Catalogo.fase(&"praia_de_troia")
+	mapa = Mapa.new(ficha)
+
+
+func test_catalogo_de_fases() -> void:
+	assert_eq(Catalogo.FASES, [&"praia_de_troia"])
+	assert_not_null(ficha)
+	assert_eq(ficha.id, &"praia_de_troia")
+	assert_null(Catalogo.fase(&"nao_existe"))
+
+
+func test_tres_rotas_de_50_a_65_u() -> void:
+	assert_eq(mapa.rotas.size(), 3)
+	for i in mapa.rotas.size():
+		assert_between(mapa.rotas[i].comprimento, 50.0, 65.0, "comprimento da rota %d" % i)
+
+
+func test_mapa_sem_problemas() -> void:
+	assert_eq(mapa.problemas(), PackedStringArray())
+
+
+func test_fins_de_rota_espacados() -> void:
+	for i in mapa.rotas.size():
+		for j in range(i + 1, mapa.rotas.size()):
+			assert_gte(mapa.rotas[i].fim().distance_to(mapa.rotas[j].fim()), 5.0, "fins %d e %d" % [i, j])
+
+
+func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
+	assert_eq(ficha.pontos_de_torre.size(), 4)
+	var folga := ficha.largura_da_rota / 2.0 + 1.0
+	for p in ficha.pontos_de_torre:
+		assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
+		assert_gt(p.distance_to(ficha.portao), ficha.raio_do_castelo, "%s fora do castelo" % p)
+		for i in mapa.rotas.size():
+			var r := mapa.rotas[i]
+			var perto := p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
+			assert_gte(perto, folga, "%s longe da rota %d" % [p, i])
+
+
+func test_pontos_das_rotas_dentro_dos_limites() -> void:
+	for pontos in ficha.rotas:
+		for p in pontos:
+			assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
+
+
+func test_numeros_da_fase() -> void:
+	assert_almost_eq(ficha.velocidade_base, 1.2, 0.001)
+	assert_almost_eq(ficha.raio_do_castelo, 7.0, 0.001)
+	assert_eq(ficha.portao, Vector2(0, 27))
+	assert_almost_eq(ficha.largura_da_rota, 5.0, 0.001)
+
+
+func test_infantaria_atravessa_cada_rota_em_40_a_55_s() -> void:
+	for i in mapa.rotas.size():
+		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
+		assert_between(tempo, 40.0, 55.0, "tempo da rota %d" % i)

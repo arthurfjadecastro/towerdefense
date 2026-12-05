@@ -1,0 +1,84 @@
+extends GutTest
+# Rota: caminho em linha quebrada, percorrido por distância s (GDD §10).
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+var r: Rota
+
+
+func before_each() -> void:
+	r = Rota.new(Fabrica.fase_de_teste().rotas[2])
+
+
+func _assert_vetor(obtido: Vector2, esperado: Vector2) -> void:
+	assert_almost_eq(obtido.x, esperado.x, 0.001, "x de %s" % obtido)
+	assert_almost_eq(obtido.y, esperado.y, 0.001, "y de %s" % obtido)
+
+
+func test_comprimento_inicio_e_fim() -> void:
+	assert_almost_eq(r.comprimento, 30.0, 0.001)
+	_assert_vetor(r.inicio(), Vector2(25, -10))
+	_assert_vetor(r.fim(), Vector2(5, 0))
+
+
+func test_ponto_em() -> void:
+	_assert_vetor(r.ponto_em(0.0), Vector2(25, -10))
+	_assert_vetor(r.ponto_em(5.0), Vector2(25, -5))
+	_assert_vetor(r.ponto_em(10.0), Vector2(25, 0))
+	_assert_vetor(r.ponto_em(20.0), Vector2(15, 0))
+	_assert_vetor(r.ponto_em(30.0), Vector2(5, 0))
+
+
+func test_ponto_em_fora_da_rota_vale_a_ponta() -> void:
+	_assert_vetor(r.ponto_em(-3.0), Vector2(25, -10))
+	_assert_vetor(r.ponto_em(99.0), Vector2(5, 0))
+
+
+func test_direcao_em() -> void:
+	_assert_vetor(r.direcao_em(5.0), Vector2(0, 1))
+	_assert_vetor(r.direcao_em(20.0), Vector2(-1, 0))
+	_assert_vetor(r.direcao_em(-3.0), Vector2(0, 1))
+
+
+func test_direcao_num_vertice_e_a_do_trecho_seguinte() -> void:
+	_assert_vetor(r.direcao_em(10.0), Vector2(-1, 0))
+
+
+func test_direcao_no_fim_e_a_do_ultimo_trecho() -> void:
+	_assert_vetor(r.direcao_em(30.0), Vector2(-1, 0))
+
+
+func test_s_mais_proximo() -> void:
+	assert_almost_eq(r.s_mais_proximo(Vector2(27, -5)), 5.0, 0.001)
+	assert_almost_eq(r.s_mais_proximo(Vector2(15, 3)), 20.0, 0.001)
+	assert_almost_eq(r.s_mais_proximo(Vector2(40, -20)), 0.0, 0.001)
+	assert_almost_eq(r.s_mais_proximo(Vector2(0, 0)), 30.0, 0.001)
+	assert_almost_eq(r.s_mais_proximo(Vector2(26, 1)), 10.0, 0.001)
+
+
+func test_pontos_repetidos_nao_dao_nan() -> void:
+	var rr := Rota.new(PackedVector2Array([Vector2(0, 0), Vector2(0, 0), Vector2(10, 0)]))
+	assert_almost_eq(rr.comprimento, 10.0, 0.001)
+	_assert_vetor(rr.ponto_em(5.0), Vector2(5, 0))
+	var d := rr.direcao_em(0.0)
+	_assert_vetor(d, Vector2(1, 0))
+	assert_false(is_nan(d.x) or is_nan(d.y))
+	assert_false(is_nan(rr.s_mais_proximo(Vector2(4, 3))))
+
+
+func test_rota_de_um_ponto_so() -> void:
+	var rr := Rota.new(PackedVector2Array([Vector2(3, 4)]))
+	assert_almost_eq(rr.comprimento, 0.0, 0.001)
+	_assert_vetor(rr.ponto_em(7.0), Vector2(3, 4))
+	assert_almost_eq(rr.s_mais_proximo(Vector2(9, 9)), 0.0, 0.001)
+
+
+func test_rota_vazia() -> void:
+	var rr := Rota.new(PackedVector2Array())
+	assert_almost_eq(rr.comprimento, 0.0, 0.001)
+	_assert_vetor(rr.ponto_em(1.0), Vector2(0, 0))
+
+
+func test_numero_de_pontos() -> void:
+	assert_eq(r.numero_de_pontos(), 3)
+	assert_eq(Rota.new(PackedVector2Array()).numero_de_pontos(), 0)
