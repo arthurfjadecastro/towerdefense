@@ -61,6 +61,7 @@ func avancar_passo() -> void:
 		return
 	_etapa_de_ondas()
 	_etapa_de_renda()
+	combate.decidir_bloqueios(tropas, inimigos)
 	_mover_inimigos()
 	_mover_tropas()
 	combate.mover_unidades(tropas, inimigos)
@@ -338,8 +339,11 @@ func _etapa_de_renda() -> void:
 	economia.renda_do_passo(rodados, fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 
 
+## O bloqueado não anda (GDD §11).
 func _mover_inimigos() -> void:
 	for inimigo in inimigos:
+		if inimigo.bloqueador != 0:
+			continue
 		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
 
 
