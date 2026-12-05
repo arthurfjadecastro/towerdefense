@@ -24,3 +24,13 @@ extends Resource
 @export var ondas: Array[FichaOnda]
 ## Segundos entre o início de uma onda e o início da seguinte (D4).
 @export var espera_entre_ondas: float
+## Saldo no começo da fase (GDD §4.1).
+@export var comida_inicial: int
+@export var ouro_inicial: int
+## Renda por tempo, a partir da primeira onda (GDD §4.2).
+@export var renda_de_comida_por_segundo: int
+@export var renda_de_ouro_por_segundo: int
+## Fração do custo da unidade devolvida em Comida quando ela morre (GDD §4.4).
+@export var retorno_por_unidade_morta: float
+## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
+@export var extra_da_antecipacao: float

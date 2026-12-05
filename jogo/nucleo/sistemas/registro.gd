@@ -13,6 +13,15 @@ var antecipacoes := 0
 var antecipacoes_por_toque_duplo := 0
 ## Soma dos passos pulados pelas antecipações.
 var passos_antecipados := 0
+## Inimigos mortos e o que a economia recebeu, por fonte (GDD §4).
+var abates := 0
+var comida_por_tempo := 0
+var ouro_por_tempo := 0
+var comida_por_abate := 0
+var ouro_por_abate := 0
+var comida_por_retorno := 0
+var comida_por_antecipacao := 0
+var ouro_por_antecipacao := 0
 ## Duração da partida em passos.
 var passos := 0
 ## Um `Partida.Estado`.
@@ -50,6 +59,14 @@ func como_texto() -> String:
 		"antecipações: %d" % antecipacoes,
 		"antecipações por toque duplo: %d" % antecipacoes_por_toque_duplo,
 		"passos antecipados: %d" % passos_antecipados,
+		"abates: %d" % abates,
+		"comida por tempo: %d" % comida_por_tempo,
+		"ouro por tempo: %d" % ouro_por_tempo,
+		"comida por abate: %d" % comida_por_abate,
+		"ouro por abate: %d" % ouro_por_abate,
+		"comida por retorno: %d" % comida_por_retorno,
+		"comida por antecipação: %d" % comida_por_antecipacao,
+		"ouro por antecipação: %d" % ouro_por_antecipacao,
 	]
 	return "\n".join(linhas)
 
