@@ -177,9 +177,22 @@ func test_duas_chegadas_no_mesmo_passo_zerando_as_vidas_e_derrota() -> void:
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	partida.entrada_encerrada = true
+	partida.recolher_eventos()
 	_passos(400)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.vidas, 0)
+	var eventos := partida.recolher_eventos()
+	var chegadas := _eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_CHEGOU)
+	assert_eq(chegadas.size(), 2)
+	assert_eq(chegadas[0].inimigo, 1)
+	assert_eq(chegadas[0].valor, 1, "o primeiro tira a última vida")
+	assert_eq(chegadas[1].inimigo, 2)
+	assert_eq(chegadas[1].valor, 0, "o segundo chega com as vidas já em zero")
+	var fins := _eventos_do_tipo(eventos, Evento.Tipo.FIM_DE_FASE)
+	assert_eq(fins.size(), 1)
+	assert_eq(fins[0].valor, Partida.Estado.DERROTA)
+	assert_eq(partida.registro.chegadas_por_rota, [2, 0, 0] as Array[int])
+	assert_eq(partida.registro.vidas_perdidas_por_rota, [1, 0, 0] as Array[int])
 
 
 func test_estrelas_na_vitoria() -> void:
@@ -275,3 +288,28 @@ func test_desistir_registra_o_passo_do_relogio() -> void:
 	assert_eq(partida.registro.resultado, Partida.Estado.DERROTA)
 	assert_eq(partida.registro.estrelas, 0)
 	assert_eq(partida.registro.vidas_no_fim, 20)
+
+
+func test_a_lista_de_inimigos_e_sempre_a_mesma_instancia() -> void:
+	var lista := partida.inimigos
+	partida.criar_inimigo(Fabrica.inimigo(), 0)
+	partida.criar_inimigo(Fabrica.inimigo(1.5), 0)
+	_passos(400)
+	assert_same(partida.inimigos, lista)
+	assert_eq(lista.size(), 0)
+
+
+func test_onda_negativa_vale_fora_de_onda() -> void:
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0, -3)
+	assert_eq(inimigo.onda, 0)
+	_passos(400)
+	assert_eq(partida.registro.vidas_perdidas_por_onda, [1] as Array[int])
+
+
+func test_derrota_por_chegada_registra_duracao_e_vidas() -> void:
+	partida.vidas = 1
+	partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_passos(400)
+	assert_eq(partida.estado, Partida.Estado.DERROTA)
+	assert_eq(partida.registro.passos, 400)
+	assert_eq(partida.registro.vidas_no_fim, 0)

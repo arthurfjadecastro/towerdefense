@@ -65,7 +65,7 @@ func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.rota = rota
 	inimigo.s = 0.0
 	inimigo.vida = ficha.vida
-	inimigo.onda = onda
+	inimigo.onda = maxi(onda, 0)
 	inimigos.append(inimigo)
 	registro.inimigos_criados += 1
 	_emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
@@ -106,16 +106,18 @@ func _mover_inimigos() -> void:
 
 
 func _chegadas_ao_castelo() -> void:
-	var ainda_vivos: Array[Inimigo] = []
+	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - FOLGA_DA_CHEGADA:
-			var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
-			vidas -= tiradas
-			registro.contar_chegada(inimigo.rota, inimigo.onda, tiradas)
-			_emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
-		else:
-			ainda_vivos.append(inimigo)
-	inimigos = ainda_vivos
+			chegaram.append(inimigo)
+	for inimigo in chegaram:
+		inimigos.erase(inimigo)
+		# Com as vidas já em zero (duas chegadas no mesmo passo) a chegada ainda conta
+		# no registro e no evento, com zero vidas tiradas.
+		var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
+		vidas -= tiradas
+		registro.contar_chegada(inimigo.rota, inimigo.onda, tiradas)
+		_emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
 
 
 ## A derrota vem antes da vitória.
