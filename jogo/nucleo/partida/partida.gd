@@ -18,8 +18,8 @@ var vidas: int
 var inimigos: Array[Inimigo] = []
 ## Não entra mais inimigo. Com ondas, a partida copia daqui a cada passo; sem ondas, quem alimenta avisa.
 var entrada_encerrada := false
-## Comandos aceitos: { "passo": int, "nome": StringName, "dados": Dictionary }.
-var comandos: Array[Dictionary] = []
+## Comandos de jogo aceitos, na ordem. Pausa e velocidade não entram: não mudam o resultado.
+var comandos: Array[Comando] = []
 ## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
 var ondas: Ondas
 
@@ -53,10 +53,9 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	_mover_inimigos()
 	_chegadas_ao_castelo()
-	_conferir_fim_de_fase()
+	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos rodados.
+	_conferir_fim_de_fase(relogio.passo + 1)
 	relogio.contar_passo()
-	if estado != Estado.EM_CURSO:
-		registro.passos = relogio.passo
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
@@ -74,6 +73,14 @@ func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	registro.inimigos_criados += 1
 	_emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
 	return inimigo
+
+
+## Um comando por linha: é o que a comparação de partidas roteirizadas confere.
+func comandos_como_texto() -> String:
+	var linhas: Array[String] = []
+	for comando in comandos:
+		linhas.append(comando.como_texto())
+	return "\n".join(linhas)
 
 
 ## Devolve os eventos acumulados desde a última chamada e esvazia a lista.
@@ -98,9 +105,8 @@ func estrelas() -> int:
 func desistir() -> StringName:
 	if estado != Estado.EM_CURSO:
 		return Recusa.PARTIDA_ENCERRADA
-	comandos.append({ "passo": relogio.passo, "nome": &"desistir", "dados": {} })
-	_terminar(Estado.DERROTA)
-	registro.passos = relogio.passo
+	comandos.append(Comando.new(relogio.passo, &"desistir"))
+	_terminar(Estado.DERROTA, relogio.passo)
 	return Recusa.NENHUMA
 
 
@@ -111,7 +117,7 @@ func chamar_primeira_onda() -> StringName:
 		return recusa
 	if ondas.ja_comecou():
 		return Recusa.ONDA_JA_CHAMADA
-	comandos.append({ "passo": relogio.passo, "nome": &"chamar_primeira_onda", "dados": {} })
+	comandos.append(Comando.new(relogio.passo, &"chamar_primeira_onda"))
 	_comecar_onda()
 	return Recusa.NENHUMA
 
@@ -125,7 +131,7 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	if not ondas.ja_comecou() or not ondas.ha_proxima():
 		return Recusa.SEM_PROXIMA_ONDA
 	var pulados := ondas.passos_para_a_proxima(relogio.passo)
-	comandos.append({ "passo": relogio.passo, "nome": &"antecipar_onda", "dados": { "origem": origem } })
+	comandos.append(Comando.new(relogio.passo, &"antecipar_onda", { "origem": origem }))
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
 		registro.antecipacoes += 1
@@ -160,7 +166,7 @@ func _etapa_de_ondas() -> void:
 	if ondas.ja_comecou() and ondas.passos_para_a_proxima(relogio.passo) == 0:
 		_comecar_onda()
 	for entrada in ondas.entradas_de(relogio.passo):
-		criar_inimigo(entrada["ficha"], entrada["rota"], entrada["onda"])
+		criar_inimigo(entrada.ficha, entrada.rota, entrada.onda)
 	entrada_encerrada = ondas.entrada_encerrada()
 
 
@@ -185,17 +191,18 @@ func _chegadas_ao_castelo() -> void:
 
 
 ## A derrota vem antes da vitória.
-func _conferir_fim_de_fase() -> void:
+func _conferir_fim_de_fase(passos_rodados: int) -> void:
 	if vidas <= 0:
-		_terminar(Estado.DERROTA)
+		_terminar(Estado.DERROTA, passos_rodados)
 	elif entrada_encerrada and inimigos.is_empty():
-		_terminar(Estado.VITORIA)
+		_terminar(Estado.VITORIA, passos_rodados)
 
 
-func _terminar(final: Estado) -> void:
+func _terminar(final: Estado, passos_rodados: int) -> void:
 	estado = final
 	registro.resultado = final
 	registro.vidas_no_fim = vidas
+	registro.passos = passos_rodados
 	registro.estrelas = estrelas()
 	_emitir(Evento.Tipo.FIM_DE_FASE, 0, -1, final)
 

@@ -9,8 +9,7 @@ var iniciadas := 0
 var _fichas: Array[FichaOnda]
 var _espera: int
 var _inicio_da_ultima := 0
-## Entradas ainda por vir: { "passo", "onda", "grupo", "k", "ficha", "rota" }.
-var _fila: Array[Dictionary] = []
+var _fila: Array[EntradaDeOnda] = []
 
 
 func _init(fichas: Array[FichaOnda], espera_em_passos: int) -> void:
@@ -54,44 +53,32 @@ func iniciar_proxima(passo: int) -> void:
 	for g in onda.grupos.size():
 		var grupo := onda.grupos[g]
 		for k in grupo.quantidade:
-			_fila.append({
-				"passo": passo + Relogio.passos_de(grupo.atraso + k * grupo.espacamento),
-				"onda": numero,
-				"grupo": g,
-				"k": k,
-				"ficha": grupo.inimigo,
-				"rota": grupo.rota,
-			})
+			var entrada := EntradaDeOnda.new()
+			entrada.passo = passo + Relogio.passos_de(grupo.atraso + k * grupo.espacamento)
+			entrada.onda = numero
+			entrada.grupo = g
+			entrada.k = k
+			entrada.ficha = grupo.inimigo
+			entrada.rota = grupo.rota
+			_fila.append(entrada)
 	iniciadas = numero
 	_inicio_da_ultima = passo
 
 
 ## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k.
-## Cada uma é { "ficha": FichaUnidade, "rota": int, "onda": int }.
-func entradas_de(passo: int) -> Array[Dictionary]:
-	var devidas: Array[Dictionary] = []
-	var restantes: Array[Dictionary] = []
+func entradas_de(passo: int) -> Array[EntradaDeOnda]:
+	var devidas: Array[EntradaDeOnda] = []
+	var restantes: Array[EntradaDeOnda] = []
 	for entrada in _fila:
-		if entrada["passo"] <= passo:
+		if entrada.passo <= passo:
 			devidas.append(entrada)
 		else:
 			restantes.append(entrada)
 	_fila = restantes
-	devidas.sort_custom(_vem_antes)
-	var saida: Array[Dictionary] = []
-	for entrada in devidas:
-		saida.append({ "ficha": entrada["ficha"], "rota": entrada["rota"], "onda": entrada["onda"] })
-	return saida
+	devidas.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
+	return devidas
 
 
 ## Todas as ondas começaram e já entrou o último inimigo.
 func entrada_encerrada() -> bool:
 	return not ha_proxima() and _fila.is_empty()
-
-
-# Ordem total (sem empates), porque o sort do Godot não é estável.
-static func _vem_antes(a: Dictionary, b: Dictionary) -> bool:
-	for chave in ["passo", "onda", "grupo", "k"]:
-		if a[chave] != b[chave]:
-			return a[chave] < b[chave]
-	return false

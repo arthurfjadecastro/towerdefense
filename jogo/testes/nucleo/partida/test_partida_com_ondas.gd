@@ -203,7 +203,7 @@ func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha() -> void:
 	assert_eq(partida.registro.inicio_das_ondas, [0, 200] as Array[int])
 	# Nada foi antecipado: o comando fica na lista, mas não conta como antecipação.
 	assert_eq(partida.comandos.size(), 2)
-	assert_eq(partida.comandos[1]["nome"], &"antecipar_onda")
+	assert_eq(partida.comandos[1].nome, &"antecipar_onda")
 	assert_eq(partida.registro.antecipacoes, 0)
 	assert_eq(partida.registro.passos_antecipados, 0)
 	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA).size(), 0)
@@ -242,11 +242,19 @@ func test_comandos_aceitos_ficam_na_lista() -> void:
 	_rodar(20)
 	partida.antecipar_onda()
 	assert_eq(partida.comandos.size(), 2)
-	assert_eq(partida.comandos[0]["nome"], &"chamar_primeira_onda")
-	assert_eq(partida.comandos[0]["passo"], 0)
-	assert_eq(partida.comandos[1]["nome"], &"antecipar_onda")
-	assert_eq(partida.comandos[1]["passo"], 20)
-	assert_eq(partida.comandos[1]["dados"]["origem"], &"botao")
+	assert_eq(partida.comandos[0].nome, &"chamar_primeira_onda")
+	assert_eq(partida.comandos[0].passo, 0)
+	assert_eq(partida.comandos[1].nome, &"antecipar_onda")
+	assert_eq(partida.comandos[1].passo, 20)
+	assert_eq(partida.comandos[1].dados["origem"], &"botao")
+
+
+func test_comandos_como_texto_uma_linha_por_comando() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.antecipar_onda()
+	assert_eq(partida.comandos_como_texto(), "0 chamar_primeira_onda
+20 antecipar_onda origem=botao")
 
 
 func test_registro_da_antecipacao() -> void:
@@ -265,4 +273,4 @@ func test_registro_da_antecipacao_por_toque_duplo() -> void:
 	partida.antecipar_onda(&"toque_duplo")
 	assert_eq(partida.registro.antecipacoes, 1)
 	assert_eq(partida.registro.antecipacoes_por_toque_duplo, 1)
-	assert_eq(partida.comandos[1]["dados"]["origem"], &"toque_duplo")
+	assert_eq(partida.comandos[1].dados["origem"], &"toque_duplo")

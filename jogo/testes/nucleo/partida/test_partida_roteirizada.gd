@@ -37,7 +37,7 @@ func test_mesmo_roteiro_mesmo_registro() -> void:
 	var a := _rodar(_roteiro())
 	var b := _rodar(_roteiro())
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
-	assert_eq(a.comandos, b.comandos)
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
 func test_trocar_o_passo_de_uma_acao_muda_o_registro() -> void:
@@ -54,7 +54,7 @@ func test_desistir_no_meio() -> void:
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.registro.passos, 200)
 	assert_eq(partida.comandos.size(), 1)
-	assert_eq(partida.comandos[0]["passo"], 200)
+	assert_eq(partida.comandos[0].passo, 200)
 
 
 func _praia_sem_defesa() -> Partida:
