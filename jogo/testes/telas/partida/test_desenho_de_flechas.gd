@@ -113,3 +113,39 @@ func test_muitas_flechas_nenhuma_peca_sobrando_visivel() -> void:
 	partida.projeteis.em_voo.clear()
 	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos)
 	assert_eq(desenho.pecas_visiveis(), 0)
+
+
+## Flecha do arqueiro inimigo (N9b): o alvo é uma unidade do jogador, que pode ter o mesmo id de
+## um inimigo. A tela acha a unidade nas tropas, não entre os inimigos.
+func _flecha_para_unidade(unidade: Unidade, pos: Vector2) -> Projetil:
+	var flecha := Projetil.new()
+	flecha.lado_do_alvo = FichaUnidade.Lado.JOGADOR
+	flecha.alvo = unidade.id
+	flecha.pos = pos
+	partida.projeteis.em_voo.append(flecha)
+	return flecha
+
+
+func test_a_flecha_do_inimigo_aponta_para_a_unidade_e_nao_para_o_inimigo_de_mesmo_id() -> void:
+	# A 1ª unidade e o 1º inimigo têm id 1. A unidade está em (0,5;-15) e o inimigo, em s = 20, em
+	# (0,-5). A flecha sai de (8,5;-15), à direita da unidade: para ela, aponta para a esquerda (−x);
+	# para o inimigo, apontaria também para baixo na tela (+z).
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := _criar(20.0)
+	assert_eq(inimigo.id, tropa.unidades[0].id)
+	_flecha_para_unidade(tropa.unidades[0], Vector2(8.5, -15))
+	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos, partida.tropas.em_campo)
+	assert_eq(desenho.pecas_visiveis(), 1)
+	var frente := desenho.frente_da_peca(0)
+	assert_almost_eq(frente.x, -1.0, 0.001, "para a unidade, à esquerda")
+	assert_almost_eq(frente.z, 0.0, 0.001)
+
+
+func test_a_flecha_cuja_unidade_saiu_de_campo_nao_e_desenhada() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var unidade := tropa.unidades[0]
+	_criar(20.0)
+	_flecha_para_unidade(unidade, Vector2(8.5, -15))
+	tropa.unidades.erase(unidade)
+	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos, partida.tropas.em_campo)
+	assert_eq(desenho.pecas_visiveis(), 0)

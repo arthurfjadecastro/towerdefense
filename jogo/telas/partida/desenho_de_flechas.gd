@@ -11,8 +11,10 @@ const ALTURA := 1.5
 
 var _mapa: Mapa
 var _pecas: Array[MeshInstance3D] = []
-## Reaproveitado a cada quadro (limpo antes de usar): sem alocação por quadro.
+## Reaproveitados a cada quadro (limpos antes de usar): sem alocação por quadro. As unidades só
+## são indexadas quando alguma flecha (do arqueiro inimigo) mira uma unidade.
 var _alvos: Dictionary = {}
+var _unidades: Dictionary = {}
 var _malha: BoxMesh
 var _material: StandardMaterial3D
 
@@ -26,19 +28,36 @@ func montar(mapa: Mapa) -> void:
 	_material.albedo_color = COR
 
 
-## `inimigos` é quem está em campo: dá o ponto do alvo de cada flecha. Flecha cujo alvo não está
-## lá não é desenhada (a partida a tira de `em_voo` no mesmo passo).
-func atualizar(em_voo: Array[Projetil], inimigos: Array[Inimigo]) -> void:
+## `inimigos` e as unidades das `tropas` são quem está em campo: dão o ponto do alvo de cada flecha
+## (a da torre e a do arqueiro do jogador miram um inimigo; a do arqueiro inimigo, uma unidade, que
+## pode ter o mesmo id de um inimigo). Flecha cujo alvo não está lá não é desenhada (a partida a
+## tira de `em_voo` no passo seguinte).
+func atualizar(em_voo: Array[Projetil], inimigos: Array[Inimigo], tropas: Array[Tropa] = []) -> void:
 	var usadas := 0
 	if not em_voo.is_empty():
 		_alvos.clear()
 		for inimigo in inimigos:
 			_alvos[inimigo.id] = inimigo
+		_unidades.clear()
+		var unidades_indexadas := false
 		for projetil in em_voo:
-			var alvo: Inimigo = _alvos.get(projetil.alvo)
-			if alvo == null:
-				continue
-			_posicionar(_peca(usadas), projetil.pos, _mapa.ponto_do(alvo))
+			var ponto: Vector2
+			if projetil.lado_do_alvo == FichaUnidade.Lado.JOGADOR:
+				if not unidades_indexadas:
+					for tropa in tropas:
+						for unidade in tropa.unidades:
+							_unidades[unidade.id] = unidade
+					unidades_indexadas = true
+				var unidade: Unidade = _unidades.get(projetil.alvo)
+				if unidade == null:
+					continue
+				ponto = unidade.pos
+			else:
+				var alvo: Inimigo = _alvos.get(projetil.alvo)
+				if alvo == null:
+					continue
+				ponto = _mapa.ponto_do(alvo)
+			_posicionar(_peca(usadas), projetil.pos, ponto)
 			usadas += 1
 	for i in range(usadas, _pecas.size()):
 		_pecas[i].visible = false
