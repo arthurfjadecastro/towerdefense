@@ -26,7 +26,8 @@ var _fase: FichaFase
 var _registro: Registro
 
 
-## Com `registro`, o dano, os abates e as unidades perdidas também são contados nele.
+## Com `registro`, o dano por fonte também é contado nele. As mortes, não: quem as conta é a
+## etapa de mortes da `Partida`, pela fonte do último dano que o combate deixa anotada.
 func _init(mapa: Mapa, fase: FichaFase, registro: Registro = null) -> void:
 	_mapa = mapa
 	_fase = fase
@@ -174,10 +175,9 @@ static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) 
 	golpes_por_alvo[id_do_alvo].append(golpe)
 
 
-## Desconta a soma dos golpes. O registro conta, por fonte, só o que de fato saiu da vida, e o
-## abate vai para quem deu o último golpe.
+## Desconta a soma dos golpes e anota a fonte do último. O registro conta, por fonte, só o que
+## de fato saiu da vida.
 func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
-	var vivo := inimigo.vida > 0.0
 	var restante := maxf(inimigo.vida, 0.0)
 	for golpe: Golpe in golpes:
 		inimigo.vida -= golpe.dano
@@ -185,19 +185,15 @@ func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
 			var descontado := minf(golpe.dano, restante)
 			restante -= descontado
 			_registro.dano_por_fonte[golpe.fonte] += descontado
-	if vivo and inimigo.vida <= 0.0 and _registro != null:
-		var ultimo: Golpe = golpes.back()
-		_registro.abates_por_fonte[ultimo.fonte] += 1
+	var ultimo: Golpe = golpes.back()
+	inimigo.fonte_do_ultimo_dano = ultimo.fonte
 
 
 func _aplicar_na_unidade(unidade: Unidade, golpes: Array) -> void:
-	var vivo := unidade.vida > 0.0
 	for golpe: Golpe in golpes:
 		unidade.vida -= golpe.dano
-	if vivo and unidade.vida <= 0.0 and _registro != null:
-		var ultimo: Golpe = golpes.back()
-		_registro.unidades_perdidas_por_linha[unidade.ficha.linha] += 1
-		_registro.unidades_perdidas_por_linha_do_inimigo[ultimo.fonte] += 1
+	var ultimo: Golpe = golpes.back()
+	unidade.linha_do_ultimo_dano = ultimo.fonte
 
 
 ## Todas as unidades em campo, na ordem das tropas e, dentro delas, das unidades.

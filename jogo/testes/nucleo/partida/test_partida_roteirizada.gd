@@ -124,6 +124,10 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	assert_ne(a.estado, Partida.Estado.EM_CURSO)
 	assert_gt(a.registro.abates, 0)
 	assert_gt(a.registro.comida_por_retorno, 0)
+	var abates_por_fonte := 0
+	for n in a.registro.abates_por_fonte:
+		abates_por_fonte += n
+	assert_eq(a.registro.abates, abates_por_fonte)
 	assert_false(_vidas_das_unidades(a).is_empty())
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

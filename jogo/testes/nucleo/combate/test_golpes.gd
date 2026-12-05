@@ -280,3 +280,72 @@ func test_defesa_entra_na_conta() -> void:
 	_ate_a_chamada(CONTATO)
 	# 10 × 100 ÷ (100 + 100) = 5.
 	assert_eq(inimigo.vida, 95.0)
+
+
+# A morte é contada num lugar só, a etapa de mortes, pela fonte do último dano recebido: assim
+# vale para qualquer via que zere a vida (a torre e os arqueiros vêm depois).
+
+func _soma(lista: Array[int]) -> int:
+	var total := 0
+	for n in lista:
+		total += n
+	return total
+
+
+func test_golpe_guarda_a_fonte_do_ultimo_dano_nos_dois_lados() -> void:
+	var tropa := _tropa()
+	var inimigo := _inimigo()
+	_ate_a_chamada(CONTATO - 1)
+	assert_eq(inimigo.fonte_do_ultimo_dano, -1)
+	assert_eq(tropa.unidades[0].linha_do_ultimo_dano, -1)
+	_rodar(1)
+	assert_eq(inimigo.fonte_do_ultimo_dano, FichaUnidade.Linha.INFANTARIA)
+	assert_eq(tropa.unidades[0].linha_do_ultimo_dano, FichaUnidade.Linha.INFANTARIA)
+	assert_eq(tropa.unidades[1].linha_do_ultimo_dano, -1)
+
+
+func test_inimigo_zerado_a_mao_sem_dano_conta_o_abate_sem_fonte() -> void:
+	var tropa := _tropa()
+	var inimigo := _inimigo()
+	_ate_a_chamada(141)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	inimigo.vida = 0.0
+	_rodar(1)
+	assert_false(partida.inimigos.has(inimigo))
+	assert_eq(partida.registro.abates, 1)
+	assert_eq(_soma(partida.registro.abates_por_fonte), 0)
+	assert_eq(tropa.unidades[0].alvo, 0)
+
+
+func test_inimigo_ferido_e_zerado_por_outra_via_conta_para_a_fonte_do_ultimo_dano() -> void:
+	_tropa()
+	var inimigo := _inimigo()
+	_ate_a_chamada(CONTATO)
+	# Entre dois golpes da infantaria a vida é zerada por fora, como fará a torre.
+	inimigo.vida = 0.0
+	_rodar(1)
+	assert_false(partida.inimigos.has(inimigo))
+	assert_eq(partida.registro.abates, 1)
+	assert_eq(partida.registro.abates_por_fonte, [1, 0, 0, 0] as Array[int])
+
+
+func test_abate_da_torre_conta_na_quarta_fonte() -> void:
+	_tropa()
+	var inimigo := _inimigo()
+	_ate_a_chamada(CONTATO)
+	inimigo.vida = 0.0
+	inimigo.fonte_do_ultimo_dano = 3
+	_rodar(1)
+	assert_eq(partida.registro.abates_por_fonte, [0, 0, 0, 1] as Array[int])
+
+
+func test_unidade_zerada_a_mao_conta_a_perda_sem_linha_do_inimigo() -> void:
+	var tropa := _tropa()
+	var unidade := tropa.unidades[0]
+	unidade.vida = 0.0
+	_rodar(1)
+	assert_false(tropa.unidades.has(unidade))
+	assert_eq(_eventos_do_tipo(Evento.Tipo.UNIDADE_MORREU).size(), 1)
+	assert_eq(partida.registro.comida_por_retorno, 11)
+	assert_eq(partida.registro.unidades_perdidas_por_linha, [1, 0, 0] as Array[int])
+	assert_eq(partida.registro.unidades_perdidas_por_linha_do_inimigo, [0, 0, 0] as Array[int])

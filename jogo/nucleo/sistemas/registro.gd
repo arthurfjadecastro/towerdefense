@@ -41,10 +41,10 @@ var vidas_no_fim := 0
 var estrelas := 0
 ## Combate (GDD §11), por fonte: infantaria, arqueiro e cavalaria, na ordem de
 ## `FichaUnidade.Linha`, e torre. O dano é o que de fato saiu da vida dos inimigos; o abate
-## conta para quem deu o golpe final.
+## conta para a fonte do último dano.
 var dano_por_fonte: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var abates_por_fonte: Array[int] = [0, 0, 0, 0]
-## Unidades do jogador mortas, pela linha delas e pela linha do inimigo que deu o golpe final.
+## Unidades do jogador mortas, pela linha delas e pela linha do inimigo do último dano.
 var unidades_perdidas_por_linha: Array[int] = [0, 0, 0]
 var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
 
@@ -62,6 +62,20 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 	while vidas_perdidas_por_onda.size() <= onda:
 		vidas_perdidas_por_onda.append(0)
 	vidas_perdidas_por_onda[onda] += vidas
+
+
+## Abate pela fonte do último dano; sem fonte conhecida (-1), em nenhuma. O total de abates é
+## contado pela `Economia`, junto com a recompensa.
+func contar_abate_por_fonte(fonte: int) -> void:
+	if fonte >= 0:
+		abates_por_fonte[fonte] += 1
+
+
+## Unidade perdida, pela linha dela e pela do inimigo do último dano (-1: nenhuma).
+func contar_unidade_perdida(linha: int, linha_do_inimigo: int) -> void:
+	unidades_perdidas_por_linha[linha] += 1
+	if linha_do_inimigo >= 0:
+		unidades_perdidas_por_linha_do_inimigo[linha_do_inimigo] += 1
 
 
 ## Conta uma compra de tropa aceita. `origem` é `&"montagem"`, `&"repetir"` ou `&"preset"`.

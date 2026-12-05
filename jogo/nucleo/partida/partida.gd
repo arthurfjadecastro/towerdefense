@@ -354,7 +354,8 @@ func _mover_tropas() -> void:
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
-## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias.
+## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
+## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
 func _etapa_de_mortes() -> void:
 	var mortos: Array[Inimigo] = []
 	for inimigo in inimigos:
@@ -364,10 +365,12 @@ func _etapa_de_mortes() -> void:
 		inimigos.erase(inimigo)
 		combate.soltar_bloqueador(tropas, inimigo)
 		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 	for unidade in tropas.retirar_mortas():
 		combate.soltar_bloqueado(inimigos, unidade)
 		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, fase.retorno_por_unidade_morta))
+		registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
 		_emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)

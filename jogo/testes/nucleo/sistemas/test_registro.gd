@@ -204,3 +204,19 @@ func test_dano_em_texto_tem_uma_casa_decimal() -> void:
 	var r := Registro.new(3)
 	r.dano_por_fonte = [18.181818, 0.04, 1234.56, 7.0]
 	assert_string_contains(r.como_texto(), "dano por fonte: 18.2, 0.0, 1234.6, 7.0")
+
+
+func test_contar_abate_por_fonte_ignora_fonte_desconhecida() -> void:
+	var r := Registro.new(3)
+	r.contar_abate_por_fonte(0)
+	r.contar_abate_por_fonte(3)
+	r.contar_abate_por_fonte(-1)
+	assert_eq(r.abates_por_fonte, [1, 0, 0, 1] as Array[int])
+
+
+func test_contar_unidade_perdida_sem_inimigo_conhecido() -> void:
+	var r := Registro.new(3)
+	r.contar_unidade_perdida(FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.CAVALARIA)
+	r.contar_unidade_perdida(FichaUnidade.Linha.ARQUEIRO, -1)
+	assert_eq(r.unidades_perdidas_por_linha, [1, 1, 0] as Array[int])
+	assert_eq(r.unidades_perdidas_por_linha_do_inimigo, [0, 0, 1] as Array[int])

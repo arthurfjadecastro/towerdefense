@@ -15,3 +15,5 @@ var pos: Vector2
 var alvo: int
 ## Passos até poder golpear de novo; 0 = pode.
 var espera: int
+## Linha do inimigo que deu o último dano nela; -1 = nenhum. É por ela que a perda é contada.
+var linha_do_ultimo_dano := -1
