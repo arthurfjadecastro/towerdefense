@@ -46,6 +46,10 @@ var abates_por_fonte: Array[int] = []
 ## Unidades do jogador mortas, pela linha delas e pela linha do inimigo do último dano.
 var unidades_perdidas_por_linha: Array[int] = [0, 0, 0]
 var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
+## Torres construídas e evoluções compradas (GDD §9), e o Ouro gasto nas duas coisas.
+var torres_construidas := 0
+var evolucoes_de_torre := 0
+var ouro_gasto_em_torres := 0
 
 
 func _init(numero_de_rotas: int) -> void:
@@ -129,6 +133,16 @@ func registrar_ordem_de_movimento() -> void:
 	ordens_de_movimento += 1
 
 
+func registrar_torre_construida(custo: int) -> void:
+	torres_construidas += 1
+	ouro_gasto_em_torres += custo
+
+
+func registrar_evolucao_de_torre(custo: int) -> void:
+	evolucoes_de_torre += 1
+	ouro_gasto_em_torres += custo
+
+
 ## `final` é um `Partida.Estado`.
 func registrar_fim(final: int, vidas: int, passos_rodados: int, estrelas_: int) -> void:
 	resultado = final
@@ -194,6 +208,9 @@ func linhas() -> Array:
 		["abates por fonte", _lista_em_texto(abates_por_fonte)],
 		["unidades perdidas por linha", _lista_em_texto(unidades_perdidas_por_linha)],
 		["unidades perdidas por linha do inimigo", _lista_em_texto(unidades_perdidas_por_linha_do_inimigo)],
+		["torres construídas", str(torres_construidas)],
+		["evoluções de torre", str(evolucoes_de_torre)],
+		["ouro gasto em torres", str(ouro_gasto_em_torres)],
 	]
 
 
