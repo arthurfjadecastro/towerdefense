@@ -10,7 +10,12 @@ var mapa: Mapa
 var relogio: Relogio
 var registro: Registro
 var estado := Estado.EM_CURSO
-var vidas: int
+## As do castelo; os testes e a tela leem e escrevem por aqui.
+var vidas: int:
+	get:
+		return castelo.vidas
+	set(valor):
+		castelo.vidas = valor
 ## Só os vivos, na ordem de criação.
 var inimigos: Array[Inimigo] = []
 ## Não entra mais inimigo. Com ondas, a partida copia daqui a cada passo; sem ondas, quem alimenta avisa.
@@ -22,6 +27,7 @@ var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
 var combate: Combate
+var castelo: Castelo
 ## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
 var bandeira: Posicao
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
@@ -36,10 +42,10 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	relogio = Relogio.new()
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
-	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
 	combate = Combate.new(mapa, ficha_da_fase, registro)
+	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
@@ -66,7 +72,7 @@ func avancar_passo() -> void:
 	combate.mover_unidades(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	_etapa_de_mortes()
-	_chegadas_ao_castelo()
+	castelo.receber_chegadas(inimigos)
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)
@@ -107,11 +113,7 @@ func recolher_eventos() -> Array[Evento]:
 func estrelas() -> int:
 	if estado != Estado.VITORIA:
 		return 0
-	if vidas >= fase.estrelas_3_a_partir_de:
-		return 3
-	if vidas >= fase.estrelas_2_a_partir_de:
-		return 2
-	return 1
+	return castelo.estrelas()
 
 
 ## Sai do menu de pausa, por isso vale também com o relógio em pausa. Devolve uma `Recusa`.
@@ -371,24 +373,9 @@ func _etapa_de_mortes() -> void:
 		eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
-func _chegadas_ao_castelo() -> void:
-	var chegaram: Array[Inimigo] = []
-	for inimigo in inimigos:
-		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - Mapa.FOLGA_DA_CHEGADA:
-			chegaram.append(inimigo)
-	for inimigo in chegaram:
-		inimigos.erase(inimigo)
-		# Com as vidas já em zero (duas chegadas no mesmo passo) a chegada ainda conta
-		# no registro e no evento, com zero vidas tiradas.
-		var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
-		vidas -= tiradas
-		registro.contar_chegada(inimigo.rota, inimigo.onda, tiradas)
-		eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
-
-
 ## A derrota vem antes da vitória.
 func _conferir_fim_de_fase(passos_rodados: int) -> void:
-	if vidas <= 0:
+	if castelo.caiu():
 		_terminar(Estado.DERROTA, passos_rodados)
 	elif entrada_encerrada and inimigos.is_empty():
 		_terminar(Estado.VITORIA, passos_rodados)
