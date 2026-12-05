@@ -21,6 +21,10 @@ var _fase: FichaFase
 var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
+## Os golpes do passo nos inimigos, ainda não aplicados: id do alvo -> os golpes, na ordem em que
+## saíram. O dano de outra fonte (`somar_dano`) entra antes dos golpes corpo a corpo, e
+## `trocar_golpes` aplica tudo junto e esvazia.
+var _em_inimigos: Dictionary = {}
 
 
 func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
@@ -29,6 +33,14 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
+
+
+## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
+## corpo, em `trocar_golpes`, e a morte é contada em `resolver_mortes`, como a de um golpe.
+func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
+	var golpe := Golpe.new(dano)
+	golpe.fonte = fonte
+	_anotar(_em_inimigos, inimigo.id, golpe)
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
@@ -108,8 +120,9 @@ func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 ## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
 ## dele. Bate quem tem par (a unidade, o seu alvo; o inimigo, o seu bloqueador), está em contato
-## com ele e tem a espera zerada; todo golpe acerta. O dano é somado por alvo e só descontado
-## depois que todos bateram: dois que se matam no mesmo passo morrem os dois.
+## com ele e tem a espera zerada; todo golpe acerta. O dano é somado por alvo, junto com o de
+## `somar_dano`, e só descontado depois que todos bateram: dois que se matam no mesmo passo
+## morrem os dois.
 func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var unidades := _unidades_em_campo(tropas)
 	for unidade in unidades:
@@ -118,15 +131,14 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		inimigo.espera = maxi(0, inimigo.espera - 1)
 	var inimigo_por_id := _inimigos_por_id(inimigos)
 	var unidade_por_id := _unidades_por_id(unidades)
-	# Id do alvo -> os golpes que ele levou neste passo, na ordem em que saíram.
-	var em_inimigos: Dictionary = {}
+	# Id da unidade -> os golpes que ela levou neste passo, na ordem em que saíram.
 	var em_unidades: Dictionary = {}
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
 			var golpe := Golpe.new(Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa))
 			golpe.fonte = Fonte.de_linha(unidade.ficha.linha)
-			_anotar(em_inimigos, alvo.id, golpe)
+			_anotar(_em_inimigos, alvo.id, golpe)
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		var bloqueador: Unidade = unidade_por_id.get(inimigo.bloqueador)
@@ -136,8 +148,9 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			_anotar(em_unidades, bloqueador.id, golpe)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	for inimigo in inimigos:
-		if em_inimigos.has(inimigo.id):
-			_aplicar_no_inimigo(inimigo, em_inimigos[inimigo.id])
+		if _em_inimigos.has(inimigo.id):
+			_aplicar_no_inimigo(inimigo, _em_inimigos[inimigo.id])
+	_em_inimigos = {}
 	for unidade in unidades:
 		if em_unidades.has(unidade.id):
 			_aplicar_na_unidade(unidade, em_unidades[unidade.id])
