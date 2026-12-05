@@ -1,0 +1,253 @@
+extends GutTest
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+var _painel: PainelDoCastelo
+var _fichas: Array[FichaUnidade]
+var _confirmados: Array = []
+var _repeticoes := 0
+var _salvos: Array = []
+var _fechamentos := 0
+
+
+## Fichas com nome e números redondos, para os textos das cartas.
+func _ficha(base: FichaUnidade, nome: String) -> FichaUnidade:
+	base.nome = nome
+	base.vida = 200.0
+	base.ataque = 20.0
+	base.defesa = 20.0
+	return base
+
+
+func _montar(largura := 1080) -> void:
+	_confirmados = []
+	_repeticoes = 0
+	_salvos = []
+	_fechamentos = 0
+	var vp := SubViewport.new()
+	vp.size = Vector2i(largura, 1920)
+	add_child_autofree(vp)
+	_fichas = Fabrica.lista([_ficha(Fabrica.infantaria(), "Infantaria"),
+			_ficha(Fabrica.arqueiro(), "Arqueiro"), _ficha(Fabrica.cavalaria(), "Cavalaria")])
+	_painel = PainelDoCastelo.new()
+	_painel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_painel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	vp.add_child(_painel)
+	_painel.montar(_fichas)
+	_painel.visible = true
+	_painel.confirmar.connect(func(unidades: Array[FichaUnidade], preset: int) -> void: _confirmados.append([unidades, preset]))
+	_painel.repetir.connect(func() -> void: _repeticoes += 1)
+	_painel.salvar_preset.connect(func(i: int, unidades: Array[FichaUnidade]) -> void: _salvos.append([i, unidades]))
+	_painel.fechar.connect(func() -> void: _fechamentos += 1)
+	var pequeno := Fabrica.lista([_fichas[0], _fichas[0]])
+	var grande := Fabrica.lista([_fichas[0], _fichas[0], _fichas[0], _fichas[1], _fichas[1]])
+	_painel.definir_presets(PackedStringArray(["Pequeno", "Grande"]), [pequeno, grande])
+	_painel.atualizar(1000, false, 0, "Enviar para o castelo")
+
+
+func _no(nome: String) -> Control:
+	return _painel.get_node("%" + nome)
+
+
+func _tocar_carta(indice: int, vezes := 1, saldo := 1000) -> void:
+	for _i in vezes:
+		_no("Carta%d" % indice).pressed.emit()
+	_painel.atualizar(saldo, false, 0, "Enviar para o castelo")
+
+
+func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> void:
+	_montar()
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 200 · Ataque 20 · Defesa 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 200 · Ataque 20 · Defesa 20")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 200 · Ataque 20 · Defesa 20")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
+	assert_true(_no("BotaoConfirmar").disabled)
+	assert_eq(_no("BotaoConfirmar").text, "Enviar para o castelo")
+	assert_true(_no("BotaoRepetir").disabled)
+	assert_eq(_no("BotaoRepetir").text, "Repetir")
+
+
+func test_montagem_mostra_o_custo_acumulado_e_a_contagem_por_nome() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	_tocar_carta(1)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 3 de 10 · 190 de Comida\n2 Infantaria, 1 Arqueiro")
+	assert_false(_no("BotaoConfirmar").disabled)
+	assert_eq(_no("BotaoConfirmar").text, "Enviar para o castelo")
+
+
+func test_com_uma_unidade_so_confirmar_fica_desligado() -> void:
+	_montar()
+	_tocar_carta(0)
+	assert_true(_no("BotaoConfirmar").disabled)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados.size(), 0)
+
+
+func test_carta_sem_saldo_fica_desligada_e_avermelhada_e_nao_acrescenta() -> void:
+	_montar()
+	_tocar_carta(0)
+	_painel.atualizar(139, false, 0, "x")
+	assert_true(_no("Carta0").disabled)
+	assert_true(_no("Carta2").disabled)
+	assert_eq(_no("Carta0").modulate, Color(1, 0.55, 0.5))
+	assert_eq(_no("Carta2").modulate, Color(1, 0.55, 0.5))
+	assert_false(_no("Carta1").disabled)
+	assert_eq(_no("Carta1").modulate, Color.WHITE)
+	_no("Carta2").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 1)
+
+
+func test_com_dez_unidades_todas_as_cartas_ficam_desligadas() -> void:
+	_montar()
+	_tocar_carta(1, 10, 100000)
+	assert_eq(_painel.composicao().quantidade(), 10)
+	for i in 3:
+		assert_true(_no("Carta%d" % i).disabled, "carta %d" % i)
+	_no("Carta0").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 10)
+
+
+func test_montagem_acima_do_saldo_nao_confirma() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	_tocar_carta(1)
+	_painel.atualizar(189, false, 0, "x")
+	assert_true(_no("BotaoConfirmar").disabled)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados.size(), 0)
+
+
+func test_confirmar_avisa_com_as_fichas_na_ordem_e_nao_limpa() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	_tocar_carta(1)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados.size(), 1)
+	assert_eq(_confirmados[0][0], [_fichas[0], _fichas[0], _fichas[1]] as Array[FichaUnidade])
+	assert_eq(_confirmados[0][1], -1)
+	assert_eq(_painel.composicao().quantidade(), 3)
+
+
+func test_limpar_e_limpar_montagem_zeram() -> void:
+	_montar()
+	_tocar_carta(0, 3)
+	_no("BotaoLimpar").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 0)
+	_tocar_carta(0, 3)
+	_painel.limpar_montagem()
+	assert_eq(_painel.composicao().quantidade(), 0)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
+
+
+func test_repetir_mostra_o_custo_e_avisa() -> void:
+	_montar()
+	_painel.atualizar(1000, true, 190, "x")
+	assert_eq(_no("BotaoRepetir").text, "Repetir (190)")
+	assert_false(_no("BotaoRepetir").disabled)
+	_no("BotaoRepetir").pressed.emit()
+	assert_eq(_repeticoes, 1)
+	_painel.atualizar(189, true, 190, "x")
+	assert_true(_no("BotaoRepetir").disabled)
+	_no("BotaoRepetir").pressed.emit()
+	assert_eq(_repeticoes, 1)
+
+
+func test_preset_troca_a_montagem_e_confirma_como_preset() -> void:
+	_montar()
+	_no("Preset1").pressed.emit()
+	assert_eq(_painel.composicao().unidades, [_fichas[0], _fichas[0], _fichas[0], _fichas[1], _fichas[1]] as Array[FichaUnidade])
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], 1)
+
+
+func test_mexer_na_montagem_depois_do_preset_desfaz_o_preset() -> void:
+	_montar()
+	_no("Preset0").pressed.emit()
+	_tocar_carta(2)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], -1)
+	_confirmados.clear()
+	_no("Preset0").pressed.emit()
+	_no("BotaoLimpar").pressed.emit()
+	_tocar_carta(0, 2)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], -1)
+
+
+func test_carta_recusada_nao_desfaz_o_preset() -> void:
+	_montar()
+	_no("Preset0").pressed.emit()
+	_painel.atualizar(140, false, 0, "x")
+	_no("Carta2").pressed.emit()
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], 0)
+
+
+func test_texto_dos_presets_tem_nome_e_custo() -> void:
+	_montar()
+	assert_eq(_no("Preset0").text, "Pequeno (140)")
+	assert_eq(_no("Preset1").text, "Grande (310)")
+
+
+func test_preset_acima_do_saldo_fica_desligado() -> void:
+	_montar()
+	_painel.atualizar(300, false, 0, "x")
+	assert_false(_no("Preset0").disabled)
+	assert_true(_no("Preset1").disabled)
+	_no("Preset1").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 0)
+
+
+func test_modo_salvar_guarda_a_montagem_no_preset_tocado() -> void:
+	_montar()
+	assert_true(_no("BotaoSalvarPreset").disabled)
+	_tocar_carta(2, 2)
+	assert_false(_no("BotaoSalvarPreset").disabled)
+	_no("BotaoSalvarPreset").pressed.emit()
+	assert_eq(_no("Preset0").text, "Salvar em Pequeno")
+	assert_eq(_no("Preset1").text, "Salvar em Grande")
+	_no("Preset0").pressed.emit()
+	assert_eq(_salvos.size(), 1)
+	assert_eq(_salvos[0][0], 0)
+	assert_eq(_salvos[0][1], [_fichas[2], _fichas[2]] as Array[FichaUnidade])
+	assert_eq(_no("Preset0").text, "Pequeno (140)")
+	assert_eq(_confirmados.size(), 0)
+
+
+func test_modo_salvar_deixa_todos_os_presets_ligados_e_sai_se_a_montagem_invalida() -> void:
+	_montar()
+	_tocar_carta(2, 2)
+	_no("BotaoSalvarPreset").pressed.emit()
+	_painel.atualizar(10, false, 0, "x")
+	assert_false(_no("Preset1").disabled)
+	_no("BotaoLimpar").pressed.emit()
+	assert_eq(_no("Preset0").text, "Pequeno (140)")
+	assert_true(_no("BotaoSalvarPreset").disabled)
+
+
+func test_definir_presets_de_novo_atualiza_textos_e_custos() -> void:
+	_montar()
+	_painel.definir_presets(PackedStringArray(["Barato", "Caro"]),
+			[Fabrica.lista([_fichas[1], _fichas[1]]), Fabrica.lista([_fichas[2], _fichas[2]])])
+	assert_eq(_no("Preset0").text, "Barato (100)")
+	assert_eq(_no("Preset1").text, "Caro (220)")
+	assert_false(_no("Preset2").visible)
+
+
+func test_fechar_avisa() -> void:
+	_montar()
+	_no("BotaoFecharCastelo").pressed.emit()
+	assert_eq(_fechamentos, 1)
+
+
+func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
+	_montar(1080)
+	await wait_process_frames(2)
+	var rect := _painel.get_global_rect()
+	assert_gte(rect.position.x, 0.0)
+	assert_lte(rect.end.x, 1080.0)
+	for nome in ["BotaoFecharCastelo", "BotaoLimpar", "BotaoRepetir", "BotaoConfirmar", "BotaoSalvarPreset", "Preset0", "Preset1"]:
+		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
+	for i in 3:
+		assert_gte(_no("Carta%d" % i).get_global_rect().size.y, 120.0, "carta %d" % i)
