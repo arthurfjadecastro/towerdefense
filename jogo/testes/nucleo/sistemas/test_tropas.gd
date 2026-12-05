@@ -299,6 +299,35 @@ func test_comprar_preset() -> void:
 	assert_eq(registro.compras_por_preset, 1)
 
 
+func test_preset_vazio() -> void:
+	var t := _tropas_com(Fabrica.fase_com_presets_vazios().presets)
+	assert_true(t.preset_vazio(0))
+	assert_true(t.preset_vazio(2))
+	assert_false(t.preset_vazio(3), "índice que não existe não é um preset vazio")
+	assert_false(t.preset_vazio(-1))
+	assert_eq(t.salvar_preset(1, Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	assert_false(t.preset_vazio(1))
+	assert_true(t.preset_vazio(0))
+	assert_false(_tropas_da_partida_com_presets().preset_vazio(0))
+
+
+func test_comprar_preset_vazio_nao_muda_nada() -> void:
+	economia.comida = 1000
+	var t := _tropas_com(Fabrica.fase_com_presets_vazios().presets)
+	assert_eq(t.comprar_preset(0), Recusa.PRESET_VAZIO)
+	assert_eq(t.comprar_preset(3), Recusa.PRESET_INVALIDO, "índice fora da lista")
+	assert_eq(economia.comida, 1000)
+	assert_eq(t.em_campo.size(), 0)
+	assert_false(t.tem_ultima())
+	assert_eq(registro.compras_por_preset, 0)
+	assert_eq(registro.tropas_compradas, 0)
+	assert_eq(eventos.recolher().size(), 0)
+	assert_eq(t.salvar_preset(0, Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(t.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(economia.comida, 860)
+	assert_eq(registro.compras_por_preset, 1)
+
+
 func test_repetir_a_ultima() -> void:
 	economia.comida = 1000
 	var t := _tropas_da_partida_com_presets()

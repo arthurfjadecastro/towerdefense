@@ -2,6 +2,7 @@ extends GutTest
 # A fase real rodando de ponta a ponta, sem defesa e com defesa: só os testes de dados leem os `.tres`.
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
 
 
 func _praia_sem_defesa() -> Partida:
@@ -27,20 +28,19 @@ func test_praia_sem_defesa_mesmo_registro_e_mesmos_comandos() -> void:
 	assert_eq(a.comandos_como_texto(), "0 chamar_primeira_onda")
 
 
-## Duas compras do preset "Médio recurso" com a bandeira no meio da rota do centro e a primeira
-## onda chamada; 1500 passos.
+## Duas compras de 3 infantarias e 2 arqueiros (o que o preset "Médio recurso" tinha quando vinha
+## pronto) com a bandeira no meio da rota do centro e a primeira onda chamada; 1500 passos.
 func _praia_com_defesa() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
 	var meio := centro.ponto_em(centro.comprimento / 2.0)
-	var medio := -1
-	for i in partida.tropas.quantidade_de_presets():
-		if partida.tropas.nome_do_preset(i) == "Médio recurso":
-			medio = i
+	var inf := Catalogo.unidade(&"infantaria")
+	var arq := Catalogo.unidade(&"arqueiro")
+	var medio := Fabrica.lista([inf, inf, inf, arq, arq])
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_preset(medio), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_preset(medio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 1500, acoes)
@@ -76,3 +76,25 @@ func test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel() -> void:
 	assert_eq(a.registro.valor_de("torres construídas"), "2")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+
+
+func test_praia_comeca_com_os_tres_presets_vazios() -> void:
+	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	assert_eq(partida.tropas.quantidade_de_presets(), 3)
+	for i in 3:
+		assert_true(partida.tropas.preset_vazio(i))
+	var comida := partida.economia.comida
+	assert_eq(partida.comprar_preset(0), Recusa.PRESET_VAZIO)
+	assert_eq(partida.economia.comida, comida)
+	assert_false(partida.tropas.tem_ultima())
+	assert_eq(partida.comprar_preset(3), Recusa.PRESET_INVALIDO)
+
+
+func test_praia_salvar_e_comprar_o_preset_e_outra_partida_comeca_vazia() -> void:
+	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	assert_eq(partida.salvar_preset(0, Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(partida.registro.compras_por_preset, 1)
+	var outra := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	assert_true(outra.tropas.preset_vazio(0))
+	assert_eq(outra.comprar_preset(0), Recusa.PRESET_VAZIO)

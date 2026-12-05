@@ -88,16 +88,12 @@ func test_economia_da_praia() -> void:
 	assert_eq(ficha.extra_da_antecipacao, 0.10)
 
 
-func test_tres_presets_da_praia() -> void:
-	var esperado := [["Pouco recurso", 140, 2], ["Médio recurso", 310, 5], ["Muito recurso", 650, 9]]
+func test_tres_presets_da_praia_comecam_vazios() -> void:
+	var esperado := ["Pouco recurso", "Médio recurso", "Muito recurso"]
 	assert_eq(ficha.presets.size(), 3)
 	for i in esperado.size():
-		var preset := ficha.presets[i]
-		assert_eq(preset.nome, esperado[i][0])
-		assert_eq(preset.unidades.size(), esperado[i][2], preset.nome)
-		assert_true(Composicao.e_valida(preset.unidades), preset.nome)
-		assert_eq(Composicao.custo_de(preset.unidades), esperado[i][1], preset.nome)
-		assert_lte(Composicao.custo_de(preset.unidades), ficha.comida_inicial, preset.nome)
+		assert_eq(ficha.presets[i].nome, esperado[i])
+		assert_eq(ficha.presets[i].unidades.size(), 0, esperado[i])
 
 
 func test_medidas_de_formacao_e_de_contato() -> void:

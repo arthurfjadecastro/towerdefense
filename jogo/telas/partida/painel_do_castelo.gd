@@ -26,6 +26,7 @@ const MARGEM := 6
 const SEPARACAO := 6
 const FUNDO_ALFA := 0.9
 const PRESETS_NA_TELA := 3
+const AJUDA_DO_PRESET := "Monte e toque em Salvar preset"
 ## GDD §5.1: a carta sem saldo fica vermelha.
 const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
@@ -43,6 +44,8 @@ var _preset_intacto := -1
 var _modo_salvar := false
 var _nomes_dos_presets := PackedStringArray()
 var _composicoes_dos_presets: Array = []
+## Um bool por preset, vindo pronto de quem usa o painel; vazio quer dizer nenhum vazio.
+var _presets_vazios: Array = []
 var _botoes_dos_presets: Array[Button] = []
 var _texto_da_montagem: Label
 var _botao_limpar: Button
@@ -157,10 +160,12 @@ func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, des
 	_atualizar_tudo()
 
 
-## Cada composição é um `Array[FichaUnidade]`; `nomes` e `composicoes` andam juntos.
-func definir_presets(nomes: PackedStringArray, composicoes: Array) -> void:
+## Cada composição é um `Array[FichaUnidade]`; `nomes` e `composicoes` andam juntos. `vazios` diz
+## quais presets ainda não guardam tropa (um bool por preset; sem a lista, nenhum está vazio).
+func definir_presets(nomes: PackedStringArray, composicoes: Array, vazios: Array = []) -> void:
 	_nomes_dos_presets = nomes
 	_composicoes_dos_presets = composicoes
+	_presets_vazios = vazios
 	_sujo = true
 	_atualizar_tudo()
 
@@ -218,6 +223,8 @@ func _ao_tocar_em_salvar() -> void:
 func _ao_tocar_no_preset(indice: int) -> void:
 	if indice >= _composicoes_dos_presets.size():
 		return
+	if not _modo_salvar and _preset_vazio(indice):
+		return
 	if _modo_salvar:
 		if not _composicao.pode_confirmar():
 			return
@@ -274,16 +281,35 @@ func _atualizar_presets() -> void:
 		if _modo_salvar:
 			_atribuir(botao, "Salvar em %s" % _nomes_dos_presets[i])
 			botao.disabled = false
+		elif _preset_vazio(i):
+			_atribuir(botao, "%s\n(vazio)" % _nomes_dos_presets[i])
+			botao.disabled = true
 		else:
 			var unidades: Array[FichaUnidade] = _composicoes_dos_presets[i]
 			_atribuir(botao, "%s (%d)" % [_nomes_dos_presets[i], Composicao.custo_de(unidades)])
 			botao.disabled = not Composicao.cabe_no_saldo(unidades, _saldo)
 
 
+func _preset_vazio(indice: int) -> bool:
+	return indice < _presets_vazios.size() and _presets_vazios[indice]
+
+
+## Nenhum preset foi salvo ainda: a ajuda de como guardar um aparece no lugar da dica das cartas.
+func _todos_os_presets_vazios() -> bool:
+	if _presets_vazios.is_empty():
+		return false
+	for vazio in _presets_vazios:
+		if not vazio:
+			return false
+	return true
+
+
 func _texto_da_montagem_agora() -> String:
 	var primeira := "Tropa %d de %d · %d de Comida" % [_composicao.quantidade(),
 			Composicao.MAXIMO_DE_UNIDADES, _composicao.custo()]
 	if _composicao.quantidade() == 0:
+		if _todos_os_presets_vazios():
+			return primeira + "\n" + AJUDA_DO_PRESET
 		return primeira + "\nToque nas cartas para montar"
 	var partes := PackedStringArray()
 	for ficha in _cartas:

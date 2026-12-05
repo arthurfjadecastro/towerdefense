@@ -71,6 +71,12 @@ func tem_preset(indice: int) -> bool:
 	return indice >= 0 and indice < _presets.size()
 
 
+## Um preset que ainda não guarda tropa nenhuma (a partida começa assim, GDD §5.1). Falso se o
+## índice não existe.
+func preset_vazio(indice: int) -> bool:
+	return tem_preset(indice) and _presets[indice].is_empty()
+
+
 ## Vazia se o índice não existe.
 func composicao_do_preset(indice: int) -> Array[FichaUnidade]:
 	var lista: Array[FichaUnidade] = []
@@ -102,8 +108,10 @@ func comprar(unidades: Array[FichaUnidade]) -> StringName:
 
 
 ## Compra o preset de índice `indice`; índice que não existe ou composição inválida é
-## preset inválido. Devolve uma `Recusa`.
+## preset inválido, e preset sem unidades é preset vazio. Devolve uma `Recusa`.
 func comprar_preset(indice: int) -> StringName:
+	if preset_vazio(indice):
+		return Recusa.PRESET_VAZIO
 	var unidades := composicao_do_preset(indice)
 	if not Composicao.e_valida(unidades):
 		return Recusa.PRESET_INVALIDO
