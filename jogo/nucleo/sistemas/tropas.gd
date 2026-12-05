@@ -96,6 +96,8 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 
 ## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
 func comprar(unidades: Array[FichaUnidade]) -> StringName:
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
 	return _comprar(unidades, &"montagem")
 
 
@@ -112,14 +114,15 @@ func comprar_preset(indice: int) -> StringName:
 func repetir_ultima() -> StringName:
 	if not tem_ultima():
 		return Recusa.SEM_TROPA_ANTERIOR
+	# A última saiu de uma compra, mas `criar` também é chamada direto (nos testes).
+	if not Composicao.e_valida(ultima_composicao):
+		return Recusa.TROPA_INVALIDA
 	return _comprar(ultima_composicao, &"repetir")
 
 
-## Confere a lista e o saldo, nesta ordem; aceita, paga, cria a tropa no portão, manda para a
-## bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
+## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão,
+## manda para a bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
-	if not Composicao.e_valida(unidades):
-		return Recusa.TROPA_INVALIDA
 	var custo := Composicao.custo_de(unidades)
 	if custo > _economia.comida:
 		return Recusa.SEM_COMIDA
