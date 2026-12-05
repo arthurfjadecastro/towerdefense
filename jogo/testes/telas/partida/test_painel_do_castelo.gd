@@ -238,6 +238,100 @@ func test_definir_presets_de_novo_atualiza_textos_e_custos() -> void:
 	assert_false(_no("Preset2").visible)
 
 
+## Os três presets como a praia os entrega: com nome e sem tropa nenhuma.
+func _presets_vazios() -> void:
+	var vazia: Array[FichaUnidade] = []
+	_painel.definir_presets(PackedStringArray(["Pouco recurso", "Médio recurso", "Muito recurso"]),
+			[vazia, vazia, vazia], [true, true, true])
+
+
+const AJUDA := "Monte uma tropa e toque em Salvar preset para guardar"
+
+
+func test_preset_vazio_mostra_o_nome_e_vazio_e_fica_desligado() -> void:
+	_montar()
+	_presets_vazios()
+	for i in 3:
+		assert_true(_no("Preset%d" % i).visible)
+		assert_true(_no("Preset%d" % i).disabled, "preset %d" % i)
+	assert_eq(_no("Preset0").text, "Pouco recurso\n(vazio)")
+	assert_eq(_no("Preset1").text, "Médio recurso\n(vazio)")
+	assert_eq(_no("Preset2").text, "Muito recurso\n(vazio)")
+
+
+func test_tocar_num_preset_vazio_nao_carrega_nada() -> void:
+	_montar()
+	_presets_vazios()
+	_no("Preset0").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 0)
+	assert_eq(_confirmados.size(), 0)
+	assert_eq(_salvos.size(), 0)
+
+
+func test_no_modo_salvar_o_preset_vazio_fica_ligado_e_recebe_a_montagem() -> void:
+	_montar()
+	_presets_vazios()
+	_tocar_carta(0, 2)
+	_no("BotaoSalvarPreset").pressed.emit()
+	for i in 3:
+		assert_false(_no("Preset%d" % i).disabled, "preset %d" % i)
+	assert_eq(_no("Preset0").text, "Salvar em Pouco recurso")
+	_no("Preset0").pressed.emit()
+	assert_eq(_salvos.size(), 1)
+	assert_eq(_salvos[0][0], 0)
+	assert_eq(_salvos[0][1].size(), 2)
+
+
+func test_depois_de_salvar_o_botao_mostra_o_nome_e_o_custo() -> void:
+	_montar()
+	_presets_vazios()
+	var duas := Fabrica.lista([_fichas[0], _fichas[0]])
+	_painel.definir_presets(PackedStringArray(["Pouco recurso", "Médio recurso", "Muito recurso"]),
+			[duas, [] as Array[FichaUnidade], [] as Array[FichaUnidade]], [false, true, true])
+	assert_eq(_no("Preset0").text, "Pouco recurso (140)")
+	assert_false(_no("Preset0").disabled)
+	assert_eq(_no("Preset1").text, "Médio recurso\n(vazio)")
+	assert_true(_no("Preset1").disabled)
+	_no("Preset0").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 2)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], 0, "o preset intacto")
+
+
+func test_linha_de_ajuda_com_tudo_vazio_e_some_com_a_montagem_ou_o_primeiro_preset() -> void:
+	_montar()
+	_presets_vazios()
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\n" + AJUDA)
+	_tocar_carta(0, 2)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 140 de Comida\n2 Infantaria")
+	_painel.limpar_montagem()
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\n" + AJUDA)
+	var duas := Fabrica.lista([_fichas[0], _fichas[0]])
+	_painel.definir_presets(PackedStringArray(["A", "B", "C"]),
+			[duas, [] as Array[FichaUnidade], [] as Array[FichaUnidade]], [false, true, true])
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
+
+
+func test_sem_a_lista_de_vazios_o_painel_trata_os_presets_como_preenchidos() -> void:
+	_montar()
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
+	assert_eq(_no("Preset0").text, "Pequeno (140)")
+
+
+func test_a_altura_do_painel_e_a_mesma_com_presets_vazios_e_preenchidos() -> void:
+	_montar()
+	_presets_vazios()
+	var vazios := await _altura_do_painel()
+	var duas := Fabrica.lista([_fichas[0], _fichas[0]])
+	_painel.definir_presets(PackedStringArray(["Pouco recurso", "Médio recurso", "Muito recurso"]),
+			[duas, duas, duas], [false, false, false])
+	assert_eq(await _altura_do_painel(), vazios, "três preenchidos")
+	_presets_vazios()
+	_tocar_carta(0, 2)
+	_no("BotaoSalvarPreset").pressed.emit()
+	assert_eq(await _altura_do_painel(), vazios, "modo salvar com vazios")
+
+
 func test_fechar_avisa() -> void:
 	_montar()
 	_no("BotaoFecharCastelo").pressed.emit()

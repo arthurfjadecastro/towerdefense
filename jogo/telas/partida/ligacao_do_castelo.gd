@@ -69,7 +69,9 @@ func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 func _reabastecer_os_presets() -> void:
 	var nomes := PackedStringArray()
 	var composicoes := []
+	var vazios := []
 	for i in _partida.tropas.quantidade_de_presets():
 		nomes.append(_partida.tropas.nome_do_preset(i))
 		composicoes.append(_partida.tropas.composicao_do_preset(i))
-	painel.definir_presets(nomes, composicoes)
+		vazios.append(_partida.tropas.preset_vazio(i))
+	painel.definir_presets(nomes, composicoes, vazios)

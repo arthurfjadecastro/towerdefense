@@ -17,12 +17,15 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura := 1920) -> TelaPartida:
+func _montar(altura := 1920, presets_vazios := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase())
+	var fase := _fase()
+	if presets_vazios:
+		fase.presets = Fabrica.fase_com_presets_vazios().presets
+	tela.configurar_fase(fase)
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -179,6 +182,42 @@ func test_salvar_preset_pela_tela_troca_o_preset_e_o_custo() -> void:
 	assert_eq(guardada[0].linha, FichaUnidade.Linha.CAVALARIA)
 	tela._process(0.05)
 	assert_eq(tela.get_node("%Preset0").text, "Pequeno (220)")
+
+
+func test_presets_vazios_pela_tela_montar_salvar_e_comprar_pelo_preset() -> void:
+	var tela := await _montar(1920, true)
+	_abrir(tela)
+	for i in 3:
+		assert_eq(tela.get_node("%" + "Preset%d" % i).text.split("\n")[1], "(vazio)")
+		assert_true(tela.get_node("%" + "Preset%d" % i).disabled)
+	assert_true(tela.get_node("%TextoDaMontagem").text.ends_with("Salvar preset para guardar"))
+	tela.get_node("%Preset0").pressed.emit()
+	assert_eq(_painel(tela).composicao().quantidade(), 0, "vazio não carrega nada")
+	_carta(tela, 0, 2)
+	tela.get_node("%BotaoSalvarPreset").pressed.emit()
+	tela.get_node("%Preset0").pressed.emit()
+	tela._process(0.05)
+	assert_eq(tela.partida.tropas.composicao_do_preset(0).size(), 2)
+	assert_eq(tela.get_node("%Preset0").text, "Pouco recurso (140)")
+	assert_false(tela.get_node("%Preset0").disabled)
+	assert_eq(tela.get_node("%Preset1").text, "Médio recurso\n(vazio)")
+	_painel(tela).limpar_montagem()
+	assert_eq(tela.get_node("%TextoDaMontagem").text.split("\n")[1], "Toque nas cartas para montar")
+	tela.get_node("%Preset0").pressed.emit()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
+	assert_eq(tela.partida.registro.compras_por_preset, 1)
+
+
+func test_a_altura_do_painel_e_a_mesma_com_presets_vazios_e_preenchidos_na_tela() -> void:
+	var tela := await _montar(1920, true)
+	_abrir(tela)
+	await wait_process_frames(2)
+	var vazios := _painel(tela).size.y
+	var outra := await _montar(1920, false)
+	_abrir(outra)
+	await wait_process_frames(2)
+	assert_eq(_painel(outra).size.y, vazios)
 
 
 func test_abrir_um_painel_fecha_o_outro_e_a_bandeira_fecha_os_dois() -> void:
