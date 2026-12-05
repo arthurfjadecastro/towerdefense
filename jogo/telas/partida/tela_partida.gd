@@ -12,7 +12,8 @@ const MARGEM_DE_BAIXO := 96
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
-const TAMANHO_DAS_VIDAS := 64
+const TAMANHO_DO_TEXTO_DA_BARRA := 48
+const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const TAMANHO_DO_TEXTO_FIM := 96
 const ALTURA_DO_BOTAO_FIM := 140
 ## Vidas do castelo no modo de carga: a partida não pode acabar durante a medição.
@@ -33,6 +34,9 @@ var enquadramentos := 0
 var _fase: FichaFase
 var _barra: MarginContainer
 var _vidas: Label
+var _comida: Label
+var _ouro: Label
+var _onda: Label
 var _medidas: Label
 var _painel_fim: PanelContainer
 var _texto_fim: Label
@@ -71,11 +75,7 @@ func _ready() -> void:
 
 	_montar_interface()
 	_enquadrar()
-	_atualizar_vidas()
-
-	# Provisório: sai na história T2, quando o sinalizador de chamar a primeira onda existir.
-	if carga <= 0:
-		partida.chamar_primeira_onda()
+	_atualizar_barra()
 
 
 func _enter_tree() -> void:
@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
-	_atualizar_vidas()
+	_atualizar_barra()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
@@ -152,8 +152,23 @@ func _medir(microssegundos: int, passos: int) -> void:
 		partida.inimigos.size(), roundi(Engine.get_frames_per_second()), ms_por_passo]
 
 
-func _atualizar_vidas() -> void:
+func _atualizar_barra() -> void:
 	_vidas.text = "Vidas %d" % partida.vidas
+	_comida.text = "Comida %d" % partida.economia.comida
+	_ouro.text = "Ouro %d" % partida.economia.ouro
+	_onda.text = _texto_da_onda()
+
+
+## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.
+func _texto_da_onda() -> String:
+	var ondas := partida.ondas
+	if not ondas.ja_comecou():
+		return "Toque no sinalizador para começar" if ondas.total() > 0 else ""
+	var texto := "Onda %d de %d" % [ondas.iniciadas, ondas.total()]
+	if ondas.ha_proxima():
+		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
+		texto += " · próxima em %d s" % ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
+	return texto
 
 
 func _mostrar_fim() -> void:
@@ -205,19 +220,21 @@ func _montar_interface() -> void:
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(linha)
 
-	_vidas = Label.new()
-	_vidas.name = "Vidas"
-	_vidas.unique_name_in_owner = true
-	_vidas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vidas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_vidas.add_theme_font_size_override("font_size", TAMANHO_DAS_VIDAS)
-	linha.add_child(_vidas)
-	_vidas.owner = self
+	_vidas = _texto_da_barra("Vidas", linha)
+	_comida = _texto_da_barra("Comida", linha)
+	_ouro = _texto_da_barra("Ouro", linha)
 
 	var voltar_topo := _botao_voltar("BotaoVoltar", ALTURA_DO_BOTAO)
-	voltar_topo.custom_minimum_size.x = 280
+	voltar_topo.custom_minimum_size.x = 240
 	linha.add_child(voltar_topo)
 	voltar_topo.owner = self
+
+	_onda = Label.new()
+	_onda.name = "Onda"
+	_onda.unique_name_in_owner = true
+	_onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_ONDA)
+	coluna.add_child(_onda)
+	_onda.owner = self
 
 	_medidas = Label.new()
 	_medidas.name = "Medidas"
@@ -257,6 +274,18 @@ func _montar_interface() -> void:
 	voltar_fim.custom_minimum_size.x = 480
 	conteudo.add_child(voltar_fim)
 	voltar_fim.owner = self
+
+
+func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:
+	var texto := Label.new()
+	texto.name = nome
+	texto.unique_name_in_owner = true
+	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_BARRA)
+	linha.add_child(texto)
+	texto.owner = self
+	return texto
 
 
 func _registrar(no: Control) -> void:
