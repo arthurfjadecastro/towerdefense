@@ -129,6 +129,36 @@ func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
 		assert_eq(vista.cor_da_travessia(i), VistaDoMapa.COR_DA_ROTA)
 
 
+func test_as_travessias_ficam_em_alturas_diferentes_para_nao_brigarem_no_desenho() -> void:
+	# Elas se cruzam perto do portão; na mesma altura, a câmera mostraria listras (z-fighting).
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	var alturas: Array[float] = []
+	for faixa in vista.get_node("Travessias").get_children():
+		if faixa.name != &"MarcoDoPortao":
+			alturas.append(faixa.position.y)
+	assert_eq(alturas.size(), 3)
+	assert_ne(alturas[0], alturas[1])
+	assert_ne(alturas[1], alturas[2])
+	assert_ne(alturas[0], alturas[2])
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	for altura in alturas:
+		assert_gt(marco.position.y, altura + VistaDoMapa.ESPESSURA, "o marco fica acima de todas")
+
+
+func test_a_travessia_destacada_fica_acima_das_outras() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0] as Array[int])
+	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	assert_gt(faixas[0].position.y, faixas[1].position.y)
+	assert_gt(faixas[0].position.y, faixas[2].position.y)
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	assert_gt(marco.position.y, faixas[0].position.y + VistaDoMapa.ESPESSURA)
+	vista.destacar_rotas([] as Array[int])
+	assert_lt(faixas[0].position.y, faixas[1].position.y)
+
+
 func test_o_marco_do_portao_fica_no_portao() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
