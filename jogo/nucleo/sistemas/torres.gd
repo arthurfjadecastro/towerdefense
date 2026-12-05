@@ -76,11 +76,12 @@ func evoluir(indice: int, era: int) -> StringName:
 ## passo, com ou sem alvo. Com alvo e espera zerada, a torre lança a primeira flecha e as outras
 ## do disparo saem a cada pausa da ficha, contra o alvo que a torre tiver no momento de cada uma;
 ## sem alvo nesse momento, a flecha é perdida [C]. O ataque é o do nível no momento do lançamento.
+## Com pausa 0, uma flecha por passo: a que falta é conferida no passo seguinte, e o passo é a
+## menor unidade de tempo. Um disparo novo descarta as flechas que faltavam do anterior [C].
 func disparar() -> void:
 	if construidas.is_empty():
 		return
-	# Pelo menos um passo entre duas flechas do mesmo disparo, mesmo com pausa zero na ficha.
-	var pausa := maxi(1, Relogio.passos_de(_ficha.pausa_entre_flechas))
+	var pausa := Relogio.passos_de(_ficha.pausa_entre_flechas)
 	for torre in construidas:
 		if torre.flechas_por_lancar > 0:
 			torre.passos_ate_a_flecha -= 1

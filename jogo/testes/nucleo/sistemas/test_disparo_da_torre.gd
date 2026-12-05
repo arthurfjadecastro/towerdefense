@@ -141,6 +141,19 @@ func test_segunda_evolucao_lanca_tres_flechas_com_3_passos_entre_elas() -> void:
 	assert_eq(_passos_de_lancamento(45), [0, 3, 6, 20, 23, 26, 40, 43] as Array[int])
 
 
+func test_pausa_zero_entre_flechas_e_uma_flecha_por_passo() -> void:
+	# O passo é a menor unidade de tempo: com pausa 0 as flechas do disparo saem uma por passo. Na
+	# 2ª evolução (3 flechas): 0, 1, 2; o disparo seguinte, 20 passos depois: 20, 21, 22.
+	var fase := Fabrica.fase_de_teste()
+	fase.torre.pausa_entre_flechas = 0.0
+	partida = Partida.new(fase)
+	partida.construir_torre(1)
+	partida.evoluir_torre(1)
+	partida.evoluir_torre(1)
+	_na_rota_0(15.0, _ficha(1000000.0))
+	assert_eq(_passos_de_lancamento(25), [0, 1, 2, 20, 21, 22] as Array[int])
+
+
 func test_flecha_lancada_antes_da_evolucao_chega_com_o_ataque_antigo() -> void:
 	partida.construir_torre(1)
 	var inimigo := _na_rota_0(15.0)
