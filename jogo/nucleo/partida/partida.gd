@@ -24,8 +24,9 @@ var tropas: Tropas
 var combate: Combate
 ## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
 var bandeira: Posicao
+## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
+var eventos: Eventos
 
-var _eventos: Array[Evento] = []
 var _proximo_id := 1
 
 
@@ -33,6 +34,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	fase = ficha_da_fase
 	mapa = Mapa.new(ficha_da_fase)
 	relogio = Relogio.new()
+	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
@@ -84,7 +86,7 @@ func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.onda = maxi(onda, 0)
 	inimigos.append(inimigo)
 	registro.registrar_inimigo_criado()
-	_emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
+	eventos.emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
 	return inimigo
 
 
@@ -98,9 +100,7 @@ func comandos_como_texto() -> String:
 
 ## Devolve os eventos acumulados desde a última chamada e esvazia a lista.
 func recolher_eventos() -> Array[Evento]:
-	var eventos := _eventos
-	_eventos = []
-	return eventos
+	return eventos.recolher()
 
 
 ## Estrelas só na vitória (GDD §3.4).
@@ -148,7 +148,7 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	if pulados > 0:
 		registro.registrar_antecipacao(pulados, origem == &"toque_duplo")
 		economia.receber_antecipacao(premio)
-		_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
+		eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	_comecar_onda()
 	return Recusa.NENHUMA
 
@@ -290,7 +290,7 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)
 	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", dados))
-	_emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
+	eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
 
 
 func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
@@ -312,7 +312,7 @@ func _recusa_de_onda() -> StringName:
 func _comecar_onda() -> void:
 	ondas.iniciar_proxima(relogio.passo)
 	registro.registrar_inicio_de_onda(relogio.passo)
-	_emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, ondas.iniciadas)
+	eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, ondas.iniciadas)
 
 
 ## Começa a onda que venceu a espera e cria os inimigos devidos neste passo.
@@ -345,7 +345,7 @@ func _mover_inimigos() -> void:
 
 func _mover_tropas() -> void:
 	for tropa in tropas.mover(mapa, fase.velocidade_base):
-		_emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
+		eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
@@ -361,14 +361,14 @@ func _etapa_de_mortes() -> void:
 		combate.soltar_bloqueador(tropas, inimigo)
 		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
 		registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
-		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+		eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 	for unidade in tropas.retirar_mortas():
 		combate.soltar_bloqueado(inimigos, unidade)
 		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, fase.retorno_por_unidade_morta))
 		registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
-		_emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
+		eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
-		_emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
+		eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
 func _chegadas_ao_castelo() -> void:
@@ -383,7 +383,7 @@ func _chegadas_ao_castelo() -> void:
 		var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
 		vidas -= tiradas
 		registro.contar_chegada(inimigo.rota, inimigo.onda, tiradas)
-		_emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
+		eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
 
 
 ## A derrota vem antes da vitória.
@@ -397,14 +397,4 @@ func _conferir_fim_de_fase(passos_rodados: int) -> void:
 func _terminar(final: Estado, passos_rodados: int) -> void:
 	estado = final
 	registro.registrar_fim(final, vidas, passos_rodados, estrelas())
-	_emitir(Evento.Tipo.FIM_DE_FASE, 0, -1, final)
-
-
-func _emitir(tipo: Evento.Tipo, id_do_inimigo: int, rota: int, valor: int) -> void:
-	var evento := Evento.new()
-	evento.tipo = tipo
-	evento.passo = relogio.passo
-	evento.inimigo = id_do_inimigo
-	evento.rota = rota
-	evento.valor = valor
-	_eventos.append(evento)
+	eventos.emitir(Evento.Tipo.FIM_DE_FASE, 0, -1, final)
