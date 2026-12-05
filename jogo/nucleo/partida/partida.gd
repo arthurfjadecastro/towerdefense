@@ -176,10 +176,10 @@ func comprar_preset(indice: int) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Troca a composição de um preset. É configuração, não ordem de jogo: vale também em
-## pausa. Entra nos comandos porque muda o que as compras seguintes fazem.
+## Troca a composição de um preset. A pausa só deixa ver o mapa e o HUD (D6), então não vale
+## nela. Entra nos comandos porque muda o que as compras seguintes fazem.
 func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
-	var recusa := _recusa_de_encerrada()
+	var recusa := _recusa_de_momento()
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	if not tropas.tem_preset(indice):

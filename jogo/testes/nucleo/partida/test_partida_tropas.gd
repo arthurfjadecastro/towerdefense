@@ -273,10 +273,29 @@ func test_salvar_preset_recusas() -> void:
 	assert_eq(partida.tropas.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.INFANTARIA)
 
 
-func test_salvar_preset_vale_em_pausa() -> void:
+func test_salvar_preset_nao_vale_em_pausa() -> void:
+	var cavalarias := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.NENHUMA)
-	assert_eq(partida.comandos.size(), 1)
+	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.PAUSA)
+	partida.relogio.retomar()
+	partida.relogio.pausar_menu()
+	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.PAUSA)
+	assert_eq(partida.comandos.size(), 0)
+	assert_eq(partida.tropas.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.INFANTARIA)
+	partida.relogio.retomar()
+	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.NENHUMA)
+
+
+func test_salvar_preset_em_pausa_vem_antes_das_recusas_de_conteudo() -> void:
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.salvar_preset(9, _duas_infantarias()), Recusa.PAUSA)
+	assert_eq(partida.salvar_preset(0, _lista([Fabrica.infantaria()])), Recusa.PAUSA)
+
+
+func test_salvar_preset_encerrada_e_em_pausa_e_partida_encerrada() -> void:
+	partida.relogio.pausar_tatica()
+	partida.desistir()
+	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
 
 
 func test_nome_do_preset() -> void:
