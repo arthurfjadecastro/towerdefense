@@ -193,3 +193,21 @@ func test_partida_sem_torres_roda_com_inimigos() -> void:
 	Ajuda.rodar(partida, 50)
 	assert_eq(partida.torres.construidas.size(), 0)
 	assert_eq(partida.inimigos.size(), 1)
+
+
+func test_a_torre_escolhe_o_alvo_pela_posicao_real_dentro_do_circulo() -> void:
+	# Torre do ponto 1, (10,-10), raio 12 (o real da fase). Inimigo parado na rota 0 em s = 23, 3 u
+	# depois do fim da rota: ponto real (0,-2), a √(10² + 8²) = 12,81 da torre: fora. O fim da
+	# rota, (0,-5), onde o ponto ficava preso antes da N12, está a √(10² + 5²) = 11,18: dentro.
+	partida.construir_torre(1)
+	var inimigo := _parado(0, 23.0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, 0, "fora do raio pela posição real")
+	assert_true(_torre().na_mira.is_empty())
+	# Em s = 21 o ponto real é (0,-4), a √(10² + 6²) = 11,66: dentro, e a torre o escolhe.
+	inimigo.s = 21.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, inimigo.id, "dentro do raio pela posição real")
+	# O caso espelhado (dentro pela posição real e fora pelo fim da rota) não existe nesta fase: a
+	# travessia vai para o portão, que fica mais longe das torres do que o fim de cada rota.
+

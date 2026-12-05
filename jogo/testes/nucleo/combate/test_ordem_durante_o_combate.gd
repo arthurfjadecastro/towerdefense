@@ -62,7 +62,7 @@ func test_as_unidades_andam_com_o_bloco() -> void:
 		assert_gt(tropa.unidades[i].pos.distance_to(Vector2(0, -15)), 9.0, "unidade %d longe do ponto antigo" % i)
 
 
-func test_o_inimigo_solto_chega_ao_castelo() -> void:
+func test_o_inimigo_solto_chega_ao_portao() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(BLOQUEIO)

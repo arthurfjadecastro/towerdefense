@@ -18,7 +18,8 @@ func _init(fase: FichaFase, mapa: Mapa, registro: Registro, eventos: Eventos) ->
 	vidas = fase.vidas
 
 
-## Tira da lista quem chegou ao portão (decisão #83: o fim da rota não tira vida); cada um tira as suas vidas, na ordem da lista.
+## Tira da lista quem chegou ao portão (decisão #83: o fim da rota não tira vida); cada um tira
+## as suas vidas, na ordem da lista.
 func receber_chegadas(inimigos: Array[Inimigo]) -> void:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:

@@ -23,6 +23,8 @@ var raio_do_castelo: float
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
+## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
+var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
 
 
 func _init(ficha: FichaFase) -> void:
@@ -32,6 +34,8 @@ func _init(ficha: FichaFase) -> void:
 	raio_do_castelo = ficha.raio_do_castelo
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
+	for rota in rotas:
+		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
 
 
 func ponto_de(p: Posicao) -> Vector2:
@@ -43,7 +47,7 @@ func ponto_de(p: Posicao) -> Vector2:
 ## Quanto o inimigo desta rota anda da entrada até o portão: a rota inteira mais a travessia do
 ## castelo (do fim da rota ao portão, em linha reta). Decisão do #83: a vida é tirada no portão.
 func comprimento_ate_o_portao(rota: int) -> float:
-	return rotas[rota].comprimento + rotas[rota].fim().distance_to(portao)
+	return _comprimentos_ate_o_portao[rota]
 
 
 ## Quanto falta para o inimigo chegar ao portão.
@@ -79,6 +83,13 @@ func posicao_do(inimigo: Inimigo) -> Posicao:
 	if inimigo.s <= rotas[inimigo.rota].comprimento:
 		return Posicao.na_rota(inimigo.rota, inimigo.s)
 	return Posicao.no_castelo(ponto_do(inimigo))
+
+
+## Igual a `posicao_do`, para quem já calculou `ponto_do(inimigo)` e não quer calcular de novo.
+func posicao_em(inimigo: Inimigo, ponto: Vector2) -> Posicao:
+	if inimigo.s <= rotas[inimigo.rota].comprimento:
+		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	return Posicao.no_castelo(ponto)
 
 
 ## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no

@@ -131,6 +131,13 @@ func test_inimigo_alem_do_fim_da_rota_e_desenhado_no_ponto_da_travessia() -> voi
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -3.0), Vector3.ONE * 0.0001)
 
 
+func test_o_avanco_que_cruza_o_fim_da_rota_continua_na_travessia() -> void:
+	# Rota 0 termina em (0,-5), a 20 u. Em s = 19,9 com avanço de 0,3 u (velocidade 1): s = 20,2, 0,2 u
+	# depois do fim, em (0,-4,8): nem preso no fim (z = -5) nem pulando para o portão (z = 0).
+	desenho.atualizar(_lista([_inimigo(2, 0, 19.9)]), 0.3)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -4.8), Vector3.ONE * 0.0001)
+
+
 func test_a_travessia_tambem_avanca_entre_dois_passos_e_desloca_na_perpendicular() -> void:
 	# Rota 2 em s = 32 (3 u dentro do círculo, em (3,0)), andando para -x; avanço de 0,5 u a
 	# velocidade 1 leva a (2,5;0). O id 4 (faixa 4 − 2 = 2) desloca 2 × 2 / 6 u no eixo z.

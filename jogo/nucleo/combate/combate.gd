@@ -67,9 +67,11 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			paradas.append(tropa)
 			aptas_por_tropa.append(aptas)
 			maior_raio.append(raio)
+	if paradas.is_empty():
+		return
 	for inimigo in _livres_do_mais_avancado(inimigos):
-		var onde := _mapa.posicao_do(inimigo)
 		var ponto := _mapa.ponto_do(inimigo)
+		var onde := _mapa.posicao_em(inimigo, ponto)
 		var escolhida: Unidade = null
 		var menor := INF
 		for i in paradas.size():
@@ -267,9 +269,13 @@ func _livres_do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 	for inimigo in inimigos:
 		if inimigo.bloqueador == 0:
 			livres.append(inimigo)
+	# A falta de cada um, uma vez, antes de ordenar; só para consulta por id.
+	var faltas: Dictionary = {}
+	for inimigo in livres:
+		faltas[inimigo.id] = _mapa.falta_para_o_portao(inimigo)
 	livres.sort_custom(func(a: Inimigo, b: Inimigo) -> bool:
-		var falta_a := _mapa.falta_para_o_portao(a)
-		var falta_b := _mapa.falta_para_o_portao(b)
+		var falta_a: float = faltas[a.id]
+		var falta_b: float = faltas[b.id]
 		if falta_a != falta_b:
 			return falta_a < falta_b
 		return a.id < b.id)

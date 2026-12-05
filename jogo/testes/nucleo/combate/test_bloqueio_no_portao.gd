@@ -112,7 +112,28 @@ func test_tropa_na_rota_alcanca_quem_ja_esta_dentro_do_circulo_pela_distancia_a_
 	assert_eq(longe.bloqueador, 0, "1,5 u dentro do círculo: 3,5 u a pé")
 
 
+func test_o_mais_avancado_e_o_que_falta_menos_ate_o_portao_mesmo_com_travessias_diferentes() -> void:
+	# Fase montada aqui: a rota 2 termina em (3,0), a 3 u do portão; as outras seguem a 5 u. A
+	# infantaria (raio 5) no portão alcança os dois. A (rota 0, id 1, s = 21) falta 20 + 5 − 21 = 4;
+	# B (rota 2, id 2, s = 32, o fim da rota de 10 + 22 = 32 u) falta 3. Por falta até o portão, B
+	# é o primeiro e o bloqueado. Pela conta antiga (comprimento − s) A daria −1 e B 0: A primeiro.
+	var fase := Fabrica.fase_de_teste()
+	fase.rotas[2] = PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(3, 0)])
+	partida = Partida.new(fase)
+	var infantaria := Fabrica.infantaria()
+	infantaria.raio = 5.0
+	_tropa_no_portao(Fabrica.lista([infantaria, Fabrica.arqueiro()]))
+	var a := _inimigo_em(0, 21.0)
+	var b := _inimigo_em(2, 32.0)
+	Ajuda.rodar(partida, 1)
+	assert_ne(b.bloqueador, 0, "B, com falta 3, é bloqueado")
+	assert_eq(a.bloqueador, 0, "A, com falta 4, fica livre")
+
+
 func test_o_mais_avancado_e_o_que_esta_mais_perto_do_portao_de_qualquer_rota() -> void:
+	# Guarda de regressão: com todo fim de rota no círculo, à mesma distância do portão, a falta até
+	# o portão e `comprimento − s` diferem pela mesma constante em todas as rotas e ordenam igual;
+	# o teste acima, com travessias diferentes, é o que distingue as duas contas.
 	# Uma só unidade que bloqueia no portão. A (rota 0, s = 22,5) falta 2,5 u; B (rota 2, s = 32,8) falta 2,2 u.
 	# Os dois estão no raio: o mais perto do portão, B, é o bloqueado, mesmo com id maior.
 	_tropa_no_portao(_uma_que_bloqueia())
