@@ -41,6 +41,12 @@ func consumir(delta_real: float) -> int:
 	return passos
 
 
+## Quanto do próximo passo já passou, de 0 até quase 1. A tela usa para suavizar o desenho
+## entre dois passos; não muda regra nenhuma.
+func fracao_do_passo() -> float:
+	return _sobra / DURACAO_DO_PASSO
+
+
 func contar_passo() -> void:
 	passo += 1
 

@@ -164,3 +164,26 @@ func test_mesma_sequencia_de_quadros_da_o_mesmo_numero_de_passos() -> void:
 			passos_a.append(a.consumir(q))
 			passos_b.append(b.consumir(q))
 	assert_eq(passos_a, passos_b)
+
+
+func test_fracao_do_passo_e_a_sobra_dividida_pela_duracao() -> void:
+	assert_almost_eq(r.fracao_do_passo(), 0.0, 0.000001)
+	r.consumir(0.04)
+	assert_almost_eq(r.fracao_do_passo(), 0.8, 0.0001)
+
+
+func test_fracao_do_passo_zera_quando_o_quadro_fecha_um_passo_exato() -> void:
+	r.consumir(0.05)
+	assert_almost_eq(r.fracao_do_passo(), 0.0, 0.0001)
+
+
+func test_fracao_do_passo_guarda_o_que_sobrou_depois_de_rodar_passos() -> void:
+	r.consumir(0.075)
+	assert_almost_eq(r.fracao_do_passo(), 0.5, 0.0001)
+
+
+func test_fracao_do_passo_nao_muda_em_pausa() -> void:
+	r.consumir(0.04)
+	r.pausar_tatica()
+	r.consumir(0.1)
+	assert_almost_eq(r.fracao_do_passo(), 0.8, 0.0001)
