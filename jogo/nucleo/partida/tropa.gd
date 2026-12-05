@@ -11,9 +11,9 @@ var posicao: Posicao
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
-## Ids dos inimigos que ela soltou por ordem do jogador (GDD §11.5): ela e eles se ignoram até
-## ela chegar ao ponto de defesa. Cresce a cada ordem, sem repetir; esvazia na chegada; quem
-## morre ou chega ao castelo sai.
+## Ids dos inimigos que ela soltou por ordem do jogador (GDD §11.5): ela e eles se ignoram.
+## Cresce a cada ordem, sem repetir. Andando, ninguém sai por distância; parada no ponto, sai quem
+## sai do alcance dela (`Retirada.podar`). Quem morre ou chega ao castelo sai sempre.
 var recuando_de: Array[int] = []
 ## Fora do ponto de defesa, parou para lutar no caminho (GDD §5.3): decidido a cada passo, na
 ## decisão de bloqueios (`Retirada.marcar_quem_luta`); enquanto verdadeiro, ela não anda.

@@ -178,7 +178,9 @@ func test_ordem_nova_durante_a_luta_no_caminho_solta_e_segue_para_o_destino_novo
 	# Depois da 210 (em luta desde a 161, golpes na 201), ordem para s = 17, (0,-8): de s = 11 são
 	# 6 u, 120 passos (211 a 330). O inimigo, solto em s = 8, anda atrás dela, 3 u a pé, e passa
 	# perto da bloqueadora, que ficou para trás (fator de reagrupamento 1): ninguém prende, ninguém
-	# bate. Ela chega na 330 e esquece a lista; ele está em s = 14, a 3 u: bloqueado de novo na 331.
+	# bate. Ela chega na 330 com ele em s = 14, a 3 u. Mudou na revisão (decisão do controlador
+	# [C]): antes ele era bloqueado de novo na 331; agora continua ignorado enquanto ao alcance,
+	# passa por ela e chega ao portão (s = 25) na 210 + 340 = 550.
 	var tropa := _mandada_rota_acima()
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(210)
@@ -193,10 +195,14 @@ func test_ordem_nova_durante_a_luta_no_caminho_solta_e_segue_para_o_destino_novo
 		if n < 330:
 			assert_almost_eq(tropa.posicao.s, 11.0 + 0.05 * (n - 210), 0.0001, "chamada %d" % n)
 	assert_true(partida.tropas.esta_no_ponto(tropa), "chega na 330")
-	assert_eq(tropa.recuando_de, [] as Array[int])
+	assert_eq(tropa.recuando_de, [inimigo.id] as Array[int])
 	assert_eq(inimigo.vida, 80.0)
-	_ate_a_chamada(331)
-	assert_true(_ids_das_unidades(tropa).has(inimigo.bloqueador), "bloqueado de novo na 331")
+	for n in range(331, 550):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+	assert_eq(partida.vidas, 20)
+	_ate_a_chamada(550)
+	assert_eq(partida.vidas, 19, "passa e chega ao portão")
 
 
 func test_tropa_eliminada_no_caminho_some_e_o_inimigo_segue() -> void:

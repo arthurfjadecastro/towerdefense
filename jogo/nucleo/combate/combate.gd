@@ -98,6 +98,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 				grupo.aptas.append(unidade)
 				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
 		grupos.append(grupo)
+	_retirada.podar(grupos, por_id)
 	var medidas := MedidasDoPasso.new(_mapa, grupos, _do_mais_avancado(inimigos, false))
 	_bloquear_livres(medidas, por_id)
 	_distribuir_ajuda(medidas, inimigos)
@@ -183,9 +184,7 @@ func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> voi
 static func _primeiro_ao_alcance(medidas: MedidasDoPasso, grupo: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
 	var recuando_de := grupo.tropa.recuando_de
 	for inimigo in bloqueados:
-		if not recuando_de.is_empty() and recuando_de.has(inimigo.id):
-			continue
-		if medidas.ao_alcance_de(grupo, inimigo, raio):
+		if medidas.ao_alcance_de(grupo, inimigo, raio) and not recuando_de.has(inimigo.id):
 			return inimigo
 	return null
 
@@ -326,10 +325,10 @@ func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 
 
 ## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5) e solta os inimigos que
-## tinham vínculo com ela, que ela passa a ignorar até chegar (`Retirada`). Chamada depois de as
-## `Tropas` darem o ponto novo. A espera de cada um não é mexida.
-func soltar_tropa(tropas: Tropas, tropa: Tropa, inimigos: Array[Inimigo]) -> void:
-	_retirada.soltar(tropa, inimigos, tropas.esta_no_ponto(tropa))
+## tinham vínculo com ela, que ela passa a ignorar (`Retirada`). Chamada depois de as `Tropas`
+## darem o ponto novo. A espera de cada um não é mexida.
+func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
+	_retirada.soltar(tropa, inimigos)
 
 
 ## Herança (GDD §11.3): morta a bloqueadora, a ajudante do inimigo mais próxima dele em linha

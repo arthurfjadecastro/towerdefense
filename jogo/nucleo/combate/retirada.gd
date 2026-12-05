@@ -4,7 +4,10 @@ extends RefCounted
 ## tropa e solta os inimigos que tinham vínculo com ela; a tropa e eles se ignoram até ela chegar
 ## ao ponto de defesa novo (`Tropa.recuando_de`), "assim a retirada sempre funciona" (decisões #66
 ## e #129, opção A). Sem lentidão, ataque de oportunidade, custo ou recarga: a ordem não mexe na
-## espera de ninguém nem no andar da tropa. Luta no caminho (GDD §5.3): a tropa que anda e encontra
+## espera de ninguém nem no andar da tropa. Chegar não apaga a lista (decisão do controlador
+## depois da revisão [C]): parada no ponto, cada um continua ignorado enquanto continua ao alcance
+## dela e sai quando sai (`podar`); "a não ser que outra unidade entre no raio dele": quem pode
+## pegá-lo é outra tropa. Luta no caminho (GDD §5.3): a tropa que anda e encontra
 ## outro inimigo para e luta, e só depois segue (`marcar_quem_luta`). Quem usa é o `Combate`.
 
 var _mapa: Mapa
@@ -18,27 +21,23 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 
 ## A ordem do jogador (GDD §11.2 e §11.5): as unidades ficam sem alvo, os inimigos que elas
 ## bloqueavam ficam livres e quem tinha unidade dela como presa a esquece. Os que tinham vínculo
-## com ela entram em `recuando_de`, sem apagar os de antes [C]. `ja_no_ponto`: a ordem foi para
-## onde ela já está; ela "chega" na hora e a lista esvazia, como em qualquer chegada.
-func soltar(tropa: Tropa, inimigos: Array[Inimigo], ja_no_ponto: bool) -> void:
+## com ela entram em `recuando_de`, sem apagar os de antes [C]. A ordem para onde ela já está
+## também encerra o combate: os que estavam ao alcance continuam ignorados até sair dele.
+func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	# Chaves inteiras, só consultadas.
 	var da_tropa: Dictionary = {}
 	var alvos: Dictionary = {}
-	# O maior raio entre as vivas que atiram e entre as de corpo a corpo; -1 se não há.
-	var raios := Vector2(-1.0, -1.0)
 	for unidade in tropa.unidades:
 		da_tropa[unidade.id] = true
 		if unidade.alvo != 0:
 			alvos[unidade.alvo] = true
-		if unidade.vida <= 0.0:
-			continue
-		if unidade.ficha.a_distancia:
-			raios.x = maxf(raios.x, unidade.ficha.raio)
-		else:
-			raios.y = maxf(raios.y, unidade.ficha.raio)
 	var ponto := _mapa.ponto_de(tropa.posicao)
+	var raio_dos_arqueiros := _maior_raio(tropa, true)
+	var raio_do_corpo_a_corpo := _maior_raio(tropa, false)
 	for inimigo in inimigos:
-		if not tropa.recuando_de.has(inimigo.id) and _tem_vinculo(tropa, inimigo, da_tropa, alvos, ponto, raios):
+		# Vínculo [C]: bloqueado ou ajudado por unidade dela, com presa nela, ou ao alcance.
+		var vinculo := da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id)
+		if not tropa.recuando_de.has(inimigo.id) and (vinculo or _ao_alcance(tropa, inimigo, ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)):
 			tropa.recuando_de.append(inimigo.id)
 		if da_tropa.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
@@ -47,8 +46,21 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo], ja_no_ponto: bool) -> void:
 	for unidade in tropa.unidades:
 		unidade.alvo = 0
 	tropa.lutando_no_caminho = false
-	if ja_no_ponto:
-		tropa.recuando_de.clear()
+
+
+## No começo da decisão de bloqueios: a tropa parada no ponto tira da lista quem saiu do alcance
+## dela (ou de campo). Andando, ninguém sai por distância.
+func podar(grupos: Array[MedidasDoPasso.Grupo], inimigo_por_id: Dictionary) -> void:
+	for grupo in grupos:
+		var lista := grupo.tropa.recuando_de
+		if not grupo.no_ponto or lista.is_empty():
+			continue
+		var raio_dos_arqueiros := _maior_raio(grupo.tropa, true)
+		var raio_do_corpo_a_corpo := _maior_raio(grupo.tropa, false)
+		for k in range(lista.size() - 1, -1, -1):
+			var inimigo: Inimigo = inimigo_por_id.get(lista[k])
+			if inimigo == null or not _ao_alcance(grupo.tropa, inimigo, grupo.ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo):
+				lista.remove_at(k)
 
 
 ## A tropa fora do ponto de defesa em combate não anda (controle coletivo, GDD §5.3) [C]: para
@@ -105,22 +117,31 @@ static func esquecer(tropas: Tropas, inimigo: Inimigo) -> void:
 		tropa.recuando_de.erase(inimigo.id)
 
 
-## O vínculo com a tropa no momento da ordem [C]: uma unidade dela o bloqueava ou o ajudava a
-## bater; ele tinha unidade dela como presa; é arqueiro e tinha unidade viva dela a até o raio
-## dele, em linha reta; ou estava ao alcance de alguma unidade viva dela, medido de onde a tropa
-## está (decisão do controlador depois da 1ª entrega da N9c, para a retirada sempre funcionar,
-## GDD §11.5): em linha reta para quem atira (`raios.x`), a pé para o corpo a corpo (`raios.y`),
-## como no bloqueio. "Encontrar um inimigo no trajeto" (§5.3) é encontrar um que não estava ao
-## alcance na hora da ordem.
-func _tem_vinculo(tropa: Tropa, inimigo: Inimigo, da_tropa: Dictionary, alvos: Dictionary, ponto: Vector2, raios: Vector2) -> bool:
-	if da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id):
-		return true
+## Ao alcance, entre a tropa (em `ponto`) e o inimigo [C]: alguma unidade viva dela o alcança,
+## de onde a tropa está, em linha reta para quem atira e a pé para o corpo a corpo, como no
+## bloqueio; ou ele tem unidade viva dela a até o raio dele, em linha reta (simetria: o arqueiro
+## inimigo e o corpo a corpo). É a medida da ordem (decisão do controlador depois da 1ª entrega:
+## "encontrar um inimigo no trajeto", GDD §5.3, é encontrar um que não estava ao alcance na hora
+## da ordem) e a de quem continua na lista depois da chegada. Cobre toda interação do passo: o
+## bloqueio, a ajuda, a mira, a presa e o arqueiro inimigo medem igual ou menos.
+func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto: Vector2, raio_dos_arqueiros: float, raio_do_corpo_a_corpo: float) -> bool:
 	var ponto_dele := _mapa.ponto_do(inimigo)
-	if inimigo.ficha.a_distancia:
-		var limite := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
-		for unidade in tropa.unidades:
-			if unidade.vida > 0.0 and unidade.pos.distance_to(ponto_dele) <= limite:
-				return true
-	if raios.x >= 0.0 and ponto.distance_to(ponto_dele) <= raios.x + Mapa.FOLGA_DO_ALCANCE:
+	if raio_dos_arqueiros >= 0.0 and ponto.distance_to(ponto_dele) <= raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE:
 		return true
-	return raios.y >= 0.0 and MedidasDoPasso.alcanca(_mapa, tropa.posicao, ponto, inimigo, raios.y)
+	if raio_do_corpo_a_corpo >= 0.0 and MedidasDoPasso.alcanca(_mapa, tropa.posicao, ponto, inimigo, raio_do_corpo_a_corpo):
+		return true
+	var limite := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
+	for unidade in tropa.unidades:
+		if unidade.vida > 0.0 and unidade.pos.distance_to(ponto_dele) <= limite:
+			return true
+	return false
+
+
+## O maior raio entre as unidades vivas da tropa que atiram (`a_distancia`) ou que lutam corpo a
+## corpo; -1 se não há nenhuma.
+static func _maior_raio(tropa: Tropa, a_distancia: bool) -> float:
+	var maior := -1.0
+	for unidade in tropa.unidades:
+		if unidade.vida > 0.0 and unidade.ficha.a_distancia == a_distancia:
+			maior = maxf(maior, unidade.ficha.raio)
+	return maior
