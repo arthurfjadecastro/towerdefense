@@ -1,0 +1,245 @@
+# Marco 1 · Núcleo de combate e produção · desenho
+
+Épico: #57 (etiqueta `marco-1`).
+Base: `docs/MVP_ESCOPO.md` seção 3 (Marco 1), GDD v0.10 §3, §4, §5, §9, §10, §11, §12, §17, decisões D1 a D11.
+Data: 2026-12-04 · Pedido do Arthur: "vai desenvolvendo até que o Marco 1 esteja pronto para teste de release; o que depender do John fica pendente como pedido; enquanto isso, desenvolver o que não está travado".
+
+O Arthur pediu para avançar sem perguntas. Tudo aqui que não vem do GDD, do escopo ou de uma decisão registrada é **decisão do construtor**, marcada com [C]. O que é regra ou número de jogo e eu precisei escolher é **proposta**, marcada com [P]: tem pedido de resposta aberto para o John, fica em dado ou num ponto único do código e é fácil de trocar.
+
+O desenho passou por uma revisão de arquitetura independente antes do plano; as correções dela já estão no texto.
+
+## Intenção
+
+Ter a fase "praia de Troia" jogável do começo ao fim no link de teste: 3 rotas, 10 ondas, inimigos fracos em 3 níveis, castelo com 20 vidas, Comida e Ouro, tropas montadas no castelo, bandeira, combate do GDD §11, uma torre com evoluções, sinalizador, pausas e 2x, e o registro da partida que o roteiro de teste pede. Com isso o Arthur e o John fazem o teste do Marco 1 (H-01 a H-03).
+
+## Objetivos
+
+- Regras do jogo em código puro (`jogo/nucleo/`), testadas sem abrir tela, em passos fixos e reproduzíveis (GDD §17).
+- Todo número do jogo em dados (`jogo/dados/`), nunca dentro de regra ou de tela.
+- A tela só desenha o estado e manda comandos.
+- Ver o jogo na tela cedo: a primeira tela vem logo depois dos inimigos andarem.
+- Ao final, um link único para o teste de release do Marco 1.
+
+## Fora do escopo
+
+Eras e evoluções de tropa (Marco 2); herói, Favor e tutorial (Marco 3); arte final, som e música; salvar progresso; APK. Tudo do `docs/MVP_ESCOPO.md` seção 5.
+
+## Anti-objetivos (falharia mesmo funcionando)
+
+- Regra de jogo dentro de script de cena ou de nó.
+- Número de balanceamento escrito no código.
+- Partida que dá resultado diferente com os mesmos comandos.
+- Proposta minha apresentada como decisão do John.
+- Tela que esconde por que o jogador perdeu (H-02).
+
+## Restrições
+
+- Godot 4.7.2, Compatibility, web sem threads, em pé, 1080 × 1920 de base (D10, D11, #18).
+- Só a biblioteca do Godot e o GUT.
+- Regra de ouro: o agente não aprova nem faz merge. Uma história = um PR.
+- A homologação fica para o fim do marco (pedido do Arthur). Então os PRs do marco formam uma **pilha**: cada PR parte da branch da história anterior e aponta para ela. O link do PR do topo da pilha é o jogo inteiro até ali. Correções entram sempre no topo. Na hora de aprovar, o merge é de baixo para cima. [C]
+- `docs/STATUS_V0.md` (#21, PR #55) e `docs/ROTEIRO_TESTE_MARCO_1.md` (#22, PR #56) ainda não estão no `main`; este desenho os cita pelos PRs.
+
+## Abordagens consideradas
+
+| | Abordagem | Troca | Escolha |
+|---|---|---|---|
+| A | Simulação em código puro com passos fixos; a tela lê o estado e manda comandos | Testável sem tela, reproduzível, pronta para online (GDD §17). Exige disciplina e uma camada de desenho separada | **Escolhida** (é o que o GDD §17 e o desenho da #18 já pedem) |
+| B | Cada unidade como nó do Godot com a sua lógica (`_physics_process`, `Area3D` para os raios) | Rápido de ver na tela; regra presa ao motor, difícil de testar, resultado depende do quadro | Descartada |
+| C | Biblioteca pronta de tower defense ou de ECS | Código de terceiros, contra o desenho da #18 | Descartada |
+
+## O que foi decidido
+
+### 1. Camadas e pastas
+
+```
+jogo/
+  nucleo/                regras puras (RefCounted), sem nós nem cenas
+    combate/             dano, raios, bloqueio, alvo, projéteis
+    mapa/                rotas, posições, distâncias, castelo, pontos de torre
+    partida/             relógio, partida (estado raiz), comandos, fim de fase
+    sistemas/            economia, ondas, tropas, torres, registro
+    fichas/              scripts dos Resources (contratos de dados)
+  dados/                 números do jogo (.tres) e o catálogo que os carrega
+  telas/partida/         desenha o estado, recebe toques, manda comandos
+  testes/                espelha as pastas acima (GUT)
+```
+
+Regras:
+
+- `nucleo/` não usa `Node`, `SceneTree`, entrada, relógio de parede nem sorteio sem semente.
+- `telas/` não muda estado por conta própria: chama comandos da partida.
+- As regras recebem fichas prontas. Só quem monta a partida (ou um teste) chama o catálogo.
+- **Teste de regra usa ficha criada no próprio teste**, para não quebrar quando o John ajustar um número. Só os testes de dados leem os arquivos de `jogo/dados/`.
+
+### 2. Medidas [C]
+
+- **Unidade de mapa (u):** 1 u = 1 diâmetro de uma infantaria. É a medida relativa da tabela de status (raio corpo a corpo = 3 u).
+- **Tamanho desenhado** é coisa da tela e fica separado de 1 u, porque a H-04 (#59) ainda decide câmera e tamanho.
+- **Passo fixo:** 20 passos por segundo (0,05 s). A tela pode desenhar mais vezes, suavizando entre dois passos.
+- **Tempo de partida** conta em passos. Intervalos e esperas viram números inteiros de passos.
+- **Comida e Ouro são inteiros.** A renda por tempo entra de 1 em 1 a cada 20 passos. O retorno de 15% arredonda para o inteiro mais próximo, meio para cima (70 → 11).
+- Dano e vida em ponto flutuante, arredondados só na exibição, dano mínimo 1 (GDD §11.6).
+
+### 3. Dados
+
+Cada ficha é um `Resource` com contrato fixo (GDD §17), carregada por um índice explícito (`Catalogo`), nunca listando pastas (listar `res://` pode falhar só no export). Cada arquivo de dados tem teste de contrato, porque num `.tres` escrito à mão um campo errado vira zero em silêncio.
+
+| Ficha | Campos |
+|---|---|
+| `FichaUnidade` | id, nome, lado, linha, nível, vida, ataque, defesa, intervalo, raio, velocidade, bloqueio, à distância, custo de Comida, pontos de onda, Comida e Ouro por abate |
+| `FichaTorre` e `FichaNivelTorre` | preço de construir; por nível: custo, ataque por flecha, flechas por disparo, intervalo, raio, era exigida |
+| `FichaFase` | mapa (rotas, portão, raio do castelo, pontos de torre), velocidade base, saldo inicial, vidas, espera entre ondas, renda por tempo, retorno por unidade morta, extra da antecipação, velocidade e pausa das flechas, presets, lista de ondas |
+| `FichaOnda` | grupos: qual inimigo, quantos, em qual rota, atraso e espaçamento |
+
+Os números de status vêm da proposta do PR #55 (#21, aguardando o John). Com os dados em `jogo/dados/`, eles passam a ser a fonte; o documento do PR #55 vira a explicação e aponta para eles.
+
+### 4. Mapa lógico
+
+- **Rota:** uma linha quebrada do ponto de entrada até a borda do círculo do castelo. O inimigo anda por ela pela distância percorrida `s`.
+- **Castelo:** portão (um ponto) e raio do castelo (um círculo onde tropas podem ficar). As três rotas terminam na borda desse círculo, espaçadas (GDD §10).
+- **O inimigo tira a vida e some ao chegar ao fim da rota**, na borda do círculo, e não no portão. Assim uma tropa parada no portão não defende as três rotas sozinha, e o fim de cada rota "é de fato um problema" (GDD §10). [C]
+- **Posição** é um de dois tipos: `(rota, s)` ou `(castelo, x, y)`. Não há busca em grafo: as rotas só se ligam pelo castelo.
+- **Distância a pé** é conta fechada: na mesma rota, a diferença de `s`; entre rotas, o que falta de cada uma até o castelo mais a travessia do círculo em linha reta.
+- **Destino da tropa:** qualquer ponto das rotas ou do círculo (GDD §5.3). Um toque fora disso vai para o ponto válido mais próximo.
+- **Ponto de torre:** posição fixa. A base não é caminhável (GDD §10); no Marco 1 isso só aparece na distância a pé, que nunca corta caminho entre rotas.
+- **Largura da rota:** só para espalhar unidades na tela e para as fileiras; a regra usa a linha central.
+
+### 5. Estado da partida e comandos
+
+`Partida` é a raiz: economia, castelo, ondas, inimigos, tropas, torres, projéteis, bandeira, registro e o relógio. Avança um passo por vez (`avancar_passo`).
+
+O **relógio** converte tempo real em passos: recebe o tempo do quadro, respeita pausa e velocidade e tem teto de passos por chamada (quando a aba volta do fundo o quadro vem enorme). A tela pausa a partida ao perder o foco. Pausa e 2x não mudam nenhuma regra: só quantos passos rodam.
+
+Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(torre)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
+
+- Cada comando devolve se foi aceito e, se não, o motivo (saldo, pausa, fora do mapa).
+- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só `retomar` e as próprias pausas funcionam.
+- Na pausa tática o jogador **olha e seleciona** (isso é da tela), mas nenhum comando de jogo é aceito (GDD §3.2 e D6).
+- `desistir` encerra com derrota (GDD §3.4).
+- Os comandos aceitos ficam numa lista `(passo, comando, dados)`: é o que permite repetir uma partida igual.
+
+O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova) sai numa lista de **eventos do passo**.
+
+### 6. Ordem de um passo [C]
+
+1. Ondas: contagem da espera, entrada de inimigos.
+2. Economia: renda por tempo.
+3. Alvos e bloqueio: quem luta com quem.
+4. Movimento: inimigos na rota, tropas para o destino ou para o alvo.
+5. Ataques e projéteis: o dano do passo é **somado primeiro e aplicado depois**; só então as mortes, a recompensa e o retorno. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
+6. Castelo: inimigo que chegou ao fim da rota tira 1 vida e some.
+7. Fim de fase.
+
+Listas percorridas sempre na ordem de criação (ids crescentes): é isso que deixa a partida reproduzível.
+
+**Fim de fase:** vitória quando a última onda já entrou e não sobra inimigo vivo, tenha o último morrido ou chegado ao castelo com vidas sobrando [C]. Derrota quando as vidas chegam a zero ou o jogador desiste.
+
+### 7. Combate (GDD §11)
+
+O GDD §2.6 pede duas etapas: primeiro o mínimo (um bloqueador por inimigo), depois o completo.
+
+Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o John:
+
+- **Quando o inimigo corpo a corpo para.** Só quando é bloqueado, ou quando um arqueiro do jogador entra no raio dele (aí ele vai até o arqueiro, GDD §11.4). Com todas as unidades por perto já ocupadas, o excedente segue a rota (GDD §5.6). Um arqueiro pode ser atacado por qualquer número de inimigos. [P]
+- **De onde o raio é medido.** O da tropa parte do **ponto de defesa**, não de onde a unidade está no momento; senão a tropa seria arrastada rota acima. O do inimigo e o da torre partem de onde eles estão. [C]
+- **Corpo a corpo mede a pé; quem atira mede em linha reta.** Então arqueiros e torre alcançam outra rota; infantaria e cavalaria não correm para ela (GDD §11.1). [P]
+- **Contato:** corpo a corpo bate a até 1 u do alvo. [C]
+- **Primeiro golpe:** imediato se o intervalo já acabou; o intervalo é estado da unidade e conta sempre (GDD §11.5).
+- **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [C]
+- **Retirada:** a ordem de mover solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
+- **Arqueiro inimigo não atira em quem está recuando.** [P]
+- **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). As 2 flechas da torre saem com uma pausa curta entre elas.
+- **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer; morto, passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo.
+- **2ª evolução da torre:** o GDD §9 exige a 2ª era, que é do Marco 2, mas a D2 pôs a evolução no Marco 1. No Marco 1 ela fica liberada sem era. [P]
+
+### 8. Tropas
+
+- Montagem de 2 a 10 unidades, custo acumulado, compra instantânea, Repetir última tropa e presets (GDD §5.1). A tropa nasce no portão e vai para a bandeira.
+- Bandeira única, começa no portão, só é movida (D5).
+- Movimento em bloco único, controle coletivo, ponto de defesa (GDD §5.3).
+- **Fileiras (GDD §5.4):** se o ponto já tem tropa, a nova fica ao lado (atravessada na rota); cheio o lado, atrás, na direção do castelo. Cada tropa tem a sua vaga e a sua área de toque. [C]
+
+### 9. Espera e antecipação (GDD §3.1, §4.3, D4)
+
+- A primeira onda só começa pelo sinalizador. A renda por tempo começa aí.
+- A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (é o que faz a conta de 15 minutos fechar, H-13). [P]
+- Antecipar soma as ondas e pode ser feito em cadeia. [P]
+- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. [P]
+- O comando guarda a origem (botão ou toque duplo), para a H-14.
+
+### 10. Tela da partida
+
+- Câmera 2,5D inclinada, a variante B do greybox (#20), até a H-04 ter resposta (#59). Câmera e enquadramento ficam isolados para trocar sem mexer no resto. [C]
+- Formas simples no lugar da arte, com as cores do GDD §5.4 e um número ou emblema por tropa.
+- Muitas unidades iguais são desenhadas em lote, e as barras de vida num desenho só: o celular precisa aguentar a onda 10 (H-12). A primeira tela já vem com um teste de carga.
+- HUD: recursos e onda no topo, vidas, sinalizador na base da rota, ações na lateral, painel do castelo embaixo (GDD §13). O painel do castelo fica fechado na pausa tática. [P]
+- O botão Jogar da tela inicial abre a fase.
+
+### 11. Registro da partida (P0-08)
+
+- Grava o que o roteiro de teste pede (PR #56, seção 8), **por contadores**, sem guardar cada golpe.
+- Nasce junto com os inimigos e cresce a cada história; não é uma história à parte no fim.
+- Data, versão do build e tempo em pausa são relógio de parede: quem anota é a tela, não o núcleo.
+- No fim da partida o texto aparece selecionável e é gravado em `user://`, porque copiar pode falhar no iPhone e a aba pode recarregar.
+
+### 12. Partida roteirizada
+
+Um teste joga uma partida por uma lista de comandos com passo marcado, sem tela. Ele nasce com os inimigos e cresce a cada história, até cobrir as 10 ondas. Serve para três coisas: provar que a partida é reproduzível, conferir a conta de tempo (H-13) e pegar regressão entre histórias.
+
+## Histórias, na ordem da pilha
+
+Base da pilha: PR #61 (#60, os testes do jogo falham quando um arquivo de teste não carrega).
+
+| # | História | Depende de |
+|---|---|---|
+| N1 | Fórmula de dano e fichas de dados, com as metas de tempo para matar conferidas | proposta do PR #55 |
+| N2 | Relógio em passos fixos, pausas e 2x | — |
+| N3 | Fase da praia como dado: rotas, castelo, pontos de torre, posições e distâncias | N1 |
+| N4 | Inimigos percorrem as rotas, castelo perde vidas, vitória, derrota e estrelas; começam o registro e a partida roteirizada | N2, N3 |
+| T1 | Tela da partida: mapa, inimigos, castelo e vidas, com teste de carga | N4 |
+| N5 | As 10 ondas, espera, primeira onda pelo sinalizador e antecipação | N4 |
+| N6 | Economia: saldo, renda por tempo, abate, retorno e extra da antecipação | N5 |
+| T2 | HUD e sinalizador: recursos, onda, antecipar | T1, N6 |
+| N7a | Montar e comprar tropas, Repetir e presets | N6 |
+| N7b | Tropa no mapa: bandeira, movimento em bloco e ponto de defesa | N7a, N3 |
+| N7c | Fileiras: tropas no mesmo ponto sem sobrepor | N7b |
+| T3 | Painel do castelo: treinar, Repetir, presets e bandeira | T2, N7b |
+| T4 | Selecionar e mover tropas com o dedo | T3, N7c |
+| N8 | Combate mínimo: raios, bloqueio, ataque e morte | N7c |
+| N10 | Torre: construir, flechas, trava de alvo e evoluções | N4, N6 |
+| T5 | Torres na tela: construir e evoluir | T4, N10 |
+| N9a | Bloqueio completo: garantido, herança e troca do excedente | N8 |
+| N9b | Arqueiros dos dois lados | N9a, N10 |
+| N9c | Retirada e movimento durante o combate | N9b |
+| T6 | Pausas, 2x, desistir e tela de resultado | T5 |
+| T7 | Leituras do combate: vida, alvo, flechada de longe e registro na tela | T6, N9c |
+| R1 | Pronto para teste: conferência da lista do `docs/MVP_ESCOPO.md` seção 6, partida roteirizada das 10 ondas e link de release | tudo |
+
+## O que depende do John
+
+Em todos, o desenvolvimento segue com a proposta; a resposta do John troca um dado ou um ponto do código.
+
+| Assunto | Proposta usada enquanto isso | Pedido |
+|---|---|---|
+| Metas e tabela de status v0 | `docs/STATUS_V0.md` do PR #55 | Homologação do PR #55 |
+| Efeito da 2ª evolução da torre | Terceira flecha por disparo | #58 |
+| 2ª evolução da torre sem era no Marco 1 | Liberada | #68 |
+| Quando o inimigo corpo a corpo para | Só bloqueado ou com arqueiro no raio | #64 |
+| Arqueiros e torre atiram entre rotas | Sim, em linha reta | #65 |
+| Arqueiro inimigo atira em quem recua | Não | #66 |
+| Espera, antecipação em cadeia e extra | Seção 9 | #67 |
+| Painel do castelo na pausa tática | Fechado | #69 |
+| Lista das 10 ondas | Orçamento do GDD §12 com os pontos da D3 | quando a proposta existir (N5) |
+| Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | quando a proposta existir (N3) |
+| Recompensa por abate em cada nível | 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | quando a proposta existir (N6) |
+| Presets: o que cada faixa compra | Três composições fixas | quando a proposta existir (N7a) |
+
+Depende dos dois: qual variante do greybox vira a câmera do jogo (#59).
+
+## O que fica para o construtor
+
+- Nomes e assinaturas finais das classes do núcleo, dentro das camadas acima.
+- Como a tela suaviza o movimento entre dois passos.
+- Formato do texto do registro.
+- A quebra de cada história em tarefas (plano de cada uma).
