@@ -97,9 +97,7 @@ func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 					escolhida = unidade
 					menor = distancia
 		if escolhida != null:
-			escolhida.alvo = inimigo.id
-			inimigo.bloqueador = escolhida.id
-			Passagens.encerrar(inimigo, escolhida)
+			_bloquear(inimigo, escolhida)
 
 
 ## Desempate de quem bloqueia, à mesma distância [C]: a livre antes da ajudante (que teria de
@@ -224,10 +222,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 		var presa: Unidade = unidade_por_id[inimigo.presa]
 		if presa.alvo != 0:
 			continue
-		presa.alvo = inimigo.id
-		inimigo.bloqueador = presa.id
-		inimigo.presa = 0
-		Passagens.encerrar(inimigo, presa)
+		_bloquear(inimigo, presa)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
@@ -297,8 +292,17 @@ func _passar_o_bloqueio(tropas: Tropas, inimigos: Array[Inimigo], morta: Unidade
 					menor = distancia
 		inimigo.bloqueador = 0
 		if herdeira != null:
-			inimigo.bloqueador = herdeira.id
-			Passagens.encerrar(inimigo, herdeira)
+			_bloquear(inimigo, herdeira)
+
+
+## O vínculo de bloqueio (GDD §11.3), escrito dos dois lados num lugar só: a unidade bate nele e
+## ele bate só nela, para onde está e esquece a presa (bloqueio vale mais). Bloqueado por ela, ele
+## não conta passagem pela tropa dela (`Passagens`).
+static func _bloquear(inimigo: Inimigo, unidade: Unidade) -> void:
+	unidade.alvo = inimigo.id
+	inimigo.bloqueador = unidade.id
+	inimigo.presa = 0
+	Passagens.encerrar(inimigo, unidade)
 
 
 ## Guarda contra vínculo pendurado: a unidade cujo alvo não está mais entre os inimigos fica
