@@ -7,6 +7,8 @@ extends RefCounted
 
 ## O jogo entrou em pausa tática vindo do jogo rodando: a tela fecha o que dá ordem.
 signal pausou_tatica
+## O jogador confirmou a desistência: a partida acabou em derrota e a tela mostra o resultado.
+signal desistiu
 
 const TEXTO_DA_MARCA := "Pausa tática: olhe o mapa, sem dar ordens"
 const MARGEM_DE_BAIXO := 96
@@ -14,6 +16,7 @@ const TAMANHO_DO_TEXTO := 32
 const FUNDO := Color(0.08, 0.08, 0.09, 0.9)
 
 var marca: PanelContainer
+var menu: MenuDePausa
 
 var _partida: Partida
 var _acoes: BarraDeAcoes
@@ -50,6 +53,11 @@ func _init(partida: Partida, acoes: BarraDeAcoes, torres: LigacaoDasTorres, tela
 	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
 	marca.add_child(texto)
 	texto.owner = tela
+	menu = MenuDePausa.new()
+	tela.add_child(menu)
+	menu.montar(tela)
+	menu.continuar.connect(_ao_continuar)
+	menu.desistir.connect(_ao_desistir)
 	acoes.pausa_pedida.connect(_ao_pedir_a_pausa)
 	acoes.velocidade_pedida.connect(_ao_pedir_a_velocidade)
 
@@ -66,6 +74,34 @@ func atualizar() -> void:
 	_pausa_anterior = relogio.pausa
 	if entrou:
 		pausou_tatica.emit()
+
+
+## O botão Menu da barra do topo: pausa pelo menu, que cobre o mapa. Em pausa tática também vale
+## (fechar o menu volta para ela, é o relógio que lembra).
+func abrir_o_menu() -> void:
+	if _partida.estado != Partida.Estado.EM_CURSO or _partida.relogio.pausa == Relogio.Pausa.MENU:
+		return
+	_partida.relogio.pausar_menu()
+	menu.abrir()
+	atualizar()
+
+
+## O aparelho tirou o jogo da frente (outro aplicativo ou, no navegador, outra aba): pausa pelo
+## menu. Ao voltar o jogo segue em pausa, o jogador toca em `Continuar`. Com o menu já aberto, nada.
+func perdeu_o_foco() -> void:
+	abrir_o_menu()
+
+
+func _ao_continuar() -> void:
+	_partida.relogio.retomar()
+	menu.fechar()
+	atualizar()
+
+
+func _ao_desistir() -> void:
+	menu.fechar()
+	if _partida.desistir() == Recusa.NENHUMA:
+		desistiu.emit()
 
 
 ## O mesmo botão pausa e continua. Só vale com a partida em curso e sem o menu por cima.

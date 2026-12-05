@@ -127,18 +127,23 @@ func test_o_processamento_automatico_para_sozinho_no_fim() -> void:
 	assert_false(tela.is_processing())
 
 
-func test_os_dois_botoes_voltar_emitem_o_sinal() -> void:
+func test_so_o_botao_do_fim_emite_voltar_e_o_menu_nao() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	watch_signals(tela)
-	tela.get_node("%BotaoVoltar").pressed.emit()
-	assert_signal_emit_count(tela, "voltar", 1)
+	tela.get_node("%BotaoMenu").pressed.emit()
+	tela.get_node("%BotaoContinuar").pressed.emit()
+	assert_signal_not_emitted(tela, "voltar")
+	tela.get_node("%BotaoMenu").pressed.emit()
+	tela.get_node("%BotaoDesistir").pressed.emit()
+	tela.get_node("%BotaoConfirmarDesistir").pressed.emit()
+	assert_signal_not_emitted(tela, "voltar")
 	tela.get_node("%BotaoVoltarFim").pressed.emit()
-	assert_signal_emit_count(tela, "voltar", 2)
+	assert_signal_emit_count(tela, "voltar", 1)
 
 
-func test_voltar_nao_desiste_da_partida() -> void:
+func test_o_menu_nao_desiste_da_partida() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
-	tela.get_node("%BotaoVoltar").pressed.emit()
+	tela.get_node("%BotaoMenu").pressed.emit()
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 
 
@@ -151,15 +156,15 @@ func test_barra_e_painel_de_fim_cabem_na_tela_em_todos_os_formatos() -> void:
 		var visivel := Rect2(0, 0, 1080, altura)
 		for no in [tela.get_node("%BarraDoTopo"), tela.get_node("%PainelFim"), tela.get_node("%BotaoVoltarFim")]:
 			assert_true(visivel.encloses(no.get_global_rect()), "%s cabe em %d (%s)" % [no.name, altura, no.get_global_rect()])
-		assert_gte(tela.get_node("%BotaoVoltar").get_global_rect().size.y, 120.0)
+		assert_gte(tela.get_node("%BotaoMenu").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%BotaoVoltarFim").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%Vidas").get_global_rect().position.y, 72.0, "margem do recorte em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoVoltar"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
 		var linha: Array[Rect2] = []
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoVoltar"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoMenu"]:
 			linha.append(tela.get_node(nome).get_global_rect())
 		for i in linha.size() - 1:
 			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)

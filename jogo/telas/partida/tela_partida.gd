@@ -61,6 +61,7 @@ var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
 var _torres: LigacaoDasTorres
 var _pausas: LigacaoDasPausas
+var _botao_do_menu: Button
 var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
@@ -240,6 +241,19 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
+## Desistir pelo menu: a partida já acabou em derrota, o resultado aparece sem esperar o quadro.
+func _ao_desistir() -> void:
+	_mostrar_fim()
+	set_process(false)
+
+
+## O jogo saiu da frente (aplicativo ou, no navegador, aba escondida): pausa pelo menu.
+func _notification(o_que: int) -> void:
+	if _pausas != null and (o_que == NOTIFICATION_APPLICATION_FOCUS_OUT
+			or o_que == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
+		_pausas.perdeu_o_foco()
+
+
 func _atualizar_tropas_e_bandeira() -> void:
 	_selecao.atualizar()
 	desenho_de_tropas.atualizar(partida.tropas.em_campo)
@@ -400,10 +414,13 @@ func _montar_interface() -> void:
 	_comida = _texto_da_barra("Comida", linha)
 	_ouro = _texto_da_barra("Ouro", linha)
 
-	var voltar_topo := _botao_voltar("BotaoVoltar", ALTURA_DO_BOTAO)
-	voltar_topo.custom_minimum_size.x = 200
-	linha.add_child(voltar_topo)
-	voltar_topo.owner = self
+	_botao_do_menu = Button.new()
+	_botao_do_menu.name = "BotaoMenu"
+	_botao_do_menu.unique_name_in_owner = true
+	_botao_do_menu.text = "Menu"
+	_botao_do_menu.custom_minimum_size = Vector2(200, ALTURA_DO_BOTAO)
+	linha.add_child(_botao_do_menu)
+	_botao_do_menu.owner = self
 
 	_onda = Label.new()
 	_onda.name = "Onda"
@@ -473,6 +490,8 @@ func _montar_interface() -> void:
 
 	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
+	_pausas.desistiu.connect(_ao_desistir)
+	_botao_do_menu.pressed.connect(_pausas.abrir_o_menu)
 
 	_fim = PainelDoFim.new()
 	add_child(_fim)
@@ -496,13 +515,3 @@ func _registrar(no: Control) -> void:
 	no.unique_name_in_owner = true
 	add_child(no)
 	no.owner = self
-
-
-func _botao_voltar(nome: String, altura: int) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = "Voltar"
-	botao.custom_minimum_size.y = altura
-	botao.pressed.connect(voltar.emit)
-	return botao
