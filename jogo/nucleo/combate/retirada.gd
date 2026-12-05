@@ -37,8 +37,8 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		# Vínculo [C]: bloqueado ou ajudado por unidade dela, com presa nela, ou ao alcance.
 		var vinculo := da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id)
-		if not tropa.recuando_de.has(inimigo.id) and (vinculo or _ao_alcance(tropa, inimigo, _mapa.ponto_do(inimigo), ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)):
-			tropa.recuando_de.append(inimigo.id)
+		if not tropa.recua_de(inimigo.id) and (vinculo or _ao_alcance(tropa, inimigo, _mapa.ponto_do(inimigo), ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)):
+			tropa.recuar_de(inimigo.id)
 		if da_tropa.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
 		if da_tropa.has(inimigo.presa):
@@ -58,22 +58,32 @@ func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: 
 	var pontos: Dictionary = {}
 	var tropas_no_raio: Dictionary = {}
 	for grupo in medidas.grupos:
-		var lista := grupo.tropa.recuando_de
+		var tropa := grupo.tropa
+		var lista := tropa.recuando_de
 		if not grupo.no_ponto or lista.is_empty():
 			continue
-		var raio_dos_arqueiros := _maior_raio(grupo.tropa, true)
-		var raio_do_corpo_a_corpo := _maior_raio(grupo.tropa, false)
+		medidas.preparar_grupos()
+		var raio_dos_arqueiros := _maior_raio(tropa, true)
+		var raio_do_corpo_a_corpo := _maior_raio(tropa, false)
+		# A medida mais barata primeiro, aqui mesmo: a dos arqueiros dela, em linha reta.
+		var limite_dos_arqueiros := raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE if raio_dos_arqueiros >= 0.0 else -1.0
 		for k in range(lista.size() - 1, -1, -1):
-			var inimigo: Inimigo = inimigo_por_id.get(lista[k])
+			var id := lista[k]
+			var inimigo: Inimigo = inimigo_por_id.get(id)
 			if inimigo == null:
-				lista.remove_at(k)
+				tropa.deixar_de_recuar(id)
 				continue
-			if not pontos.has(inimigo.id):
-				pontos[inimigo.id] = _mapa.ponto_do(inimigo)
-			var ponto_dele: Vector2 = pontos[inimigo.id]
-			var ao_alcance := _ao_alcance(grupo.tropa, inimigo, ponto_dele, grupo.ponto, raio_dos_arqueiros, raio_do_corpo_a_corpo)
-			if not ao_alcance or _com_outra_tropa(grupo.tropa, inimigo, ponto_dele, medidas, unidade_por_id, tropas_no_raio):
-				lista.remove_at(k)
+			var ponto_dele: Vector2 = pontos.get(id, Vector2.INF)
+			if ponto_dele == Vector2.INF:
+				ponto_dele = _mapa.ponto_do(inimigo)
+				pontos[id] = ponto_dele
+			var ao_alcance := grupo.ponto.distance_to(ponto_dele) <= limite_dos_arqueiros
+			if not ao_alcance:
+				ao_alcance = _ao_alcance(tropa, inimigo, ponto_dele, grupo.ponto, -1.0, raio_do_corpo_a_corpo, grupo)
+			# Só pode estar engajado com outra tropa quem está bloqueado, tem presa ou atira.
+			var pode_estar_engajado := inimigo.bloqueador != 0 or inimigo.presa != 0 or inimigo.ficha.a_distancia
+			if not ao_alcance or (pode_estar_engajado and _com_outra_tropa(tropa, inimigo, ponto_dele, medidas, unidade_por_id, tropas_no_raio)):
+				tropa.deixar_de_recuar(id)
 
 
 ## Outra tropa o pegou (GDD §11.5, "a não ser que outra unidade entre no raio dele") [C]: ele está
@@ -91,7 +101,7 @@ func _com_outra_tropa(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, medid
 	if not tropas_no_raio.has(inimigo.id):
 		tropas_no_raio[inimigo.id] = _tropas_no_raio(medidas, inimigo, ponto_dele)
 	for id: int in tropas_no_raio[inimigo.id]:
-		if id != tropa.id and not medidas.grupos[medidas.indice_da_tropa(id)].tropa.recuando_de.has(inimigo.id):
+		if id != tropa.id and not medidas.grupos[medidas.indice_da_tropa(id)].tropa.recua_de(inimigo.id):
 			return true
 	return false
 
@@ -146,7 +156,7 @@ func marcar_quem_luta(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade
 			mediu = true
 		var limite := raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE
 		for k in inimigos.size():
-			if grupo.ponto.distance_to(pontos[k]) <= limite and not tropa.recuando_de.has(inimigos[k].id):
+			if grupo.ponto.distance_to(pontos[k]) <= limite and not tropa.recua_de(inimigos[k].id):
 				tropa.lutando_no_caminho = true
 				break
 	var contato := _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
@@ -163,7 +173,7 @@ func marcar_quem_luta(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade
 ## O inimigo saiu de campo (morreu ou chegou ao castelo): nenhuma tropa recua mais dele.
 static func esquecer(tropas: Tropas, inimigo: Inimigo) -> void:
 	for tropa in tropas.em_campo:
-		tropa.recuando_de.erase(inimigo.id)
+		tropa.deixar_de_recuar(inimigo.id)
 
 
 ## Ao alcance, entre a tropa (em `ponto`) e o inimigo [C]: alguma unidade viva dela o alcança,
@@ -172,13 +182,16 @@ static func esquecer(tropas: Tropas, inimigo: Inimigo) -> void:
 ## inimigo e o corpo a corpo). É a medida da ordem (decisão do controlador depois da 1ª entrega:
 ## "encontrar um inimigo no trajeto", GDD §5.3, é encontrar um que não estava ao alcance na hora
 ## da ordem) e a de quem continua na lista depois da chegada. Cobre toda interação do passo: o
-## bloqueio, a ajuda, a mira, a presa e o arqueiro inimigo medem igual ou menos.
-func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, ponto: Vector2, raio_dos_arqueiros: float, raio_do_corpo_a_corpo: float) -> bool:
+## bloqueio, a ajuda, a mira, a presa e o arqueiro inimigo medem igual ou menos. Com o `grupo`
+## (na poda), a tropa inteira longe do raio dele é pulada pelo círculo das unidades.
+func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, ponto: Vector2, raio_dos_arqueiros: float, raio_do_corpo_a_corpo: float, grupo: MedidasDoPasso.Grupo = null) -> bool:
 	if raio_dos_arqueiros >= 0.0 and ponto.distance_to(ponto_dele) <= raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE:
 		return true
 	if raio_do_corpo_a_corpo >= 0.0 and MedidasDoPasso.alcanca(_mapa, tropa.posicao, ponto, inimigo, raio_do_corpo_a_corpo):
 		return true
 	var limite := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
+	if grupo != null and grupo.centro.distance_to(ponto_dele) - grupo.espalhamento > limite:
+		return false
 	for unidade in tropa.unidades:
 		if unidade.vida > 0.0 and unidade.pos.distance_to(ponto_dele) <= limite:
 			return true

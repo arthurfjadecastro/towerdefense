@@ -86,7 +86,7 @@ static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Un
 	if unidade.pos.distance_to(ponto) > limite:
 		return false
 	var grupo := medidas.grupos[i]
-	if grupo.tropa.recuando_de.has(medidas.livres[j].id):
+	if grupo.tropa.recua_de(medidas.livres[j].id):
 		return false
 	var ate_o_ponto := unidade.pos.distance_to(grupo.ponto)
 	# A pé nunca é menos que em linha reta: poupa a conta a pé de quem está longe.

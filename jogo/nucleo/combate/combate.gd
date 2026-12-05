@@ -122,7 +122,7 @@ func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 			var grupo := grupos[i]
 			if grupo.aptas.is_empty() or medidas.minimos[j * n + i] > grupo.raio_das_aptas + Mapa.FOLGA_DO_ALCANCE:
 				continue
-			if not medidas.ao_alcance(j, i, grupo.raio_das_aptas) or grupo.tropa.recuando_de.has(inimigo.id):
+			if not medidas.ao_alcance(j, i, grupo.raio_das_aptas) or grupo.tropa.recua_de(inimigo.id):
 				continue
 			for unidade in grupo.aptas:
 				# Quem já foi escolhida neste passo não está mais livre.
@@ -182,9 +182,8 @@ func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> voi
 
 
 static func _primeiro_ao_alcance(medidas: MedidasDoPasso, grupo: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
-	var recuando_de := grupo.tropa.recuando_de
 	for inimigo in bloqueados:
-		if medidas.ao_alcance_de(grupo, inimigo, raio) and not recuando_de.has(inimigo.id):
+		if medidas.ao_alcance_de(grupo, inimigo, raio) and not grupo.tropa.recua_de(inimigo.id):
 			return inimigo
 	return null
 

@@ -43,14 +43,14 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 				pontos.append(_mapa.ponto_do(inimigo))
 			ordenou = true
 		# O primeiro ao alcance pelo maior raio vale para todos que têm esse raio.
-		var recuando_de := grupo.tropa.recuando_de
-		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, maior, recuando_de)
+		# A regra é a mesma para todos os arqueiros da tropa: busca uma vez pelo maior raio.
+		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, maior, grupo.tropa)
 		for unidade in grupo.tropa.unidades:
 			if not _pronto(unidade) or unidade.mira != 0:
 				continue
 			var alvo := primeiro
 			if unidade.ficha.raio < maior:
-				alvo = _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio, recuando_de)
+				alvo = _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio, grupo.tropa)
 			if alvo != null:
 				unidade.mira = alvo.id
 
@@ -106,7 +106,7 @@ static func _unidade_mais_proxima(medidas: MedidasDoPasso, id: int, ponto: Vecto
 	for grupo in medidas.grupos:
 		if grupo.centro.distance_to(ponto) - grupo.espalhamento > limite:
 			continue
-		if grupo.tropa.recuando_de.has(id):
+		if grupo.tropa.recua_de(id):
 			continue
 		for unidade in grupo.tropa.unidades:
 			if unidade.vida <= 0.0:
@@ -138,13 +138,14 @@ static func _pronto(unidade: Unidade) -> bool:
 
 
 ## O primeiro de `ordenados` a até `raio` de `ponto` em linha reta (`pontos` na mesma ordem), fora
-## os de `ignorar` (ids).
-static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float, ignorar: Array[int]) -> Inimigo:
+## os de quem a `tropa` recua.
+static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float, tropa: Tropa) -> Inimigo:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	var recua := not tropa.recuando_de.is_empty()
 	for k in ordenados.size():
 		if ponto.distance_to(pontos[k]) > limite:
 			continue
-		if ignorar.is_empty() or not ignorar.has(ordenados[k].id):
+		if not recua or not tropa.recua_de(ordenados[k].id):
 			return ordenados[k]
 	return null
 
