@@ -360,21 +360,28 @@ func test_unidade_a_3_5_u_ele_segue_sem_parar() -> void:
 	assert_eq(partida.vidas, 19)
 
 
-func test_tropa_andando_nao_serve_de_presa() -> void:
+func test_unidade_de_tropa_andando_serve_de_presa() -> void:
+	# Mudou na N9c: era "tropa andando não serve de presa", regra provisória até a retirada (#129).
+	# Agora qualquer unidade do jogador no raio dele serve (decisão #64), menos para quem a tropa
+	# soltou ao recuar (test_retirada.gd). Inimigo de raio 5. A tropa comprada anda do portão até
+	# rota 0, s = 10: depois de m passos as unidades estão em (±0,5; −0,05m) (no castelo e na rota 0
+	# os eixos são os mesmos), e a decisão da chamada k = m + 1 o vê em (0; −25 + 0,05m): a distância
+	# em y é 25 − 0,1m. Raio 5: 0,25 + dy² ≤ 25 pede dy ≤ 4,975, m ≥ 200,25: na chamada 202 (dy = 4,9)
+	# ele toma a de menor id como presa, com a tropa ainda andando.
+	var ficha := Fabrica.inimigo()
+	ficha.raio = 5.0
 	partida.mover_bandeira(Vector2(0, -15))
 	partida.comprar_tropa(Fabrica.duas_infantarias())
 	var tropa := partida.tropas.em_campo[0]
-	var inimigo := _inimigo()
-	# A tropa anda do portão até rota 0, s = 10, em 300 passos e cruza o inimigo na chamada 250
-	# (s = 12,5): passa a menos de 1 u dele. Quando ela para, ele está em s = 14,95, a mais de 4 u.
-	for n in range(1, 300):
-		_ate_a_chamada(n)
-		assert_eq(inimigo.presa, 0, "chamada %d" % n)
-		assert_false(inimigo.fora_da_rota)
-	_ate_a_chamada(300)
-	assert_true(partida.tropas.esta_no_ponto(tropa))
-	_ate_a_chamada(500)
-	assert_eq(partida.vidas, 19)
+	var inimigo := _inimigo(ficha)
+	_ate_a_chamada(201)
+	assert_eq(inimigo.presa, 0)
+	assert_false(inimigo.fora_da_rota)
+	var antes := tropa.posicao.s
+	_ate_a_chamada(202)
+	assert_eq(inimigo.presa, tropa.unidades[0].id)
+	assert_true(inimigo.fora_da_rota)
+	assert_almost_eq(tropa.posicao.s, antes - 0.05, 0.0001, "a tropa andava")
 
 
 func test_arqueiro_inimigo_nao_toma_presa_nem_sai_do_caminho() -> void:

@@ -1,7 +1,8 @@
 extends GutTest
 # Arqueiro inimigo (GDD §11.4): livre, com alguma unidade do jogador a até o raio dele em linha
 # reta (da posição dele até a unidade; decisão #128), para de andar e atira na mais próxima (empate,
-# menor id), escolhida a cada disparo, andando ou não (não atirar em quem recua é da N9c, #66).
+# menor id), escolhida a cada disparo, andando ou não, menos na tropa que recua dele (decisão #66,
+# em test_retirada.gd).
 # Sem ninguém ao alcance, volta a seguir a rota. Só ataca unidades: nunca a torre nem o castelo.
 # Bloqueado, bate no bloqueador em contato. Não há perseguição automática: a tropa não sai do ponto
 # atrás dele.
@@ -186,10 +187,12 @@ func test_atira_na_unidade_de_tropa_andando_e_volta_a_andar_quando_ela_sai_do_al
 	# (0,5;-19,95), a 5,07 u, que se afasta 0,05 por chamada: depois das chamadas 1 a 5 faltam 4,07,
 	# 3,12, 2,17, 1,22 e 0,27 (na 5 ainda faltava mais que 1); chega na 6. Flecha da 25: a 6,27 u,
 	# chega na 31 (conta passo a passo fora do jogo, com a mesma regra).
+	# Mudou na N9c: a ordem vem antes de ele existir. Com ele já em campo, a 5,02 u das unidades, a
+	# ordem o poria em `recuando_de` e ele não atiraria nela (decisão #66). Os números são os mesmos.
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
 	var alvo := tropa.unidades[0]
-	var arqueiro := _arqueiro_inimigo()
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	var arqueiro := _arqueiro_inimigo()
 	_ate_a_chamada(1)
 	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa anda")
 	assert_eq(arqueiro.s, 0.0, "parou na 1")

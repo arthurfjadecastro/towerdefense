@@ -19,8 +19,8 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 
 
 ## Depois dos bloqueios do passo, com o que a decisão mediu. O bloqueado esquece a presa: bloqueio
-## vale mais. O corpo a corpo livre fica com a presa que tem enquanto ela está viva, numa tropa
-## parada e é presa possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
+## vale mais. O corpo a corpo livre fica com a presa que tem enquanto ela está viva e é presa
+## possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
 ## linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho, no ponto
 ## onde está; a primeira da vida dele conta no registro, na onda dele.
 ## `unidade_por_id` é o índice do passo do `Combate`, só para consulta.
@@ -72,22 +72,25 @@ func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 			inimigo.pos = Mapa.aproximar(inimigo.pos, volta, passo)
 
 
-## A unidade viva de uma tropa parada é presa possível do livre `j` [C]: a até o raio dele em
-## linha reta, do ponto dele até ela, e com o caminho a pé cabendo no raio (decisão #65: o corpo a
-## corpo mede a pé). Para o caminho a pé até a unidade vale um limite por baixo: a pé (pelo `s`)
-## até o ponto de defesa da tropa, menos a linha reta da unidade a esse ponto. É generoso na mesma
-## rota e no castelo e barra a rota vizinha, onde o caminho dá a volta pelo castelo. A tropa
-## andando por ordem do jogador não serve de presa [C] (provisório até a retirada da N9c, #129).
+## A unidade viva do grupo `i` é presa possível do livre `j` [C]: a até o raio dele em linha
+## reta, do ponto dele até ela, e com o caminho a pé cabendo no raio (decisão #65: o corpo a corpo
+## mede a pé). Para o caminho a pé até a unidade vale um limite por baixo: a pé (pelo `s`) até onde
+## a tropa está (o ponto de defesa, se parada nele), menos a linha reta da unidade a esse ponto. É
+## generoso na mesma rota e no castelo e barra a rota vizinha, onde o caminho dá a volta pelo
+## castelo. Vale para a tropa andando também (decisão #64), menos para quem ela soltou e de quem
+## recua (#129: "a tropa que recua não é atacada pelos inimigos que ela soltou").
 static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, ponto: Vector2, raio: float) -> bool:
 	if unidade == null or unidade.vida <= 0.0:
 		return false
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	if unidade.pos.distance_to(ponto) > limite:
 		return false
-	var parada := medidas.paradas[i]
-	var ate_o_ponto := unidade.pos.distance_to(parada.ponto)
+	var grupo := medidas.grupos[i]
+	if grupo.tropa.recua_de(medidas.livres[j].id):
+		return false
+	var ate_o_ponto := unidade.pos.distance_to(grupo.ponto)
 	# A pé nunca é menos que em linha reta: poupa a conta a pé de quem está longe.
-	if parada.ponto.distance_to(medidas.caminho(j)) - ate_o_ponto > limite:
+	if grupo.ponto.distance_to(medidas.caminho(j)) - ate_o_ponto > limite:
 		return false
 	return medidas.a_pe(j, i) - ate_o_ponto <= limite
 
@@ -96,11 +99,11 @@ static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Un
 static func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float) -> int:
 	var escolhida: Unidade = null
 	var menor := INF
-	for i in medidas.paradas.size():
-		var parada := medidas.paradas[i]
-		if parada.centro.distance_to(ponto) - parada.espalhamento > raio + Mapa.FOLGA_DO_ALCANCE:
+	for i in medidas.grupos.size():
+		var grupo := medidas.grupos[i]
+		if grupo.centro.distance_to(ponto) - grupo.espalhamento > raio + Mapa.FOLGA_DO_ALCANCE:
 			continue
-		for unidade in parada.tropa.unidades:
+		for unidade in grupo.tropa.unidades:
 			if not _presa_possivel(medidas, j, i, unidade, ponto, raio):
 				continue
 			var distancia := unidade.pos.distance_to(ponto)

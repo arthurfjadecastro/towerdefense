@@ -1,42 +1,43 @@
 class_name MedidasDoPasso
 extends RefCounted
-## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros` e a
-## `Passagens`: as tropas paradas e as em marcha, os inimigos livres e a distância a pé de cada par
-## (tropa parada, inimigo), calculada só quando alguém precisa dela e uma vez só.
+## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros`, a
+## `Passagens` e à `Retirada`: as tropas em campo, paradas no ponto ou em marcha, os inimigos livres
+## e a distância a pé de cada par (tropa, inimigo), calculada só quando alguém precisa dela e uma
+## vez só.
 ##
-## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé). No caminho, a pé do ponto
-## de defesa até o inimigo, pelo `s`. Fora do caminho (decisão #64), em linha reta do ponto de
-## defesa até a posição real dele, e também a pé, pelo `s`, menos o desvio (a linha reta da posição
-## real ao ponto do caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está
-## numa rota vizinha.
+## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé), medido de onde ela está: o
+## ponto de defesa, se parada nele; a posição atual, se anda [C] (a luta no caminho, GDD §5.3). No
+## caminho, a pé até o inimigo, pelo `s`. Fora do caminho (decisão #64), em linha reta até a posição
+## real dele, e também a pé, pelo `s`, menos o desvio (a linha reta da posição real ao ponto do
+## caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está numa rota vizinha.
 
-## Uma tropa em campo, com o que o passo calcula dela uma vez: da parada no ponto, tudo; da em
-## marcha, só a tropa e o círculo das unidades.
+## Uma tropa em campo, com o que o passo calcula dela uma vez.
 class Grupo:
 	var tropa: Tropa
+	## Parada no ponto de defesa; senão, em marcha (anda ou parou para lutar no caminho).
+	var no_ponto := false
+	## De onde o alcance é medido: onde a tropa está (o ponto de defesa, se parada nele).
+	var posicao: Posicao
+	## A mesma, no mapa.
+	var ponto: Vector2
 	## As unidades que podem bloquear neste passo: corpo a corpo, vivas, sem inimigo bloqueado.
 	var aptas: Array[Unidade] = []
 	var raio_das_aptas := 0.0
 	## O maior raio entre todas as unidades: o alcance da tropa no registro do bloqueio.
 	var alcance := 0.0
-	## A distância a pé do ponto de defesa até o portão.
+	## A distância a pé de onde ela está até o portão.
 	var falta := 0.0
-	## O ponto de defesa no mapa.
-	var ponto: Vector2
 	## O círculo que cobre as unidades, para pular a tropa inteira de longe ao procurar presa.
 	var centro := Vector2.ZERO
 	var espalhamento := 0.0
 
 
-## As tropas paradas no ponto.
-var paradas: Array[Grupo] = []
-## As tropas em campo fora do ponto (andando), só com a tropa e o círculo das unidades: o arqueiro
-## inimigo atira nelas também.
-var em_marcha: Array[Grupo] = []
+## As tropas em campo com unidades, na ordem de criação.
+var grupos: Array[Grupo] = []
 ## Os inimigos livres no começo da decisão, do mais avançado para o menos.
 var livres: Array[Inimigo] = []
-## `minimos[j * paradas.size() + i]`: um limite por baixo, só com linhas retas, da distância de
-## alcance do livre `j` à parada `i` (a pé nunca é menos que em linha reta). Quem passa do raio por
+## `minimos[j * grupos.size() + i]`: um limite por baixo, só com linhas retas, da distância de
+## alcance do livre `j` ao grupo `i` (a pé nunca é menos que em linha reta). Quem passa do raio por
 ## ele está fora, sem a conta a pé. As tabelas por par são planas: um elemento de um `Array` de
 ## `PackedFloat64Array` não aceita escrita no lugar.
 var minimos := PackedFloat64Array()
@@ -51,15 +52,14 @@ var _desvio := PackedFloat64Array()
 ## a distância de alcance.
 var _a_pe := PackedFloat64Array()
 var _distancia := PackedFloat64Array()
-## Id da tropa -> índice da parada; montado na primeira consulta.
+## Id da tropa -> índice do grupo; montado na primeira consulta.
 var _indice_da_tropa: Dictionary = {}
 var _grupos_prontos := false
 
 
-func _init(mapa: Mapa, paradas_do_passo: Array[Grupo], livres_do_passo: Array[Inimigo], em_marcha_do_passo: Array[Grupo] = []) -> void:
+func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Inimigo]) -> void:
 	_mapa = mapa
-	paradas = paradas_do_passo
-	em_marcha = em_marcha_do_passo
+	grupos = grupos_do_passo
 	livres = livres_do_passo
 	for inimigo in livres:
 		var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
@@ -67,10 +67,10 @@ func _init(mapa: Mapa, paradas_do_passo: Array[Grupo], livres_do_passo: Array[In
 		_caminho.append(no_caminho)
 		_onde.append(_mapa.posicao_do(inimigo))
 		_desvio.append(desvio)
-		for parada in paradas:
-			var minimo := parada.ponto.distance_to(no_caminho) - desvio
+		for grupo in grupos:
+			var minimo := grupo.ponto.distance_to(no_caminho) - desvio
 			if inimigo.fora_da_rota:
-				minimo = maxf(minimo, parada.ponto.distance_to(inimigo.pos))
+				minimo = maxf(minimo, grupo.ponto.distance_to(inimigo.pos))
 			minimos.append(minimo)
 	_a_pe.resize(minimos.size())
 	_a_pe.fill(-1.0)
@@ -78,46 +78,52 @@ func _init(mapa: Mapa, paradas_do_passo: Array[Grupo], livres_do_passo: Array[In
 	_distancia.fill(-1.0)
 
 
-## O livre `j` está ao alcance da parada `i` para quem tem este `raio`?
+## O livre `j` está ao alcance do grupo `i` para quem tem este `raio`?
 func ao_alcance(j: int, i: int, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	return minimos[j * paradas.size() + i] <= limite and distancia(j, i) <= limite
+	return minimos[j * grupos.size() + i] <= limite and distancia(j, i) <= limite
 
 
-## A distância de alcance do livre `j` à parada `i`: no caminho, a pé; fora dele, a maior entre a
+## A distância de alcance do livre `j` ao grupo `i`: no caminho, a pé; fora dele, a maior entre a
 ## linha reta até a posição real e a pé menos o desvio.
 func distancia(j: int, i: int) -> float:
-	var k := j * paradas.size() + i
+	var k := j * grupos.size() + i
 	var guardada := _distancia[k]
 	if guardada < 0.0:
 		guardada = a_pe(j, i) - _desvio[j]
 		if livres[j].fora_da_rota:
-			guardada = maxf(guardada, paradas[i].ponto.distance_to(livres[j].pos))
+			guardada = maxf(guardada, grupos[i].ponto.distance_to(livres[j].pos))
 		_distancia[k] = guardada
 	return guardada
 
 
 ## O mesmo que `ao_alcance` para um inimigo que não está entre os livres (o bloqueado, na ajuda),
 ## sem guardar a conta.
-func ao_alcance_de(parada: Grupo, inimigo: Inimigo, raio: float) -> bool:
+func ao_alcance_de(grupo: Grupo, inimigo: Inimigo, raio: float) -> bool:
+	return alcanca(_mapa, grupo.posicao, grupo.ponto, inimigo, raio)
+
+
+## A mesma medida para uma tropa em `posicao` (`ponto` no mapa), fora da decisão de bloqueios: o
+## alcance a pé do corpo a corpo, como no bloqueio.
+static func alcanca(mapa: Mapa, posicao: Posicao, ponto: Vector2, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+	var no_caminho := mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
 	var desvio := 0.0
 	if inimigo.fora_da_rota:
-		if parada.ponto.distance_to(inimigo.pos) > limite:
+		if ponto.distance_to(inimigo.pos) > limite:
 			return false
 		desvio = inimigo.pos.distance_to(no_caminho)
-	if parada.ponto.distance_to(no_caminho) - desvio > limite:
+	if ponto.distance_to(no_caminho) - desvio > limite:
 		return false
-	return _mapa.distancia_a_pe(parada.tropa.ponto_de_defesa, _mapa.posicao_do(inimigo)) - desvio <= limite
+	return mapa.distancia_a_pe(posicao, mapa.posicao_do(inimigo)) - desvio <= limite
 
 
-## A distância a pé do livre `j` (pelo `s`) ao ponto de defesa da parada `i`.
+## A distância a pé do livre `j` (pelo `s`) até onde o grupo `i` está.
 func a_pe(j: int, i: int) -> float:
-	var k := j * paradas.size() + i
+	var k := j * grupos.size() + i
 	var guardada := _a_pe[k]
 	if guardada < 0.0:
-		guardada = _mapa.distancia_a_pe(paradas[i].tropa.ponto_de_defesa, _onde[j])
+		guardada = _mapa.distancia_a_pe(grupos[i].posicao, _onde[j])
 		_a_pe[k] = guardada
 	return guardada
 
@@ -127,24 +133,22 @@ func caminho(j: int) -> Vector2:
 	return _caminho[j]
 
 
-## O índice da parada da tropa de id `id`; -1 se ela não está parada (saiu de campo ou anda).
+## O índice do grupo da tropa de id `id`; -1 se ela saiu de campo.
 func indice_da_tropa(id: int) -> int:
 	if _indice_da_tropa.is_empty():
-		for i in paradas.size():
-			_indice_da_tropa[paradas[i].tropa.id] = i
+		for i in grupos.size():
+			_indice_da_tropa[grupos[i].tropa.id] = i
 	return _indice_da_tropa.get(id, -1)
 
 
-## Calcula o círculo que cobre as unidades de cada tropa, parada ou em marcha (para a presa e
-## para o arqueiro inimigo), uma vez.
+## Calcula o círculo que cobre as unidades de cada tropa (para a presa e para o arqueiro inimigo),
+## uma vez.
 func preparar_grupos() -> void:
 	if _grupos_prontos:
 		return
 	_grupos_prontos = true
-	for parada in paradas:
-		_cobrir(parada)
-	for andando in em_marcha:
-		_cobrir(andando)
+	for grupo in grupos:
+		_cobrir(grupo)
 
 
 static func _cobrir(grupo: Grupo) -> void:

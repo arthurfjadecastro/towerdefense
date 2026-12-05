@@ -131,20 +131,20 @@ func test_ordem_para_tropa_inexistente_nao_solta_ninguem() -> void:
 	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
 
 
-func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_e_bloqueado_de_novo() -> void:
+func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_passa() -> void:
+	# Mudou na revisão da N9c (decisão do controlador [C]): antes a lista esvaziava na hora e ele
+	# era bloqueado de novo no passo seguinte. A ordem encerra o combate de verdade (GDD §11.2): ele
+	# fica na lista enquanto ao alcance e volta a andar na 182.
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
-	var antigo := tropa.unidades[0].id
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -15)), Recusa.NENHUMA)
 	assert_true(_ninguem_com_alvo(tropa), "os vínculos foram soltos")
 	assert_eq(inimigo.bloqueador, 0)
+	assert_eq(tropa.recuando_de, [inimigo.id] as Array[int])
 	Ajuda.rodar(partida, 1)
-	# Comportamento fixado até a história N9c (a retirada): a tropa já está parada no ponto e o
-	# inimigo continua ao alcance, então o bloqueio é decidido de novo no passo seguinte, pela
-	# unidade mais próxima (a que já estava em contato), e o inimigo não anda.
-	assert_eq(inimigo.bloqueador, antigo)
-	assert_almost_eq(inimigo.s, 7.0, 0.0001)
+	assert_eq(inimigo.bloqueador, 0)
+	assert_almost_eq(inimigo.s, 7.05, 0.0001)
 
 
 func test_tropa_sem_combate_so_muda_o_ponto_de_defesa() -> void:

@@ -11,6 +11,18 @@ var posicao: Posicao
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
+## Ids dos inimigos que ela soltou por ordem do jogador (GDD §11.5): ela e eles se ignoram.
+## Cresce a cada ordem, sem repetir. Andando, ninguém sai por distância; parada no ponto, sai quem
+## sai do alcance dela ou é pego por outra tropa (`Retirada.podar`). Quem morre ou chega ao castelo
+## sai sempre. Só leitura: muda por `recuar_de` e `deixar_de_recuar`, que mantêm o conjunto de
+## consulta junto. A ordem da lista é a das ordens.
+var recuando_de: Array[int] = []
+## Fora do ponto de defesa, parou para lutar no caminho (GDD §5.3): decidido a cada passo, na
+## decisão de bloqueios (`Retirada.marcar_quem_luta`); enquanto verdadeiro, ela não anda.
+var lutando_no_caminho := false
+
+## Os ids de `recuando_de`, só para consulta (id -> true; nunca percorrido).
+var _recuando: Dictionary = {}
 
 
 ## A composição, na ordem.
@@ -29,6 +41,22 @@ func velocidade() -> float:
 	for unidade in unidades:
 		menor = minf(menor, unidade.ficha.velocidade)
 	return menor
+
+
+## Ela recua do inimigo de id `id`?
+func recua_de(id: int) -> bool:
+	return _recuando.has(id)
+
+
+func recuar_de(id: int) -> void:
+	if not _recuando.has(id):
+		_recuando[id] = true
+		recuando_de.append(id)
+
+
+func deixar_de_recuar(id: int) -> void:
+	if _recuando.erase(id):
+		recuando_de.erase(id)
 
 
 func custo() -> int:

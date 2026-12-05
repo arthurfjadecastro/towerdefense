@@ -216,7 +216,7 @@ func _comandar(nome: StringName, repassar: Callable, dados: Variant = {}) -> Str
 
 
 ## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5): as Tropas dão o ponto
-## novo e o Combate solta as unidades e os inimigos que elas bloqueavam.
+## novo e o Combate solta as unidades e os inimigos que tinham vínculo com ela (a retirada).
 func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var recusa := tropas.mandar(id_da_tropa, ponto)
 	if recusa == Recusa.NENHUMA:
