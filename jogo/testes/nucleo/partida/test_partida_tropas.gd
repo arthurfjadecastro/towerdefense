@@ -157,15 +157,12 @@ func test_dez_compras_esvaziam_o_saldo() -> void:
 func test_registro_em_texto_com_as_linhas_novas() -> void:
 	partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	partida.repetir_ultima_tropa()
-	var linhas := partida.registro.como_texto().split("\n")
-	assert_eq("\n".join(linhas.slice(20, 26)), "\n".join([
-		"tropas compradas: 2",
-		"compras por montagem: 1",
-		"compras por repetir: 1",
-		"compras por preset: 0",
-		"unidades compradas por linha: 4, 2, 0",
-		"comida gasta em tropas: 380",
-	]))
+	assert_eq(partida.registro.valor_de("tropas compradas"), "2")
+	assert_eq(partida.registro.valor_de("compras por montagem"), "1")
+	assert_eq(partida.registro.valor_de("compras por repetir"), "1")
+	assert_eq(partida.registro.valor_de("compras por preset"), "0")
+	assert_eq(partida.registro.valor_de("unidades compradas por linha"), "4, 2, 0")
+	assert_eq(partida.registro.valor_de("comida gasta em tropas"), "380")
 
 
 # Presets (GDD §5.1)

@@ -83,7 +83,7 @@ func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.vida = ficha.vida
 	inimigo.onda = maxi(onda, 0)
 	inimigos.append(inimigo)
-	registro.inimigos_criados += 1
+	registro.registrar_inimigo_criado()
 	_emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
 	return inimigo
 
@@ -146,10 +146,7 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	comandos.append(Comando.new(relogio.passo, &"antecipar_onda", { "origem": origem }))
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
-		registro.antecipacoes += 1
-		if origem == &"toque_duplo":
-			registro.antecipacoes_por_toque_duplo += 1
-		registro.passos_antecipados += pulados
+		registro.registrar_antecipacao(pulados, origem == &"toque_duplo")
 		economia.receber_antecipacao(premio)
 		_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	_comecar_onda()
@@ -209,7 +206,7 @@ func mover_bandeira(ponto: Vector2) -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	bandeira = mapa.posicao_mais_proxima(ponto)
-	registro.movimentos_da_bandeira += 1
+	registro.registrar_movimento_da_bandeira()
 	comandos.append(Comando.new(relogio.passo, &"mover_bandeira", { "x": ponto.x, "y": ponto.y }))
 	return Recusa.NENHUMA
 
@@ -225,7 +222,7 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	combate.soltar_tropa(tropa, inimigos)
 	tropas.definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
-	registro.ordens_de_movimento += 1
+	registro.registrar_ordem_de_movimento()
 	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))
 	return Recusa.NENHUMA
 
@@ -314,7 +311,7 @@ func _recusa_de_onda() -> StringName:
 
 func _comecar_onda() -> void:
 	ondas.iniciar_proxima(relogio.passo)
-	registro.inicio_das_ondas.append(relogio.passo)
+	registro.registrar_inicio_de_onda(relogio.passo)
 	_emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, ondas.iniciadas)
 
 
@@ -399,10 +396,7 @@ func _conferir_fim_de_fase(passos_rodados: int) -> void:
 
 func _terminar(final: Estado, passos_rodados: int) -> void:
 	estado = final
-	registro.resultado = final
-	registro.vidas_no_fim = vidas
-	registro.passos = passos_rodados
-	registro.estrelas = estrelas()
+	registro.registrar_fim(final, vidas, passos_rodados, estrelas())
 	_emitir(Evento.Tipo.FIM_DE_FASE, 0, -1, final)
 
 

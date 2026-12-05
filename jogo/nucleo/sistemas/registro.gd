@@ -104,42 +104,123 @@ func registrar_compra(unidades: Array[FichaUnidade], origem: StringName, custo: 
 		unidades_compradas_por_linha[ficha.linha] += 1
 
 
-func como_texto() -> String:
-	var linhas: Array[String] = [
-		"resultado: %s" % _nome_do_resultado(),
-		"estrelas: %d" % estrelas,
-		"vidas no fim: %d" % vidas_no_fim,
-		"duração em passos: %d" % passos,
-		"inimigos criados: %d" % inimigos_criados,
-		_linha_de_lista("chegadas por rota", chegadas_por_rota),
-		_linha_de_lista("vidas perdidas por rota", vidas_perdidas_por_rota),
-		_linha_de_lista("vidas perdidas por onda", vidas_perdidas_por_onda),
-		_linha_de_lista("início das ondas em passos", inicio_das_ondas),
-		"antecipações: %d" % antecipacoes,
-		"antecipações por toque duplo: %d" % antecipacoes_por_toque_duplo,
-		"passos antecipados: %d" % passos_antecipados,
-		"abates: %d" % abates,
-		"comida por tempo: %d" % comida_por_tempo,
-		"ouro por tempo: %d" % ouro_por_tempo,
-		"comida por abate: %d" % comida_por_abate,
-		"ouro por abate: %d" % ouro_por_abate,
-		"comida por retorno: %d" % comida_por_retorno,
-		"comida por antecipação: %d" % comida_por_antecipacao,
-		"ouro por antecipação: %d" % ouro_por_antecipacao,
-		"tropas compradas: %d" % tropas_compradas,
-		"compras por montagem: %d" % compras_por_montagem,
-		"compras por repetir: %d" % compras_por_repetir,
-		"compras por preset: %d" % compras_por_preset,
-		_linha_de_lista("unidades compradas por linha", unidades_compradas_por_linha),
-		"comida gasta em tropas: %d" % comida_gasta_em_tropas,
-		"movimentos da bandeira: %d" % movimentos_da_bandeira,
-		"ordens de movimento: %d" % ordens_de_movimento,
-		_linha_de_dano("dano por fonte", dano_por_fonte),
-		_linha_de_lista("abates por fonte", abates_por_fonte),
-		_linha_de_lista("unidades perdidas por linha", unidades_perdidas_por_linha),
-		_linha_de_lista("unidades perdidas por linha do inimigo", unidades_perdidas_por_linha_do_inimigo),
+## Conta um inimigo que entrou na partida.
+func registrar_inimigo_criado() -> void:
+	inimigos_criados += 1
+
+
+## Conta uma onda antecipada que de fato pulou `passos` passos.
+func registrar_antecipacao(passos: int, por_toque_duplo: bool) -> void:
+	antecipacoes += 1
+	if por_toque_duplo:
+		antecipacoes_por_toque_duplo += 1
+	passos_antecipados += passos
+
+
+func registrar_inicio_de_onda(passo: int) -> void:
+	inicio_das_ondas.append(passo)
+
+
+func registrar_movimento_da_bandeira() -> void:
+	movimentos_da_bandeira += 1
+
+
+func registrar_ordem_de_movimento() -> void:
+	ordens_de_movimento += 1
+
+
+## `final` é um `Partida.Estado`.
+func registrar_fim(final: int, vidas: int, passos_rodados: int, estrelas_: int) -> void:
+	resultado = final
+	vidas_no_fim = vidas
+	passos = passos_rodados
+	estrelas = estrelas_
+
+
+## As receitas da `Economia`, já sem negativos.
+func registrar_renda_por_tempo(de_comida: int, de_ouro: int) -> void:
+	comida_por_tempo += de_comida
+	ouro_por_tempo += de_ouro
+
+
+## Um inimigo morto e a recompensa dele.
+func registrar_abate(de_comida: int, de_ouro: int) -> void:
+	abates += 1
+	comida_por_abate += de_comida
+	ouro_por_abate += de_ouro
+
+
+func registrar_retorno(de_comida: int) -> void:
+	comida_por_retorno += de_comida
+
+
+func registrar_premio_de_antecipacao(de_comida: int, de_ouro: int) -> void:
+	comida_por_antecipacao += de_comida
+	ouro_por_antecipacao += de_ouro
+
+
+## Pares [título, valor em texto], na ordem de `como_texto()`. Lista vazia vira valor vazio.
+func linhas() -> Array:
+	return [
+		["resultado", _nome_do_resultado()],
+		["estrelas", str(estrelas)],
+		["vidas no fim", str(vidas_no_fim)],
+		["duração em passos", str(passos)],
+		["inimigos criados", str(inimigos_criados)],
+		["chegadas por rota", _lista_em_texto(chegadas_por_rota)],
+		["vidas perdidas por rota", _lista_em_texto(vidas_perdidas_por_rota)],
+		["vidas perdidas por onda", _lista_em_texto(vidas_perdidas_por_onda)],
+		["início das ondas em passos", _lista_em_texto(inicio_das_ondas)],
+		["antecipações", str(antecipacoes)],
+		["antecipações por toque duplo", str(antecipacoes_por_toque_duplo)],
+		["passos antecipados", str(passos_antecipados)],
+		["abates", str(abates)],
+		["comida por tempo", str(comida_por_tempo)],
+		["ouro por tempo", str(ouro_por_tempo)],
+		["comida por abate", str(comida_por_abate)],
+		["ouro por abate", str(ouro_por_abate)],
+		["comida por retorno", str(comida_por_retorno)],
+		["comida por antecipação", str(comida_por_antecipacao)],
+		["ouro por antecipação", str(ouro_por_antecipacao)],
+		["tropas compradas", str(tropas_compradas)],
+		["compras por montagem", str(compras_por_montagem)],
+		["compras por repetir", str(compras_por_repetir)],
+		["compras por preset", str(compras_por_preset)],
+		["unidades compradas por linha", _lista_em_texto(unidades_compradas_por_linha)],
+		["comida gasta em tropas", str(comida_gasta_em_tropas)],
+		["movimentos da bandeira", str(movimentos_da_bandeira)],
+		["ordens de movimento", str(ordens_de_movimento)],
+		["dano por fonte", _dano_em_texto(dano_por_fonte)],
+		["abates por fonte", _lista_em_texto(abates_por_fonte)],
+		["unidades perdidas por linha", _lista_em_texto(unidades_perdidas_por_linha)],
+		["unidades perdidas por linha do inimigo", _lista_em_texto(unidades_perdidas_por_linha_do_inimigo)],
 	]
-	return "\n".join(linhas)
+
+
+func titulos() -> PackedStringArray:
+	var lista := PackedStringArray()
+	for linha: Array in linhas():
+		lista.append(linha[0])
+	return lista
+
+
+## O valor de uma linha pelo título; texto vazio se o título não existe.
+func valor_de(titulo: String) -> String:
+	for linha: Array in linhas():
+		if linha[0] == titulo:
+			return linha[1]
+	return ""
+
+
+## Uma linha por par, "título: valor"; com valor vazio, só "título:".
+func como_texto() -> String:
+	var texto := PackedStringArray()
+	for linha: Array in linhas():
+		if String(linha[1]).is_empty():
+			texto.append("%s:" % linha[0])
+		else:
+			texto.append("%s: %s" % [linha[0], linha[1]])
+	return "\n".join(texto)
 
 
 func _nome_do_resultado() -> String:
@@ -152,17 +233,15 @@ func _nome_do_resultado() -> String:
 
 
 ## Uma casa decimal, ponto como separador.
-func _linha_de_dano(titulo: String, lista: Array[float]) -> String:
+func _dano_em_texto(lista: Array[float]) -> String:
 	var numeros := PackedStringArray()
 	for n in lista:
 		numeros.append("%.1f" % n)
-	return "%s: %s" % [titulo, ", ".join(numeros)]
+	return ", ".join(numeros)
 
 
-func _linha_de_lista(titulo: String, lista: Array[int]) -> String:
+func _lista_em_texto(lista: Array[int]) -> String:
 	var numeros := PackedStringArray()
 	for n in lista:
 		numeros.append(str(n))
-	if numeros.is_empty():
-		return "%s:" % titulo
-	return "%s: %s" % [titulo, ", ".join(numeros)]
+	return ", ".join(numeros)

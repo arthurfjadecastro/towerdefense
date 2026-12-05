@@ -44,8 +44,7 @@ func receber_renda(de_comida: int, de_ouro: int) -> void:
 	receber_comida(de_comida)
 	receber_ouro(de_ouro)
 	if _registro != null:
-		_registro.comida_por_tempo += de_comida
-		_registro.ouro_por_tempo += de_ouro
+		_registro.registrar_renda_por_tempo(de_comida, de_ouro)
 
 
 func receber_abate(de_comida: int, de_ouro: int) -> void:
@@ -54,17 +53,14 @@ func receber_abate(de_comida: int, de_ouro: int) -> void:
 	receber_comida(de_comida)
 	receber_ouro(de_ouro)
 	if _registro != null:
-		_registro.abates += 1
-		_registro.comida_por_abate += de_comida
-		_registro.ouro_por_abate += de_ouro
+		_registro.registrar_abate(de_comida, de_ouro)
 
 
 func receber_antecipacao(premio: Premio) -> void:
 	receber_comida(premio.comida)
 	receber_ouro(premio.ouro)
 	if _registro != null:
-		_registro.comida_por_antecipacao += maxi(0, premio.comida)
-		_registro.ouro_por_antecipacao += maxi(0, premio.ouro)
+		_registro.registrar_premio_de_antecipacao(maxi(0, premio.comida), maxi(0, premio.ouro))
 
 
 ## Retorno por unidade morta (GDD §4.4): entra na hora.
@@ -72,7 +68,7 @@ func receber_retorno(de_comida: int) -> void:
 	de_comida = maxi(0, de_comida)
 	receber_comida(de_comida)
 	if _registro != null:
-		_registro.comida_por_retorno += de_comida
+		_registro.registrar_retorno(de_comida)
 
 
 ## Falso, sem mudar nada, se não há saldo ou se a quantia é negativa.

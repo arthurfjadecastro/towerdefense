@@ -78,8 +78,5 @@ func test_o_registro_conta_os_movimentos() -> void:
 func test_registro_em_texto_com_as_linhas_novas() -> void:
 	partida.mover_bandeira(Vector2(2, -15))
 	partida.mover_bandeira(Vector2(1, 1))
-	var linhas := partida.registro.como_texto().split("\n")
-	assert_eq("\n".join(linhas.slice(26, 28)), "\n".join([
-		"movimentos da bandeira: 2",
-		"ordens de movimento: 0",
-	]))
+	assert_eq(partida.registro.valor_de("movimentos da bandeira"), "2")
+	assert_eq(partida.registro.valor_de("ordens de movimento"), "0")

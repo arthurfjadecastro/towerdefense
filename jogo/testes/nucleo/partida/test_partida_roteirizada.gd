@@ -73,8 +73,8 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	var b := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
-	assert_string_contains(a.registro.como_texto(), "movimentos da bandeira: 1")
-	assert_string_contains(a.registro.como_texto(), "ordens de movimento: 1")
+	assert_eq(a.registro.valor_de("movimentos da bandeira"), "1")
+	assert_eq(a.registro.valor_de("ordens de movimento"), "1")
 	for i in 2:
 		var pa := a.tropas.em_campo[i].posicao
 		var pb := b.tropas.em_campo[i].posicao
