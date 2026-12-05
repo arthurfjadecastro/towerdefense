@@ -55,6 +55,13 @@ func _ordens(tela: TelaPartida) -> Array[Comando]:
 	return lista
 
 
+## A largura que o texto pede, sem o corte com reticências que o rótulo faz quando falta lugar.
+func _largura_do_texto(texto: Label) -> float:
+	var fonte := texto.get_theme_font("font")
+	var tamanho := texto.get_theme_font_size("font_size")
+	return fonte.get_string_size(texto.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+
+
 func _castelo_aberto(tela: TelaPartida) -> bool:
 	return (tela.get_node("%PainelDoCastelo") as Control).visible
 
@@ -390,6 +397,14 @@ func test_o_texto_da_selecao_toma_o_lugar_do_texto_da_onda_sem_mudar_a_barra() -
 	assert_eq(barra.get_combined_minimum_size().y, altura)
 
 
+## O pior texto possível: tropa de 10 com as três linhas e um id de dois dígitos.
+func test_o_pior_texto_da_selecao_cabe_na_largura_da_barra() -> void:
+	var tela := await _montar()
+	var texto: Label = tela.get_node("%TextoDaSelecao")
+	texto.text = "Tropa 10 · 4 Infantaria, 4 Arqueiro, 2 Cavalaria"
+	assert_lte(_largura_do_texto(texto), 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
+
+
 func test_o_texto_da_selecao_cabe_e_a_barra_nao_cruza_os_sinalizadores() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
 		var tela := await _montar(altura)
@@ -400,7 +415,7 @@ func test_o_texto_da_selecao_cabe_e_a_barra_nao_cruza_os_sinalizadores() -> void
 		tela._process(0.05)
 		await wait_process_frames(1)
 		assert_true(barra.get_global_rect().encloses(texto.get_global_rect()), "o texto está na barra em %d" % altura)
-		assert_lte(texto.get_minimum_size().x, 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL, "cabe na largura em %d" % altura)
+		assert_lte(_largura_do_texto(texto), 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL, "cabe na largura em %d" % altura)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(barra.get_global_rect().intersects(sinalizador.get_global_rect()),
 					"%s fora da barra em %d" % [sinalizador.name, altura])

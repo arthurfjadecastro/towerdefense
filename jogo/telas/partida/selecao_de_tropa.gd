@@ -5,7 +5,7 @@ extends RefCounted
 ## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
 ## `atualizar` a cada quadro. A única coisa que muda na partida é o comando `mover_tropa`.
 
-const TAMANHO_DO_TEXTO := 32
+const TAMANHO_DO_TEXTO := 36
 const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.INFANTARIA: "Infantaria",
 	FichaUnidade.Linha.ARQUEIRO: "Arqueiro",
