@@ -39,6 +39,14 @@ var passos := 0
 var resultado := 0
 var vidas_no_fim := 0
 var estrelas := 0
+## Combate (GDD §11), por fonte: infantaria, arqueiro e cavalaria, na ordem de
+## `FichaUnidade.Linha`, e torre. O dano é o que de fato saiu da vida dos inimigos; o abate
+## conta para a fonte do último dano.
+var dano_por_fonte: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var abates_por_fonte: Array[int] = [0, 0, 0, 0]
+## Unidades do jogador mortas, pela linha delas e pela linha do inimigo do último dano.
+var unidades_perdidas_por_linha: Array[int] = [0, 0, 0]
+var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
 
 
 func _init(numero_de_rotas: int) -> void:
@@ -54,6 +62,20 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 	while vidas_perdidas_por_onda.size() <= onda:
 		vidas_perdidas_por_onda.append(0)
 	vidas_perdidas_por_onda[onda] += vidas
+
+
+## Abate pela fonte do último dano; sem fonte conhecida (-1), em nenhuma. O total de abates é
+## contado pela `Economia`, junto com a recompensa.
+func contar_abate_por_fonte(fonte: int) -> void:
+	if fonte >= 0:
+		abates_por_fonte[fonte] += 1
+
+
+## Unidade perdida, pela linha dela e pela do inimigo do último dano (-1: nenhuma).
+func contar_unidade_perdida(linha: int, linha_do_inimigo: int) -> void:
+	unidades_perdidas_por_linha[linha] += 1
+	if linha_do_inimigo >= 0:
+		unidades_perdidas_por_linha_do_inimigo[linha_do_inimigo] += 1
 
 
 ## Conta uma compra de tropa aceita. `origem` é `&"montagem"`, `&"repetir"` ou `&"preset"`.
@@ -104,6 +126,10 @@ func como_texto() -> String:
 		"comida gasta em tropas: %d" % comida_gasta_em_tropas,
 		"movimentos da bandeira: %d" % movimentos_da_bandeira,
 		"ordens de movimento: %d" % ordens_de_movimento,
+		_linha_de_dano("dano por fonte", dano_por_fonte),
+		_linha_de_lista("abates por fonte", abates_por_fonte),
+		_linha_de_lista("unidades perdidas por linha", unidades_perdidas_por_linha),
+		_linha_de_lista("unidades perdidas por linha do inimigo", unidades_perdidas_por_linha_do_inimigo),
 	]
 	return "\n".join(linhas)
 
@@ -115,6 +141,14 @@ func _nome_do_resultado() -> String:
 		Partida.Estado.DERROTA:
 			return "derrota"
 	return "em curso"
+
+
+## Uma casa decimal, ponto como separador.
+func _linha_de_dano(titulo: String, lista: Array[float]) -> String:
+	var numeros := PackedStringArray()
+	for n in lista:
+		numeros.append("%.1f" % n)
+	return "%s: %s" % [titulo, ", ".join(numeros)]
 
 
 func _linha_de_lista(titulo: String, lista: Array[int]) -> String:

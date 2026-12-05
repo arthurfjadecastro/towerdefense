@@ -127,6 +127,16 @@ func test_receber_por_fonte_conta_no_registro() -> void:
 	assert_eq(r.ouro_por_antecipacao, 10)
 
 
+func test_receber_retorno_conta_no_registro() -> void:
+	var r := Registro.new(1)
+	var e := Economia.new(100, 100, r)
+	e.receber_retorno(11)
+	e.receber_retorno(-3)
+	assert_eq(e.comida, 111)
+	assert_eq(e.ouro, 100)
+	assert_eq(r.comida_por_retorno, 11)
+
+
 func test_receber_por_fonte_ignora_negativo_no_saldo_e_no_registro() -> void:
 	var r := Registro.new(1)
 	var e := Economia.new(100, 100, r)

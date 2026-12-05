@@ -35,6 +35,10 @@ func test_registro_novo_em_texto() -> void:
 		"comida gasta em tropas: 0",
 		"movimentos da bandeira: 0",
 		"ordens de movimento: 0",
+		"dano por fonte: 0.0, 0.0, 0.0, 0.0",
+		"abates por fonte: 0, 0, 0, 0",
+		"unidades perdidas por linha: 0, 0, 0",
+		"unidades perdidas por linha do inimigo: 0, 0, 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -78,6 +82,10 @@ func test_registro_preenchido_em_texto() -> void:
 		"comida gasta em tropas: 0",
 		"movimentos da bandeira: 0",
 		"ordens de movimento: 0",
+		"dano por fonte: 0.0, 0.0, 0.0, 0.0",
+		"abates por fonte: 0, 0, 0, 0",
+		"unidades perdidas por linha: 0, 0, 0",
+		"unidades perdidas por linha do inimigo: 0, 0, 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -97,7 +105,7 @@ func test_linhas_das_ondas_em_texto() -> void:
 	r.antecipacoes_por_toque_duplo = 1
 	r.passos_antecipados = 180
 	var linhas := r.como_texto().split("\n")
-	assert_eq(linhas.size(), 28)
+	assert_eq(linhas.size(), 32)
 	assert_eq(linhas[8], "início das ondas em passos: 0, 200, 400")
 	assert_eq(linhas[9], "antecipações: 1")
 	assert_eq(linhas[10], "antecipações por toque duplo: 1")
@@ -114,7 +122,7 @@ func test_linhas_da_economia_em_texto() -> void:
 	r.comida_por_antecipacao = 12
 	r.ouro_por_antecipacao = 10
 	var linhas := r.como_texto().split("\n")
-	assert_eq(linhas.size(), 28)
+	assert_eq(linhas.size(), 32)
 	assert_eq(linhas[12], "abates: 3")
 	assert_eq(linhas[13], "comida por tempo: 10")
 	assert_eq(linhas[14], "ouro por tempo: 10")
@@ -134,8 +142,7 @@ func test_compras_de_tropas_em_texto() -> void:
 	r.unidades_compradas_por_linha = [4, 2, 0]
 	r.comida_gasta_em_tropas = 620
 	var linhas := r.como_texto().split("\n")
-	var ultimas := linhas.slice(linhas.size() - 8, linhas.size() - 2)
-	assert_eq("\n".join(ultimas), "\n".join([
+	assert_eq("\n".join(linhas.slice(20, 26)), "\n".join([
 		"tropas compradas: 3",
 		"compras por montagem: 1",
 		"compras por repetir: 1",
@@ -171,8 +178,45 @@ func test_linhas_da_bandeira_e_das_ordens_em_texto() -> void:
 	var r := Registro.new(3)
 	r.movimentos_da_bandeira = 2
 	r.ordens_de_movimento = 5
-	var linhas := r.como_texto().split("
-")
-	assert_eq(linhas.size(), 28)
+	var linhas := r.como_texto().split("\n")
+	assert_eq(linhas.size(), 32)
 	assert_eq(linhas[26], "movimentos da bandeira: 2")
 	assert_eq(linhas[27], "ordens de movimento: 5")
+
+
+func test_linhas_do_combate_em_texto() -> void:
+	var r := Registro.new(3)
+	r.dano_por_fonte = [240.0, 0.0, 0.0, 0.0]
+	r.abates_por_fonte = [2, 0, 0, 0]
+	r.unidades_perdidas_por_linha = [1, 0, 0]
+	r.unidades_perdidas_por_linha_do_inimigo = [1, 0, 0]
+	var linhas := r.como_texto().split("\n")
+	assert_eq(linhas.size(), 32)
+	assert_eq("\n".join(linhas.slice(28, 32)), "\n".join([
+		"dano por fonte: 240.0, 0.0, 0.0, 0.0",
+		"abates por fonte: 2, 0, 0, 0",
+		"unidades perdidas por linha: 1, 0, 0",
+		"unidades perdidas por linha do inimigo: 1, 0, 0",
+	]))
+
+
+func test_dano_em_texto_tem_uma_casa_decimal() -> void:
+	var r := Registro.new(3)
+	r.dano_por_fonte = [18.181818, 0.04, 1234.56, 7.0]
+	assert_string_contains(r.como_texto(), "dano por fonte: 18.2, 0.0, 1234.6, 7.0")
+
+
+func test_contar_abate_por_fonte_ignora_fonte_desconhecida() -> void:
+	var r := Registro.new(3)
+	r.contar_abate_por_fonte(0)
+	r.contar_abate_por_fonte(3)
+	r.contar_abate_por_fonte(-1)
+	assert_eq(r.abates_por_fonte, [1, 0, 0, 1] as Array[int])
+
+
+func test_contar_unidade_perdida_sem_inimigo_conhecido() -> void:
+	var r := Registro.new(3)
+	r.contar_unidade_perdida(FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.CAVALARIA)
+	r.contar_unidade_perdida(FichaUnidade.Linha.ARQUEIRO, -1)
+	assert_eq(r.unidades_perdidas_por_linha, [1, 1, 0] as Array[int])
+	assert_eq(r.unidades_perdidas_por_linha_do_inimigo, [0, 0, 1] as Array[int])

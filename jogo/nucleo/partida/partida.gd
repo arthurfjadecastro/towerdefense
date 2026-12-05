@@ -5,9 +5,6 @@ extends RefCounted
 
 enum Estado { EM_CURSO, VITORIA, DERROTA }
 
-## Folga para o erro de soma do ponto flutuante na comparação com o comprimento da rota.
-const FOLGA_DA_CHEGADA := 0.000001
-
 var fase: FichaFase
 var mapa: Mapa
 var relogio: Relogio
@@ -24,6 +21,7 @@ var comandos: Array[Comando] = []
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
+var combate: Combate
 ## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
 var bandeira: Posicao
 
@@ -39,6 +37,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
+	combate = Combate.new(mapa, ficha_da_fase, registro)
 	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
@@ -59,8 +58,11 @@ func avancar_passo() -> void:
 		return
 	_etapa_de_ondas()
 	_etapa_de_renda()
+	combate.decidir_bloqueios(tropas, inimigos)
 	_mover_inimigos()
 	_mover_tropas()
+	combate.mover_unidades(tropas, inimigos)
+	combate.trocar_golpes(tropas, inimigos)
 	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
@@ -285,6 +287,7 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
 	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
 	tropas.definir_ponto(tropa, bandeira, mapa)
+	combate.colocar_no_lugar(tropas, tropa)
 	registro.registrar_compra(unidades, origem, custo)
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)
@@ -334,8 +337,11 @@ func _etapa_de_renda() -> void:
 	economia.renda_do_passo(rodados, fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 
 
+## O bloqueado não anda (GDD §11).
 func _mover_inimigos() -> void:
 	for inimigo in inimigos:
+		if inimigo.bloqueador != 0:
+			continue
 		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
 
 
@@ -345,6 +351,8 @@ func _mover_tropas() -> void:
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
+## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
+## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
 func _etapa_de_mortes() -> void:
 	var mortos: Array[Inimigo] = []
 	for inimigo in inimigos:
@@ -352,14 +360,23 @@ func _etapa_de_mortes() -> void:
 			mortos.append(inimigo)
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
+		combate.soltar_bloqueador(tropas, inimigo)
 		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+	for unidade in tropas.retirar_mortas():
+		combate.soltar_bloqueado(inimigos, unidade)
+		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, fase.retorno_por_unidade_morta))
+		registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
+		_emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
+	for tropa in tropas.retirar_vazias():
+		_emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
 func _chegadas_ao_castelo() -> void:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
-		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - FOLGA_DA_CHEGADA:
+		if inimigo.s >= mapa.rotas[inimigo.rota].comprimento - Mapa.FOLGA_DA_CHEGADA:
 			chegaram.append(inimigo)
 	for inimigo in chegaram:
 		inimigos.erase(inimigo)

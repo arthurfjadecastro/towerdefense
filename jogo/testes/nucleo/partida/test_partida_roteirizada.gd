@@ -83,3 +83,56 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 		assert_eq(pa.ponto, pb.ponto)
 	assert_eq(a.tropas.em_campo[0].posicao.rota, 1)
 	assert_eq(a.tropas.em_campo[1].posicao.rota, 0)
+
+
+## Duas ondas (rota 0 e depois rota 1), duas tropas compradas com a bandeira na rota 0 e uma
+## delas mandada para a rota 1: há bloqueio, golpes e mortes. A tropa que fica na rota 0 morre
+## nos duelos; a mandada para a rota 1 tem infantaria de 150 de vida e sobra no fim.
+func _partida_com_combate() -> Partida:
+	var inimigo := Fabrica.inimigo()
+	var ondas: Array[FichaOnda] = [
+		Fabrica.onda([Fabrica.grupo(inimigo, 3, 0)]),
+		Fabrica.onda([Fabrica.grupo(inimigo, 3, 1)]),
+	]
+	var partida := Partida.new(Fabrica.fase_com_ondas(ondas, 10.0))
+	var fracas: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
+	var forte := Fabrica.infantaria()
+	forte.vida = 150.0
+	var fortes: Array[FichaUnidade] = [forte, forte]
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(fracas) },
+		{ "passo": 1, "fazer": func(p: Partida) -> void: p.comprar_tropa(fortes) },
+		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_tropa(2, Vector2(-15, 0)) },
+		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
+	]
+	Roteiro.rodar(partida, 5000, acoes)
+	return partida
+
+
+func _vidas_das_unidades(partida: Partida) -> Array[String]:
+	var vidas: Array[String] = []
+	for tropa in partida.tropas.em_campo:
+		for unidade in tropa.unidades:
+			vidas.append("%d: %s" % [unidade.id, unidade.vida])
+	return vidas
+
+
+func test_roteiro_com_combate_e_reproduzivel() -> void:
+	var a := _partida_com_combate()
+	var b := _partida_com_combate()
+	# Âncoras de regressão: tiradas da execução, não de conta à mão. Mudam junto com qualquer
+	# mudança de regra do combate, das ondas ou do movimento; aí confira e atualize.
+	assert_eq(a.estado, Partida.Estado.VITORIA)
+	assert_eq(a.vidas, 18)
+	assert_eq(a.registro.passos, 960)
+	assert_eq(a.registro.abates, 4)
+	assert_gt(a.registro.comida_por_retorno, 0)
+	var abates_por_fonte := 0
+	for n in a.registro.abates_por_fonte:
+		abates_por_fonte += n
+	assert_eq(a.registro.abates, abates_por_fonte)
+	assert_false(_vidas_das_unidades(a).is_empty())
+	assert_eq(a.registro.como_texto(), b.registro.como_texto())
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))

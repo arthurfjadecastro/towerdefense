@@ -115,3 +115,12 @@ static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
 	p.nome = nome
 	p.unidades = unidades
 	return p
+
+
+## Tropa já parada no ponto, sem a caminhada desde o portão: criada pelo sistema `Tropas`, com
+## o ponto de defesa definido e as unidades nos seus lugares do bloco.
+static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto: Posicao) -> Tropa:
+	var tropa := partida.tropas.criar(unidades, ponto)
+	partida.tropas.definir_ponto(tropa, ponto, partida.mapa)
+	partida.combate.colocar_no_lugar(partida.tropas, tropa)
+	return tropa
