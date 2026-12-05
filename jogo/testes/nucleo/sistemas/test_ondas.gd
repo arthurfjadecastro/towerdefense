@@ -34,9 +34,9 @@ func test_entradas_da_onda_a() -> void:
 	assert_true(ondas.ja_comecou())
 	var primeira := ondas.entradas_de(100)
 	assert_eq(primeira.size(), 1)
-	assert_eq(primeira[0]["rota"], 0)
-	assert_eq(primeira[0]["onda"], 1)
-	assert_eq(primeira[0]["ficha"], inimigo)
+	assert_eq(primeira[0].rota, 0)
+	assert_eq(primeira[0].onda, 1)
+	assert_eq(primeira[0].ficha, inimigo)
 	assert_eq(ondas.entradas_de(129).size(), 0)
 	assert_eq(ondas.entradas_de(130).size(), 1)
 	assert_eq(ondas.entradas_de(160).size(), 1)
@@ -59,12 +59,12 @@ func test_entradas_da_onda_b() -> void:
 	assert_eq(ondas.entradas_de(339).size(), 0)
 	var primeira := ondas.entradas_de(340)
 	assert_eq(primeira.size(), 1)
-	assert_eq(primeira[0]["rota"], 1)
-	assert_eq(primeira[0]["onda"], 2)
+	assert_eq(primeira[0].rota, 1)
+	assert_eq(primeira[0].onda, 2)
 	var segunda := ondas.entradas_de(360)
 	assert_eq(segunda.size(), 1)
-	assert_eq(segunda[0]["rota"], 1)
-	assert_eq(segunda[0]["onda"], 2)
+	assert_eq(segunda[0].rota, 1)
+	assert_eq(segunda[0].onda, 2)
 
 
 func test_entrada_encerrada_so_depois_do_ultimo_entrar() -> void:
@@ -93,10 +93,10 @@ func test_mesmo_passo_dois_grupos_na_ordem_da_ficha() -> void:
 	o.iniciar_proxima(10)
 	var entradas := o.entradas_de(10)
 	assert_eq(entradas.size(), 2)
-	assert_eq(entradas[0]["ficha"], x)
-	assert_eq(entradas[0]["rota"], 0)
-	assert_eq(entradas[1]["ficha"], y)
-	assert_eq(entradas[1]["rota"], 1)
+	assert_eq(entradas[0].ficha, x)
+	assert_eq(entradas[0].rota, 0)
+	assert_eq(entradas[1].ficha, y)
+	assert_eq(entradas[1].rota, 1)
 
 
 func test_grupo_de_quantidade_zero_nao_gera_entrada() -> void:
@@ -116,8 +116,8 @@ func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
 	o.iniciar_proxima(100)
 	var atrasadas := o.entradas_de(1000)
 	assert_eq(atrasadas.size(), 2)
-	assert_eq(atrasadas[0]["ficha"], y)
-	assert_eq(atrasadas[1]["ficha"], x)
+	assert_eq(atrasadas[0].ficha, y)
+	assert_eq(atrasadas[1].ficha, x)
 
 
 func test_entrada_atrasada_devolve_o_que_ficou_para_tras() -> void:
@@ -134,8 +134,8 @@ func test_mesmo_passo_a_onda_menor_vem_primeiro() -> void:
 	# Onda 1 (k = 2) e onda 2 (k = 0) entram juntas no passo 60.
 	var entradas := ondas.entradas_de(60)
 	assert_eq(entradas.size(), 2)
-	assert_eq(entradas[0]["onda"], 1)
-	assert_eq(entradas[1]["onda"], 2)
+	assert_eq(entradas[0].onda, 1)
+	assert_eq(entradas[1].onda, 2)
 
 
 func test_iniciar_sem_proxima_nao_faz_nada() -> void:

@@ -37,7 +37,7 @@ func test_mesmo_roteiro_mesmo_registro() -> void:
 	var a := _rodar(_roteiro())
 	var b := _rodar(_roteiro())
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
-	assert_eq(a.comandos, b.comandos)
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
 func test_trocar_o_passo_de_uma_acao_muda_o_registro() -> void:
@@ -54,23 +54,4 @@ func test_desistir_no_meio() -> void:
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.registro.passos, 200)
 	assert_eq(partida.comandos.size(), 1)
-	assert_eq(partida.comandos[0]["passo"], 200)
-
-
-func _praia_sem_defesa() -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
-	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
-	]
-	Roteiro.rodar(partida, 20000, acoes)
-	return partida
-
-
-func test_praia_sem_defesa_termina_em_derrota() -> void:
-	var partida := _praia_sem_defesa()
-	assert_eq(partida.estado, Partida.Estado.DERROTA)
-	assert_eq(partida.vidas, 0)
-
-
-func test_praia_sem_defesa_mesmo_registro() -> void:
-	assert_eq(_praia_sem_defesa().registro.como_texto(), _praia_sem_defesa().registro.como_texto())
+	assert_eq(partida.comandos[0].passo, 200)

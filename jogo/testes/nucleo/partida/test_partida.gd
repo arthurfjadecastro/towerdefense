@@ -216,8 +216,8 @@ func test_desistir_em_curso() -> void:
 	assert_eq(partida.desistir(), Recusa.NENHUMA)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.comandos.size(), 1)
-	assert_eq(partida.comandos[0]["nome"], &"desistir")
-	assert_eq(partida.comandos[0]["passo"], 5)
+	assert_eq(partida.comandos[0].nome, &"desistir")
+	assert_eq(partida.comandos[0].passo, 5)
 	assert_eq(partida.desistir(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.comandos.size(), 1)
 
