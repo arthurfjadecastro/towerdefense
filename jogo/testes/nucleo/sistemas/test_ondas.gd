@@ -108,11 +108,34 @@ func test_grupo_de_quantidade_zero_nao_gera_entrada() -> void:
 
 
 func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
+	var x := Fabrica.inimigo()
+	var y := Fabrica.inimigo()
+	# X (primeiro na ficha) entra no passo 140; Y, no 120.
+	var onda := Fabrica.onda([Fabrica.grupo(x, 1, 0, 2.0), Fabrica.grupo(y, 1, 1, 1.0)])
+	var o := Ondas.new([onda], ESPERA)
+	o.iniciar_proxima(100)
+	var atrasadas := o.entradas_de(1000)
+	assert_eq(atrasadas.size(), 2)
+	assert_eq(atrasadas[0]["ficha"], y)
+	assert_eq(atrasadas[1]["ficha"], x)
+
+
+func test_entrada_atrasada_devolve_o_que_ficou_para_tras() -> void:
 	ondas.iniciar_proxima(100)
 	ondas.entradas_de(100)
-	var atrasadas := ondas.entradas_de(131)
-	assert_eq(atrasadas.size(), 1)
+	assert_eq(ondas.entradas_de(131).size(), 1)
 	assert_eq(ondas.entradas_de(160).size(), 1)
+
+
+func test_mesmo_passo_a_onda_menor_vem_primeiro() -> void:
+	ondas.iniciar_proxima(0)
+	ondas.iniciar_proxima(20)
+	ondas.entradas_de(59)
+	# Onda 1 (k = 2) e onda 2 (k = 0) entram juntas no passo 60.
+	var entradas := ondas.entradas_de(60)
+	assert_eq(entradas.size(), 2)
+	assert_eq(entradas[0]["onda"], 1)
+	assert_eq(entradas[1]["onda"], 2)
 
 
 func test_iniciar_sem_proxima_nao_faz_nada() -> void:

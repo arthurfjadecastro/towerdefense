@@ -121,12 +121,15 @@ func test_antecipar_em_pausa() -> void:
 	assert_eq(partida.antecipar_onda(), Recusa.PAUSA)
 
 
-func test_antecipar_depois_da_ultima_comecar() -> void:
+func test_antecipar_sem_proxima_onda_nao_acrescenta_nada() -> void:
 	partida.chamar_primeira_onda()
 	_rodar(20)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	var comandos_antes := partida.comandos.size()
 	assert_eq(partida.antecipar_onda(), Recusa.SEM_PROXIMA_ONDA)
 	assert_eq(partida.ondas.iniciadas, 2)
+	assert_eq(partida.comandos.size(), comandos_antes)
+	assert_eq(partida.registro.antecipacoes, 1)
 
 
 func test_antecipar_no_passo_20() -> void:
@@ -142,6 +145,11 @@ func test_antecipar_no_passo_20() -> void:
 	assert_eq(comecou[1].passo, 20)
 	# Onda 1: 0, 30, 60. Onda 2: 20 + 40 e 20 + 60.
 	assert_eq(_passos_de_entrada(), [0, 30, 60, 60, 80] as Array[int])
+	# No passo 60 a onda 1 vem antes da onda 2.
+	var ondas_na_ordem: Array[int] = []
+	for i in partida.inimigos:
+		ondas_na_ordem.append(i.onda)
+	assert_eq(ondas_na_ordem, [1, 1, 1, 2, 2] as Array[int])
 
 
 func test_antecipar_em_cadeia() -> void:
@@ -150,14 +158,27 @@ func test_antecipar_em_cadeia() -> void:
 	_rodar(20)
 	partida.antecipar_onda()
 	partida.antecipar_onda()
+	_rodar(100)
 	assert_eq(partida.ondas.iniciadas, 3)
 	assert_eq(partida.registro.passos_antecipados, 380)
-	var antecipadas := 0
-	for e in partida.recolher_eventos():
-		if e.tipo == Evento.Tipo.ONDA_ANTECIPADA:
-			antecipadas += 1
-			assert_true(e.valor == 180 or e.valor == 200)
-	assert_eq(antecipadas, 2)
+	assert_eq(partida.registro.inicio_das_ondas, [0, 20, 20] as Array[int])
+	var pulos: Array[int] = []
+	for e in _eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA):
+		pulos.append(e.valor)
+	assert_eq(pulos, [180, 200] as Array[int])
+	var comecos: Array[int] = []
+	var numeros: Array[int] = []
+	for e in _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU):
+		comecos.append(e.passo)
+		numeros.append(e.valor)
+	assert_eq(comecos, [0, 20, 20] as Array[int])
+	assert_eq(numeros, [1, 2, 3] as Array[int])
+	# Onda 1: 0, 30, 60. Onda 2: 60, 80. Onda 3: 20, 50, 80.
+	assert_eq(_passos_de_entrada(), [0, 20, 30, 50, 60, 60, 80, 80] as Array[int])
+	var por_onda := { 1: 0, 2: 0, 3: 0 }
+	for i in partida.inimigos:
+		por_onda[i.onda] += 1
+	assert_eq(por_onda, { 1: 3, 2: 2, 3: 3 })
 
 
 func test_a_contagem_recomeca_na_antecipacao() -> void:
@@ -170,6 +191,23 @@ func test_a_contagem_recomeca_na_antecipacao() -> void:
 	assert_eq(comecou.size(), 3)
 	assert_eq(comecou[2].valor, 3)
 	assert_eq(comecou[2].passo, 220)
+
+
+func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha() -> void:
+	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida.chamar_primeira_onda()
+	_rodar(200)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	_rodar(1)
+	assert_eq(partida.ondas.iniciadas, 2)
+	assert_eq(partida.registro.inicio_das_ondas, [0, 200] as Array[int])
+	# Nada foi antecipado: o comando fica na lista, mas não conta como antecipação.
+	assert_eq(partida.comandos.size(), 2)
+	assert_eq(partida.comandos[1]["nome"], &"antecipar_onda")
+	assert_eq(partida.registro.antecipacoes, 0)
+	assert_eq(partida.registro.passos_antecipados, 0)
+	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA).size(), 0)
+	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_COMECOU).size(), 2)
 
 
 func test_entrada_encerrada_no_passo_do_ultimo() -> void:

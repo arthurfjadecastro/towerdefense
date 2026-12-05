@@ -126,11 +126,13 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 		return Recusa.SEM_PROXIMA_ONDA
 	var pulados := ondas.passos_para_a_proxima(relogio.passo)
 	comandos.append({ "passo": relogio.passo, "nome": &"antecipar_onda", "dados": { "origem": origem } })
-	registro.antecipacoes += 1
-	if origem == &"toque_duplo":
-		registro.antecipacoes_por_toque_duplo += 1
-	registro.passos_antecipados += pulados
-	_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
+	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
+	if pulados > 0:
+		registro.antecipacoes += 1
+		if origem == &"toque_duplo":
+			registro.antecipacoes_por_toque_duplo += 1
+		registro.passos_antecipados += pulados
+		_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	_comecar_onda()
 	return Recusa.NENHUMA
 
