@@ -11,7 +11,11 @@ func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	p.caminho_dos_presets = ""
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	assert_true(p.tela_atual is TelaPartida)
-	p.tela_atual.get_node("%BotaoVoltar").pressed.emit()
+	var tela: TelaPartida = p.tela_atual
+	tela.get_node("%BotaoMenu").pressed.emit()
+	tela.get_node("%BotaoDesistir").pressed.emit()
+	tela.get_node("%BotaoConfirmarDesistir").pressed.emit()
+	tela.get_node("%BotaoVoltarDoResultado").pressed.emit()
 	assert_true(p.tela_atual is TelaInicial)
 
 

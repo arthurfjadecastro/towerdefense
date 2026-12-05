@@ -9,16 +9,13 @@ signal voltar
 ## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
 enum Modo { NORMAL, BANDEIRA }
 
-const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
-const ALTURA_DO_BOTAO := 120
-const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
 ## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
-const TAMANHO_DO_TEXTO_DA_BARRA := 40
-const TAMANHO_DO_TEXTO_DA_ONDA := 40
+## Medido: com 1077 de área a coluna única cruza um sinalizador; com 1557 cabe folgada.
+const ALTURA_DA_AREA_PARA_UMA_COLUNA := 1300
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -49,15 +46,12 @@ var enquadramentos := 0
 var recomposicoes_do_resumo := 0
 
 var _fase: FichaFase
-var _barra: MarginContainer
-var _vidas: Label
-var _comida: Label
-var _ouro: Label
-var _onda: Label
+var _barra: BarraDoTopo
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
 var _torres: LigacaoDasTorres
+var _pausas: LigacaoDasPausas
 var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
@@ -65,8 +59,7 @@ var _faixa_do_modo: FaixaDoModo
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
-var _medidas: Label
-var _fim: PainelDoFim
+var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
 
@@ -117,9 +110,11 @@ func _ready() -> void:
 
 	_montar_interface()
 	_enquadrar()
-	_atualizar_barra()
+	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_atualizar_tropas_e_bandeira()
+	_pausas.atualizar()
+	_pausas.ouvir_a_aba_do_navegador()
 
 
 ## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
@@ -168,20 +163,27 @@ func _definir_modo(novo: Modo) -> void:
 
 
 func _ao_pedir_a_bandeira() -> void:
-	if partida.estado == Partida.Estado.EM_CURSO:
+	if partida.estado == Partida.Estado.EM_CURSO and partida.relogio.aceita_comandos():
 		_definir_modo(Modo.BANDEIRA)
 
 
 ## Abrir o painel sai do modo bandeira (o próximo toque fora dele não pode mover a bandeira)
 ## e fecha o painel da onda.
 func _abrir_o_castelo() -> void:
-	if partida.estado != Partida.Estado.EM_CURSO:
+	if partida.estado != Partida.Estado.EM_CURSO or not partida.relogio.aceita_comandos():
 		return
 	_definir_modo(Modo.NORMAL)
 	_selecao.limpar()
 	_painel_da_onda.visible = false
 	_torres.fechar()
 	_castelo.abrir()
+
+
+## Na pausa tática só se olha (pedido #69): fecha o que dá ordem. O card da torre fica, só para olhar.
+func _ao_pausar_a_tatica() -> void:
+	_definir_modo(Modo.NORMAL)
+	_painel_da_onda.visible = false
+	_castelo.fechar()
 
 
 ## O card da torre abre sozinho e fecha os outros painéis de baixo (nunca ficam dois abertos).
@@ -203,29 +205,47 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if _pausas != null:
+		_pausas.parar_de_ouvir_a_aba_do_navegador()
 	var tamanho_do_viewport := get_viewport().size_changed
 	if tamanho_do_viewport.is_connected(_ao_mudar_o_tamanho):
 		tamanho_do_viewport.disconnect(_ao_mudar_o_tamanho)
 
 
 func _process(delta: float) -> void:
+	if _resultado.visible:
+		return
 	if _modo_de_carga != null and partida.estado == Partida.Estado.EM_CURSO:
 		_modo_de_carga.completar(partida)
 	var antes := Time.get_ticks_usec()
 	var rodados := partida.avancar(delta)
 	if _modo_de_carga != null:
-		_medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
+		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
-	_atualizar_barra()
+	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
+	_pausas.atualizar()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
+
+
+## Desistir pelo menu: a partida já acabou em derrota, o resultado aparece sem esperar o quadro.
+func _ao_desistir() -> void:
+	_mostrar_fim()
+	set_process(false)
+
+
+## O jogo saiu da frente (aplicativo ou, no navegador, aba escondida): pausa pelo menu.
+func _notification(o_que: int) -> void:
+	if _pausas != null and (o_que == NOTIFICATION_APPLICATION_FOCUS_OUT
+			or o_que == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
+		_pausas.perdeu_o_foco()
 
 
 func _atualizar_tropas_e_bandeira() -> void:
@@ -237,7 +257,7 @@ func _atualizar_tropas_e_bandeira() -> void:
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
 ## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
-	if not _sinalizadores.a_vista:
+	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
 	# Quem abre outro painel ou começa a onda sai do modo bandeira, sem mover.
 	_definir_modo(Modo.NORMAL)
@@ -298,29 +318,19 @@ func _rotulo_do_botao_da_onda() -> String:
 	return "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
 
 
-func _atualizar_barra() -> void:
-	_vidas.text = "Vidas %d" % partida.vidas
-	_comida.text = "Comida %d" % partida.economia.comida
-	_ouro.text = "Ouro %d" % partida.economia.ouro
-	_onda.text = _texto_da_onda()
-
-
-## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.
-func _texto_da_onda() -> String:
-	var ondas := partida.ondas
-	if not ondas.ja_comecou():
-		return "Toque no sinalizador para começar" if ondas.total() > 0 else ""
-	var texto := "Onda %d de %d" % [ondas.iniciadas, ondas.total()]
-	if ondas.ha_proxima():
-		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
-		texto += " · próxima em %d s" % ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
-	return texto
-
-
+## Uma vez só, com os números do fim, e fecha tudo o que estava aberto por baixo.
 func _mostrar_fim() -> void:
-	_fim.mostrar("Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota")
+	if _resultado.visible:
+		return
+	var registro := partida.registro
+	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
+			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
+			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
 	_acoes.visible = false
 	_castelo.fechar()
+	_torres.fechar()
+	_painel_da_onda.visible = false
+	_pausas.menu.fechar()
 	_definir_modo(Modo.NORMAL)
 
 
@@ -355,58 +365,23 @@ func _enquadrar() -> void:
 		_posicionar_as_acoes()
 
 
-## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo.
+## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo. Com a área
+## baixa (1440 de altura) quatro botões em coluna cruzariam o sinalizador da rota da direita:
+## vão para duas colunas.
 func _posicionar_as_acoes() -> void:
 	var area := _area_do_mapa()
+	_acoes.columns = 1 if area.size.y >= ALTURA_DA_AREA_PARA_UMA_COLUNA else 2
 	_acoes.size = _acoes.get_combined_minimum_size()
 	_acoes.position = Vector2(area.end.x - MARGEM_LATERAL - _acoes.size.x,
 			area.end.y - ALTURA_RESERVADA_PARA_A_FAIXA - _acoes.size.y)
 
 
 func _montar_interface() -> void:
-	_barra = MarginContainer.new()
-	_barra.name = "BarraDoTopo"
-	_barra.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_barra.add_theme_constant_override("margin_top", MARGEM_DO_RECORTE)
-	_barra.add_theme_constant_override("margin_left", MARGEM_LATERAL)
-	_barra.add_theme_constant_override("margin_right", MARGEM_LATERAL)
-	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_registrar(_barra)
-
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_barra.add_child(coluna)
-	var linha := HBoxContainer.new()
-	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	linha.add_theme_constant_override("separation", 24)
-	coluna.add_child(linha)
-
-	_vidas = _texto_da_barra("Vidas", linha)
-	_comida = _texto_da_barra("Comida", linha)
-	_ouro = _texto_da_barra("Ouro", linha)
-
-	var voltar_topo := _botao_voltar("BotaoVoltar", ALTURA_DO_BOTAO)
-	voltar_topo.custom_minimum_size.x = 200
-	linha.add_child(voltar_topo)
-	voltar_topo.owner = self
-
-	_onda = Label.new()
-	_onda.name = "Onda"
-	_onda.unique_name_in_owner = true
-	_onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_ONDA)
-	coluna.add_child(_onda)
-	_onda.owner = self
-
-	_medidas = Label.new()
-	_medidas.name = "Medidas"
-	_medidas.unique_name_in_owner = true
-	_medidas.custom_minimum_size.y = ALTURA_DAS_MEDIDAS
-	_medidas.add_theme_font_size_override("font_size", 36)
-	_medidas.visible = carga > 0
-	coluna.add_child(_medidas)
-	_medidas.owner = self
+	_barra = BarraDoTopo.new()
+	add_child(_barra)
+	_barra.montar(self, carga > 0)
 	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
-			SelecaoDeTropa.novo_texto(_onda, self), _onda)
+			SelecaoDeTropa.novo_texto(_barra.onda, self), _barra.onda)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"
@@ -456,35 +431,18 @@ func _montar_interface() -> void:
 	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
 	_faixa_do_modo.cancelar_pedido.connect(_definir_modo.bind(Modo.NORMAL))
 
-	_fim = PainelDoFim.new()
-	add_child(_fim)
-	_fim.montar(self)
-	_fim.voltar.connect(voltar.emit)
+	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
+	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
+	_pausas.desistiu.connect(_ao_desistir)
+	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)
 
-
-func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:
-	var texto := Label.new()
-	texto.name = nome
-	texto.unique_name_in_owner = true
-	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_BARRA)
-	linha.add_child(texto)
-	texto.owner = self
-	return texto
+	_resultado = TelaDeResultado.new()
+	add_child(_resultado)
+	_resultado.montar(self)
+	_resultado.voltar.connect(voltar.emit)
 
 
 func _registrar(no: Control) -> void:
 	no.unique_name_in_owner = true
 	add_child(no)
 	no.owner = self
-
-
-func _botao_voltar(nome: String, altura: int) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = "Voltar"
-	botao.custom_minimum_size.y = altura
-	botao.pressed.connect(voltar.emit)
-	return botao

@@ -42,7 +42,7 @@ func _avancar_ate_o_fim(tela: TelaPartida, limite := 5000) -> void:
 func test_ao_entrar_a_partida_espera_o_jogador_chamar_a_primeira_onda() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
-	assert_false(tela.get_node("%PainelFim").visible)
+	assert_false(tela.get_node("%TelaDeResultado").visible)
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 	assert_false(tela.partida.ondas.ja_comecou())
 
@@ -80,6 +80,20 @@ func test_o_texto_da_onda_acompanha_a_contagem() -> void:
 	assert_eq(tela.get_node("%Onda").text, "Onda 2 de 2")
 
 
+func test_os_textos_da_barra_do_topo_so_sao_refeitos_quando_o_valor_muda() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela._process(0.0)
+	var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
+	var antes := barra.refeitos
+	for _i in 30:
+		tela._process(0.05)
+	assert_eq(barra.refeitos, antes, "antes da 1ª onda só a renda não corre: nada muda")
+	tela.partida.vidas = 7
+	tela._process(0.0)
+	assert_eq(barra.refeitos, antes + 1)
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 7")
+
+
 func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	tela.partida.chamar_primeira_onda()
@@ -94,8 +108,8 @@ func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
 	tela.partida.vidas = 1
 	_avancar_ate_o_fim(tela)
 	tela._process(0.0)
-	assert_true(tela.get_node("%PainelFim").visible)
-	assert_eq(tela.get_node("%TextoFim").text, "Derrota")
+	assert_true(tela.get_node("%TelaDeResultado").visible)
+	assert_eq(tela.get_node("%TituloDoResultado").text, "Derrota")
 	assert_eq(tela.get_node("%Vidas").text, "Vidas 0")
 
 
@@ -104,8 +118,8 @@ func test_vitoria_mostra_o_painel() -> void:
 	_avancar_ate_o_fim(tela)
 	tela._process(0.0)
 	assert_eq(tela.partida.estado, Partida.Estado.VITORIA)
-	assert_true(tela.get_node("%PainelFim").visible)
-	assert_eq(tela.get_node("%TextoFim").text, "Vitória")
+	assert_true(tela.get_node("%TelaDeResultado").visible)
+	assert_eq(tela.get_node("%TituloDoResultado").text, "Vitória")
 	assert_eq(tela.get_node("%Vidas").text, "Vidas 18")
 
 
@@ -127,39 +141,44 @@ func test_o_processamento_automatico_para_sozinho_no_fim() -> void:
 	assert_false(tela.is_processing())
 
 
-func test_os_dois_botoes_voltar_emitem_o_sinal() -> void:
+func test_so_o_botao_do_fim_emite_voltar_e_o_menu_nao() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	watch_signals(tela)
-	tela.get_node("%BotaoVoltar").pressed.emit()
+	tela.get_node("%BotaoMenu").pressed.emit()
+	tela.get_node("%BotaoContinuar").pressed.emit()
+	assert_signal_not_emitted(tela, "voltar")
+	tela.get_node("%BotaoMenu").pressed.emit()
+	tela.get_node("%BotaoDesistir").pressed.emit()
+	tela.get_node("%BotaoConfirmarDesistir").pressed.emit()
+	assert_signal_not_emitted(tela, "voltar")
+	tela.get_node("%BotaoVoltarDoResultado").pressed.emit()
 	assert_signal_emit_count(tela, "voltar", 1)
-	tela.get_node("%BotaoVoltarFim").pressed.emit()
-	assert_signal_emit_count(tela, "voltar", 2)
 
 
-func test_voltar_nao_desiste_da_partida() -> void:
+func test_o_menu_nao_desiste_da_partida() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
-	tela.get_node("%BotaoVoltar").pressed.emit()
+	tela.get_node("%BotaoMenu").pressed.emit()
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 
 
-func test_barra_e_painel_de_fim_cabem_na_tela_em_todos_os_formatos() -> void:
+func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, _fase_de_uma_onda())
 		_avancar_ate_o_fim(tela)
 		tela._process(0.0)
 		await wait_process_frames(2)
 		var visivel := Rect2(0, 0, 1080, altura)
-		for no in [tela.get_node("%BarraDoTopo"), tela.get_node("%PainelFim"), tela.get_node("%BotaoVoltarFim")]:
+		for no in [tela.get_node("%BarraDoTopo"), tela.get_node("%TelaDeResultado"), tela.get_node("%BotaoVoltarDoResultado")]:
 			assert_true(visivel.encloses(no.get_global_rect()), "%s cabe em %d (%s)" % [no.name, altura, no.get_global_rect()])
-		assert_gte(tela.get_node("%BotaoVoltar").get_global_rect().size.y, 120.0)
-		assert_gte(tela.get_node("%BotaoVoltarFim").get_global_rect().size.y, 120.0)
+		assert_gte(tela.get_node("%BotaoMenu").get_global_rect().size.y, 120.0)
+		assert_gte(tela.get_node("%BotaoVoltarDoResultado").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%Vidas").get_global_rect().position.y, 72.0, "margem do recorte em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoVoltar"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
 		var linha: Array[Rect2] = []
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoVoltar"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoMenu"]:
 			linha.append(tela.get_node(nome).get_global_rect())
 		for i in linha.size() - 1:
 			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
