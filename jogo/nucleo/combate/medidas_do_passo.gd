@@ -118,7 +118,8 @@ class Grupo:
 
 ## As tropas em campo com unidades, na ordem de criação.
 var grupos: Array[Grupo] = []
-## Os inimigos livres no começo da decisão, do mais avançado para o menos.
+## Os inimigos livres no começo da decisão, do mais avançado para o menos. Sem grupos, na ordem de
+## criação e sem nada medido: sem tropa, ninguém escolhe entre eles.
 var livres: Array[Inimigo] = []
 ## `minimos[j * grupos.size() + i]`: um limite por baixo, só com linhas retas, da distância de
 ## alcance do livre `j` ao grupo `i` (a pé nunca é menos que em linha reta). Quem passa do raio por
@@ -144,6 +145,8 @@ func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Ini
 	_mapa = mapa
 	grupos = grupos_do_passo
 	livres = livres_do_passo
+	if grupos.is_empty():
+		return
 	for inimigo in livres:
 		var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
 		var desvio := _desvio_de(inimigo, no_caminho)

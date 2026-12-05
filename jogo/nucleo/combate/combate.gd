@@ -65,6 +65,10 @@ func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary
 				grupo.aptas.append(unidade)
 				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
 		grupos.append(grupo)
+	# Sem tropa em campo ninguém escolhe entre os livres: nem a ordem nem as medidas valem o custo.
+	# As fases rodam assim mesmo, para soltar o que ficou (a presa, a mira, o alcance do registro).
+	if grupos.is_empty():
+		return MedidasDoPasso.new(_mapa, grupos, _com_bloqueador(inimigos, false))
 	return MedidasDoPasso.new(_mapa, grupos, _do_mais_avancado(inimigos, false))
 
 
@@ -77,6 +81,8 @@ func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary
 func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 	var grupos := medidas.grupos
 	var n := grupos.size()
+	if n == 0:
+		return
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		var ponto := _mapa.ponto_do(inimigo)
@@ -321,8 +327,13 @@ static func _e_bloqueadora(unidade: Unidade, inimigo_por_id: Dictionary) -> bool
 ## Os inimigos sem bloqueador (ou, com `bloqueados`, só os que têm), do mais avançado para o
 ## menos (`Mapa.do_mais_avancado`).
 func _do_mais_avancado(inimigos: Array[Inimigo], bloqueados: bool) -> Array[Inimigo]:
+	return _mapa.do_mais_avancado(_com_bloqueador(inimigos, bloqueados))
+
+
+## Os mesmos, na ordem da lista.
+static func _com_bloqueador(inimigos: Array[Inimigo], bloqueados: bool) -> Array[Inimigo]:
 	var lista: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if (inimigo.bloqueador != 0) == bloqueados:
 			lista.append(inimigo)
-	return _mapa.do_mais_avancado(lista)
+	return lista
