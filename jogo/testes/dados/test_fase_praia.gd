@@ -107,3 +107,8 @@ func test_a_praia_usa_a_torre_do_catalogo() -> void:
 	assert_not_null(ficha.torre)
 	assert_eq(ficha.torre.resource_path, "res://dados/torres/torre.tres")
 	assert_eq(ficha.torre.custo_ouro, Catalogo.torre().custo_ouro)
+
+
+func test_janela_de_antecipacao_de_15_s() -> void:
+	# Decisão do John no #67: o sinalizador da próxima onda aparece nos últimos 15 s da espera.
+	assert_eq(ficha.janela_de_antecipacao, 15.0)

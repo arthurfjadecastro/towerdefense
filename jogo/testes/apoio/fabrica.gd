@@ -20,6 +20,7 @@ static func fase_de_teste() -> FichaFase:
 	f.renda_de_ouro_por_segundo = 1
 	f.retorno_por_unidade_morta = 0.15
 	f.extra_da_antecipacao = 0.10
+	f.janela_de_antecipacao = 15.0
 	f.fator_de_reagrupamento = 1.0
 	f.espaco_entre_unidades = 1.0
 	f.unidades_por_fileira = 5

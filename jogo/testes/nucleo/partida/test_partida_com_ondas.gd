@@ -131,7 +131,9 @@ func test_antecipar_no_passo_20() -> void:
 	assert_eq(ondas_na_ordem, [1, 1, 1, 2, 2] as Array[int])
 
 
-func test_antecipar_em_cadeia() -> void:
+# Com espera de 10 s a janela de 15 s cobre a espera toda, então a cadeia ainda é possível;
+# a regra decidida (#67) está nos testes de espera de 75 s, mais abaixo.
+func test_antecipar_em_cadeia_quando_a_janela_cobre_a_espera_toda() -> void:
 	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
 	Ajuda.rodar_recolhendo(partida, 20, eventos)
@@ -253,3 +255,59 @@ func test_registro_da_antecipacao_por_toque_duplo() -> void:
 	assert_eq(partida.registro.antecipacoes, 1)
 	assert_eq(partida.registro.antecipacoes_por_toque_duplo, 1)
 	assert_eq(partida.comandos[1].dados["origem"], &"toque_duplo")
+
+
+# --- A janela de 15 s da decisão #67: espera de 75 s = 1500 passos, janela = 300 ---
+
+
+func _partida_de_75s() -> void:
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 75.0))
+	partida.chamar_primeira_onda()
+
+
+func test_antecipar_fora_da_janela_pela_partida() -> void:
+	_partida_de_75s()
+	Ajuda.rodar_recolhendo(partida, 600, eventos)
+	var comandos_antes := partida.comandos.size()
+	assert_eq(partida.antecipar_onda(), Recusa.FORA_DA_JANELA)
+	assert_eq(partida.antecipar_onda(&"toque_duplo"), Recusa.FORA_DA_JANELA)
+	assert_eq(partida.comandos.size(), comandos_antes, "recusado não vira comando")
+	assert_eq(partida.ondas.iniciadas, 1)
+	assert_eq(partida.registro.antecipacoes, 0)
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida + premio.ouro, 0, "fora da janela o botão mostra zeros")
+
+
+func test_antecipar_dentro_da_janela_paga_o_que_o_botao_mostrava() -> void:
+	_partida_de_75s()
+	# Passo 1200 (faltam 300 passos): a janela abre.
+	Ajuda.rodar_recolhendo(partida, 1200, eventos)
+	var premio := partida.premio_de_antecipar_agora()
+	assert_gt(premio.comida, 0)
+	var comida_antes := partida.economia.comida
+	var ouro_antes := partida.economia.ouro
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida - comida_antes, premio.comida)
+	assert_eq(partida.economia.ouro - ouro_antes, premio.ouro)
+	assert_eq(partida.ondas.iniciadas, 2)
+
+
+func test_sem_cadeia_na_partida() -> void:
+	_partida_de_75s()
+	Ajuda.rodar_recolhendo(partida, 1200, eventos)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	assert_eq(partida.antecipar_onda(), Recusa.FORA_DA_JANELA)
+	# A onda 3 começa sozinha em 1200 + 1500 = 2700; a janela dela abre em 2400.
+	Ajuda.rodar_recolhendo(partida, 1199, eventos)
+	assert_eq(partida.relogio.passo, 2400)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+
+
+func test_pausa_e_encerrada_vem_antes_da_janela() -> void:
+	_partida_de_75s()
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.antecipar_onda(), Recusa.PAUSA)
+	partida.relogio.retomar()
+	partida.desistir()
+	assert_eq(partida.antecipar_onda(), Recusa.PARTIDA_ENCERRADA)

@@ -10,6 +10,8 @@ var iniciadas := 0
 var _fase: FichaFase
 var _fichas: Array[FichaOnda]
 var _espera: int
+## A janela em passos, nunca maior que a espera: com janela maior a espera inteira é a janela.
+var _janela: int
 var _inicio_da_ultima := 0
 var _inicio_da_primeira := -1
 var _fila: Array[EntradaDeOnda] = []
@@ -23,6 +25,7 @@ func _init(fase: FichaFase, economia: Economia, registro: Registro, eventos: Eve
 	_fase = fase
 	_fichas = fase.ondas
 	_espera = Relogio.passos_de(fase.espera_entre_ondas)
+	_janela = mini(Relogio.passos_de(fase.janela_de_antecipacao), _espera)
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
@@ -102,24 +105,41 @@ func entradas_do_passo(passo: int) -> Array[EntradaDeOnda]:
 	return entradas_de(passo)
 
 
-## Só se antecipa uma onda depois da primeira e enquanto houver próxima.
-func recusa_de_antecipar() -> StringName:
+## Antes da primeira onda (se a fase tem ondas) e, depois, enquanto falta no máximo a janela
+## para a próxima começar: é quando o jogador vê e aciona o sinalizador (decisão #67).
+func sinalizador_a_vista(passo: int) -> bool:
+	if total() == 0:
+		return false
+	if not ja_comecou():
+		return true
+	return _na_janela(passo)
+
+
+## Só se antecipa uma onda depois da primeira, enquanto houver próxima e dentro da janela.
+func recusa_de_antecipar(passo: int) -> StringName:
 	if total() == 0 or not ja_comecou() or not ha_proxima():
 		return Recusa.SEM_PROXIMA_ONDA
+	if not _na_janela(passo):
+		return Recusa.FORA_DA_JANELA
 	return Recusa.NENHUMA
 
 
 ## O que antecipar pagaria neste passo; zeros quando seria recusado.
 func premio_de_antecipar(passo: int) -> Premio:
-	if recusa_de_antecipar() != Recusa.NENHUMA:
+	if recusa_de_antecipar(passo) != Recusa.NENHUMA:
 		return Premio.new()
-	return Premio.de_antecipar(_fase, proxima(), passos_para_a_proxima(passo), _espera)
+	return Premio.de_antecipar(_fase, proxima(), passos_para_a_proxima(passo), _janela)
+
+
+## Janela 0 nunca abre: a onda começa no passo em que a contagem zera, sem nada a antecipar.
+func _na_janela(passo: int) -> bool:
+	return _janela > 0 and ha_proxima() and passos_para_a_proxima(passo) <= _janela
 
 
 ## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1), e paga o prêmio.
 ## Devolve uma `Recusa`.
 func antecipar(passo: int, por_toque_duplo: bool) -> StringName:
-	var recusa := recusa_de_antecipar()
+	var recusa := recusa_de_antecipar(passo)
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	var pulados := passos_para_a_proxima(passo)
