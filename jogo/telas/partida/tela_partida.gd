@@ -21,6 +21,8 @@ const FASE_PADRAO := &"praia_de_troia"
 var partida: Partida
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
+var desenho_de_tropas: DesenhoDeTropas
+var desenho_da_bandeira: DesenhoDaBandeira
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
@@ -69,11 +71,18 @@ func _ready() -> void:
 	desenho.name = "Desenho"
 	add_child(desenho)
 	desenho.montar(partida.mapa, _fase.largura_da_rota)
+	desenho_de_tropas = DesenhoDeTropas.new()
+	desenho_de_tropas.name = "DesenhoDeTropas"
+	add_child(desenho_de_tropas)
+	desenho_da_bandeira = DesenhoDaBandeira.new()
+	desenho_da_bandeira.name = "DesenhoDaBandeira"
+	add_child(desenho_da_bandeira)
 
 	_montar_interface()
 	_enquadrar()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
+	_atualizar_tropas_e_bandeira()
 
 
 func _enter_tree() -> void:
@@ -98,11 +107,17 @@ func _process(delta: float) -> void:
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
+	_atualizar_tropas_e_bandeira()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
+
+
+func _atualizar_tropas_e_bandeira() -> void:
+	desenho_de_tropas.atualizar(partida.tropas.em_campo)
+	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;

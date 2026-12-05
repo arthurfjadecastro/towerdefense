@@ -176,3 +176,13 @@ func test_peca_ja_visivel_e_com_o_material_certo_nao_e_reatribuida() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 2.0)]), 0.0)
 	assert_same(peca.material_override, material)
 	assert_true(peca.visible)
+
+
+func test_inimigo_bloqueado_nao_e_adiantado_e_o_livre_e() -> void:
+	var bloqueado := _inimigo(1, 0, 10.0, INFANTARIA, 2.0)
+	bloqueado.bloqueador = 7
+	var livre := _inimigo(2, 0, 10.0, INFANTARIA, 2.0)
+	desenho.atualizar(_lista([bloqueado, livre]), 0.5)
+	var rota := Mapa.new(fase).rotas[0]
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, rota.ponto_em(10.0).y, 0.001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, rota.ponto_em(11.0).y, 0.001)
