@@ -32,13 +32,6 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 	_eventos = eventos
 
 
-## Põe as unidades da tropa nos seus lugares do bloco, sem caminhar: é onde elas nascem.
-func colocar_no_lugar(tropas: Tropas, tropa: Tropa) -> void:
-	var lugares := tropas.lugares(tropa, _mapa)
-	for i in tropa.unidades.size():
-		tropa.unidades[i].pos = lugares[i]
-
-
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
 ## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. O excedente segue
 ## a rota (GDD §5.6). O bloqueado para de andar já neste passo, mesmo com o bloqueador longe.

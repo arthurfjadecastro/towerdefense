@@ -76,6 +76,57 @@ func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 	_presets[indice] = unidades.duplicate()
 
 
+## Troca a composição de um preset, se o índice existe e a lista vale. Devolve uma `Recusa`.
+func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
+	if not tem_preset(indice):
+		return Recusa.PRESET_INVALIDO
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	guardar_preset(indice, unidades)
+	return Recusa.NENHUMA
+
+
+## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
+func comprar(unidades: Array[FichaUnidade], economia: Economia, mapa: Mapa) -> StringName:
+	return _comprar(unidades, &"montagem", economia, mapa)
+
+
+## Compra o preset de índice `indice`; índice que não existe ou composição inválida é
+## preset inválido. Devolve uma `Recusa`.
+func comprar_preset(indice: int, economia: Economia, mapa: Mapa) -> StringName:
+	var unidades := composicao_do_preset(indice)
+	if not Composicao.e_valida(unidades):
+		return Recusa.PRESET_INVALIDO
+	return _comprar(unidades, &"preset", economia, mapa)
+
+
+## Compra de novo a última composição comprada. Devolve uma `Recusa`.
+func repetir_ultima(economia: Economia, mapa: Mapa) -> StringName:
+	if not tem_ultima():
+		return Recusa.SEM_TROPA_ANTERIOR
+	return _comprar(ultima_composicao, &"repetir", economia, mapa)
+
+
+## Confere a lista e o saldo, nesta ordem; aceita, paga, cria a tropa no portão, manda para a
+## bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
+func _comprar(unidades: Array[FichaUnidade], origem: StringName, economia: Economia, mapa: Mapa) -> StringName:
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	var custo := Composicao.custo_de(unidades)
+	if custo > economia.comida:
+		return Recusa.SEM_COMIDA
+	var pagou := economia.pagar_comida(custo)
+	assert(pagou, "o saldo foi conferido antes: cobre o custo")
+	var tropa := criar(unidades, Posicao.no_castelo(mapa.portao))
+	definir_ponto(tropa, bandeira, mapa)
+	colocar_no_lugar(tropa, mapa)
+	if _registro != null:
+		_registro.registrar_compra(unidades, origem, custo)
+	if _eventos != null:
+		_eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
+	return Recusa.NENHUMA
+
+
 ## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. A tropa
 ## defende o lugar onde nasce; para outro ponto, `definir_ponto`. Guarda cópia da posição.
 func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
@@ -150,6 +201,13 @@ func lugares(tropa: Tropa, mapa: Mapa) -> PackedVector2Array:
 	for local in Formacao.lugares(tropa.unidades.size()):
 		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
 	return pontos
+
+
+## Põe as unidades da tropa nos seus lugares do bloco, sem caminhar: é onde elas nascem.
+func colocar_no_lugar(tropa: Tropa, mapa: Mapa) -> void:
+	var pontos := lugares(tropa, mapa)
+	for i in tropa.unidades.size():
+		tropa.unidades[i].pos = pontos[i]
 
 
 ## Tira das tropas as unidades sem vida e as devolve, na ordem das tropas e das unidades.

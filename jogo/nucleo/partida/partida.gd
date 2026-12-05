@@ -1,7 +1,7 @@
 class_name Partida
 extends RefCounted
-## A partida (GDD §3.4, §10 e §12). Raiz do estado e único lugar que o muda: avança um
-## passo fixo por vez. Quem alimenta a partida (as ondas, a tela) chama `criar_inimigo`.
+## A partida (GDD §3.4, §10 e §12). Raiz do estado: cria os sistemas, avança um passo fixo por
+## vez chamando as etapas deles na ordem, e repassa os comandos. Cada regra mora no seu sistema.
 
 enum Estado { EM_CURSO, VITORIA, DERROTA }
 
@@ -20,11 +20,10 @@ var vidas: int:
 var inimigos: Array[Inimigo]:
 	get:
 		return _inimigos.vivos
-## Não entra mais inimigo. Com ondas, a partida copia daqui a cada passo; sem ondas, quem alimenta avisa.
+## Não entra mais inimigo. Com ondas, vem delas a cada passo; sem ondas, quem alimenta avisa.
 var entrada_encerrada := false
 ## Comandos de jogo aceitos, na ordem. Pausa e velocidade não entram: não mudam o resultado.
 var comandos: Array[Comando] = []
-## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
@@ -77,8 +76,7 @@ func avancar_passo() -> void:
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos, economia)
 	castelo.receber_chegadas(inimigos)
-	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
-	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
+	# O fim de fase é dentro do passo: o evento leva o passo atual; o registro, os rodados (este conta).
 	_conferir_fim_de_fase(relogio.passo + 1)
 	relogio.contar_passo()
 
@@ -137,48 +135,37 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 
 ## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
 func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
-	var recusa := _recusa_de_compra(unidades)
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	_comprar(unidades, &"montagem")
-	return Recusa.NENHUMA
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = tropas.comprar(unidades, economia, mapa)
+	return _registrar_compra_se_aceita(recusa, &"montagem")
 
 
 ## Compra o preset de índice `indice` (GDD §5.1). Devolve uma `Recusa`.
 func comprar_preset(indice: int) -> StringName:
-	var unidades := tropas.composicao_do_preset(indice)
-	var propria := Recusa.NENHUMA if Composicao.e_valida(unidades) else Recusa.PRESET_INVALIDO
-	var recusa := _recusa_de_compra(unidades, propria)
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	_comprar(unidades, &"preset", { "preset": indice })
-	return Recusa.NENHUMA
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = tropas.comprar_preset(indice, economia, mapa)
+	return _registrar_compra_se_aceita(recusa, &"preset", { "preset": indice })
 
 
 ## Troca a composição de um preset. A pausa só deixa ver o mapa e o HUD (D6), então não vale
 ## nela. Entra nos comandos porque muda o que as compras seguintes fazem.
 func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = tropas.salvar_preset(indice, unidades)
 	if recusa != Recusa.NENHUMA:
 		return recusa
-	if not tropas.tem_preset(indice):
-		return Recusa.PRESET_INVALIDO
-	if not Composicao.e_valida(unidades):
-		return Recusa.TROPA_INVALIDA
-	tropas.guardar_preset(indice, unidades)
-	comandos.append(Comando.new(relogio.passo, &"salvar_preset", { "preset": indice, "unidades": _ids_em_texto(unidades) }))
-	return Recusa.NENHUMA
+	return _registrar_se_aceito(recusa, &"salvar_preset", { "preset": indice, "unidades": _ids_em_texto(unidades) })
 
 
 ## Compra de novo a última composição comprada. Devolve uma `Recusa`.
 func repetir_ultima_tropa() -> StringName:
-	var unidades := tropas.ultima_composicao
-	var propria := Recusa.NENHUMA if tropas.tem_ultima() else Recusa.SEM_TROPA_ANTERIOR
-	var recusa := _recusa_de_compra(unidades, propria)
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	_comprar(unidades, &"repetir")
-	return Recusa.NENHUMA
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = tropas.repetir_ultima(economia, mapa)
+	return _registrar_compra_se_aceita(recusa, &"repetir")
 
 
 ## Move a bandeira (GDD §5.2): só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
@@ -207,53 +194,13 @@ func premio_de_antecipar_agora() -> Premio:
 	return ondas.premio_de_antecipar(relogio.passo, fase)
 
 
-func _recusa_de_encerrada() -> StringName:
+## A parte da recusa que é da partida: encerrada ou em pausa (D6).
+func _recusa_de_momento() -> StringName:
 	if estado != Estado.EM_CURSO:
 		return Recusa.PARTIDA_ENCERRADA
-	return Recusa.NENHUMA
-
-
-func _recusa_de_momento() -> StringName:
-	var recusa := _recusa_de_encerrada()
-	if recusa != Recusa.NENHUMA:
-		return recusa
 	if not relogio.aceita_comandos():
 		return Recusa.PAUSA
 	return Recusa.NENHUMA
-
-
-func _recusa_de_saldo(unidades: Array[FichaUnidade]) -> StringName:
-	if Composicao.custo_de(unidades) > economia.comida:
-		return Recusa.SEM_COMIDA
-	return Recusa.NENHUMA
-
-
-## A cadeia de recusas das três compras: o momento, a recusa própria de quem compra
-## (`propria`, vinda de fora), a validade da lista e o saldo, nesta ordem.
-func _recusa_de_compra(unidades: Array[FichaUnidade], propria: StringName = Recusa.NENHUMA) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	if propria != Recusa.NENHUMA:
-		return propria
-	if not Composicao.e_valida(unidades):
-		return Recusa.TROPA_INVALIDA
-	return _recusa_de_saldo(unidades)
-
-
-## Paga, cria a tropa no portão, avisa e registra. Quem chama já validou tudo.
-func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Dictionary = {}) -> void:
-	var custo := Composicao.custo_de(unidades)
-	var pagou := economia.pagar_comida(custo)
-	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
-	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
-	tropas.definir_ponto(tropa, bandeira, mapa)
-	combate.colocar_no_lugar(tropas, tropa)
-	registro.registrar_compra(unidades, origem, custo)
-	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
-	dados.merge(extras)
-	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", dados))
-	eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
 
 
 ## Registra o comando, se foi aceito, e devolve a recusa.
@@ -263,6 +210,15 @@ func _registrar_se_aceito(recusa: StringName, nome: StringName, dados: Dictionar
 	return recusa
 
 
+## O comando de uma compra aceita leva a composição comprada, que é a última das tropas.
+func _registrar_compra_se_aceita(recusa: StringName, origem: StringName, extras: Dictionary = {}) -> StringName:
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var dados := { "unidades": _ids_em_texto(tropas.ultima_composicao), "origem": origem }
+	dados.merge(extras)
+	return _registrar_se_aceito(recusa, &"comprar_tropa", dados)
+
+
 func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
 	var ids: Array[String] = []
 	for ficha in unidades:
@@ -270,8 +226,7 @@ func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
 	return ",".join(ids)
 
 
-## Cria os inimigos que as ondas entregam neste passo. Numa fase sem ondas, quem alimenta a
-## partida controla `entrada_encerrada`.
+## Cria os inimigos que as ondas entregam neste passo.
 func _etapa_de_ondas() -> void:
 	if ondas.total() == 0:
 		return

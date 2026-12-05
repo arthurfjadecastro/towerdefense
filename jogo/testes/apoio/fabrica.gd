@@ -152,7 +152,7 @@ static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
 static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto: Posicao) -> Tropa:
 	var tropa := partida.tropas.criar(unidades, ponto)
 	partida.tropas.definir_ponto(tropa, ponto, partida.mapa)
-	partida.combate.colocar_no_lugar(partida.tropas, tropa)
+	partida.tropas.colocar_no_lugar(tropa, partida.mapa)
 	return tropa
 
 

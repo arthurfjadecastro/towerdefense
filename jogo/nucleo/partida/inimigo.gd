@@ -1,6 +1,7 @@
 class_name Inimigo
 extends RefCounted
-## Um inimigo vivo na partida. Só dados: quem muda é a `Partida`.
+## Um inimigo vivo na partida. Só dados: quem muda são os sistemas (`Inimigos`, `Combate` e
+## `Castelo`).
 
 ## Crescente a partir de 1, na ordem de criação.
 var id: int

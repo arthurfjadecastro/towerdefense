@@ -236,3 +236,92 @@ func test_mover_avisa_a_chegada() -> void:
 	assert_eq(recolhidos[0].valor, tropa.id)
 	assert_eq(recolhidos[0].inimigo, 0)
 	assert_eq(recolhidos[0].rota, -1)
+
+
+# Compras e presets (GDD §5.1), com registro e eventos. Infantaria de teste: 70 de Comida.
+
+func _tropas_da_partida_com_presets() -> Tropas:
+	relogio = Relogio.new()
+	registro = Registro.new(3)
+	eventos = Eventos.new(relogio)
+	var presets: Array[FichaPreset] = [
+		Fabrica.preset("Pequeno", [Fabrica.infantaria(), Fabrica.infantaria()]),
+		Fabrica.preset("Inválido", [Fabrica.infantaria()]),
+	]
+	return Tropas.new(presets, Vector2.ZERO, registro, eventos)
+
+
+func test_colocar_no_lugar_poe_as_unidades_nos_lugares_do_bloco() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	tropas.colocar_no_lugar(tropa, mapa)
+	assert_eq(tropa.unidades[0].pos, tropas.lugares(tropa, mapa)[0])
+	assert_eq(tropa.unidades[1].pos, tropas.lugares(tropa, mapa)[1])
+
+
+func test_comprar_paga_cria_no_portao_manda_para_a_bandeira_conta_e_avisa() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var economia := Economia.new(200, 0)
+	var t := _tropas_da_partida_com_presets()
+	t.mover_bandeira(Vector2(0, -15), mapa)
+	relogio.passo = 9
+	assert_eq(t.comprar(Fabrica.duas_infantarias(), economia, mapa), Recusa.NENHUMA)
+	assert_eq(economia.comida, 60)
+	assert_eq(t.em_campo.size(), 1)
+	var tropa := t.em_campo[0]
+	assert_eq(mapa.ponto_de(tropa.posicao), mapa.portao)
+	assert_eq(tropa.ponto_de_defesa.rota, 0)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
+	assert_eq(tropa.unidades[0].pos, Vector2(0.5, 0), "nasce no lugar do bloco no portão")
+	assert_eq(registro.compras_por_montagem, 1)
+	assert_eq(registro.comida_gasta_em_tropas, 140)
+	var recolhidos := eventos.recolher()
+	assert_eq(recolhidos.size(), 1)
+	assert_eq(recolhidos[0].tipo, Evento.Tipo.TROPA_CRIADA)
+	assert_eq(recolhidos[0].passo, 9)
+	assert_eq(recolhidos[0].valor, tropa.id)
+
+
+func test_comprar_recusa_lista_invalida_antes_do_saldo_e_nada_muda() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var economia := Economia.new(10, 0)
+	var t := _tropas_da_partida_com_presets()
+	assert_eq(t.comprar(Fabrica.lista([Fabrica.infantaria()]), economia, mapa), Recusa.TROPA_INVALIDA)
+	assert_eq(t.comprar(Fabrica.duas_infantarias(), economia, mapa), Recusa.SEM_COMIDA)
+	assert_eq(economia.comida, 10)
+	assert_eq(t.em_campo.size(), 0)
+	assert_eq(registro.tropas_compradas, 0)
+	assert_eq(eventos.recolher().size(), 0)
+
+
+func test_comprar_preset() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var economia := Economia.new(1000, 0)
+	var t := _tropas_da_partida_com_presets()
+	assert_eq(t.comprar_preset(5, economia, mapa), Recusa.PRESET_INVALIDO, "índice que não existe")
+	assert_eq(t.comprar_preset(1, economia, mapa), Recusa.PRESET_INVALIDO, "composição inválida")
+	assert_eq(t.comprar_preset(0, economia, mapa), Recusa.NENHUMA)
+	assert_eq(economia.comida, 860)
+	assert_eq(registro.compras_por_preset, 1)
+
+
+func test_repetir_a_ultima() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var economia := Economia.new(1000, 0)
+	var t := _tropas_da_partida_com_presets()
+	assert_eq(t.repetir_ultima(economia, mapa), Recusa.SEM_TROPA_ANTERIOR)
+	t.comprar(Fabrica.duas_infantarias(), economia, mapa)
+	assert_eq(t.repetir_ultima(economia, mapa), Recusa.NENHUMA)
+	assert_eq(t.em_campo.size(), 2)
+	assert_eq(registro.compras_por_repetir, 1)
+	assert_eq(economia.comida, 720)
+
+
+func test_salvar_preset() -> void:
+	var t := _tropas_da_partida_com_presets()
+	var nova := Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	assert_eq(t.salvar_preset(2, nova), Recusa.PRESET_INVALIDO)
+	assert_eq(t.salvar_preset(0, Fabrica.lista([Fabrica.cavalaria()])), Recusa.TROPA_INVALIDA)
+	assert_eq(t.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.INFANTARIA, "nada mudou")
+	assert_eq(t.salvar_preset(0, nova), Recusa.NENHUMA)
+	assert_eq(t.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.CAVALARIA)
