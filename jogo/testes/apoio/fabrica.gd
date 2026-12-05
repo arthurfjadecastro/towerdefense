@@ -183,8 +183,11 @@ static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto:
 	return tropa
 
 
-## Tropa parada na rota 0, em `s`; sem `unidades`, duas infantarias.
-static func tropa_parada_na_rota_0(partida: Partida, s: float, unidades: Array[FichaUnidade] = []) -> Tropa:
-	if unidades.is_empty():
-		unidades = duas_infantarias()
-	return tropa_parada(partida, unidades, Posicao.na_rota(0, s))
+## Tropa parada na rota 0, em `s`. Sem `unidades` (argumento omitido), duas infantarias; uma
+## lista vazia passada de propósito é erro, não vira o padrão em silêncio.
+static func tropa_parada_na_rota_0(partida: Partida, s: float, unidades: Variant = null) -> Tropa:
+	var lista := duas_infantarias()
+	if unidades != null:
+		assert(not unidades.is_empty(), "tropa_parada_na_rota_0: lista de unidades vazia; omita o argumento para usar duas infantarias")
+		lista.assign(unidades)
+	return tropa_parada(partida, lista, Posicao.na_rota(0, s))
