@@ -47,14 +47,14 @@ func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 	_presets[indice] = unidades.duplicate()
 
 
-## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. Sem
-## `ponto_de_defesa`, a tropa defende o lugar onde nasce. Guarda cópia das duas posições.
-func criar(unidades: Array[FichaUnidade], posicao: Posicao, ponto_de_defesa: Posicao = null) -> Tropa:
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. A tropa
+## defende o lugar onde nasce; para outro ponto, `definir_ponto`. Guarda cópia da posição.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
 	tropa.posicao = posicao.copia()
-	tropa.ponto_de_defesa = (posicao if ponto_de_defesa == null else ponto_de_defesa).copia()
+	tropa.ponto_de_defesa = posicao.copia()
 	for ficha in unidades:
 		var unidade := Unidade.new()
 		unidade.id = _proximo_id_de_unidade
@@ -78,6 +78,49 @@ func por_id(id: int) -> Tropa:
 		if tropa.id == id:
 			return tropa
 	return null
+
+
+## Dá um ponto de defesa à tropa e escolhe a vaga dela nesse ponto: a menor livre entre as
+## tropas que defendem o mesmo ponto. As outras não trocam de vaga. Quem continua no mesmo
+## ponto fica com a vaga, a não ser que outra tropa já a ocupe (a recém-criada, por exemplo).
+func definir_ponto(tropa: Tropa, ponto: Posicao, mapa: Mapa) -> void:
+	var mesmo_ponto := no_mesmo_ponto(tropa.ponto_de_defesa, ponto, mapa)
+	tropa.ponto_de_defesa = ponto.copia()
+	var ocupadas: Dictionary = {}
+	for outra in em_campo:
+		if outra != tropa and no_mesmo_ponto(outra.ponto_de_defesa, ponto, mapa):
+			ocupadas[outra.vaga] = true
+	if not mesmo_ponto or ocupadas.has(tropa.vaga):
+		var vaga := 0
+		while ocupadas.has(vaga):
+			vaga += 1
+		tropa.vaga = vaga
+
+
+## Do mesmo tipo (as duas na mesma rota, ou as duas no castelo) e a menos de
+## `Formacao.MESMO_PONTO` de distância a pé.
+func no_mesmo_ponto(a: Posicao, b: Posicao, mapa: Mapa) -> bool:
+	if a.rota != b.rota:
+		return false
+	return mapa.distancia_a_pe(a, b) < Formacao.MESMO_PONTO
+
+
+## Centro da fileira da frente da tropa no mapa: o ponto da posição atual dela mais o
+## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
+func ancora(tropa: Tropa, mapa: Mapa) -> Vector2:
+	var eixos := Formacao.eixos(tropa.posicao, mapa)
+	return Formacao.no_mapa(mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], Formacao.deslocamento_da_vaga(tropa.vaga))
+
+
+## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas
+## unidades que existem agora.
+func lugares(tropa: Tropa, mapa: Mapa) -> PackedVector2Array:
+	var eixos := Formacao.eixos(tropa.posicao, mapa)
+	var centro := ancora(tropa, mapa)
+	var pontos := PackedVector2Array()
+	for local in Formacao.lugares(tropa.unidades.size()):
+		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
+	return pontos
 
 
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:

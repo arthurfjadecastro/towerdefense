@@ -127,9 +127,11 @@ func test_tropa_nasce_com_o_ponto_de_defesa_igual_a_posicao_e_independente() -> 
 	assert_not_same(tropa.ponto_de_defesa, tropa.posicao)
 
 
-func test_criar_com_ponto_de_defesa_proprio() -> void:
+func test_definir_ponto_troca_o_ponto_de_defesa() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
 	var destino := Posicao.na_rota(0, 10.0)
-	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), destino)
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO))
+	tropas.definir_ponto(tropa, destino, mapa)
 	assert_eq(tropa.ponto_de_defesa.rota, 0)
 	assert_eq(tropa.ponto_de_defesa.s, 10.0)
 	assert_not_same(tropa.ponto_de_defesa, destino)
@@ -137,7 +139,8 @@ func test_criar_com_ponto_de_defesa_proprio() -> void:
 
 func test_mover_anda_um_passo_e_devolve_as_que_chegaram() -> void:
 	var mapa := Mapa.new(Fabrica.fase_de_teste())
-	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.na_rota(0, 10.0))
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO))
+	tropas.definir_ponto(tropa, Posicao.na_rota(0, 10.0), mapa)
 	assert_false(tropas.esta_no_ponto(tropa, mapa))
 	var chegaram := tropas.mover(mapa, 1.0)
 	assert_eq(chegaram.size(), 0)
@@ -146,7 +149,8 @@ func test_mover_anda_um_passo_e_devolve_as_que_chegaram() -> void:
 
 func test_mover_nao_passa_do_destino_e_chega_uma_vez_so() -> void:
 	var mapa := Mapa.new(Fabrica.fase_de_teste())
-	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.no_castelo(Vector2(0.01, 0)))
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO))
+	tropas.definir_ponto(tropa, Posicao.no_castelo(Vector2(0.01, 0)), mapa)
 	var chegaram := tropas.mover(mapa, 1.0)
 	assert_eq(chegaram, [tropa] as Array[Tropa])
 	assert_eq(tropa.posicao.ponto, Vector2(0.01, 0))
@@ -165,7 +169,8 @@ func test_tropa_no_ponto_nao_se_mexe() -> void:
 
 func test_tropa_sem_unidades_nao_anda_e_nao_tem_velocidade() -> void:
 	var mapa := Mapa.new(Fabrica.fase_de_teste())
-	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.na_rota(0, 10.0))
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO))
+	tropas.definir_ponto(tropa, Posicao.na_rota(0, 10.0), mapa)
 	tropa.unidades.clear()
 	assert_eq(tropa.velocidade(), 0.0)
 	for _i in 10:
