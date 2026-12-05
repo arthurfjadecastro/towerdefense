@@ -60,6 +60,7 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	_etapa_de_renda()
 	_mover_inimigos()
+	_mover_tropas()
 	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
@@ -267,7 +268,7 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	var custo := Composicao.custo_de(unidades)
 	var pagou := economia.pagar_comida(custo)
 	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
-	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
+	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao), bandeira)
 	registro.registrar_compra(unidades, origem, custo)
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)
@@ -320,6 +321,11 @@ func _etapa_de_renda() -> void:
 func _mover_inimigos() -> void:
 	for inimigo in inimigos:
 		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+
+
+func _mover_tropas() -> void:
+	for tropa in tropas.mover(mapa, fase.velocidade_base):
+		_emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.

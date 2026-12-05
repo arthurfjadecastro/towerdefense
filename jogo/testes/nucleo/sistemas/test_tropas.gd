@@ -102,3 +102,62 @@ func test_presets_nao_alteram_a_ficha_da_fase() -> void:
 	var com_presets := Tropas.new(fase_presets)
 	com_presets.guardar_preset(0, [Fabrica.cavalaria(), Fabrica.cavalaria()] as Array[FichaUnidade])
 	assert_eq(fase_presets[0].unidades[0].linha, FichaUnidade.Linha.INFANTARIA)
+
+
+# Movimento (GDD §5.2 e §5.3)
+
+func _cavalaria_rapida() -> FichaUnidade:
+	var ficha := Fabrica.cavalaria()
+	ficha.velocidade = 1.6
+	return ficha
+
+
+func test_velocidade_da_tropa_e_a_da_unidade_mais_lenta() -> void:
+	var so_infantaria := tropas.criar([Fabrica.infantaria(), Fabrica.infantaria()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
+	var mista := tropas.criar([Fabrica.infantaria(), _cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
+	var so_cavalaria := tropas.criar([_cavalaria_rapida(), _cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
+	assert_eq(so_infantaria.velocidade(), 1.0)
+	assert_eq(mista.velocidade(), 1.0)
+	assert_eq(so_cavalaria.velocidade(), 1.6)
+
+
+func test_tropa_nasce_com_o_ponto_de_defesa_igual_a_posicao_e_independente() -> void:
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2(1, 2)))
+	assert_eq(tropa.ponto_de_defesa.ponto, Vector2(1, 2))
+	assert_not_same(tropa.ponto_de_defesa, tropa.posicao)
+
+
+func test_criar_com_ponto_de_defesa_proprio() -> void:
+	var destino := Posicao.na_rota(0, 10.0)
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), destino)
+	assert_eq(tropa.ponto_de_defesa.rota, 0)
+	assert_eq(tropa.ponto_de_defesa.s, 10.0)
+	assert_not_same(tropa.ponto_de_defesa, destino)
+
+
+func test_mover_anda_um_passo_e_devolve_as_que_chegaram() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.na_rota(0, 10.0))
+	assert_false(tropas.esta_no_ponto(tropa, mapa))
+	var chegaram := tropas.mover(mapa, 1.0)
+	assert_eq(chegaram.size(), 0)
+	assert_almost_eq(mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa), 14.95, 0.0001)
+
+
+func test_mover_nao_passa_do_destino_e_chega_uma_vez_so() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.no_castelo(Vector2(0.01, 0)))
+	var chegaram := tropas.mover(mapa, 1.0)
+	assert_eq(chegaram, [tropa] as Array[Tropa])
+	assert_eq(tropa.posicao.ponto, Vector2(0.01, 0))
+	assert_true(tropas.esta_no_ponto(tropa, mapa))
+	assert_eq(tropas.mover(mapa, 1.0).size(), 0)
+	assert_eq(tropa.posicao.ponto, Vector2(0.01, 0))
+
+
+func test_tropa_no_ponto_nao_se_mexe() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO))
+	assert_true(tropas.esta_no_ponto(tropa, mapa))
+	assert_eq(tropas.mover(mapa, 1.0).size(), 0)
+	assert_eq(tropa.posicao.ponto, Vector2.ZERO)
