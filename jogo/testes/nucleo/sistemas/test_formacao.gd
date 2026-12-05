@@ -84,3 +84,11 @@ func test_no_mapa_leva_o_ponto_local_pelos_eixos() -> void:
 	var p := Formacao.no_mapa(Vector2(0, -15), Vector2(0, 1), Vector2(-1, 0), Vector2(-0.5, 1))
 	assert_almost_eq(p.x, 0.5, 0.001)
 	assert_almost_eq(p.y, -14.0, 0.001)
+
+
+func test_eixos_numa_rota_sem_trecho_sao_os_do_castelo() -> void:
+	var ficha := Fabrica.fase_de_teste()
+	ficha.rotas = [PackedVector2Array([Vector2(3, 3)])]
+	var eixos := Formacao.eixos(Posicao.na_rota(0, 0.0), Mapa.new(ficha))
+	assert_eq(eixos[0], Vector2(0, 1))
+	assert_eq(eixos[1], Vector2(-1, 0))

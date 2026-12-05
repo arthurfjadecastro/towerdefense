@@ -93,3 +93,43 @@ func test_definir_ponto_guarda_copia() -> void:
 	var tropa := _mandar(ponto)
 	assert_not_same(tropa.ponto_de_defesa, ponto)
 	assert_eq(tropa.ponto_de_defesa.s, 10.0)
+
+
+func test_manter_a_vaga_com_buraco_no_ponto() -> void:
+	var t0 := _mandar(Posicao.na_rota(0, 10.0))
+	var t1 := _mandar(Posicao.na_rota(0, 10.0))
+	var t2 := _mandar(Posicao.na_rota(0, 10.0))
+	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0), mapa)
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 10.0), mapa)
+	assert_eq(t0.vaga, 0)
+	assert_eq(t2.vaga, 2, "o buraco da vaga 1 não puxa quem já está no ponto")
+
+
+func test_manter_a_vaga_com_buraco_num_ponto_a_1_u() -> void:
+	_mandar(Posicao.na_rota(0, 10.0))
+	var t1 := _mandar(Posicao.na_rota(0, 10.0))
+	var t2 := _mandar(Posicao.na_rota(0, 10.0))
+	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0), mapa)
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 11.0), mapa)
+	assert_eq(t2.vaga, 2)
+
+
+func test_mesmo_ponto_nao_e_transitivo() -> void:
+	var a := _mandar(Posicao.na_rota(0, 10.0))
+	var b := _mandar(Posicao.na_rota(0, 12.0))
+	var c := _mandar(Posicao.na_rota(0, 14.0))
+	assert_eq(a.vaga, 0)
+	assert_eq(b.vaga, 1)
+	assert_eq(c.vaga, 0, "C só é vizinha de B; A está a 4 u")
+
+
+# A vaga é por vizinhança: ao ser mandada para perto de C, A passa a ter outra vaga. É troca
+# por ordem do jogador, não movimento sozinho.
+func test_ordem_para_perto_de_outra_tropa_troca_a_vaga() -> void:
+	var a := _mandar(Posicao.na_rota(0, 10.0))
+	var c := _mandar(Posicao.na_rota(0, 14.0))
+	assert_eq(a.vaga, 0)
+	assert_eq(c.vaga, 0)
+	tropas.definir_ponto(a, Posicao.na_rota(0, 11.9), mapa)
+	assert_eq(a.vaga, 1)
+	assert_eq(c.vaga, 0)

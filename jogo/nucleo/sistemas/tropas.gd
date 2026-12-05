@@ -47,14 +47,14 @@ func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 	_presets[indice] = unidades.duplicate()
 
 
-## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. Sem
-## `ponto_de_defesa`, a tropa defende o lugar onde nasce. Guarda cópia das duas posições.
-func criar(unidades: Array[FichaUnidade], posicao: Posicao, ponto_de_defesa: Posicao = null) -> Tropa:
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. A tropa
+## defende o lugar onde nasce; para outro ponto, `definir_ponto`. Guarda cópia da posição.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
 	tropa.posicao = posicao.copia()
-	tropa.ponto_de_defesa = (posicao if ponto_de_defesa == null else ponto_de_defesa).copia()
+	tropa.ponto_de_defesa = posicao.copia()
 	for ficha in unidades:
 		var unidade := Unidade.new()
 		unidade.id = _proximo_id_de_unidade

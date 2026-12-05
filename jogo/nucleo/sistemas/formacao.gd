@@ -43,12 +43,14 @@ static func deslocamento_da_vaga(vaga: int) -> Vector2:
 
 
 ## Eixos do mapa num ponto: [para trás, para o lado]. Na rota, "para trás" é a direção da rota
-## (rumo ao castelo) e "para o lado" é Vector2(-tras.y, tras.x). No castelo não há rota: os
-## eixos são fixos, com a frente para o lado de y menor.
+## (rumo ao castelo) e "para o lado" é Vector2(-tras.y, tras.x). No castelo, ou numa rota sem
+## trecho, os eixos são fixos, com a frente para o lado de y menor.
 static func eixos(posicao: Posicao, mapa: Mapa) -> Array[Vector2]:
 	var tras := Vector2(0, 1)
 	if not posicao.esta_no_castelo():
-		tras = mapa.rotas[posicao.rota].direcao_em(posicao.s)
+		var direcao := mapa.rotas[posicao.rota].direcao_em(posicao.s)
+		if direcao != Vector2.ZERO:
+			tras = direcao
 	var resultado: Array[Vector2] = [tras, Vector2(-tras.y, tras.x)]
 	return resultado
 

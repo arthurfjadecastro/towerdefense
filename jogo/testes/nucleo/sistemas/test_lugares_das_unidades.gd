@@ -95,3 +95,23 @@ func test_duas_tropas_de_10_no_mesmo_ponto_nao_se_sobrepoem() -> void:
 		for pb in lugares_b:
 			menor = minf(menor, pa.distance_to(pb))
 	assert_gt(menor, 0.4)
+
+
+func test_vaga_1_na_rota_1_fica_para_o_lado_do_eixo() -> void:
+	var tropa := _tropa_de(2, Posicao.na_rota(1, 10.0))
+	tropa.vaga = 1
+	var ancora := tropas.ancora(tropa, mapa)
+	assert_almost_eq(ancora.x, -15.0, 0.001)
+	assert_almost_eq(ancora.y, -5.5, 0.001)
+	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(-15, -6), Vector2(-15, -5)])
+
+
+func test_blocos_de_10_nas_vagas_0_e_3_nao_se_sobrepoem() -> void:
+	var a := _tropa_de(10, Posicao.na_rota(0, 10.0))
+	var b := _tropa_de(10, Posicao.na_rota(0, 10.0))
+	b.vaga = 3
+	var menor := INF
+	for pa in tropas.lugares(a, mapa):
+		for pb in tropas.lugares(b, mapa):
+			menor = minf(menor, pa.distance_to(pb))
+	assert_gt(menor, 0.4)
