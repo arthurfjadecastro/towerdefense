@@ -40,12 +40,11 @@ func no_ponto(indice: int) -> Torre:
 
 ## Constrói no ponto `indice`, no nível base, pelo preço da ficha. Devolve uma `Recusa`.
 func construir(indice: int) -> StringName:
-	if _ficha == null or indice < 0 or indice >= _mapa.pontos_de_torre.size():
-		return Recusa.PONTO_INVALIDO
-	if no_ponto(indice) != null:
-		return Recusa.PONTO_OCUPADO
-	if not _economia.pagar_ouro(_ficha.custo_ouro):
-		return Recusa.SEM_OURO
+	var recusa := recusa_de_construir(indice)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var pagou := _economia.pagar_ouro(_ficha.custo_ouro)
+	assert(pagou, "o Ouro foi conferido antes: cobre o preço")
 	var torre := Torre.new()
 	torre.id = _proximo_id
 	_proximo_id += 1
@@ -58,9 +57,37 @@ func construir(indice: int) -> StringName:
 	return Recusa.NENHUMA
 
 
+## Por que `construir` recusaria agora, nesta ordem: ponto inválido (fora da lista, ou fase sem
+## torre), ponto ocupado e sem Ouro. `Recusa.NENHUMA` se aceitaria.
+func recusa_de_construir(indice: int) -> StringName:
+	if _ficha == null or indice < 0 or indice >= _mapa.pontos_de_torre.size():
+		return Recusa.PONTO_INVALIDO
+	if no_ponto(indice) != null:
+		return Recusa.PONTO_OCUPADO
+	if _ficha.custo_ouro > _economia.ouro:
+		return Recusa.SEM_OURO
+	return Recusa.NENHUMA
+
+
 ## Sobe a torre do ponto `indice` um nível, se a `era` do castelo chega à que ele exige, pelo custo
 ## dele. Devolve uma `Recusa`.
 func evoluir(indice: int, era: int) -> StringName:
+	var recusa := recusa_de_evoluir(indice, era)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var torre := no_ponto(indice)
+	var proximo := _ficha.niveis[torre.nivel + 1]
+	var pagou := _economia.pagar_ouro(proximo.custo_ouro)
+	assert(pagou, "o Ouro foi conferido antes: cobre o custo")
+	torre.nivel += 1
+	_registro.registrar_evolucao_de_torre(proximo.custo_ouro)
+	_eventos.emitir(Evento.Tipo.TORRE_EVOLUIDA, 0, -1, indice)
+	return Recusa.NENHUMA
+
+
+## Por que `evoluir` recusaria agora, nesta ordem: sem torre no ponto, nível máximo, era
+## insuficiente e sem Ouro. `Recusa.NENHUMA` se aceitaria.
+func recusa_de_evoluir(indice: int, era: int) -> StringName:
 	var torre := no_ponto(indice)
 	if torre == null:
 		return Recusa.SEM_TORRE
@@ -69,11 +96,8 @@ func evoluir(indice: int, era: int) -> StringName:
 	var proximo := _ficha.niveis[torre.nivel + 1]
 	if proximo.era_exigida > era:
 		return Recusa.ERA_INSUFICIENTE
-	if not _economia.pagar_ouro(proximo.custo_ouro):
+	if proximo.custo_ouro > _economia.ouro:
 		return Recusa.SEM_OURO
-	torre.nivel += 1
-	_registro.registrar_evolucao_de_torre(proximo.custo_ouro)
-	_eventos.emitir(Evento.Tipo.TORRE_EVOLUIDA, 0, -1, indice)
 	return Recusa.NENHUMA
 
 

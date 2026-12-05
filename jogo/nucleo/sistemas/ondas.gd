@@ -94,11 +94,19 @@ func iniciar_proxima(passo: int) -> void:
 
 ## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
 func chamar_primeira(passo: int) -> StringName:
+	var recusa := recusa_de_chamar_primeira()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	iniciar_proxima(passo)
+	return Recusa.NENHUMA
+
+
+## Só se chama a primeira onda numa fase com ondas, uma vez.
+func recusa_de_chamar_primeira() -> StringName:
 	if total() == 0:
 		return Recusa.SEM_PROXIMA_ONDA
 	if ja_comecou():
 		return Recusa.ONDA_JA_CHAMADA
-	iniciar_proxima(passo)
 	return Recusa.NENHUMA
 
 

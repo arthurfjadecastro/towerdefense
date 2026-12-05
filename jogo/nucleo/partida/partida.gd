@@ -62,11 +62,16 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
 
 
+## Nem vitória nem derrota ainda.
+func em_curso() -> bool:
+	return estado == Estado.EM_CURSO
+
+
 ## Pergunta ao relógio quantos passos rodar e roda. Devolve quantos rodou.
 func avancar(delta_real: float) -> int:
 	var rodados := 0
 	for _i in relogio.consumir(delta_real):
-		if estado != Estado.EM_CURSO:
+		if not em_curso():
 			break
 		avancar_passo()
 		rodados += 1
@@ -74,7 +79,7 @@ func avancar(delta_real: float) -> int:
 
 
 func avancar_passo() -> void:
-	if estado != Estado.EM_CURSO:
+	if not em_curso():
 		return
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
@@ -101,7 +106,7 @@ func avancar_passo() -> void:
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
-	if estado != Estado.EM_CURSO:
+	if not em_curso():
 		return null
 	return _inimigos.criar(ficha, rota, onda)
 
@@ -128,7 +133,7 @@ func estrelas() -> int:
 
 ## Sai do menu de pausa, por isso vale também com o relógio em pausa. Devolve uma `Recusa`.
 func desistir() -> StringName:
-	if estado != Estado.EM_CURSO:
+	if not em_curso():
 		return Recusa.PARTIDA_ENCERRADA
 	comandos.append(Comando.new(relogio.passo, &"desistir"))
 	_terminar(Estado.DERROTA, relogio.passo)
@@ -144,6 +149,24 @@ func chamar_primeira_onda() -> StringName:
 ## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
 func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	return _comandar(&"antecipar_onda", ondas.antecipar.bind(relogio.passo, origem == &"toque_duplo"), { "origem": origem })
+
+
+## Começa a primeira onda ou, depois dela, antecipa a próxima: o mesmo pedido do sinalizador e do
+## botão, conforme o momento. `origem`: `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
+func pedir_onda(origem: StringName = &"botao") -> StringName:
+	if ondas.ja_comecou():
+		return antecipar_onda(origem)
+	return chamar_primeira_onda()
+
+
+## A recusa que `pedir_onda` daria agora, sem fazer nada (para a tela mostrar no botão).
+func recusa_de_pedir_onda() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if ondas.ja_comecou():
+		return ondas.recusa_de_antecipar(relogio.passo)
+	return ondas.recusa_de_chamar_primeira()
 
 
 ## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
@@ -190,6 +213,22 @@ func evoluir_torre(indice: int) -> StringName:
 	return _comandar(&"evoluir_torre", torres.evoluir.bind(indice, era), { "ponto": indice })
 
 
+## A recusa que `construir_torre` daria agora, sem fazer nada.
+func recusa_de_construir_torre(indice: int) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return torres.recusa_de_construir(indice)
+
+
+## A recusa que `evoluir_torre` daria agora, sem fazer nada.
+func recusa_de_evoluir_torre(indice: int) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return torres.recusa_de_evoluir(indice, era)
+
+
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_momento() != Recusa.NENHUMA:
@@ -199,7 +238,7 @@ func premio_de_antecipar_agora() -> Premio:
 
 ## A parte da recusa que é da partida: encerrada ou em pausa (D6).
 func _recusa_de_momento() -> StringName:
-	if estado != Estado.EM_CURSO:
+	if not em_curso():
 		return Recusa.PARTIDA_ENCERRADA
 	if not relogio.aceita_comandos():
 		return Recusa.PAUSA
