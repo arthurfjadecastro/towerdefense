@@ -15,13 +15,11 @@ var raio_do_castelo: float
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
-var _pontos_por_rota: Array[int] = []
 
 
 func _init(ficha: FichaFase) -> void:
 	for pontos in ficha.rotas:
 		rotas.append(Rota.new(pontos))
-		_pontos_por_rota.append(pontos.size())
 	portao = ficha.portao
 	raio_do_castelo = ficha.raio_do_castelo
 	pontos_de_torre = ficha.pontos_de_torre
@@ -38,20 +36,27 @@ func distancia_reta(a: Posicao, b: Posicao) -> float:
 	return ponto_de(a).distance_to(ponto_de(b))
 
 
+## O s de uma posição na rota, limitado à rota: fora dela vale a ponta.
+func _s_na_rota(p: Posicao) -> float:
+	return clampf(p.s, 0.0, rotas[p.rota].comprimento)
+
+
 func distancia_a_pe(a: Posicao, b: Posicao) -> float:
+	var sa := 0.0 if a.esta_no_castelo() else _s_na_rota(a)
+	var sb := 0.0 if b.esta_no_castelo() else _s_na_rota(b)
 	if a.esta_no_castelo() and b.esta_no_castelo():
 		return a.ponto.distance_to(b.ponto)
 	if a.esta_no_castelo():
 		var rb := rotas[b.rota]
-		return a.ponto.distance_to(rb.fim()) + (rb.comprimento - b.s)
+		return a.ponto.distance_to(rb.fim()) + (rb.comprimento - sb)
 	if b.esta_no_castelo():
 		var ra := rotas[a.rota]
-		return (ra.comprimento - a.s) + ra.fim().distance_to(b.ponto)
+		return (ra.comprimento - sa) + ra.fim().distance_to(b.ponto)
 	if a.rota == b.rota:
-		return absf(a.s - b.s)
+		return absf(sa - sb)
 	var rota_a := rotas[a.rota]
 	var rota_b := rotas[b.rota]
-	return (rota_a.comprimento - a.s) + rota_a.fim().distance_to(rota_b.fim()) + (rota_b.comprimento - b.s)
+	return (rota_a.comprimento - sa) + rota_a.fim().distance_to(rota_b.fim()) + (rota_b.comprimento - sb)
 
 
 ## Anda `distancia` de `de` rumo a `para`, pelo caminho da distância a pé: resto da rota de
@@ -63,14 +68,16 @@ func andar(de: Posicao, para: Posicao, distancia: float) -> Posicao:
 	if distancia >= distancia_a_pe(de, para):
 		return _copia(para)
 	if not de.esta_no_castelo() and not para.esta_no_castelo() and de.rota == para.rota:
-		return Posicao.na_rota(de.rota, de.s + signf(para.s - de.s) * distancia)
+		var s_de := _s_na_rota(de)
+		return Posicao.na_rota(de.rota, s_de + signf(_s_na_rota(para) - s_de) * distancia)
 	var restante := distancia
 	var origem := de.ponto
 	if not de.esta_no_castelo():
 		var rota_de := rotas[de.rota]
-		var resto_da_rota := rota_de.comprimento - de.s
+		var s_de := _s_na_rota(de)
+		var resto_da_rota := rota_de.comprimento - s_de
 		if restante <= resto_da_rota:
-			return Posicao.na_rota(de.rota, de.s + restante)
+			return Posicao.na_rota(de.rota, s_de + restante)
 		restante -= resto_da_rota
 		origem = rota_de.fim()
 	var chegada := para.ponto
@@ -112,7 +119,7 @@ func problemas() -> PackedStringArray:
 		msgs.append("O mapa não tem nenhuma rota.")
 	var completas: Array[int] = []
 	for i in rotas.size():
-		if _pontos_por_rota[i] < 2:
+		if rotas[i].numero_de_pontos() < 2:
 			msgs.append("A rota %d tem menos de 2 pontos." % i)
 			continue
 		completas.append(i)

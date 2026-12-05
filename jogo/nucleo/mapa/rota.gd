@@ -6,18 +6,22 @@ var comprimento := 0.0
 
 var _pontos: PackedVector2Array
 ## Distância percorrida até cada ponto; `_acumulado[i]` é o s do ponto i.
-var _acumulado: PackedFloat32Array
+var _acumulado: PackedFloat64Array
 
 
 func _init(pontos: PackedVector2Array) -> void:
 	_pontos = pontos
-	_acumulado = PackedFloat32Array()
+	_acumulado = PackedFloat64Array()
 	var total := 0.0
 	for i in pontos.size():
 		if i > 0:
 			total += pontos[i - 1].distance_to(pontos[i])
 		_acumulado.append(total)
 	comprimento = total
+
+
+func numero_de_pontos() -> int:
+	return _pontos.size()
 
 
 func inicio() -> Vector2:

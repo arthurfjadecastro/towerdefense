@@ -220,3 +220,43 @@ func test_problemas_dois_fins_juntos_citam_as_duas_rotas() -> void:
 	assert_eq(msgs.size(), 1)
 	assert_string_contains(msgs[0], "rota 0")
 	assert_string_contains(msgs[0], "rota 1")
+
+
+func test_s_alem_do_fim_vale_a_ponta_na_distancia_a_pe() -> void:
+	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 25.0), Posicao.no_castelo(Vector2(0, -5)))
+	assert_almost_eq(d, 0.0, 0.001)
+
+
+func test_s_negativo_vale_a_ponta_na_distancia_a_pe() -> void:
+	var d := mapa.distancia_a_pe(Posicao.na_rota(0, -3.0), Posicao.na_rota(0, 0.0))
+	assert_almost_eq(d, 0.0, 0.001)
+
+
+func test_andar_com_s_alem_do_fim_e_igual_a_andar_do_fim() -> void:
+	var fora := mapa.andar(Posicao.na_rota(0, 25.0), Posicao.na_rota(1, 15.0), 3.0)
+	var do_fim := mapa.andar(Posicao.na_rota(0, 20.0), Posicao.na_rota(1, 15.0), 3.0)
+	assert_eq(fora.esta_no_castelo(), do_fim.esta_no_castelo())
+	_assert_vetor(mapa.ponto_de(fora), mapa.ponto_de(do_fim))
+
+
+func test_andar_com_s_negativo_comeca_do_inicio() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, -3.0), Posicao.na_rota(0, 10.0), 4.0), 0, 4.0)
+
+
+func test_toque_empatado_entre_borda_e_rota_fica_com_a_rota() -> void:
+	# (3,125, -7,5) está a 3,125 da rota 0 e a 3,125 da borda: empate exato.
+	_assert_na_rota(mapa.posicao_mais_proxima(Vector2(3.125, -7.5)), 0, 17.5)
+
+
+func test_andar_com_origem_igual_ao_destino_fica_no_lugar() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 7.0), Posicao.na_rota(0, 7.0), 4.0), 0, 7.0)
+
+
+func test_andar_ate_o_fim_exato_de_outra_rota() -> void:
+	var p := mapa.andar(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 20.0), 50.0)
+	_assert_vetor(mapa.ponto_de(p), Vector2(-5, 0))
+
+
+func test_andar_castelo_para_castelo_com_destino_na_borda() -> void:
+	var p := mapa.andar(Posicao.no_castelo(Vector2(0, 0)), Posicao.no_castelo(Vector2(5, 0)), 2.0)
+	_assert_vetor(mapa.ponto_de(p), Vector2(2, 0))

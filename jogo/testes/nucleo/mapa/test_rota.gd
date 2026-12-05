@@ -77,3 +77,8 @@ func test_rota_vazia() -> void:
 	var rr := Rota.new(PackedVector2Array())
 	assert_almost_eq(rr.comprimento, 0.0, 0.001)
 	_assert_vetor(rr.ponto_em(1.0), Vector2(0, 0))
+
+
+func test_numero_de_pontos() -> void:
+	assert_eq(r.numero_de_pontos(), 3)
+	assert_eq(Rota.new(PackedVector2Array()).numero_de_pontos(), 0)
