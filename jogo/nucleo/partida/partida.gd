@@ -74,6 +74,7 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	combate.decidir_bloqueios(tropas, inimigos)
+	torres.escolher_alvos(inimigos)
 	_inimigos.mover()
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)

@@ -68,3 +68,60 @@ func evoluir(indice: int, era: int) -> StringName:
 	_registro.registrar_evolucao_de_torre(proximo.custo_ouro)
 	_eventos.emitir(Evento.Tipo.TORRE_EVOLUIDA, 0, -1, indice)
 	return Recusa.NENHUMA
+
+
+## Trava de alvo (GDD §9, ao pé da letra), antes do movimento. A mira de cada torre perde quem
+## morreu, chegou ao castelo ou saiu do raio e ganha, no fim, quem entrou (no mesmo passo, menor
+## id primeiro). Sem alvo, ou com o alvo morto, a torre trava no primeiro da mira; com o alvo vivo
+## fora do raio, no mais próximo dentro dele; com o alvo vivo no raio, não troca, nem bloqueado.
+func escolher_alvos(inimigos: Array[Inimigo]) -> void:
+	if construidas.is_empty():
+		return
+	# O ponto de cada inimigo vivo, por id; só para consulta.
+	var pontos: Dictionary = {}
+	for inimigo in inimigos:
+		if inimigo.vida > 0.0:
+			pontos[inimigo.id] = _mapa.rotas[inimigo.rota].ponto_em(inimigo.s)
+	for torre in construidas:
+		var distancias := _atualizar_mira(torre, inimigos, pontos)
+		if distancias.has(torre.alvo):
+			continue
+		if pontos.has(torre.alvo):
+			torre.alvo = _mais_proximo(torre.na_mira, distancias)
+		else:
+			torre.alvo = torre.na_mira[0] if not torre.na_mira.is_empty() else 0
+
+
+## O raio é medido em linha reta do ponto da torre [P, #65]: ela alcança outra rota. Devolve a
+## distância de cada inimigo que está na mira, por id (só para consulta).
+func _atualizar_mira(torre: Torre, inimigos: Array[Inimigo], pontos: Dictionary) -> Dictionary:
+	var raio := _ficha.niveis[torre.nivel].raio + Mapa.FOLGA_DO_ALCANCE
+	var distancias: Dictionary = {}
+	for inimigo in inimigos:
+		if pontos.has(inimigo.id):
+			var distancia := torre.pos.distance_to(pontos[inimigo.id])
+			if distancia <= raio:
+				distancias[inimigo.id] = distancia
+	var ficaram: Array[int] = []
+	var ja_estavam: Dictionary = {}
+	for id in torre.na_mira:
+		if distancias.has(id):
+			ficaram.append(id)
+			ja_estavam[id] = true
+	for inimigo in inimigos:
+		if distancias.has(inimigo.id) and not ja_estavam.has(inimigo.id):
+			ficaram.append(inimigo.id)
+	torre.na_mira = ficaram
+	return distancias
+
+
+## O id mais próximo da torre entre os da mira; empate, menor id. 0 se a mira está vazia.
+static func _mais_proximo(na_mira: Array[int], distancias: Dictionary) -> int:
+	var escolhido := 0
+	var menor := INF
+	for id in na_mira:
+		var distancia: float = distancias[id]
+		if distancia < menor or (distancia == menor and id < escolhido):
+			escolhido = id
+			menor = distancia
+	return escolhido
