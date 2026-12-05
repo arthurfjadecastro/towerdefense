@@ -3,8 +3,9 @@ extends RefCounted
 ## Combate (GDD §11 e §2.6): um bloqueador por inimigo, as ajudantes, a herança e a troca do
 ## bloqueio, o excedente que para e ataca (decisão #64, em `Presas`), os arqueiros dos dois lados
 ## (§11.4, em `Arqueiros`) e a retirada e a luta no caminho (§11.5 e §5.3, em `Retirada`). Muda o
-## que é de combate (alvo, bloqueador, presa, mira, espera, vida e a posição das unidades e de
-## quem sai do caminho) e resolve as mortes. A `Partida` chama as etapas na ordem do passo.
+## que é de combate (alvo, bloqueador, presa, mira, espera, vida e a posição de quem sai do
+## caminho) e resolve as mortes; as unidades andam até o alvo pelas `Tropas`. A `Partida` chama as
+## etapas na ordem do passo.
 
 var _mapa: Mapa
 var _fase: FichaFase
@@ -159,23 +160,6 @@ func mover_inimigos_fora_da_rota(inimigos: Array[Inimigo], indices: IndicesDoPas
 	_presas.mover(inimigos, indices.unidade_por_id)
 
 
-## Um passo de movimento das unidades. Com alvo, a unidade anda em linha reta até o contato com
-## ele; sem alvo, para o seu lugar no bloco. O lugar anda junto com a tropa, e a unidade é pelo
-## menos tão rápida quanto a tropa; sem alvo e fora do lugar ela se reagrupa mais rápido (fator da
-## fase), senão quem ficou para trás nunca alcançaria o bloco em movimento.
-func mover_unidades(tropas: Tropas, indices: IndicesDoPasso) -> void:
-	var por_id := indices.inimigo_por_id
-	for tropa in tropas.em_campo:
-		var lugares := tropas.lugares(tropa)
-		for i in tropa.unidades.size():
-			var unidade := tropa.unidades[i]
-			var passo := _passo_de(unidade.ficha)
-			if por_id.has(unidade.alvo):
-				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
-			else:
-				unidade.pos = Mapa.aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
-
-
 ## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
 ## dele. Primeiro o revide. Bate quem tem par (a unidade, o seu alvo; o inimigo, o seu bloqueador
 ## ou, sem ele, a sua presa), está em contato com ele e tem a espera zerada; todo golpe acerta. O
@@ -235,7 +219,7 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			mortos.append(inimigo)
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
-		soltar_bloqueador(tropas, inimigo)
+		_soltar_quem_o_atacava(tropas, inimigo)
 		Retirada.esquecer(tropas, inimigo)
 		_economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
@@ -257,8 +241,8 @@ func contar_chegadas(tropas: Tropas, chegaram: Array[Inimigo]) -> void:
 		Retirada.esquecer(tropas, inimigo)
 
 
-## O inimigo saiu (morreu): quem o bloqueava fica sem alvo e volta para o seu lugar.
-func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
+## O inimigo saiu (morreu): quem o bloqueava ou ajudava fica sem alvo e volta para o seu lugar.
+func _soltar_quem_o_atacava(tropas: Tropas, inimigo: Inimigo) -> void:
 	for tropa in tropas.em_campo:
 		for unidade in tropa.unidades:
 			if unidade.alvo == inimigo.id:
@@ -341,8 +325,3 @@ func _do_mais_avancado(inimigos: Array[Inimigo], bloqueados: bool) -> Array[Inim
 		if (inimigo.bloqueador != 0) == bloqueados:
 			lista.append(inimigo)
 	return _mapa.do_mais_avancado(lista)
-
-
-## Distância que quem tem esta ficha anda num passo.
-func _passo_de(ficha: FichaUnidade) -> float:
-	return ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO

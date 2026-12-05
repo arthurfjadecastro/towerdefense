@@ -134,7 +134,7 @@ func test_depois_das_mortes_a_etapa_seguinte_ve_os_inimigos_de_agora() -> void:
 	unidade.alvo = b.id
 	b.bloqueador = unidade.id
 	var antes := unidade.pos.distance_to(mapa.ponto_do(b))
-	combate.mover_unidades(tropas, _indices())
+	tropas.mover_unidades(_indices().inimigo_por_id)
 	assert_almost_eq(unidade.pos.distance_to(mapa.ponto_do(b)), antes - 0.05, 0.0001, "anda até B, não para o lugar dela")
 
 

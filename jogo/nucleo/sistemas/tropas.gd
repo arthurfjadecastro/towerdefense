@@ -1,7 +1,7 @@
 class_name Tropas
 extends RefCounted
 ## As tropas do jogador em campo, a bandeira de reunião, a última composição comprada e os
-## presets (GDD §5.1 a §5.3).
+## presets (GDD §5.1 a §5.3), e o lugar e o passo de cada unidade no bloco (GDD §5.4).
 
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
@@ -225,6 +225,23 @@ func colocar_no_lugar(tropa: Tropa) -> void:
 	var pontos := lugares(tropa)
 	for i in tropa.unidades.size():
 		tropa.unidades[i].pos = pontos[i]
+
+
+## Um passo de movimento das unidades, depois do das tropas. Com alvo (`inimigo_por_id`: o índice
+## do passo), a unidade anda em linha reta até o contato com ele; sem alvo, para o seu lugar no
+## bloco. O lugar anda junto com a tropa, e a unidade é pelo menos tão rápida quanto a tropa; sem
+## alvo e fora do lugar ela se reagrupa mais rápido (fator da fase), senão quem ficou para trás nunca
+## alcançaria o bloco em movimento.
+func mover_unidades(inimigo_por_id: Dictionary) -> void:
+	for tropa in em_campo:
+		var pontos := lugares(tropa)
+		for i in tropa.unidades.size():
+			var unidade := tropa.unidades[i]
+			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+			if inimigo_por_id.has(unidade.alvo):
+				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
+			else:
+				unidade.pos = Mapa.aproximar(unidade.pos, pontos[i], passo * _fase.fator_de_reagrupamento)
 
 
 ## Tira das tropas as unidades sem vida e as devolve, na ordem das tropas e das unidades.

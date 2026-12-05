@@ -86,7 +86,7 @@ func avancar_passo() -> void:
 	_inimigos.mover()
 	combate.mover_inimigos_fora_da_rota(inimigos, _indices)
 	tropas.mover()
-	combate.mover_unidades(tropas, _indices)
+	tropas.mover_unidades(_indices.inimigo_por_id)
 	torres.disparar()
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
