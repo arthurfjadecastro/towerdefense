@@ -25,6 +25,13 @@ func _pecas() -> Array[MeshInstance3D]:
 	return pecas
 
 
+func _fichas(lista: Array) -> Array[FichaUnidade]:
+	var fichas: Array[FichaUnidade] = []
+	for f in lista:
+		fichas.append(f)
+	return fichas
+
+
 func _pos(tropa: Tropa, posicoes: Array) -> void:
 	for i in tropa.unidades.size():
 		tropa.unidades[i].pos = posicoes[i]
@@ -37,7 +44,7 @@ func test_sem_tropas_nao_ha_peca_nem_numero() -> void:
 
 
 func test_uma_peca_por_unidade_na_posicao_com_a_altura_certa() -> void:
-	var tropa := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(1, -10), Vector2(3, -10), Vector2(2, -12)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 3)
@@ -47,14 +54,14 @@ func test_uma_peca_por_unidade_na_posicao_com_a_altura_certa() -> void:
 
 
 func test_cavalaria_tem_a_altura_dela() -> void:
-	var tropa := _tropa(Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	var tropa := _tropa(_fichas([Fabrica.cavalaria(), Fabrica.cavalaria()]))
 	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0.75, -10))
 
 
 func test_cor_do_tipo_no_tom_da_tropa_1() -> void:
-	_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA.lightened(0.18))
 	assert_eq(desenho.cor_da_peca(2), DesenhoDeTropas.COR_ARQUEIRO.lightened(0.18))
@@ -66,7 +73,7 @@ func test_cor_do_tipo_no_tom_da_tropa_1() -> void:
 
 ## O número fica 0,6 u acima do topo da unidade mais alta: infantaria e arqueiro 1,2 + 0,6 = 1,8.
 func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
-	var tropa := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(3, -10), Vector2(0, -13)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
@@ -74,8 +81,8 @@ func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 
 
 func test_duas_tropas_numeros_e_tons_diferentes() -> void:
-	_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
-	_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1", "2"]))
 	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA.lightened(0.18))
@@ -84,7 +91,7 @@ func test_duas_tropas_numeros_e_tons_diferentes() -> void:
 
 
 func test_unidade_tirada_da_tropa_some_no_proximo_quadro() -> void:
-	var tropa := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 3)
 	tropa.unidades.remove_at(1)
@@ -93,8 +100,8 @@ func test_unidade_tirada_da_tropa_some_no_proximo_quadro() -> void:
 
 
 func test_tropa_eliminada_leva_pecas_e_numero_e_a_outra_continua_certa() -> void:
-	var primeira := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
-	var segunda := _tropa(Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	var primeira := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	var segunda := _tropa(_fichas([Fabrica.arqueiro(), Fabrica.arqueiro()]))
 	_pos(segunda, [Vector2(5, -10), Vector2(7, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1", "2"]))
@@ -129,7 +136,7 @@ func test_de_150_para_3_unidades_so_3_pecas_visiveis() -> void:
 
 
 func test_pecas_da_mesma_cor_usam_o_mesmo_material() -> void:
-	_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	desenho.atualizar(partida.tropas.em_campo)
 	var a := (desenho.get_child(0) as MeshInstance3D).material_override
 	var b := (desenho.get_child(1) as MeshInstance3D).material_override
@@ -139,7 +146,7 @@ func test_pecas_da_mesma_cor_usam_o_mesmo_material() -> void:
 
 
 func test_o_numero_e_um_label_virado_para_a_camera_sem_teste_de_profundidade() -> void:
-	_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
 	desenho.atualizar(partida.tropas.em_campo)
 	var rotulos := desenho.get_children().filter(func(c: Node) -> bool: return c is Label3D)
 	assert_eq(rotulos.size(), 1)
@@ -153,16 +160,16 @@ func test_o_numero_e_um_label_virado_para_a_camera_sem_teste_de_profundidade() -
 
 ## Cavalaria tem 1,5 de altura: o número sobe para 1,5 + 0,6 = 2,1 e não cai dentro da caixa.
 func test_o_numero_da_cavalaria_fica_acima_da_caixa_mais_alta() -> void:
-	var tropa := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.cavalaria()]))
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(2, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 2.1, -10), Vector3.ONE * 0.001)
 
 
 func test_tropa_do_meio_eliminada_as_pecas_seguintes_sao_da_terceira() -> void:
-	var primeira := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
-	var segunda := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]))
-	var terceira := _tropa(Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	var primeira := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	var segunda := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	var terceira := _tropa(_fichas([Fabrica.cavalaria(), Fabrica.cavalaria()]))
 	_pos(primeira, [Vector2(0, -10), Vector2(1, -10)])
 	_pos(terceira, [Vector2(8, -10), Vector2(9, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
