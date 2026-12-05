@@ -10,8 +10,9 @@ extends RefCounted
 ## real ao ponto do caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está
 ## numa rota vizinha.
 
-## Uma tropa parada no ponto, com o que o passo calcula dela uma vez.
-class Parada:
+## Uma tropa em campo, com o que o passo calcula dela uma vez: da parada no ponto, tudo; da em
+## marcha, só a tropa e o círculo das unidades.
+class Grupo:
 	var tropa: Tropa
 	## As unidades que podem bloquear neste passo: corpo a corpo, vivas, sem inimigo bloqueado.
 	var aptas: Array[Unidade] = []
@@ -27,10 +28,11 @@ class Parada:
 	var espalhamento := 0.0
 
 
-var paradas: Array[Parada] = []
+## As tropas paradas no ponto.
+var paradas: Array[Grupo] = []
 ## As tropas em campo fora do ponto (andando), só com a tropa e o círculo das unidades: o arqueiro
 ## inimigo atira nelas também.
-var em_marcha: Array[Parada] = []
+var em_marcha: Array[Grupo] = []
 ## Os inimigos livres no começo da decisão, do mais avançado para o menos.
 var livres: Array[Inimigo] = []
 ## `minimos[j * paradas.size() + i]`: um limite por baixo, só com linhas retas, da distância de
@@ -54,7 +56,7 @@ var _indice_da_tropa: Dictionary = {}
 var _grupos_prontos := false
 
 
-func _init(mapa: Mapa, paradas_do_passo: Array[Parada], livres_do_passo: Array[Inimigo], em_marcha_do_passo: Array[Parada] = []) -> void:
+func _init(mapa: Mapa, paradas_do_passo: Array[Grupo], livres_do_passo: Array[Inimigo], em_marcha_do_passo: Array[Grupo] = []) -> void:
 	_mapa = mapa
 	paradas = paradas_do_passo
 	em_marcha = em_marcha_do_passo
@@ -97,7 +99,7 @@ func distancia(j: int, i: int) -> float:
 
 ## O mesmo que `ao_alcance` para um inimigo que não está entre os livres (o bloqueado, na ajuda),
 ## sem guardar a conta.
-func ao_alcance_de(parada: Parada, inimigo: Inimigo, raio: float) -> bool:
+func ao_alcance_de(parada: Grupo, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
 	var desvio := 0.0
@@ -145,7 +147,7 @@ func preparar_grupos() -> void:
 		_cobrir(andando)
 
 
-static func _cobrir(grupo: Parada) -> void:
+static func _cobrir(grupo: Grupo) -> void:
 	var unidades := grupo.tropa.unidades
 	for unidade in unidades:
 		grupo.centro += unidade.pos

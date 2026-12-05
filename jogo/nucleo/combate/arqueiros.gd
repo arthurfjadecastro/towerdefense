@@ -37,18 +37,18 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 		if maior < 0.0:
 			continue
 		if not ordenou:
-			ordenados = _do_mais_avancado(inimigos)
+			ordenados = _mapa.do_mais_avancado(inimigos)
 			for inimigo in ordenados:
 				pontos.append(_mapa.ponto_do(inimigo))
 			ordenou = true
 		# O primeiro ao alcance pelo maior raio vale para todos que têm esse raio.
-		var primeiro := _primeiro_ao_alcance(ordenados, pontos, parada.ponto, maior)
+		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, parada.ponto, maior)
 		for unidade in parada.tropa.unidades:
 			if not _pronto(unidade) or unidade.mira != 0:
 				continue
 			var alvo := primeiro
 			if unidade.ficha.raio < maior:
-				alvo = _primeiro_ao_alcance(ordenados, pontos, parada.ponto, unidade.ficha.raio)
+				alvo = _primeiro_em_linha_reta(ordenados, pontos, parada.ponto, unidade.ficha.raio)
 			if alvo != null:
 				unidade.mira = alvo.id
 
@@ -133,27 +133,11 @@ static func _pronto(unidade: Unidade) -> bool:
 	return unidade.ficha.a_distancia and unidade.espera == 0 and unidade.vida > 0.0
 
 
-static func _primeiro_ao_alcance(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float) -> Inimigo:
+## O primeiro de `ordenados` a até `raio` de `ponto` em linha reta (`pontos` na mesma ordem).
+static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float) -> Inimigo:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	for k in ordenados.size():
 		if ponto.distance_to(pontos[k]) <= limite:
 			return ordenados[k]
 	return null
 
-
-## Todos os inimigos, do mais avançado (menor falta até o portão) para o menos; empate, menor id. A
-## falta de cada um é calculada uma vez, antes de ordenar.
-func _do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
-	var faltas := PackedFloat64Array()
-	var ordem: Array[int] = []
-	for k in inimigos.size():
-		faltas.append(_mapa.falta_para_o_portao(inimigos[k]))
-		ordem.append(k)
-	ordem.sort_custom(func(i: int, j: int) -> bool:
-		if faltas[i] != faltas[j]:
-			return faltas[i] < faltas[j]
-		return inimigos[i].id < inimigos[j].id)
-	var lista: Array[Inimigo] = []
-	for k in ordem:
-		lista.append(inimigos[k])
-	return lista

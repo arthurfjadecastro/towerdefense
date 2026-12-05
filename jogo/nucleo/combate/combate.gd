@@ -77,13 +77,13 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_indices.montar(tropas, inimigos)
 	_soltar_pendurados(inimigos)
 	var por_id := _indices.inimigo_por_id
-	var paradas: Array[MedidasDoPasso.Parada] = []
-	var em_marcha: Array[MedidasDoPasso.Parada] = []
+	var paradas: Array[MedidasDoPasso.Grupo] = []
+	var em_marcha: Array[MedidasDoPasso.Grupo] = []
 	var portao := Posicao.no_castelo(_mapa.portao)
 	for tropa in tropas.em_campo:
 		if tropa.unidades.is_empty():
 			continue
-		var parada := MedidasDoPasso.Parada.new()
+		var parada := MedidasDoPasso.Grupo.new()
 		parada.tropa = tropa
 		if not tropas.esta_no_ponto(tropa):
 			em_marcha.append(parada)
@@ -176,7 +176,7 @@ func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> voi
 				unidade.alvo = alvo.id
 
 
-static func _primeiro_ao_alcance(medidas: MedidasDoPasso, parada: MedidasDoPasso.Parada, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
+static func _primeiro_ao_alcance(medidas: MedidasDoPasso, parada: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
 	for inimigo in bloqueados:
 		if medidas.ao_alcance_de(parada, inimigo, raio):
 			return inimigo
@@ -418,24 +418,14 @@ static func _e_bloqueadora(unidade: Unidade, inimigo_por_id: Dictionary) -> bool
 	return alvo != null and alvo.bloqueador == unidade.id
 
 
-## Os inimigos sem bloqueador (ou, com `bloqueados`, só os que têm), do mais avançado (menor
-## distância até o portão) para o menos; empate, menor id.
+## Os inimigos sem bloqueador (ou, com `bloqueados`, só os que têm), do mais avançado para o
+## menos (`Mapa.do_mais_avancado`).
 func _do_mais_avancado(inimigos: Array[Inimigo], bloqueados: bool) -> Array[Inimigo]:
 	var lista: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if (inimigo.bloqueador != 0) == bloqueados:
 			lista.append(inimigo)
-	# A falta de cada um, uma vez, antes de ordenar; só para consulta por id.
-	var faltas: Dictionary = {}
-	for inimigo in lista:
-		faltas[inimigo.id] = _mapa.falta_para_o_portao(inimigo)
-	lista.sort_custom(func(a: Inimigo, b: Inimigo) -> bool:
-		var falta_a: float = faltas[a.id]
-		var falta_b: float = faltas[b.id]
-		if falta_a != falta_b:
-			return falta_a < falta_b
-		return a.id < b.id)
-	return lista
+	return _mapa.do_mais_avancado(lista)
 
 
 ## Distância que quem tem esta ficha anda num passo.
