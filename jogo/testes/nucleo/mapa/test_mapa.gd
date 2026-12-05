@@ -1,0 +1,222 @@
+extends GutTest
+# Mapa: distâncias, andar e toque (GDD §11.1; desenho do marco, seção 4).
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const RAIZ_50 := 7.0711
+
+var mapa: Mapa
+
+
+func before_each() -> void:
+	mapa = Mapa.new(Fabrica.fase_de_teste())
+
+
+func _assert_vetor(obtido: Vector2, esperado: Vector2) -> void:
+	assert_almost_eq(obtido.x, esperado.x, 0.001, "x de %s" % obtido)
+	assert_almost_eq(obtido.y, esperado.y, 0.001, "y de %s" % obtido)
+
+
+func _assert_na_rota(p: Posicao, rota: int, s: float) -> void:
+	assert_false(p.esta_no_castelo(), "devia estar numa rota")
+	assert_eq(p.rota, rota)
+	assert_almost_eq(p.s, s, 0.001)
+
+
+func test_ponto_de() -> void:
+	_assert_vetor(mapa.ponto_de(Posicao.na_rota(0, 5.0)), Vector2(0, -20))
+	_assert_vetor(mapa.ponto_de(Posicao.no_castelo(Vector2(1, 2))), Vector2(1, 2))
+
+
+func test_distancia_reta() -> void:
+	var d := mapa.distancia_reta(Posicao.na_rota(0, 20.0), Posicao.na_rota(1, 20.0))
+	assert_almost_eq(d, RAIZ_50, 0.001)
+
+
+func test_distancia_a_pe_na_mesma_rota_nos_dois_sentidos() -> void:
+	var a := Posicao.na_rota(0, 3.0)
+	var b := Posicao.na_rota(0, 18.0)
+	assert_almost_eq(mapa.distancia_a_pe(a, b), 15.0, 0.001)
+	assert_almost_eq(mapa.distancia_a_pe(b, a), 15.0, 0.001)
+
+
+func test_distancia_a_pe_entre_rotas_atravessa_o_castelo() -> void:
+	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0))
+	assert_almost_eq(d, 2.0 + RAIZ_50 + 5.0, 0.001)
+
+
+func test_distancia_a_pe_nunca_corta_caminho() -> void:
+	var a := Posicao.na_rota(0, 0.0)
+	var b := Posicao.na_rota(1, 0.0)
+	assert_almost_eq(mapa.distancia_a_pe(a, b), 47.0711, 0.001)
+	assert_gt(mapa.distancia_a_pe(a, b), mapa.distancia_reta(a, b))
+
+
+func test_distancia_a_pe_rota_e_castelo() -> void:
+	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 18.0), Posicao.no_castelo(Vector2(3, 0)))
+	assert_almost_eq(d, 7.8310, 0.001)
+
+
+func test_distancia_a_pe_dentro_do_castelo_e_reta() -> void:
+	var d := mapa.distancia_a_pe(Posicao.no_castelo(Vector2(-2, 0)), Posicao.no_castelo(Vector2(2, 0)))
+	assert_almost_eq(d, 4.0, 0.001)
+
+
+func test_fim_da_rota_e_o_mesmo_lugar_que_o_castelo_ali() -> void:
+	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 20.0), Posicao.no_castelo(Vector2(0, -5)))
+	assert_almost_eq(d, 0.0, 0.001)
+
+
+func test_andar_para_a_frente_na_rota() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0), 5.0), 0, 8.0)
+
+
+func test_andar_para_tras_na_rota() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 18.0), Posicao.na_rota(0, 3.0), 5.0), 0, 13.0)
+
+
+func test_andar_nao_passa_do_destino() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0), 100.0), 0, 18.0)
+
+
+func test_andar_distancia_zero_ou_negativa_fica_onde_esta() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0), 0.0), 0, 3.0)
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0), -2.0), 0, 3.0)
+
+
+func test_andar_entra_no_castelo() -> void:
+	var p := mapa.andar(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0), 4.0)
+	assert_true(p.esta_no_castelo())
+	_assert_vetor(mapa.ponto_de(p), Vector2(-1.4142, -3.5858))
+
+
+func test_andar_sobe_a_outra_rota() -> void:
+	var p := mapa.andar(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0), 11.0711)
+	_assert_na_rota(p, 1, 18.0)
+
+
+func test_andar_chega() -> void:
+	_assert_na_rota(mapa.andar(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0), 20.0), 1, 15.0)
+
+
+func test_andar_do_castelo_para_a_rota() -> void:
+	var p := mapa.andar(Posicao.no_castelo(Vector2(3, 0)), Posicao.na_rota(0, 10.0), 9.8310)
+	_assert_na_rota(p, 0, 16.0)
+
+
+func test_andar_da_rota_para_o_castelo() -> void:
+	var de := Posicao.na_rota(0, 18.0)
+	var para := Posicao.no_castelo(Vector2(3, 0))
+	_assert_vetor(mapa.ponto_de(mapa.andar(de, para, 2.0)), Vector2(0, -5))
+	_assert_vetor(mapa.ponto_de(mapa.andar(de, para, 7.8310)), Vector2(3, 0))
+	_assert_vetor(mapa.ponto_de(mapa.andar(de, para, 50.0)), Vector2(3, 0))
+
+
+func test_andar_dentro_do_castelo() -> void:
+	var p := mapa.andar(Posicao.no_castelo(Vector2(-2, 0)), Posicao.no_castelo(Vector2(2, 0)), 1.0)
+	_assert_vetor(mapa.ponto_de(p), Vector2(-1, 0))
+
+
+func test_andar_nao_altera_as_posicoes_recebidas() -> void:
+	var de := Posicao.na_rota(0, 18.0)
+	var para := Posicao.no_castelo(Vector2(3, 0))
+	mapa.andar(de, para, 4.0)
+	assert_eq(de.rota, 0)
+	assert_almost_eq(de.s, 18.0, 0.001)
+	assert_true(para.esta_no_castelo())
+	_assert_vetor(para.ponto, Vector2(3, 0))
+	var de2 := Posicao.na_rota(0, 18.0)
+	var para2 := Posicao.na_rota(1, 15.0)
+	mapa.andar(de2, para2, 100.0)
+	assert_eq(de2.rota, 0)
+	assert_almost_eq(de2.s, 18.0, 0.001)
+	assert_eq(para2.rota, 1)
+	assert_almost_eq(para2.s, 15.0, 0.001)
+
+
+func test_andar_e_coerente_com_a_distancia_a_pe() -> void:
+	var pares: Array = [
+		[Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0)],
+		[Posicao.na_rota(0, 18.0), Posicao.na_rota(0, 3.0)],
+		[Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0)],
+		[Posicao.na_rota(0, 0.0), Posicao.na_rota(2, 30.0)],
+		[Posicao.no_castelo(Vector2(3, 0)), Posicao.na_rota(0, 10.0)],
+		[Posicao.na_rota(0, 18.0), Posicao.no_castelo(Vector2(3, 0))],
+		[Posicao.no_castelo(Vector2(-2, 0)), Posicao.no_castelo(Vector2(2, 0))],
+	]
+	for par in pares:
+		var de: Posicao = par[0]
+		var para: Posicao = par[1]
+		var total := mapa.distancia_a_pe(de, para)
+		for d in [1.0, 3.0, 6.0, 9.0]:
+			if d > total:
+				continue
+			var restante := mapa.distancia_a_pe(mapa.andar(de, para, d), para)
+			assert_almost_eq(restante, total - d, 0.001, "d=%s de %s,%s" % [d, de.rota, para.rota])
+
+
+func test_toque_dentro_do_circulo_e_o_proprio_ponto_no_castelo() -> void:
+	var p := mapa.posicao_mais_proxima(Vector2(1, 1))
+	assert_true(p.esta_no_castelo())
+	_assert_vetor(p.ponto, Vector2(1, 1))
+
+
+func test_toque_fora_vai_para_a_rota_mais_perto() -> void:
+	_assert_na_rota(mapa.posicao_mais_proxima(Vector2(2, -15)), 0, 10.0)
+	_assert_na_rota(mapa.posicao_mais_proxima(Vector2(-40, 3)), 1, 0.0)
+
+
+func test_toque_na_borda_do_circulo() -> void:
+	_assert_vetor(mapa.ponto_de(mapa.posicao_mais_proxima(Vector2(0, -5))), Vector2(0, -5))
+
+
+func test_toque_fora_mais_perto_da_borda_que_de_qualquer_rota() -> void:
+	var p := mapa.posicao_mais_proxima(Vector2(4, 4))
+	assert_true(p.esta_no_castelo())
+	_assert_vetor(p.ponto, Vector2(3.5355, 3.5355))
+
+
+func test_problemas_da_fase_de_teste_vazio() -> void:
+	assert_eq(mapa.problemas().size(), 0)
+
+
+func test_problemas_fim_fora_da_borda() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.rotas[0] = PackedVector2Array([Vector2(0, -25), Vector2(0, -8)])
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1)
+	assert_string_contains(msgs[0], "rota 0")
+
+
+func test_problemas_rota_de_um_ponto_so() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.rotas[1] = PackedVector2Array([Vector2(-5, 0)])
+	var msgs := Mapa.new(f).problemas()
+	assert_gt(msgs.size(), 0)
+	assert_string_contains(msgs[0], "rota")
+
+
+func test_problemas_sem_rotas() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.rotas = []
+	assert_eq(Mapa.new(f).problemas().size(), 1)
+
+
+func test_problemas_raio_zero() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.raio_do_castelo = 0.0
+	assert_gt(Mapa.new(f).problemas().size(), 0)
+
+
+func test_problemas_velocidade_base_zero() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.velocidade_base = 0.0
+	assert_gt(Mapa.new(f).problemas().size(), 0)
+
+
+func test_problemas_dois_fins_juntos_citam_as_duas_rotas() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.rotas[1] = PackedVector2Array([Vector2(-25, 0), Vector2(0, -5)])
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1)
+	assert_string_contains(msgs[0], "rota 0")
+	assert_string_contains(msgs[0], "rota 1")
