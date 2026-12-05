@@ -174,3 +174,99 @@ func test_registro_em_texto_com_as_linhas_novas() -> void:
 		"unidades compradas por linha: 4, 2, 0",
 		"comida gasta em tropas: 380",
 	]))
+
+
+# Presets (GDD §5.1)
+
+func test_comprar_preset_zero() -> void:
+	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 860)
+	assert_eq(partida.tropas.em_campo.size(), 1)
+	assert_eq(partida.tropas.em_campo[0].fichas().size(), 2)
+	assert_eq(partida.registro.compras_por_preset, 1)
+	assert_eq(partida.registro.tropas_compradas, 1)
+	assert_eq(partida.comandos[0].nome, &"comprar_tropa")
+	assert_eq(partida.comandos[0].dados["origem"], &"preset")
+	assert_eq(partida.comandos[0].dados["preset"], 0)
+	assert_eq(partida.recolher_eventos()[0].tipo, Evento.Tipo.TROPA_CRIADA)
+
+
+func test_repetir_depois_de_preset_repete_o_preset() -> void:
+	partida.comprar_preset(1)
+	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.tropas.em_campo[1].fichas().size(), 5)
+	assert_eq(partida.economia.comida, 380)
+
+
+func test_comprar_preset_um_custa_310() -> void:
+	partida.comprar_preset(1)
+	assert_eq(partida.economia.comida, 690)
+	assert_eq(partida.registro.comida_gasta_em_tropas, 310)
+	assert_eq(partida.registro.unidades_compradas_por_linha, [3, 2, 0] as Array[int])
+
+
+func test_preset_inexistente_e_recusado() -> void:
+	assert_eq(partida.comprar_preset(2), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.comprar_preset(-1), Recusa.PRESET_INVALIDO)
+	_nada_mudou(1000)
+
+
+func test_preset_sem_saldo_e_em_pausa() -> void:
+	partida.economia.comida = 139
+	assert_eq(partida.comprar_preset(0), Recusa.SEM_COMIDA)
+	_nada_mudou(139)
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.comprar_preset(0), Recusa.PAUSA)
+	_nada_mudou(139)
+
+
+func test_comprar_preset_com_partida_encerrada() -> void:
+	partida.desistir()
+	assert_eq(partida.comprar_preset(0), Recusa.PARTIDA_ENCERRADA)
+
+
+func test_salvar_preset_muda_as_compras_seguintes_e_nao_a_ficha() -> void:
+	var fase := Fabrica.fase_de_teste()
+	partida = Partida.new(fase)
+	var cavalarias := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.NENHUMA)
+	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 780)
+	assert_eq(fase.presets[0].unidades.size(), 2)
+	assert_eq(fase.presets[0].unidades[0].linha, FichaUnidade.Linha.INFANTARIA)
+	var salvar := partida.comandos[0]
+	assert_eq(salvar.nome, &"salvar_preset")
+	assert_eq(salvar.dados["preset"], 0)
+	assert_eq(salvar.dados["unidades"], "cavalaria_de_teste,cavalaria_de_teste")
+
+
+func test_salvar_preset_guarda_copia() -> void:
+	var lista := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	partida.salvar_preset(0, lista)
+	lista.clear()
+	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 780)
+
+
+func test_salvar_preset_recusas() -> void:
+	assert_eq(partida.salvar_preset(5, _duas_infantarias()), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.salvar_preset(-1, _duas_infantarias()), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.salvar_preset(0, _lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
+	assert_eq(partida.comandos.size(), 0)
+	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 860)
+	partida.desistir()
+	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+
+
+func test_salvar_preset_vale_em_pausa() -> void:
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(partida.comandos.size(), 1)
+
+
+func test_nome_do_preset() -> void:
+	assert_eq(partida.tropas.nome_do_preset(0), "Pequeno")
+	assert_eq(partida.tropas.nome_do_preset(1), "Grande")
+	assert_eq(partida.tropas.nome_do_preset(2), "")
+	assert_eq(partida.tropas.nome_do_preset(-1), "")

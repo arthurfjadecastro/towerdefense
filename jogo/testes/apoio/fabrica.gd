@@ -26,6 +26,10 @@ static func fase_de_teste() -> FichaFase:
 		PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(5, 0)]),
 	]
 	f.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10)])
+	f.presets = [
+		preset("Pequeno", [infantaria(), infantaria()]),
+		preset("Grande", [infantaria(), infantaria(), infantaria(), arqueiro(), arqueiro()]),
+	]
 	return f
 
 
@@ -104,3 +108,10 @@ static func arqueiro() -> FichaUnidade:
 
 static func cavalaria() -> FichaUnidade:
 	return tropa_de(FichaUnidade.Linha.CAVALARIA, 110)
+
+
+static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
+	var p := FichaPreset.new()
+	p.nome = nome
+	p.unidades = unidades
+	return p

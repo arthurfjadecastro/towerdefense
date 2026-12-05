@@ -36,7 +36,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
-	tropas = Tropas.new()
+	tropas = Tropas.new(ficha_da_fase.presets)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -156,7 +156,33 @@ func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	_comprar(unidades, &"montagem")
-	registro.compras_por_montagem += 1
+	return Recusa.NENHUMA
+
+
+## Compra o preset de índice `indice` (GDD §5.1). Devolve uma `Recusa`.
+func comprar_preset(indice: int) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA and not Composicao.e_valida(tropas.composicao_do_preset(indice)):
+		recusa = Recusa.PRESET_INVALIDO
+	if recusa == Recusa.NENHUMA:
+		recusa = _recusa_de_saldo(tropas.composicao_do_preset(indice))
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(tropas.composicao_do_preset(indice), &"preset", { "preset": indice })
+	return Recusa.NENHUMA
+
+
+## Troca a composição de um preset. É configuração, não ordem de jogo: vale também em
+## pausa. Entra nos comandos porque muda o que as compras seguintes fazem.
+func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
+	if estado != Estado.EM_CURSO:
+		return Recusa.PARTIDA_ENCERRADA
+	if not tropas.tem_preset(indice):
+		return Recusa.PRESET_INVALIDO
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	tropas.guardar_preset(indice, unidades)
+	comandos.append(Comando.new(relogio.passo, &"salvar_preset", { "preset": indice, "unidades": _ids_em_texto(unidades) }))
 	return Recusa.NENHUMA
 
 
@@ -170,7 +196,6 @@ func repetir_ultima_tropa() -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	_comprar(tropas.ultima_composicao, &"repetir")
-	registro.compras_por_repetir += 1
 	return Recusa.NENHUMA
 
 
@@ -215,18 +240,32 @@ func _recusa_de_compra(unidades: Array[FichaUnidade]) -> StringName:
 
 
 ## Paga, cria a tropa no portão, avisa e registra. Quem chama já validou tudo.
-func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> void:
+func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Dictionary = {}) -> void:
 	var custo := Composicao.custo_de(unidades)
 	economia.pagar_comida(custo)
 	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
-	var ids: Array[String] = []
 	for ficha in unidades:
-		ids.append(str(ficha.id))
 		registro.unidades_compradas_por_linha[ficha.linha] += 1
 	registro.tropas_compradas += 1
 	registro.comida_gasta_em_tropas += custo
-	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", { "unidades": ",".join(ids), "origem": origem }))
+	match origem:
+		&"montagem":
+			registro.compras_por_montagem += 1
+		&"repetir":
+			registro.compras_por_repetir += 1
+		&"preset":
+			registro.compras_por_preset += 1
+	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
+	dados.merge(extras)
+	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", dados))
 	_emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
+
+
+func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
+	var ids: Array[String] = []
+	for ficha in unidades:
+		ids.append(str(ficha.id))
+	return ",".join(ids)
 
 
 func _recusa_de_onda() -> StringName:

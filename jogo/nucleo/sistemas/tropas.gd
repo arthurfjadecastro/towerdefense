@@ -7,8 +7,41 @@ var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
 
+## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
+var presets: Array = []
+
+var _nomes_dos_presets: Array[String] = []
 var _proximo_id_de_tropa := 1
 var _proximo_id_de_unidade := 1
+
+
+func _init(presets_da_fase: Array[FichaPreset] = []) -> void:
+	for preset in presets_da_fase:
+		presets.append(preset.unidades.duplicate())
+		_nomes_dos_presets.append(preset.nome)
+
+
+func nome_do_preset(indice: int) -> String:
+	if indice < 0 or indice >= _nomes_dos_presets.size():
+		return ""
+	return _nomes_dos_presets[indice]
+
+
+func tem_preset(indice: int) -> bool:
+	return indice >= 0 and indice < presets.size()
+
+
+## Vazia se o índice não existe.
+func composicao_do_preset(indice: int) -> Array[FichaUnidade]:
+	var lista: Array[FichaUnidade] = []
+	if tem_preset(indice):
+		lista.assign(presets[indice])
+	return lista
+
+
+## Guarda cópia; quem chama já validou o índice e a lista.
+func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
+	presets[indice] = unidades.duplicate()
 
 
 ## Cria a tropa e as suas unidades e guarda cópia da lista como última composição.

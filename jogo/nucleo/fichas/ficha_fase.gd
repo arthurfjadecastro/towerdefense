@@ -34,3 +34,5 @@ extends Resource
 @export var retorno_por_unidade_morta: float
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
+## Os presets de tropa com que a partida começa (GDD §5.1).
+@export var presets: Array[FichaPreset]
