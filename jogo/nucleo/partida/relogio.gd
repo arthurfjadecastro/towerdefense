@@ -8,8 +8,9 @@ enum Pausa { NENHUMA, TATICA, MENU }
 
 const PASSOS_POR_SEGUNDO := 20
 const DURACAO_DO_PASSO := 1.0 / PASSOS_POR_SEGUNDO
-## Teto por quadro: quando a aba volta do fundo o quadro vem enorme, e a partida não
-## pode disparar para recuperar. O que passa do teto é descartado.
+## Teto por quadro em 1x (em 2x vale o dobro, para um quadro lento não anular o 2x, GDD §3.2):
+## quando a aba volta do fundo o quadro vem enorme, e a partida não pode disparar para
+## recuperar. O que passa do teto é descartado.
 const MAXIMO_DE_PASSOS_POR_QUADRO := 8
 ## Folga, em fração de passo, para a soma de quadros não perder um passo por erro de conta.
 const FOLGA := 0.000001
@@ -34,9 +35,10 @@ func consumir(delta_real: float) -> int:
 		return 0
 	_sobra += delta_real * velocidade
 	var passos := floori(_sobra / DURACAO_DO_PASSO + FOLGA)
-	if passos > MAXIMO_DE_PASSOS_POR_QUADRO:
+	var teto := MAXIMO_DE_PASSOS_POR_QUADRO * velocidade
+	if passos > teto:
 		_sobra = 0.0
-		return MAXIMO_DE_PASSOS_POR_QUADRO
+		return teto
 	_sobra = maxf(0.0, _sobra - passos * DURACAO_DO_PASSO)
 	return passos
 

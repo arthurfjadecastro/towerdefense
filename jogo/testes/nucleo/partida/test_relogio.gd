@@ -58,9 +58,17 @@ func test_quadro_enorme_tem_teto() -> void:
 	assert_eq(r.consumir(0.05), 1, "o tempo que passou do teto é descartado")
 
 
-func test_teto_vale_tambem_em_2x() -> void:
+func test_teto_em_2x_e_o_dobro() -> void:
 	r.definir_velocidade(2)
-	assert_eq(r.consumir(30.0), Relogio.MAXIMO_DE_PASSOS_POR_QUADRO)
+	assert_eq(r.consumir(30.0), 2 * Relogio.MAXIMO_DE_PASSOS_POR_QUADRO)
+	assert_eq(r.consumir(0.05), 2, "a sobra do teto é descartada; 0,05 s em 2x são 2 passos")
+
+
+func test_quadro_lento_em_2x_roda_o_dobro_do_1x() -> void:
+	assert_eq(r.consumir(0.3), 6)
+	var rapido := Relogio.new()
+	rapido.definir_velocidade(2)
+	assert_eq(rapido.consumir(0.3), 12)
 
 
 func test_tempo_negativo_ou_zero_nao_anda() -> void:
