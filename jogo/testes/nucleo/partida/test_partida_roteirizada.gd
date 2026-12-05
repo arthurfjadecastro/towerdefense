@@ -121,8 +121,12 @@ func _vidas_das_unidades(partida: Partida) -> Array[String]:
 func test_roteiro_com_combate_e_reproduzivel() -> void:
 	var a := _partida_com_combate()
 	var b := _partida_com_combate()
-	assert_ne(a.estado, Partida.Estado.EM_CURSO)
-	assert_gt(a.registro.abates, 0)
+	# Âncoras de regressão: tiradas da execução, não de conta à mão. Mudam junto com qualquer
+	# mudança de regra do combate, das ondas ou do movimento; aí confira e atualize.
+	assert_eq(a.estado, Partida.Estado.VITORIA)
+	assert_eq(a.vidas, 18)
+	assert_eq(a.registro.passos, 960)
+	assert_eq(a.registro.abates, 4)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0
 	for n in a.registro.abates_por_fonte:
