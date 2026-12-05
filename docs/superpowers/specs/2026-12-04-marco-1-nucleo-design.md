@@ -91,8 +91,8 @@ Cada ficha é um `Resource` com contrato fixo (GDD §17), carregada por um índi
 | Ficha | Campos |
 |---|---|
 | `FichaUnidade` | id, nome, lado, linha, nível, vida, ataque, defesa, intervalo, raio, velocidade, bloqueio, à distância, custo de Comida, pontos de onda, Comida e Ouro por abate |
-| `FichaTorre` e `FichaNivelTorre` | preço de construir; por nível: custo, ataque por flecha, flechas por disparo, intervalo, raio, era exigida |
-| `FichaFase` | mapa (rotas, portão, raio do castelo, pontos de torre), velocidade base, saldo inicial, vidas, espera entre ondas, renda por tempo, retorno por unidade morta, extra da antecipação, velocidade e pausa das flechas, presets, lista de ondas |
+| `FichaTorre` e `FichaNivelTorre` | preço de construir, velocidade da flecha e pausa entre as flechas de um disparo [C]; por nível: custo, ataque por flecha, flechas por disparo, intervalo, raio, era exigida |
+| `FichaFase` | mapa (rotas, portão, raio do castelo, pontos de torre), a torre da fase, velocidade base, saldo inicial, vidas, espera entre ondas, renda por tempo, retorno por unidade morta, extra da antecipação, presets, lista de ondas |
 | `FichaOnda` | grupos: qual inimigo, quantos, em qual rota, atraso e espaçamento |
 
 Os números de status vêm da proposta do PR #55 (#21, aguardando o John). Com os dados em `jogo/dados/`, eles passam a ser a fonte; o documento do PR #55 vira a explicação e aponta para eles.
@@ -114,9 +114,10 @@ Os números de status vêm da proposta do PR #55 (#21, aguardando o John). Com o
 
 O **relógio** converte tempo real em passos: recebe o tempo do quadro, respeita pausa e velocidade e tem teto de passos por chamada (quando a aba volta do fundo o quadro vem enorme). A tela pausa a partida ao perder o foco. Pausa e 2x não mudam nenhuma regra: só quantos passos rodam.
 
-Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(torre)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
+Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(ponto)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
 
 - Cada comando devolve se foi aceito e, se não, o motivo (saldo, pausa, fora do mapa).
+- **Torre (GDD §9):** `construir_torre` recusa, nesta ordem, partida encerrada, pausa, ponto inválido (fora da lista, ou fase sem torre), ponto ocupado e sem Ouro; `evoluir_torre` recusa partida encerrada, pausa, sem torre no ponto, nível máximo, era insuficiente (o próximo nível exige era maior que a do castelo, que é 1 até o Marco 2) e sem Ouro. Aceito, paga o Ouro e avisa (`TORRE_CONSTRUIDA` ou `TORRE_EVOLUIDA`, com o ponto). A torre não é destruída nem vendida no Marco 1: inimigos comuns não destroem torres. [C]
 - A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas, `definir_velocidade` e `desistir` (que sai do menu de pausa). Montar a tropa e salvar preset também não valem em pausa.
 - Na pausa tática o jogador **olha e seleciona** (isso é da tela), mas nenhum comando de jogo é aceito (GDD §3.2 e D6).
 - `desistir` encerra com derrota (GDD §3.4).
@@ -128,11 +129,15 @@ O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova
 
 1. Ondas: contagem da espera, entrada de inimigos.
 2. Economia: renda por tempo.
-3. Alvos e bloqueio: quem luta com quem.
-4. Movimento: inimigos na rota, tropas para o destino ou para o alvo.
-5. Ataques e projéteis: o dano do passo é **somado primeiro e aplicado depois**; só então as mortes, a recompensa e o retorno. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
-6. Castelo: inimigo que chegou ao fim da rota tira 1 vida e some.
-7. Fim de fase.
+3. Bloqueio: quem luta com quem.
+4. Alvos das torres: a trava de cada torre, com os inimigos onde estão antes de andar.
+5. Movimento: inimigos na rota, tropas para o destino, unidades para o alvo ou para o seu lugar.
+6. Disparos das torres: flechas novas, contra o alvo escolhido no item 4.
+7. Voo das flechas: cada uma anda; a que chega soma o dano no acúmulo do passo, com a fonte de quem atirou.
+8. Golpes corpo a corpo, somados no mesmo acúmulo depois das flechas, e a aplicação do dano somado. O dano do passo é **somado primeiro e aplicado depois**; só então as mortes. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
+9. Mortes: inimigos (recompensa e abate pela fonte do último dano), depois unidades (retorno) e tropas vazias.
+10. Castelo: inimigo que chegou ao fim da rota tira 1 vida e some.
+11. Fim de fase.
 
 Listas percorridas sempre na ordem de criação (ids crescentes): é isso que deixa a partida reproduzível.
 
@@ -154,8 +159,9 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - **O raio do inimigo corpo a corpo** só é usado contra arqueiros do jogador (história dos arqueiros). Contra corpo a corpo, quem decide o encontro é o raio da tropa. [C]
 - **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2) e solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
 - **Arqueiro inimigo não atira em quem está recuando.** [P]
-- **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). As 2 flechas da torre saem com uma pausa curta entre elas.
-- **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer; morto, passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo.
+- **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). A flecha nasce no ponto da torre e, a cada passo, anda em linha reta rumo ao ponto atual do alvo; chega quando falta no máximo o que ela anda num passo. O dano `Dano.por_golpe(ataque, defesa do alvo)` entra no mesmo acúmulo do passo que os golpes (`Combate.somar_dano`), com a fonte de quem atirou: não há outro caminho de dano, de morte nem de contagem de abate. Alvo que morreu ou chegou ao castelo: a flecha some, sem buscar outro. A flecha leva o ataque do nível da torre no momento do lançamento e continua depois de a torre trocar de alvo ou ser evoluída. [C]
+- **Disparo da torre (GDD §9):** com alvo e a espera zerada, a primeira flecha sai no passo e as outras do disparo a cada pausa da ficha (0,15 s); a espera volta ao intervalo do nível e diminui 1 por passo, com ou sem alvo. Cada flecha restante vai contra o alvo que a torre tiver no momento dela; sem alvo, é perdida. O disparo usa o alvo escolhido antes do movimento, mesmo que ele tenha acabado de sair do raio. [C]
+- **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer, mesmo bloqueado e mesmo com outro mais perto ou mais avançado; morto (ou chegado ao castelo), passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo dentro dele (empate, menor id). Com inimigos de rotas diferentes vale a mesma regra. Dois que entram no mesmo passo entram na ordem dos ids. O raio é o do nível atual, medido em linha reta do ponto da torre [P] (#65).
 - **2ª evolução da torre:** o GDD §9 exige a 2ª era, que é do Marco 2, mas a D2 pôs a evolução no Marco 1. No Marco 1 ela fica liberada sem era. [P]
 
 ### 8. Tropas
