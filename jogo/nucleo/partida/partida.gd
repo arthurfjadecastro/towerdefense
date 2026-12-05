@@ -68,7 +68,7 @@ func avancar_passo() -> void:
 	if estado != Estado.EM_CURSO:
 		return
 	_etapa_de_ondas()
-	_etapa_de_renda()
+	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	combate.decidir_bloqueios(tropas, inimigos)
 	_inimigos.mover()
 	_mover_tropas()
@@ -318,15 +318,6 @@ func _etapa_de_ondas() -> void:
 	for entrada in ondas.entradas_de(relogio.passo):
 		criar_inimigo(entrada.ficha, entrada.rota, entrada.onda)
 	entrada_encerrada = ondas.entrada_encerrada()
-
-
-## Renda por tempo (GDD §4.2): conta em passos desde a primeira onda, por isso em 2x
-## rende o dobro por segundo real e o mesmo por tempo de partida.
-func _etapa_de_renda() -> void:
-	if registro.inicio_das_ondas.is_empty():
-		return
-	var rodados := relogio.passo + 1 - registro.inicio_das_ondas[0]
-	economia.renda_do_passo(rodados, fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 
 
 func _mover_tropas() -> void:

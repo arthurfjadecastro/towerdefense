@@ -9,6 +9,7 @@ var iniciadas := 0
 var _fichas: Array[FichaOnda]
 var _espera: int
 var _inicio_da_ultima := 0
+var _inicio_da_primeira := -1
 var _fila: Array[EntradaDeOnda] = []
 
 
@@ -34,6 +35,11 @@ func proxima() -> FichaOnda:
 	if not ha_proxima():
 		return null
 	return _fichas[iniciadas]
+
+
+## Passo em que a primeira onda começou; -1 antes dela.
+func inicio_da_primeira() -> int:
+	return _inicio_da_primeira
 
 
 ## Passos até a próxima onda começar sozinha. -1 antes da primeira (que só começa por
@@ -63,6 +69,8 @@ func iniciar_proxima(passo: int) -> void:
 			_fila.append(entrada)
 	iniciadas = numero
 	_inicio_da_ultima = passo
+	if numero == 1:
+		_inicio_da_primeira = passo
 
 
 ## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k.

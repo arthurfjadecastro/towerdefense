@@ -38,6 +38,14 @@ func renda_do_passo(passos_desde_a_primeira_onda: int, de_comida: int, de_ouro: 
 	receber_renda(de_comida, de_ouro)
 
 
+## A renda por tempo no passo `passo` da partida (o que está rodando, a partir de 0), contada
+## desde o passo em que a primeira onda começou (`inicio_da_primeira_onda`; -1 = ainda não).
+func renda_da_partida(passo: int, inicio_da_primeira_onda: int, de_comida: int, de_ouro: int) -> void:
+	if inicio_da_primeira_onda < 0:
+		return
+	renda_do_passo(passo + 1 - inicio_da_primeira_onda, de_comida, de_ouro)
+
+
 func receber_renda(de_comida: int, de_ouro: int) -> void:
 	de_comida = maxi(0, de_comida)
 	de_ouro = maxi(0, de_ouro)

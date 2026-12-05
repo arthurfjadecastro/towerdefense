@@ -143,3 +143,11 @@ func test_iniciar_sem_proxima_nao_faz_nada() -> void:
 	o.iniciar_proxima(0)
 	assert_eq(o.iniciadas, 0)
 	assert_eq(o.entradas_de(10).size(), 0)
+
+
+func test_inicio_da_primeira_onda() -> void:
+	assert_eq(ondas.inicio_da_primeira(), -1, "antes de começar")
+	ondas.iniciar_proxima(100)
+	assert_eq(ondas.inicio_da_primeira(), 100)
+	ondas.iniciar_proxima(250)
+	assert_eq(ondas.inicio_da_primeira(), 100, "a segunda não muda")

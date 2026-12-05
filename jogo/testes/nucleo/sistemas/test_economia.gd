@@ -157,3 +157,35 @@ func test_renda_do_passo_so_no_fim_de_cada_segundo() -> void:
 	e.renda_do_passo(40, 1, 1)
 	assert_eq(e.comida, 102)
 	assert_eq(r.comida_por_tempo, 2)
+
+
+# Quando a renda por tempo entra na partida (GDD §4.2): conta em passos desde o início da
+# primeira onda, e o passo que está rodando conta como rodado.
+
+func test_renda_da_partida_antes_da_primeira_onda_nao_entra() -> void:
+	var e := Economia.new(100, 100)
+	for passo in 100:
+		e.renda_da_partida(passo, -1, 2, 1)
+	assert_eq(e.comida, 100)
+	assert_eq(e.ouro, 100)
+
+
+func test_renda_da_partida_entra_a_cada_20_passos_desde_a_primeira_onda() -> void:
+	var e := Economia.new(100, 100)
+	e.renda_da_partida(18, 0, 2, 1)
+	assert_eq(e.comida, 100, "passo 18: 19 rodados")
+	e.renda_da_partida(19, 0, 2, 1)
+	assert_eq(e.comida, 102, "passo 19: 20 rodados")
+	assert_eq(e.ouro, 101)
+	e.renda_da_partida(39, 0, 2, 1)
+	assert_eq(e.comida, 104, "passo 39: 40 rodados")
+
+
+func test_renda_da_partida_conta_a_partir_do_passo_da_primeira_onda() -> void:
+	var e := Economia.new(100, 100)
+	e.renda_da_partida(19, 5, 2, 1)
+	assert_eq(e.comida, 100, "15 rodados")
+	e.renda_da_partida(24, 5, 2, 1)
+	assert_eq(e.comida, 102, "20 rodados")
+	e.renda_da_partida(4, 5, 2, 1)
+	assert_eq(e.comida, 102, "antes da onda")
