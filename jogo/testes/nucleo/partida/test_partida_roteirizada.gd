@@ -178,3 +178,59 @@ func test_roteiro_com_torre_e_reproduzivel() -> void:
 ")[0], "0 construir_torre ponto=0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+
+
+## As três linhas dos dois lados (N9b): duas ondas com infantaria, arqueiros e cavalaria inimigos
+## nas rotas 0 e 1, e duas tropas de 2 infantarias, 2 arqueiros (raio 7) e 1 cavalaria, uma em
+## cada rota. Há arqueiros do jogador atirando, arqueiros inimigos parando para atirar, bloqueio,
+## ajuda, presa e mortes dos dois lados.
+func _partida_com_as_tres_linhas() -> Partida:
+	var infantaria_inimiga := Fabrica.inimigo()
+	var arqueiro_inimigo := Fabrica.inimigo()
+	arqueiro_inimigo.linha = FichaUnidade.Linha.ARQUEIRO
+	arqueiro_inimigo.a_distancia = true
+	arqueiro_inimigo.bloqueio = 0
+	arqueiro_inimigo.vida = 70.0
+	arqueiro_inimigo.raio = 7.0
+	arqueiro_inimigo.intervalo = 1.2
+	arqueiro_inimigo.velocidade_do_projetil = 20.0
+	var cavalaria_inimiga := Fabrica.inimigo(1.5)
+	cavalaria_inimiga.linha = FichaUnidade.Linha.CAVALARIA
+	cavalaria_inimiga.vida = 150.0
+	var ondas: Array[FichaOnda] = [
+		Fabrica.onda([Fabrica.grupo(infantaria_inimiga, 3, 0), Fabrica.grupo(arqueiro_inimigo, 2, 0, 2.0), Fabrica.grupo(cavalaria_inimiga, 2, 1, 1.0)]),
+		Fabrica.onda([Fabrica.grupo(arqueiro_inimigo, 2, 1), Fabrica.grupo(infantaria_inimiga, 2, 1, 1.0), Fabrica.grupo(cavalaria_inimiga, 2, 0, 2.0)]),
+	]
+	var partida := Partida.new(Fabrica.fase_com_ondas(ondas, 10.0))
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 7.0
+	var tropa := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), arqueiro, arqueiro, Fabrica.cavalaria()])
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(-15, 0)) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
+		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
+	]
+	Roteiro.rodar(partida, 5000, acoes)
+	return partida
+
+
+func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
+	var a := _partida_com_as_tres_linhas()
+	var b := _partida_com_as_tres_linhas()
+	assert_eq(a.registro.como_texto(), b.registro.como_texto())
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))
+	# Âncoras de regressão, tiradas da execução na N9b (os arqueiros dos dois lados lutam): mudam
+	# com qualquer regra do combate, das ondas ou do movimento; aí confira e atualize.
+	# Os arqueiros inimigos (raio 7) atiram de fora do raio das tropas (3) e matam as 7 unidades
+	# perdidas; os do jogador dão 6 dos 11 abates.
+	assert_eq(a.estado, Partida.Estado.VITORIA)
+	assert_eq(a.vidas, 18)
+	assert_eq(a.registro.passos, 1322)
+	assert_eq(a.registro.abates, 11)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 6, 1, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "200.0, 950.0, 90.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 1")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 0")

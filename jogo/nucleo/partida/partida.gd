@@ -29,7 +29,7 @@ var economia: Economia
 var tropas: Tropas
 var torres: Torres
 var combate: Combate
-## As flechas em voo, de todas as torres.
+## As flechas em voo, das torres e dos arqueiros.
 var projeteis: Projeteis
 var castelo: Castelo
 ## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
@@ -83,8 +83,9 @@ func avancar_passo() -> void:
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
 	torres.disparar()
+	combate.disparar_arqueiros(tropas, inimigos, projeteis)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
-	projeteis.avancar(inimigos)
+	projeteis.avancar(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))

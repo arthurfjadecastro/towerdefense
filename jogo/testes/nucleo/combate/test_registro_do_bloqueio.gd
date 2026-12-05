@@ -33,6 +33,14 @@ func _arqueiros(quantos: int) -> Array[FichaUnidade]:
 	return lista
 
 
+## Desde a N9b os arqueiros atiram em quem passa a até 3 u do ponto de defesa: nas cenas em que
+## eles só olham o inimigo passar, ele tem vida 1000 para aguentar as flechas.
+func _duro() -> FichaUnidade:
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000.0
+	return ficha
+
+
 ## Tropa de arqueiros (não bloqueiam) em rota 0, s = `s`, posta na vaga do lado: as unidades ficam
 ## em x = 5 e x = 6, a 5 u ou mais de quem passa por x = 0, fora do raio de qualquer inimigo.
 func _arqueiros_de_lado(s: float) -> Tropa:
@@ -71,7 +79,7 @@ func test_trocar_de_presa_nao_conta_de_novo_e_tropa_eliminada_nao_conta_passagem
 	# Ele esteve ao alcance da tropa (s = 7,05, a 2,95 u a pé do ponto), mas ela saiu de campo
 	# antes de ele sair do alcance.
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
-	partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
+	partida.criar_inimigo(_duro(), 0, 1)
 	_ate_a_chamada(142)
 	assert_eq(partida.registro.valor_de(ATACARAM), "0, 1")
 	_ate_a_chamada(362)
@@ -95,7 +103,7 @@ func test_passou_por_uma_tropa_conta_no_passo_em_que_sai_do_alcance() -> void:
 	# Arqueiros de lado em s = 10: o alcance vai de s = 7 a s = 13. A chamada 261 o vê em s = 13,
 	# ainda no alcance; a 262, em s = 13,05: saiu pelo lado do castelo.
 	_arqueiros_de_lado(10.0)
-	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
+	var inimigo := partida.criar_inimigo(_duro(), 0, 1)
 	_ate_a_chamada(261)
 	assert_eq(inimigo.presa, 0, "ninguém no raio dele")
 	assert_eq(partida.registro.valor_de(PASSARAM), "")
@@ -111,7 +119,7 @@ func test_passou_por_duas_tropas_conta_duas_vezes() -> void:
 	# 382 (s = 19,05).
 	_arqueiros_de_lado(10.0)
 	_arqueiros_de_lado(16.0)
-	partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
+	partida.criar_inimigo(_duro(), 0, 1)
 	_ate_a_chamada(262)
 	assert_eq(partida.registro.valor_de(PASSARAM), "0, 1")
 	_ate_a_chamada(381)
@@ -155,7 +163,7 @@ func test_tropa_andando_nao_conta_passagem() -> void:
 func test_quem_nunca_entra_no_alcance_nao_conta() -> void:
 	# Tropa na rota 0 e inimigo na rota 1: a pé, as rotas só se ligam pelo castelo.
 	_arqueiros_de_lado(10.0)
-	partida.criar_inimigo(Fabrica.inimigo(), 1, 1)
+	partida.criar_inimigo(_duro(), 1, 1)
 	_ate_a_chamada(499)
 	assert_eq(partida.registro.valor_de(PASSARAM), "")
 	assert_eq(partida.registro.valor_de(ATACARAM), "")
@@ -169,7 +177,7 @@ func test_quem_chega_ao_portao_ao_alcance_de_uma_tropa_que_nunca_o_bloqueou_pass
 	var tropa := Fabrica.tropa_parada(partida, _arqueiros(2), Posicao.no_castelo(Vector2.ZERO))
 	tropa.vaga = 1
 	partida.tropas.colocar_no_lugar(tropa)
-	partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
+	partida.criar_inimigo(_duro(), 0, 1)
 	_ate_a_chamada(499)
 	assert_eq(partida.registro.valor_de(PASSARAM), "")
 	_ate_a_chamada(500)

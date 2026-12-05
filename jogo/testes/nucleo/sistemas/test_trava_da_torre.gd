@@ -121,10 +121,13 @@ func test_inimigo_bloqueado_continua_alvo_mesmo_com_outro_mais_perto_e_mais_avan
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 13.0, [forte])
 	var bloqueado: Inimigo = partida.criar_inimigo(_duro(), 0)
 	var outro: Array[Inimigo] = []
-	# Mudou na N9a: o outro é um arqueiro inimigo, que segue a rota com unidade no raio (a regra do
-	# excedente, decisão #64, é só do corpo a corpo); um corpo a corpo pararia para atacar.
+	# Mudou na N9a: o outro é um arqueiro inimigo, que não toma presa (a regra do excedente, decisão
+	# #64, é só do corpo a corpo); um corpo a corpo pararia para atacar. Mudou na N9b: o arqueiro
+	# inimigo para para atirar em quem está no raio dele; com raio 0 ele não para por ninguém e
+	# passa, como antes.
 	var arqueiro := _duro()
 	arqueiro.a_distancia = true
+	arqueiro.raio = 0.0
 	var acoes: Array[Dictionary] = [
 		{ "passo": 40, "fazer": func(p: Partida) -> void: outro.append(p.criar_inimigo(arqueiro, 0)) },
 	]

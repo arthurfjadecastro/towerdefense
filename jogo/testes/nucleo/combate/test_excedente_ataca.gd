@@ -45,6 +45,14 @@ func _inimigo(ficha: FichaUnidade = Fabrica.inimigo(), rota: int = 0) -> Inimigo
 	return partida.criar_inimigo(ficha, rota)
 
 
+## Desde a N9b os arqueiros atiram: nas cenas em que eles são só a presa, o inimigo tem vida 1000
+## para aguentar as flechas (no máximo 34 de 10 até a tropa morrer) e as contas do teste ficam as
+## mesmas. Arqueiros não saem do lugar para atirar.
+func _duro(ficha: FichaUnidade = Fabrica.inimigo()) -> FichaUnidade:
+	ficha.vida = 1000.0
+	return ficha
+
+
 func _ate_a_chamada(chamada: int) -> void:
 	Ajuda.rodar(partida, chamada - partida.relogio.passo)
 
@@ -234,7 +242,7 @@ func test_mortas_as_presas_ele_volta_ao_mesmo_s_segue_e_chega_ao_castelo() -> vo
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
 	var primeiro := tropa.unidades[0]
 	var segundo := tropa.unidades[1]
-	var inimigo := _inimigo()
+	var inimigo := _inimigo(_duro())
 	_ate_a_chamada(141)
 	assert_eq(inimigo.presa, 0)
 	_ate_a_chamada(142)
@@ -279,7 +287,7 @@ func test_mortas_as_presas_ele_volta_ao_mesmo_s_segue_e_chega_ao_castelo() -> vo
 
 func test_unidade_morta_pela_presa_conta_na_linha_do_inimigo_e_paga_o_retorno() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
-	_inimigo()
+	_inimigo(_duro())
 	# A mesma cena do teste anterior: o 1º arqueiro morre na 361.
 	_ate_a_chamada(361)
 	assert_eq(tropa.unidades.size(), 1)
@@ -369,16 +377,24 @@ func test_tropa_andando_nao_serve_de_presa() -> void:
 	assert_eq(partida.vidas, 19)
 
 
-func test_arqueiro_inimigo_segue_a_rota_com_unidade_no_raio() -> void:
-	var ficha := Fabrica.inimigo()
+func test_arqueiro_inimigo_nao_toma_presa_nem_sai_do_caminho() -> void:
+	# Mudou na N9b: antes ele seguia a rota e chegava ao portão; agora para no caminho para atirar
+	# nos arqueiros quando o do meio, em (0,-15), fica a 3 u (o raio dele): na decisão da 141, em
+	# s = 7 (a regra dele está em test_arqueiro_inimigo.gd). Morto o do meio, os outros dois se
+	# juntam a 3,04 u e ele avança um pouco. A presa e a saída do caminho continuam só do corpo a
+	# corpo.
+	var ficha := _duro()
 	ficha.a_distancia = true
+	ficha.velocidade_do_projetil = 20.0
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(3))
 	var inimigo := _inimigo(ficha)
 	for n in range(1, 500):
 		_ate_a_chamada(n)
 		assert_eq(inimigo.presa, 0, "chamada %d" % n)
-	_ate_a_chamada(500)
-	assert_eq(partida.vidas, 19)
+		assert_false(inimigo.fora_da_rota, "chamada %d" % n)
+		if n >= 141 and n <= 300:
+			assert_almost_eq(inimigo.s, 7.0, 0.0001, "parou para atirar (chamada %d)" % n)
+	assert_lt(inimigo.s, 10.0, "não passou da tropa")
 
 
 func test_ponto_do_inimigo_fora_da_rota_e_a_posicao_real_e_a_posicao_a_pe_e_a_do_s() -> void:
@@ -465,6 +481,30 @@ func test_a_tropa_da_rota_vizinha_nao_bloqueia_quem_saiu_do_caminho_perto_dela()
 	assert_lt(Ajuda.ponto_do(partida, inimigo).distance_to(Vector2(-2, -15)), 3.0, "em linha reta, perto da vizinha")
 
 
+## A ajuda a quem está bloqueado fora do caminho também mede a pé (decisão #65) [pendência da
+## revisão da N9a]. Uma infantaria só na rota 0, s = 10, em (0,-15), bloqueia à mão um inimigo da
+## rota 0 que saiu do caminho em s = 10 e está em (-1;-15,5). A tropa de 2 infantarias livres da
+## rota 1, ponto (-2,-15), o vê a √(1 + 0,25) = 1,118 u em linha reta, dentro do raio 3; a pé, do
+## ponto dela ao s dele são (20,4174 − 10) + 2,0431 + (20 − 10) = 22,46 u, menos o desvio (1,118 u
+## da posição real ao ponto do caminho, (0,-15)): 21,34, mais que 3. Ela não ajuda.
+func test_a_tropa_da_rota_vizinha_nao_ajuda_contra_quem_esta_bloqueado_fora_do_caminho_perto_dela() -> void:
+	partida = Partida.new(_fase_de_rotas_vizinhas())
+	var sozinha := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
+	var bloqueadora := sozinha.unidades[0]
+	var vizinha := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	var inimigo := _inimigo()
+	inimigo.s = 10.0
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(-1, -15.5)
+	inimigo.bloqueador = bloqueadora.id
+	bloqueadora.alvo = inimigo.id
+	for n in range(1, 21):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, bloqueadora.id, "chamada %d" % n)
+		for unidade in vizinha.unidades:
+			assert_eq(unidade.alvo, 0, "chamada %d" % n)
+
+
 func test_no_castelo_o_caminho_a_pe_cabe_e_ele_toma_a_presa() -> void:
 	partida = Partida.new(_fase_de_rotas_vizinhas())
 	# Tropa de 2 infantarias no castelo, ponto (-2,5;-2): unidades em (-2;-2) e (-3;-2). O inimigo da
@@ -514,6 +554,31 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 	assert_eq(atras.presa, unidade.id)
 
 
+## O desempate do revide: com a mesma falta até o portão, o de menor id. A cena do teste anterior,
+## com os dois em s = 3: os dois a 2 u da unidade, encostam juntos na chamada 20.
+func test_dois_encostam_com_a_mesma_falta_revida_contra_o_de_menor_id() -> void:
+	var parada := Fabrica.infantaria()
+	parada.velocidade = 0.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada])
+	var unidade := tropa.unidades[0]
+	unidade.pos = Vector2(0, -21)
+	var primeiro := _inimigo()
+	primeiro.s = 3.0
+	primeiro.fora_da_rota = true
+	primeiro.pos = Vector2(-2, -21)
+	var segundo := _inimigo()
+	segundo.s = 3.0
+	segundo.fora_da_rota = true
+	segundo.pos = Vector2(2, -21)
+	_ate_a_chamada(19)
+	assert_eq(unidade.alvo, 0)
+	_ate_a_chamada(20)
+	assert_eq(primeiro.bloqueador, unidade.id, "mesma falta: o de menor id")
+	assert_eq(unidade.alvo, primeiro.id)
+	assert_eq(segundo.bloqueador, 0)
+	assert_eq(segundo.presa, unidade.id)
+
+
 ## Não chega ao portão por fora: um arqueiro (não bloqueia) sozinho numa tropa no castelo, em
 ## (0,1), atrás do portão. O inimigo da rota 0 cruza o círculo por (0; −25 + s) e fica a 3 u dele
 ## em s = 23, (0,-2), chamada 461 (no castelo a pé é linha reta: 3 − 0 ≤ 3, presa possível). Anda
@@ -524,7 +589,7 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 func test_encostado_em_cima_do_portao_nao_tira_vida_antes_de_voltar_ao_caminho() -> void:
 	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.arqueiro()]), Posicao.no_castelo(Vector2(0, 1)))
 	var arqueiro := tropa.unidades[0]
-	var inimigo := _inimigo()
+	var inimigo := _inimigo(_duro())
 	_ate_a_chamada(460)
 	assert_eq(inimigo.presa, 0)
 	_ate_a_chamada(461)

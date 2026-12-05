@@ -55,6 +55,25 @@ func falta_para_o_portao(inimigo: Inimigo) -> float:
 	return comprimento_ate_o_portao(inimigo.rota) - inimigo.s
 
 
+## Cópia de `inimigos` do mais avançado (menor falta até o portão) para o menos; empate, menor id.
+## A falta de cada um é calculada uma vez, antes de ordenar. É a ordem do bloqueio (#105), do
+## revide, da ajuda e da mira dos arqueiros do jogador.
+func do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
+	var faltas := PackedFloat64Array()
+	var ordem: Array[int] = []
+	for k in inimigos.size():
+		faltas.append(falta_para_o_portao(inimigos[k]))
+		ordem.append(k)
+	ordem.sort_custom(func(i: int, j: int) -> bool:
+		if faltas[i] != faltas[j]:
+			return faltas[i] < faltas[j]
+		return inimigos[i].id < inimigos[j].id)
+	var lista: Array[Inimigo] = []
+	for k in ordem:
+		lista.append(inimigos[k])
+	return lista
+
+
 ## Onde o inimigo está: fora do caminho (decisão #64), a posição real dele; no caminho, o ponto
 ## da rota enquanto o s dele cabe nela e, depois, o da travessia do castelo, sem passar do portão.
 ## Combate, torres, flechas e tela chegam ao ponto do inimigo só por aqui.

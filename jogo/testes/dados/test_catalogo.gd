@@ -34,6 +34,19 @@ func test_so_o_arqueiro_ataca_a_distancia_e_tem_raio_maior() -> void:
 	assert_eq(Catalogo.unidade(&"infantaria").raio, Catalogo.unidade(&"cavalaria").raio)
 
 
+func test_a_flecha_dos_quatro_arqueiros_voa_como_a_da_torre_e_o_corpo_a_corpo_nao_atira() -> void:
+	# [C] N9b: 20 u/s, a mesma da flecha da torre. O arqueiro do jogador e os três inimigos.
+	var arqueiros := 0
+	for id: StringName in Catalogo.TROPAS + Catalogo.INIMIGOS:
+		var ficha := Catalogo.unidade(id)
+		if ficha.a_distancia:
+			arqueiros += 1
+			assert_eq(ficha.velocidade_do_projetil, 20.0, "flecha de %s" % id)
+		else:
+			assert_eq(ficha.velocidade_do_projetil, 0.0, "%s não atira" % id)
+	assert_eq(arqueiros, 4)
+	assert_eq(Catalogo.unidade(&"arqueiro").velocidade_do_projetil, Catalogo.torre().velocidade_da_flecha)
+
 func test_nove_inimigos_fracos_tres_linhas_em_tres_niveis() -> void:
 	assert_eq(Catalogo.INIMIGOS.size(), 9)
 	var vistos := {}

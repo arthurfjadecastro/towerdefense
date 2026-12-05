@@ -165,16 +165,23 @@ func test_morto_o_alvo_a_unidade_volta_ao_lugar_e_fica_livre() -> void:
 
 
 func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
-	# Infantaria de ataque 25 e um arqueiro, que não bloqueia: só a infantaria segura alguém.
-	var unidades: Array[FichaUnidade] = [_infantaria(25.0), Fabrica.arqueiro()]
+	# Infantaria de ataque 25 e um arqueiro, que não bloqueia: só a infantaria segura alguém. Mudou
+	# na N9b: o arqueiro passou a atirar, e o teste é só da espera da infantaria; ele fica sem atirar
+	# (a_distancia falso) para não mudar a vida dos inimigos.
+	var quieto := Fabrica.arqueiro()
+	quieto.a_distancia = false
+	var unidades: Array[FichaUnidade] = [_infantaria(25.0), quieto]
 	var tropa := Fabrica.tropa_parada(partida, unidades, Posicao.na_rota(0, 10.0))
 	var infantaria := tropa.unidades[0]
 	var primeiro := _inimigo()
 	_rodar_guardando_os_ultimos_eventos(60)
 	# Mudou na N9a: o segundo é um arqueiro inimigo, para quem a regra do excedente (decisão #64)
 	# não vale; um corpo a corpo pararia para atacar a infantaria ocupada, e o teste é da espera.
+	# Mudou na N9b: o arqueiro inimigo para para atirar em quem está no raio dele; com raio 0 ele não
+	# para por ninguém e passa, como antes.
 	var ficha_do_segundo := Fabrica.inimigo()
 	ficha_do_segundo.a_distancia = true
+	ficha_do_segundo.raio = 0.0
 	var segundo := partida.criar_inimigo(ficha_do_segundo, 0)
 	# O segundo nasce antes da chamada 61 e passa livre pelo raio (a infantaria está ocupada).
 	# O primeiro morre na 241, com o último golpe da infantaria. Na 242 o segundo está em

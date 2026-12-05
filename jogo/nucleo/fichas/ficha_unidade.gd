@@ -24,6 +24,9 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## Quantos inimigos a unidade segura (GDD §5.6).
 @export var bloqueio: int
 @export var a_distancia: bool
+## Só para quem atira (`a_distancia`): unidades de mapa por segundo da flecha, que acompanha o alvo
+## até o impacto (GDD §11.7). Corpo a corpo: 0.
+@export var velocidade_do_projetil: float
 ## Só para tropas do jogador (GDD §4.1).
 @export var custo_comida: int
 ## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).

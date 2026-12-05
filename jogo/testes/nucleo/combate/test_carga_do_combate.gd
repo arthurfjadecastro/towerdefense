@@ -124,3 +124,71 @@ func test_60_inimigos_livres_e_20_tropas_de_10_ocupadas_rodam_200_passos_em_meno
 	for inimigo in livres:
 		assert_eq(inimigo.bloqueador, 0)
 	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_arqueiros_dos_dois_lados_20_tropas_mistas_e_60_inimigos_rodam_200_passos_em_menos_de_4_s() -> void:
+	# N9b: tropas de 5 infantarias e 5 arqueiros (raio 7) nas três rotas, de s = 1 a s = 19, e 60
+	# inimigos com vida alta, um terço deles arqueiros (raio 7): os arqueiros do jogador miram e
+	# atiram, os inimigos arqueiros param e atiram, e as flechas voam nos dois sentidos.
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 7.0
+	var mista: Array[FichaUnidade] = []
+	for _i in 5:
+		mista.append(Fabrica.infantaria())
+	for _i in 5:
+		mista.append(arqueiro)
+	for i in 20:
+		Fabrica.tropa_parada(partida, mista, Posicao.na_rota(i % 3, 1.0 + (i / 3) * 3.0))
+	var corpo_a_corpo := Fabrica.inimigo()
+	corpo_a_corpo.vida = 1000000.0
+	var arqueiro_inimigo := Fabrica.inimigo()
+	arqueiro_inimigo.vida = 1000000.0
+	arqueiro_inimigo.linha = FichaUnidade.Linha.ARQUEIRO
+	arqueiro_inimigo.a_distancia = true
+	arqueiro_inimigo.raio = 7.0
+	arqueiro_inimigo.velocidade_do_projetil = 20.0
+	for i in 60:
+		var inimigo := partida.criar_inimigo(arqueiro_inimigo if i % 3 == 0 else corpo_a_corpo, i % 3)
+		inimigo.s = (i / 3) * 1.0
+	var inicio := Time.get_ticks_msec()
+	for _i in 200:
+		partida.avancar_passo()
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("arqueiros dos dois lados, 200 passos com 60 inimigos e 200 unidades (100 arqueiros): %d ms" % gasto)
+	assert_gt(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 0.0, "os arqueiros do jogador atiraram")
+	assert_gt(partida.registro.unidades_perdidas_por_linha_do_inimigo[FichaUnidade.Linha.ARQUEIRO], 0, "os inimigos arqueiros mataram")
+	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_pior_caso_dos_arqueiros_sem_ninguem_ao_alcance_roda_em_menos_de_4_s() -> void:
+	# N9b: 20 tropas de 10 arqueiros (raio 7) na rota 0, de s = 1 a s = 18,1, e 60 inimigos nas
+	# rotas 1 e 2, de s = 0 a 8,7, um terço arqueiros (raio 7). A rota 0 desce por x = 0 até y = -5;
+	# a rota 1 corre por y = 0 de x = -25 a x = -16,3, e a 2, por x = 25: ninguém fica a 7 u de
+	# ninguém. Todo arqueiro do jogador está pronto e procura alvo em todo passo, e todo arqueiro
+	# inimigo procura unidade.
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 7.0
+	var dez: Array[FichaUnidade] = []
+	for _i in 10:
+		dez.append(arqueiro)
+	for i in 20:
+		Fabrica.tropa_parada(partida, dez, Posicao.na_rota(0, 1.0 + i * 0.9))
+	var arqueiro_inimigo := Fabrica.inimigo(0.0)
+	arqueiro_inimigo.linha = FichaUnidade.Linha.ARQUEIRO
+	arqueiro_inimigo.a_distancia = true
+	arqueiro_inimigo.raio = 7.0
+	arqueiro_inimigo.velocidade_do_projetil = 20.0
+	var parado := Fabrica.inimigo(0.0)
+	for i in 60:
+		var inimigo := partida.criar_inimigo(arqueiro_inimigo if i % 3 == 0 else parado, 1 + i % 2)
+		inimigo.s = (i / 2) * 0.3
+	var inicio := Time.get_ticks_msec()
+	for _i in 200:
+		partida.avancar_passo()
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("pior caso dos arqueiros, 200 passos com 60 inimigos e 200 arqueiros sem alvo: %d ms" % gasto)
+	assert_eq(partida.projeteis.em_voo.size(), 0, "ninguém ao alcance de ninguém")
+	assert_eq(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 0.0)
+	assert_lt(gasto, LIMITE_EM_MS)
