@@ -24,10 +24,11 @@ var _registro: Registro
 var _eventos: Eventos
 var _presas: Presas
 var _passagens: Passagens
-## Os golpes do passo nos inimigos, ainda não aplicados: id do alvo -> os golpes, na ordem em que
-## saíram. O dano de outra fonte (`somar_dano`) entra antes dos golpes corpo a corpo, e
-## `trocar_golpes` aplica tudo junto e esvazia.
+## Os golpes do passo, ainda não aplicados, nos inimigos e nas unidades: id do alvo -> os golpes,
+## na ordem em que saíram. As flechas (`somar_dano` e `somar_dano_na_unidade`) entram antes dos
+## golpes corpo a corpo, e `trocar_golpes` aplica tudo junto e esvazia.
 var _em_inimigos: Dictionary = {}
+var _em_unidades: Dictionary = {}
 var _indices := IndicesDoPasso.new()
 
 
@@ -47,6 +48,13 @@ func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
 	var golpe := Golpe.new(dano)
 	golpe.fonte = fonte
 	_anotar(_em_inimigos, inimigo.id, golpe)
+
+
+## A flecha do arqueiro inimigo no acúmulo do passo, como um golpe da linha dele.
+func somar_dano_na_unidade(unidade: Unidade, dano: float, linha_do_inimigo: int) -> void:
+	var golpe := Golpe.new(dano)
+	golpe.linha_do_inimigo = linha_do_inimigo
+	_anotar(_em_unidades, unidade.id, golpe)
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
@@ -203,8 +211,6 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		inimigo.espera = maxi(0, inimigo.espera - 1)
 	_revidar(inimigos, unidade_por_id)
-	# Id da unidade -> os golpes que ela levou neste passo, na ordem em que saíram.
-	var em_unidades: Dictionary = {}
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
@@ -218,15 +224,16 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		if alvo != null and inimigo.espera == 0 and _em_contato(alvo, inimigo):
 			var golpe := Golpe.new(Dano.por_golpe(inimigo.ficha.ataque, alvo.ficha.defesa))
 			golpe.linha_do_inimigo = inimigo.ficha.linha
-			_anotar(em_unidades, alvo.id, golpe)
+			_anotar(_em_unidades, alvo.id, golpe)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	for inimigo in inimigos:
 		if _em_inimigos.has(inimigo.id):
 			_aplicar_no_inimigo(inimigo, _em_inimigos[inimigo.id])
 	_em_inimigos = {}
 	for unidade in unidades:
-		if em_unidades.has(unidade.id):
-			_aplicar_na_unidade(unidade, em_unidades[unidade.id])
+		if _em_unidades.has(unidade.id):
+			_aplicar_na_unidade(unidade, _em_unidades[unidade.id])
+	_em_unidades = {}
 
 
 ## Revide [C]: a unidade corpo a corpo livre que é presa de um inimigo em contato com ela passa a

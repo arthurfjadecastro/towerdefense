@@ -5,10 +5,16 @@ extends RefCounted
 ## Crescente a partir de 1, na ordem de lançamento.
 var id: int
 var pos: Vector2
-## Id do inimigo que ele acompanha.
+## De que lado é o alvo: um inimigo (flecha da torre e do arqueiro do jogador) ou uma unidade do
+## jogador (flecha do arqueiro inimigo).
+var lado_do_alvo := FichaUnidade.Lado.INIMIGO
+## Id do inimigo ou da unidade que ele acompanha, conforme o lado.
 var alvo: int
 ## O dano sai na chegada: `Dano.por_golpe(ataque, defesa do alvo)`.
 var ataque: float
+## Quem atirou, para o registro do dano nos inimigos; `NENHUMA` na flecha do inimigo.
 var fonte: Fonte.Tipo
+## Flecha do inimigo: a linha dele, para o registro das unidades perdidas; -1 nas outras.
+var linha_do_inimigo := -1
 ## Unidades de mapa por segundo.
 var velocidade: float

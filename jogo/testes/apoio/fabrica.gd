@@ -164,6 +164,8 @@ static func tropa_de(linha: FichaUnidade.Linha, custo: int) -> FichaUnidade:
 	u.velocidade = 1.0
 	u.bloqueio = 0 if linha == FichaUnidade.Linha.ARQUEIRO else 1
 	u.a_distancia = linha == FichaUnidade.Linha.ARQUEIRO
+	# A flecha do arqueiro anda 1 u por passo, como a da torre.
+	u.velocidade_do_projetil = 20.0 if u.a_distancia else 0.0
 	u.custo_comida = custo
 	return u
 

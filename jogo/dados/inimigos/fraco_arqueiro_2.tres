@@ -17,6 +17,7 @@ raio = 7.0
 velocidade = 1.0
 bloqueio = 0
 a_distancia = true
+velocidade_do_projetil = 20.0
 custo_comida = 0
 pontos_de_onda = 2
 comida_por_abate = 18

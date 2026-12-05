@@ -1,12 +1,14 @@
 extends GutTest
 # Projéteis em voo (GDD §11.7): acompanham o alvo até o impacto e somem se ele não existe mais, sem
-# buscar outro. Sem partida: o mapa da fase de teste, um combate para receber o dano e a lista de
-# inimigos montada à mão.
+# buscar outro. O alvo é um inimigo (torre e arqueiro do jogador) ou uma unidade do jogador
+# (arqueiro inimigo, N9b). Sem partida: o mapa da fase de teste, um combate para receber o dano, a
+# lista de inimigos montada à mão e as unidades criadas pelas tropas.
 #
 # A rota 0 da fase de teste é a reta x = 0 de (0,-25), em s = 0, a (0,-5), em s = 20. Com
 # velocidade 20 a flecha anda 20 × 0,05 = 1 u por chamada.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var mapa: Mapa
 var registro: Registro
@@ -63,10 +65,10 @@ func test_alvo_parado_a_10_u_chega_na_10a_chamada_com_o_dano() -> void:
 	var flecha := projeteis.lancar(Vector2(0, -15), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
 	# Faltam 10 u e a flecha anda 1 por chamada: depois de 9 faltam 1, e na 10ª ela chega.
 	for i in 9:
-		assert_eq(projeteis.avancar(inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
+		assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
 	assert_almost_eq(flecha.pos.y, -24.0, 0.0001)
 	assert_eq(alvo.vida, 100.0)
-	assert_eq(projeteis.avancar(inimigos), [flecha] as Array[Projetil])
+	assert_eq(projeteis.avancar(tropas, inimigos), [flecha] as Array[Projetil])
 	assert_eq(projeteis.em_voo, [] as Array[Projetil])
 	_aplicar()
 	assert_eq(alvo.vida, 90.0)
@@ -77,7 +79,7 @@ func test_a_defesa_do_alvo_entra_na_conta() -> void:
 	# GDD §11.6: 10 × 100 ÷ (100 + 100) = 5.
 	var alvo := _inimigo(1, 14.0, 100.0)
 	projeteis.lancar(Vector2(0, -12), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
-	assert_eq(projeteis.avancar(inimigos).size(), 1)
+	assert_eq(projeteis.avancar(tropas, inimigos).size(), 1)
 	_aplicar()
 	assert_eq(alvo.vida, 95.0)
 
@@ -90,16 +92,16 @@ func test_acompanha_o_alvo_que_se_afasta() -> void:
 	var flecha := projeteis.lancar(Vector2(0, -25), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
 	for i in 10:
 		alvo.s += 0.05
-		assert_eq(projeteis.avancar(inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
+		assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
 	alvo.s += 0.05
-	assert_eq(projeteis.avancar(inimigos), [flecha] as Array[Projetil])
+	assert_eq(projeteis.avancar(tropas, inimigos), [flecha] as Array[Projetil])
 
 
 func test_vai_ate_o_ponto_atual_do_alvo_em_linha_reta() -> void:
 	# Alvo em (0,-15) e flecha em (4,-12): a 5 u, ela anda 1 na direção (−0,8; −0,6).
 	var alvo := _inimigo(1, 10.0)
 	var flecha := projeteis.lancar(Vector2(4, -12), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
-	projeteis.avancar(inimigos)
+	projeteis.avancar(tropas, inimigos)
 	assert_almost_eq(flecha.pos.x, 3.2, 0.0001)
 	assert_almost_eq(flecha.pos.y, -12.6, 0.0001)
 
@@ -109,12 +111,15 @@ func test_alvo_que_sai_da_lista_faz_a_flecha_sumir_sem_dano() -> void:
 	var outro := _inimigo(2, 0.0)
 	projeteis.lancar(Vector2(0, -15), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
 	for _i in 3:
-		projeteis.avancar(inimigos)
+		projeteis.avancar(tropas, inimigos)
+	# Mudou na N9b: a flecha acha o alvo pelos índices do passo do `Combate`, que valem até a troca
+	# de golpes. Na partida ele sai da lista depois dela (mortes ou chegada ao castelo).
+	_aplicar()
 	inimigos.erase(alvo)
-	assert_eq(projeteis.avancar(inimigos), [] as Array[Projetil])
+	assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil])
 	assert_eq(projeteis.em_voo, [] as Array[Projetil])
 	for _i in 10:
-		projeteis.avancar(inimigos)
+		projeteis.avancar(tropas, inimigos)
 	_aplicar()
 	assert_eq(outro.vida, 100.0, "não busca outro inimigo")
 	assert_eq(registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0)
@@ -125,8 +130,8 @@ func test_duas_flechas_no_mesmo_alvo_chegam_na_ordem_de_lancamento() -> void:
 	var primeira := projeteis.lancar(Vector2(0, -20), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
 	var segunda := projeteis.lancar(Vector2(0, -20), alvo.id, 15.0, Fonte.Tipo.TORRE, 20.0)
 	for _i in 4:
-		projeteis.avancar(inimigos)
-	assert_eq(projeteis.avancar(inimigos), [primeira, segunda] as Array[Projetil])
+		projeteis.avancar(tropas, inimigos)
+	assert_eq(projeteis.avancar(tropas, inimigos), [primeira, segunda] as Array[Projetil])
 	_aplicar()
 	assert_eq(alvo.vida, 75.0)
 
@@ -134,10 +139,86 @@ func test_duas_flechas_no_mesmo_alvo_chegam_na_ordem_de_lancamento() -> void:
 func test_a_que_sai_antes_chega_antes() -> void:
 	var alvo := _inimigo(1, 0.0)
 	var primeira := projeteis.lancar(Vector2(0, -20), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
-	projeteis.avancar(inimigos)
+	projeteis.avancar(tropas, inimigos)
 	var segunda := projeteis.lancar(Vector2(0, -20), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
 	for _i in 3:
-		projeteis.avancar(inimigos)
-	assert_eq(projeteis.avancar(inimigos), [primeira] as Array[Projetil])
+		projeteis.avancar(tropas, inimigos)
+	assert_eq(projeteis.avancar(tropas, inimigos), [primeira] as Array[Projetil])
 	assert_eq(projeteis.em_voo, [segunda] as Array[Projetil])
-	assert_eq(projeteis.avancar(inimigos), [segunda] as Array[Projetil])
+	assert_eq(projeteis.avancar(tropas, inimigos), [segunda] as Array[Projetil])
+
+
+## Uma unidade do jogador numa tropa no castelo, posta à mão em `pos`.
+func _unidade(pos: Vector2) -> Unidade:
+	var tropa := tropas.criar(Fabrica.lista([Fabrica.infantaria()]), Posicao.no_castelo(Vector2.ZERO))
+	var unidade := tropa.unidades[0]
+	unidade.pos = pos
+	return unidade
+
+
+func test_flecha_em_unidade_guarda_o_lado_e_a_linha_do_inimigo() -> void:
+	var flecha := projeteis.lancar_em_unidade(Vector2(1, 2), 7, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	assert_eq(flecha.lado_do_alvo, FichaUnidade.Lado.JOGADOR)
+	assert_eq(flecha.alvo, 7)
+	assert_eq(flecha.linha_do_inimigo, FichaUnidade.Linha.ARQUEIRO)
+	assert_eq(flecha.fonte, Fonte.Tipo.NENHUMA)
+	var da_torre := projeteis.lancar(Vector2(1, 2), 7, 10.0, Fonte.Tipo.TORRE, 20.0)
+	assert_eq(da_torre.lado_do_alvo, FichaUnidade.Lado.INIMIGO)
+	assert_eq(da_torre.linha_do_inimigo, -1)
+
+
+func test_unidade_parada_a_10_u_leva_a_flecha_na_10a_chamada() -> void:
+	# Faltam 10 u e a flecha anda 1 por chamada: na 10ª ela chega. A infantaria de teste tem defesa
+	# 0: perde 10.
+	var unidade := _unidade(Vector2(0, -5))
+	var flecha := projeteis.lancar_em_unidade(Vector2(0, -15), unidade.id, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	for i in 9:
+		assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
+	assert_eq(projeteis.avancar(tropas, inimigos), [flecha] as Array[Projetil])
+	_aplicar()
+	assert_eq(unidade.vida, 90.0)
+	assert_eq(unidade.linha_do_ultimo_dano, FichaUnidade.Linha.ARQUEIRO, "a perda conta na linha de quem atirou")
+	assert_eq(registro.dano_por_fonte, [0.0, 0.0, 0.0, 0.0] as Array[float], "dano em unidade não é dano por fonte")
+
+
+func test_alcanca_a_unidade_que_se_afasta() -> void:
+	# A mesma conta da flecha que acompanha o inimigo: a unidade começa em (0,-15) e anda 0,05 antes
+	# de cada chamada; a flecha sai de (0,-25) e chega na 11ª.
+	var unidade := _unidade(Vector2(0, -15))
+	var flecha := projeteis.lancar_em_unidade(Vector2(0, -25), unidade.id, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	for i in 10:
+		unidade.pos.y += 0.05
+		assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil], "chamada %d" % (i + 1))
+	unidade.pos.y += 0.05
+	assert_eq(projeteis.avancar(tropas, inimigos), [flecha] as Array[Projetil])
+
+
+func test_mesmo_id_de_unidade_e_de_inimigo_cada_flecha_vai_no_seu_lado() -> void:
+	# A 1ª unidade e o inimigo 1 têm o mesmo id: a flecha em unidade vai para a unidade, em (0,-5).
+	var unidade := _unidade(Vector2(0, -5))
+	var inimigo := _inimigo(unidade.id, 0.0)
+	var flecha := projeteis.lancar_em_unidade(Vector2(0, -15), unidade.id, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	projeteis.avancar(tropas, inimigos)
+	Ajuda.assert_vetor(self, flecha.pos, Vector2(0, -14))
+	for _i in 9:
+		projeteis.avancar(tropas, inimigos)
+	_aplicar()
+	assert_eq(unidade.vida, 90.0)
+	assert_eq(inimigo.vida, 100.0)
+
+
+func test_unidade_morta_no_meio_do_voo_faz_a_flecha_sumir_sem_buscar_outra() -> void:
+	var alvo := _unidade(Vector2(0, -5))
+	var outra := _unidade(Vector2(0, -6))
+	projeteis.lancar_em_unidade(Vector2(0, -15), alvo.id, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	for _i in 3:
+		projeteis.avancar(tropas, inimigos)
+	alvo.vida = 0.0
+	_aplicar()
+	combate.resolver_mortes(tropas, inimigos)
+	assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil])
+	assert_eq(projeteis.em_voo, [] as Array[Projetil])
+	for _i in 10:
+		projeteis.avancar(tropas, inimigos)
+	_aplicar()
+	assert_eq(outra.vida, 100.0, "não busca outra unidade")
