@@ -1,0 +1,179 @@
+extends GutTest
+# A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5).
+#
+# Contas usadas abaixo (as mesmas de test_bloqueio.gd). Tropa de 2 infantarias parada em rota
+# 0, s = 10, unidades em (0,5;-15) e (-0,5;-15). O inimigo nasce em s = 0 antes da chamada 1 e é
+# bloqueado na 141, em s = 7, pela 1ª unidade. Ela chega ao contato e bate na chamada 181; o
+# intervalo de 1 s são 20 passos. Todos andam 0,05 u por passo. Depois de uma ordem na chamada N,
+# a chamada N + j vê o inimigo livre em s = 7 + 0,05 × (j − 1), porque o bloqueio é decidido antes
+# de o inimigo andar.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+const BLOQUEIO := 141
+const CONTATO := 181
+
+var partida: Partida
+
+
+func before_each() -> void:
+	partida = Partida.new(Fabrica.fase_de_teste())
+
+
+func _infantarias() -> Array[FichaUnidade]:
+	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
+	return lista
+
+
+func _tropa_em(s: float) -> Tropa:
+	return Fabrica.tropa_parada(partida, _infantarias(), Posicao.na_rota(0, s))
+
+
+func _rodar(passos: int) -> void:
+	for _i in passos:
+		partida.avancar_passo()
+
+
+func _ate_a_chamada(chamada: int) -> void:
+	_rodar(chamada - partida.relogio.passo)
+
+
+func _ninguem_com_alvo(tropa: Tropa) -> bool:
+	for unidade in tropa.unidades:
+		if unidade.alvo != 0:
+			return false
+	return true
+
+
+func test_a_ordem_solta_a_unidade_e_o_inimigo_e_ele_volta_a_andar() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	assert_ne(inimigo.bloqueador, 0, "em combate antes da ordem")
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA)
+	assert_true(_ninguem_com_alvo(tropa), "nenhuma unidade com alvo no mesmo instante")
+	assert_eq(inimigo.bloqueador, 0)
+	assert_almost_eq(inimigo.s, 7.0, 0.0001)
+	_rodar(1)
+	# Chamada 182: a tropa já saiu do ponto e não bloqueia; o inimigo anda 0,05 u.
+	assert_eq(inimigo.bloqueador, 0)
+	assert_almost_eq(inimigo.s, 7.05, 0.0001)
+
+
+func test_as_unidades_andam_com_o_bloco() -> void:
+	var tropa := _tropa_em(10.0)
+	partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(BLOQUEIO)
+	# Na chamada 141 a unidade acabou de dar o primeiro passo rumo ao inimigo: está a 0,05 u do
+	# lugar. Ordem para o portão: o bloco anda 10 u de rota (200 passos) e a unidade, na mesma
+	# velocidade, acompanha com essa folga de 0,05 u.
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA)
+	_rodar(200)
+	var lugares := partida.tropas.lugares(tropa, partida.mapa)
+	for i in tropa.unidades.size():
+		assert_lt(tropa.unidades[i].pos.distance_to(lugares[i]), 1.5, "unidade %d perto do lugar" % i)
+		assert_gt(tropa.unidades[i].pos.distance_to(Vector2(0, -15)), 9.0, "unidade %d longe do ponto antigo" % i)
+
+
+func test_o_inimigo_solto_chega_ao_castelo() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(BLOQUEIO)
+	partida.mover_tropa(tropa.id, Vector2(0, 0))
+	# Parado em s = 7, faltam 13 u: 260 passos de 0,05, a chamada 401, como no inimigo sem tropa.
+	_rodar(259)
+	assert_eq(partida.vidas, 20)
+	assert_true(partida.inimigos.has(inimigo))
+	_rodar(1)
+	assert_eq(partida.vidas, 19)
+	assert_false(partida.inimigos.has(inimigo))
+
+
+func test_outra_tropa_parada_adiante_bloqueia_o_inimigo_solto() -> void:
+	var primeira := _tropa_em(10.0)
+	var segunda := _tropa_em(15.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(BLOQUEIO)
+	partida.mover_tropa(primeira.id, Vector2(0, 0))
+	# A segunda tropa (ponto em s = 15, raio 3) alcança o inimigo com s ≥ 12. Solto em s = 7, a
+	# chamada 141 + j vê s = 7 + 0,05 × (j − 1): s = 12 em j = 101.
+	_rodar(100)
+	assert_eq(inimigo.bloqueador, 0, "ainda livre na chamada 241")
+	assert_almost_eq(inimigo.s, 12.0, 0.0001)
+	_rodar(1)
+	var das_unidades_da_segunda: Array[int] = []
+	for unidade in segunda.unidades:
+		das_unidades_da_segunda.append(unidade.id)
+	assert_true(das_unidades_da_segunda.has(inimigo.bloqueador), "bloqueado pela segunda tropa na chamada 242")
+	assert_almost_eq(inimigo.s, 12.0, 0.0001)
+
+
+func test_a_espera_de_quem_lutava_continua_contando() -> void:
+	var tropa := _tropa_em(10.0)
+	partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	var unidade := tropa.unidades[0]
+	_rodar(5)
+	# Bateu na 181 com espera 20; as chamadas 182 a 186 tiram 5.
+	assert_eq(unidade.espera, 15)
+	partida.mover_tropa(tropa.id, Vector2(0, 0))
+	_rodar(10)
+	# A ordem não zera nem dá golpe: mais 10 passos tiram 10.
+	assert_eq(unidade.espera, 5)
+
+
+func test_ordem_em_pausa_e_recusada_e_os_vinculos_continuam() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.PAUSA)
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+
+
+func test_ordem_para_tropa_inexistente_nao_solta_ninguem() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	assert_eq(partida.mover_tropa(99, Vector2(0, 0)), Recusa.TROPA_INEXISTENTE)
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+
+
+func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_e_bloqueado_de_novo() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	var antigo := tropa.unidades[0].id
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -15)), Recusa.NENHUMA)
+	assert_true(_ninguem_com_alvo(tropa), "os vínculos foram soltos")
+	assert_eq(inimigo.bloqueador, 0)
+	_rodar(1)
+	# Comportamento fixado até a história N9c (a retirada): a tropa já está parada no ponto e o
+	# inimigo continua ao alcance, então o bloqueio é decidido de novo no passo seguinte, pela
+	# unidade mais próxima (a que já estava em contato), e o inimigo não anda.
+	assert_eq(inimigo.bloqueador, antigo)
+	assert_almost_eq(inimigo.s, 7.0, 0.0001)
+
+
+func test_tropa_sem_combate_so_muda_o_ponto_de_defesa() -> void:
+	var tropa := _tropa_em(10.0)
+	var posicoes: Array[Vector2] = []
+	for unidade in tropa.unidades:
+		posicoes.append(unidade.pos)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -8)), Recusa.NENHUMA)
+	assert_true(_ninguem_com_alvo(tropa))
+	for i in tropa.unidades.size():
+		assert_eq(tropa.unidades[i].pos, posicoes[i])
+	assert_almost_eq(tropa.ponto_de_defesa.s, 17.0, 0.0001)
+
+
+func test_a_ordem_a_uma_tropa_nao_solta_o_combate_de_outra() -> void:
+	var primeira := _tropa_em(10.0)
+	var segunda := Fabrica.tropa_parada(partida, _infantarias(), Posicao.na_rota(1, 10.0))
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	assert_eq(partida.mover_tropa(segunda.id, Vector2(-15, 0)), Recusa.NENHUMA)
+	assert_eq(primeira.unidades[0].alvo, inimigo.id)
+	assert_eq(inimigo.bloqueador, primeira.unidades[0].id)

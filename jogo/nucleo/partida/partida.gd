@@ -223,6 +223,7 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var tropa := tropas.por_id(id_da_tropa)
 	if tropa == null:
 		return Recusa.TROPA_INEXISTENTE
+	combate.soltar_tropa(tropa, inimigos)
 	tropas.definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
 	registro.ordens_de_movimento += 1
 	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))

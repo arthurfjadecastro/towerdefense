@@ -152,6 +152,14 @@ func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 				unidade.alvo = 0
 
 
+## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5): as unidades ficam sem
+## alvo e os inimigos que elas bloqueavam ficam livres. A espera de cada um não é mexida.
+func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
+	for unidade in tropa.unidades:
+		unidade.alvo = 0
+		soltar_bloqueado(inimigos, unidade)
+
+
 ## A unidade morreu: o inimigo que ela bloqueava fica livre e, se ninguém o bloquear no passo
 ## seguinte, volta a andar.
 func soltar_bloqueado(inimigos: Array[Inimigo], unidade: Unidade) -> void:
