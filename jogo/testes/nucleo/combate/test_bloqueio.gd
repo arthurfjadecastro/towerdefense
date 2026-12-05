@@ -264,3 +264,38 @@ func test_unidade_com_alvo_anda_ate_o_contato_e_para() -> void:
 	assert_eq(unidade.pos, pos_no_contato)
 	assert_eq(inimigo.s, s_no_bloqueio)
 	assert_eq(tropa.unidades[1].pos, Vector2(-0.5, -15))
+
+
+# Guarda contra vínculo pendurado: alvo ou bloqueador que não existe mais é solto no começo do
+# bloqueio do passo seguinte.
+
+func test_unidade_com_alvo_que_nao_existe_fica_livre_e_bloqueia() -> void:
+	var unidades: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.arqueiro()]
+	var tropa := _tropa_em(10.0, unidades)
+	var infantaria := tropa.unidades[0]
+	var inimigo := _inimigo()
+	inimigo.s = 8.0
+	infantaria.alvo = 999
+	_rodar(1)
+	assert_eq(infantaria.alvo, inimigo.id)
+	assert_eq(inimigo.bloqueador, infantaria.id)
+	assert_eq(inimigo.s, 8.0)
+
+
+func test_inimigo_com_bloqueador_que_nao_existe_volta_a_andar() -> void:
+	var inimigo := _inimigo()
+	inimigo.bloqueador = 999
+	_rodar(1)
+	assert_eq(inimigo.bloqueador, 0)
+	assert_almost_eq(inimigo.s, 0.05, 0.0001)
+
+
+func test_inimigo_com_bloqueador_que_nao_existe_e_bloqueado_por_uma_de_verdade() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := _inimigo()
+	inimigo.s = 8.0
+	inimigo.bloqueador = 999
+	_rodar(1)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	assert_eq(inimigo.s, 8.0)

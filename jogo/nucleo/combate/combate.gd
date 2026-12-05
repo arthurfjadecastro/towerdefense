@@ -48,6 +48,7 @@ func colocar_no_lugar(tropas: Tropas, tropa: Tropa) -> void:
 ## calculado uma vez: as tropas paradas, as unidades delas que podem bloquear e o maior raio entre
 ## elas; a distância a pé, uma vez por par (tropa, inimigo).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	_soltar_pendurados(tropas, inimigos)
 	var paradas: Array[Tropa] = []
 	var aptas_por_tropa: Array[Array] = []
 	var maior_raio: Array[float] = []
@@ -125,9 +126,7 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		inimigo.espera = maxi(0, inimigo.espera - 1)
 	var inimigo_por_id := _inimigos_por_id(inimigos)
-	var unidade_por_id: Dictionary = {}
-	for unidade in unidades:
-		unidade_por_id[unidade.id] = unidade
+	var unidade_por_id := _unidades_por_id(unidades)
 	# Id do alvo -> os golpes que ele levou neste passo, na ordem em que saíram.
 	var em_inimigos: Dictionary = {}
 	var em_unidades: Dictionary = {}
@@ -162,6 +161,20 @@ func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 func soltar_bloqueado(inimigos: Array[Inimigo], unidade: Unidade) -> void:
 	for inimigo in inimigos:
 		if inimigo.bloqueador == unidade.id:
+			inimigo.bloqueador = 0
+
+
+## Guarda contra vínculo pendurado: a unidade cujo alvo não está mais entre os inimigos fica
+## livre, e o inimigo cujo bloqueador não está mais em campo também.
+func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	var inimigo_por_id := _inimigos_por_id(inimigos)
+	var unidades := _unidades_em_campo(tropas)
+	for unidade in unidades:
+		if unidade.alvo != 0 and not inimigo_por_id.has(unidade.alvo):
+			unidade.alvo = 0
+	var unidade_por_id := _unidades_por_id(unidades)
+	for inimigo in inimigos:
+		if inimigo.bloqueador != 0 and not unidade_por_id.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
 
 
@@ -231,6 +244,14 @@ func _inimigos_por_id(inimigos: Array[Inimigo]) -> Dictionary:
 	var por_id: Dictionary = {}
 	for inimigo in inimigos:
 		por_id[inimigo.id] = inimigo
+	return por_id
+
+
+## Só para consulta por id; nunca percorrido.
+static func _unidades_por_id(unidades: Array[Unidade]) -> Dictionary:
+	var por_id: Dictionary = {}
+	for unidade in unidades:
+		por_id[unidade.id] = unidade
 	return por_id
 
 
