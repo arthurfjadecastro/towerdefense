@@ -183,6 +183,7 @@ Decidido pelo John no #67 (opção C, 2026-12-05): "A 1ª onda só começa quand
 - Não há cadeia: como a onda antecipada começa agora e a seguinte só abre a janela 60 s depois, não há como antecipar duas seguidas. Não existe código próprio para isso.
 - Ao antecipar, o jogador recebe a renda do tempo pulado (no máximo 15 s) mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, máximo quando a janela abre e zero no fim dela. A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
 - Com janela maior ou igual à espera, a janela fica sempre aberta e vale a espera inteira; com janela 0, nunca se antecipa. [C]
+- Duração da fase [C]: sem antecipar, a onda 10 começa aos 11 min 15 s (9 × 75 s) e a fase termina por volta de 12 a 13 minutos, mais a preparação antes da primeira onda (dentro da estimativa de 12 a 16 da H-13). Antecipando todas no começo da janela, a onda 10 começa aos 9 min (9 × 60 s).
 - O texto da barra do topo (`Onda x de y · próxima em N s`) aparece o tempo todo, só como informação. [C]
 - O comando guarda a origem (botão ou toque duplo), para a H-14.
 

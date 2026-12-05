@@ -438,3 +438,20 @@ func test_com_a_ultima_onda_em_campo_nao_ha_sinalizador() -> void:
 	_passar(tela, 1)
 	assert_eq(tela.partida.ondas.iniciadas, 3)
 	assert_eq(_nomes(tela), [] as Array[String])
+
+
+func test_toque_depois_de_a_onda_comecar_sozinha_nao_antecipa_nem_abre_painel() -> void:
+	var tela := await _montar_na_janela_em(1200)
+	tela.tocar_sinalizador(1, 5000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	Ajuda.rodar(tela.partida, 300)
+	_passar(tela, 1)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	tela.tocar_sinalizador(1, 5100)
+	assert_false(tela.get_node("%PainelDaOnda").visible, "um toque sem sinalizador não abre o painel")
+	tela.tocar_sinalizador(1, 5200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_eq(_antecipacoes(tela), 0)
+	assert_eq(tela.partida.registro.antecipacoes, 0)
+	assert_false(tela.get_node("%PainelDaOnda").visible)

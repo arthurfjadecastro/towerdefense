@@ -364,6 +364,7 @@ func test_premio_nunca_e_negativo() -> void:
 	fase.renda_de_comida_por_segundo = -2
 	fase.renda_de_ouro_por_segundo = -2
 	fase.extra_da_antecipacao = -0.1
+	# 180 passos pulados numa janela de 200 passos (o último número é a janela, não a espera).
 	var premio := Premio.de_antecipar(fase, _onda_b_sem_atraso(), 180, 200)
 	assert_eq(premio.comida, 0)
 	assert_eq(premio.ouro, 0)

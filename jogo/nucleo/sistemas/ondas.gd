@@ -20,7 +20,8 @@ var _registro: Registro
 var _eventos: Eventos
 
 
-## As ondas e a espera entre elas vêm da fase.
+## As ondas e a espera entre elas vêm da fase. A janela de antecipação nunca passa da espera [C]:
+## com janela maior, fica sempre aberta e o extra é máximo no começo da espera.
 func _init(fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
 	_fase = fase
 	_fichas = fase.ondas
@@ -133,7 +134,7 @@ func premio_de_antecipar(passo: int) -> Premio:
 
 ## Janela 0 nunca abre: a onda começa no passo em que a contagem zera, sem nada a antecipar.
 func _na_janela(passo: int) -> bool:
-	return _janela > 0 and ha_proxima() and passos_para_a_proxima(passo) <= _janela
+	return _janela > 0 and ja_comecou() and ha_proxima() and passos_para_a_proxima(passo) <= _janela
 
 
 ## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1), e paga o prêmio.

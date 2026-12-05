@@ -400,3 +400,29 @@ func _fase_com_janela(janela: float) -> FichaFase:
 	var fase := Fabrica.fase_com_ondas([onda_a, onda_b], 75.0)
 	fase.janela_de_antecipacao = janela
 	return fase
+
+
+func test_janela_maior_que_a_espera_vale_a_espera_inteira() -> void:
+	# Espera de 10 s = 200 passos e janela de 15 s: a janela é limitada à espera (200 passos).
+	var o := _ondas_com_janela(15.0, 10.0)
+	assert_true(o.sinalizador_a_vista(1))
+	assert_true(o.sinalizador_a_vista(199))
+	assert_eq(o.recusa_de_antecipar(1), Recusa.NENHUMA)
+	# Passo 1: pulados 199 (9 s inteiros); extra = 10% × 199 ÷ 200 (passos da espera) de 30 e de 16.
+	assert_eq(o.antecipar(1, false), Recusa.NENHUMA)
+	assert_eq(economia.comida, 9 + Economia.parte_de(30, 0.10 * 199.0 / 200))
+	assert_eq(economia.ouro, 9 + Economia.parte_de(16, 0.10 * 199.0 / 200))
+
+
+func test_antecipar_no_passo_em_que_a_onda_comeca_sozinha_nao_paga() -> void:
+	var o := _ondas_com_janela()
+	# Passo 1500: faltam 0 passos; nada é pulado, então nada é pago nem registrado.
+	assert_eq(o.antecipar(1500, false), Recusa.NENHUMA)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(economia.comida + economia.ouro, 0)
+	assert_eq(registro.antecipacoes, 0)
+
+
+func test_a_janela_nao_vale_antes_da_primeira_onda() -> void:
+	var antes := Ondas.new(_fase_com_janela(15.0), Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+	assert_false(antes._na_janela(0), "sem contagem (-1 passos) não há janela")
