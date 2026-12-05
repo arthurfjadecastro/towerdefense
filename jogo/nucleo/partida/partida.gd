@@ -23,6 +23,7 @@ var comandos: Array[Comando] = []
 ## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
 var ondas: Ondas
 var economia: Economia
+var tropas: Tropas
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -35,6 +36,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
+	tropas = Tropas.new()
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -148,6 +150,30 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	return Recusa.NENHUMA
 
 
+## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
+func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
+	var recusa := _recusa_de_compra(unidades)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(unidades, &"montagem")
+	registro.compras_por_montagem += 1
+	return Recusa.NENHUMA
+
+
+## Compra de novo a última composição comprada. Devolve uma `Recusa`.
+func repetir_ultima_tropa() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA and not tropas.tem_ultima():
+		recusa = Recusa.SEM_TROPA_ANTERIOR
+	if recusa == Recusa.NENHUMA:
+		recusa = _recusa_de_saldo(tropas.ultima_composicao)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(tropas.ultima_composicao, &"repetir")
+	registro.compras_por_repetir += 1
+	return Recusa.NENHUMA
+
+
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_antecipar() != Recusa.NENHUMA:
@@ -163,6 +189,44 @@ func _recusa_de_antecipar() -> StringName:
 	if not ondas.ja_comecou() or not ondas.ha_proxima():
 		return Recusa.SEM_PROXIMA_ONDA
 	return Recusa.NENHUMA
+
+
+func _recusa_de_momento() -> StringName:
+	if estado != Estado.EM_CURSO:
+		return Recusa.PARTIDA_ENCERRADA
+	if not relogio.aceita_comandos():
+		return Recusa.PAUSA
+	return Recusa.NENHUMA
+
+
+func _recusa_de_saldo(unidades: Array[FichaUnidade]) -> StringName:
+	if Composicao.custo_de(unidades) > economia.comida:
+		return Recusa.SEM_COMIDA
+	return Recusa.NENHUMA
+
+
+func _recusa_de_compra(unidades: Array[FichaUnidade]) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	return _recusa_de_saldo(unidades)
+
+
+## Paga, cria a tropa no portão, avisa e registra. Quem chama já validou tudo.
+func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> void:
+	var custo := Composicao.custo_de(unidades)
+	economia.pagar_comida(custo)
+	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
+	var ids: Array[String] = []
+	for ficha in unidades:
+		ids.append(str(ficha.id))
+		registro.unidades_compradas_por_linha[ficha.linha] += 1
+	registro.tropas_compradas += 1
+	registro.comida_gasta_em_tropas += custo
+	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", { "unidades": ",".join(ids), "origem": origem }))
+	_emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
 
 
 func _recusa_de_onda() -> StringName:
