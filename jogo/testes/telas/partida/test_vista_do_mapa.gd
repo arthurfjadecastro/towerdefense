@@ -164,3 +164,23 @@ func test_o_castelo_e_translucido_para_deixar_ver_o_portao() -> void:
 	var material := (vista.get_node("Castelo") as MeshInstance3D).mesh.material as StandardMaterial3D
 	assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)
 	assert_almost_eq(material.albedo_color.a, VistaDoMapa.ALFA_DO_CASTELO, 0.001)
+
+
+func test_fora_dos_limites_mais_a_margem_nao_e_chao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var longe := vista.na_tela(fase.limites.position) + Vector2(-200, 0)
+	assert_false(vista.toca_o_chao(longe))
+	assert_eq(vista.no_mapa(longe), Vector2.INF)
+	var na_margem := vista.na_tela(fase.limites.position - Vector2(1, 1))
+	assert_true(vista.toca_o_chao(na_margem), "1 u fora ainda cabe na margem de 2 u")
+
+
+func test_raio_quase_horizontal_nao_vira_ponto() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	vista.camera.rotation = Vector3(deg_to_rad(-0.001), 0, 0)
+	assert_eq(vista.no_mapa(Vector2(540, 960)), Vector2.INF)

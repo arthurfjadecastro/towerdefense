@@ -14,8 +14,12 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
+var _vp: SubViewport
+
+
 func _montar(altura := 1920) -> TelaPartida:
 	var vp := SubViewport.new()
+	_vp = vp
 	vp.size = Vector2i(1080, altura)
 	add_child_autofree(vp)
 	var tela: TelaPartida = CENA.instantiate()
@@ -31,6 +35,24 @@ func _nomes_dos_comandos(tela: TelaPartida) -> Array[StringName]:
 	for comando in tela.partida.comandos:
 		nomes.append(comando.nome)
 	return nomes
+
+
+## Um clique de verdade, entregue pelo viewport (passa pela escolha de quem recebe o toque).
+func _clicar(posicao: Vector2) -> void:
+	# Um quadro antes, para o layout de quem acabou de aparecer (a faixa do modo) assentar.
+	await wait_process_frames(1)
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = posicao
+		evento.global_position = posicao
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+
+
+func _movimentos(tela: TelaPartida) -> int:
+	return _nomes_dos_comandos(tela).count(&"mover_bandeira")
 
 
 func _entrar_no_modo_bandeira(tela: TelaPartida) -> void:
@@ -180,3 +202,86 @@ func test_partida_encerrada_esconde_a_barra_de_acoes_e_sai_do_modo() -> void:
 	assert_false(tela.get_node("%BarraDeAcoes").visible)
 	assert_false(tela.get_node("%FaixaDoModo").visible)
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+
+
+func test_clique_pelo_viewport_no_chao_move_a_bandeira() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	await _clicar(tela.vista.na_tela(Vector2(2, -15)))
+	assert_eq(_movimentos(tela), 1)
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+
+
+func test_clique_pelo_viewport_em_cima_dos_botoes_nao_move_a_bandeira() -> void:
+	for nome in ["%BotaoBandeira", "%BotaoTropaProvisorio"]:
+		var tela := await _montar()
+		_entrar_no_modo_bandeira(tela)
+		await _clicar(tela.get_node(nome).get_global_rect().get_center())
+		assert_eq(_movimentos(tela), 0, "%s não vaza o toque para o mapa" % nome)
+
+
+func test_clique_pelo_viewport_no_sinalizador_nao_move_a_bandeira() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	var sinalizador: Button = tela.get_node("%Sinalizadores").get_child(0)
+	await _clicar(sinalizador.get_global_rect().get_center())
+	assert_eq(_movimentos(tela), 0)
+
+
+func test_clique_pelo_viewport_no_painel_da_onda_aberto_nao_move_a_bandeira() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	var painel: Control = tela.get_node("%PainelDaOnda")
+	assert_true(painel.visible)
+	await _clicar(tela.get_node("%TextoDaOnda").get_global_rect().get_center())
+	assert_eq(_movimentos(tela), 0)
+
+
+func test_toque_de_tela_entregue_direto_nao_conta_duas_vezes() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	var toque := InputEventScreenTouch.new()
+	toque.pressed = true
+	toque.position = tela.vista.na_tela(Vector2(2, -15))
+	tela._gui_input(toque)
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+
+
+func test_tocar_num_sinalizador_sai_do_modo_bandeira_sem_mover() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	tela.tocar_sinalizador(0, 1000)
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_false(tela.get_node("%FaixaDoModo").visible)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(_movimentos(tela), 0)
+
+
+func test_toque_duplo_no_sinalizador_tambem_sai_do_modo() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	tela.tocar_sinalizador(0, 1000)
+	_entrar_no_modo_bandeira(tela)
+	tela.tocar_sinalizador(0, 1200)
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_eq(_movimentos(tela), 0)
+
+
+func test_toque_no_escuro_ao_lado_do_mapa_nao_move_e_o_modo_continua() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	var longe := tela.vista.na_tela(Vector2(-30, -30)) + Vector2(-200, 0)
+	assert_false(tela.vista.toca_o_chao(longe))
+	tela.tocar_no_mapa(longe)
+	assert_eq(_movimentos(tela), 0)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+
+
+func test_toque_sobre_o_texto_da_barra_do_topo_nao_move_e_o_modo_continua() -> void:
+	var tela := await _montar()
+	_entrar_no_modo_bandeira(tela)
+	await _clicar(tela.get_node("%Vidas").get_global_rect().get_center())
+	await _clicar(tela.get_node("%Onda").get_global_rect().get_center())
+	assert_eq(_movimentos(tela), 0)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)

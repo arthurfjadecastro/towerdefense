@@ -19,6 +19,10 @@ const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 ## O castelo é meio transparente: o portão (onde nascem as tropas e fica a bandeira) cai
 ## atrás dele, vendo-se da câmera, e sem isso ninguém veria as tropas saindo.
 const ALFA_DO_CASTELO := 0.45
+## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
+const LIMIAR_DO_RAIO_PARALELO := 0.0001
+## O chão que vale para toque são os limites da fase mais esta folga (em u).
+const MARGEM_DOS_LIMITES := 2.0
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
 const FAIXA_DO_MAR := 3.0
@@ -105,17 +109,21 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 
 
 ## Ponto do mapa debaixo de um ponto da tela, pelo raio da câmera até o chão (y = 0).
-## Devolve Vector2.INF quando o raio não encontra o chão.
+## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
+## mais `MARGEM_DOS_LIMITES`.
 func no_mapa(ponto_da_tela: Vector2) -> Vector2:
 	var origem := camera.project_ray_origin(ponto_da_tela)
 	var direcao := camera.project_ray_normal(ponto_da_tela)
-	if direcao.y > -0.0001:
+	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
 		return Vector2.INF
 	var distancia := -origem.y / direcao.y
 	if distancia < 0.0:
 		return Vector2.INF
 	var ponto := origem + direcao * distancia
-	return Vector2(ponto.x, ponto.z)
+	var ponto_do_mapa := Vector2(ponto.x, ponto.z)
+	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
+		return Vector2.INF
+	return ponto_do_mapa
 
 
 func toca_o_chao(ponto_da_tela: Vector2) -> bool:

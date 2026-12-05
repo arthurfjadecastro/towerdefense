@@ -19,3 +19,7 @@ func test_versao_inicial():
 
 func test_nome_do_jogo():
 	assert_eq(ProjectSettings.get_setting("application/config/name"), "Tower Defense Tactics")
+
+## A tela da partida só trata cliques: o toque do celular chega como clique emulado.
+func test_toque_emula_mouse() -> void:
+	assert_true(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", false))

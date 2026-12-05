@@ -16,7 +16,8 @@ const COR_CAVALARIA := Color(0.82, 0.2, 0.2)
 ## Tropas de id ímpar clareadas, de id par escurecidas: o mesmo tipo se distingue entre tropas.
 const CLAREAR_IMPAR := 0.18
 const ESCURECER_PAR := 0.12
-const ALTURA_DO_NUMERO := 1.2
+## O número fica esta folga acima do topo da unidade mais alta da tropa.
+const FOLGA_DO_NUMERO := 0.6
 const TAMANHO_DA_FONTE := 48
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12
@@ -44,11 +45,13 @@ func atualizar(tropas: Array[Tropa]) -> void:
 		if tropa.unidades.is_empty():
 			continue
 		var soma := Vector2.ZERO
+		var mais_alta := 0.0
 		for unidade in tropa.unidades:
 			soma += unidade.pos
+			mais_alta = maxf(mais_alta, (TAMANHOS[unidade.ficha.linha] as Vector3).y)
 			_desenhar_unidade(unidade, tropa.id)
 		var centro := soma / tropa.unidades.size()
-		_desenhar_numero(tropa.id, Vector3(centro.x, ALTURA_DO_NUMERO, centro.y))
+		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, centro.y))
 	for i in range(_usadas, _pecas.size()):
 		if _pecas[i].visible:
 			_pecas[i].visible = false
