@@ -16,8 +16,10 @@ var vidas: int:
 		return castelo.vidas
 	set(valor):
 		castelo.vidas = valor
-## Só os vivos, na ordem de criação.
-var inimigos: Array[Inimigo] = []
+## Só os vivos, na ordem de criação; sempre a mesma lista (a tela guarda a referência).
+var inimigos: Array[Inimigo]:
+	get:
+		return _inimigos.vivos
 ## Não entra mais inimigo. Com ondas, a partida copia daqui a cada passo; sem ondas, quem alimenta avisa.
 var entrada_encerrada := false
 ## Comandos de jogo aceitos, na ordem. Pausa e velocidade não entram: não mudam o resultado.
@@ -33,7 +35,7 @@ var bandeira: Posicao
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
-var _proximo_id := 1
+var _inimigos: Inimigos
 
 
 func _init(ficha_da_fase: FichaFase) -> void:
@@ -46,6 +48,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	tropas = Tropas.new(ficha_da_fase.presets)
 	combate = Combate.new(mapa, ficha_da_fase, registro)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
+	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
@@ -67,7 +70,7 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	_etapa_de_renda()
 	combate.decidir_bloqueios(tropas, inimigos)
-	_mover_inimigos()
+	_inimigos.mover()
 	_mover_tropas()
 	combate.mover_unidades(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
@@ -80,20 +83,9 @@ func avancar_passo() -> void:
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
-	if estado != Estado.EM_CURSO or rota < 0 or rota >= mapa.rotas.size():
+	if estado != Estado.EM_CURSO:
 		return null
-	var inimigo := Inimigo.new()
-	inimigo.id = _proximo_id
-	_proximo_id += 1
-	inimigo.ficha = ficha
-	inimigo.rota = rota
-	inimigo.s = 0.0
-	inimigo.vida = ficha.vida
-	inimigo.onda = maxi(onda, 0)
-	inimigos.append(inimigo)
-	registro.registrar_inimigo_criado()
-	eventos.emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
-	return inimigo
+	return _inimigos.criar(ficha, rota, onda)
 
 
 ## Um comando por linha: é o que a comparação de partidas roteirizadas confere.
@@ -335,14 +327,6 @@ func _etapa_de_renda() -> void:
 		return
 	var rodados := relogio.passo + 1 - registro.inicio_das_ondas[0]
 	economia.renda_do_passo(rodados, fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
-
-
-## O bloqueado não anda (GDD §11).
-func _mover_inimigos() -> void:
-	for inimigo in inimigos:
-		if inimigo.bloqueador != 0:
-			continue
-		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
 
 
 func _mover_tropas() -> void:
