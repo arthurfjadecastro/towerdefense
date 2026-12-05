@@ -79,15 +79,14 @@ func test_troca_a_ajudante_mais_proxima_bloqueia_o_inimigo_livre_e_a_outra_conti
 	assert_eq(primeiro.bloqueador, meio.id)
 	assert_eq(esquerda.alvo, primeiro.id)
 	assert_eq(direita.alvo, primeiro.id)
-	# O segundo nasce em s = 6,95, a 3,05 u a pé do ponto: fora do alcance na chamada 30 e dentro
-	# na 31 (s = 7, ponto (0,-18)). Antes, a ajudante de menor id é afastada para o lado: assim a
-	# mais próxima dele é a de id maior, e o desempate por id não decide.
-	_ate_a_chamada(29)
-	var segundo := _inimigo()
-	segundo.s = 6.95
-	esquerda.pos += Vector2(0.5, 0.0)
+	# O segundo aparece à mão antes da chamada 31 em s = 7, ponto (0,-18), já ao alcance (desde a
+	# N9a um inimigo que viesse andando pararia antes, para atacar quem entrasse no raio dele). A
+	# ajudante de menor id é afastada para o lado: assim a mais próxima dele é a de id maior, e o
+	# desempate por id não decide.
 	_ate_a_chamada(30)
-	assert_eq(segundo.bloqueador, 0, "fora do alcance na 30")
+	var segundo := _inimigo()
+	segundo.s = 7.0
+	esquerda.pos += Vector2(0.5, 0.0)
 	_ate_a_chamada(31)
 	assert_eq(segundo.bloqueador, direita.id, "a ajudante mais próxima larga o primeiro e bloqueia o segundo")
 	assert_eq(direita.alvo, segundo.id)

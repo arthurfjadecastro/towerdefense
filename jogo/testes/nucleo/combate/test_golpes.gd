@@ -171,7 +171,11 @@ func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
 	var infantaria := tropa.unidades[0]
 	var primeiro := _inimigo()
 	_rodar_guardando_os_ultimos_eventos(60)
-	var segundo := _inimigo()
+	# Mudou na N9a: o segundo é um arqueiro inimigo, para quem a regra do excedente (decisão #64)
+	# não vale; um corpo a corpo pararia para atacar a infantaria ocupada, e o teste é da espera.
+	var ficha_do_segundo := Fabrica.inimigo()
+	ficha_do_segundo.a_distancia = true
+	var segundo := partida.criar_inimigo(ficha_do_segundo, 0)
 	# O segundo nasce antes da chamada 61 e passa livre pelo raio (a infantaria está ocupada).
 	# O primeiro morre na 241, com o último golpe da infantaria. Na 242 o segundo está em
 	# s = 0,05 × (242 − 61) = 9,05, ao alcance: é bloqueado.

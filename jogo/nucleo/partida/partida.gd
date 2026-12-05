@@ -79,6 +79,7 @@ func avancar_passo() -> void:
 	combate.decidir_bloqueios(tropas, inimigos)
 	torres.escolher_alvos(inimigos)
 	_inimigos.mover()
+	combate.mover_inimigos_fora_da_rota(tropas, inimigos)
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
 	torres.disparar()

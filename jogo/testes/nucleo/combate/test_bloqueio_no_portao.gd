@@ -51,30 +51,44 @@ func test_a_tropa_no_portao_segura_o_inimigo_da_rota_0_dentro_do_circulo() -> vo
 
 
 func test_a_tropa_no_portao_segura_o_inimigo_da_rota_2_dentro_do_circulo() -> void:
-	_tropa_no_portao()
+	var tropa := _tropa_no_portao()
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 2)
-	# A rota 2 tem 30 u e o círculo começa em (5,0): a 3 u do portão em s = 32, 640 passos,
-	# bloqueado na chamada 641, em (3,0).
-	Ajuda.rodar(partida, 640)
-	assert_eq(inimigo.bloqueador, 0, "livre até a chamada 640")
+	# Mudou na N9a (decisão #64). A rota 2 tem 30 u e o círculo começa em (5,0); o inimigo vem por
+	# y = 0 rumo ao portão. A unidade de (0,5;0) fica a 3 u dele, em linha reta, em s = 31,5, (3,5;0),
+	# chamada 631, antes de ele entrar no alcance da tropa (3 u do portão, s = 32): ele para e a toma
+	# como presa. Anda 2 u até 1 u dela (40 passos, 631 a 670) e, no contato, ela revida: passa a
+	# bloqueá-lo, em (1,5;0).
+	var presa := tropa.unidades[0]
+	Ajuda.rodar(partida, 630)
+	assert_eq(inimigo.presa, 0)
 	Ajuda.rodar(partida, 1)
-	assert_ne(inimigo.bloqueador, 0, "bloqueado na chamada 641")
-	assert_almost_eq(inimigo.s, 32.0, 0.0001)
-	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(3, 0))
+	assert_eq(inimigo.presa, presa.id, "chamada 631")
+	assert_almost_eq(inimigo.s, 31.5, 0.0001)
+	Ajuda.rodar(partida, 38)
+	assert_eq(inimigo.bloqueador, 0, "livre até a chamada 669")
+	Ajuda.rodar(partida, 1)
+	assert_eq(inimigo.bloqueador, presa.id, "bloqueado na chamada 670")
+	assert_almost_eq(inimigo.s, 31.5, 0.0001)
+	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(1.5, 0))
 	assert_eq(partida.vidas, 20)
 
 
 func test_duas_infantarias_no_portao_seguram_um_inimigo_de_cada_rota() -> void:
 	var tropa := _tropa_no_portao()
-	var da_rota_0 := _inimigo_em(0, 21.0)
-	var da_rota_2 := _inimigo_em(2, 31.0)
-	# Cada um está a 1 u de entrar a 3 u do portão (s = 22 e s = 32): 20 passos, chamada 21.
-	Ajuda.rodar(partida, 20)
-	assert_eq(da_rota_0.bloqueador, 0)
+	# Mudou na N9a (decisão #64). O da rota 2 começa em s = 31,5, (3,5;0), já a 3 u da unidade de
+	# (0,5;0): toma-a como presa na chamada 1, encosta na 40 (2 u, 40 passos) e ela revida. O da
+	# rota 0 começa em s = 19 e entra no alcance (s = 22, (0,-3)) na chamada 61, antes de chegar a
+	# 3 u em linha reta de alguém: é bloqueado pela outra, a única livre.
+	var da_rota_0 := _inimigo_em(0, 19.0)
+	var da_rota_2 := _inimigo_em(2, 31.5)
+	Ajuda.rodar(partida, 39)
 	assert_eq(da_rota_2.bloqueador, 0)
 	Ajuda.rodar(partida, 1)
-	assert_ne(da_rota_0.bloqueador, 0, "rota 0 bloqueada")
-	assert_ne(da_rota_2.bloqueador, 0, "rota 2 bloqueada")
+	assert_eq(da_rota_2.bloqueador, tropa.unidades[0].id, "rota 2 bloqueada no revide, na 40")
+	Ajuda.rodar(partida, 20)
+	assert_eq(da_rota_0.bloqueador, 0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(da_rota_0.bloqueador, tropa.unidades[1].id, "rota 0 bloqueada na 61")
 	assert_ne(da_rota_0.bloqueador, da_rota_2.bloqueador, "cada unidade segura um")
 	var s_0 := da_rota_0.s
 	var s_2 := da_rota_2.s

@@ -88,8 +88,8 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 
 
 ## Duas ondas (rota 0 e depois rota 1), duas tropas compradas com a bandeira na rota 0 e uma
-## delas mandada para a rota 1: há bloqueio, golpes e mortes. A tropa que fica na rota 0 morre
-## nos duelos; a mandada para a rota 1 tem infantaria de 150 de vida e sobra no fim.
+## delas mandada para a rota 1: há bloqueio, ajuda, inimigos que param para atacar, golpes e
+## mortes. A mandada para a rota 1 tem infantaria de 150 de vida.
 func _partida_com_combate() -> Partida:
 	var inimigo := Fabrica.inimigo()
 	var ondas: Array[FichaOnda] = [
@@ -126,17 +126,22 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	# Âncoras de regressão: tiradas da execução, não de conta à mão. Mudam junto com qualquer
 	# mudança de regra do combate, das ondas ou do movimento; aí confira e atualize.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
-	assert_eq(a.vidas, 18)
-	# Mudou na N12 (#83): a última chegada acontece 5 u de travessia depois, 100 passos (960 → 1060);
-	# vidas e abates seguem iguais.
-	assert_eq(a.registro.passos, 1060)
-	assert_eq(a.registro.abates, 4)
+	# Mudou na N12 (#83): a última chegada acontecia 5 u de travessia depois (960 → 1060 passos).
+	# Mudou na N9a (decisão #64): antes, em cada rota, as duas unidades seguravam um inimigo cada
+	# uma em duelos iguais (morriam juntos) e o terceiro passava: 18 vidas, 4 abates, a tropa forte
+	# sobrava. Agora o 2º e o 3º de cada onda chegam a 3 u da unidade da frente antes de entrar no
+	# alcance da tropa e param para atacá-la, sem serem bloqueados; com três batendo, as unidades
+	# morrem antes dos inimigos que seguram, e os que sobram voltam à rota e passam: 16 vidas,
+	# 2 abates, 1331 passos, as quatro unidades perdidas.
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.passos, 1331)
+	assert_eq(a.registro.abates, 2)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0
 	for n in a.registro.abates_por_fonte:
 		abates_por_fonte += n
 	assert_eq(a.registro.abates, abates_por_fonte)
-	assert_false(_vidas_das_unidades(a).is_empty())
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))

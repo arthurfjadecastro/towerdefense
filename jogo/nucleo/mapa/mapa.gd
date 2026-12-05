@@ -55,9 +55,12 @@ func falta_para_o_portao(inimigo: Inimigo) -> float:
 	return comprimento_ate_o_portao(inimigo.rota) - inimigo.s
 
 
-## Onde o inimigo está: na rota enquanto o s dele cabe nela; depois, no ponto da travessia do
-## castelo, sem passar do portão.
+## Onde o inimigo está: fora do caminho (decisão #64), a posição real dele; no caminho, o ponto
+## da rota enquanto o s dele cabe nela e, depois, o da travessia do castelo, sem passar do portão.
+## Combate, torres, flechas e tela chegam ao ponto do inimigo só por aqui.
 func ponto_do(inimigo: Inimigo) -> Vector2:
+	if inimigo.fora_da_rota:
+		return inimigo.pos
 	return ponto_no_caminho(inimigo.rota, inimigo.s)
 
 
@@ -78,17 +81,21 @@ func direcao_no_caminho(rota: int, s: float) -> Vector2:
 	return r.fim().direction_to(portao)
 
 
-## Onde o inimigo está, como `Posicao`: na rota enquanto o s dele cabe nela; depois, no castelo.
+## Onde o inimigo está no caminho, como `Posicao`: na rota enquanto o s dele cabe nela; depois,
+## no castelo. Fora do caminho vale o ponto de onde ele saiu, em `s`: é por ela que a distância a
+## pé (o alcance das tropas) é medida [C].
 func posicao_do(inimigo: Inimigo) -> Posicao:
 	if inimigo.s <= rotas[inimigo.rota].comprimento:
 		return Posicao.na_rota(inimigo.rota, inimigo.s)
-	return Posicao.no_castelo(ponto_do(inimigo))
+	return Posicao.no_castelo(ponto_no_caminho(inimigo.rota, inimigo.s))
 
 
 ## Igual a `posicao_do`, para quem já calculou `ponto_do(inimigo)` e não quer calcular de novo.
 func posicao_em(inimigo: Inimigo, ponto: Vector2) -> Posicao:
 	if inimigo.s <= rotas[inimigo.rota].comprimento:
 		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	if inimigo.fora_da_rota:
+		return Posicao.no_castelo(ponto_no_caminho(inimigo.rota, inimigo.s))
 	return Posicao.no_castelo(ponto)
 
 
