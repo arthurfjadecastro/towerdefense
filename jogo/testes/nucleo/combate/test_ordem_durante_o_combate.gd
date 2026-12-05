@@ -177,3 +177,52 @@ func test_a_ordem_a_uma_tropa_nao_solta_o_combate_de_outra() -> void:
 	assert_eq(partida.mover_tropa(segunda.id, Vector2(-15, 0)), Recusa.NENHUMA)
 	assert_eq(primeira.unidades[0].alvo, inimigo.id)
 	assert_eq(inimigo.bloqueador, primeira.unidades[0].id)
+
+
+func test_a_ordem_solta_todas_as_unidades_e_todos_os_inimigos_da_tropa() -> void:
+	var tropa := _tropa_em(10.0)
+	var atras := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	var na_frente := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	atras.s = 7.5
+	na_frente.s = 8.0
+	_rodar(1)
+	# Os dois estão ao alcance (|10 − s| ≤ 3) e cada um prende uma das duas unidades.
+	assert_eq(na_frente.bloqueador, tropa.unidades[0].id)
+	assert_eq(atras.bloqueador, tropa.unidades[1].id)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, 0)
+	assert_eq(atras.bloqueador, 0)
+	assert_eq(na_frente.bloqueador, 0)
+
+
+func test_ordem_a_uma_tropa_mantem_presa_a_outra_na_mesma_rota() -> void:
+	var a := _tropa_em(10.0)
+	var b := _tropa_em(15.0)
+	var do_a := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	var do_b := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	do_a.s = 8.0
+	do_b.s = 13.0
+	_rodar(1)
+	# Em s = 8 só A alcança (|15 − 8| = 7 > 3). Em s = 13 as duas alcançam; a unidade livre mais
+	# próxima de (0,-12) é uma de B, que está em torno de (0,-10).
+	var unidades_de_b: Array[int] = []
+	for unidade in b.unidades:
+		unidades_de_b.append(unidade.id)
+	assert_true(unidades_de_b.has(do_b.bloqueador), "o inimigo de s = 13 está preso a B")
+	assert_ne(do_a.bloqueador, 0)
+	var presa_de_b := b.unidades[unidades_de_b.find(do_b.bloqueador)]
+	assert_eq(partida.mover_tropa(a.id, Vector2(0, 0)), Recusa.NENHUMA)
+	assert_eq(do_a.bloqueador, 0)
+	assert_eq(do_b.bloqueador, presa_de_b.id)
+	assert_eq(presa_de_b.alvo, do_b.id)
+
+
+func test_ordem_com_a_partida_encerrada_e_recusada_e_os_vinculos_continuam() -> void:
+	var tropa := _tropa_em(10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(CONTATO)
+	partida.desistir()
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
