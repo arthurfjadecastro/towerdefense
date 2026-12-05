@@ -114,6 +114,7 @@ func _ready() -> void:
 	_atualizar_proxima_onda()
 	_atualizar_tropas_e_bandeira()
 	_pausas.atualizar()
+	_pausas.ouvir_a_aba_do_navegador()
 
 
 ## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
@@ -204,6 +205,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if _pausas != null:
+		_pausas.parar_de_ouvir_a_aba_do_navegador()
 	var tamanho_do_viewport := get_viewport().size_changed
 	if tamanho_do_viewport.is_connected(_ao_mudar_o_tamanho):
 		tamanho_do_viewport.disconnect(_ao_mudar_o_tamanho)

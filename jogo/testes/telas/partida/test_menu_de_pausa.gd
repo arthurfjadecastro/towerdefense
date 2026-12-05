@@ -258,3 +258,34 @@ func test_os_botoes_do_menu_tem_pelo_menos_120_de_altura_e_cabem_em_todas_as_tel
 			assert_true(visivel.encloses(rect), "%s cabe em %d" % [nome, altura])
 		var texto: Rect2 = tela.get_node("%TextoDaConfirmacao").get_global_rect()
 		assert_true(visivel.encloses(texto), "o texto da confirmação cabe em %d (%s)" % [altura, texto])
+
+
+## No navegador o Godot só avisa a perda de foco do canvas; a aba escondida chega pelo evento
+## `visibilitychange` da página, que a ligação das pausas ouve (só no export web).
+func test_a_aba_escondida_pausa_pelo_menu() -> void:
+	var tela := await _montar()
+	tela.partida.chamar_primeira_onda()
+	tela._pausas.ao_mudar_a_visibilidade(true)
+	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.MENU)
+	assert_true(_menu(tela).visible)
+
+
+func test_a_aba_que_volta_a_ficar_visivel_nao_tira_a_pausa() -> void:
+	var tela := await _montar()
+	tela._pausas.ao_mudar_a_visibilidade(true)
+	tela._pausas.ao_mudar_a_visibilidade(false)
+	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.MENU, "continua em pausa até o jogador tocar em Continuar")
+	assert_true(_menu(tela).visible)
+
+
+func test_a_aba_visivel_sozinha_nao_pausa() -> void:
+	var tela := await _montar()
+	tela._pausas.ao_mudar_a_visibilidade(false)
+	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
+
+
+func test_fora_do_navegador_ouvir_a_aba_nao_faz_nada_e_sair_da_arvore_nao_quebra() -> void:
+	var tela := await _montar()
+	tela.get_parent().remove_child(tela)
+	tela.free()
+	assert_true(true)

@@ -22,6 +22,8 @@ var _partida: Partida
 var _acoes: BarraDeAcoes
 var _torres: LigacaoDasTorres
 var _pausa_anterior := Relogio.Pausa.NENHUMA
+## A escuta do `visibilitychange` da página (só no export web); guardada para não ser coletada.
+var _escuta: JavaScriptObject
 
 
 ## Cria a marca como filha da `tela`, que é a dona dos nomes únicos. A marca fica na margem de
@@ -90,6 +92,32 @@ func abrir_o_menu() -> void:
 ## menu. Ao voltar o jogo segue em pausa, o jogador toca em `Continuar`. Com o menu já aberto, nada.
 func perdeu_o_foco() -> void:
 	abrir_o_menu()
+
+
+## No navegador o Godot só avisa a perda de foco do canvas; a aba escondida (troca de aba, tela
+## apagada) chega pelo evento `visibilitychange` da página. Fora do export web não faz nada.
+func ouvir_a_aba_do_navegador() -> void:
+	if not OS.has_feature("web") or _escuta != null:
+		return
+	_escuta = JavaScriptBridge.create_callback(_ao_mudar_a_aba)
+	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _escuta)
+
+
+func parar_de_ouvir_a_aba_do_navegador() -> void:
+	if _escuta == null:
+		return
+	JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _escuta)
+	_escuta = null
+
+
+## Aba escondida: pausa pelo menu. Ao voltar a ficar visível nada muda: o jogo segue em pausa.
+func ao_mudar_a_visibilidade(escondida: bool) -> void:
+	if escondida:
+		perdeu_o_foco()
+
+
+func _ao_mudar_a_aba(_argumentos: Array) -> void:
+	ao_mudar_a_visibilidade(bool(JavaScriptBridge.get_interface("document").hidden))
 
 
 func _ao_continuar() -> void:
