@@ -32,6 +32,9 @@ extends Resource
 @export var renda_de_ouro_por_segundo: int
 ## Fração do custo da unidade devolvida em Comida quando ela morre (GDD §4.4).
 @export var retorno_por_unidade_morta: float
+## Quanto a unidade sem alvo e fora do lugar é mais rápida que o normal para voltar ao bloco
+## (1 = igual à tropa, que nunca a alcançaria).
+@export var fator_de_reagrupamento := 1.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).

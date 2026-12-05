@@ -20,6 +20,7 @@ static func fase_de_teste() -> FichaFase:
 	f.renda_de_ouro_por_segundo = 1
 	f.retorno_por_unidade_morta = 0.15
 	f.extra_da_antecipacao = 0.10
+	f.fator_de_reagrupamento = 1.0
 	f.rotas = [
 		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
 		PackedVector2Array([Vector2(-25, 0), Vector2(-5, 0)]),

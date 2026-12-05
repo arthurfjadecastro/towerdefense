@@ -455,4 +455,5 @@ renda_de_comida_por_segundo = 1
 renda_de_ouro_por_segundo = 1
 retorno_por_unidade_morta = 0.15
 extra_da_antecipacao = 0.1
+fator_de_reagrupamento = 1.5
 presets = Array[ExtResource("preset")]([SubResource("preset_1"), SubResource("preset_2"), SubResource("preset_3")])

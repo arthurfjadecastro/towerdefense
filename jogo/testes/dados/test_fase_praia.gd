@@ -77,6 +77,7 @@ func test_economia_da_praia() -> void:
 	assert_eq(ficha.renda_de_comida_por_segundo, 1)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 1)
 	assert_eq(ficha.retorno_por_unidade_morta, 0.15)
+	assert_eq(ficha.fator_de_reagrupamento, 1.5)
 	assert_eq(ficha.extra_da_antecipacao, 0.10)
 
 
