@@ -172,6 +172,7 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo da sprint | Não |
 | `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Pergunta o essencial e cria a issue | Cria issue |
 | `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, com links | Não |
+| `progresso` | progresso, como estamos na sprint, em que pé estamos, barras | Todos | Barras e percentuais: histórias entregues, homologação, decisões, PRs com testes verdes e a sprint; mais o que falta | Não |
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
 | `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
 | `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
@@ -192,7 +193,7 @@ Como o `aprovar` funciona:
 | PC do Arthur | Faz o merge (também ao repetir `aprovar` depois da marca do celular), se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. Quando o PC 24h chegar (próximo plano), ele fará esse merge sozinho. |
 | Agente do PC | Nunca aprova. |
 
-Comandos que só leem (`menu`, `briefing`, `pendencias`, `testar`, `ajuda`, `rastrear`, `metricas`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
+Comandos que só leem (`menu`, `briefing`, `pendencias`, `progresso`, `testar`, `ajuda`, `rastrear`, `metricas`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
 
 Regra de ouro das ideias: o `novo` **nunca** coloca nada direto na sprint. A issue entra como `entrada` (ou `futuro`, se for para depois).
 
@@ -283,6 +284,10 @@ Diga `rastrear o #N`. O Claude mostra a árvore: a hipótese (o porquê), o épi
 ### Como ver as métricas
 
 Diga "métricas" ou "como estamos indo": o Claude roda `python tools/esteira.py metricas --sprint "<Sprint atual do docs/ROADMAP.md>"` e mostra os números da sprint em andamento. No `fechar sprint`, antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com a sprint anterior. "Sem dados" é normal nas primeiras sprints.
+
+### Como ver o progresso
+
+Diga "progresso", "como estamos na sprint" ou escolha essa opção no menu do "oi": o Claude roda `python tools/esteira.py progresso --pessoa <Arthur|John>` e mostra barras com percentuais (histórias entregues, homologação, decisões, PRs com testes verdes e a sprint), seguidas do que falta entregar, dos pedidos esperando decisão e dos PRs com teste falhando. "Sem dados" quer dizer que não há o que contar (ou que o GitHub não respondeu); nenhuma barra é inventada.
 
 ### Decisões que travam histórias
 

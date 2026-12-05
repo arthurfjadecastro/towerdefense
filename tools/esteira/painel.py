@@ -421,7 +421,8 @@ def montar_menu(p: Painel) -> list[str]:
         menu.append('Testar')
     if p.pessoa == 'John' and esperando_arthur:
         menu.append('Ver o que espera o Arthur')
-    menu += ['O que está comigo', 'Andamento completo', 'Adicionar algo novo']
+    menu += ['O que está comigo', 'Andamento completo', 'Como estamos na sprint (barras de progresso)',
+             'Adicionar algo novo']
     if p.sprint.get('Etapa') == 'revisão' or p.sprint.get('_restam', 0) < 0:
         menu.append('Fechar a sprint')
     menu.append('Gestão (riscos, decisões, roadmap, sprint)')
