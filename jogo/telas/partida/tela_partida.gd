@@ -14,6 +14,8 @@ const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
 const TAMANHO_DO_TEXTO_DA_BARRA := 48
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
+const LADO_DO_SINALIZADOR := 130
+const TAMANHO_DO_TEXTO_DO_SINALIZADOR := 30
 const TAMANHO_DO_TEXTO_FIM := 96
 const ALTURA_DO_BOTAO_FIM := 140
 ## Vidas do castelo no modo de carga: a partida não pode acabar durante a medição.
@@ -37,6 +39,11 @@ var _vidas: Label
 var _comida: Label
 var _ouro: Label
 var _onda: Label
+var _sinalizadores: Control
+var _painel_da_onda: PainelDaOnda
+var _toque_duplo := ToqueDuplo.new()
+## Quantas ondas tinham começado quando os sinalizadores foram feitos pela última vez (-1: nunca).
+var _iniciadas_vistas := -1
 var _medidas: Label
 var _painel_fim: PanelContainer
 var _texto_fim: Label
@@ -76,6 +83,7 @@ func _ready() -> void:
 	_montar_interface()
 	_enquadrar()
 	_atualizar_barra()
+	_atualizar_proxima_onda()
 
 
 func _enter_tree() -> void:
@@ -101,6 +109,7 @@ func _process(delta: float) -> void:
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_barra()
+	_atualizar_proxima_onda()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
@@ -152,6 +161,109 @@ func _medir(microssegundos: int, passos: int) -> void:
 		partida.inimigos.size(), roundi(Engine.get_frames_per_second()), ms_por_passo]
 
 
+## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
+## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
+func tocar_sinalizador(rota: int, agora_ms: int) -> void:
+	if _toque_duplo.tocar(rota, agora_ms):
+		_painel_da_onda.visible = false
+		_pedir_comando_de_onda(&"toque_duplo")
+	else:
+		_painel_da_onda.visible = true
+		_atualizar_painel()
+
+
+## Antes da primeira onda chama a primeira; depois, antecipa. A partida pode recusar
+## (pausa, fim de partida) e a tela não guarda estado próprio: o próximo quadro mostra o que vale.
+func _pedir_comando_de_onda(origem: StringName) -> void:
+	if partida.ondas.ja_comecou():
+		partida.antecipar_onda(origem)
+	else:
+		partida.chamar_primeira_onda()
+	_atualizar_proxima_onda()
+
+
+func _ao_pedir_acao_do_painel() -> void:
+	_painel_da_onda.visible = false
+	_pedir_comando_de_onda(&"botao")
+
+
+func _ao_pedir_fechar_o_painel() -> void:
+	_painel_da_onda.visible = false
+
+
+## Refaz os sinalizadores e o destaque do mapa quando a próxima onda muda, atualiza a contagem
+## deles e o painel aberto. Com a partida encerrada ou sem próxima onda, nada sobra.
+func _atualizar_proxima_onda() -> void:
+	var ondas := partida.ondas
+	var ha_proxima := ondas.ha_proxima() and partida.estado == Partida.Estado.EM_CURSO
+	if ondas.iniciadas != _iniciadas_vistas or (not ha_proxima and _sinalizadores.get_child_count() > 0):
+		_iniciadas_vistas = ondas.iniciadas
+		_refazer_sinalizadores(ondas.proxima() if ha_proxima else null)
+	if not ha_proxima:
+		_painel_da_onda.visible = false
+		return
+	var rotulo := _rotulo_do_sinalizador_abaixo_da_letra()
+	for botao: Button in _sinalizadores.get_children():
+		botao.text = "%s\n%s" % [botao.get_meta("letra"), rotulo]
+	if _painel_da_onda.visible:
+		_atualizar_painel()
+
+
+func _rotulo_do_sinalizador_abaixo_da_letra() -> String:
+	var passos := partida.ondas.passos_para_a_proxima(partida.relogio.passo)
+	if passos < 0:
+		return "Iniciar"
+	return str(ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO))
+
+
+func _refazer_sinalizadores(proxima: FichaOnda) -> void:
+	for filho in _sinalizadores.get_children():
+		_sinalizadores.remove_child(filho)
+		filho.queue_free()
+	var rotas := ResumoDaOnda.rotas(proxima)
+	vista.destacar_rotas(rotas)
+	for rota in rotas:
+		var botao := Button.new()
+		botao.name = "Sinalizador%d" % rota
+		botao.set_meta("letra", ResumoDaOnda.nome_da_rota(rota))
+		botao.set_meta("rota", rota)
+		botao.custom_minimum_size = Vector2(LADO_DO_SINALIZADOR, LADO_DO_SINALIZADOR)
+		botao.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DO_SINALIZADOR)
+		botao.pressed.connect(func() -> void: tocar_sinalizador(rota, Time.get_ticks_msec()))
+		botao.text = "%s
+%s" % [ResumoDaOnda.nome_da_rota(rota), _rotulo_do_sinalizador_abaixo_da_letra()]
+		_sinalizadores.add_child(botao)
+		botao.size = botao.get_combined_minimum_size()
+	_posicionar_sinalizadores()
+
+
+## Centrado no início da rota, puxado para dentro da área do mapa se sair dela.
+func _posicionar_sinalizadores() -> void:
+	var area := _area_do_mapa()
+	for botao: Button in _sinalizadores.get_children():
+		var inicio := vista.na_tela(partida.mapa.rotas[botao.get_meta("rota")].inicio())
+		var canto := inicio - botao.size / 2.0
+		canto.x = clampf(canto.x, area.position.x, maxf(area.position.x, area.end.x - botao.size.x))
+		canto.y = clampf(canto.y, area.position.y, maxf(area.position.y, area.end.y - botao.size.y))
+		botao.position = canto
+
+
+func _atualizar_painel() -> void:
+	var proxima := partida.ondas.proxima()
+	if proxima == null:
+		_painel_da_onda.visible = false
+		return
+	_painel_da_onda.mostrar_onda("Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()],
+			ResumoDaOnda.texto(proxima), _rotulo_do_botao_da_onda())
+
+
+func _rotulo_do_botao_da_onda() -> String:
+	if not partida.ondas.ja_comecou():
+		return "Começar"
+	var premio := partida.premio_de_antecipar_agora()
+	return "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
+
+
 func _atualizar_barra() -> void:
 	_vidas.text = "Vidas %d" % partida.vidas
 	_comida.text = "Comida %d" % partida.economia.comida
@@ -201,6 +313,8 @@ func _enquadrar_no_fim_do_quadro() -> void:
 func _enquadrar() -> void:
 	enquadramentos += 1
 	vista.enquadrar(_area_do_mapa())
+	if _sinalizadores != null:
+		_posicionar_sinalizadores()
 
 
 func _montar_interface() -> void:
@@ -244,6 +358,24 @@ func _montar_interface() -> void:
 	_medidas.visible = carga > 0
 	coluna.add_child(_medidas)
 	_medidas.owner = self
+
+	_sinalizadores = Control.new()
+	_sinalizadores.name = "Sinalizadores"
+	_sinalizadores.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sinalizadores.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_registrar(_sinalizadores)
+
+	_painel_da_onda = PainelDaOnda.new()
+	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_painel_da_onda.offset_left = MARGEM_LATERAL
+	_painel_da_onda.offset_right = -MARGEM_LATERAL
+	_painel_da_onda.offset_bottom = -MARGEM_DE_BAIXO
+	_painel_da_onda.offset_top = -MARGEM_DE_BAIXO
+	_painel_da_onda.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_painel_da_onda)
+	_painel_da_onda.montar(self)
+	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
+	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
 
 	var centro := CenterContainer.new()
 	centro.name = "CentroDoFim"

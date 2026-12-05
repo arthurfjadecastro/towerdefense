@@ -16,6 +16,8 @@ const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
+## Quanto a rota da próxima onda clareia (GDD §3.1: o caminho da próxima onda aparece no mapa).
+const CLAREAR_ROTA_DESTACADA := 0.25
 const FAIXA_DO_MAR := 3.0
 const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
 const RAIO_DO_PONTO_DE_TORRE := 1.5
@@ -32,6 +34,8 @@ const Y_DO_PONTO_DE_TORRE := 0.15
 var camera: Camera3D
 
 var _fase: FichaFase
+## Um material por peça de cada rota, na ordem das rotas da fase.
+var _materiais_das_rotas: Array[Array] = []
 
 
 ## Cria chão, mar, rotas, círculo e corpo do castelo, pontos de torre e a câmera.
@@ -41,6 +45,7 @@ func montar(fase: FichaFase) -> void:
 		remove_child(filho)
 		filho.queue_free()
 	_fase = fase
+	_materiais_das_rotas.clear()
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR
 	ambiente.background_color = COR_DO_FUNDO
@@ -58,7 +63,7 @@ func montar(fase: FichaFase) -> void:
 	rotas.name = "Rotas"
 	add_child(rotas)
 	for pontos in fase.rotas:
-		_montar_rota(rotas, pontos, fase.largura_da_rota)
+		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
 
 	_disco(self, "CirculoDoCastelo", fase.raio_do_castelo, ESPESSURA, no_mundo(fase.portao) + Vector3(0, Y_DO_CIRCULO, 0), COR_DO_CIRCULO)
 	_caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
@@ -107,15 +112,34 @@ func pontos_de_enquadramento() -> PackedVector3Array:
 	return pontos
 
 
-func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> void:
+## Clareia as rotas de `indices` e devolve as outras à cor normal.
+func destacar_rotas(indices: Array[int]) -> void:
+	for i in _materiais_das_rotas.size():
+		var cor := COR_DA_ROTA.lightened(CLAREAR_ROTA_DESTACADA) if indices.has(i) else COR_DA_ROTA
+		for material: StandardMaterial3D in _materiais_das_rotas[i]:
+			material.albedo_color = cor
+
+
+func cor_da_rota(indice: int) -> Color:
+	if indice < 0 or indice >= _materiais_das_rotas.size() or _materiais_das_rotas[indice].is_empty():
+		return COR_DA_ROTA
+	return _materiais_das_rotas[indice][0].albedo_color
+
+
+## Devolve os materiais das peças da rota.
+func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> Array:
+	var materiais := []
 	for i in range(pontos.size() - 1):
 		var de := pontos[i]
 		var ate := pontos[i + 1]
 		var trecho := _caixa(pai, "Trecho", Vector3(largura, ESPESSURA, de.distance_to(ate)),
 				Vector3((de.x + ate.x) / 2.0, Y_DA_ROTA, (de.y + ate.y) / 2.0), COR_DA_ROTA)
 		trecho.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
+		materiais.append(trecho.mesh.material)
 	for ponto in pontos:
-		_disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
+		var junta := _disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
+		materiais.append(junta.mesh.material)
+	return materiais
 
 
 func _caixa(pai: Node3D, nome: String, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:

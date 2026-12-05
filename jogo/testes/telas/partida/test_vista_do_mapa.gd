@@ -72,3 +72,38 @@ func test_montar_de_novo_limpa_o_que_a_primeira_chamada_criou() -> void:
 	assert_eq(ambientes.size(), 1)
 	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
 	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)
+
+
+func test_rotas_comecam_todas_na_cor_normal() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	for i in 3:
+		assert_eq(vista.cor_da_rota(i), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_destacar_rotas_clareia_so_as_pedidas() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0, 2] as Array[int])
+	var clara := VistaDoMapa.COR_DA_ROTA.lightened(0.25)
+	assert_eq(vista.cor_da_rota(0), clara)
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_rota(2), clara)
+
+
+func test_destacar_de_novo_devolve_as_outras_a_cor_normal() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0] as Array[int])
+	vista.destacar_rotas([1] as Array[int])
+	assert_eq(vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA.lightened(0.25))
+	vista.destacar_rotas([] as Array[int])
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_destacar_rota_inexistente_nao_da_erro() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([7] as Array[int])
+	assert_eq(vista.cor_da_rota(7), VistaDoMapa.COR_DA_ROTA)
