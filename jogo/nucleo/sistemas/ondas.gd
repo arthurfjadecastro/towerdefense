@@ -146,6 +146,8 @@ func entradas_de(passo: int) -> Array[EntradaDeOnda]:
 	return devidas
 
 
-## Todas as ondas começaram e já entrou o último inimigo.
+## Todas as ondas começaram e já entrou o último inimigo. Com zero ondas é verdadeiro desde o
+## começo; por isso a `Partida` não usa isto numa fase sem ondas, em que quem alimenta a partida
+## (a tela no modo de carga, um teste) diz quando a entrada acabou.
 func entrada_encerrada() -> bool:
 	return not ha_proxima() and _fila.is_empty()

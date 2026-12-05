@@ -215,8 +215,10 @@ func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
 	return ",".join(ids)
 
 
-## Cria os inimigos que as ondas entregam neste passo.
+## Cria os inimigos que as ondas entregam neste passo e copia delas `entrada_encerrada`.
 func _etapa_de_ondas() -> void:
+	# Fase sem ondas: `ondas.entrada_encerrada()` seria verdadeiro desde o começo (vitória no
+	# primeiro passo); quem alimenta a partida controla `entrada_encerrada`.
 	if ondas.total() == 0:
 		return
 	for entrada in ondas.entradas_do_passo(relogio.passo):
