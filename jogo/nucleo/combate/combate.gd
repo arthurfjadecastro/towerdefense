@@ -38,6 +38,7 @@ var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
 var _presas: Presas
+var _passagens: Passagens
 ## Os golpes do passo nos inimigos, ainda não aplicados: id do alvo -> os golpes, na ordem em que
 ## saíram. O dano de outra fonte (`somar_dano`) entra antes dos golpes corpo a corpo, e
 ## `trocar_golpes` aplica tudo junto e esvazia.
@@ -51,6 +52,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_registro = registro
 	_eventos = eventos
 	_presas = Presas.new(mapa, fase, registro)
+	_passagens = Passagens.new(mapa, registro)
 
 
 ## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
@@ -108,7 +110,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_bloquear_livres(paradas, livres, a_pe, por_id)
 	_distribuir_ajuda(paradas, inimigos)
 	_presas.escolher(tropas, inimigos)
-	_acompanhar_passagens(paradas, livres, a_pe)
+	_passagens.acompanhar(paradas, livres, a_pe)
 
 
 ## Os inimigos livres, do mais avançado para o menos, ficam cada um com a unidade mais próxima
@@ -134,47 +136,7 @@ func _bloquear_livres(paradas: Array[Parada], livres: Array[Inimigo], a_pe: Arra
 		if escolhida != null:
 			escolhida.alvo = inimigo.id
 			inimigo.bloqueador = escolhida.id
-			_encerrar_passagem(inimigo, escolhida)
-
-
-## Registro do bloqueio (H-05) [C]: o inimigo livre que esteve ao alcance de uma tropa parada e
-## sai dele pelo lado do castelo (menos caminho até o portão que o ponto de defesa) sem ter sido
-## bloqueado por ela passou por ela; conta uma vez por par (inimigo, tropa), na onda dele. Tropa
-## que saiu de campo ou foi mandada andar antes disso não conta. O alcance é o maior raio entre as
-## unidades dela, a pé do ponto de defesa, como o do bloqueio.
-func _acompanhar_passagens(paradas: Array[Parada], livres: Array[Inimigo], a_pe: Array[PackedFloat64Array]) -> void:
-	for j in livres.size():
-		var inimigo := livres[j]
-		if inimigo.bloqueador != 0:
-			continue
-		# Fora do caminho ele não passa por ninguém (o s não muda): só pode entrar no alcance.
-		var fora := inimigo.fora_da_rota
-		var falta := _mapa.falta_para_o_portao(inimigo)
-		var dentro: Array[int] = []
-		var saiu_para_o_castelo: Array[int] = []
-		for i in paradas.size():
-			if a_pe[j][i] <= paradas[i].alcance + Mapa.FOLGA_DO_ALCANCE:
-				dentro.append(paradas[i].tropa.id)
-			elif falta < paradas[i].falta:
-				saiu_para_o_castelo.append(paradas[i].tropa.id)
-		var seguem: Array[int] = []
-		for id in inimigo.ao_alcance_de:
-			if dentro.has(id) or fora:
-				seguem.append(id)
-			elif saiu_para_o_castelo.has(id):
-				inimigo.passagens_encerradas.append(id)
-				_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
-		for id in dentro:
-			if not seguem.has(id) and not inimigo.passagens_encerradas.has(id):
-				seguem.append(id)
-		inimigo.ao_alcance_de = seguem
-
-
-## O inimigo bloqueado por uma unidade não conta passagem pela tropa dela.
-static func _encerrar_passagem(inimigo: Inimigo, bloqueadora: Unidade) -> void:
-	inimigo.ao_alcance_de.erase(bloqueadora.tropa)
-	if not inimigo.passagens_encerradas.has(bloqueadora.tropa):
-		inimigo.passagens_encerradas.append(bloqueadora.tropa)
+			Passagens.encerrar(inimigo, escolhida)
 
 
 ## Desempate de quem bloqueia, à mesma distância [C]: a livre antes da ajudante (que teria de
@@ -312,7 +274,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 			presa.alvo = inimigo.id
 			inimigo.bloqueador = presa.id
 			inimigo.presa = 0
-			_encerrar_passagem(inimigo, presa)
+			Passagens.encerrar(inimigo, presa)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
@@ -375,7 +337,7 @@ func _passar_o_bloqueio(tropas: Tropas, inimigos: Array[Inimigo], morta: Unidade
 		inimigo.bloqueador = 0
 		if herdeira != null:
 			inimigo.bloqueador = herdeira.id
-			_encerrar_passagem(inimigo, herdeira)
+			Passagens.encerrar(inimigo, herdeira)
 
 
 ## A ordem do jogador soltou a unidade: o inimigo que ela bloqueava fica livre e, se ninguém o
