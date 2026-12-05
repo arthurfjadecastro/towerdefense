@@ -148,7 +148,7 @@ func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Ini
 	if grupos.is_empty():
 		return
 	for inimigo in livres:
-		var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+		var no_caminho := _mapa.ponto_no_caminho_do(inimigo)
 		var desvio := _desvio_de(inimigo, no_caminho)
 		_caminho.append(no_caminho)
 		_onde.append(_mapa.posicao_do(inimigo))
@@ -198,7 +198,7 @@ func ao_alcance_de(grupo: Grupo, inimigo: Inimigo, raio: float) -> bool:
 ## entre os livres e fora da decisão de bloqueios (a ordem do jogador).
 static func alcanca(mapa: Mapa, posicao: Posicao, ponto: Vector2, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	var no_caminho := mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+	var no_caminho := mapa.ponto_no_caminho_do(inimigo)
 	var desvio := _desvio_de(inimigo, no_caminho)
 	if _minimo(ponto, inimigo, no_caminho, desvio) > limite:
 		return false

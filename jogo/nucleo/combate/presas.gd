@@ -63,7 +63,7 @@ func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 		if presa != null:
 			inimigo.pos = Mapa.aproximar(inimigo.pos, presa.pos, passo, _fase.contato_corpo_a_corpo)
 			continue
-		var volta := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+		var volta := _mapa.ponto_no_caminho_do(inimigo)
 		if Mapa.chega_no_passo(inimigo.pos, volta, passo):
 			inimigo.pos = volta
 			inimigo.fora_da_rota = false

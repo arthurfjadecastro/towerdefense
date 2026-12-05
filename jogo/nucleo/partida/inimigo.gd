@@ -34,3 +34,8 @@ var passagens_encerradas: Array[int] = []
 var espera: int
 ## De quem veio o último dano. É por ela que a morte é contada.
 var fonte_do_ultimo_dano := Fonte.Tipo.NENHUMA
+## Guardado e lido só pelo `Mapa` (`ponto_no_caminho_do`): o ponto do caminho em `s` e o `s` e a
+## rota em que foi medido. O ponto é pedido muitas vezes por passo e só muda quando ele anda.
+var ponto_guardado := Vector2.ZERO
+var s_do_ponto_guardado := NAN
+var rota_do_ponto_guardado := -1
