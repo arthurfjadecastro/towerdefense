@@ -24,6 +24,8 @@ var comandos: Array[Comando] = []
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
+## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
+var bandeira: Posicao
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -37,6 +39,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
+	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -193,6 +196,18 @@ func repetir_ultima_tropa() -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	_comprar(unidades, &"repetir")
+	return Recusa.NENHUMA
+
+
+## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas
+## tropas que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
+func mover_bandeira(ponto: Vector2) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	bandeira = mapa.posicao_mais_proxima(ponto)
+	registro.movimentos_da_bandeira += 1
+	comandos.append(Comando.new(relogio.passo, &"mover_bandeira", { "x": ponto.x, "y": ponto.y }))
 	return Recusa.NENHUMA
 
 
