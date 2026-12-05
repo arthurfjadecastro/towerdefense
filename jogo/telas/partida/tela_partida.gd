@@ -6,7 +6,7 @@ extends Control
 
 signal voltar
 
-## Modo normal: o toque no castelo abre o painel de treinar. Bandeira: o próximo toque no chão move a bandeira.
+## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
 enum Modo { NORMAL, BANDEIRA }
 
 const MARGEM_DO_RECORTE := 72
@@ -19,8 +19,6 @@ const FOLGA_DO_MAPA := 16
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 const TAMANHO_DO_TEXTO_DA_BARRA := 40
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
-const TAMANHO_DO_TEXTO_FIM := 96
-const ALTURA_DO_BOTAO_FIM := 140
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -29,6 +27,12 @@ var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
 var desenho_da_bandeira: DesenhoDaBandeira
 var desenho_da_selecao: DesenhoDaSelecao
+var desenho_de_torres: DesenhoDeTorres:
+	get:
+		return _torres.desenho_de_torres
+var desenho_de_flechas: DesenhoDeFlechas:
+	get:
+		return _torres.desenho_de_flechas
 ## Id da tropa selecionada com o dedo, ou 0.
 var tropa_selecionada: int:
 	get:
@@ -50,6 +54,7 @@ var _onda: Label
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
+var _torres: LigacaoDasTorres
 var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
@@ -58,8 +63,7 @@ var _faixa_do_modo: FaixaDoModo
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
 var _medidas: Label
-var _painel_fim: PanelContainer
-var _texto_fim: Label
+var _fim: PainelDoFim
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
 
@@ -137,7 +141,10 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 			partida.mover_bandeira(ponto)
 			_definir_modo(Modo.NORMAL)
 		Modo.NORMAL:
-			if ponto_da_tela.y < _barra.get_global_rect().end.y or _selecao.tocar(ponto_da_tela):
+			if ponto_da_tela.y < _barra.get_global_rect().end.y:
+				return
+			# Tropa tocada, ponto de torre, ordem para a tropa selecionada, castelo, nada.
+			if _selecao.tocar_na_tropa(ponto_da_tela) or _torres.tocar(ponto_da_tela) 					or _selecao.ordenar(ponto_da_tela):
 				return
 			# O alto do corpo do castelo aparece acima do chão dele: confere a tela e depois o chão.
 			if vista.castelo_na_tela(ponto_da_tela) or vista.e_o_castelo(vista.no_mapa(ponto_da_tela)):
@@ -151,6 +158,7 @@ func _definir_modo(novo: Modo) -> void:
 		_selecao.limpar()
 		_painel_da_onda.visible = false
 		_castelo.fechar()
+		_torres.fechar()
 
 
 func _ao_pedir_a_bandeira() -> void:
@@ -166,12 +174,19 @@ func _abrir_o_castelo() -> void:
 	_definir_modo(Modo.NORMAL)
 	_selecao.limpar()
 	_painel_da_onda.visible = false
+	_torres.fechar()
 	_castelo.abrir()
 
 
-## O painel cobre os botões da barra: ela fica escondida enquanto ele está aberto.
+## O card da torre abre sozinho e fecha os outros painéis de baixo (nunca ficam dois abertos).
+func _ao_abrir_o_card() -> void:
+	_painel_da_onda.visible = false
+	_castelo.fechar()
+
+
+## Os painéis de baixo cobrem os botões da barra: ela fica escondida enquanto um está aberto.
 func _atualizar_a_barra_de_acoes() -> void:
-	_acoes.visible = not _castelo.painel.visible and partida.estado == Partida.Estado.EM_CURSO
+	_acoes.visible = not _castelo.painel.visible and not _torres.card.visible 			and partida.estado == Partida.Estado.EM_CURSO
 
 
 func _enter_tree() -> void:
@@ -197,6 +212,7 @@ func _process(delta: float) -> void:
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
+	_torres.atualizar()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
@@ -222,6 +238,7 @@ func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 			_sinalizadores.toque.registrar_aceito(agora_ms)
 	else:
 		_castelo.fechar()
+		_torres.fechar()
 		_painel_da_onda.visible = true
 		_atualizar_painel()
 
@@ -292,8 +309,7 @@ func _texto_da_onda() -> String:
 
 
 func _mostrar_fim() -> void:
-	_texto_fim.text = "Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota"
-	_painel_fim.visible = true
+	_fim.mostrar("Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota")
 	_acoes.visible = false
 	_castelo.fechar()
 	_definir_modo(Modo.NORMAL)
@@ -422,40 +438,19 @@ func _montar_interface() -> void:
 	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
 	painel_do_castelo.visibility_changed.connect(_atualizar_a_barra_de_acoes)
 
+	_torres = LigacaoDasTorres.new(partida, vista, self)
+	_torres.aberto.connect(_ao_abrir_o_card)
+	_torres.card.visibility_changed.connect(_atualizar_a_barra_de_acoes)
+
 	_faixa_do_modo = FaixaDoModo.new()
 	add_child(_faixa_do_modo)
 	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
 	_faixa_do_modo.cancelar_pedido.connect(_definir_modo.bind(Modo.NORMAL))
 
-	var centro := CenterContainer.new()
-	centro.name = "CentroDoFim"
-	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
-	centro.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(centro)
-	_painel_fim = PanelContainer.new()
-	_painel_fim.name = "PainelFim"
-	_painel_fim.unique_name_in_owner = true
-	_painel_fim.visible = false
-	centro.add_child(_painel_fim)
-	_painel_fim.owner = self
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, 48)
-	_painel_fim.add_child(margem)
-	var conteudo := VBoxContainer.new()
-	conteudo.add_theme_constant_override("separation", 48)
-	margem.add_child(conteudo)
-	_texto_fim = Label.new()
-	_texto_fim.name = "TextoFim"
-	_texto_fim.unique_name_in_owner = true
-	_texto_fim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_texto_fim.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_FIM)
-	conteudo.add_child(_texto_fim)
-	_texto_fim.owner = self
-	var voltar_fim := _botao_voltar("BotaoVoltarFim", ALTURA_DO_BOTAO_FIM)
-	voltar_fim.custom_minimum_size.x = 480
-	conteudo.add_child(voltar_fim)
-	voltar_fim.owner = self
+	_fim = PainelDoFim.new()
+	add_child(_fim)
+	_fim.montar(self)
+	_fim.voltar.connect(voltar.emit)
 
 
 func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:

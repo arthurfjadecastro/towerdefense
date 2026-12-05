@@ -3,7 +3,7 @@ extends PanelContainer
 ## O card da torre (GDD §9 e §13): construir num ponto vazio ou evoluir uma torre, com o que ela
 ## tem ou ganha e o custo. Não conhece a partida: recebe os textos e o que dá para comprar e avisa
 ## o que o jogador quer por sinais. Os tamanhos seguem o painel do castelo, e a altura é a mesma
-## em todo estado (o texto reserva as três linhas e o motivo reserva a dele), para o card não
+## em todo estado (o texto reserva as três linhas e o motivo divide a linha do título), para o card não
 ## pular quando o botão liga ou desliga.
 
 ## Construir ou evoluir, conforme o que o card está mostrando.
@@ -55,12 +55,17 @@ func montar(dono: Node = null) -> void:
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
 
-	_titulo = _rotulo("TituloDoCard", TAMANHO_DO_TITULO, coluna, raiz)
+	# O motivo divide a linha do título, à direita: não ocupa uma linha só dele e a altura não muda
+	# quando ele aparece. O card baixo deixa o campo à vista (e fora dos sinalizadores em 1440).
+	var cabecalho := HBoxContainer.new()
+	coluna.add_child(cabecalho)
+	_titulo = _rotulo("TituloDoCard", TAMANHO_DO_TITULO, cabecalho, raiz)
+	_titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_motivo = _rotulo("MotivoDoCard", TAMANHO_DO_TEXTO, cabecalho, raiz)
+	_motivo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_motivo.add_theme_color_override("font_color", COR_DO_MOTIVO)
 	_texto = _rotulo("TextoDoCard", TAMANHO_DO_TEXTO, coluna, raiz)
 	_texto.custom_minimum_size.y = _altura_de_linhas(_texto, LINHAS_RESERVADAS)
-	_motivo = _rotulo("MotivoDoCard", TAMANHO_DO_TEXTO, coluna, raiz)
-	_motivo.custom_minimum_size.y = _altura_de_linhas(_motivo, 1)
-	_motivo.add_theme_color_override("font_color", COR_DO_MOTIVO)
 
 	var linha := HBoxContainer.new()
 	linha.add_theme_constant_override("separation", 16)

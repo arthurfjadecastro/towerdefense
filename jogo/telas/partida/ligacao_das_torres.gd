@@ -1,0 +1,132 @@
+class_name LigacaoDasTorres
+extends RefCounted
+## Liga as torres à tela (GDD §9 e §13): decide se um toque caiu num ponto de torre, monta os
+## textos do card de construir e evoluir a partir da ficha, traduz o `comprar` nos comandos
+## `construir_torre` e `evoluir_torre` e reabastece o card e os desenhos a cada quadro. Mesmo
+## molde da `LigacaoDoCastelo` e da `SelecaoDeTropa`: a tela só repassa o toque e chama
+## `atualizar`; o card não conhece a partida e a partida não conhece o card.
+
+## O jogador abriu o card: a tela fecha os outros painéis de baixo.
+signal aberto
+
+var card: CardDaTorre
+var desenho_de_torres: DesenhoDeTorres
+var desenho_de_flechas: DesenhoDeFlechas
+
+var _partida: Partida
+var _vista: VistaDoMapa
+## O ponto de torre do card aberto, ou -1.
+var _ponto := -1
+
+
+## Cria os desenhos e o card como filhos da `tela`, que é a dona dos nomes únicos.
+func _init(partida: Partida, vista: VistaDoMapa, tela: Control) -> void:
+	_partida = partida
+	_vista = vista
+	desenho_de_torres = DesenhoDeTorres.new()
+	desenho_de_torres.name = "DesenhoDeTorres"
+	tela.add_child(desenho_de_torres)
+	desenho_de_flechas = DesenhoDeFlechas.new()
+	desenho_de_flechas.name = "DesenhoDeFlechas"
+	tela.add_child(desenho_de_flechas)
+	desenho_de_flechas.montar(partida.mapa)
+	card = CardDaTorre.new()
+	tela.add_child(card)
+	card.montar(tela)
+	card.comprar.connect(_ao_comprar)
+	card.fechar.connect(fechar)
+
+
+## Trata um toque do modo normal, já abaixo da barra do topo. Devolve verdadeiro quando caiu num
+## ponto de torre: o card daquele ponto abre. Partida encerrada: nunca abre.
+func tocar(ponto_da_tela: Vector2) -> bool:
+	if _partida.estado != Partida.Estado.EM_CURSO:
+		return false
+	var indice := _vista.ponto_de_torre_em(_vista.no_mapa(ponto_da_tela))
+	if indice < 0 or _partida.fase.torre == null:
+		return false
+	_ponto = indice
+	_mostrar()
+	aberto.emit()
+	return true
+
+
+func fechar() -> void:
+	_ponto = -1
+	card.visible = false
+	desenho_de_torres.esconder_raio()
+
+
+## Chamar a cada quadro, depois de a partida avançar. O Ouro muda, a torre evolui, a flecha anda.
+func atualizar() -> void:
+	desenho_de_torres.atualizar(_partida.torres.construidas)
+	desenho_de_flechas.atualizar(_partida.projeteis.em_voo, _partida.inimigos)
+	if _ponto < 0:
+		return
+	if _partida.estado != Partida.Estado.EM_CURSO:
+		fechar()
+		return
+	_mostrar()
+
+
+## Aceito: o card passa a mostrar o próximo estado da mesma torre. Recusado (pausa, sem Ouro): nada
+## muda e o card continua como está.
+func _ao_comprar() -> void:
+	if _ponto < 0:
+		return
+	var recusa := _partida.construir_torre(_ponto) if _partida.torres.no_ponto(_ponto) == null \
+			else _partida.evoluir_torre(_ponto)
+	if recusa == Recusa.NENHUMA:
+		_mostrar()
+
+
+## Refaz o card e o raio a partir do estado de agora.
+func _mostrar() -> void:
+	var ficha := _partida.fase.torre
+	var torre := _partida.torres.no_ponto(_ponto)
+	var ouro := _partida.economia.ouro
+	if torre == null:
+		card.mostrar("Construir torre", _linhas_do_nivel(ficha.niveis[0]), ficha.custo_ouro,
+				ouro >= ficha.custo_ouro, "Falta Ouro")
+		desenho_de_torres.esconder_raio()
+		return
+	var atual := ficha.niveis[torre.nivel]
+	if torre.nivel + 1 >= ficha.niveis.size():
+		card.mostrar("Torre no nível máximo", _linhas_do_nivel(atual), -1, false)
+		desenho_de_torres.mostrar_raio(torre.pos, atual.raio)
+		return
+	var proximo := ficha.niveis[torre.nivel + 1]
+	var exige_era := proximo.era_exigida > _partida.era
+	var motivo := "Exige a %dª era" % proximo.era_exigida if exige_era else "Falta Ouro"
+	card.mostrar("Evoluir torre", _linhas_da_evolucao(atual, proximo), proximo.custo_ouro,
+			not exige_era and ouro >= proximo.custo_ouro, motivo)
+	# O disco do próximo nível só aparece quando ele alcança mais longe.
+	desenho_de_torres.mostrar_raio(torre.pos, atual.raio, proximo.raio if proximo.raio > atual.raio else 0.0)
+
+
+static func _linhas_do_nivel(nivel: FichaNivelTorre) -> PackedStringArray:
+	var flechas := "%d flecha por disparo" if nivel.flechas_por_disparo == 1 else "%d flechas por disparo"
+	return PackedStringArray([
+		"Ataque %s por flecha" % numero(nivel.ataque_por_flecha),
+		flechas % nivel.flechas_por_disparo,
+		"Raio %s" % numero(nivel.raio),
+	])
+
+
+## Uma linha por coisa que muda do nível `de` para o nível `para`.
+static func _linhas_da_evolucao(de: FichaNivelTorre, para: FichaNivelTorre) -> PackedStringArray:
+	var linhas := PackedStringArray()
+	if not is_equal_approx(de.ataque_por_flecha, para.ataque_por_flecha):
+		linhas.append("Ataque por flecha: %s para %s" % [numero(de.ataque_por_flecha), numero(para.ataque_por_flecha)])
+	if not is_equal_approx(de.raio, para.raio):
+		linhas.append("Raio: %s para %s" % [numero(de.raio), numero(para.raio)])
+	if de.flechas_por_disparo != para.flechas_por_disparo:
+		linhas.append("Flechas por disparo: %d para %d" % [de.flechas_por_disparo, para.flechas_por_disparo])
+	return linhas
+
+
+## Sem casa decimal quando o número é inteiro; senão, vírgula como separador (10,5).
+static func numero(valor: float) -> String:
+	if is_equal_approx(valor, roundf(valor)):
+		return str(int(roundf(valor)))
+	return ("%.2f" % valor).rstrip("0").replace(".", ",")
