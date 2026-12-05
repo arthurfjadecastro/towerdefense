@@ -5,8 +5,10 @@ extends RefCounted
 ## Crescente a partir de 1.
 var id: int
 var unidades: Array[Unidade] = []
-## Nesta história, sempre o portão.
+## Nasce no portão.
 var posicao: Posicao
+## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3).
+var ponto_de_defesa: Posicao
 
 
 ## A composição, na ordem.
@@ -15,6 +17,16 @@ func fichas() -> Array[FichaUnidade]:
 	for unidade in unidades:
 		lista.append(unidade.ficha)
 	return lista
+
+
+## A tropa anda em bloco único: vale a menor velocidade entre as unidades (GDD §5.2).
+func velocidade() -> float:
+	if unidades.is_empty():
+		return 0.0
+	var menor := INF
+	for unidade in unidades:
+		menor = minf(menor, unidade.ficha.velocidade)
+	return menor
 
 
 func custo() -> int:

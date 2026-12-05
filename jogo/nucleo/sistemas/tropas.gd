@@ -47,12 +47,14 @@ func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
 	_presets[indice] = unidades.duplicate()
 
 
-## Cria a tropa e as suas unidades e guarda cópia da lista como última composição.
-func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. Sem
+## `ponto_de_defesa`, a tropa defende o lugar onde nasce. Guarda cópia das duas posições.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao, ponto_de_defesa: Posicao = null) -> Tropa:
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
-	tropa.posicao = posicao
+	tropa.posicao = posicao.copia()
+	tropa.ponto_de_defesa = (posicao if ponto_de_defesa == null else ponto_de_defesa).copia()
 	for ficha in unidades:
 		var unidade := Unidade.new()
 		unidade.id = _proximo_id_de_unidade
@@ -76,3 +78,22 @@ func por_id(id: int) -> Tropa:
 		if tropa.id == id:
 			return tropa
 	return null
+
+
+func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
+	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
+
+
+## Um passo de movimento (GDD §5.2): cada tropa fora do ponto de defesa anda o que a sua
+## velocidade dá, sem passar do destino. Devolve as que chegaram neste passo.
+func mover(mapa: Mapa, velocidade_base: float) -> Array[Tropa]:
+	var chegaram: Array[Tropa] = []
+	for tropa in em_campo:
+		if tropa.unidades.is_empty() or esta_no_ponto(tropa, mapa):
+			continue
+		var distancia := tropa.velocidade() * velocidade_base * Relogio.DURACAO_DO_PASSO
+		tropa.posicao = mapa.andar(tropa.posicao, tropa.ponto_de_defesa, distancia)
+		if esta_no_ponto(tropa, mapa):
+			tropa.posicao = tropa.ponto_de_defesa.copia()
+			chegaram.append(tropa)
+	return chegaram

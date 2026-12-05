@@ -55,3 +55,31 @@ func test_desistir_no_meio() -> void:
 	assert_eq(partida.registro.passos, 200)
 	assert_eq(partida.comandos.size(), 1)
 	assert_eq(partida.comandos[0].passo, 200)
+
+
+func _roteiro_de_tropas() -> Array[Dictionary]:
+	var infantarias: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
+		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
+		{ "passo": 50, "fazer": func(p: Partida) -> void: p.mover_tropa(1, Vector2(-15, 0)) },
+	]
+	return acoes
+
+
+func test_roteiro_de_tropas_e_reproduzivel() -> void:
+	var a := _rodar(_roteiro_de_tropas(), 700)
+	var b := _rodar(_roteiro_de_tropas(), 700)
+	assert_eq(a.registro.como_texto(), b.registro.como_texto())
+	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
+	assert_string_contains(a.registro.como_texto(), "movimentos da bandeira: 1")
+	assert_string_contains(a.registro.como_texto(), "ordens de movimento: 1")
+	for i in 2:
+		var pa := a.tropas.em_campo[i].posicao
+		var pb := b.tropas.em_campo[i].posicao
+		assert_eq(pa.rota, pb.rota)
+		assert_eq(pa.s, pb.s)
+		assert_eq(pa.ponto, pb.ponto)
+	assert_eq(a.tropas.em_campo[0].posicao.rota, 1)
+	assert_eq(a.tropas.em_campo[1].posicao.rota, 0)

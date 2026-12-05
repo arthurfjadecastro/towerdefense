@@ -33,6 +33,8 @@ func test_registro_novo_em_texto() -> void:
 		"compras por preset: 0",
 		"unidades compradas por linha: 0, 0, 0",
 		"comida gasta em tropas: 0",
+		"movimentos da bandeira: 0",
+		"ordens de movimento: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -74,6 +76,8 @@ func test_registro_preenchido_em_texto() -> void:
 		"compras por preset: 0",
 		"unidades compradas por linha: 0, 0, 0",
 		"comida gasta em tropas: 0",
+		"movimentos da bandeira: 0",
+		"ordens de movimento: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -93,7 +97,7 @@ func test_linhas_das_ondas_em_texto() -> void:
 	r.antecipacoes_por_toque_duplo = 1
 	r.passos_antecipados = 180
 	var linhas := r.como_texto().split("\n")
-	assert_eq(linhas.size(), 26)
+	assert_eq(linhas.size(), 28)
 	assert_eq(linhas[8], "início das ondas em passos: 0, 200, 400")
 	assert_eq(linhas[9], "antecipações: 1")
 	assert_eq(linhas[10], "antecipações por toque duplo: 1")
@@ -110,7 +114,7 @@ func test_linhas_da_economia_em_texto() -> void:
 	r.comida_por_antecipacao = 12
 	r.ouro_por_antecipacao = 10
 	var linhas := r.como_texto().split("\n")
-	assert_eq(linhas.size(), 26)
+	assert_eq(linhas.size(), 28)
 	assert_eq(linhas[12], "abates: 3")
 	assert_eq(linhas[13], "comida por tempo: 10")
 	assert_eq(linhas[14], "ouro por tempo: 10")
@@ -130,7 +134,7 @@ func test_compras_de_tropas_em_texto() -> void:
 	r.unidades_compradas_por_linha = [4, 2, 0]
 	r.comida_gasta_em_tropas = 620
 	var linhas := r.como_texto().split("\n")
-	var ultimas := linhas.slice(linhas.size() - 6)
+	var ultimas := linhas.slice(linhas.size() - 8, linhas.size() - 2)
 	assert_eq("\n".join(ultimas), "\n".join([
 		"tropas compradas: 3",
 		"compras por montagem: 1",
@@ -161,3 +165,14 @@ func test_registrar_compra_de_origem_desconhecida_nao_passa_em_silencio() -> voi
 	r.registrar_compra(lista, &"outra", 140)
 	assert_push_error("origem de compra desconhecida")
 	assert_eq(r.tropas_compradas, 0)
+
+
+func test_linhas_da_bandeira_e_das_ordens_em_texto() -> void:
+	var r := Registro.new(3)
+	r.movimentos_da_bandeira = 2
+	r.ordens_de_movimento = 5
+	var linhas := r.como_texto().split("
+")
+	assert_eq(linhas.size(), 28)
+	assert_eq(linhas[26], "movimentos da bandeira: 2")
+	assert_eq(linhas[27], "ordens de movimento: 5")

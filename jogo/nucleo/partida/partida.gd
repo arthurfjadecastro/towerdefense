@@ -24,6 +24,8 @@ var comandos: Array[Comando] = []
 var ondas: Ondas
 var economia: Economia
 var tropas: Tropas
+## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
+var bandeira: Posicao
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -37,6 +39,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
+	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -57,6 +60,7 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	_etapa_de_renda()
 	_mover_inimigos()
+	_mover_tropas()
 	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
@@ -196,6 +200,33 @@ func repetir_ultima_tropa() -> StringName:
 	return Recusa.NENHUMA
 
 
+## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas
+## tropas que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
+func mover_bandeira(ponto: Vector2) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	bandeira = mapa.posicao_mais_proxima(ponto)
+	registro.movimentos_da_bandeira += 1
+	comandos.append(Comando.new(relogio.passo, &"mover_bandeira", { "x": ponto.x, "y": ponto.y }))
+	return Recusa.NENHUMA
+
+
+## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a
+## partir de onde está, em bloco: não existe ordem para uma unidade só. Devolve uma `Recusa`.
+func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var tropa := tropas.por_id(id_da_tropa)
+	if tropa == null:
+		return Recusa.TROPA_INEXISTENTE
+	tropa.ponto_de_defesa = mapa.posicao_mais_proxima(ponto)
+	registro.ordens_de_movimento += 1
+	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))
+	return Recusa.NENHUMA
+
+
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_antecipar() != Recusa.NENHUMA:
@@ -252,7 +283,7 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	var custo := Composicao.custo_de(unidades)
 	var pagou := economia.pagar_comida(custo)
 	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
-	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
+	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao), bandeira)
 	registro.registrar_compra(unidades, origem, custo)
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)
@@ -305,6 +336,11 @@ func _etapa_de_renda() -> void:
 func _mover_inimigos() -> void:
 	for inimigo in inimigos:
 		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+
+
+func _mover_tropas() -> void:
+	for tropa in tropas.mover(mapa, fase.velocidade_base):
+		_emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.

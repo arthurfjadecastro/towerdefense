@@ -30,6 +30,9 @@ var compras_por_preset := 0
 ## Infantaria, arqueiro e cavalaria, na ordem de `FichaUnidade.Linha`.
 var unidades_compradas_por_linha: Array[int] = [0, 0, 0]
 var comida_gasta_em_tropas := 0
+## Bandeira movida e tropas mandadas para outro ponto (GDD §5.2 e §5.3).
+var movimentos_da_bandeira := 0
+var ordens_de_movimento := 0
 ## Duração da partida em passos.
 var passos := 0
 ## Um `Partida.Estado`.
@@ -99,6 +102,8 @@ func como_texto() -> String:
 		"compras por preset: %d" % compras_por_preset,
 		_linha_de_lista("unidades compradas por linha", unidades_compradas_por_linha),
 		"comida gasta em tropas: %d" % comida_gasta_em_tropas,
+		"movimentos da bandeira: %d" % movimentos_da_bandeira,
+		"ordens de movimento: %d" % ordens_de_movimento,
 	]
 	return "\n".join(linhas)
 

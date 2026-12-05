@@ -64,9 +64,9 @@ func distancia_a_pe(a: Posicao, b: Posicao) -> float:
 ## destino. Devolve uma posição nova; não altera as recebidas.
 func andar(de: Posicao, para: Posicao, distancia: float) -> Posicao:
 	if distancia <= 0.0:
-		return _copia(de)
+		return de.copia()
 	if distancia >= distancia_a_pe(de, para):
-		return _copia(para)
+		return para.copia()
 	if not de.esta_no_castelo() and not para.esta_no_castelo() and de.rota == para.rota:
 		var s_de := _s_na_rota(de)
 		return Posicao.na_rota(de.rota, s_de + signf(_s_na_rota(para) - s_de) * distancia)
@@ -137,9 +137,3 @@ func problemas() -> PackedStringArray:
 	if _velocidade_base <= 0.0:
 		msgs.append("A velocidade base precisa ser maior que zero.")
 	return msgs
-
-
-func _copia(p: Posicao) -> Posicao:
-	if p.esta_no_castelo():
-		return Posicao.no_castelo(p.ponto)
-	return Posicao.na_rota(p.rota, p.s)
