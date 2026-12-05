@@ -107,3 +107,25 @@ func test_inimigos_antes_das_unidades() -> void:
 	assert_eq(recolhidos.size(), 2)
 	assert_eq(recolhidos[0].tipo, Evento.Tipo.INIMIGO_MORREU)
 	assert_eq(recolhidos[1].tipo, Evento.Tipo.UNIDADE_MORREU)
+
+
+## Os índices do passo do `Combate` valem até as mortes: uma etapa chamada depois delas fora da
+## ordem da `Partida` (sem a troca de golpes no meio) vê os inimigos de agora. A morre e sai; B
+## entra no lugar dele, bloqueado à mão pela 1ª unidade, que anda até ele.
+func test_depois_das_mortes_a_etapa_seguinte_ve_os_inimigos_de_agora() -> void:
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	tropas.colocar_no_lugar(tropa)
+	var a := _inimigo(1)
+	a.s = 8.0
+	combate.decidir_bloqueios(tropas, inimigos)
+	assert_ne(a.bloqueador, 0, "A, a 2 u a pé do ponto, é bloqueado")
+	a.vida = 0.0
+	combate.resolver_mortes(tropas, inimigos)
+	var b := _inimigo(2)
+	b.s = 8.0
+	var unidade := tropa.unidades[0]
+	unidade.alvo = b.id
+	b.bloqueador = unidade.id
+	var antes := unidade.pos.distance_to(mapa.ponto_do(b))
+	combate.mover_unidades(tropas, inimigos)
+	assert_almost_eq(unidade.pos.distance_to(mapa.ponto_do(b)), antes - 0.05, 0.0001, "anda até B, não para o lugar dela")

@@ -465,6 +465,30 @@ func test_a_tropa_da_rota_vizinha_nao_bloqueia_quem_saiu_do_caminho_perto_dela()
 	assert_lt(Ajuda.ponto_do(partida, inimigo).distance_to(Vector2(-2, -15)), 3.0, "em linha reta, perto da vizinha")
 
 
+## A ajuda a quem está bloqueado fora do caminho também mede a pé (decisão #65) [pendência da
+## revisão da N9a]. Uma infantaria só na rota 0, s = 10, em (0,-15), bloqueia à mão um inimigo da
+## rota 0 que saiu do caminho em s = 10 e está em (-1;-15,5). A tropa de 2 infantarias livres da
+## rota 1, ponto (-2,-15), o vê a √(1 + 0,25) = 1,118 u em linha reta, dentro do raio 3; a pé, do
+## ponto dela ao s dele são (20,4174 − 10) + 2,0431 + (20 − 10) = 22,46 u, menos o desvio (1,118 u
+## da posição real ao ponto do caminho, (0,-15)): 21,34, mais que 3. Ela não ajuda.
+func test_a_tropa_da_rota_vizinha_nao_ajuda_contra_quem_esta_bloqueado_fora_do_caminho_perto_dela() -> void:
+	partida = Partida.new(_fase_de_rotas_vizinhas())
+	var sozinha := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
+	var bloqueadora := sozinha.unidades[0]
+	var vizinha := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	var inimigo := _inimigo()
+	inimigo.s = 10.0
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(-1, -15.5)
+	inimigo.bloqueador = bloqueadora.id
+	bloqueadora.alvo = inimigo.id
+	for n in range(1, 21):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, bloqueadora.id, "chamada %d" % n)
+		for unidade in vizinha.unidades:
+			assert_eq(unidade.alvo, 0, "chamada %d" % n)
+
+
 func test_no_castelo_o_caminho_a_pe_cabe_e_ele_toma_a_presa() -> void:
 	partida = Partida.new(_fase_de_rotas_vizinhas())
 	# Tropa de 2 infantarias no castelo, ponto (-2,5;-2): unidades em (-2;-2) e (-3;-2). O inimigo da
@@ -512,6 +536,31 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 	assert_eq(unidade.alvo, na_frente.id)
 	assert_eq(atras.bloqueador, 0, "o outro continua livre, com a presa")
 	assert_eq(atras.presa, unidade.id)
+
+
+## O desempate do revide: com a mesma falta até o portão, o de menor id. A cena do teste anterior,
+## com os dois em s = 3: os dois a 2 u da unidade, encostam juntos na chamada 20.
+func test_dois_encostam_com_a_mesma_falta_revida_contra_o_de_menor_id() -> void:
+	var parada := Fabrica.infantaria()
+	parada.velocidade = 0.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada])
+	var unidade := tropa.unidades[0]
+	unidade.pos = Vector2(0, -21)
+	var primeiro := _inimigo()
+	primeiro.s = 3.0
+	primeiro.fora_da_rota = true
+	primeiro.pos = Vector2(-2, -21)
+	var segundo := _inimigo()
+	segundo.s = 3.0
+	segundo.fora_da_rota = true
+	segundo.pos = Vector2(2, -21)
+	_ate_a_chamada(19)
+	assert_eq(unidade.alvo, 0)
+	_ate_a_chamada(20)
+	assert_eq(primeiro.bloqueador, unidade.id, "mesma falta: o de menor id")
+	assert_eq(unidade.alvo, primeiro.id)
+	assert_eq(segundo.bloqueador, 0)
+	assert_eq(segundo.presa, unidade.id)
 
 
 ## Não chega ao portão por fora: um arqueiro (não bloqueia) sozinho numa tropa no castelo, em

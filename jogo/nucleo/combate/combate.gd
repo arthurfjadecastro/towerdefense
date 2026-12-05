@@ -30,7 +30,8 @@ var _passagens: Passagens
 var _em_inimigos: Dictionary = {}
 ## Índices do passo, só para consulta por id (nunca percorridos): montados uma vez, na primeira
 ## etapa que precisa deles, e descartados no fim da troca de golpes (depois dela as mortes mudam
-## as listas). Quem chama uma etapa fora da `Partida` (um teste) recebe índices novos.
+## as listas) e no fim das mortes. Quem chama uma etapa fora da `Partida` (um teste) recebe
+## índices novos.
 var _inimigo_por_id: Dictionary = {}
 var _unidade_por_id: Dictionary = {}
 var _unidades: Array[Unidade] = []
@@ -282,6 +283,8 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
 		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
+	# As listas mudaram: quem vier depois, mesmo fora da ordem da `Partida`, monta índices novos.
+	_indices_valem = false
 
 
 ## Quem chegou ao portão ao alcance de uma tropa parada que nunca o bloqueou passou por ela
