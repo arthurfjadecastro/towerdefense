@@ -142,6 +142,7 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 		abates_por_fonte += n
 	assert_eq(a.registro.abates, abates_por_fonte)
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 0, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 2, 2")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))
