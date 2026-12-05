@@ -72,6 +72,8 @@ func somar_dano_na_unidade(unidade: Unidade, dano: float, linha_do_inimigo: int)
 ## calculado uma vez: as tropas paradas, as unidades delas que podem bloquear e o maior raio entre
 ## elas; a distância até cada inimigo livre, uma vez por par (tropa, inimigo).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	# A primeira etapa de combate do passo: índices novos, mesmo que ninguém os tenha descartado.
+	_indices.valem = false
 	_indices.montar(tropas, inimigos)
 	_soltar_pendurados(inimigos)
 	var por_id := _indices.inimigo_por_id

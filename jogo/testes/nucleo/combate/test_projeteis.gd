@@ -113,7 +113,8 @@ func test_alvo_que_sai_da_lista_faz_a_flecha_sumir_sem_dano() -> void:
 	for _i in 3:
 		projeteis.avancar(tropas, inimigos)
 	# Mudou na N9b: a flecha acha o alvo pelos índices do passo do `Combate`, que valem até a troca
-	# de golpes. Na partida ele sai da lista depois dela (mortes ou chegada ao castelo).
+	# de golpes (aqui não há decisão de bloqueios para montá-los de novo). Na partida ele sai da
+	# lista depois dela (mortes ou chegada ao castelo).
 	_aplicar()
 	inimigos.erase(alvo)
 	assert_eq(projeteis.avancar(tropas, inimigos), [] as Array[Projetil])

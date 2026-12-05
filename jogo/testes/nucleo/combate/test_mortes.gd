@@ -129,3 +129,25 @@ func test_depois_das_mortes_a_etapa_seguinte_ve_os_inimigos_de_agora() -> void:
 	var antes := unidade.pos.distance_to(mapa.ponto_do(b))
 	combate.mover_unidades(tropas, inimigos)
 	assert_almost_eq(unidade.pos.distance_to(mapa.ponto_do(b)), antes - 0.05, 0.0001, "anda até B, não para o lugar dela")
+
+
+## Os índices do passo são montados de novo no começo de cada decisão de bloqueios, a primeira
+## etapa de combate do passo: quem chama as etapas fora da ordem da `Partida` (sem golpes nem mortes
+## entre duas decisões) não usa índice velho. Uma tropa criada entre duas decisões, em rota 1,
+## s = 18, bloqueia à mão o inimigo em s = 0 (fora do alcance dela, como no revide): na decisão
+## seguinte o bloqueio continua. Com o índice da 1ª decisão, que não tem a unidade nova, o inimigo
+## seria solto como "bloqueador que não está em campo".
+func test_a_decisao_de_bloqueios_ve_a_unidade_criada_depois_da_anterior() -> void:
+	var primeira := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
+	tropas.colocar_no_lugar(primeira)
+	var inimigo := _inimigo(1)
+	combate.decidir_bloqueios(tropas, inimigos)
+	assert_eq(inimigo.bloqueador, 0, "a 10 u a pé, fora do alcance")
+	var nova := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(1, 18.0))
+	tropas.colocar_no_lugar(nova)
+	var unidade := nova.unidades[0]
+	inimigo.bloqueador = unidade.id
+	unidade.alvo = inimigo.id
+	combate.decidir_bloqueios(tropas, inimigos)
+	assert_eq(inimigo.bloqueador, unidade.id, "a unidade nova está nos índices")
+	assert_eq(unidade.alvo, inimigo.id)
