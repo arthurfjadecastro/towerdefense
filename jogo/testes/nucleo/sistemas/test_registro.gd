@@ -1,0 +1,48 @@
+extends GutTest
+# O registro da partida e o seu texto de conferência.
+
+
+func test_registro_novo_em_texto() -> void:
+	var r := Registro.new(3)
+	var esperado := "\n".join([
+		"resultado: em curso",
+		"estrelas: 0",
+		"vidas no fim: 0",
+		"duração em passos: 0",
+		"inimigos criados: 0",
+		"chegadas por rota: 0, 0, 0",
+		"vidas perdidas por rota: 0, 0, 0",
+		"vidas perdidas por onda:",
+	])
+	assert_eq(r.como_texto(), esperado)
+
+
+func test_registro_preenchido_em_texto() -> void:
+	var r := Registro.new(3)
+	r.resultado = Partida.Estado.VITORIA
+	r.estrelas = 3
+	r.vidas_no_fim = 19
+	r.passos = 1234
+	r.inimigos_criados = 3
+	r.chegadas_por_rota = [1, 0, 0]
+	r.vidas_perdidas_por_rota = [1, 0, 0]
+	r.vidas_perdidas_por_onda = [1]
+	var esperado := "\n".join([
+		"resultado: vitória",
+		"estrelas: 3",
+		"vidas no fim: 19",
+		"duração em passos: 1234",
+		"inimigos criados: 3",
+		"chegadas por rota: 1, 0, 0",
+		"vidas perdidas por rota: 1, 0, 0",
+		"vidas perdidas por onda: 1",
+	])
+	assert_eq(r.como_texto(), esperado)
+
+
+func test_resultado_derrota_em_texto() -> void:
+	var r := Registro.new(1)
+	r.resultado = Partida.Estado.DERROTA
+	r.vidas_perdidas_por_onda = [0, 2]
+	assert_string_contains(r.como_texto(), "resultado: derrota")
+	assert_string_contains(r.como_texto(), "vidas perdidas por onda: 0, 2")
