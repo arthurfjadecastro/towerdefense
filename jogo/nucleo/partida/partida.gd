@@ -50,7 +50,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	bandeira = Posicao.no_castelo(mapa.portao)
-	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
+	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas), registro, eventos)
 
 
 ## Pergunta ao relógio quantos passos rodar e roda. Devolve quantos rodou.
@@ -119,32 +119,19 @@ func desistir() -> StringName:
 
 ## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
 func chamar_primeira_onda() -> StringName:
-	var recusa := _recusa_de_onda()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	if ondas.ja_comecou():
-		return Recusa.ONDA_JA_CHAMADA
-	comandos.append(Comando.new(relogio.passo, &"chamar_primeira_onda"))
-	_comecar_onda()
-	return Recusa.NENHUMA
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = ondas.chamar_primeira(relogio.passo)
+	return _registrar_se_aceito(recusa, &"chamar_primeira_onda")
 
 
-## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1). `origem` é
-## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
+## Começa já a próxima onda (GDD §3.1). `origem` é `&"botao"` ou `&"toque_duplo"`. Devolve
+## uma `Recusa`.
 func antecipar_onda(origem: StringName = &"botao") -> StringName:
-	var recusa := _recusa_de_antecipar()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	var pulados := ondas.passos_para_a_proxima(relogio.passo)
-	var premio := Premio.de_antecipar(fase, ondas.proxima(), pulados, Relogio.passos_de(fase.espera_entre_ondas))
-	comandos.append(Comando.new(relogio.passo, &"antecipar_onda", { "origem": origem }))
-	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
-	if pulados > 0:
-		registro.registrar_antecipacao(pulados, origem == &"toque_duplo")
-		economia.receber_antecipacao(premio)
-		eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
-	_comecar_onda()
-	return Recusa.NENHUMA
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = ondas.antecipar(relogio.passo, origem == &"toque_duplo", economia, fase)
+	return _registrar_se_aceito(recusa, &"antecipar_onda", { "origem": origem })
 
 
 ## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
@@ -223,19 +210,9 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
-	if _recusa_de_antecipar() != Recusa.NENHUMA:
+	if _recusa_de_momento() != Recusa.NENHUMA:
 		return Premio.new()
-	var pulados := ondas.passos_para_a_proxima(relogio.passo)
-	return Premio.de_antecipar(fase, ondas.proxima(), pulados, Relogio.passos_de(fase.espera_entre_ondas))
-
-
-func _recusa_de_antecipar() -> StringName:
-	var recusa := _recusa_de_onda()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	if not ondas.ja_comecou() or not ondas.ha_proxima():
-		return Recusa.SEM_PROXIMA_ONDA
-	return Recusa.NENHUMA
+	return ondas.premio_de_antecipar(relogio.passo, fase)
 
 
 func _recusa_de_encerrada() -> StringName:
@@ -287,6 +264,13 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
 
 
+## Registra o comando, se foi aceito, e devolve a recusa.
+func _registrar_se_aceito(recusa: StringName, nome: StringName, dados: Dictionary = {}) -> StringName:
+	if recusa == Recusa.NENHUMA:
+		comandos.append(Comando.new(relogio.passo, nome, dados))
+	return recusa
+
+
 func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
 	var ids: Array[String] = []
 	for ficha in unidades:
@@ -294,29 +278,13 @@ func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
 	return ",".join(ids)
 
 
-func _recusa_de_onda() -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	if ondas.total() == 0:
-		return Recusa.SEM_PROXIMA_ONDA
-	return Recusa.NENHUMA
-
-
-func _comecar_onda() -> void:
-	ondas.iniciar_proxima(relogio.passo)
-	registro.registrar_inicio_de_onda(relogio.passo)
-	eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, ondas.iniciadas)
-
-
-## Começa a onda que venceu a espera e cria os inimigos devidos neste passo.
+## Cria os inimigos que as ondas entregam neste passo. Numa fase sem ondas, quem alimenta a
+## partida controla `entrada_encerrada`.
 func _etapa_de_ondas() -> void:
 	if ondas.total() == 0:
 		return
-	if ondas.ja_comecou() and ondas.passos_para_a_proxima(relogio.passo) == 0:
-		_comecar_onda()
-	for entrada in ondas.entradas_de(relogio.passo):
-		criar_inimigo(entrada.ficha, entrada.rota, entrada.onda)
+	for entrada in ondas.entradas_do_passo(relogio.passo):
+		_inimigos.criar(entrada.ficha, entrada.rota, entrada.onda)
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

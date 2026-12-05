@@ -1,7 +1,8 @@
 class_name Ondas
 extends RefCounted
 ## As ondas de uma fase (GDD §3, item 3, §3.1 e §12). Guarda quais já começaram, a contagem
-## da espera e a fila de entradas marcadas por passo. Tempo sempre em passos.
+## da espera e a fila de entradas marcadas por passo; começa a onda chamada, antecipada ou que
+## venceu a espera. Tempo sempre em passos.
 
 ## Quantas ondas já começaram.
 var iniciadas := 0
@@ -11,11 +12,16 @@ var _espera: int
 var _inicio_da_ultima := 0
 var _inicio_da_primeira := -1
 var _fila: Array[EntradaDeOnda] = []
+var _registro: Registro
+var _eventos: Eventos
 
 
-func _init(fichas: Array[FichaOnda], espera_em_passos: int) -> void:
+## Com `registro` e `eventos`, o começo e a antecipação das ondas também são contados e avisados.
+func _init(fichas: Array[FichaOnda], espera_em_passos: int, registro: Registro = null, eventos: Eventos = null) -> void:
 	_fichas = fichas
 	_espera = espera_em_passos
+	_registro = registro
+	_eventos = eventos
 
 
 func total() -> int:
@@ -71,6 +77,59 @@ func iniciar_proxima(passo: int) -> void:
 	_inicio_da_ultima = passo
 	if numero == 1:
 		_inicio_da_primeira = passo
+	if _registro != null:
+		_registro.registrar_inicio_de_onda(passo)
+	if _eventos != null:
+		_eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, numero)
+
+
+## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
+func chamar_primeira(passo: int) -> StringName:
+	if total() == 0:
+		return Recusa.SEM_PROXIMA_ONDA
+	if ja_comecou():
+		return Recusa.ONDA_JA_CHAMADA
+	iniciar_proxima(passo)
+	return Recusa.NENHUMA
+
+
+## Começa a onda que venceu a espera e devolve as entradas devidas neste passo.
+func entradas_do_passo(passo: int) -> Array[EntradaDeOnda]:
+	if ja_comecou() and passos_para_a_proxima(passo) == 0:
+		iniciar_proxima(passo)
+	return entradas_de(passo)
+
+
+## Só se antecipa uma onda depois da primeira e enquanto houver próxima.
+func recusa_de_antecipar() -> StringName:
+	if total() == 0 or not ja_comecou() or not ha_proxima():
+		return Recusa.SEM_PROXIMA_ONDA
+	return Recusa.NENHUMA
+
+
+## O que antecipar pagaria neste passo; zeros quando seria recusado.
+func premio_de_antecipar(passo: int, fase: FichaFase) -> Premio:
+	if recusa_de_antecipar() != Recusa.NENHUMA:
+		return Premio.new()
+	return Premio.de_antecipar(fase, proxima(), passos_para_a_proxima(passo), _espera)
+
+
+## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1), e paga o prêmio.
+## Devolve uma `Recusa`.
+func antecipar(passo: int, por_toque_duplo: bool, economia: Economia, fase: FichaFase) -> StringName:
+	var recusa := recusa_de_antecipar()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var pulados := passos_para_a_proxima(passo)
+	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
+	if pulados > 0:
+		economia.receber_antecipacao(premio_de_antecipar(passo, fase))
+		if _registro != null:
+			_registro.registrar_antecipacao(pulados, por_toque_duplo)
+		if _eventos != null:
+			_eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
+	iniciar_proxima(passo)
+	return Recusa.NENHUMA
 
 
 ## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k.
