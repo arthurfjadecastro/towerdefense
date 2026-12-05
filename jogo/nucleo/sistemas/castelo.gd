@@ -30,7 +30,7 @@ func receber_chegadas(inimigos: Array[Inimigo]) -> void:
 		# no registro e no evento, com zero vidas tiradas.
 		var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
 		vidas -= tiradas
-		_registro.contar_chegada(inimigo.rota, inimigo.onda, tiradas)
+		_registro.registrar_chegada(inimigo.rota, inimigo.onda, tiradas)
 		_eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
 
 

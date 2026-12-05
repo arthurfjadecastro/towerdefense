@@ -58,7 +58,7 @@ func _init(numero_de_rotas: int) -> void:
 
 
 ## Soma uma chegada à rota e à onda do inimigo.
-func contar_chegada(rota: int, onda: int, vidas: int) -> void:
+func registrar_chegada(rota: int, onda: int, vidas: int) -> void:
 	chegadas_por_rota[rota] += 1
 	vidas_perdidas_por_rota[rota] += vidas
 	while vidas_perdidas_por_onda.size() <= onda:
@@ -67,20 +67,20 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 
 
 ## Dano que de fato saiu da vida de um inimigo; de `Fonte.Tipo.NENHUMA`, em nenhuma posição.
-func contar_dano_por_fonte(fonte: Fonte.Tipo, dano: float) -> void:
+func registrar_dano_por_fonte(fonte: Fonte.Tipo, dano: float) -> void:
 	if fonte != Fonte.Tipo.NENHUMA:
 		dano_por_fonte[fonte] += dano
 
 
 ## Abate pela fonte do último dano; de `Fonte.Tipo.NENHUMA`, em nenhuma posição. O total de
 ## abates é contado pela `Economia`, junto com a recompensa.
-func contar_abate_por_fonte(fonte: Fonte.Tipo) -> void:
+func registrar_abate_por_fonte(fonte: Fonte.Tipo) -> void:
 	if fonte != Fonte.Tipo.NENHUMA:
 		abates_por_fonte[fonte] += 1
 
 
 ## Unidade perdida, pela linha dela e pela do inimigo do último dano (-1: nenhuma).
-func contar_unidade_perdida(linha: int, linha_do_inimigo: int) -> void:
+func registrar_unidade_perdida(linha: int, linha_do_inimigo: int) -> void:
 	unidades_perdidas_por_linha[linha] += 1
 	if linha_do_inimigo >= 0:
 		unidades_perdidas_por_linha_do_inimigo[linha_do_inimigo] += 1

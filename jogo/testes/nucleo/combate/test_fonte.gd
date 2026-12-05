@@ -29,16 +29,16 @@ func test_nenhuma_nao_e_indice_das_listas_do_registro() -> void:
 
 func test_registro_ignora_dano_e_abate_de_fonte_nenhuma() -> void:
 	var r := Registro.new(3)
-	r.contar_dano_por_fonte(Fonte.Tipo.NENHUMA, 50.0)
-	r.contar_abate_por_fonte(Fonte.Tipo.NENHUMA)
+	r.registrar_dano_por_fonte(Fonte.Tipo.NENHUMA, 50.0)
+	r.registrar_abate_por_fonte(Fonte.Tipo.NENHUMA)
 	assert_eq(r.dano_por_fonte, [0.0, 0.0, 0.0, 0.0] as Array[float])
 	assert_eq(r.abates_por_fonte, [0, 0, 0, 0] as Array[int])
 
 
 func test_registro_conta_dano_e_abate_na_posicao_da_fonte() -> void:
 	var r := Registro.new(3)
-	r.contar_dano_por_fonte(Fonte.Tipo.CAVALARIA, 12.5)
-	r.contar_dano_por_fonte(Fonte.Tipo.TORRE, 7.0)
-	r.contar_abate_por_fonte(Fonte.Tipo.ARQUEIRO)
+	r.registrar_dano_por_fonte(Fonte.Tipo.CAVALARIA, 12.5)
+	r.registrar_dano_por_fonte(Fonte.Tipo.TORRE, 7.0)
+	r.registrar_abate_por_fonte(Fonte.Tipo.ARQUEIRO)
 	assert_eq(r.dano_por_fonte, [0.0, 0.0, 12.5, 7.0] as Array[float])
 	assert_eq(r.abates_por_fonte, [0, 1, 0, 0] as Array[int])

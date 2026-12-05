@@ -153,12 +153,12 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo], economia: Economi
 		inimigos.erase(inimigo)
 		soltar_bloqueador(tropas, inimigo)
 		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
-		_registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
+		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 	for unidade in tropas.retirar_mortas():
 		soltar_bloqueado(inimigos, unidade)
 		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
-		_registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
+		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
 		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
@@ -220,7 +220,7 @@ func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
 		inimigo.vida -= golpe.dano
 		var descontado := minf(golpe.dano, restante)
 		restante -= descontado
-		_registro.contar_dano_por_fonte(golpe.fonte, descontado)
+		_registro.registrar_dano_por_fonte(golpe.fonte, descontado)
 	var ultimo: Golpe = golpes.back()
 	inimigo.fonte_do_ultimo_dano = ultimo.fonte
 
