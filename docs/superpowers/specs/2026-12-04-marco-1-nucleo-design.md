@@ -150,7 +150,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [P] (#105)
 - **O inimigo bloqueado para na hora**, mesmo que a unidade ainda precise andar até ele; nesse tempo nenhum dos dois bate. [P] (#105)
 - **O raio do inimigo corpo a corpo** só é usado contra arqueiros do jogador (história dos arqueiros). Contra corpo a corpo, quem decide o encontro é o raio da tropa. [C]
-- **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2). A ordem de mover solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
+- **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2) e solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
 - **Arqueiro inimigo não atira em quem está recuando.** [P]
 - **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). As 2 flechas da torre saem com uma pausa curta entre elas.
 - **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer; morto, passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo.
@@ -161,6 +161,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - Montagem de 2 a 10 unidades, custo acumulado, compra instantânea, Repetir última tropa e presets (GDD §5.1). A tropa nasce no portão e vai para a bandeira.
 - Bandeira única, começa no portão, só é movida (D5).
 - Movimento em bloco único, controle coletivo, ponto de defesa (GDD §5.3).
+- **Reagrupar:** a unidade sem alvo e fora do lugar volta para o bloco mais rápido (velocidade × fator de reagrupamento da fase, 1,5 na praia), para a tropa andar como bloco único. [C]
 - **Fileiras (GDD §5.4):** se o ponto já tem tropa, a nova fica ao lado (atravessada na rota); cheio o lado, atrás, na direção do castelo. Cada tropa tem a sua vaga e a sua área de toque. [C]
 
 ### 9. Espera e antecipação (GDD §3.1, §4.3, D4)
@@ -168,7 +169,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - A primeira onda só começa pelo sinalizador. A renda por tempo começa aí.
 - A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (a fase fica com cerca de 12 a 13 minutos mais a preparação, dentro da estimativa de 12 a 16 da H-13). [P]
 - Antecipar soma as ondas e pode ser feito em cadeia. [P]
-- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
+- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. [P] A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
 - O comando guarda a origem (botão ou toque duplo), para a H-14.
 
 ### 10. Tela da partida
