@@ -98,6 +98,34 @@ func andar(de: Posicao, para: Posicao, distancia: float) -> Posicao:
 	return Posicao.na_rota(para.rota, rotas[para.rota].comprimento - restante)
 
 
+## Os pontos do caminho a pé de `de` até `para`, na ordem, começando no ponto de `de` e
+## terminando no ponto de `para`: é a linha que a tela desenha. Segue o mesmo caminho de
+## `andar` e tem o comprimento de `distancia_a_pe`. Sem pontos repetidos em sequência.
+func caminho(de: Posicao, para: Posicao) -> PackedVector2Array:
+	var pontos := PackedVector2Array()
+	_acrescentar(pontos, ponto_de(de))
+	if not de.esta_no_castelo() and not para.esta_no_castelo() and de.rota == para.rota:
+		pontos.append_array(rotas[de.rota].vertices_entre(_s_na_rota(de), _s_na_rota(para)))
+		_acrescentar(pontos, ponto_de(para))
+		return pontos
+	if not de.esta_no_castelo():
+		var rota_de := rotas[de.rota]
+		pontos.append_array(rota_de.vertices_entre(_s_na_rota(de), rota_de.comprimento))
+		_acrescentar(pontos, rota_de.fim())
+	if not para.esta_no_castelo():
+		var rota_para := rotas[para.rota]
+		_acrescentar(pontos, rota_para.fim())
+		pontos.append_array(rota_para.vertices_entre(rota_para.comprimento, _s_na_rota(para)))
+	_acrescentar(pontos, ponto_de(para))
+	return pontos
+
+
+## Só acrescenta se o ponto não repete o último.
+func _acrescentar(pontos: PackedVector2Array, ponto: Vector2) -> void:
+	if pontos.is_empty() or not pontos[pontos.size() - 1].is_equal_approx(ponto):
+		pontos.append(ponto)
+
+
 ## Onde um toque no mapa cai. Dentro do círculo é o próprio ponto, no castelo. Fora, é o
 ## ponto válido mais perto entre a borda do círculo e as rotas; em empate, a rota.
 func posicao_mais_proxima(p: Vector2) -> Posicao:

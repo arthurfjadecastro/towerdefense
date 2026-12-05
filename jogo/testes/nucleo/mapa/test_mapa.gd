@@ -256,3 +256,54 @@ func test_andar_ate_o_fim_exato_de_outra_rota() -> void:
 func test_andar_castelo_para_castelo_com_destino_na_borda() -> void:
 	var p := mapa.andar(Posicao.no_castelo(Vector2(0, 0)), Posicao.no_castelo(Vector2(5, 0)), 2.0)
 	Ajuda.assert_vetor(self, mapa.ponto_de(p), Vector2(2, 0))
+
+
+func _assert_caminho(de: Posicao, para: Posicao, esperado: Array) -> void:
+	var pontos := mapa.caminho(de, para)
+	Ajuda.assert_pontos(self, pontos, esperado)
+	var comprimento := 0.0
+	for i in range(1, pontos.size()):
+		comprimento += pontos[i - 1].distance_to(pontos[i])
+	assert_almost_eq(comprimento, mapa.distancia_a_pe(de, para), 0.001, "o comprimento da linha é a distância a pé")
+
+
+func test_caminho_na_mesma_rota_reta() -> void:
+	_assert_caminho(Posicao.na_rota(0, 3.0), Posicao.na_rota(0, 18.0), [Vector2(0, -22), Vector2(0, -7)])
+
+
+func test_caminho_na_mesma_rota_passa_pelo_vertice_nos_dois_sentidos() -> void:
+	_assert_caminho(Posicao.na_rota(2, 5.0), Posicao.na_rota(2, 20.0), [Vector2(25, -5), Vector2(25, 0), Vector2(15, 0)])
+	_assert_caminho(Posicao.na_rota(2, 20.0), Posicao.na_rota(2, 5.0), [Vector2(15, 0), Vector2(25, 0), Vector2(25, -5)])
+
+
+func test_caminho_entre_rotas_atravessa_o_castelo() -> void:
+	_assert_caminho(Posicao.na_rota(0, 18.0), Posicao.na_rota(1, 15.0),
+			[Vector2(0, -7), Vector2(0, -5), Vector2(-5, 0), Vector2(-10, 0)])
+
+
+func test_caminho_entre_rotas_passa_pelos_vertices_das_duas() -> void:
+	_assert_caminho(Posicao.na_rota(2, 5.0), Posicao.na_rota(1, 15.0),
+			[Vector2(25, -5), Vector2(25, 0), Vector2(5, 0), Vector2(-5, 0), Vector2(-10, 0)])
+
+
+func test_caminho_do_castelo_para_a_rota() -> void:
+	_assert_caminho(Posicao.no_castelo(Vector2(3, 0)), Posicao.na_rota(0, 10.0),
+			[Vector2(3, 0), Vector2(0, -5), Vector2(0, -15)])
+
+
+func test_caminho_da_rota_para_o_castelo() -> void:
+	_assert_caminho(Posicao.na_rota(0, 18.0), Posicao.no_castelo(Vector2(3, 0)),
+			[Vector2(0, -7), Vector2(0, -5), Vector2(3, 0)])
+
+
+func test_caminho_dentro_do_castelo() -> void:
+	_assert_caminho(Posicao.no_castelo(Vector2(-2, 0)), Posicao.no_castelo(Vector2(2, 0)), [Vector2(-2, 0), Vector2(2, 0)])
+
+
+func test_caminho_com_origem_igual_ao_destino_e_um_ponto_so() -> void:
+	_assert_caminho(Posicao.na_rota(0, 18.0), Posicao.na_rota(0, 18.0), [Vector2(0, -7)])
+	_assert_caminho(Posicao.no_castelo(Vector2(1, 1)), Posicao.no_castelo(Vector2(1, 1)), [Vector2(1, 1)])
+
+
+func test_caminho_do_fim_da_rota_nao_repete_o_ponto() -> void:
+	_assert_caminho(Posicao.na_rota(0, 20.0), Posicao.na_rota(1, 20.0), [Vector2(0, -5), Vector2(-5, 0)])

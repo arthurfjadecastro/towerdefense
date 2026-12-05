@@ -28,6 +28,11 @@ var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
 var desenho_da_bandeira: DesenhoDaBandeira
+var desenho_da_selecao: DesenhoDaSelecao
+## Id da tropa selecionada com o dedo, ou 0.
+var tropa_selecionada: int:
+	get:
+		return _selecao.tropa
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
 var modo := Modo.NORMAL
@@ -45,6 +50,7 @@ var _onda: Label
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
+var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
 var _faixa_do_modo: FaixaDoModo
@@ -96,6 +102,9 @@ func _ready() -> void:
 	desenho_da_bandeira = DesenhoDaBandeira.new()
 	desenho_da_bandeira.name = "DesenhoDaBandeira"
 	add_child(desenho_da_bandeira)
+	desenho_da_selecao = DesenhoDaSelecao.new()
+	desenho_da_selecao.name = "DesenhoDaSelecao"
+	add_child(desenho_da_selecao)
 
 	_montar_interface()
 	_enquadrar()
@@ -128,9 +137,10 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 			partida.mover_bandeira(ponto)
 			_definir_modo(Modo.NORMAL)
 		Modo.NORMAL:
+			if ponto_da_tela.y < _barra.get_global_rect().end.y or _selecao.tocar(ponto_da_tela):
+				return
 			# O alto do corpo do castelo aparece acima do chão dele: confere a tela e depois o chão.
-			if ponto_da_tela.y >= _barra.get_global_rect().end.y \
-					and (vista.castelo_na_tela(ponto_da_tela) or vista.e_o_castelo(vista.no_mapa(ponto_da_tela))):
+			if vista.castelo_na_tela(ponto_da_tela) or vista.e_o_castelo(vista.no_mapa(ponto_da_tela)):
 				_abrir_o_castelo()
 
 
@@ -138,6 +148,7 @@ func _definir_modo(novo: Modo) -> void:
 	modo = novo
 	_faixa_do_modo.visible = novo == Modo.BANDEIRA
 	if novo == Modo.BANDEIRA:
+		_selecao.limpar()
 		_painel_da_onda.visible = false
 		_castelo.fechar()
 
@@ -153,6 +164,7 @@ func _abrir_o_castelo() -> void:
 	if partida.estado != Partida.Estado.EM_CURSO:
 		return
 	_definir_modo(Modo.NORMAL)
+	_selecao.limpar()
 	_painel_da_onda.visible = false
 	_castelo.abrir()
 
@@ -194,6 +206,7 @@ func _process(delta: float) -> void:
 
 
 func _atualizar_tropas_e_bandeira() -> void:
+	_selecao.atualizar()
 	desenho_de_tropas.atualizar(partida.tropas.em_campo)
 	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
@@ -367,6 +380,8 @@ func _montar_interface() -> void:
 	_medidas.visible = carga > 0
 	coluna.add_child(_medidas)
 	_medidas.owner = self
+	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
+			SelecaoDeTropa.novo_texto(_onda, self), _onda)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"

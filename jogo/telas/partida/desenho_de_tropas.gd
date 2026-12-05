@@ -21,11 +21,14 @@ const FOLGA_DO_NUMERO := 0.6
 const TAMANHO_DA_FONTE := 48
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12
+## O número da tropa selecionada.
+const COR_DO_DESTAQUE := Color(1, 0.9, 0.2)
 
 var _malhas: Dictionary = {}
 var _pecas: Array[MeshInstance3D] = []
 var _numeros: Array[Label3D] = []
 var _usadas := 0
+var _destacada := 0
 var _numeros_usados := 0
 ## Um material por cor, repartido entre as peças.
 var _materiais: Dictionary = {}
@@ -60,6 +63,30 @@ func atualizar(tropas: Array[Tropa]) -> void:
 			_numeros[i].visible = false
 
 
+## Pinta de amarelo o número da tropa `id_da_tropa` (0 = nenhuma) na próxima `atualizar`.
+func destacar(id_da_tropa: int) -> void:
+	_destacada = id_da_tropa
+
+
+## Área de toque de uma tropa na tela: o retângulo que envolve as caixas das unidades vivas
+## dela, projetadas pela câmera (base e topo de cada caixa). Sem folga: quem soma é o
+## `AlvoDoToque`. Tropa sem unidades: retângulo vazio.
+func area_na_tela(tropa: Tropa, camera: Camera3D) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for unidade in tropa.unidades:
+		var tamanho: Vector3 = TAMANHOS[unidade.ficha.linha]
+		for altura in [0.0, tamanho.y]:
+			for lado in [-1.0, 1.0]:
+				for fundo in [-1.0, 1.0]:
+					var canto := Vector3(unidade.pos.x + lado * tamanho.x / 2.0, altura,
+							unidade.pos.y + fundo * tamanho.z / 2.0)
+					var ponto := camera.unproject_position(canto)
+					area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+					primeiro = false
+	return area
+
+
 ## Quantas peças estão de fato visíveis (lê `visible` de cada uma).
 func pecas_visiveis() -> int:
 	var total := 0
@@ -85,6 +112,10 @@ func numeros_visiveis() -> PackedStringArray:
 		if numero.visible:
 			textos.append(numero.text)
 	return textos
+
+
+func cor_do_numero(indice: int) -> Color:
+	return _numeros[indice].modulate
 
 
 func posicao_do_numero(indice: int) -> Vector3:
@@ -113,6 +144,9 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 	var texto := str(id_da_tropa)
 	if numero.text != texto:
 		numero.text = texto
+	var cor := COR_DO_DESTAQUE if id_da_tropa == _destacada else Color.WHITE
+	if numero.modulate != cor:
+		numero.modulate = cor
 	if not numero.visible:
 		numero.visible = true
 
