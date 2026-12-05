@@ -10,6 +10,9 @@ var pos: Vector2
 var lado_do_alvo := FichaUnidade.Lado.INIMIGO
 ## Id do inimigo ou da unidade que ele acompanha, conforme o lado.
 var alvo: int
+## Onde o alvo estava no último passo em que o projétil andou: é para lá que ele voa. A tela desenha
+## por aqui, sem procurar o alvo.
+var ponto_do_alvo: Vector2
 ## O dano sai na chegada: `Dano.por_golpe(ataque, defesa do alvo)`.
 var ataque: float
 ## Quem atirou, para o registro do dano nos inimigos; `NENHUMA` na flecha do inimigo.

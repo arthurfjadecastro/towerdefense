@@ -235,3 +235,24 @@ func test_unidade_morta_no_meio_do_voo_faz_a_flecha_sumir_sem_buscar_outra() -> 
 		_avancar()
 	_aplicar()
 	assert_eq(outra.vida, 100.0, "não busca outra unidade")
+
+
+## N15 (#151): a flecha guarda o ponto atual do alvo, para a tela desenhar sem procurar o alvo.
+func test_a_flecha_guarda_o_ponto_atual_do_alvo_a_cada_passo() -> void:
+	var alvo := _inimigo(1, 0.0)
+	var flecha := projeteis.lancar(Vector2(0, -15), alvo.id, 10.0, Fonte.Tipo.TORRE, 20.0)
+	_avancar()
+	Ajuda.assert_vetor(self, flecha.ponto_do_alvo, Vector2(0, -25))
+	alvo.s = 2.0
+	_avancar()
+	Ajuda.assert_vetor(self, flecha.ponto_do_alvo, Vector2(0, -23))
+
+
+func test_a_flecha_em_unidade_guarda_a_posicao_dela() -> void:
+	var unidade := _unidade(Vector2(0, -5))
+	var flecha := projeteis.lancar_em_unidade(Vector2(0, -15), unidade.id, 10.0, FichaUnidade.Linha.ARQUEIRO, 20.0)
+	_avancar()
+	Ajuda.assert_vetor(self, flecha.ponto_do_alvo, Vector2(0, -5))
+	unidade.pos = Vector2(1, -5)
+	_avancar()
+	Ajuda.assert_vetor(self, flecha.ponto_do_alvo, Vector2(1, -5))

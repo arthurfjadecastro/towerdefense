@@ -65,6 +65,7 @@ func avancar(indices: IndicesDoPasso) -> Array[Projetil]:
 			if inimigo == null:
 				continue
 			ponto = _mapa.ponto_do(inimigo)
+		projetil.ponto_do_alvo = ponto
 		var passo := projetil.velocidade * Relogio.DURACAO_DO_PASSO
 		var chega := Mapa.chega_no_passo(projetil.pos, ponto, passo)
 		projetil.pos = Mapa.aproximar(projetil.pos, ponto, passo)
