@@ -245,7 +245,7 @@ func _presets_vazios() -> void:
 			[vazia, vazia, vazia], [true, true, true])
 
 
-const AJUDA := "Monte uma tropa e toque em Salvar preset para guardar"
+const AJUDA := "Monte e toque em Salvar preset"
 
 
 func test_preset_vazio_mostra_o_nome_e_vazio_e_fica_desligado() -> void:
@@ -310,6 +310,16 @@ func test_linha_de_ajuda_com_tudo_vazio_e_some_com_a_montagem_ou_o_primeiro_pres
 	_painel.definir_presets(PackedStringArray(["A", "B", "C"]),
 			[duas, [] as Array[FichaUnidade], [] as Array[FichaUnidade]], [false, true, true])
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
+
+
+func test_a_linha_de_ajuda_cabe_sem_ser_cortada() -> void:
+	_montar()
+	_presets_vazios()
+	await wait_process_frames(2)
+	var rotulo := _no("TextoDaMontagem") as Label
+	var fonte := rotulo.get_theme_font("font")
+	var tamanho := rotulo.get_theme_font_size("font_size")
+	assert_lte(fonte.get_string_size(AJUDA, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x, rotulo.size.x, "a ajuda inteira cabe ao lado dos botões do topo")
 
 
 func test_sem_a_lista_de_vazios_o_painel_trata_os_presets_como_preenchidos() -> void:

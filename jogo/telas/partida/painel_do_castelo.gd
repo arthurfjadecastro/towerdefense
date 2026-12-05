@@ -26,7 +26,7 @@ const MARGEM := 6
 const SEPARACAO := 6
 const FUNDO_ALFA := 0.9
 const PRESETS_NA_TELA := 3
-const AJUDA_DO_PRESET := "Monte uma tropa e toque em Salvar preset para guardar"
+const AJUDA_DO_PRESET := "Monte e toque em Salvar preset"
 ## GDD §5.1: a carta sem saldo fica vermelha.
 const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)

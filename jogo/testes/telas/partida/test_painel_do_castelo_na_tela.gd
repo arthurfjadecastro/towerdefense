@@ -190,7 +190,7 @@ func test_presets_vazios_pela_tela_montar_salvar_e_comprar_pelo_preset() -> void
 	for i in 3:
 		assert_eq(tela.get_node("%" + "Preset%d" % i).text.split("\n")[1], "(vazio)")
 		assert_true(tela.get_node("%" + "Preset%d" % i).disabled)
-	assert_true(tela.get_node("%TextoDaMontagem").text.ends_with("Salvar preset para guardar"))
+	assert_true(tela.get_node("%TextoDaMontagem").text.ends_with("em Salvar preset"))
 	tela.get_node("%Preset0").pressed.emit()
 	assert_eq(_painel(tela).composicao().quantidade(), 0, "vazio não carrega nada")
 	_carta(tela, 0, 2)
