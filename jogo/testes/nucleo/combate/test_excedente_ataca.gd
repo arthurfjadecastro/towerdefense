@@ -100,7 +100,13 @@ func test_tres_seguidos_o_2o_e_bloqueado_pela_ajudante_e_o_3o_para_e_ataca() -> 
 		assert_eq(c.bloqueador, 0, "com as duas ocupadas, C não é bloqueado (chamada %d)" % n)
 		assert_eq(c.presa, primeira.id)
 		assert_eq(c.s, s_de_c, "e não anda na rota (chamada %d)" % n)
-	assert_lt(primeira.vida, 90.0, "além do golpe de A na 181, a 1ª apanhou de C")
+		# C persegue a 1ª, que anda até A: depois da 180 ele está a 1,035 u dela. Na 181 ele anda
+		# (primeiro) e ela chega ao contato com A: ficam a 0,959 u, em contato, e ele bate (espera 0)
+		# no mesmo passo do primeiro golpe de A. Próximos golpes dos dois: 201.
+		if n < 181:
+			assert_eq(primeira.vida, 100.0, "chamada %d" % n)
+		else:
+			assert_eq(primeira.vida, 80.0, "A e C bateram na 181 (chamada %d)" % n)
 	assert_eq(partida.vidas, 20)
 
 

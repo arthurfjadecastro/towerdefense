@@ -62,6 +62,7 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	assert_eq(a.registro.abates, 7)
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 

@@ -43,8 +43,11 @@ func _arqueiros_de_lado(s: float) -> Tropa:
 
 
 func test_o_excedente_conta_uma_vez_na_onda_dele_quando_toma_a_presa() -> void:
-	# A cena dos três inimigos de test_excedente_ataca.gd: A (s = 8) e B (s = 7,5) bloqueados na
-	# chamada 1; C, da onda 2, toma a presa na chamada 111.
+	# A, em s = 8, (0,-17), e B, em s = 7,5, postos à mão: na chamada 1 cada um fica com uma das duas
+	# infantarias; a 2ª para encostada em B, em (-0,1961;-16,5194), na 31. C, da onda 2, nasce em
+	# s = 0 e chega a 3 u em linha reta dela em s = 5,5, (0,-19,5), chamada 111
+	# (0,0385 + (y + 16,5194)² ≤ 9 pede y ≥ −19,513). Presa possível: a pé até o ponto, 4,5 u, menos
+	# 1,532 da unidade ao ponto, 2,968 ≤ 3.
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var a := partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
 	a.s = 8.0
