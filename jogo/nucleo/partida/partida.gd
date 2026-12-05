@@ -136,6 +136,7 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	if not ondas.ja_comecou() or not ondas.ha_proxima():
 		return Recusa.SEM_PROXIMA_ONDA
 	var pulados := ondas.passos_para_a_proxima(relogio.passo)
+	var premio := premio_de_antecipar_agora()
 	comandos.append(Comando.new(relogio.passo, &"antecipar_onda", { "origem": origem }))
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
@@ -143,9 +144,19 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 		if origem == &"toque_duplo":
 			registro.antecipacoes_por_toque_duplo += 1
 		registro.passos_antecipados += pulados
+		economia.receber_comida(premio.comida)
+		economia.receber_ouro(premio.ouro)
+		registro.comida_por_antecipacao += premio.comida
+		registro.ouro_por_antecipacao += premio.ouro
 		_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	_comecar_onda()
 	return Recusa.NENHUMA
+
+
+## O que `antecipar_onda` pagaria neste passo; zeros se não há o que antecipar.
+func premio_de_antecipar_agora() -> Premio:
+	var pulados := ondas.passos_para_a_proxima(relogio.passo)
+	return Premio.de_antecipar(fase, ondas.proxima(), pulados, Relogio.passos_de(fase.espera_entre_ondas))
 
 
 func _recusa_de_onda() -> StringName:

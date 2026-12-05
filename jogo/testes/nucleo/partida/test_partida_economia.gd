@@ -187,3 +187,86 @@ func test_vitoria_por_abate_no_mesmo_passo() -> void:
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 	assert_eq(partida.vidas, 20)
 	assert_eq(partida.estrelas(), 3)
+
+
+# --- O que o jogador recebe ao antecipar (GDD §4.3) ---
+
+
+func test_antecipar_no_passo_20_paga_renda_pulada_e_extra() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	assert_eq(partida.economia.comida, 1001)
+	assert_eq(partida.economia.ouro, 1001)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 1013)
+	assert_eq(partida.economia.ouro, 1011)
+	assert_eq(partida.registro.comida_por_antecipacao, 12)
+	assert_eq(partida.registro.ouro_por_antecipacao, 10)
+	assert_eq(partida.registro.comida_por_tempo, 1, "a renda pulada não entra em por tempo")
+
+
+func test_antecipar_com_um_passo_faltando_nao_paga() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(199)
+	assert_eq(partida.economia.comida, 1009)
+	assert_eq(partida.economia.ouro, 1009)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 1009)
+	assert_eq(partida.economia.ouro, 1009)
+	assert_eq(partida.registro.comida_por_antecipacao, 0)
+
+
+func test_antecipacao_recusada_nao_muda_o_saldo() -> void:
+	assert_eq(partida.antecipar_onda(), Recusa.SEM_PROXIMA_ONDA, "antes da primeira")
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.antecipar_onda(), Recusa.PAUSA)
+	assert_eq(partida.economia.comida, 1001)
+	partida.relogio.retomar()
+	partida.antecipar_onda()
+	var saldo := partida.economia.comida
+	assert_eq(partida.antecipar_onda(), Recusa.SEM_PROXIMA_ONDA, "depois da última")
+	assert_eq(partida.economia.comida, saldo)
+	assert_eq(partida.registro.comida_por_antecipacao, 12)
+
+
+func test_premio_antes_da_primeira_onda_e_zero() -> void:
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)
+
+
+func test_premio_no_passo_20_e_o_que_antecipar_paga() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	var comida_antes := partida.economia.comida
+	var ouro_antes := partida.economia.ouro
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 12)
+	assert_eq(premio.ouro, 10)
+	assert_eq(partida.economia.comida, comida_antes, "perguntar não paga")
+	assert_eq(partida.registro.comida_por_antecipacao, 0, "perguntar não registra")
+	partida.antecipar_onda()
+	assert_eq(partida.economia.comida - comida_antes, premio.comida)
+	assert_eq(partida.economia.ouro - ouro_antes, premio.ouro)
+
+
+func test_premio_depois_da_ultima_onda_comecar_e_zero() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.antecipar_onda()
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)
+
+
+func test_antecipar_em_cadeia_com_tres_ondas() -> void:
+	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida.chamar_primeira_onda()
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 1013, "renda 10 + extra 3")
+	assert_eq(partida.economia.ouro, 1012, "renda 10 + extra 2")
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(partida.economia.comida, 1028, "renda 10 + extra 5")
+	assert_eq(partida.economia.ouro, 1024, "renda 10 + extra 2")

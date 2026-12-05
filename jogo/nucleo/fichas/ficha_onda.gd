@@ -13,6 +13,21 @@ func pontos() -> int:
 	return total
 
 
+## O que a onda rende em abates (GDD §4.2), base do extra da antecipação.
+func comida_em_abates() -> int:
+	var total := 0
+	for grupo in grupos:
+		total += grupo.quantidade * grupo.inimigo.comida_por_abate
+	return total
+
+
+func ouro_em_abates() -> int:
+	var total := 0
+	for grupo in grupos:
+		total += grupo.quantidade * grupo.inimigo.ouro_por_abate
+	return total
+
+
 func quantidade_total() -> int:
 	var total := 0
 	for grupo in grupos:
