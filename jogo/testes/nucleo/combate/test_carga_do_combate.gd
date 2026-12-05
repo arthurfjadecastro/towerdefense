@@ -46,3 +46,29 @@ func test_pior_caso_sem_ninguem_ao_alcance_tambem_roda_em_menos_de_4_s() -> void
 	for inimigo in partida.inimigos:
 		assert_eq(inimigo.bloqueador, 0)
 	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_4_torres_no_nivel_maximo_e_60_inimigos_rodam_200_passos_em_menos_de_4_s() -> void:
+	# Inimigos parados e com vida alta, espalhados pelas três rotas: as quatro torres ficam com a
+	# mira cheia e atiram os 200 passos inteiros, e nenhum inimigo sai da lista.
+	var fase := Fabrica.fase_de_teste()
+	fase.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(-15, -5), Vector2(15, -5)])
+	fase.ouro_inicial = 10000
+	var partida := Partida.new(fase)
+	for ponto in 4:
+		assert_eq(partida.construir_torre(ponto), Recusa.NENHUMA)
+		assert_eq(partida.evoluir_torre(ponto), Recusa.NENHUMA)
+		assert_eq(partida.evoluir_torre(ponto), Recusa.NENHUMA)
+	var ficha := Fabrica.inimigo(0.0)
+	ficha.vida = 1000000.0
+	for i in 60:
+		var inimigo := partida.criar_inimigo(ficha, i % 3)
+		inimigo.s = (i / 3) * 1.0
+	var inicio := Time.get_ticks_msec()
+	for _i in 200:
+		partida.avancar_passo()
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("200 passos com 4 torres no nível máximo e 60 inimigos: %d ms" % gasto)
+	assert_eq(partida.inimigos.size(), 60)
+	assert_gt(partida.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0)
+	assert_lt(gasto, LIMITE_EM_MS)
