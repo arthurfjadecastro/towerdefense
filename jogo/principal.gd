@@ -14,6 +14,12 @@ func mostrar_tela_inicial() -> void:
 	_trocar_para(tela)
 
 
+func mostrar_partida() -> void:
+	var tela: TelaPartida = load("res://telas/partida/tela_partida.tscn").instantiate()
+	tela.voltar.connect(_ao_voltar.bind(tela))
+	_trocar_para(tela)
+
+
 func mostrar_em_breve(opcao: String) -> void:
 	var tela: EmBreve = load("res://telas/em_breve/em_breve.tscn").instantiate()
 	tela.voltar.connect(_ao_voltar.bind(tela))
@@ -31,7 +37,11 @@ func _trocar_para(tela: Control) -> void:
 
 # Sinais de uma tela já substituída (toque duplo no mesmo quadro) são ignorados.
 func _ao_escolher_opcao(opcao: String, tela: Control) -> void:
-	if tela == tela_atual:
+	if tela != tela_atual:
+		return
+	if opcao == "Jogar":
+		mostrar_partida()
+	else:
 		mostrar_em_breve(opcao)
 
 

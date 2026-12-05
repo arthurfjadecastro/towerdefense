@@ -172,7 +172,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 
 - Câmera 2,5D inclinada, a variante B do greybox (#20), até a H-04 ter resposta (#59). Câmera e enquadramento ficam isolados para trocar sem mexer no resto. [C]
 - Formas simples no lugar da arte, com as cores do GDD §5.4 e um número ou emblema por tropa.
-- Muitas unidades iguais são desenhadas em lote, e as barras de vida num desenho só: o celular precisa aguentar a onda 10 (H-12). A primeira tela já vem com um teste de carga.
+- Cada unidade é uma peça simples reaproveitada entre quadros, e as barras de vida saem num desenho só: o celular precisa aguentar a onda 10 (H-12). A primeira tela já vem com um teste de carga. O desenho em lote (`MultiMesh`) foi tentado e descartado: no export web as instâncias alteradas depois do primeiro quadro saíam erradas.
 - HUD: recursos e onda no topo, vidas, sinalizador na base da rota, ações na lateral, painel do castelo embaixo (GDD §13). O painel do castelo fica fechado na pausa tática. [P]
 - O botão Jogar da tela inicial abre a fase.
 

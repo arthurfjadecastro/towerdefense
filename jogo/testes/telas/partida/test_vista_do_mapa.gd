@@ -1,0 +1,74 @@
+extends GutTest
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+const AREA := Rect2(0, 200, 1080, 1600)
+
+
+func _montar() -> VistaDoMapa:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var vista := VistaDoMapa.new()
+	vp.add_child(vista)
+	return vista
+
+
+func test_no_mundo_poe_o_ponto_do_mapa_no_chao() -> void:
+	var vista := _montar()
+	assert_eq(vista.no_mundo(Vector2(3, -4)), Vector3(3, 0, -4))
+
+
+func test_existe_uma_camera_atual_depois_de_montar() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_not_null(vista.camera)
+	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)
+
+
+func test_cantos_portao_e_inicio_das_rotas_caem_na_area() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var pontos: Array[Vector2] = [
+		fase.limites.position, Vector2(fase.limites.end.x, fase.limites.position.y),
+		Vector2(fase.limites.position.x, fase.limites.end.y), fase.limites.end, fase.portao,
+	]
+	for rota in fase.rotas:
+		pontos.append(rota[0])
+	for p in pontos:
+		assert_true(AREA.has_point(vista.na_tela(p)), "%s cai na área (%s)" % [p, vista.na_tela(p)])
+
+
+func test_pontos_de_enquadramento_incluem_o_topo_do_castelo() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var altos := 0
+	for p in vista.pontos_de_enquadramento():
+		if is_equal_approx(p.y, VistaDoMapa.ALTURA_DO_CASTELO):
+			altos += 1
+	assert_eq(altos, 4)
+	assert_eq(vista.pontos_de_enquadramento().size(), 8)
+
+
+func test_monta_um_ponto_de_torre_por_ponto_da_ficha() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+
+
+func test_montar_de_novo_limpa_o_que_a_primeira_chamada_criou() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.montar(fase)
+	await wait_process_frames(1)
+	var cameras := vista.get_children().filter(func(c: Node) -> bool: return c is Camera3D)
+	var ambientes := vista.get_children().filter(func(c: Node) -> bool: return c is WorldEnvironment)
+	assert_eq(cameras.size(), 1)
+	assert_eq(ambientes.size(), 1)
+	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)

@@ -1,0 +1,147 @@
+class_name VistaDoMapa
+extends Node3D
+## O cenário 3D da fase (GDD §10, decisão D10: 2,5D) e a câmera. Provisório no visual
+## (formas simples, sem luz), definitivo na estrutura. O ponto de mapa (x, y) vira
+## Vector3(x, 0, y); 1 unidade de mapa = 1 unidade do mundo.
+
+const INCLINACAO := 58.0
+const FOV := 30.0
+const ALTURA_DO_CASTELO := 5.0
+
+const COR_DO_FUNDO := Color(0.1, 0.1, 0.11)
+const COR_DO_CHAO := Color(0.62, 0.6, 0.55)
+const COR_DO_MAR := Color(0.36, 0.44, 0.5)
+const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
+const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
+const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
+const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
+
+const FAIXA_DO_MAR := 3.0
+const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
+const RAIO_DO_PONTO_DE_TORRE := 1.5
+const ALTURA_DO_PONTO_DE_TORRE := 0.3
+const ESPESSURA := 0.02
+## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
+## O círculo do castelo fica um fio acima das rotas, que terminam na borda dele.
+const Y_DO_CHAO := -0.02
+const Y_DO_MAR := -0.01
+const Y_DA_ROTA := 0.01
+const Y_DO_CIRCULO := 0.012
+const Y_DO_PONTO_DE_TORRE := 0.15
+
+var camera: Camera3D
+
+var _fase: FichaFase
+
+
+## Cria chão, mar, rotas, círculo e corpo do castelo, pontos de torre e a câmera.
+## Montar de novo apaga o que a chamada anterior criou.
+func montar(fase: FichaFase) -> void:
+	for filho in get_children():
+		remove_child(filho)
+		filho.queue_free()
+	_fase = fase
+	var ambiente := Environment.new()
+	ambiente.background_mode = Environment.BG_COLOR
+	ambiente.background_color = COR_DO_FUNDO
+	var mundo := WorldEnvironment.new()
+	mundo.environment = ambiente
+	add_child(mundo)
+
+	var limites := fase.limites
+	var centro := limites.get_center()
+	_caixa(self, "Chao", Vector3(limites.size.x, ESPESSURA, limites.size.y), Vector3(centro.x, Y_DO_CHAO, centro.y), COR_DO_CHAO)
+	_caixa(self, "Mar", Vector3(limites.size.x, ESPESSURA, FAIXA_DO_MAR),
+			Vector3(centro.x, Y_DO_MAR, limites.position.y + FAIXA_DO_MAR / 2.0), COR_DO_MAR)
+
+	var rotas := Node3D.new()
+	rotas.name = "Rotas"
+	add_child(rotas)
+	for pontos in fase.rotas:
+		_montar_rota(rotas, pontos, fase.largura_da_rota)
+
+	_disco(self, "CirculoDoCastelo", fase.raio_do_castelo, ESPESSURA, no_mundo(fase.portao) + Vector3(0, Y_DO_CIRCULO, 0), COR_DO_CIRCULO)
+	_caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
+
+	var torres := Node3D.new()
+	torres.name = "PontosDeTorre"
+	add_child(torres)
+	for ponto in fase.pontos_de_torre:
+		_disco(torres, "PontoDeTorre", RAIO_DO_PONTO_DE_TORRE, ALTURA_DO_PONTO_DE_TORRE,
+				Vector3(ponto.x, Y_DO_PONTO_DE_TORRE, ponto.y), COR_DA_TORRE)
+
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = FOV
+	camera.near = 1.0
+	camera.far = 1000.0
+	camera.current = true
+	add_child(camera)
+
+
+## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
+func enquadrar(area: Rect2) -> void:
+	Enquadramento.ajustar(camera, pontos_de_enquadramento(), area, INCLINACAO, FOV)
+
+
+func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
+	return Vector3(ponto_do_mapa.x, 0.0, ponto_do_mapa.y)
+
+
+## Onde o ponto do mapa (no chão) aparece na tela.
+func na_tela(ponto_do_mapa: Vector2) -> Vector2:
+	return camera.unproject_position(no_mundo(ponto_do_mapa))
+
+
+## Os 4 cantos dos limites no chão e os 4 do topo do castelo.
+func pontos_de_enquadramento() -> PackedVector3Array:
+	var pontos := PackedVector3Array()
+	var limites := _fase.limites
+	for canto in [limites.position, Vector2(limites.end.x, limites.position.y),
+			Vector2(limites.position.x, limites.end.y), limites.end]:
+		pontos.append(no_mundo(canto))
+	var meia_largura := CASTELO.x / 2.0
+	for lado in [-1.0, 1.0]:
+		for fundo in [0.0, CASTELO.z]:
+			pontos.append(Vector3(_fase.portao.x + lado * meia_largura, ALTURA_DO_CASTELO, _fase.portao.y + fundo))
+	return pontos
+
+
+func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> void:
+	for i in range(pontos.size() - 1):
+		var de := pontos[i]
+		var ate := pontos[i + 1]
+		var trecho := _caixa(pai, "Trecho", Vector3(largura, ESPESSURA, de.distance_to(ate)),
+				Vector3((de.x + ate.x) / 2.0, Y_DA_ROTA, (de.y + ate.y) / 2.0), COR_DA_ROTA)
+		trecho.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
+	for ponto in pontos:
+		_disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
+
+
+func _caixa(pai: Node3D, nome: String, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var malha := BoxMesh.new()
+	malha.size = tamanho
+	return _peca(pai, nome, malha, posicao, cor)
+
+
+func _disco(pai: Node3D, nome: String, raio: float, altura: float, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var malha := CylinderMesh.new()
+	malha.top_radius = raio
+	malha.bottom_radius = raio
+	malha.height = altura
+	malha.radial_segments = 32
+	malha.rings = 1
+	return _peca(pai, nome, malha, posicao, cor)
+
+
+func _peca(pai: Node3D, nome: String, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = cor
+	malha.material = material
+	var no := MeshInstance3D.new()
+	no.name = nome
+	no.mesh = malha
+	no.position = posicao
+	pai.add_child(no)
+	return no
