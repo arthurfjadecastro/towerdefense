@@ -48,3 +48,34 @@ func test_empate_exato_vale_o_menor_id() -> void:
 func test_sem_nenhuma_area_devolve_zero() -> void:
 	assert_eq(_escolher(Vector2(50, 50), [], []), 0)
 	assert_eq(_escolher(Vector2(500, 500), [A, B], [1, 2]), 0)
+
+
+func test_o_lado_minimo_e_120() -> void:
+	assert_eq(AlvoDoToque.LADO_MINIMO, 120.0)
+
+
+func test_area_pequena_cresce_centrada_ate_120_nos_dois_lados() -> void:
+	var pequena := Rect2(0, 0, 20, 20)
+	assert_eq(_escolher(Vector2(69, 10), [pequena], [4]), 4, "59 px do centro em x")
+	assert_eq(_escolher(Vector2(71, 10), [pequena], [4]), 0, "61 px do centro em x")
+	assert_eq(_escolher(Vector2(10, 69), [pequena], [4]), 4, "59 px do centro em y")
+	assert_eq(_escolher(Vector2(10, 71), [pequena], [4]), 0, "61 px do centro em y")
+	assert_eq(_escolher(Vector2(-49, 10), [pequena], [4]), 4)
+	assert_eq(_escolher(Vector2(-51, 10), [pequena], [4]), 0)
+
+
+func test_so_o_lado_menor_cresce() -> void:
+	var larga := Rect2(0, 0, 200, 40)
+	assert_eq(_escolher(Vector2(100 + 115, 20), [larga], [4]), 4, "largura continua 232")
+	assert_eq(_escolher(Vector2(100 + 117, 20), [larga], [4]), 0)
+	assert_eq(_escolher(Vector2(100, 20 + 59), [larga], [4]), 4, "altura passa a 120")
+	assert_eq(_escolher(Vector2(100, 20 + 61), [larga], [4]), 0)
+
+
+func test_duas_areas_pequenas_a_50_px_uma_da_outra_escolhem_pelo_centro() -> void:
+	var a := Rect2(0, 0, 20, 20)
+	var b := Rect2(50, 0, 20, 20)
+	assert_eq(_escolher(Vector2(30, 10), [a, b], [1, 2]), 1)
+	assert_eq(_escolher(Vector2(40, 10), [a, b], [1, 2]), 2)
+	assert_eq(_escolher(Vector2(10, 10), [a, b], [1, 2]), 1)
+	assert_eq(_escolher(Vector2(60, 10), [a, b], [1, 2]), 2)

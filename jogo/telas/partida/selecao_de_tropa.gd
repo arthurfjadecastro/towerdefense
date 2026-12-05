@@ -30,6 +30,7 @@ var _tropa_do_caminho := 0
 ## o mapa para baixo e o painel do castelo passaria a cobrir um sinalizador em 1440 de altura.
 ## Tem a altura da linha da onda, para a barra não mudar de tamanho a cada seleção.
 static func novo_texto(onda: Label, dono: Node) -> Label:
+	# Linha própria empurraria os sinalizadores para baixo do painel do castelo na tela de 1440.
 	var texto := Label.new()
 	texto.name = "TextoDaSelecao"
 	texto.unique_name_in_owner = true
@@ -58,6 +59,8 @@ func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas
 ## tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo. Sem seleção e
 ## fora de qualquer tropa, falso: o toque é de quem vier depois (o castelo).
 func tocar(ponto_da_tela: Vector2) -> bool:
+	if _partida.estado != Partida.Estado.EM_CURSO:
+		return false
 	var tocada := _tropa_tocada(ponto_da_tela)
 	if tocada != 0:
 		tropa = 0 if tocada == tropa else tocada

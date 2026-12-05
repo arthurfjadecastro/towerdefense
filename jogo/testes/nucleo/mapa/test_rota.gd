@@ -78,3 +78,24 @@ func test_rota_vazia() -> void:
 func test_numero_de_pontos() -> void:
 	assert_eq(r.numero_de_pontos(), 3)
 	assert_eq(Rota.new(PackedVector2Array()).numero_de_pontos(), 0)
+
+
+## Rota 2: (25,-10) a (25,0) a (5,0); o vértice do meio está em s = 10.
+func test_vertices_entre_sem_distancia_e_vazio() -> void:
+	assert_eq(r.vertices_entre(5.0, 5.0).size(), 0)
+	assert_eq(r.vertices_entre(10.0, 10.0).size(), 0)
+
+
+func test_vertices_entre_devolve_os_do_meio_na_ordem_de_quem_anda() -> void:
+	assert_eq(r.vertices_entre(5.0, 20.0), PackedVector2Array([Vector2(25, 0)]))
+	assert_eq(r.vertices_entre(20.0, 5.0), PackedVector2Array([Vector2(25, 0)]))
+	assert_eq(r.vertices_entre(-1.0, 40.0), PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(5, 0)]))
+	assert_eq(r.vertices_entre(40.0, -1.0), PackedVector2Array([Vector2(5, 0), Vector2(25, 0), Vector2(25, -10)]))
+
+
+## Vértice exatamente em s_de ou s_ate não entra: o `caminho` já acrescenta os dois pontos
+## das pontas e não pode repetir.
+func test_vertices_entre_nao_inclui_o_vertice_que_cai_nas_pontas() -> void:
+	assert_eq(r.vertices_entre(10.0, 20.0).size(), 0)
+	assert_eq(r.vertices_entre(5.0, 10.0).size(), 0)
+	assert_eq(r.vertices_entre(20.0, 10.0).size(), 0)

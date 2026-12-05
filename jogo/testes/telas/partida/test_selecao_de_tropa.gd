@@ -419,3 +419,21 @@ func test_o_texto_da_selecao_cabe_e_a_barra_nao_cruza_os_sinalizadores() -> void
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(barra.get_global_rect().intersects(sinalizador.get_global_rect()),
 					"%s fora da barra em %d" % [sinalizador.name, altura])
+
+
+func test_tropa_de_2_sozinha_e_selecionada_a_50_px_do_centro() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	var centro := _centro(tela, tropa)
+	for desvio in [Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50)]:
+		tela.tocar_no_mapa(centro + desvio)
+		assert_eq(tela.tropa_selecionada, 1, "a %s do centro" % desvio)
+		tela.tocar_no_mapa(centro)
+
+
+func test_com_a_partida_encerrada_o_toque_na_tropa_nao_seleciona() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.partida.desistir()
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	assert_eq(tela.tropa_selecionada, 0)
