@@ -64,6 +64,16 @@ func test_teto_em_2x_e_o_dobro() -> void:
 	assert_eq(r.consumir(0.05), 2, "a sobra do teto é descartada; 0,05 s em 2x são 2 passos")
 
 
+func test_limite_exato_do_teto_em_2x() -> void:
+	r.definir_velocidade(2)
+	assert_eq(r.consumir(0.4), 16)
+	assert_eq(r.consumir(0.05), 2)
+	var outro := Relogio.new()
+	outro.definir_velocidade(2)
+	assert_eq(outro.consumir(0.45), 16)
+	assert_eq(outro.consumir(0.05), 2, "a sobra foi descartada")
+
+
 func test_quadro_lento_em_2x_roda_o_dobro_do_1x() -> void:
 	assert_eq(r.consumir(0.3), 6)
 	var rapido := Relogio.new()

@@ -53,7 +53,8 @@ func avancar_passo() -> void:
 	_etapa_de_ondas()
 	_mover_inimigos()
 	_chegadas_ao_castelo()
-	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos rodados.
+	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
+	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)
 	relogio.contar_passo()
 

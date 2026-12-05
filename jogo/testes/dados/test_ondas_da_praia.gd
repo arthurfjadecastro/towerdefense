@@ -146,6 +146,7 @@ func test_conta_de_tempo_da_fase() -> void:
 	for rota in mapa.rotas:
 		mais_longa = maxf(mais_longa, rota.comprimento)
 	var infantaria := ficha.ondas[0].grupos[0].inimigo
+	assert_eq(infantaria.linha, FichaUnidade.Linha.INFANTARIA)
 	var travessia := mais_longa / (infantaria.velocidade * ficha.velocidade_base)
 	var fim := inicio + ultima + travessia
 	assert_between(fim / 60.0, 11.0, 14.0, "minutos de partida")

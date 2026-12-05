@@ -36,3 +36,7 @@ func test_diferentes_se_um_dado_muda() -> void:
 	var a := Comando.new(20, &"antecipar_onda", { "origem": &"botao" })
 	assert_false(a.igual_a(Comando.new(20, &"antecipar_onda", { "origem": &"toque_duplo" })))
 	assert_false(a.igual_a(Comando.new(20, &"antecipar_onda")))
+
+
+func test_iguais_sem_dados() -> void:
+	assert_true(Comando.new(0, &"chamar_primeira_onda").igual_a(Comando.new(0, &"chamar_primeira_onda")))
