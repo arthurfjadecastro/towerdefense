@@ -21,6 +21,8 @@ func fichas() -> Array[FichaUnidade]:
 
 ## A tropa anda em bloco único: vale a menor velocidade entre as unidades (GDD §5.2).
 func velocidade() -> float:
+	if unidades.is_empty():
+		return 0.0
 	var menor := INF
 	for unidade in unidades:
 		menor = minf(menor, unidade.ficha.velocidade)

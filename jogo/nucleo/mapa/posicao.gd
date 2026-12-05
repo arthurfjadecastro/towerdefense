@@ -29,3 +29,9 @@ static func no_castelo(ponto_no_mapa: Vector2) -> Posicao:
 
 func esta_no_castelo() -> bool:
 	return rota == NO_CASTELO
+
+
+func copia() -> Posicao:
+	if esta_no_castelo():
+		return Posicao.no_castelo(ponto)
+	return Posicao.na_rota(rota, s)

@@ -10,9 +10,6 @@ var ultima_composicao: Array[FichaUnidade] = []
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
 var _nomes_dos_presets: Array[String] = []
-## Folga para o erro de soma do ponto flutuante na comparação com o ponto de defesa, em u.
-const FOLGA_DA_CHEGADA := 0.000001
-
 var _proximo_id_de_tropa := 1
 var _proximo_id_de_unidade := 1
 
@@ -56,8 +53,8 @@ func criar(unidades: Array[FichaUnidade], posicao: Posicao, ponto_de_defesa: Pos
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
-	tropa.posicao = _copia(posicao)
-	tropa.ponto_de_defesa = _copia(posicao if ponto_de_defesa == null else ponto_de_defesa)
+	tropa.posicao = posicao.copia()
+	tropa.ponto_de_defesa = (posicao if ponto_de_defesa == null else ponto_de_defesa).copia()
 	for ficha in unidades:
 		var unidade := Unidade.new()
 		unidade.id = _proximo_id_de_unidade
@@ -84,7 +81,7 @@ func por_id(id: int) -> Tropa:
 
 
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
-	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= FOLGA_DA_CHEGADA
+	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
 
 
 ## Um passo de movimento (GDD §5.2): cada tropa fora do ponto de defesa anda o que a sua
@@ -92,17 +89,11 @@ func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
 func mover(mapa: Mapa, velocidade_base: float) -> Array[Tropa]:
 	var chegaram: Array[Tropa] = []
 	for tropa in em_campo:
-		if esta_no_ponto(tropa, mapa):
+		if tropa.unidades.is_empty() or esta_no_ponto(tropa, mapa):
 			continue
 		var distancia := tropa.velocidade() * velocidade_base * Relogio.DURACAO_DO_PASSO
 		tropa.posicao = mapa.andar(tropa.posicao, tropa.ponto_de_defesa, distancia)
 		if esta_no_ponto(tropa, mapa):
-			tropa.posicao = _copia(tropa.ponto_de_defesa)
+			tropa.posicao = tropa.ponto_de_defesa.copia()
 			chegaram.append(tropa)
 	return chegaram
-
-
-func _copia(p: Posicao) -> Posicao:
-	if p.esta_no_castelo():
-		return Posicao.no_castelo(p.ponto)
-	return Posicao.na_rota(p.rota, p.s)

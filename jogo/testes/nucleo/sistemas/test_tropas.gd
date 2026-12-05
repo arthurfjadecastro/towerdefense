@@ -161,3 +161,14 @@ func test_tropa_no_ponto_nao_se_mexe() -> void:
 	assert_true(tropas.esta_no_ponto(tropa, mapa))
 	assert_eq(tropas.mover(mapa, 1.0).size(), 0)
 	assert_eq(tropa.posicao.ponto, Vector2.ZERO)
+
+
+func test_tropa_sem_unidades_nao_anda_e_nao_tem_velocidade() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var tropa := tropas.criar(_dois_inf_e_arq(), Posicao.no_castelo(Vector2.ZERO), Posicao.na_rota(0, 10.0))
+	tropa.unidades.clear()
+	assert_eq(tropa.velocidade(), 0.0)
+	for _i in 10:
+		assert_eq(tropas.mover(mapa, 1.0).size(), 0)
+	assert_eq(tropa.posicao.ponto, Vector2.ZERO)
+	assert_true(tropa.posicao.esta_no_castelo())
