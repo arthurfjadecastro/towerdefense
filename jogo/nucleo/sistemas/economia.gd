@@ -8,10 +8,14 @@ const FOLGA_DO_ARREDONDAMENTO := 0.000000001
 var comida: int
 var ouro: int
 
+var _registro: Registro
 
-func _init(comida_inicial: int, ouro_inicial: int) -> void:
+
+## Com `registro`, cada recebimento por fonte também é contado nele.
+func _init(comida_inicial: int, ouro_inicial: int, registro: Registro = null) -> void:
 	comida = comida_inicial
 	ouro = ouro_inicial
+	_registro = registro
 
 
 func receber_comida(quantia: int) -> void:
@@ -22,6 +26,45 @@ func receber_comida(quantia: int) -> void:
 func receber_ouro(quantia: int) -> void:
 	if quantia > 0:
 		ouro += quantia
+
+
+## Renda por tempo (GDD §4.2): entra ao fim de cada segundo de partida, contado em passos
+## desde a primeira onda. Em 2x rende o dobro por segundo real, o mesmo por tempo de partida.
+func renda_do_passo(passos_desde_a_primeira_onda: int, de_comida: int, de_ouro: int) -> void:
+	if passos_desde_a_primeira_onda <= 0:
+		return
+	if passos_desde_a_primeira_onda % Relogio.PASSOS_POR_SEGUNDO != 0:
+		return
+	receber_renda(de_comida, de_ouro)
+
+
+func receber_renda(de_comida: int, de_ouro: int) -> void:
+	de_comida = maxi(0, de_comida)
+	de_ouro = maxi(0, de_ouro)
+	receber_comida(de_comida)
+	receber_ouro(de_ouro)
+	if _registro != null:
+		_registro.comida_por_tempo += de_comida
+		_registro.ouro_por_tempo += de_ouro
+
+
+func receber_abate(de_comida: int, de_ouro: int) -> void:
+	de_comida = maxi(0, de_comida)
+	de_ouro = maxi(0, de_ouro)
+	receber_comida(de_comida)
+	receber_ouro(de_ouro)
+	if _registro != null:
+		_registro.abates += 1
+		_registro.comida_por_abate += de_comida
+		_registro.ouro_por_abate += de_ouro
+
+
+func receber_antecipacao(premio: Premio) -> void:
+	receber_comida(premio.comida)
+	receber_ouro(premio.ouro)
+	if _registro != null:
+		_registro.comida_por_antecipacao += maxi(0, premio.comida)
+		_registro.ouro_por_antecipacao += maxi(0, premio.ouro)
 
 
 ## Falso, sem mudar nada, se não há saldo ou se a quantia é negativa.
@@ -40,5 +83,6 @@ func pagar_ouro(quantia: int) -> bool:
 
 
 ## Fração de uma quantia, arredondada para o inteiro mais próximo, meio para cima.
+## Nunca devolve negativo.
 static func parte_de(quantia: int, fracao: float) -> int:
-	return floori(quantia * fracao + 0.5 + FOLGA_DO_ARREDONDAMENTO)
+	return maxi(0, floori(quantia * fracao + 0.5 + FOLGA_DO_ARREDONDAMENTO))

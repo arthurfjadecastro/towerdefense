@@ -95,3 +95,55 @@ func test_parte_de_arredonda_o_meio_para_cima() -> void:
 func test_parte_de_zero() -> void:
 	assert_eq(Economia.parte_de(0, 0.15), 0)
 	assert_eq(Economia.parte_de(100, 0.0), 0)
+
+
+func test_parte_de_mais_casos_de_arredondamento() -> void:
+	assert_eq(Economia.parte_de(27, 0.1), 3, "2,7 vira 3")
+	assert_eq(Economia.parte_de(144, 0.01), 1, "1,44 vira 1")
+
+
+func test_parte_de_nunca_devolve_negativo() -> void:
+	assert_eq(Economia.parte_de(-50, 0.15), 0)
+	assert_eq(Economia.parte_de(50, -0.15), 0)
+
+
+func test_receber_por_fonte_conta_no_registro() -> void:
+	var r := Registro.new(1)
+	var e := Economia.new(100, 100, r)
+	e.receber_renda(2, 3)
+	e.receber_abate(15, 8)
+	var premio := Premio.new()
+	premio.comida = 12
+	premio.ouro = 10
+	e.receber_antecipacao(premio)
+	assert_eq(e.comida, 129)
+	assert_eq(e.ouro, 121)
+	assert_eq(r.comida_por_tempo, 2)
+	assert_eq(r.ouro_por_tempo, 3)
+	assert_eq(r.comida_por_abate, 15)
+	assert_eq(r.ouro_por_abate, 8)
+	assert_eq(r.abates, 1)
+	assert_eq(r.comida_por_antecipacao, 12)
+	assert_eq(r.ouro_por_antecipacao, 10)
+
+
+func test_receber_por_fonte_ignora_negativo_no_saldo_e_no_registro() -> void:
+	var r := Registro.new(1)
+	var e := Economia.new(100, 100, r)
+	e.receber_renda(-2, -3)
+	assert_eq(e.comida, 100)
+	assert_eq(r.comida_por_tempo, 0)
+	assert_eq(r.ouro_por_tempo, 0)
+
+
+func test_renda_do_passo_so_no_fim_de_cada_segundo() -> void:
+	var r := Registro.new(1)
+	var e := Economia.new(100, 100, r)
+	e.renda_do_passo(0, 1, 1)
+	e.renda_do_passo(19, 1, 1)
+	assert_eq(e.comida, 100)
+	e.renda_do_passo(20, 1, 1)
+	assert_eq(e.comida, 101)
+	e.renda_do_passo(40, 1, 1)
+	assert_eq(e.comida, 102)
+	assert_eq(r.comida_por_tempo, 2)

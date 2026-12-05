@@ -270,3 +270,117 @@ func test_antecipar_em_cadeia_com_tres_ondas() -> void:
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 1028, "renda 10 + extra 5")
 	assert_eq(partida.economia.ouro, 1024, "renda 10 + extra 2")
+
+
+# --- Correções da revisão ---
+
+
+func test_premio_em_pausa_e_zero() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.relogio.pausar_tatica()
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)
+
+
+func test_premio_depois_de_desistir_e_zero() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.desistir()
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)
+
+
+func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha_nao_paga() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(200)
+	var comida := partida.economia.comida
+	var ouro := partida.economia.ouro
+	var premio := partida.premio_de_antecipar_agora()
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)
+	partida.antecipar_onda()
+	assert_eq(partida.economia.comida, comida)
+	assert_eq(partida.economia.ouro, ouro)
+	assert_eq(partida.registro.antecipacoes, 0)
+
+
+func test_renda_mantem_o_ritmo_depois_de_antecipar() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.antecipar_onda()
+	assert_eq(partida.economia.comida, 1013)
+	_rodar(19)
+	assert_eq(partida.relogio.passo, 39)
+	assert_eq(partida.economia.comida, 1013)
+	_rodar(1)
+	assert_eq(partida.economia.comida, 1014)
+	assert_eq(partida.economia.ouro, 1012)
+	_rodar(19)
+	assert_eq(partida.economia.comida, 1014)
+	_rodar(1)
+	assert_eq(partida.economia.comida, 1015)
+
+
+func test_renda_para_depois_do_fim() -> void:
+	partida.chamar_primeira_onda()
+	_rodar(20)
+	partida.desistir()
+	var comida := partida.economia.comida
+	var ouro := partida.economia.ouro
+	for _i in 100:
+		partida.avancar_passo()
+	assert_eq(partida.economia.comida, comida)
+	assert_eq(partida.economia.ouro, ouro)
+
+
+func _sessenta_quadros() -> void:
+	for _i in 60:
+		partida.avancar(1.0 / 60.0)
+
+
+func test_renda_em_1x_por_quadros() -> void:
+	partida.chamar_primeira_onda()
+	_sessenta_quadros()
+	assert_eq(partida.economia.comida, 1001)
+	assert_eq(partida.economia.ouro, 1001)
+
+
+func test_renda_em_2x_por_quadros() -> void:
+	partida.chamar_primeira_onda()
+	partida.relogio.definir_velocidade(2)
+	_sessenta_quadros()
+	assert_eq(partida.economia.comida, 1002)
+	assert_eq(partida.economia.ouro, 1002)
+
+
+func test_renda_em_pausa_por_quadros_e_zero() -> void:
+	partida.chamar_primeira_onda()
+	partida.relogio.pausar_tatica()
+	_sessenta_quadros()
+	assert_eq(partida.economia.comida, 1000)
+	assert_eq(partida.economia.ouro, 1000)
+
+
+func test_dado_negativo_nao_mexe_no_saldo_nem_no_registro() -> void:
+	var fase := Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0)
+	fase.renda_de_comida_por_segundo = -2
+	fase.renda_de_ouro_por_segundo = -2
+	partida = Partida.new(fase)
+	partida.chamar_primeira_onda()
+	_rodar(40)
+	assert_eq(partida.economia.comida, 1000)
+	assert_eq(partida.registro.comida_por_tempo, 0)
+	assert_eq(partida.registro.ouro_por_tempo, 0)
+
+
+func test_premio_nunca_e_negativo() -> void:
+	var fase := Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0)
+	fase.renda_de_comida_por_segundo = -2
+	fase.renda_de_ouro_por_segundo = -2
+	fase.extra_da_antecipacao = -0.1
+	var premio := Premio.de_antecipar(fase, _onda_b(), 180, 200)
+	assert_eq(premio.comida, 0)
+	assert_eq(premio.ouro, 0)

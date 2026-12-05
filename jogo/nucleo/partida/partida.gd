@@ -34,7 +34,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	relogio = Relogio.new()
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
-	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial)
+	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -130,13 +130,11 @@ func chamar_primeira_onda() -> StringName:
 ## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1). `origem` é
 ## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
 func antecipar_onda(origem: StringName = &"botao") -> StringName:
-	var recusa := _recusa_de_onda()
+	var recusa := _recusa_de_antecipar()
 	if recusa != Recusa.NENHUMA:
 		return recusa
-	if not ondas.ja_comecou() or not ondas.ha_proxima():
-		return Recusa.SEM_PROXIMA_ONDA
 	var pulados := ondas.passos_para_a_proxima(relogio.passo)
-	var premio := premio_de_antecipar_agora()
+	var premio := Premio.de_antecipar(fase, ondas.proxima(), pulados, Relogio.passos_de(fase.espera_entre_ondas))
 	comandos.append(Comando.new(relogio.passo, &"antecipar_onda", { "origem": origem }))
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
@@ -144,19 +142,27 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 		if origem == &"toque_duplo":
 			registro.antecipacoes_por_toque_duplo += 1
 		registro.passos_antecipados += pulados
-		economia.receber_comida(premio.comida)
-		economia.receber_ouro(premio.ouro)
-		registro.comida_por_antecipacao += premio.comida
-		registro.ouro_por_antecipacao += premio.ouro
+		economia.receber_antecipacao(premio)
 		_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	_comecar_onda()
 	return Recusa.NENHUMA
 
 
-## O que `antecipar_onda` pagaria neste passo; zeros se não há o que antecipar.
+## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
+	if _recusa_de_antecipar() != Recusa.NENHUMA:
+		return Premio.new()
 	var pulados := ondas.passos_para_a_proxima(relogio.passo)
 	return Premio.de_antecipar(fase, ondas.proxima(), pulados, Relogio.passos_de(fase.espera_entre_ondas))
+
+
+func _recusa_de_antecipar() -> StringName:
+	var recusa := _recusa_de_onda()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if not ondas.ja_comecou() or not ondas.ha_proxima():
+		return Recusa.SEM_PROXIMA_ONDA
+	return Recusa.NENHUMA
 
 
 func _recusa_de_onda() -> StringName:
@@ -192,12 +198,7 @@ func _etapa_de_renda() -> void:
 	if registro.inicio_das_ondas.is_empty():
 		return
 	var rodados := relogio.passo + 1 - registro.inicio_das_ondas[0]
-	if rodados <= 0 or rodados % Relogio.PASSOS_POR_SEGUNDO != 0:
-		return
-	economia.receber_comida(fase.renda_de_comida_por_segundo)
-	economia.receber_ouro(fase.renda_de_ouro_por_segundo)
-	registro.comida_por_tempo += fase.renda_de_comida_por_segundo
-	registro.ouro_por_tempo += fase.renda_de_ouro_por_segundo
+	economia.renda_do_passo(rodados, fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 
 
 func _mover_inimigos() -> void:
@@ -213,14 +214,8 @@ func _etapa_de_mortes() -> void:
 			mortos.append(inimigo)
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
-		var comida := inimigo.ficha.comida_por_abate
-		var ouro := inimigo.ficha.ouro_por_abate
-		economia.receber_comida(comida)
-		economia.receber_ouro(ouro)
-		registro.abates += 1
-		registro.comida_por_abate += comida
-		registro.ouro_por_abate += ouro
-		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, comida)
+		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 
 
 func _chegadas_ao_castelo() -> void:
