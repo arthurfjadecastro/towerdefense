@@ -27,6 +27,8 @@ extends Resource
 @export var ondas: Array[FichaOnda]
 ## Segundos entre o início de uma onda e o início da seguinte (D4).
 @export var espera_entre_ondas: float
+## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
+@export var janela_de_antecipacao: float
 ## Saldo no começo da fase (GDD §4.1).
 @export var comida_inicial: int
 @export var ouro_inicial: int

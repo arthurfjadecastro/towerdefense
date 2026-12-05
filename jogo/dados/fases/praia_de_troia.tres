@@ -451,6 +451,7 @@ estrelas_3_a_partir_de = 17
 estrelas_2_a_partir_de = 10
 ondas = Array[ExtResource("onda")]([SubResource("onda_1"), SubResource("onda_2"), SubResource("onda_3"), SubResource("onda_4"), SubResource("onda_5"), SubResource("onda_6"), SubResource("onda_7"), SubResource("onda_8"), SubResource("onda_9"), SubResource("onda_10")])
 espera_entre_ondas = 75.0
+janela_de_antecipacao = 15.0
 comida_inicial = 1000
 ouro_inicial = 1000
 renda_de_comida_por_segundo = 1
