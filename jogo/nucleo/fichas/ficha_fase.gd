@@ -1,6 +1,6 @@
 class_name FichaFase
 extends Resource
-## Contrato de dados da fase (GDD §10 e §11.1). Por enquanto só os campos do mapa.
+## Contrato de dados da fase (GDD §10 e §11.1). Os campos do mapa e as ondas.
 ## Coordenadas em unidades de mapa (u): x cresce para a direita, y na direção do castelo.
 
 @export var id: StringName
@@ -20,3 +20,7 @@ extends Resource
 ## Menor número de vidas que ainda vale 3 estrelas, e 2 estrelas; abaixo disso, 1.
 @export var estrelas_3_a_partir_de: int
 @export var estrelas_2_a_partir_de: int
+## As ondas, na ordem em que começam.
+@export var ondas: Array[FichaOnda]
+## Segundos entre o início de uma onda e o início da seguinte (D4).
+@export var espera_entre_ondas: float
