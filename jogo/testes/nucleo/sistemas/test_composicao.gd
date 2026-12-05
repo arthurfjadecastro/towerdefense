@@ -114,3 +114,8 @@ func test_custo_de() -> void:
 	lista.append(Fabrica.arqueiro())
 	assert_eq(Composicao.custo_de(lista), 310)
 	assert_eq(Composicao.custo_de(_lista(0)), 0)
+
+
+func test_cabe_falso_para_o_que_adicionar_recusa() -> void:
+	assert_false(composicao.cabe(Fabrica.inimigo(), 1000))
+	assert_false(composicao.adicionar(Fabrica.inimigo()))

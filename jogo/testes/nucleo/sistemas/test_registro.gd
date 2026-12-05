@@ -1,4 +1,6 @@
 extends GutTest
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
 # O registro da partida e o seu texto de conferência.
 
 
@@ -138,3 +140,24 @@ func test_compras_de_tropas_em_texto() -> void:
 		"comida gasta em tropas: 620",
 	]))
 
+
+func test_registrar_compra_conta_por_origem_e_por_linha() -> void:
+	var r := Registro.new(3)
+	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]
+	r.registrar_compra(lista, &"montagem", 290)
+	r.registrar_compra(lista, &"repetir", 290)
+	r.registrar_compra(lista, &"preset", 290)
+	assert_eq(r.tropas_compradas, 3)
+	assert_eq(r.compras_por_montagem, 1)
+	assert_eq(r.compras_por_repetir, 1)
+	assert_eq(r.compras_por_preset, 1)
+	assert_eq(r.unidades_compradas_por_linha, [6, 3, 3] as Array[int])
+	assert_eq(r.comida_gasta_em_tropas, 870)
+
+
+func test_registrar_compra_de_origem_desconhecida_nao_passa_em_silencio() -> void:
+	var r := Registro.new(3)
+	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
+	r.registrar_compra(lista, &"outra", 140)
+	assert_push_error("origem de compra desconhecida")
+	assert_eq(r.tropas_compradas, 0)

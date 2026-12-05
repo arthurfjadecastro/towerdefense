@@ -96,6 +96,9 @@ func test_partida_encerrada() -> void:
 	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.comandos.size(), comandos)
+	assert_eq(partida.tropas.em_campo.size(), 0)
+	assert_eq(partida.registro.tropas_compradas, 0)
+	assert_eq(partida.recolher_eventos().size(), 0)
 
 
 func test_antes_da_primeira_onda_a_compra_vale() -> void:
@@ -222,7 +225,14 @@ func test_preset_sem_saldo_e_em_pausa() -> void:
 
 func test_comprar_preset_com_partida_encerrada() -> void:
 	partida.desistir()
+	var comandos := partida.comandos.size()
+	partida.recolher_eventos()
 	assert_eq(partida.comprar_preset(0), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.economia.comida, 1000)
+	assert_eq(partida.tropas.em_campo.size(), 0)
+	assert_eq(partida.comandos.size(), comandos)
+	assert_eq(partida.registro.tropas_compradas, 0)
+	assert_eq(partida.recolher_eventos().size(), 0)
 
 
 func test_salvar_preset_muda_as_compras_seguintes_e_nao_a_ficha() -> void:
@@ -256,7 +266,11 @@ func test_salvar_preset_recusas() -> void:
 	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 860)
 	partida.desistir()
-	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+	var comandos := partida.comandos.size()
+	assert_eq(partida.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comandos.size(), comandos)
+	assert_eq(partida.tropas.composicao_do_preset(0).size(), 2)
+	assert_eq(partida.tropas.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.INFANTARIA)
 
 
 func test_salvar_preset_vale_em_pausa() -> void:
@@ -270,3 +284,60 @@ func test_nome_do_preset() -> void:
 	assert_eq(partida.tropas.nome_do_preset(1), "Grande")
 	assert_eq(partida.tropas.nome_do_preset(2), "")
 	assert_eq(partida.tropas.nome_do_preset(-1), "")
+
+
+func test_preset_de_composicao_invalida_e_recusado_sem_mudar_nada() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.presets = [Fabrica.preset("Curto", _lista([Fabrica.infantaria()])), fase.presets[0]]
+	partida = Partida.new(fase)
+	assert_eq(partida.comprar_preset(0), Recusa.PRESET_INVALIDO)
+	_nada_mudou(1000)
+	assert_false(partida.tropas.tem_ultima())
+	assert_eq(partida.comprar_preset(1), Recusa.NENHUMA)
+
+
+func test_salvar_preset_nao_muda_a_ultima_composicao() -> void:
+	partida.comprar_preset(0)
+	partida.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.INFANTARIA)
+	assert_eq(partida.economia.comida, 720)
+
+
+func test_salvar_preset_nao_vaza_para_outra_partida() -> void:
+	var fase := Fabrica.fase_de_teste()
+	var primeira := Partida.new(fase)
+	primeira.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	var segunda := Partida.new(fase)
+	assert_eq(segunda.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(segunda.economia.comida, 860)
+
+
+# Ordem das recusas
+
+func test_repetir_sem_anterior_em_pausa_e_pausa() -> void:
+	partida.relogio.pausar_tatica()
+	assert_eq(partida.repetir_ultima_tropa(), Recusa.PAUSA)
+
+
+func test_lista_invalida_e_sem_comida_e_tropa_invalida() -> void:
+	partida.economia.comida = 0
+	assert_eq(partida.comprar_tropa(_lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
+
+
+func test_salvar_preset_indice_e_lista_invalidos_e_preset_invalido() -> void:
+	assert_eq(partida.salvar_preset(9, _lista([Fabrica.infantaria()])), Recusa.PRESET_INVALIDO)
+
+
+func test_encerrada_e_em_pausa_e_partida_encerrada() -> void:
+	partida.relogio.pausar_tatica()
+	partida.desistir()
+	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comprar_preset(0), Recusa.PARTIDA_ENCERRADA)
+
+
+func test_preset_invalido_vem_antes_de_sem_comida() -> void:
+	partida.economia.comida = 0
+	assert_eq(partida.comprar_preset(7), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.comprar_preset(0), Recusa.SEM_COMIDA)

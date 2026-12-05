@@ -13,12 +13,14 @@ var unidades: Array[FichaUnidade] = []
 
 ## Falso, sem mudar nada, se está cheia, se a ficha é nula ou não é do jogador.
 func adicionar(ficha: FichaUnidade) -> bool:
-	if ficha == null or ficha.lado != FichaUnidade.Lado.JOGADOR:
-		return false
-	if unidades.size() >= MAXIMO_DE_UNIDADES:
+	if not _aceita(ficha):
 		return false
 	unidades.append(ficha)
 	return true
+
+
+func _aceita(ficha: FichaUnidade) -> bool:
+	return ficha != null and ficha.lado == FichaUnidade.Lado.JOGADOR and unidades.size() < MAXIMO_DE_UNIDADES
 
 
 func remover_ultima() -> void:
@@ -45,7 +47,7 @@ func pode_confirmar() -> bool:
 ## A carta fica vermelha quando isto é falso: a tropa está cheia, ou o saldo não cobre
 ## o acumulado mais esta unidade (GDD §5.1).
 func cabe(ficha: FichaUnidade, saldo_de_comida: int) -> bool:
-	if ficha == null or unidades.size() >= MAXIMO_DE_UNIDADES:
+	if not _aceita(ficha):
 		return false
 	return custo() + ficha.custo_comida <= saldo_de_comida
 

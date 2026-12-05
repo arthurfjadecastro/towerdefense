@@ -53,6 +53,24 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 	vidas_perdidas_por_onda[onda] += vidas
 
 
+## Conta uma compra de tropa aceita. `origem` é `&"montagem"`, `&"repetir"` ou `&"preset"`.
+func registrar_compra(unidades: Array[FichaUnidade], origem: StringName, custo: int) -> void:
+	match origem:
+		&"montagem":
+			compras_por_montagem += 1
+		&"repetir":
+			compras_por_repetir += 1
+		&"preset":
+			compras_por_preset += 1
+		_:
+			push_error("origem de compra desconhecida: %s" % origem)
+			return
+	tropas_compradas += 1
+	comida_gasta_em_tropas += custo
+	for ficha in unidades:
+		unidades_compradas_por_linha[ficha.linha] += 1
+
+
 func como_texto() -> String:
 	var linhas: Array[String] = [
 		"resultado: %s" % _nome_do_resultado(),
