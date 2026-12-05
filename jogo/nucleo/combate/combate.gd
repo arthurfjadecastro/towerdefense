@@ -1,8 +1,8 @@
 class_name Combate
 extends RefCounted
-## Combate mínimo (GDD §11, etapa mínima do §2.6): um bloqueador por inimigo. Só muda o que é
-## de combate: alvo, bloqueador, espera, vida e a posição das unidades. A `Partida` chama as
-## etapas na ordem do passo.
+## Combate mínimo (GDD §11, etapa mínima do §2.6): um bloqueador por inimigo. Muda o que é de
+## combate (alvo, bloqueador, espera, vida e a posição das unidades) e resolve as mortes. A
+## `Partida` chama as etapas na ordem do passo.
 
 ## Corpo a corpo bate a até 1 u do alvo [C].
 const CONTATO := 1.0
@@ -22,14 +22,14 @@ class Golpe:
 var _mapa: Mapa
 var _fase: FichaFase
 var _registro: Registro
+var _eventos: Eventos
 
 
-## Com `registro`, o dano por fonte também é contado nele. As mortes, não: quem as conta é a
-## etapa de mortes da `Partida`, pela fonte do último dano que o combate deixa anotada.
-func _init(mapa: Mapa, fase: FichaFase, registro: Registro = null) -> void:
+func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) -> void:
 	_mapa = mapa
 	_fase = fase
 	_registro = registro
+	_eventos = eventos
 
 
 ## Põe as unidades da tropa nos seus lugares do bloco, sem caminhar: é onde elas nascem.
@@ -151,6 +151,29 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			_aplicar_na_unidade(unidade, em_unidades[unidade.id])
 
 
+## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
+## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
+## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
+func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo], economia: Economia) -> void:
+	var mortos: Array[Inimigo] = []
+	for inimigo in inimigos:
+		if inimigo.vida <= 0.0:
+			mortos.append(inimigo)
+	for inimigo in mortos:
+		inimigos.erase(inimigo)
+		soltar_bloqueador(tropas, inimigo)
+		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		_registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
+		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+	for unidade in tropas.retirar_mortas():
+		soltar_bloqueado(inimigos, unidade)
+		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
+		_registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
+		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
+	for tropa in tropas.retirar_vazias():
+		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
+
+
 ## O inimigo saiu (morreu): quem o bloqueava fica sem alvo e volta para o seu lugar.
 func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 	for tropa in tropas.em_campo:
@@ -205,10 +228,9 @@ func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
 	var restante := maxf(inimigo.vida, 0.0)
 	for golpe: Golpe in golpes:
 		inimigo.vida -= golpe.dano
-		if _registro != null:
-			var descontado := minf(golpe.dano, restante)
-			restante -= descontado
-			_registro.contar_dano_por_fonte(golpe.fonte, descontado)
+		var descontado := minf(golpe.dano, restante)
+		restante -= descontado
+		_registro.contar_dano_por_fonte(golpe.fonte, descontado)
 	var ultimo: Golpe = golpes.back()
 	inimigo.fonte_do_ultimo_dano = ultimo.fonte
 

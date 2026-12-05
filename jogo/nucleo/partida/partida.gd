@@ -46,7 +46,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
-	combate = Combate.new(mapa, ficha_da_fase, registro)
+	combate = Combate.new(mapa, ficha_da_fase, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	bandeira = Posicao.no_castelo(mapa.portao)
@@ -74,7 +74,7 @@ func avancar_passo() -> void:
 	_mover_tropas()
 	combate.mover_unidades(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
-	_etapa_de_mortes()
+	combate.resolver_mortes(tropas, inimigos, economia)
 	castelo.receber_chegadas(inimigos)
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -332,29 +332,6 @@ func _etapa_de_renda() -> void:
 func _mover_tropas() -> void:
 	for tropa in tropas.mover(mapa, fase.velocidade_base):
 		eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
-
-
-## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
-## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
-## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
-func _etapa_de_mortes() -> void:
-	var mortos: Array[Inimigo] = []
-	for inimigo in inimigos:
-		if inimigo.vida <= 0.0:
-			mortos.append(inimigo)
-	for inimigo in mortos:
-		inimigos.erase(inimigo)
-		combate.soltar_bloqueador(tropas, inimigo)
-		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
-		registro.contar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
-		eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
-	for unidade in tropas.retirar_mortas():
-		combate.soltar_bloqueado(inimigos, unidade)
-		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, fase.retorno_por_unidade_morta))
-		registro.contar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
-		eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
-	for tropa in tropas.retirar_vazias():
-		eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
 ## A derrota vem antes da vitória.
