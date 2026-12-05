@@ -30,3 +30,5 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 @export var pontos_de_onda: int
 @export var comida_por_abate: int
 @export var ouro_por_abate: int
+## Só para inimigos: vidas que tira do castelo ao chegar (GDD §3.4). Tropa do jogador: 0.
+@export var vidas_que_tira: int
