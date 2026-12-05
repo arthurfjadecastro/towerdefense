@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FichaUnidade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fraco_cavalaria_3"
+nome = "Fraco de cavalaria, nível 3"
+lado = 1
+linha = 2
+nivel = 3
+vida = 270.0
+ataque = 22.0
+defesa = 45.0
+intervalo = 1.0
+raio = 3.0
+velocidade = 1.5
+bloqueio = 1
+a_distancia = false
+custo_comida = 0
+pontos_de_onda = 3
+comida_por_abate = 20
+ouro_por_abate = 10

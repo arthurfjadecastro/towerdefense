@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="FichaTorre" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_torre.gd" id="1"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_nivel_torre.gd" id="2"]
+
+[sub_resource type="Resource" id="base"]
+script = ExtResource("2")
+custo_ouro = 0
+ataque_por_flecha = 15.0
+flechas_por_disparo = 2
+intervalo = 1.0
+raio = 9.0
+
+[sub_resource type="Resource" id="evolucao_1"]
+script = ExtResource("2")
+custo_ouro = 150
+ataque_por_flecha = 19.0
+flechas_por_disparo = 2
+intervalo = 1.0
+raio = 10.5
+
+[sub_resource type="Resource" id="evolucao_2"]
+script = ExtResource("2")
+custo_ouro = 300
+ataque_por_flecha = 19.0
+flechas_por_disparo = 3
+intervalo = 1.0
+raio = 10.5
+
+[resource]
+script = ExtResource("1")
+id = &"torre"
+nome = "Torre"
+custo_ouro = 300
+niveis = Array[ExtResource("2")]([SubResource("base"), SubResource("evolucao_1"), SubResource("evolucao_2")])

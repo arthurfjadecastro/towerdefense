@@ -1,0 +1,32 @@
+class_name FichaUnidade
+extends Resource
+## Contrato de dados de uma unidade, do jogador ou inimiga (GDD §17).
+## Só números e nomes: nenhuma regra mora aqui.
+
+enum Lado { JOGADOR, INIMIGO }
+enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
+
+@export var id: StringName
+@export var nome: String
+@export var lado: Lado
+@export var linha: Linha
+## Nível de resistência do inimigo fraco (1 a 3). Tropa do jogador sem evolução: 1.
+@export var nivel: int = 1
+@export var vida: float
+@export var ataque: float
+@export var defesa: float
+## Segundos entre dois golpes.
+@export var intervalo: float = 1.0
+## Raio em unidades de mapa (1 = diâmetro de uma infantaria).
+@export var raio: float
+## Velocidade em relação à infantaria (1,0).
+@export var velocidade: float = 1.0
+## Quantos inimigos a unidade segura (GDD §5.6).
+@export var bloqueio: int
+@export var a_distancia: bool
+## Só para tropas do jogador (GDD §4.1).
+@export var custo_comida: int
+## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
+@export var pontos_de_onda: int
+@export var comida_por_abate: int
+@export var ouro_por_abate: int
