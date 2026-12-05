@@ -34,11 +34,41 @@ static func fase_de_teste() -> FichaFase:
 		PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(5, 0)]),
 	]
 	f.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10)])
+	f.torre = torre()
 	f.presets = [
 		preset("Pequeno", [infantaria(), infantaria()]),
 		preset("Grande", [infantaria(), infantaria(), infantaria(), arqueiro(), arqueiro()]),
 	]
 	return f
+
+
+## Preço 300; a flecha anda 1 u por passo e as flechas de um disparo saem a cada 3 passos. Base:
+## 2 flechas de 10, uma vez por segundo, raio 12; 1ª evolução (150): ataque 15 e raio 14; 2ª
+## evolução (300): a terceira flecha. Nenhum nível exige era.
+static func torre() -> FichaTorre:
+	var t := FichaTorre.new()
+	t.id = &"torre_de_teste"
+	t.nome = "Torre de teste"
+	t.custo_ouro = 300
+	t.velocidade_da_flecha = 20.0
+	t.pausa_entre_flechas = 0.15
+	t.niveis = [
+		nivel_de_torre(0, 10.0, 2, 12.0),
+		nivel_de_torre(150, 15.0, 2, 14.0),
+		nivel_de_torre(300, 15.0, 3, 14.0),
+	]
+	return t
+
+
+static func nivel_de_torre(custo: int, ataque: float, flechas: int, raio: float) -> FichaNivelTorre:
+	var n := FichaNivelTorre.new()
+	n.custo_ouro = custo
+	n.ataque_por_flecha = ataque
+	n.flechas_por_disparo = flechas
+	n.intervalo = 1.0
+	n.raio = raio
+	n.era_exigida = 0
+	return n
 
 
 ## Um registro novo, para os sistemas montados fora da partida.
