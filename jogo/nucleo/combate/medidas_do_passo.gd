@@ -138,8 +138,9 @@ var livres: Array[Inimigo] = []
 var minimos := PackedFloat64Array()
 
 var _mapa: Mapa
-## Por livre, na ordem de `livres`: o ponto do caminho dele (no `s`), a `Posicao` a pé e o desvio
-## (de quem saiu do caminho, a linha reta da posição real ao ponto do caminho; 0 no caminho).
+## Por livre, na ordem de `livres`: o ponto do caminho dele (no `s`), a `Posicao` a pé (medida na
+## primeira conta a pé dele; nula até lá) e o desvio (de quem saiu do caminho, a linha reta da
+## posição real ao ponto do caminho; 0 no caminho).
 var _caminho := PackedVector2Array()
 var _onde: Array[Posicao] = []
 var _desvio := PackedFloat64Array()
@@ -161,7 +162,6 @@ func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Ini
 		var no_caminho := _mapa.ponto_no_caminho_do(inimigo)
 		var desvio := _desvio_de(inimigo, no_caminho)
 		_caminho.append(no_caminho)
-		_onde.append(_mapa.posicao_do(inimigo))
 		_desvio.append(desvio)
 		# A conta de `_minimo` escrita aqui, sem a chamada: roda por par (livre, tropa) em todo passo,
 		# e a chamada pesa na carga.
@@ -170,6 +170,7 @@ func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Ini
 			if inimigo.fora_da_rota:
 				minimo = maxf(minimo, grupo.ponto.distance_to(inimigo.pos))
 			minimos.append(minimo)
+	_onde.resize(livres.size())
 	_a_pe.resize(minimos.size())
 	_a_pe.fill(-1.0)
 	_distancia.resize(minimos.size())
@@ -246,7 +247,11 @@ func a_pe(j: int, i: int) -> float:
 	var k := j * grupos.size() + i
 	var guardada := _a_pe[k]
 	if guardada < 0.0:
-		guardada = _mapa.distancia_a_pe(grupos[i].posicao, _onde[j])
+		var onde := _onde[j]
+		if onde == null:
+			onde = _mapa.posicao_do(livres[j])
+			_onde[j] = onde
+		guardada = _mapa.distancia_a_pe(grupos[i].posicao, onde)
 		_a_pe[k] = guardada
 	return guardada
 
