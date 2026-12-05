@@ -43,16 +43,38 @@ func colocar_no_lugar(tropas: Tropas, tropa: Tropa) -> void:
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
 ## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. O excedente segue
 ## a rota (GDD §5.6). O bloqueado para de andar já neste passo, mesmo com o bloqueador longe.
+## Roda em todo passo com todas as tropas e todos os inimigos, então o que não muda no passo é
+## calculado uma vez: as tropas paradas, as unidades delas que podem bloquear e o maior raio entre
+## elas; a distância a pé, uma vez por par (tropa, inimigo).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	var paradas: Array[Tropa] = []
+	var aptas_por_tropa: Array[Array] = []
+	var maior_raio: Array[float] = []
+	for tropa in tropas.em_campo:
+		if not tropas.esta_no_ponto(tropa, _mapa):
+			continue
+		var aptas: Array[Unidade] = []
+		var raio := 0.0
+		for unidade in tropa.unidades:
+			if _pode_bloquear(unidade):
+				aptas.append(unidade)
+				raio = maxf(raio, unidade.ficha.raio)
+		if not aptas.is_empty():
+			paradas.append(tropa)
+			aptas_por_tropa.append(aptas)
+			maior_raio.append(raio)
 	for inimigo in _livres_do_mais_avancado(inimigos):
+		var onde := Posicao.na_rota(inimigo.rota, inimigo.s)
 		var ponto := _ponto_do(inimigo)
 		var escolhida: Unidade = null
 		var menor := INF
-		for tropa in tropas.em_campo:
-			if not tropas.esta_no_ponto(tropa, _mapa):
+		for i in paradas.size():
+			var a_pe := _mapa.distancia_a_pe(paradas[i].ponto_de_defesa, onde)
+			if a_pe > maior_raio[i] + FOLGA:
 				continue
-			for unidade in tropa.unidades:
-				if not _pode_bloquear(unidade) or not ao_alcance(tropa, unidade, inimigo):
+			for unidade: Unidade in aptas_por_tropa[i]:
+				# Quem já foi escolhida neste passo não está mais livre.
+				if unidade.alvo != 0 or not _no_raio(a_pe, unidade):
 					continue
 				var distancia := unidade.pos.distance_to(ponto)
 				if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
@@ -67,7 +89,12 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 ## corpo mede a pé (GDD §11.1): a tropa na vaga do lado alcança igual à do meio.
 func ao_alcance(tropa: Tropa, unidade: Unidade, inimigo: Inimigo) -> bool:
 	var onde := Posicao.na_rota(inimigo.rota, inimigo.s)
-	return _mapa.distancia_a_pe(tropa.ponto_de_defesa, onde) <= unidade.ficha.raio + FOLGA
+	return _no_raio(_mapa.distancia_a_pe(tropa.ponto_de_defesa, onde), unidade)
+
+
+## `a_pe`: distância a pé do ponto de defesa da tropa da unidade até o inimigo.
+static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
+	return a_pe <= unidade.ficha.raio + FOLGA
 
 
 ## Um passo de movimento das unidades. Com alvo, a unidade anda em linha reta até o contato com
