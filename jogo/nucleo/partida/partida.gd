@@ -79,6 +79,7 @@ func avancar_passo() -> void:
 	combate.decidir_bloqueios(tropas, inimigos)
 	torres.escolher_alvos(inimigos)
 	_inimigos.mover()
+	combate.mover_inimigos_fora_da_rota(tropas, inimigos)
 	tropas.mover()
 	combate.mover_unidades(tropas, inimigos)
 	torres.disparar()
@@ -86,7 +87,7 @@ func avancar_passo() -> void:
 	projeteis.avancar(inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos)
-	castelo.receber_chegadas(inimigos)
+	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)

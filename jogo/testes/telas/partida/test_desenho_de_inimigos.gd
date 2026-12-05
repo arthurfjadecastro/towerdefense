@@ -209,3 +209,13 @@ func test_inimigo_bloqueado_nao_e_adiantado_e_o_livre_e() -> void:
 	var rota := Mapa.new(fase).rotas[0]
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, rota.ponto_em(10.0).y, 0.001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, rota.ponto_em(11.0).y, 0.001)
+
+
+func test_inimigo_fora_da_rota_e_desenhado_na_posicao_real_sem_faixa_nem_avanco() -> void:
+	# Decisão #64: fora do caminho a tela chega ao ponto dele por `Mapa.ponto_do`, que é a posição
+	# real; nem o deslocamento da faixa (id 2: faixa do meio, 0) nem o avanço entre passos valem.
+	var fora := _inimigo(3, 0, 10.0)
+	fora.fora_da_rota = true
+	fora.pos = Vector2(2.5, -14)
+	desenho.atualizar(_lista([fora]), 0.5)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(2.5, 0.6, -14), Vector3.ONE * 0.0001)

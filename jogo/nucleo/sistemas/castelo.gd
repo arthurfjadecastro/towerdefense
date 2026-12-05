@@ -19,8 +19,8 @@ func _init(fase: FichaFase, mapa: Mapa, registro: Registro, eventos: Eventos) ->
 
 
 ## Tira da lista quem chegou ao portão (decisão #83: o fim da rota não tira vida); cada um tira
-## as suas vidas, na ordem da lista.
-func receber_chegadas(inimigos: Array[Inimigo]) -> void:
+## as suas vidas, na ordem da lista. Devolve os que chegaram, nessa ordem.
+func receber_chegadas(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if _mapa.falta_para_o_portao(inimigo) <= Mapa.FOLGA_DA_CHEGADA:
@@ -33,6 +33,7 @@ func receber_chegadas(inimigos: Array[Inimigo]) -> void:
 		vidas -= tiradas
 		_registro.registrar_chegada(inimigo.rota, inimigo.onda, tiradas)
 		_eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, inimigo.id, inimigo.rota, tiradas)
+	return chegaram
 
 
 func caiu() -> bool:

@@ -1,0 +1,154 @@
+extends GutTest
+# Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): depois dos bloqueios do passo, cada
+# unidade corpo a corpo livre de tropa parada no ponto que tem ao alcance um inimigo já bloqueado
+# passa a bater nele sem virar a bloqueadora. O inimigo bloqueado bate só no bloqueador.
+#
+# Contas usadas abaixo. Rota 0 reta de (0,-25) a (0,-5); inimigo e infantaria de teste: 100 de
+# vida, ataque 10, intervalo 1 s (20 passos), raio 3, 0,05 u por passo. Tropa parada em rota 0,
+# s = 10, ponto (0,-15). Com 3 infantarias os lugares ficam em (1,-15), (0,-15) e (-1,-15) (o
+# "lado" da rota 0 é (-1,0)). O inimigo nasce em s = 0 antes da chamada 1 e chega a s = 7, ponto
+# (0,-18), na chamada 141: é bloqueado pela do meio, a 3 u (as outras estão a √10).
+# - A bloqueadora anda 3 − 1 = 2 u até o contato: 40 passos (chamadas 141 a 180), contato na 180.
+# - As ajudantes andam √10 − 1 ≈ 2,162 u: 44 passos (43 × 0,05 = 2,15 não basta), contato na 184.
+# - Golpes de 10: bloqueadora na 180, 200, 220, 240; cada ajudante na 184, 204, 224. A vida do
+#   inimigo: 90 (180), 70 (184), 60 (200), 40 (204), 30 (220), 10 (224), 0 (240): morre na 240,
+#   pelo golpe da bloqueadora. No um contra um morreria no 10º golpe, na 180 + 9 × 20 = 360.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
+
+const BLOQUEIO := 141
+const CONTATO_DA_BLOQUEADORA := 180
+const CONTATO_DAS_AJUDANTES := 184
+const MORTE := 240
+
+var partida: Partida
+
+
+func before_each() -> void:
+	partida = Partida.new(Fabrica.fase_de_teste())
+
+
+func _tres_infantarias() -> Tropa:
+	return Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()])
+
+
+func _inimigo() -> Inimigo:
+	return partida.criar_inimigo(Fabrica.inimigo(), 0)
+
+
+func _ate_a_chamada(chamada: int) -> void:
+	Ajuda.rodar(partida, chamada - partida.relogio.passo)
+
+
+func test_uma_bloqueia_e_as_outras_duas_ajudam() -> void:
+	var tropa := _tres_infantarias()
+	var inimigo := _inimigo()
+	_ate_a_chamada(BLOQUEIO - 1)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, 0, "ninguém tem alvo antes do bloqueio")
+	_ate_a_chamada(BLOQUEIO)
+	var meio := tropa.unidades[1]
+	assert_eq(inimigo.bloqueador, meio.id, "a do meio, a 3 u, bloqueia")
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, inimigo.id, "a unidade %d tem o inimigo como alvo" % unidade.id)
+
+
+func test_as_tres_em_contato_tiram_30_por_segundo_e_ele_morre_mais_cedo() -> void:
+	_tres_infantarias()
+	var inimigo := _inimigo()
+	_ate_a_chamada(CONTATO_DA_BLOQUEADORA)
+	assert_eq(inimigo.vida, 90.0, "só a bloqueadora em contato")
+	_ate_a_chamada(CONTATO_DAS_AJUDANTES - 1)
+	assert_eq(inimigo.vida, 90.0)
+	_ate_a_chamada(CONTATO_DAS_AJUDANTES)
+	assert_eq(inimigo.vida, 70.0, "as duas ajudantes encostam e batem juntas")
+	_ate_a_chamada(CONTATO_DAS_AJUDANTES + 20)
+	# Num segundo com as três em contato (184 a 204): 200 e 204, três golpes de 10.
+	assert_eq(inimigo.vida, 40.0)
+	_ate_a_chamada(MORTE - 1)
+	assert_eq(inimigo.vida, 10.0)
+	assert_true(partida.inimigos.has(inimigo))
+	_ate_a_chamada(MORTE)
+	assert_false(partida.inimigos.has(inimigo), "morre na 240, não na 360 do um contra um")
+
+
+func test_so_a_bloqueadora_perde_vida() -> void:
+	var tropa := _tres_infantarias()
+	_inimigo()
+	_ate_a_chamada(MORTE)
+	# O inimigo bate na bloqueadora na 180, 200, 220 e 240 (no mesmo passo em que morre).
+	assert_eq(tropa.unidades[1].vida, 60.0)
+	assert_eq(tropa.unidades[0].vida, 100.0)
+	assert_eq(tropa.unidades[2].vida, 100.0)
+
+
+func test_o_abate_conta_uma_vez_e_o_dano_so_o_que_saiu_da_vida() -> void:
+	_tres_infantarias()
+	_inimigo()
+	_ate_a_chamada(MORTE)
+	assert_eq(partida.registro.abates, 1)
+	assert_eq(partida.registro.abates_por_fonte, [1, 0, 0, 0] as Array[int])
+	assert_eq(partida.registro.dano_por_fonte, [100.0, 0.0, 0.0, 0.0] as Array[float])
+
+
+func test_morto_o_inimigo_as_tres_voltam_aos_lugares() -> void:
+	var tropa := _tres_infantarias()
+	_inimigo()
+	_ate_a_chamada(MORTE)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, 0)
+	# A bloqueadora volta 2 u (40 passos, chamadas 241 a 280); as ajudantes, √10 − 1 (44 passos,
+	# 241 a 284).
+	_ate_a_chamada(MORTE + 44)
+	Ajuda.assert_pontos(self, PackedVector2Array([tropa.unidades[0].pos, tropa.unidades[1].pos, tropa.unidades[2].pos]), [Vector2(1, -15), Vector2(0, -15), Vector2(-1, -15)])
+
+
+func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_ajudam_o_mais_avancado() -> void:
+	var quatro := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, quatro)
+	var atras := _inimigo()
+	var na_frente := _inimigo()
+	atras.s = 7.5
+	na_frente.s = 8.0
+	# Lugares em x = 1,5, 0,5, −0,5 e −1,5 (y = −15). O da frente, em (0,-17), escolhe primeiro:
+	# x = ±0,5 empatam a √4,25, fica a de menor id (x = 0,5). O de trás, em (0,-17,5), fica com a
+	# mais próxima das que sobram: x = −0,5, a √6,5 (as das pontas estão a √8,5).
+	Ajuda.rodar(partida, 1)
+	assert_eq(na_frente.bloqueador, tropa.unidades[1].id)
+	assert_eq(atras.bloqueador, tropa.unidades[2].id)
+	assert_eq(tropa.unidades[0].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
+	assert_eq(tropa.unidades[3].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
+
+
+func test_arqueiros_nao_viram_ajudantes() -> void:
+	var mista := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.arqueiro()])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, mista)
+	var inimigo := _inimigo()
+	inimigo.s = 8.0
+	Ajuda.rodar(partida, 1)
+	# Em (0,-17): as infantarias em x = 1,5 e 0,5; bloqueia a de x = 0,5 e a outra ajuda.
+	assert_eq(inimigo.bloqueador, tropa.unidades[1].id)
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	assert_eq(tropa.unidades[2].alvo, 0, "arqueiro não ajuda corpo a corpo")
+	assert_eq(tropa.unidades[3].alvo, 0, "arqueiro não ajuda corpo a corpo")
+
+
+func test_tropa_andando_nao_ajuda_e_ajuda_quando_chega() -> void:
+	var parada := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
+	partida.mover_bandeira(Vector2(0, -15))
+	partida.comprar_tropa(Fabrica.duas_infantarias())
+	var andando := partida.tropas.em_campo[1]
+	var inimigo := _inimigo()
+	# A tropa comprada anda do portão até rota 0, s = 10: 5 u de castelo + 10 u de rota, 300
+	# passos; chega na chamada 300. O inimigo é bloqueado na 141 pela tropa parada e, no um
+	# contra um, só morreria na 360.
+	for n in range(BLOQUEIO, 301):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, parada.unidades[0].id)
+		for unidade in andando.unidades:
+			assert_eq(unidade.alvo, 0, "chamada %d: a tropa andando não ajuda" % n)
+	assert_true(partida.tropas.esta_no_ponto(andando))
+	_ate_a_chamada(301)
+	for unidade in andando.unidades:
+		assert_eq(unidade.alvo, inimigo.id, "parada no ponto, ajuda na chamada 301")

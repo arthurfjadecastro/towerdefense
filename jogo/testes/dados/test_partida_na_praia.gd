@@ -52,6 +52,17 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	var b := _praia_com_defesa()
 	assert_eq(a.relogio.passo, 1500)
 	assert_gt(a.registro.abates, 0)
+	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
+	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
+	# 17 vidas, sem nenhuma unidade perdida: o excedente passava pelas unidades ocupadas. Agora 4
+	# inimigos param e atacam sem estar bloqueados (decisão #64); as mesmas 3 vidas e nenhuma
+	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
+	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
+	assert_eq(a.vidas, 17)
+	assert_eq(a.registro.abates, 7)
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 

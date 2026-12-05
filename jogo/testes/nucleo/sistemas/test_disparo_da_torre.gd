@@ -203,8 +203,9 @@ func test_flecha_continua_no_alvo_antigo_depois_da_troca() -> void:
 
 ## Tropa de 2 infantarias parada em s = 13, unidades em (±0,5;-12), e o inimigo da `Fabrica` (ataque
 ## 10, defesa 0) já em s = 10, (0,-15): a 3 u a pé do ponto de defesa, é bloqueado no passo 0 e
-## não anda mais. Corpo a corpo: a unidade anda √9,25 − 1 = 2,041 u a 0,05 por passo, 41 passos
-## (0 a 40), e bate 10 no contato, passo 40, e depois em 60, 80… Torre: o inimigo está a √125 =
+## não anda mais. Corpo a corpo: as duas unidades (a bloqueadora e a ajudante, desde a N9a) andam
+## √9,25 − 1 = 2,041 u a 0,05 por passo, 41 passos (0 a 40), e batem 10 cada uma no contato, passo
+## 40, e depois em 60, 80… (20 por passo de golpe). Torre: o inimigo está a √125 =
 ## 11,18 u; antes do voo de T + k faltam 11,18 − k, então a flecha chega em T + 11. Flechas em 0, 3,
 ## 20, 23, 40, 43, 60, 63: chegadas de 10 em 11, 14, 31, 34, 51, 54, 71, 74.
 func _torre_e_tropa(vida: float) -> Inimigo:
@@ -218,9 +219,10 @@ func _torre_e_tropa(vida: float) -> Inimigo:
 
 
 func test_torre_e_tropa_no_mesmo_inimigo_a_flecha_da_o_ultimo_dano() -> void:
-	# Vida 100: 90 (11), 80 (14), 70 (31), 60 (34), 50 (golpe, 40), 40 (51), 30 (54), 20 (golpe,
-	# 60), 10 (71) e 0 com a flecha do passo 74: o abate é da torre.
-	var inimigo := _torre_e_tropa(100.0)
+	# Mudou na N9a (a ajudante também bate): vida 120: 110 (11), 100 (14), 90 (31), 80 (34), 60
+	# (dois golpes, 40), 50 (51), 40 (54), 20 (dois golpes, 60), 10 (71) e 0 com a flecha do passo
+	# 74: o abate é da torre. Corpo a corpo tirou 4 × 10; a torre, 8 × 10.
+	var inimigo := _torre_e_tropa(120.0)
 	Ajuda.rodar(partida, 74)
 	assert_eq(inimigo.vida, 10.0)
 	assert_ne(inimigo.bloqueador, 0)
@@ -229,21 +231,22 @@ func test_torre_e_tropa_no_mesmo_inimigo_a_flecha_da_o_ultimo_dano() -> void:
 	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.TORRE)
 	assert_eq(partida.registro.abates, 1)
 	assert_eq(partida.registro.abates_por_fonte, [0, 0, 0, 1] as Array[int])
-	assert_eq(partida.registro.dano_por_fonte, [20.0, 0.0, 0.0, 80.0] as Array[float])
+	assert_eq(partida.registro.dano_por_fonte, [40.0, 0.0, 0.0, 80.0] as Array[float])
 
 
 func test_torre_e_tropa_no_mesmo_inimigo_o_golpe_da_o_ultimo_dano() -> void:
-	# Vida 80: 70 (11), 60 (14), 50 (31), 40 (34), 30 (golpe, 40), 20 (51), 10 (54) e 0 com o golpe
-	# do passo 60: o abate é da infantaria.
-	var inimigo := _torre_e_tropa(80.0)
+	# Mudou na N9a (a ajudante também bate): vida 100: 90 (11), 80 (14), 70 (31), 60 (34), 40 (dois
+	# golpes, 40), 30 (51), 20 (54) e 0 com os dois golpes do passo 60: o abate é da infantaria,
+	# a fonte do último golpe na ordem do acúmulo. Corpo a corpo tirou 4 × 10; a torre, 6 × 10.
+	var inimigo := _torre_e_tropa(100.0)
 	Ajuda.rodar(partida, 60)
-	assert_eq(inimigo.vida, 10.0)
+	assert_eq(inimigo.vida, 20.0)
 	Ajuda.rodar(partida, 1)
 	assert_false(partida.inimigos.has(inimigo))
 	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.INFANTARIA)
 	assert_eq(partida.registro.abates, 1)
 	assert_eq(partida.registro.abates_por_fonte, [1, 0, 0, 0] as Array[int])
-	assert_eq(partida.registro.dano_por_fonte, [20.0, 0.0, 0.0, 60.0] as Array[float])
+	assert_eq(partida.registro.dano_por_fonte, [40.0, 0.0, 0.0, 60.0] as Array[float])
 
 
 func test_duas_torres_no_mesmo_inimigo_matam_mais_cedo_e_o_abate_conta_uma_vez() -> void:

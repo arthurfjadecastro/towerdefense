@@ -84,3 +84,43 @@ func test_4_torres_no_nivel_maximo_e_60_inimigos_rodam_200_passos_em_menos_de_4_
 	assert_eq(na_mira, [28, 18, 20, 20] as Array[int])
 	assert_gt(partida.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0)
 	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_60_inimigos_livres_e_20_tropas_de_10_ocupadas_rodam_200_passos_em_menos_de_4_s() -> void:
+	# O pior caso do excedente (decisão #64): toda unidade já bloqueia um inimigo parado e imortal
+	# no ponto da tropa (200 bloqueados), então nenhum dos 60 que andam é bloqueado: todos tomam
+	# presa entre as 200 unidades já no 1º passo, as unidades com vários atacantes morrem e eles
+	# escolhem de novo. As tropas ficam nas três rotas, de s = 1 a s = 19.
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var dez: Array[FichaUnidade] = []
+	for _i in 10:
+		dez.append(Fabrica.infantaria())
+	var parado := Fabrica.inimigo(0.0)
+	parado.vida = 1000000.0
+	for i in 20:
+		var ponto := Posicao.na_rota(i % 3, 1.0 + (i / 3) * 3.0)
+		var tropa := Fabrica.tropa_parada(partida, dez, ponto)
+		for unidade in tropa.unidades:
+			var bloqueado := partida.criar_inimigo(parado, ponto.rota)
+			bloqueado.s = ponto.s
+			bloqueado.bloqueador = unidade.id
+			unidade.alvo = bloqueado.id
+	var livres: Array[Inimigo] = []
+	for i in 60:
+		var inimigo := partida.criar_inimigo(Fabrica.inimigo(), i % 3)
+		inimigo.s = (i / 3) * 1.0
+		livres.append(inimigo)
+	var inicio := Time.get_ticks_msec()
+	partida.avancar_passo()
+	var com_presa := 0
+	for inimigo in livres:
+		if inimigo.presa != 0:
+			com_presa += 1
+	for _i in 199:
+		partida.avancar_passo()
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("pior caso do excedente, 200 passos com 60 inimigos livres e 200 unidades ocupadas: %d ms" % gasto)
+	assert_eq(com_presa, 60, "no 1º passo todos os livres atacam unidades ocupadas")
+	for inimigo in livres:
+		assert_eq(inimigo.bloqueador, 0)
+	assert_lt(gasto, LIMITE_EM_MS)

@@ -118,12 +118,15 @@ func _material(cor: Color) -> StandardMaterial3D:
 
 
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float) -> Vector3:
-	# O bloqueado está parado (GDD §11): adiantá-lo faria a peça tremer para a frente e para trás.
-	var avanco := 0.0 if inimigo.bloqueador != 0 else avanco_em_u * inimigo.ficha.velocidade
-	var ponto := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s + avanco)
-	var direcao := _mapa.direcao_no_caminho(inimigo.rota, inimigo.s)
-	var perpendicular := Vector2(-direcao.y, direcao.x)
-	ponto += perpendicular * ((inimigo.id % FAIXAS) - 2) * _largura_da_rota / DIVISOR_DA_FAIXA
+	var ponto := _mapa.ponto_do(inimigo)
+	# Fora do caminho (decisão #64) ele está na posição real: sem faixa nem avanço pela rota.
+	if not inimigo.fora_da_rota:
+		# O bloqueado está parado (GDD §11): adiantá-lo faria a peça tremer para a frente e para trás.
+		var avanco := 0.0 if inimigo.bloqueador != 0 else avanco_em_u * inimigo.ficha.velocidade
+		ponto = _mapa.ponto_no_caminho(inimigo.rota, inimigo.s + avanco)
+		var direcao := _mapa.direcao_no_caminho(inimigo.rota, inimigo.s)
+		var perpendicular := Vector2(-direcao.y, direcao.x)
+		ponto += perpendicular * ((inimigo.id % FAIXAS) - 2) * _largura_da_rota / DIVISOR_DA_FAIXA
 	var altura: float = (TAMANHOS[inimigo.ficha.linha] as Vector3).y
 	return Vector3(ponto.x, altura / 2.0, ponto.y)
 

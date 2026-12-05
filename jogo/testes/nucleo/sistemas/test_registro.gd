@@ -42,6 +42,8 @@ func test_registro_novo_por_titulo() -> void:
 		["torres construídas", "0"],
 		["evoluções de torre", "0"],
 		["ouro gasto em torres", "0"],
+		["atacaram sem bloqueio por onda", ""],
+		["passaram sem bloqueio por onda", ""],
 	]
 	assert_eq(r.titulos().size(), esperado.size())
 	for par: Array in esperado:
@@ -94,6 +96,8 @@ func test_registro_preenchido_por_titulo() -> void:
 		["torres construídas", "0"],
 		["evoluções de torre", "0"],
 		["ouro gasto em torres", "0"],
+		["atacaram sem bloqueio por onda", ""],
+		["passaram sem bloqueio por onda", ""],
 	]
 	assert_eq(r.titulos().size(), esperado.size())
 	for par: Array in esperado:
@@ -114,7 +118,7 @@ func test_linhas_das_ondas_em_texto() -> void:
 	r.antecipacoes = 1
 	r.antecipacoes_por_toque_duplo = 1
 	r.passos_antecipados = 180
-	assert_eq(r.titulos().size(), 35)
+	assert_eq(r.titulos().size(), 37)
 	assert_eq(r.valor_de("início das ondas em passos"), "0, 200, 400")
 	assert_eq(r.valor_de("antecipações"), "1")
 	assert_eq(r.valor_de("antecipações por toque duplo"), "1")
@@ -130,7 +134,7 @@ func test_linhas_da_economia_em_texto() -> void:
 	r.ouro_por_abate = 24
 	r.comida_por_antecipacao = 12
 	r.ouro_por_antecipacao = 10
-	assert_eq(r.titulos().size(), 35)
+	assert_eq(r.titulos().size(), 37)
 	assert_eq(r.valor_de("abates"), "3")
 	assert_eq(r.valor_de("comida por tempo"), "10")
 	assert_eq(r.valor_de("ouro por tempo"), "10")
@@ -183,7 +187,7 @@ func test_linhas_da_bandeira_e_das_ordens_em_texto() -> void:
 	var r := Registro.new(3)
 	r.movimentos_da_bandeira = 2
 	r.ordens_de_movimento = 5
-	assert_eq(r.titulos().size(), 35)
+	assert_eq(r.titulos().size(), 37)
 	assert_eq(r.valor_de("movimentos da bandeira"), "2")
 	assert_eq(r.valor_de("ordens de movimento"), "5")
 
@@ -194,7 +198,7 @@ func test_linhas_do_combate_em_texto() -> void:
 	r.abates_por_fonte = [2, 0, 0, 0]
 	r.unidades_perdidas_por_linha = [1, 0, 0]
 	r.unidades_perdidas_por_linha_do_inimigo = [1, 0, 0]
-	assert_eq(r.titulos().size(), 35)
+	assert_eq(r.titulos().size(), 37)
 	assert_eq(r.valor_de("dano por fonte"), "240.0, 0.0, 0.0, 0.0")
 	assert_eq(r.valor_de("abates por fonte"), "2, 0, 0, 0")
 	assert_eq(r.valor_de("unidades perdidas por linha"), "1, 0, 0")
@@ -206,7 +210,7 @@ func test_linhas_das_torres_em_texto() -> void:
 	r.torres_construidas = 2
 	r.evolucoes_de_torre = 3
 	r.ouro_gasto_em_torres = 1200
-	assert_eq(r.titulos().size(), 35)
+	assert_eq(r.titulos().size(), 37)
 	assert_eq(r.valor_de("torres construídas"), "2")
 	assert_eq(r.valor_de("evoluções de torre"), "3")
 	assert_eq(r.valor_de("ouro gasto em torres"), "1200")
@@ -282,6 +286,8 @@ const TITULOS: Array[String] = [
 	"torres construídas",
 	"evoluções de torre",
 	"ouro gasto em torres",
+	"atacaram sem bloqueio por onda",
+	"passaram sem bloqueio por onda",
 ]
 
 
@@ -323,6 +329,8 @@ func _registro_preenchido() -> Registro:
 	r.torres_construidas = 2
 	r.evolucoes_de_torre = 1
 	r.ouro_gasto_em_torres = 750
+	r.atacaram_sem_bloqueio_por_onda = [0, 3, 1]
+	r.passaram_sem_bloqueio_por_onda = [0, 0, 2]
 	return r
 
 
@@ -363,6 +371,8 @@ func test_texto_de_ouro() -> void:
 		"torres construídas: 2",
 		"evoluções de torre: 1",
 		"ouro gasto em torres: 750",
+		"atacaram sem bloqueio por onda: 0, 3, 1",
+		"passaram sem bloqueio por onda: 0, 0, 2",
 	])
 	assert_eq(_registro_preenchido().como_texto(), esperado)
 
@@ -457,3 +467,14 @@ func test_registrar_receitas_da_economia() -> void:
 	assert_eq(r.comida_por_retorno, 11)
 	assert_eq(r.comida_por_antecipacao, 12)
 	assert_eq(r.ouro_por_antecipacao, 10)
+
+
+func test_registrar_ataque_e_passagem_sem_bloqueio_somam_na_onda_e_a_lista_cresce() -> void:
+	var r := Registro.new(3)
+	r.registrar_ataque_sem_bloqueio(2)
+	r.registrar_ataque_sem_bloqueio(2)
+	r.registrar_passagem_sem_bloqueio(1)
+	assert_eq(r.atacaram_sem_bloqueio_por_onda, [0, 0, 2] as Array[int])
+	assert_eq(r.passaram_sem_bloqueio_por_onda, [0, 1] as Array[int])
+	assert_eq(r.valor_de("atacaram sem bloqueio por onda"), "0, 0, 2")
+	assert_eq(r.valor_de("passaram sem bloqueio por onda"), "0, 1")
