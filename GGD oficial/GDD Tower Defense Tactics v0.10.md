@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65 e #66 (combate) e #69 (pausa tática).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65 e #66 (combate), #69 (pausa tática), #83 e #84 (portão e vitória), #92 (presets) e #105 (bloqueio).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -110,9 +110,9 @@ Ao selecionar a fase, o jogador vê as informações dela (características e in
 
 ### 3.4 Fim de fase e vidas
 
-- **Vitória:** quando morre o último inimigo da última onda.
+- **Vitória:** quando não há mais inimigos em campo depois da última onda e ainda sobram vidas. Se o último inimigo não for chefe e chegar ao castelo, só desconta a vida do castelo e ainda é vitória (as estrelas já descontam as vidas perdidas).
 - **Derrota:** quando as vidas chegam a zero, ou na hora em que um chefe chega ao castelo, mesmo com vidas sobrando. A onda do chefe é avisada antes. Sair no meio da fase conta como derrota.
-- **Vidas:** o castelo tem 20. Ao chegar, o inimigo tira vidas e some: comum 1, forte 2, elite 3 (valores de exemplo).
+- **Vidas:** o castelo tem 20. Depois do fim da rota, o inimigo ainda cruza o círculo do castelo até o portão; ao chegar ao portão, tira vidas e some: comum 1, forte 2, elite 3 (valores de exemplo). Uma tropa no portão é a última defesa das três rotas.
 - **Estrelas:** de 20 a 17 vidas, três; de 16 a 10, duas; de 9 a 1, uma. Nas fases com desafio, há uma quarta estrela (seção 14.5).
 - **Feedback:** vidas como corações; o castelo se deteriora visualmente (por exemplo, pegando fogo).
 - **Tela de resultado:** estrelas, recompensas e, quando houver, o card de novo herói ou deus disponível.
@@ -178,7 +178,7 @@ Cada unidade que morre devolve 15% do seu custo em Comida, por unidade, na hora.
 - Uma carta fica vermelha quando o saldo não cobre o acumulado mais ela. O botão Confirmar só habilita com 2 unidades (máximo 10).
 - A compra é instantânea: ao confirmar, a tropa sai do castelo e vai para a bandeira.
 - **Repetir última tropa:** um botão recompra a última composição.
-- **Presets por faixa de recurso:** o jogador salva composições para pouco, médio e muito recurso. Na partida: castelo, preset, confirmar. O botão mostra o destino, por exemplo "Enviar para a rota A".
+- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. Na partida: castelo, preset, confirmar. O botão mostra o destino, por exemplo "Enviar para a rota A".
 - **Sem reforço:** uma tropa incompleta não é completada; o jogador produz outra.
 - **Sem teto de tropas no mapa:** a Comida é o limite natural.
 
@@ -309,7 +309,7 @@ Cada evolução mostra um card com ganhos, mudança visual e custo. Novos tipos 
 ## 10. Mapa e rotas
 
 - Tela vertical, câmera elevada, castelo completo na base, portão voltado para a zona de combate. Sem ataques pela retaguarda.
-- O raio do castelo recebe várias entradas de rota. Os finais de rota são espaçados, e o inimigo chegar ao fim da rota deve ser de fato um problema.
+- O raio do castelo recebe várias entradas de rota. Os finais de rota são espaçados, e o inimigo chegar ao fim da rota deve ser de fato um problema. Depois do fim da rota, o inimigo ainda cruza o círculo do castelo até o portão, onde tira a vida; uma tropa no portão é a última defesa das três rotas.
 - O MVP tem 3 rotas; nas outras fases, o número de rotas varia. As ondas podem chegar por rotas diferentes em momentos diferentes.
 - **Ponto de torre duplo:** o raio de uma torre pode atingir duas rotas, mas a base dela não é caminhável, e a tropa precisa contornar para ir de uma rota à outra.
 - **Rota fechada:** aparece no mapa desde o início, com um portão ou escombros. Antes de abrir, o jogo mostra de onde os inimigos vão sair e quais são, como no Kingdom Rush.
@@ -321,7 +321,7 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 
 ### 11.1 Raios
 
-- Cada unidade, do jogador ou inimiga, tem um raio: um círculo em volta dela. Só entra em combate quando algo entra nesse raio.
+- Cada unidade, do jogador ou inimiga, tem um raio: um círculo em volta dela; na tropa do jogador, o raio é medido a partir do ponto de defesa dela, e não de cada unidade (seção 11.3). Só entra em combate quando algo entra nesse raio.
 - **Raio corpo a corpo:** igual para todas as unidades corpo a corpo (cerca de três diâmetros de uma infantaria, ponto de partida).
 - **Raio do arqueiro:** maior, para fazer sentido o ataque à distância.
 - **Quem atira mede em linha reta.** Arqueiros e torre medem o raio em linha reta e alcançam inimigo de outra rota.
@@ -340,6 +340,9 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 - **Bloqueio garantido:** o inimigo nunca segue a rota se houver uma unidade do jogador por perto capaz de bloqueá-lo. Se um inimigo fica livre, uma unidade que estava ajudando sai para bloqueá-lo.
 - **Herança do bloqueio:** quando o bloqueador morre, a unidade que ajudava a bater naquele inimigo assume o bloqueio na hora.
 - **Troca do excedente:** uma unidade que ataca um alvo já bloqueado larga esse alvo para bloquear um inimigo livre ao alcance. Prioridade: primeiro bloquear todo inimigo livre possível, depois concentrar vários no mesmo alvo.
+- **Raio a partir do ponto de defesa:** o raio da tropa é medido a partir do ponto de defesa dela, e não de cada unidade. Assim, a tropa que ficou na fileira do lado ou de trás bloqueia igual à do meio.
+- **Parada na hora:** o inimigo bloqueado para na hora, mesmo que a unidade ainda precise andar alguns segundos até ele. Nesse tempo, nenhum dos dois bate.
+- **Ordem do bloqueio:** quando há vários inimigos e várias unidades livres, o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima dele.
 - Sem limite de unidades por área: o limite é o recurso.
 
 ### 11.4 Arqueiros
