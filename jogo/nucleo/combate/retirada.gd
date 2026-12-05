@@ -51,6 +51,8 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 ## e quem saiu do alcance dela. Andando, ninguém sai da lista por isso. Os vínculos olhados são os
 ## do passo anterior; as posições, as do começo do passo.
 func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: Dictionary) -> void:
+	if not _alguma_parada_recua(medidas):
+		return
 	# Uma vez por passo, por inimigo da lista: o ponto dele e, se arqueiro, os ids das tropas com
 	# unidade viva no raio dele.
 	var pontos: Dictionary = {}
@@ -79,6 +81,14 @@ func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: 
 			var pode_estar_engajado := inimigo.bloqueador != 0 or inimigo.presa != 0 or inimigo.ficha.a_distancia
 			if not ao_alcance or (pode_estar_engajado and _com_outra_tropa(tropa, inimigo, ponto_dele, medidas, unidade_por_id, tropas_no_raio)):
 				tropa.deixar_de_recuar(id)
+
+
+## Quase sempre falso: só a tropa parada no ponto com alguém na lista tem o que podar.
+static func _alguma_parada_recua(medidas: MedidasDoPasso) -> bool:
+	for grupo in medidas.grupos:
+		if grupo.no_ponto and not grupo.tropa.recuando_de.is_empty():
+			return true
+	return false
 
 
 ## Outra tropa o pegou (GDD §11.5, "a não ser que outra unidade entre no raio dele") [C]: ele está

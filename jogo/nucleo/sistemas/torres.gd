@@ -13,6 +13,11 @@ var _projeteis: Projeteis
 var _registro: Registro
 var _eventos: Eventos
 var _proximo_id := 1
+## Só para consulta, por id, os mesmos de um passo para o outro: o ponto de cada inimigo vivo, a
+## distância de cada um na mira da torre da vez e quem já estava na mira dela.
+var _pontos: Dictionary = {}
+var _distancias: Dictionary = {}
+var _ja_estavam: Dictionary = {}
 
 
 ## A ficha da torre vem da fase (nula: a fase não tem torre e nenhum ponto aceita construção).
@@ -112,42 +117,41 @@ func _lancar(torre: Torre) -> void:
 func escolher_alvos(inimigos: Array[Inimigo]) -> void:
 	if construidas.is_empty():
 		return
-	# O ponto de cada inimigo vivo, por id; só para consulta.
-	var pontos: Dictionary = {}
+	_pontos.clear()
 	for inimigo in inimigos:
 		if inimigo.vida > 0.0:
-			pontos[inimigo.id] = _mapa.ponto_do(inimigo)
+			_pontos[inimigo.id] = _mapa.ponto_do(inimigo)
 	for torre in construidas:
-		var distancias := _atualizar_mira(torre, inimigos, pontos)
-		if distancias.has(torre.alvo):
+		_atualizar_mira(torre, inimigos)
+		if _distancias.has(torre.alvo):
 			continue
-		if pontos.has(torre.alvo):
-			torre.alvo = _mais_proximo(torre.na_mira, distancias)
+		if _pontos.has(torre.alvo):
+			torre.alvo = _mais_proximo(torre.na_mira, _distancias)
 		else:
 			torre.alvo = torre.na_mira[0] if not torre.na_mira.is_empty() else 0
 
 
-## O raio é medido em linha reta do ponto da torre [P, #65]: ela alcança outra rota. Devolve a
-## distância de cada inimigo que está na mira, por id (só para consulta).
-func _atualizar_mira(torre: Torre, inimigos: Array[Inimigo], pontos: Dictionary) -> Dictionary:
+## O raio é medido em linha reta do ponto da torre [P, #65]: ela alcança outra rota. Deixa em
+## `_distancias` a distância de cada inimigo que está na mira, por id. A mira muda no lugar: sai
+## quem não está mais no raio, e quem entrou vai para o fim, na ordem dos ids.
+func _atualizar_mira(torre: Torre, inimigos: Array[Inimigo]) -> void:
 	var raio := _ficha.niveis[torre.nivel].raio + Mapa.FOLGA_DO_ALCANCE
-	var distancias: Dictionary = {}
+	_distancias.clear()
 	for inimigo in inimigos:
-		if pontos.has(inimigo.id):
-			var distancia := torre.pos.distance_to(pontos[inimigo.id])
+		if _pontos.has(inimigo.id):
+			var distancia := torre.pos.distance_to(_pontos[inimigo.id])
 			if distancia <= raio:
-				distancias[inimigo.id] = distancia
-	var ficaram: Array[int] = []
-	var ja_estavam: Dictionary = {}
-	for id in torre.na_mira:
-		if distancias.has(id):
-			ficaram.append(id)
-			ja_estavam[id] = true
+				_distancias[inimigo.id] = distancia
+	var mira := torre.na_mira
+	for k in range(mira.size() - 1, -1, -1):
+		if not _distancias.has(mira[k]):
+			mira.remove_at(k)
+	_ja_estavam.clear()
+	for id in mira:
+		_ja_estavam[id] = true
 	for inimigo in inimigos:
-		if distancias.has(inimigo.id) and not ja_estavam.has(inimigo.id):
-			ficaram.append(inimigo.id)
-	torre.na_mira = ficaram
-	return distancias
+		if _distancias.has(inimigo.id) and not _ja_estavam.has(inimigo.id):
+			mira.append(inimigo.id)
 
 
 ## O id mais próximo da torre entre os da mira; empate, menor id. 0 se a mira está vazia.

@@ -20,7 +20,7 @@ class Golpe:
 
 var _registro: Registro
 ## Os golpes ainda não aplicados, nos inimigos e nas unidades: id do alvo -> os golpes, na ordem em
-## que saíram. Só para consulta.
+## que saíram. Só para consulta; os mesmos de um passo para o outro.
 var _em_inimigos: Dictionary = {}
 var _em_unidades: Dictionary = {}
 
@@ -49,11 +49,11 @@ func aplicar(inimigos: Array[Inimigo], unidades: Array[Unidade]) -> void:
 	for inimigo in inimigos:
 		if _em_inimigos.has(inimigo.id):
 			_aplicar_no_inimigo(inimigo, _em_inimigos[inimigo.id])
-	_em_inimigos = {}
+	_em_inimigos.clear()
 	for unidade in unidades:
 		if _em_unidades.has(unidade.id):
 			_aplicar_na_unidade(unidade, _em_unidades[unidade.id])
-	_em_unidades = {}
+	_em_unidades.clear()
 
 
 static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
