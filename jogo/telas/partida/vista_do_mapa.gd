@@ -28,6 +28,8 @@ const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 const FAIXA_DO_MAR := 3.0
 const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
 const RAIO_DO_PONTO_DE_TORRE := 1.5
+## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
+const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
 const ALTURA_DO_PONTO_DE_TORRE := 0.3
 const ESPESSURA := 0.02
 ## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
@@ -124,6 +126,35 @@ func no_mapa(ponto_da_tela: Vector2) -> Vector2:
 	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
 		return Vector2.INF
 	return ponto_do_mapa
+
+
+## O índice do ponto de torre mais próximo do ponto do mapa, desde que a até
+## `ALCANCE_DO_TOQUE_NA_TORRE` dele; senão, -1. Empate: o primeiro da ficha.
+func ponto_de_torre_em(ponto_do_mapa: Vector2) -> int:
+	var escolhido := -1
+	var menor := 0.0
+	for i in _fase.pontos_de_torre.size():
+		var distancia := ponto_do_mapa.distance_to(_fase.pontos_de_torre[i])
+		if distancia <= ALCANCE_DO_TOQUE_NA_TORRE and (escolhido == -1 or distancia < menor):
+			escolhido = i
+			menor = distancia
+	return escolhido
+
+
+## O ponto de torre (índice em `pontos_de_torre`) da torre cujo corpo, visto da câmera (base e topo,
+## com a altura do nível), contém o toque; -1 se nenhuma. O alto de uma torre aparece acima do chão
+## dela, então o raio até o chão erraria (mesmo caso do `castelo_na_tela`). Com duas, a de centro
+## mais perto do toque.
+func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
+	var escolhido := -1
+	var menor := INF
+	for torre in torres:
+		var area := _area_da_torre_na_tela(torre)
+		var distancia := area.get_center().distance_to(ponto_da_tela)
+		if area.has_point(ponto_da_tela) and distancia < menor:
+			escolhido = torre.ponto
+			menor = distancia
+	return escolhido
 
 
 func toca_o_chao(ponto_da_tela: Vector2) -> bool:
@@ -224,3 +255,16 @@ func _peca(pai: Node3D, nome: String, malha: PrimitiveMesh, posicao: Vector3, co
 	no.position = posicao
 	pai.add_child(no)
 	return no
+
+
+func _area_da_torre_na_tela(torre: Torre) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, DesenhoDeTorres.altura_do_nivel(torre.nivel)]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var ponto := camera.unproject_position(Vector3(torre.pos.x + lado * DesenhoDeTorres.RAIO_DA_TORRE,
+						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
+				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+				primeiro = false
+	return area

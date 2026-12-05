@@ -198,3 +198,84 @@ func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> 
 	assert_true(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
 	assert_false(vista.castelo_na_tela(vista.na_tela(Vector2(0, -20))), "a rota longe")
 	assert_false(vista.castelo_na_tela(Vector2(5, 5)), "o canto da tela")
+
+
+func _vista_com_dois_pontos_proximos() -> VistaDoMapa:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	fase.pontos_de_torre = PackedVector2Array([Vector2(0, 0), Vector2(4, 0)])
+	vista.montar(fase)
+	return vista
+
+
+func test_ponto_de_torre_em_acerta_no_ponto_e_ate_2_5_u_dele() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -10)), 0)
+	assert_eq(vista.ponto_de_torre_em(Vector2(10, -10)), 1)
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -8)), 0, "a 2 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -7.5)), 0, "a 2,5 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -7)), -1, "a 3 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(0, 0)), -1, "longe de todos")
+
+
+func test_ponto_de_torre_em_entre_dois_pontos_pega_o_mais_proximo() -> void:
+	var vista := _vista_com_dois_pontos_proximos()
+	assert_eq(vista.ponto_de_torre_em(Vector2(1.5, 0)), 0)
+	assert_eq(vista.ponto_de_torre_em(Vector2(2.2, 0)), 1)
+	assert_eq(vista.ponto_de_torre_em(Vector2(2.0, 0)), 0, "empate: o primeiro")
+
+
+func test_ponto_de_torre_em_ignora_o_toque_fora_do_chao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_eq(vista.ponto_de_torre_em(Vector2.INF), -1)
+
+
+func _torre(ponto: int, nivel: int, pos: Vector2) -> Torre:
+	var torre := Torre.new()
+	torre.ponto = ponto
+	torre.nivel = nivel
+	torre.pos = pos
+	return torre
+
+
+func _vista_enquadrada() -> VistaDoMapa:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	return vista
+
+
+func test_torre_na_tela_acha_a_torre_pelo_topo_projetado() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var topo := vista.camera.unproject_position(Vector3(10, DesenhoDeTorres.altura_do_nivel(2) - 0.2, -10))
+	assert_eq(vista.ponto_de_torre_em(vista.no_mapa(topo)), -1, "o chão atrás do topo está longe do ponto")
+	assert_eq(vista.torre_na_tela(topo, torres), 1)
+	assert_eq(vista.torre_na_tela(topo, [] as Array[Torre]), -1, "sem torre construída, nada")
+
+
+func test_torre_na_tela_ignora_o_toque_fora_do_corpo() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(-10, -10)), torres), -1)
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(10, 5)), torres), -1)
+
+
+func test_torre_na_tela_com_duas_torres_abre_a_certa() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(0, 0, Vector2(-10, -10)), _torre(1, 2, Vector2(10, -10))]
+	var topo_0 := vista.camera.unproject_position(Vector3(-10, 2.8, -10))
+	var topo_1 := vista.camera.unproject_position(Vector3(10, 4.8, -10))
+	assert_eq(vista.torre_na_tela(topo_0, torres), 0)
+	assert_eq(vista.torre_na_tela(topo_1, torres), 1)
+
+
+func test_torre_na_tela_corpo_mais_alto_cobre_mais_tela() -> void:
+	var vista := _vista_enquadrada()
+	var baixa: Array[Torre] = [_torre(1, 0, Vector2(10, -10))]
+	var alta: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 5.4, -10))
+	assert_eq(vista.torre_na_tela(acima_da_baixa, baixa), -1)
+	assert_eq(vista.torre_na_tela(acima_da_baixa, alta), 1)
