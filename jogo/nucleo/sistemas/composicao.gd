@@ -6,6 +6,10 @@ extends RefCounted
 ## GDD §5: tropas de 2 a 10 unidades.
 const MINIMO_DE_UNIDADES := 2
 const MAXIMO_DE_UNIDADES := 10
+## Por que mais uma unidade não entra (`motivo_de_nao_caber`); vazio quando entra.
+const CHEIA := &"cheia"
+const SEM_SALDO := &"sem_saldo"
+const FICHA_INVALIDA := &"ficha_invalida"
 
 ## Na ordem em que foram escolhidas.
 var unidades: Array[FichaUnidade] = []
@@ -20,7 +24,7 @@ func adicionar(ficha: FichaUnidade) -> bool:
 
 
 func _aceita(ficha: FichaUnidade) -> bool:
-	return ficha != null and ficha.lado == FichaUnidade.Lado.JOGADOR and unidades.size() < MAXIMO_DE_UNIDADES
+	return _motivo_de_nao_aceitar(unidades, ficha) == &""
 
 
 func remover_ultima() -> void:
@@ -44,12 +48,29 @@ func pode_confirmar() -> bool:
 	return e_valida(unidades)
 
 
-## A carta fica vermelha quando isto é falso: a tropa está cheia, ou o saldo não cobre
-## o acumulado mais esta unidade (GDD §5.1).
+## Falso quando a tropa está cheia, ou o saldo não cobre o acumulado mais esta unidade (GDD §5.1).
 func cabe(ficha: FichaUnidade, saldo_de_comida: int) -> bool:
-	if not _aceita(ficha):
-		return false
-	return custo() + ficha.custo_comida <= saldo_de_comida
+	return motivo_de_nao_caber(unidades, ficha, saldo_de_comida) == &""
+
+
+## Por que mais uma unidade desta ficha não entra em `unidades_` (GDD §5.1): `&""` (entra),
+## `CHEIA` (a carta fica desligada), `SEM_SALDO` (o saldo não cobre o acumulado mais ela: a carta
+## fica vermelha) ou `FICHA_INVALIDA` (nula ou do inimigo). Cheia vem antes do saldo.
+static func motivo_de_nao_caber(unidades_: Array[FichaUnidade], ficha: FichaUnidade, saldo_de_comida: int) -> StringName:
+	var motivo := _motivo_de_nao_aceitar(unidades_, ficha)
+	if motivo != &"":
+		return motivo
+	if custo_de(unidades_) + ficha.custo_comida > saldo_de_comida:
+		return SEM_SALDO
+	return &""
+
+
+static func _motivo_de_nao_aceitar(unidades_: Array[FichaUnidade], ficha: FichaUnidade) -> StringName:
+	if ficha == null or ficha.lado != FichaUnidade.Lado.JOGADOR:
+		return FICHA_INVALIDA
+	if unidades_.size() >= MAXIMO_DE_UNIDADES:
+		return CHEIA
+	return &""
 
 
 ## Vale a mesma regra para uma lista pronta (Repetir e presets usam).
