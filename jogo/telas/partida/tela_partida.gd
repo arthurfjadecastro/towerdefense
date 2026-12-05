@@ -6,12 +6,18 @@ extends Control
 
 signal voltar
 
+## Modo normal: o toque no mapa ainda não faz nada. Bandeira: o próximo toque no chão move a bandeira.
+enum Modo { NORMAL, BANDEIRA }
+
 const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
+## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
+const ALTURA_RESERVADA_PARA_A_FAIXA := 200
+const TAMANHO_DO_TEXTO_DA_FAIXA := 32
 const TAMANHO_DO_TEXTO_DA_BARRA := 40
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const TAMANHO_DO_TEXTO_FIM := 96
@@ -25,6 +31,7 @@ var desenho_de_tropas: DesenhoDeTropas
 var desenho_da_bandeira: DesenhoDaBandeira
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
+var modo := Modo.NORMAL
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -38,6 +45,8 @@ var _ouro: Label
 var _onda: Label
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
+var _acoes: BarraDeAcoes
+var _faixa_do_modo: PanelContainer
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
@@ -61,6 +70,7 @@ func _ready() -> void:
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	partida = Partida.new(_fase)
 
 	vista = VistaDoMapa.new()
@@ -83,6 +93,42 @@ func _ready() -> void:
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	_atualizar_tropas_e_bandeira()
+
+
+## O toque que nenhum botão consumiu chega aqui (o toque do celular vem como clique).
+func _gui_input(evento: InputEvent) -> void:
+	var clique := evento as InputEventMouseButton
+	if clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
+		tocar_no_mapa(clique.position)
+
+
+## O que acontece quando um toque chega ao mapa, conforme o modo.
+func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
+	match modo:
+		Modo.BANDEIRA:
+			if not vista.toca_o_chao(ponto_da_tela):
+				return
+			# A partida pode recusar (pausa): a tela não guarda estado próprio e sai do modo igual.
+			partida.mover_bandeira(vista.no_mapa(ponto_da_tela))
+			_definir_modo(Modo.NORMAL)
+		Modo.NORMAL:
+			pass
+
+
+func _definir_modo(novo: Modo) -> void:
+	modo = novo
+	_faixa_do_modo.visible = novo == Modo.BANDEIRA
+	if novo == Modo.BANDEIRA:
+		_painel_da_onda.visible = false
+
+
+func _ao_pedir_a_bandeira() -> void:
+	if partida.estado == Partida.Estado.EM_CURSO:
+		_definir_modo(Modo.BANDEIRA)
+
+
+func _ao_pedir_a_tropa() -> void:
+	partida.comprar_preset(0)
 
 
 func _enter_tree() -> void:
@@ -200,6 +246,8 @@ func _texto_da_onda() -> String:
 func _mostrar_fim() -> void:
 	_texto_fim.text = "Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota"
 	_painel_fim.visible = true
+	_acoes.visible = false
+	_definir_modo(Modo.NORMAL)
 
 
 ## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
@@ -229,6 +277,16 @@ func _enquadrar() -> void:
 	vista.enquadrar(_area_do_mapa())
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
+	if _acoes != null:
+		_posicionar_as_acoes()
+
+
+## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo.
+func _posicionar_as_acoes() -> void:
+	var area := _area_do_mapa()
+	_acoes.size = _acoes.get_combined_minimum_size()
+	_acoes.position = Vector2(area.end.x - MARGEM_LATERAL - _acoes.size.x,
+			area.end.y - ALTURA_RESERVADA_PARA_A_FAIXA - _acoes.size.y)
 
 
 func _montar_interface() -> void:
@@ -282,6 +340,12 @@ func _montar_interface() -> void:
 	_sinalizadores.montar(partida, vista, _area_do_mapa)
 	_sinalizadores.tocado.connect(tocar_sinalizador)
 
+	_acoes = BarraDeAcoes.new()
+	add_child(_acoes)
+	_acoes.montar(self)
+	_acoes.bandeira_pedida.connect(_ao_pedir_a_bandeira)
+	_acoes.tropa_pedida.connect(_ao_pedir_a_tropa)
+
 	_painel_da_onda = PainelDaOnda.new()
 	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_painel_da_onda.offset_left = MARGEM_LATERAL
@@ -293,6 +357,8 @@ func _montar_interface() -> void:
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
+
+	_montar_faixa_do_modo()
 
 	var centro := CenterContainer.new()
 	centro.name = "CentroDoFim"
@@ -323,6 +389,46 @@ func _montar_interface() -> void:
 	voltar_fim.custom_minimum_size.x = 480
 	conteudo.add_child(voltar_fim)
 	voltar_fim.owner = self
+
+
+## A faixa que explica o modo e deixa sair dele; no mesmo lugar do painel da onda.
+func _montar_faixa_do_modo() -> void:
+	_faixa_do_modo = PanelContainer.new()
+	_faixa_do_modo.name = "FaixaDoModo"
+	_faixa_do_modo.visible = false
+	_faixa_do_modo.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_faixa_do_modo.offset_left = MARGEM_LATERAL
+	_faixa_do_modo.offset_right = -MARGEM_LATERAL
+	_faixa_do_modo.offset_bottom = -MARGEM_DE_BAIXO
+	_faixa_do_modo.offset_top = -MARGEM_DE_BAIXO
+	_faixa_do_modo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_registrar(_faixa_do_modo)
+	var margem := MarginContainer.new()
+	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margem.add_theme_constant_override(lado, 16)
+	_faixa_do_modo.add_child(margem)
+	var linha := HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 16)
+	margem.add_child(linha)
+	var texto := Label.new()
+	texto.name = "TextoDoModo"
+	texto.unique_name_in_owner = true
+	texto.text = "Toque no mapa para mover a bandeira"
+	texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_FAIXA)
+	linha.add_child(texto)
+	texto.owner = self
+	var cancelar := Button.new()
+	cancelar.name = "BotaoCancelarModo"
+	cancelar.unique_name_in_owner = true
+	cancelar.text = "Cancelar"
+	cancelar.custom_minimum_size = Vector2(240, ALTURA_DO_BOTAO)
+	cancelar.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_FAIXA)
+	cancelar.pressed.connect(_definir_modo.bind(Modo.NORMAL))
+	linha.add_child(cancelar)
+	cancelar.owner = self
 
 
 func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:
