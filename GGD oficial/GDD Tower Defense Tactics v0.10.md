@@ -2,6 +2,8 @@
 
 Nov 26, 2026 · @John
 
+Atualizado em 05/12/2026 com a decisão do pedido #67 (ondas, sinalizador e antecipação).
+
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
 ## 1. Visão do jogo
@@ -62,7 +64,6 @@ Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo her�
 - Lista das 10 ondas: quantidade, nível e rota de cada inimigo.
 - Regras de mapa: tamanho dos raios, posição dos pontos de torre, comprimento das rotas.
 - Dano e alcance da torre.
-- Tempo de espera entre ondas.
 - Interface mínima: painel do castelo, cartas, HUD, sinalizador e pausas.
 - Bandeira de ponto de encontro: posição inicial e área de toque.
 
@@ -83,18 +84,19 @@ O núcleo passa se a testadora pedir para jogar de novo sem sugestão, souber ex
 
 1. O jogador escolhe a fase no mapa e, na tela de preparação, o deus, o herói e o preset de melhorias.
 2. A fase começa com castelo simples, saldo inicial e portão voltado para a zona de combate.
-3. A primeira onda não tem contagem: o jogador a inicia pelo sinalizador. As seguintes começam sozinhas depois de um tempo de espera.
+3. A primeira onda não tem contagem: o jogador a inicia pelo sinalizador. A partir da 2ª, as ondas são automáticas: cada onda dura 75 segundos, contados do início dela, e a seguinte começa quando esse tempo acaba, se o jogador não a antecipar.
 4. O jogador produz tropas, constrói torres, move tropas e heróis e evolui o castelo.
 5. A fase termina com vitória ou derrota, e as vidas restantes definem as estrelas.
 
 ### 3.1 Sinalizador e antecipação
 
-Antes de cada onda, um sinalizador na base da rota mostra o ponto de início e o caminho. O jogador só vê a próxima onda.
+Antes de cada onda, um sinalizador na base da rota mostra o ponto de início e o caminho. O jogador só vê a próxima onda. A partir da 2ª onda, o sinalizador aparece só nos últimos 15 segundos da onda em curso, e só então o jogador pode antecipar.
 
 - **Um toque** abre um painel com os inimigos da onda e o botão "antecipar onda".
 - **Toque duplo** também antecipa, direto. Se no teste houver antecipação sem querer, o toque duplo sai.
 - Ao antecipar, o jogador recebe na hora a renda do tempo pulado (Comida, Ouro e Favor) mais um extra proporcional ao tempo antecipado (seção 4.3).
-- Antecipar com inimigos vivos soma as duas ondas: é risco contra tempo.
+- Não há antecipação em cadeia: a onda antecipada também dura 75 segundos, e o sinalizador da seguinte só aparece nos últimos 15 segundos dela.
+- Com inimigos vivos, as ondas se somam: antecipar é risco contra tempo.
 
 ### 3.2 Pausa e aceleração
 
@@ -149,7 +151,7 @@ O custo da tropa é a soma das unidades. O saldo inicial, o número de torres e 
 
 ### 4.3 Antecipação
 
-Ao antecipar, o jogador recebe na hora a renda do tempo pulado (inclusive o Favor) mais um extra de até 10% do que a onda rende em abates. O extra é proporcional ao tempo antecipado: máximo logo que a onda aparece, que é mais difícil, e perto de zero no fim da espera.
+Ao antecipar, o jogador recebe na hora a renda do tempo pulado (inclusive o Favor) mais um extra de até 10% do que a onda rende em abates. O extra é proporcional ao tempo antecipado, contado dentro da janela de 15 segundos em que o sinalizador aparece: máximo logo que o sinalizador aparece, que é mais difícil, e perto de zero no fim da janela.
 
 ### 4.4 Retorno por unidade morta
 
@@ -539,7 +541,7 @@ Riscos a observar:
 - O herói resolve demais sozinho? Alerta se fizer mais de 35% dos abates.
 - A faixa de três estrelas (perder no máximo 3 vidas) é estreita demais?
 - A pausa tática dá vantagem demais?
-- A conta de tempo fecha (10 ondas com espera de 1 a 1,5 minuto em cerca de 15 minutos)?
+- A conta de tempo fecha (10 ondas de 75 segundos em cerca de 15 minutos)?
 - As três rotas cabem na tela vertical sem rolar demais?
 - As tropas em fileiras são fáceis de selecionar com o dedo?
 - O toque duplo no sinalizador antecipa ondas sem querer?
@@ -551,7 +553,7 @@ Riscos a observar:
 **Para o MVP**
 
 - Tabela de status (tropas, herói, torre, inimigos) e lista das 10 ondas.
-- Regras de mapa: raios, pontos de torre, comprimento das rotas; dano e alcance da torre; tempo de espera entre ondas.
+- Regras de mapa: raios, pontos de torre, comprimento das rotas; dano e alcance da torre.
 - Interface mínima; posição inicial, área de toque e regras da bandeira (existe desde o início? pode ser removida?).
 - Tropa sem bandeira definida: para no portão ou vai a um ponto padrão?
 - Se o jogador pode dar todos os comandos durante a espera entre ondas.
