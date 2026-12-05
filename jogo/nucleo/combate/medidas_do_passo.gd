@@ -100,16 +100,22 @@ func distancia(j: int, i: int) -> float:
 ## O mesmo que `ao_alcance` para um inimigo que não está entre os livres (o bloqueado, na ajuda),
 ## sem guardar a conta.
 func ao_alcance_de(grupo: Grupo, inimigo: Inimigo, raio: float) -> bool:
+	return alcanca(_mapa, grupo.posicao, grupo.ponto, inimigo, raio)
+
+
+## A mesma medida para uma tropa em `posicao` (`ponto` no mapa), fora da decisão de bloqueios: o
+## alcance a pé do corpo a corpo, como no bloqueio.
+static func alcanca(mapa: Mapa, posicao: Posicao, ponto: Vector2, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+	var no_caminho := mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
 	var desvio := 0.0
 	if inimigo.fora_da_rota:
-		if grupo.ponto.distance_to(inimigo.pos) > limite:
+		if ponto.distance_to(inimigo.pos) > limite:
 			return false
 		desvio = inimigo.pos.distance_to(no_caminho)
-	if grupo.ponto.distance_to(no_caminho) - desvio > limite:
+	if ponto.distance_to(no_caminho) - desvio > limite:
 		return false
-	return _mapa.distancia_a_pe(grupo.posicao, _mapa.posicao_do(inimigo)) - desvio <= limite
+	return mapa.distancia_a_pe(posicao, mapa.posicao_do(inimigo)) - desvio <= limite
 
 
 ## A distância a pé do livre `j` (pelo `s`) até onde o grupo `i` está.

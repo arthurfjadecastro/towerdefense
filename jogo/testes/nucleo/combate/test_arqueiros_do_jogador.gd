@@ -190,29 +190,31 @@ func test_tropa_mista_as_infantarias_bloqueiam_os_arqueiros_atiram_e_ele_morre_m
 	assert_eq(partida.registro.dano_por_fonte, [30.0, 70.0, 0.0, 0.0] as Array[float])
 
 
-func test_tropa_andando_atira_no_inimigo_ao_alcance_e_para_ate_ele_morrer() -> void:
+func test_tropa_andando_atira_no_inimigo_que_encontra_e_para_ate_ele_morrer() -> void:
 	# Mudou na N9c: era "tropa andando não atira e atira quando chega" (regra provisória, a 1ª
-	# flecha na 41). Agora a tropa andando atira e, com inimigo ao alcance, para (GDD §5.3). Tropa
-	# parada em s = 10 mandada a s = 12 antes da chamada 1; o inimigo parado em s = 5, a 5 u do
-	# lugar dela, não tinha vínculo com ela (ninguém atirou ainda). Na decisão da 1 ela ainda está
-	# em s = 10: os dois atiram, a cada 20 passos (1, 21, 41, 61, 81), e as flechas chegam 5
-	# chamadas depois: 20 por vez, ele morre na 86. Ela não sai de s = 10 até lá; na 87 segue, e
-	# chega a s = 12 depois de 40 passos, na 126.
+	# flecha na 41). Agora a tropa andando atira e, com inimigo ao alcance, para (GDD §5.3). Depois
+	# da decisão do controlador sobre a 1ª entrega, quem está ao alcance na hora da ordem entra na
+	# retirada, então a cena mudou: o inimigo parado em s = 2, (0,-23), está a 8 u da tropa em s = 10
+	# (fora do raio 7) quando ela é mandada para s = 7, rumo a ele. A decisão da chamada k a vê em
+	# s = 10 − 0,05 × (k − 1): a 7 u dele na 21 (s = 9). Ela para e os dois atiram na 21, 41, 61, 81
+	# e 101, de (±0,5;-16), a 7,018 u: as flechas chegam 7 chamadas depois, 20 por vez; ele morre
+	# na 108. Na 109 ela segue: de s = 9 a s = 7, 40 passos, chega na 148.
 	var tropa := _dois_arqueiros()
-	var inimigo := _parado(5.0)
-	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -13)), Recusa.NENHUMA)
-	assert_eq(_lancamentos_ate(41), [[1, inimigo.id], [1, inimigo.id], [21, inimigo.id], [21, inimigo.id], [41, inimigo.id], [41, inimigo.id]])
-	assert_almost_eq(tropa.posicao.s, 10.0, 0.0001, "parada enquanto ele está ao alcance")
-	_ate_a_chamada(85)
+	var inimigo := _parado(2.0)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -18)), Recusa.NENHUMA)
+	assert_eq(tropa.recuando_de, [] as Array[int])
+	assert_eq(_lancamentos_ate(41), [[21, inimigo.id], [21, inimigo.id], [41, inimigo.id], [41, inimigo.id]])
+	assert_almost_eq(tropa.posicao.s, 9.0, 0.0001, "parada enquanto ele está ao alcance")
+	_ate_a_chamada(107)
 	assert_true(partida.inimigos.has(inimigo))
-	_ate_a_chamada(86)
+	_ate_a_chamada(108)
 	assert_false(partida.inimigos.has(inimigo))
-	assert_almost_eq(tropa.posicao.s, 10.0, 0.0001)
-	_ate_a_chamada(87)
-	assert_almost_eq(tropa.posicao.s, 10.05, 0.0001, "segue na 87")
-	_ate_a_chamada(125)
+	assert_almost_eq(tropa.posicao.s, 9.0, 0.0001)
+	_ate_a_chamada(109)
+	assert_almost_eq(tropa.posicao.s, 8.95, 0.0001, "segue na 109")
+	_ate_a_chamada(147)
 	assert_false(partida.tropas.esta_no_ponto(tropa))
-	_ate_a_chamada(126)
+	_ate_a_chamada(148)
 	assert_true(partida.tropas.esta_no_ponto(tropa))
 
 

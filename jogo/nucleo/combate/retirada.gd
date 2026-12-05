@@ -24,13 +24,21 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo], ja_no_ponto: bool) -> void:
 	# Chaves inteiras, só consultadas.
 	var da_tropa: Dictionary = {}
 	var alvos: Dictionary = {}
+	# O maior raio entre as vivas que atiram e entre as de corpo a corpo; -1 se não há.
+	var raios := Vector2(-1.0, -1.0)
 	for unidade in tropa.unidades:
 		da_tropa[unidade.id] = true
 		if unidade.alvo != 0:
 			alvos[unidade.alvo] = true
+		if unidade.vida <= 0.0:
+			continue
+		if unidade.ficha.a_distancia:
+			raios.x = maxf(raios.x, unidade.ficha.raio)
+		else:
+			raios.y = maxf(raios.y, unidade.ficha.raio)
 	var ponto := _mapa.ponto_de(tropa.posicao)
 	for inimigo in inimigos:
-		if not tropa.recuando_de.has(inimigo.id) and _tem_vinculo(tropa, inimigo, da_tropa, alvos, ponto):
+		if not tropa.recuando_de.has(inimigo.id) and _tem_vinculo(tropa, inimigo, da_tropa, alvos, ponto, raios):
 			tropa.recuando_de.append(inimigo.id)
 		if da_tropa.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
@@ -99,9 +107,12 @@ static func esquecer(tropas: Tropas, inimigo: Inimigo) -> void:
 
 ## O vínculo com a tropa no momento da ordem [C]: uma unidade dela o bloqueava ou o ajudava a
 ## bater; ele tinha unidade dela como presa; é arqueiro e tinha unidade viva dela a até o raio
-## dele, em linha reta; ou um arqueiro dela atirou nele por último e ele ainda está a até o raio
-## desse arqueiro, em linha reta do lugar da tropa (como a mira).
-func _tem_vinculo(tropa: Tropa, inimigo: Inimigo, da_tropa: Dictionary, alvos: Dictionary, ponto: Vector2) -> bool:
+## dele, em linha reta; ou estava ao alcance de alguma unidade viva dela, medido de onde a tropa
+## está (decisão do controlador depois da 1ª entrega da N9c, para a retirada sempre funcionar,
+## GDD §11.5): em linha reta para quem atira (`raios.x`), a pé para o corpo a corpo (`raios.y`),
+## como no bloqueio. "Encontrar um inimigo no trajeto" (§5.3) é encontrar um que não estava ao
+## alcance na hora da ordem.
+func _tem_vinculo(tropa: Tropa, inimigo: Inimigo, da_tropa: Dictionary, alvos: Dictionary, ponto: Vector2, raios: Vector2) -> bool:
 	if da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id):
 		return true
 	var ponto_dele := _mapa.ponto_do(inimigo)
@@ -110,7 +121,6 @@ func _tem_vinculo(tropa: Tropa, inimigo: Inimigo, da_tropa: Dictionary, alvos: D
 		for unidade in tropa.unidades:
 			if unidade.vida > 0.0 and unidade.pos.distance_to(ponto_dele) <= limite:
 				return true
-	for unidade in tropa.unidades:
-		if unidade.ultimo_disparo == inimigo.id and ponto.distance_to(ponto_dele) <= unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE:
-			return true
-	return false
+	if raios.x >= 0.0 and ponto.distance_to(ponto_dele) <= raios.x + Mapa.FOLGA_DO_ALCANCE:
+		return true
+	return raios.y >= 0.0 and MedidasDoPasso.alcanca(_mapa, tropa.posicao, ponto, inimigo, raios.y)

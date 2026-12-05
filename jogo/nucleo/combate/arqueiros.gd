@@ -70,7 +70,6 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 			var ficha := unidade.ficha
 			projeteis.lancar(unidade.pos, alvo.id, ficha.ataque, Fonte.de_linha(ficha.linha), ficha.velocidade_do_projetil)
 			unidade.espera = Relogio.passos_de(ficha.intervalo)
-			unidade.ultimo_disparo = alvo.id
 	for inimigo in inimigos:
 		if inimigo.mira == 0:
 			continue
