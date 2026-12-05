@@ -144,7 +144,8 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 			if ponto_da_tela.y < _barra.get_global_rect().end.y:
 				return
 			# Tropa tocada, ponto de torre, ordem para a tropa selecionada, castelo, nada.
-			if _selecao.tocar_na_tropa(ponto_da_tela) or _torres.tocar(ponto_da_tela) 					or _selecao.ordenar(ponto_da_tela):
+			if (_selecao.tocar_na_tropa(ponto_da_tela) or _torres.tocar(ponto_da_tela)
+					or _selecao.ordenar(ponto_da_tela)):
 				return
 			# O alto do corpo do castelo aparece acima do chão dele: confere a tela e depois o chão.
 			if vista.castelo_na_tela(ponto_da_tela) or vista.e_o_castelo(vista.no_mapa(ponto_da_tela)):
@@ -186,7 +187,8 @@ func _ao_abrir_o_card() -> void:
 
 ## Os painéis de baixo cobrem os botões da barra: ela fica escondida enquanto um está aberto.
 func _atualizar_a_barra_de_acoes() -> void:
-	_acoes.visible = not _castelo.painel.visible and not _torres.card.visible 			and partida.estado == Partida.Estado.EM_CURSO
+	_acoes.visible = (not _castelo.painel.visible and not _torres.card.visible
+			and partida.estado == Partida.Estado.EM_CURSO)
 
 
 func _enter_tree() -> void:

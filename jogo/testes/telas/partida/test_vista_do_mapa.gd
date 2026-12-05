@@ -230,3 +230,52 @@ func test_ponto_de_torre_em_ignora_o_toque_fora_do_chao() -> void:
 	var vista := _montar()
 	vista.montar(Fabrica.fase_de_teste())
 	assert_eq(vista.ponto_de_torre_em(Vector2.INF), -1)
+
+
+func _torre(ponto: int, nivel: int, pos: Vector2) -> Torre:
+	var torre := Torre.new()
+	torre.ponto = ponto
+	torre.nivel = nivel
+	torre.pos = pos
+	return torre
+
+
+func _vista_enquadrada() -> VistaDoMapa:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	return vista
+
+
+func test_torre_na_tela_acha_a_torre_pelo_topo_projetado() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var topo := vista.camera.unproject_position(Vector3(10, DesenhoDeTorres.altura_do_nivel(2) - 0.2, -10))
+	assert_eq(vista.ponto_de_torre_em(vista.no_mapa(topo)), -1, "o chão atrás do topo está longe do ponto")
+	assert_eq(vista.torre_na_tela(topo, torres), 1)
+	assert_eq(vista.torre_na_tela(topo, [] as Array[Torre]), -1, "sem torre construída, nada")
+
+
+func test_torre_na_tela_ignora_o_toque_fora_do_corpo() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(-10, -10)), torres), -1)
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(10, 5)), torres), -1)
+
+
+func test_torre_na_tela_com_duas_torres_abre_a_certa() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(0, 0, Vector2(-10, -10)), _torre(1, 2, Vector2(10, -10))]
+	var topo_0 := vista.camera.unproject_position(Vector3(-10, 2.8, -10))
+	var topo_1 := vista.camera.unproject_position(Vector3(10, 4.8, -10))
+	assert_eq(vista.torre_na_tela(topo_0, torres), 0)
+	assert_eq(vista.torre_na_tela(topo_1, torres), 1)
+
+
+func test_torre_na_tela_corpo_mais_alto_cobre_mais_tela() -> void:
+	var vista := _vista_enquadrada()
+	var baixa: Array[Torre] = [_torre(1, 0, Vector2(10, -10))]
+	var alta: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 5.4, -10))
+	assert_eq(vista.torre_na_tela(acima_da_baixa, baixa), -1)
+	assert_eq(vista.torre_na_tela(acima_da_baixa, alta), 1)

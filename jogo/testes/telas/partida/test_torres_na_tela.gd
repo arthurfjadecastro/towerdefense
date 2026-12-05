@@ -235,11 +235,25 @@ func test_toque_numa_torre_construida_abre_o_card_dela_com_o_raio() -> void:
 	assert_almost_eq(tela.desenho_de_torres.raio_do_proximo_mostrado(), 14.0, 0.001)
 
 
+func test_o_raio_do_ponto_vazio_some_ao_fechar_o_card() -> void:
+	var tela := await _montar()
+	_tocar_ponto(tela, PONTO_0)
+	tela._process(0.05)
+	assert_true(tela.desenho_de_torres.raio_visivel())
+	tela.get_node("%BotaoFecharCard").pressed.emit()
+	tela._process(0.05)
+	assert_false(tela.desenho_de_torres.raio_visivel())
+	assert_eq(tela.desenho_de_torres.cor_do_raio(), Color(1, 1, 1, 0.18), "a mesma cor do raio da torre")
+
+
 func test_o_raio_acompanha_a_evolucao_e_some_no_nivel_maximo_e_ao_fechar() -> void:
 	var tela := await _montar()
 	_tocar_ponto(tela, PONTO_0)
 	tela._process(0.05)
-	assert_false(tela.desenho_de_torres.raio_visivel(), "ponto vazio: sem torre, sem raio")
+	assert_true(tela.desenho_de_torres.raio_visivel(), "ponto vazio: o raio do nível 0, antes de pagar")
+	assert_almost_eq(tela.desenho_de_torres.raio_mostrado(), 12.0, 0.001)
+	assert_eq(tela.desenho_de_torres.centro_do_raio(), PONTO_0)
+	assert_false(tela.desenho_de_torres.raio_do_proximo_visivel())
 	_comprar(tela)
 	_comprar(tela)
 	_comprar(tela)
@@ -405,3 +419,59 @@ func test_as_flechas_aparecem_em_voo_e_somem_ao_chegar() -> void:
 		assert_eq(tela.desenho_de_flechas.pecas_visiveis(), em_voo, "uma peça por flecha em voo")
 		maximo = maxi(maximo, em_voo)
 	assert_gt(maximo, 0, "alguma flecha voou")
+
+
+func _topo_da_torre(tela: TelaPartida, ponto: Vector2, nivel: int) -> Vector2:
+	return tela.vista.camera.unproject_position(
+			Vector3(ponto.x, DesenhoDeTorres.altura_do_nivel(nivel) - 0.2, ponto.y))
+
+
+func test_toque_no_alto_de_uma_torre_de_nivel_2_abre_o_card_dela() -> void:
+	var tela := await _montar()
+	tela.partida.construir_torre(1)
+	tela.partida.evoluir_torre(1)
+	tela.partida.evoluir_torre(1)
+	tela._process(0.05)
+	var topo := _topo_da_torre(tela, PONTO_1, 2)
+	assert_eq(tela.vista.ponto_de_torre_em(tela.vista.no_mapa(topo)), -1, "pelo chão, o toque erraria")
+	tela.tocar_no_mapa(topo)
+	assert_true(_card(tela).visible)
+	assert_eq(_texto(tela, "TituloDoCard"), "Torre no nível máximo")
+
+
+func test_o_mesmo_toque_sem_torre_construida_nao_abre() -> void:
+	var tela := await _montar()
+	tela.tocar_no_mapa(_topo_da_torre(tela, PONTO_1, 2))
+	assert_false(_card(tela).visible)
+
+
+func test_com_duas_torres_o_toque_no_alto_abre_a_certa() -> void:
+	var tela := await _montar()
+	tela.partida.economia.ouro = 2000
+	tela.partida.construir_torre(0)
+	tela.partida.construir_torre(1)
+	tela.partida.evoluir_torre(1)
+	tela.partida.evoluir_torre(1)
+	tela._process(0.05)
+	tela.tocar_no_mapa(_topo_da_torre(tela, PONTO_1, 2))
+	assert_eq(_texto(tela, "TituloDoCard"), "Torre no nível máximo")
+	tela.tocar_no_mapa(_topo_da_torre(tela, PONTO_0, 0))
+	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+	assert_eq(tela.desenho_de_torres.centro_do_raio(), PONTO_0)
+
+
+func test_o_card_so_e_refeito_quando_ouro_nivel_era_ou_ponto_mudam() -> void:
+	var tela := await _montar()
+	_tocar_ponto(tela, PONTO_0)
+	var antes: int = tela._torres.remontagens
+	for _i in 10:
+		tela._process(0.05)
+	assert_eq(tela._torres.remontagens, antes, "nada mudou: nada refeito")
+	tela.partida.economia.ouro = 100
+	tela._process(0.05)
+	assert_eq(tela._torres.remontagens, antes + 1, "o Ouro mudou")
+	tela.partida.era = 2
+	tela._process(0.05)
+	assert_eq(tela._torres.remontagens, antes + 2, "a era mudou")
+	_tocar_ponto(tela, PONTO_1)
+	assert_eq(tela._torres.remontagens, antes + 3, "outro ponto")

@@ -15,8 +15,13 @@ var desenho_de_flechas: DesenhoDeFlechas
 
 var _partida: Partida
 var _vista: VistaDoMapa
+## Quantas vezes o card e o raio foram refeitos (só quando algo que eles mostram muda).
+var remontagens := 0
+
 ## O ponto de torre do card aberto, ou -1.
 var _ponto := -1
+## O que o card mostrava na última montagem: ponto, Ouro, nível (-1 sem torre) e era.
+var _chave: Array[int] = []
 
 
 ## Cria os desenhos e o card como filhos da `tela`, que é a dona dos nomes únicos.
@@ -42,7 +47,10 @@ func _init(partida: Partida, vista: VistaDoMapa, tela: Control) -> void:
 func tocar(ponto_da_tela: Vector2) -> bool:
 	if _partida.estado != Partida.Estado.EM_CURSO:
 		return false
-	var indice := _vista.ponto_de_torre_em(_vista.no_mapa(ponto_da_tela))
+	# O corpo da torre vem antes do chão: o alto dela aparece acima do ponto no chão.
+	var indice := _vista.torre_na_tela(ponto_da_tela, _partida.torres.construidas)
+	if indice < 0:
+		indice = _vista.ponto_de_torre_em(_vista.no_mapa(ponto_da_tela))
 	if indice < 0 or _partida.fase.torre == null:
 		return false
 	_ponto = indice
@@ -53,6 +61,7 @@ func tocar(ponto_da_tela: Vector2) -> bool:
 
 func fechar() -> void:
 	_ponto = -1
+	_chave = []
 	card.visible = false
 	desenho_de_torres.esconder_raio()
 
@@ -80,15 +89,21 @@ func _ao_comprar() -> void:
 		_mostrar()
 
 
-## Refaz o card e o raio a partir do estado de agora.
+## Refaz o card e o raio a partir do estado de agora, se algo que eles mostram mudou.
 func _mostrar() -> void:
 	var ficha := _partida.fase.torre
 	var torre := _partida.torres.no_ponto(_ponto)
 	var ouro := _partida.economia.ouro
+	var chave: Array[int] = [_ponto, ouro, -1 if torre == null else torre.nivel, _partida.era]
+	if chave == _chave:
+		return
+	_chave = chave
+	remontagens += 1
 	if torre == null:
 		card.mostrar("Construir torre", _linhas_do_nivel(ficha.niveis[0]), ficha.custo_ouro,
 				ouro >= ficha.custo_ouro, "Falta Ouro")
-		desenho_de_torres.esconder_raio()
+		# O raio do nível base, para ver o que a torre alcança antes de pagar.
+		desenho_de_torres.mostrar_raio(_partida.mapa.pontos_de_torre[_ponto], ficha.niveis[0].raio)
 		return
 	var atual := ficha.niveis[torre.nivel]
 	if torre.nivel + 1 >= ficha.niveis.size():

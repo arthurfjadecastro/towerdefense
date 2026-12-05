@@ -141,6 +141,22 @@ func ponto_de_torre_em(ponto_do_mapa: Vector2) -> int:
 	return escolhido
 
 
+## O ponto de torre (índice em `pontos_de_torre`) da torre cujo corpo, visto da câmera (base e topo,
+## com a altura do nível), contém o toque; -1 se nenhuma. O alto de uma torre aparece acima do chão
+## dela, então o raio até o chão erraria (mesmo caso do `castelo_na_tela`). Com duas, a de centro
+## mais perto do toque.
+func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
+	var escolhido := -1
+	var menor := INF
+	for torre in torres:
+		var area := _area_da_torre_na_tela(torre)
+		var distancia := area.get_center().distance_to(ponto_da_tela)
+		if area.has_point(ponto_da_tela) and distancia < menor:
+			escolhido = torre.ponto
+			menor = distancia
+	return escolhido
+
+
 func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 	return no_mapa(ponto_da_tela) != Vector2.INF
 
@@ -239,3 +255,16 @@ func _peca(pai: Node3D, nome: String, malha: PrimitiveMesh, posicao: Vector3, co
 	no.position = posicao
 	pai.add_child(no)
 	return no
+
+
+func _area_da_torre_na_tela(torre: Torre) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, DesenhoDeTorres.altura_do_nivel(torre.nivel)]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var ponto := camera.unproject_position(Vector3(torre.pos.x + lado * DesenhoDeTorres.RAIO_DA_TORRE,
+						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
+				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+				primeiro = false
+	return area

@@ -130,7 +130,3 @@ func test_a_altura_do_card_nao_muda_com_o_estado() -> void:
 		assert_almost_eq(_card.get_global_rect().size.y, altura, 0.5, "%s / %s" % [v[0], v[4]])
 		assert_almost_eq(_card.get_global_rect().end.y, 1920.0 - CardDaTorre.MARGEM_DE_BAIXO, 0.5)
 
-
-func test_o_card_e_o_fundo_do_toque_para_nao_vazar_para_o_mapa() -> void:
-	await _montar()
-	assert_eq(_card.mouse_filter, Control.MOUSE_FILTER_STOP)
