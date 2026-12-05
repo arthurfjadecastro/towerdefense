@@ -73,7 +73,8 @@ func test_bloqueio_liga_a_unidade_e_o_inimigo() -> void:
 	var bloqueador := tropa.unidades[0]
 	assert_eq(inimigo.bloqueador, bloqueador.id)
 	assert_eq(bloqueador.alvo, inimigo.id)
-	assert_eq(tropa.unidades[1].alvo, 0)
+	# Mudou na N9a: a outra, livre, ajuda; tem o inimigo como alvo sem ser a bloqueadora.
+	assert_eq(tropa.unidades[1].alvo, inimigo.id)
 
 
 func test_com_as_duas_a_mesma_distancia_bloqueia_a_de_menor_id() -> void:
@@ -92,7 +93,8 @@ func test_bloqueia_a_unidade_mais_proxima() -> void:
 	tropa.unidades[1].pos = Vector2(-0.5, -16)
 	Ajuda.rodar(partida, 1)
 	assert_eq(inimigo.bloqueador, tropa.unidades[1].id)
-	assert_eq(tropa.unidades[0].alvo, 0)
+	# Mudou na N9a: a outra ajuda.
+	assert_eq(tropa.unidades[0].alvo, inimigo.id)
 
 
 func test_tres_inimigos_e_duas_infantarias_o_terceiro_passa() -> void:
@@ -204,12 +206,14 @@ func test_inimigo_ao_alcance_de_duas_tropas_tem_um_bloqueador_so() -> void:
 	Fabrica.tropa_parada_na_rota_0(partida, 12.0)
 	var inimigo := _inimigo()
 	# Em s = 9,5 está a 0,5 u do ponto da primeira e a 2,5 u do da segunda: ao alcance das duas.
-	inimigo.s = 9.5
-	for n in 100:
-		partida.avancar_passo()
-		assert_eq(_unidades_com_alvo(inimigo), 1, "chamada %d" % (n + 1))
 	# Inimigo em (0,-15,5): as unidades da primeira estão a √0,5, as da segunda a mais de 5 u.
-	assert_eq(inimigo.bloqueador, primeira.unidades[0].id)
+	inimigo.s = 9.5
+	# Mudou na N9a: as outras três unidades ajudam (têm o inimigo como alvo), mas o bloqueador é
+	# um só e não muda (confere os 60 primeiros passos, em que ele ainda está vivo).
+	for n in 60:
+		partida.avancar_passo()
+		assert_eq(inimigo.bloqueador, primeira.unidades[0].id, "chamada %d" % (n + 1))
+		assert_eq(_unidades_com_alvo(inimigo), 4, "chamada %d" % (n + 1))
 
 
 func test_dois_inimigos_no_mesmo_passo_o_mais_avancado_escolhe_primeiro() -> void:
@@ -249,10 +253,14 @@ func test_unidade_com_alvo_anda_ate_o_contato_e_para() -> void:
 	Ajuda.rodar(partida, 1)
 	assert_almost_eq(unidade.pos.distance_to(Ajuda.ponto_do(partida, inimigo)), partida.fase.contato_corpo_a_corpo, 0.001, "chamada 181")
 	var pos_no_contato := unidade.pos
+	# Mudou na N9a: a outra, ajudante, está à mesma distância e encosta no mesmo passo.
+	var ajudante := tropa.unidades[1]
+	assert_almost_eq(ajudante.pos.distance_to(Ajuda.ponto_do(partida, inimigo)), partida.fase.contato_corpo_a_corpo, 0.001, "ajudante na chamada 181")
+	var ajudante_no_contato := ajudante.pos
 	Ajuda.rodar(partida, 30)
 	assert_eq(unidade.pos, pos_no_contato)
+	assert_eq(ajudante.pos, ajudante_no_contato)
 	assert_eq(inimigo.s, s_no_bloqueio)
-	assert_eq(tropa.unidades[1].pos, Vector2(-0.5, -15))
 
 
 # Guarda contra vínculo pendurado: alvo ou bloqueador que não existe mais é solto no começo do

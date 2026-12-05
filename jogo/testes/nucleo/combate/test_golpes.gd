@@ -7,6 +7,8 @@ extends GutTest
 # Ela anda √9,25 − 1 ≈ 2,041 u até o contato: 41 passos de 0,05, nas chamadas 141 a 181. No
 # contato (181) os dois têm espera 0 e batem. Intervalo de 1 s = 20 passos, e a espera diminui
 # no começo de cada troca de golpes: os golpes seguintes saem nas chamadas 201, 221, 241…
+# Desde a N9a a 2ª unidade ajuda: tem o inimigo como alvo desde a 141, está à mesma distância
+# dele, encosta na 181 e bate junto, a cada 20 passos; o inimigo continua batendo só na 1ª.
 # Fase de teste sem ondas: não há renda, então a Comida e o Ouro só mudam por abate e retorno.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -62,39 +64,42 @@ func test_ninguem_perde_vida_antes_do_contato() -> void:
 		assert_eq(inimigo.vida, 100.0, "inimigo na chamada %d" % (n + 1))
 		assert_eq(tropa.unidades[0].vida, 100.0, "unidade na chamada %d" % (n + 1))
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_eq(inimigo.vida, 90.0)
+	# Mudou na N9a: a bloqueadora e a ajudante batem no contato.
+	assert_eq(inimigo.vida, 80.0)
 
 
 func test_no_contato_os_dois_batem_e_depois_a_cada_20_passos() -> void:
 	var tropa := _tropa()
 	var unidade := tropa.unidades[0]
 	var inimigo := _inimigo()
+	# Mudou na N9a: o inimigo leva dois golpes de 10 por vez (bloqueadora e ajudante).
 	_ate_a_chamada(CONTATO)
-	assert_eq(inimigo.vida, 90.0)
+	assert_eq(inimigo.vida, 80.0)
 	assert_eq(unidade.vida, 90.0)
 	for n in 19:
 		partida.avancar_passo()
-		assert_eq(inimigo.vida, 90.0, "inimigo na chamada %d" % (CONTATO + 1 + n))
+		assert_eq(inimigo.vida, 80.0, "inimigo na chamada %d" % (CONTATO + 1 + n))
 		assert_eq(unidade.vida, 90.0, "unidade na chamada %d" % (CONTATO + 1 + n))
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_eq(inimigo.vida, 80.0, "chamada 201")
+	assert_eq(inimigo.vida, 60.0, "chamada 201")
 	assert_eq(unidade.vida, 80.0, "chamada 201")
-	assert_eq(tropa.unidades[1].vida, 100.0, "a outra unidade não luta")
+	assert_eq(tropa.unidades[1].vida, 100.0, "a ajudante não apanha: o inimigo bate só no bloqueador")
 
 
-func test_ataque_25_mata_no_4o_golpe_60_passos_depois_do_primeiro() -> void:
+func test_ataque_25_das_duas_mata_no_segundo_golpe_20_passos_depois_do_primeiro() -> void:
 	var tropa := _tropa(25.0)
 	var unidade := tropa.unidades[0]
 	var inimigo := _inimigo()
-	# Golpes nas chamadas 181, 201, 221 e 241: 100 − 4 × 25 = 0 na 241.
-	_ate_a_chamada(CONTATO + 59)
-	assert_eq(inimigo.vida, 25.0)
+	# Mudou na N9a (antes: 4 golpes de uma só, morte na 241). Bloqueadora e ajudante batem 25 cada
+	# uma nas chamadas 181 e 201: 100 − 2 × 50 = 0 na 201.
+	_ate_a_chamada(CONTATO + 19)
+	assert_eq(inimigo.vida, 50.0)
 	assert_true(partida.inimigos.has(inimigo))
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_false(partida.inimigos.has(inimigo), "morre na chamada 241")
+	assert_false(partida.inimigos.has(inimigo), "morre na chamada 201")
 	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU).size(), 1)
-	# Levou 4 golpes de 10, o último no mesmo passo em que matou.
-	assert_eq(unidade.vida, 60.0)
+	# Levou 2 golpes de 10, o último no mesmo passo em que matou.
+	assert_eq(unidade.vida, 80.0)
 	assert_eq(partida.economia.comida, 1015)
 	assert_eq(partida.economia.ouro, 1008)
 	assert_eq(partida.registro.abates, 1)
@@ -105,8 +110,9 @@ func test_ataque_25_mata_no_4o_golpe_60_passos_depois_do_primeiro() -> void:
 func test_dano_por_fonte_conta_so_o_que_foi_descontado() -> void:
 	_tropa(30.0)
 	var inimigo := _inimigo()
-	# 30 + 30 + 30 e o 4º golpe só tem 10 de vida para tirar.
-	_ate_a_chamada(CONTATO + 60)
+	# Mudou na N9a: dois golpes de 30 na 181 (sobram 40) e mais dois na 201, que só têm 40 para
+	# tirar: o registro conta 100, não 120.
+	_ate_a_chamada(CONTATO + 20)
 	assert_false(partida.inimigos.has(inimigo))
 	assert_eq(partida.registro.dano_por_fonte, [100.0, 0.0, 0.0, 0.0] as Array[float])
 
@@ -114,11 +120,12 @@ func test_dano_por_fonte_conta_so_o_que_foi_descontado() -> void:
 func test_duelo_igual_os_dois_morrem_no_mesmo_passo() -> void:
 	var tropa := _tropa()
 	var unidade := tropa.unidades[0]
-	var inimigo := _inimigo()
-	# 10 golpes de 10 de cada lado: o 10º sai na chamada 181 + 9 × 20 = 361.
-	_ate_a_chamada(CONTATO + 9 * 20 - 1)
-	assert_eq(inimigo.vida, 10.0)
-	assert_eq(unidade.vida, 10.0)
+	# Mudou na N9a: com a ajudante o inimigo leva 20 por vez; com ataque 20 ele tira 20 da
+	# bloqueadora. Os dois zeram no 5º golpe, na chamada 181 + 4 × 20 = 261.
+	var inimigo := _inimigo(100.0, 20.0)
+	_ate_a_chamada(CONTATO + 4 * 20 - 1)
+	assert_eq(inimigo.vida, 20.0)
+	assert_eq(unidade.vida, 20.0)
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_false(partida.inimigos.has(inimigo))
 	assert_false(tropa.unidades.has(unidade))
@@ -140,11 +147,12 @@ func test_morto_o_alvo_a_unidade_volta_ao_lugar_e_fica_livre() -> void:
 	var tropa := _tropa(25.0)
 	var unidade := tropa.unidades[0]
 	var primeiro := _inimigo()
-	_ate_a_chamada(CONTATO + 60)
+	# Mudou na N9a: com a ajudante o primeiro morre na 201, não na 241 (veja o teste do ataque 25).
+	_ate_a_chamada(CONTATO + 20)
 	assert_false(partida.inimigos.has(primeiro))
 	assert_eq(unidade.alvo, 0)
-	# Do contato até o lugar (0,5;-15): √9,25 − 1 ≈ 2,041 u, 41 passos (chamadas 242 a 282).
-	_ate_a_chamada(281)
+	# Do contato até o lugar (0,5;-15): √9,25 − 1 ≈ 2,041 u, 41 passos (chamadas 202 a 242).
+	_ate_a_chamada(241)
 	assert_ne(unidade.pos, Vector2(0.5, -15))
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_eq(unidade.pos, Vector2(0.5, -15))
@@ -205,12 +213,13 @@ func test_unidade_morta_solta_o_inimigo_e_a_outra_o_bloqueia() -> void:
 
 
 ## Inimigo forte (ataque 100, vida 1000) contra a tropa de 2 infantarias. A 1ª morre no contato
-## (181). A 2ª bloqueia na 182, ainda em (−0,5;-15): √9,25 até o inimigo, contato 41 passos
-## depois, na 222; o inimigo, com a espera zerada desde a 201, a mata ali mesmo.
+## (181). Mudou na N9a: a 2ª, ajudante, já encostou na 181 (mesma distância) e bateu junto; ela
+## bloqueia na 182, já em contato, e o inimigo a mata no golpe seguinte, na 201, quando ela bate
+## pela 2ª vez. O inimigo leva 3 golpes de 10: 970.
 func _tropa_eliminada() -> Array:
 	var tropa := _tropa()
 	var inimigo := _inimigo(1000.0, 100.0)
-	_ate_a_chamada(221)
+	_ate_a_chamada(200)
 	assert_eq(tropa.unidades.size(), 1)
 	assert_true(partida.tropas.em_campo.has(tropa))
 	_rodar_guardando_os_ultimos_eventos(1)
@@ -228,13 +237,13 @@ func test_tropa_eliminada_sai_de_campo_e_o_inimigo_volta_a_andar() -> void:
 	assert_eq(eliminadas[0].valor, tropa.id)
 	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.UNIDADE_MORREU).size(), 1)
 	assert_eq(inimigo.bloqueador, 0)
-	assert_eq(inimigo.vida, 980.0)
+	assert_eq(inimigo.vida, 970.0)
 	var s_parado := inimigo.s
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_gt(inimigo.s, s_parado, "volta a andar na 223")
+	assert_gt(inimigo.s, s_parado, "volta a andar na 202")
 	# Mudou na N12 (#83): de s = 7 faltam 13 u de rota e 5 u de travessia até o portão: 18 u,
-	# 360 passos, nas chamadas 223 a 582.
-	_ate_a_chamada(581)
+	# 360 passos; na N9a, nas chamadas 202 a 561.
+	_ate_a_chamada(560)
 	assert_eq(partida.vidas, 20)
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_eq(partida.vidas, 19)
@@ -259,17 +268,18 @@ func test_inimigo_bloqueado_nunca_chega_ao_castelo() -> void:
 	assert_eq(partida.vidas, 20)
 	assert_true(partida.inimigos.has(inimigo))
 	assert_eq(inimigo.s, s_parado)
-	# Golpes do inimigo nas chamadas 181 + 20 j até a 2141: j = 0…98, 99 golpes de 1.
+	# Golpes do inimigo nas chamadas 181 + 20 j até a 2141: j = 0…98, 99 golpes de 1. Mudou na
+	# N9a: nos mesmos passos ele leva dois golpes de 10 (bloqueadora e ajudante).
 	assert_eq(tropa.unidades[0].vida, 1.0)
-	assert_eq(inimigo.vida, 10000.0 - 99 * 10.0)
+	assert_eq(inimigo.vida, 10000.0 - 99 * 20.0)
 
 
 func test_defesa_entra_na_conta() -> void:
 	_tropa()
 	var inimigo := _inimigo(100.0, 10.0, 100.0)
 	_ate_a_chamada(CONTATO)
-	# 10 × 100 ÷ (100 + 100) = 5.
-	assert_eq(inimigo.vida, 95.0)
+	# 10 × 100 ÷ (100 + 100) = 5, de cada uma das duas (a ajudante desde a N9a).
+	assert_eq(inimigo.vida, 90.0)
 
 
 # A morte é contada num lugar só, a etapa de mortes, pela fonte do último dano recebido: assim

@@ -44,13 +44,16 @@ func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
-## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. O excedente segue
-## a rota (GDD §5.6). O bloqueado para de andar já neste passo, mesmo com o bloqueador longe.
+## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. A ajudante também
+## pode: ela larga o inimigo que ajudava, porque bloquear todo inimigo livre vem antes de
+## concentrar. O excedente segue a rota (GDD §5.6). O bloqueado para de andar já neste passo,
+## mesmo com o bloqueador longe. Depois, as unidades que sobraram livres ajudam.
 ## Roda em todo passo com todas as tropas e todos os inimigos, então o que não muda no passo é
 ## calculado uma vez: as tropas paradas, as unidades delas que podem bloquear e o maior raio entre
 ## elas; a distância a pé, uma vez por par (tropa, inimigo).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_soltar_pendurados(tropas, inimigos)
+	var por_id := _inimigos_por_id(inimigos)
 	var paradas: Array[Tropa] = []
 	var aptas_por_tropa: Array[Array] = []
 	var maior_raio: Array[float] = []
@@ -60,7 +63,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		var aptas: Array[Unidade] = []
 		var raio := 0.0
 		for unidade in tropa.unidades:
-			if _pode_bloquear(unidade):
+			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
 				aptas.append(unidade)
 				raio = maxf(raio, unidade.ficha.raio)
 		if not aptas.is_empty():
@@ -69,7 +72,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			maior_raio.append(raio)
 	if paradas.is_empty():
 		return
-	for inimigo in _livres_do_mais_avancado(inimigos):
+	for inimigo in _do_mais_avancado(inimigos, false):
 		var ponto := _mapa.ponto_do(inimigo)
 		var onde := _mapa.posicao_em(inimigo, ponto)
 		var escolhida: Unidade = null
@@ -80,7 +83,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 				continue
 			for unidade: Unidade in aptas_por_tropa[i]:
 				# Quem já foi escolhida neste passo não está mais livre.
-				if unidade.alvo != 0 or not _no_raio(a_pe, unidade):
+				if _e_bloqueadora(unidade, por_id) or not _no_raio(a_pe, unidade):
 					continue
 				var distancia := unidade.pos.distance_to(ponto)
 				if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
@@ -89,6 +92,32 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		if escolhida != null:
 			escolhida.alvo = inimigo.id
 			inimigo.bloqueador = escolhida.id
+	_distribuir_ajuda(paradas, aptas_por_tropa, inimigos)
+
+
+## Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): a unidade corpo a corpo que continua
+## livre depois dos bloqueios bate no inimigo bloqueado mais avançado ao alcance da tropa dela
+## [C], sem virar a bloqueadora; assim as ajudantes de uma tropa concentram no mesmo alvo. Sem
+## limite de ajudantes por inimigo ("sem limite de unidades por área").
+func _distribuir_ajuda(paradas: Array[Tropa], aptas_por_tropa: Array[Array], inimigos: Array[Inimigo]) -> void:
+	var bloqueados := _do_mais_avancado(inimigos, true)
+	if bloqueados.is_empty():
+		return
+	for i in paradas.size():
+		var livres: Array[Unidade] = []
+		for unidade: Unidade in aptas_por_tropa[i]:
+			if unidade.alvo == 0:
+				livres.append(unidade)
+		if livres.is_empty():
+			continue
+		var a_pe: Array[float] = []
+		for inimigo in bloqueados:
+			a_pe.append(_mapa.distancia_a_pe(paradas[i].ponto_de_defesa, _mapa.posicao_do(inimigo)))
+		for unidade in livres:
+			for j in bloqueados.size():
+				if _no_raio(a_pe[j], unidade):
+					unidade.alvo = bloqueados[j].id
+					break
 
 
 ## O raio da unidade parte do ponto de defesa da tropa, não de onde ela está [C], e o corpo a
@@ -205,17 +234,21 @@ func soltar_bloqueado(inimigos: Array[Inimigo], unidade: Unidade) -> void:
 
 
 ## Guarda contra vínculo pendurado: a unidade cujo alvo não está mais entre os inimigos fica
-## livre, e o inimigo cujo bloqueador não está mais em campo também.
+## livre, e o inimigo cujo bloqueador não está mais em campo também. A ajudante de um inimigo que
+## ficou sem bloqueador também fica livre: só se ajuda contra inimigo bloqueado.
 func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var inimigo_por_id := _inimigos_por_id(inimigos)
 	var unidades := _unidades_em_campo(tropas)
-	for unidade in unidades:
-		if unidade.alvo != 0 and not inimigo_por_id.has(unidade.alvo):
-			unidade.alvo = 0
 	var unidade_por_id := _unidades_por_id(unidades)
 	for inimigo in inimigos:
 		if inimigo.bloqueador != 0 and not unidade_por_id.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0
+	for unidade in unidades:
+		if unidade.alvo == 0:
+			continue
+		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
+		if alvo == null or alvo.bloqueador == 0:
+			unidade.alvo = 0
 
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
@@ -256,30 +289,36 @@ static func _unidades_em_campo(tropas: Tropas) -> Array[Unidade]:
 	return lista
 
 
-## Só bloqueia quem está vivo, tem capacidade de bloqueio e ainda não bloqueia ninguém: uma
-## unidade segura um inimigo por vez nesta etapa (todas as fichas do Marco 1 têm bloqueio 0 ou 1).
+## Só bloqueia (e só ajuda) quem está vivo e tem capacidade de bloqueio: é o corpo a corpo.
 func _pode_bloquear(unidade: Unidade) -> bool:
-	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1 and unidade.alvo == 0
+	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1
 
 
-## Os inimigos sem bloqueador, do mais avançado (menor distância até o portão)
-## para o menos; empate, menor id.
-func _livres_do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
-	var livres: Array[Inimigo] = []
+## Uma unidade segura um inimigo por vez (todas as fichas do Marco 1 têm bloqueio 0 ou 1). Ter
+## alvo não basta: a ajudante tem alvo e não é a bloqueadora dele.
+static func _e_bloqueadora(unidade: Unidade, inimigo_por_id: Dictionary) -> bool:
+	var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
+	return alvo != null and alvo.bloqueador == unidade.id
+
+
+## Os inimigos sem bloqueador (ou, com `bloqueados`, só os que têm), do mais avançado (menor
+## distância até o portão) para o menos; empate, menor id.
+func _do_mais_avancado(inimigos: Array[Inimigo], bloqueados: bool) -> Array[Inimigo]:
+	var lista: Array[Inimigo] = []
 	for inimigo in inimigos:
-		if inimigo.bloqueador == 0:
-			livres.append(inimigo)
+		if (inimigo.bloqueador != 0) == bloqueados:
+			lista.append(inimigo)
 	# A falta de cada um, uma vez, antes de ordenar; só para consulta por id.
 	var faltas: Dictionary = {}
-	for inimigo in livres:
+	for inimigo in lista:
 		faltas[inimigo.id] = _mapa.falta_para_o_portao(inimigo)
-	livres.sort_custom(func(a: Inimigo, b: Inimigo) -> bool:
+	lista.sort_custom(func(a: Inimigo, b: Inimigo) -> bool:
 		var falta_a: float = faltas[a.id]
 		var falta_b: float = faltas[b.id]
 		if falta_a != falta_b:
 			return falta_a < falta_b
 		return a.id < b.id)
-	return livres
+	return lista
 
 
 ## Só para consulta por id; nunca percorrido.
