@@ -76,7 +76,8 @@ func avancar_passo() -> void:
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos)
 	castelo.receber_chegadas(inimigos)
-	# O fim de fase é dentro do passo: o evento leva o passo atual; o registro, os rodados (este conta).
+	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
+	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)
 	relogio.contar_passo()
 
@@ -118,73 +119,47 @@ func desistir() -> StringName:
 
 ## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
 func chamar_primeira_onda() -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = ondas.chamar_primeira(relogio.passo)
-	return _registrar_se_aceito(recusa, &"chamar_primeira_onda")
+	return _comandar(&"chamar_primeira_onda", ondas.chamar_primeira.bind(relogio.passo))
 
 
-## Começa já a próxima onda (GDD §3.1). `origem` é `&"botao"` ou `&"toque_duplo"`. Devolve
-## uma `Recusa`.
+## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1). `origem` é
+## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
 func antecipar_onda(origem: StringName = &"botao") -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = ondas.antecipar(relogio.passo, origem == &"toque_duplo")
-	return _registrar_se_aceito(recusa, &"antecipar_onda", { "origem": origem })
+	return _comandar(&"antecipar_onda", ondas.antecipar.bind(relogio.passo, origem == &"toque_duplo"), { "origem": origem })
 
 
 ## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
 func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = tropas.comprar(unidades)
-	return _registrar_compra_se_aceita(recusa, &"montagem")
+	return _comandar(&"comprar_tropa", tropas.comprar.bind(unidades), _dados_da_compra.bind(&"montagem"))
 
 
 ## Compra o preset de índice `indice` (GDD §5.1). Devolve uma `Recusa`.
 func comprar_preset(indice: int) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = tropas.comprar_preset(indice)
-	return _registrar_compra_se_aceita(recusa, &"preset", { "preset": indice })
+	return _comandar(&"comprar_tropa", tropas.comprar_preset.bind(indice), _dados_da_compra.bind(&"preset", { "preset": indice }))
 
 
 ## Troca a composição de um preset. A pausa só deixa ver o mapa e o HUD (D6), então não vale
 ## nela. Entra nos comandos porque muda o que as compras seguintes fazem.
 func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = tropas.salvar_preset(indice, unidades)
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	return _registrar_se_aceito(recusa, &"salvar_preset", { "preset": indice, "unidades": _ids_em_texto(unidades) })
+	var dados := func() -> Dictionary: return { "preset": indice, "unidades": _ids_em_texto(unidades) }
+	return _comandar(&"salvar_preset", tropas.salvar_preset.bind(indice, unidades), dados)
 
 
 ## Compra de novo a última composição comprada. Devolve uma `Recusa`.
 func repetir_ultima_tropa() -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = tropas.repetir_ultima()
-	return _registrar_compra_se_aceita(recusa, &"repetir")
+	return _comandar(&"comprar_tropa", tropas.repetir_ultima, _dados_da_compra.bind(&"repetir"))
 
 
-## Move a bandeira (GDD §5.2): só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
+## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
+## que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
 func mover_bandeira(ponto: Vector2) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		tropas.mover_bandeira(ponto)
-	return _registrar_se_aceito(recusa, &"mover_bandeira", { "x": ponto.x, "y": ponto.y })
+	return _comandar(&"mover_bandeira", tropas.mover_bandeira.bind(ponto), { "x": ponto.x, "y": ponto.y })
 
 
-## Manda a tropa para outro ponto (GDD §5.3). A ordem encerra o combate dela (GDD §11.2 e
-## §11.5). Devolve uma `Recusa`.
+## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3), em bloco: não existe
+## ordem para uma unidade só. Devolve uma `Recusa`.
 func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa == Recusa.NENHUMA:
-		recusa = tropas.mandar(id_da_tropa, ponto)
-	if recusa == Recusa.NENHUMA:
-		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
-	return _registrar_se_aceito(recusa, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
+	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
 
 
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
@@ -203,20 +178,34 @@ func _recusa_de_momento() -> StringName:
 	return Recusa.NENHUMA
 
 
-## Registra o comando, se foi aceito, e devolve a recusa.
-func _registrar_se_aceito(recusa: StringName, nome: StringName, dados: Dictionary = {}) -> StringName:
+## O caminho de todo comando de jogo: confere o momento (partida encerrada, pausa), repassa ao
+## sistema dono (`repassar` devolve a `Recusa`) e, se aceito, registra o `Comando`. `dados` é
+## um `Dictionary` ou uma `Callable` que o devolve, chamada só depois de aceito (quando os dados
+## dependem do que o sistema fez ou de uma lista que só então se sabe válida).
+func _comandar(nome: StringName, repassar: Callable, dados: Variant = {}) -> StringName:
+	var recusa := _recusa_de_momento()
 	if recusa == Recusa.NENHUMA:
-		comandos.append(Comando.new(relogio.passo, nome, dados))
+		recusa = repassar.call()
+	if recusa == Recusa.NENHUMA:
+		var registrados: Dictionary = dados.call() if dados is Callable else dados
+		comandos.append(Comando.new(relogio.passo, nome, registrados))
+	return recusa
+
+
+## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5): as Tropas dão o ponto
+## novo e o Combate solta as unidades e os inimigos que elas bloqueavam.
+func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
+	var recusa := tropas.mandar(id_da_tropa, ponto)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
 	return recusa
 
 
 ## O comando de uma compra aceita leva a composição comprada, que é a última das tropas.
-func _registrar_compra_se_aceita(recusa: StringName, origem: StringName, extras: Dictionary = {}) -> StringName:
-	if recusa != Recusa.NENHUMA:
-		return recusa
+func _dados_da_compra(origem: StringName, extras: Dictionary = {}) -> Dictionary:
 	var dados := { "unidades": _ids_em_texto(tropas.ultima_composicao), "origem": origem }
 	dados.merge(extras)
-	return _registrar_se_aceito(recusa, &"comprar_tropa", dados)
+	return dados
 
 
 func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:

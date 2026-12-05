@@ -38,10 +38,12 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 
 
 ## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
-## que já existem: só as próximas compras vão para o lugar novo.
-func mover_bandeira(ponto: Vector2) -> void:
+## que já existem: só as próximas compras vão para o lugar novo. Sempre aceito: devolve
+## `Recusa.NENHUMA`.
+func mover_bandeira(ponto: Vector2) -> StringName:
 	bandeira = _mapa.posicao_mais_proxima(ponto)
 	_registro.registrar_movimento_da_bandeira()
+	return Recusa.NENHUMA
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
