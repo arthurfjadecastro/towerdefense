@@ -1,0 +1,80 @@
+class_name Rota
+extends RefCounted
+## Caminho em linha quebrada. Quem anda nele guarda só `s`, a distância percorrida desde o início.
+
+var comprimento := 0.0
+
+var _pontos: PackedVector2Array
+## Distância percorrida até cada ponto; `_acumulado[i]` é o s do ponto i.
+var _acumulado: PackedFloat32Array
+
+
+func _init(pontos: PackedVector2Array) -> void:
+	_pontos = pontos
+	_acumulado = PackedFloat32Array()
+	var total := 0.0
+	for i in pontos.size():
+		if i > 0:
+			total += pontos[i - 1].distance_to(pontos[i])
+		_acumulado.append(total)
+	comprimento = total
+
+
+func inicio() -> Vector2:
+	return _pontos[0] if not _pontos.is_empty() else Vector2.ZERO
+
+
+func fim() -> Vector2:
+	return _pontos[_pontos.size() - 1] if not _pontos.is_empty() else Vector2.ZERO
+
+
+## Fora da rota (s negativo ou além do comprimento) vale a ponta.
+func ponto_em(s: float) -> Vector2:
+	if _pontos.is_empty():
+		return Vector2.ZERO
+	if s <= 0.0:
+		return inicio()
+	if s >= comprimento:
+		return fim()
+	var i := _trecho_de(s)
+	var tamanho := _acumulado[i + 1] - _acumulado[i]
+	return _pontos[i].lerp(_pontos[i + 1], (s - _acumulado[i]) / tamanho)
+
+
+## Num vértice vale o trecho seguinte; no fim, o último trecho. Rota sem trecho: zero.
+func direcao_em(s: float) -> Vector2:
+	var i := _trecho_de(s)
+	if i < 0:
+		return Vector2.ZERO
+	return _pontos[i].direction_to(_pontos[i + 1])
+
+
+## O s do ponto da rota mais perto de `p`. Em empate vale o mais perto do início.
+func s_mais_proximo(p: Vector2) -> float:
+	var melhor_s := 0.0
+	var melhor_distancia := INF
+	for i in range(_pontos.size() - 1):
+		var a := _pontos[i]
+		var b := _pontos[i + 1]
+		var tamanho := _acumulado[i + 1] - _acumulado[i]
+		if tamanho <= 0.0:
+			continue
+		var t := clampf((p - a).dot(b - a) / (tamanho * tamanho), 0.0, 1.0)
+		var distancia := p.distance_to(a.lerp(b, t))
+		if distancia < melhor_distancia:
+			melhor_distancia = distancia
+			melhor_s = _acumulado[i] + t * tamanho
+	return melhor_s
+
+
+## Índice do trecho (de i a i+1) onde está `s`, pulando trechos de comprimento zero.
+## Fora da rota, o primeiro ou o último trecho. -1 se não há trecho.
+func _trecho_de(s: float) -> int:
+	var ultimo := -1
+	for i in range(_pontos.size() - 1):
+		if _acumulado[i + 1] - _acumulado[i] <= 0.0:
+			continue
+		if s < _acumulado[i + 1]:
+			return i
+		ultimo = i
+	return ultimo
