@@ -98,6 +98,24 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 	return camera.unproject_position(no_mundo(ponto_do_mapa))
 
 
+## Ponto do mapa debaixo de um ponto da tela, pelo raio da câmera até o chão (y = 0).
+## Devolve Vector2.INF quando o raio não encontra o chão.
+func no_mapa(ponto_da_tela: Vector2) -> Vector2:
+	var origem := camera.project_ray_origin(ponto_da_tela)
+	var direcao := camera.project_ray_normal(ponto_da_tela)
+	if direcao.y > -0.0001:
+		return Vector2.INF
+	var distancia := -origem.y / direcao.y
+	if distancia < 0.0:
+		return Vector2.INF
+	var ponto := origem + direcao * distancia
+	return Vector2(ponto.x, ponto.z)
+
+
+func toca_o_chao(ponto_da_tela: Vector2) -> bool:
+	return no_mapa(ponto_da_tela) != Vector2.INF
+
+
 ## Os 4 cantos dos limites no chão e os 4 do topo do castelo.
 func pontos_de_enquadramento() -> PackedVector3Array:
 	var pontos := PackedVector3Array()

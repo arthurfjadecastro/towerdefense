@@ -111,3 +111,48 @@ func test_destacar_rota_inexistente_nao_da_erro() -> void:
 
 func test_a_cor_da_rota_destacada_e_o_tom_quente() -> void:
 	assert_eq(VistaDoMapa.COR_DA_ROTA_DESTACADA, Color(0.6, 0.38, 0.28))
+
+
+func _pontos_de_toque(fase: FichaFase) -> Array[Vector2]:
+	var pontos: Array[Vector2] = [
+		fase.limites.position, Vector2(fase.limites.end.x, fase.limites.position.y),
+		Vector2(fase.limites.position.x, fase.limites.end.y), fase.limites.end, fase.portao,
+	]
+	for rota in fase.rotas:
+		pontos.append(rota[0])
+	return pontos
+
+
+func _conferir_ida_e_volta(vista: VistaDoMapa, fase: FichaFase) -> void:
+	for p in _pontos_de_toque(fase):
+		var de_volta := vista.no_mapa(vista.na_tela(p))
+		assert_almost_eq(de_volta.x, p.x, 0.01, "x de %s" % p)
+		assert_almost_eq(de_volta.y, p.y, 0.01, "y de %s" % p)
+		assert_true(vista.toca_o_chao(vista.na_tela(p)), "%s toca o chão" % p)
+
+
+func test_no_mapa_desfaz_na_tela() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	_conferir_ida_e_volta(vista, fase)
+
+
+func test_ida_e_volta_continua_valendo_depois_de_reenquadrar() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	(vista.get_viewport() as SubViewport).size = Vector2i(1080, 2340)
+	vista.enquadrar(Rect2(0, 200, 1080, 2020))
+	_conferir_ida_e_volta(vista, fase)
+
+
+func test_acima_do_horizonte_nao_toca_o_chao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	var ceu := Vector2(540, -5000)
+	assert_false(vista.toca_o_chao(ceu))
+	assert_eq(vista.no_mapa(ceu), Vector2.INF)
