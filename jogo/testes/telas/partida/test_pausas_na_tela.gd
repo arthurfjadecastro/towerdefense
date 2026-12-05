@@ -291,3 +291,15 @@ func test_a_marca_de_pausa_cabe_na_tela_e_nao_cobre_o_mapa_nem_os_paineis() -> v
 		var area_do_mapa: Rect2 = tela._area_do_mapa()
 		assert_false(marca.intersects(area_do_mapa), "fora da área do mapa em %d" % altura)
 		assert_false(marca.intersects(tela.get_node("%BarraDoTopo").get_global_rect()))
+
+
+func test_com_o_texto_continuar_a_coluna_nao_muda_de_largura_nem_passa_da_margem() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		_botao(tela, "BotaoPausaTatica").pressed.emit()
+		await wait_process_frames(2)
+		var largura := _botao(tela, "BotaoBandeira").get_global_rect().size.x
+		for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
+			var rect := _botao(tela, nome).get_global_rect()
+			assert_eq(rect.size.x, largura, "%s com a mesma largura em %d" % [nome, altura])
+			assert_lte(rect.end.x, 1080.0 - 40.0 + 1.0, "%s dentro da margem em %d" % [nome, altura])

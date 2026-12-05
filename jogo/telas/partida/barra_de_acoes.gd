@@ -9,7 +9,9 @@ signal velocidade_pedida
 signal bandeira_pedida
 signal castelo_pedido
 
-const LADO := 140
+const ALTURA := 140
+## Larga o bastante para `Continuar`; todos iguais, para a coluna não mudar de largura com o texto.
+const LARGURA := 240
 const TAMANHO_DO_TEXTO := 30
 const SEPARACAO := 16
 
@@ -56,7 +58,7 @@ func _botao(nome: String, texto: String, dono: Node) -> Button:
 	botao.name = nome
 	botao.unique_name_in_owner = true
 	botao.text = texto
-	botao.custom_minimum_size = Vector2(LADO, LADO)
+	botao.custom_minimum_size = Vector2(LARGURA, ALTURA)
 	botao.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
 	add_child(botao)
 	botao.owner = dono
