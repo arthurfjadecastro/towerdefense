@@ -54,10 +54,24 @@ func falta_para_o_portao(inimigo: Inimigo) -> float:
 ## Onde o inimigo está: na rota enquanto o s dele cabe nela; depois, no ponto da travessia do
 ## castelo, sem passar do portão.
 func ponto_do(inimigo: Inimigo) -> Vector2:
-	var rota := rotas[inimigo.rota]
-	if inimigo.s <= rota.comprimento:
-		return rota.ponto_em(inimigo.s)
-	return rota.fim().move_toward(portao, inimigo.s - rota.comprimento)
+	return ponto_no_caminho(inimigo.rota, inimigo.s)
+
+
+## O ponto do caminho da rota (rota e travessia do castelo) à distância `s` da entrada. A tela usa
+## para desenhar o inimigo um pouco adiante do `s` dele, entre dois passos.
+func ponto_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.ponto_em(s)
+	return r.fim().move_toward(portao, s - r.comprimento)
+
+
+## Para onde o caminho aponta em `s`: o trecho da rota e, depois dela, a travessia em linha reta.
+func direcao_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.direcao_em(s)
+	return r.fim().direction_to(portao)
 
 
 ## Onde o inimigo está, como `Posicao`: na rota enquanto o s dele cabe nela; depois, no castelo.

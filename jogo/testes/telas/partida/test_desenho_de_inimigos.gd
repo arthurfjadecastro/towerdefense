@@ -118,10 +118,26 @@ func test_deslocamento_lateral_numa_rota_horizontal_vai_no_eixo_z() -> void:
 	assert_almost_eq(absf(p.z), fase.largura_da_rota / 3.0, 0.0001)
 
 
-func test_no_fim_da_rota_o_avanco_nao_passa_do_castelo() -> void:
-	var rota := Mapa.new(fase).rotas[0]
-	desenho.atualizar(_lista([_inimigo(2, 0, rota.comprimento)]), 3.0)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, -5.0, 0.0001)
+func test_no_portao_o_avanco_nao_passa_do_portao() -> void:
+	# Mudou na N12 (#83): o inimigo cruza o círculo até o portão; antes parava em z = -5, no fim da rota.
+	var mapa := Mapa.new(fase)
+	desenho.atualizar(_lista([_inimigo(2, 0, mapa.comprimento_ate_o_portao(0))]), 3.0)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, 0.0, 0.0001)
+
+
+func test_inimigo_alem_do_fim_da_rota_e_desenhado_no_ponto_da_travessia() -> void:
+	# s = 22 na rota 0: 2 u depois do fim (0,-5), em (0,-3). O id 2 fica na faixa do meio (x = 0).
+	desenho.atualizar(_lista([_inimigo(2, 0, 22.0)]), 0.0)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -3.0), Vector3.ONE * 0.0001)
+
+
+func test_a_travessia_tambem_avanca_entre_dois_passos_e_desloca_na_perpendicular() -> void:
+	# Rota 2 em s = 32 (3 u dentro do círculo, em (3,0)), andando para -x; avanço de 0,5 u a
+	# velocidade 1 leva a (2,5;0). O id 4 (faixa 4 − 2 = 2) desloca 2 × 2 / 6 u no eixo z.
+	desenho.atualizar(_lista([_inimigo(4, 2, 32.0)]), 0.5)
+	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
+	assert_almost_eq(p.x, 2.5, 0.0001)
+	assert_almost_eq(absf(p.z), fase.largura_da_rota / 3.0, 0.0001)
 
 
 func test_ordem_das_instancias_segue_a_ordem_da_lista() -> void:

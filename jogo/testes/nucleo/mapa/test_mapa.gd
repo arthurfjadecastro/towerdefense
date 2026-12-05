@@ -376,3 +376,18 @@ func test_posicao_do_na_rota_e_no_castelo() -> void:
 	var dentro := mapa.posicao_do(_inimigo_em(0, 22.0))
 	assert_true(dentro.esta_no_castelo())
 	Ajuda.assert_vetor(self, dentro.ponto, Vector2(0, -3))
+
+
+func test_ponto_no_caminho_vale_na_rota_e_na_travessia() -> void:
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho(0, 5.0), Vector2(0, -20))
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho(0, 22.0), Vector2(0, -3))
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho(2, 33.0), Vector2(2, 0))
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho(2, 99.0), Vector2(0, 0))
+
+
+func test_direcao_no_caminho_segue_a_rota_e_depois_a_travessia() -> void:
+	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(0, 5.0), Vector2(0, 1))
+	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(1, 21.0), Vector2(1, 0))
+	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 5.0), Vector2(0, 1))
+	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 12.0), Vector2(-1, 0))
+	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 33.0), Vector2(-1, 0))

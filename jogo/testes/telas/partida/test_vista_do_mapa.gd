@@ -109,6 +109,58 @@ func test_destacar_rota_inexistente_nao_da_erro() -> void:
 	assert_eq(vista.cor_da_rota(7), VistaDoMapa.COR_DA_ROTA)
 
 
+func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
+	# N12 (#130): o caminho do inimigo continua dentro do círculo, do fim da rota até o portão.
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	assert_eq(faixas.size(), fase.rotas.size())
+	for i in fase.rotas.size():
+		var fim: Vector2 = fase.rotas[i][fase.rotas[i].size() - 1]
+		var faixa: MeshInstance3D = faixas[i]
+		var meio := (fim + fase.portao) / 2.0
+		assert_almost_eq(faixa.position.x, meio.x, 0.0001)
+		assert_almost_eq(faixa.position.z, meio.y, 0.0001)
+		assert_gt(faixa.position.y, VistaDoMapa.Y_DO_CIRCULO, "por cima do círculo do castelo")
+		var tamanho: Vector3 = (faixa.mesh as BoxMesh).size
+		assert_almost_eq(tamanho.x, fase.largura_da_rota, 0.0001)
+		assert_almost_eq(tamanho.z, fim.distance_to(fase.portao), 0.0001)
+		assert_eq(vista.cor_da_travessia(i), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_o_marco_do_portao_fica_no_portao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	assert_almost_eq(marco.position.x, fase.portao.x, 0.0001)
+	assert_almost_eq(marco.position.z, fase.portao.y, 0.0001)
+	assert_eq((marco.mesh.material as StandardMaterial3D).albedo_color, Color(0.85, 0.75, 0.4))
+	assert_almost_eq((marco.mesh as CylinderMesh).top_radius, 1.5, 0.0001)
+
+
+func test_destacar_a_rota_destaca_tambem_a_travessia_dela() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([1] as Array[int])
+	assert_eq(vista.cor_da_travessia(0), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
+	assert_eq(vista.cor_da_travessia(2), VistaDoMapa.COR_DA_ROTA)
+	vista.destacar_rotas([] as Array[int])
+	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_montar_de_novo_nao_duplica_as_travessias() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.montar(fase)
+	await wait_process_frames(1)
+	assert_eq(vista.get_children().filter(func(c: Node) -> bool: return c.name == "Travessias").size(), 1)
+	assert_eq(vista.get_node("Travessias").get_child_count(), fase.rotas.size() + 1)
+
+
 func test_a_cor_da_rota_destacada_e_o_tom_quente() -> void:
 	assert_eq(VistaDoMapa.COR_DA_ROTA_DESTACADA, Color(0.6, 0.38, 0.28))
 
