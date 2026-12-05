@@ -9,7 +9,7 @@ var mapa: Mapa
 
 
 func before_each() -> void:
-	tropas = Tropas.new(Fabrica.formacao_de_teste())
+	tropas = Tropas.new(Fabrica.formacao_de_teste(), Fabrica.registro(), Fabrica.eventos())
 	mapa = Mapa.new(Fabrica.fase_de_teste())
 
 

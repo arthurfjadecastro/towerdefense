@@ -8,7 +8,7 @@ var mapa: Mapa
 
 
 func before_each() -> void:
-	tropas = Tropas.new(Fabrica.formacao_de_teste())
+	tropas = Tropas.new(Fabrica.formacao_de_teste(), Fabrica.registro(), Fabrica.eventos())
 	mapa = Mapa.new(Fabrica.fase_de_teste())
 
 
@@ -134,7 +134,7 @@ func test_a_largura_da_vaga_vem_da_fase() -> void:
 	var fase := Fabrica.fase_de_teste()
 	fase.largura_da_vaga = 8.0
 	var mapa_largo := Mapa.new(fase)
-	var largas := Tropas.new(Formacao.new(fase))
+	var largas := Tropas.new(Formacao.new(fase), Fabrica.registro(), Fabrica.eventos())
 	var ponto := Posicao.na_rota(0, 10.0)
 	for _i in 2:
 		var tropa := largas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa_largo.portao))

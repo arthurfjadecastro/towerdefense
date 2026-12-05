@@ -16,8 +16,7 @@ var _registro: Registro
 var _eventos: Eventos
 
 
-## Com `registro` e `eventos`, o começo e a antecipação das ondas também são contados e avisados.
-func _init(fichas: Array[FichaOnda], espera_em_passos: int, registro: Registro = null, eventos: Eventos = null) -> void:
+func _init(fichas: Array[FichaOnda], espera_em_passos: int, registro: Registro, eventos: Eventos) -> void:
 	_fichas = fichas
 	_espera = espera_em_passos
 	_registro = registro
@@ -77,10 +76,8 @@ func iniciar_proxima(passo: int) -> void:
 	_inicio_da_ultima = passo
 	if numero == 1:
 		_inicio_da_primeira = passo
-	if _registro != null:
-		_registro.registrar_inicio_de_onda(passo)
-	if _eventos != null:
-		_eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, numero)
+	_registro.registrar_inicio_de_onda(passo)
+	_eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, numero)
 
 
 ## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
@@ -124,10 +121,8 @@ func antecipar(passo: int, por_toque_duplo: bool, economia: Economia, fase: Fich
 	# Com zero passos pulados a onda começaria agora de qualquer jeito: nada foi antecipado.
 	if pulados > 0:
 		economia.receber_antecipacao(premio_de_antecipar(passo, fase))
-		if _registro != null:
-			_registro.registrar_antecipacao(pulados, por_toque_duplo)
-		if _eventos != null:
-			_eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
+		_registro.registrar_antecipacao(pulados, por_toque_duplo)
+		_eventos.emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
 	iniciar_proxima(passo)
 	return Recusa.NENHUMA
 

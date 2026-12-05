@@ -20,8 +20,7 @@ var _registro: Registro
 var _eventos: Eventos
 
 
-## Com `registro` e `eventos`, as ordens e as chegadas também são contadas e avisadas.
-func _init(formacao: Formacao, presets_da_fase: Array[FichaPreset] = [], portao := Vector2.ZERO, registro: Registro = null, eventos: Eventos = null) -> void:
+func _init(formacao: Formacao, registro: Registro, eventos: Eventos, presets_da_fase: Array[FichaPreset] = [], portao := Vector2.ZERO) -> void:
 	_formacao = formacao
 	for preset in presets_da_fase:
 		_presets.append(preset.unidades.duplicate())
@@ -35,8 +34,7 @@ func _init(formacao: Formacao, presets_da_fase: Array[FichaPreset] = [], portao 
 ## que já existem: só as próximas compras vão para o lugar novo.
 func mover_bandeira(ponto: Vector2, mapa: Mapa) -> void:
 	bandeira = mapa.posicao_mais_proxima(ponto)
-	if _registro != null:
-		_registro.registrar_movimento_da_bandeira()
+	_registro.registrar_movimento_da_bandeira()
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
@@ -46,8 +44,7 @@ func mandar(id_da_tropa: int, ponto: Vector2, mapa: Mapa) -> StringName:
 	if tropa == null:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
-	if _registro != null:
-		_registro.registrar_ordem_de_movimento()
+	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
 
@@ -122,10 +119,8 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, economia: Econo
 	var tropa := criar(unidades, Posicao.no_castelo(mapa.portao))
 	definir_ponto(tropa, bandeira, mapa)
 	colocar_no_lugar(tropa, mapa)
-	if _registro != null:
-		_registro.registrar_compra(unidades, origem, custo)
-	if _eventos != null:
-		_eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
+	_registro.registrar_compra(unidades, origem, custo)
+	_eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
 	return Recusa.NENHUMA
 
 
@@ -254,6 +249,5 @@ func mover(mapa: Mapa, velocidade_base: float) -> Array[Tropa]:
 		if esta_no_ponto(tropa, mapa):
 			tropa.posicao = tropa.ponto_de_defesa.copia()
 			chegaram.append(tropa)
-			if _eventos != null:
-				_eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
+			_eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 	return chegaram

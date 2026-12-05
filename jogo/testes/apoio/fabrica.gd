@@ -41,6 +41,16 @@ static func fase_de_teste() -> FichaFase:
 	return f
 
 
+## Um registro novo, para os sistemas montados fora da partida.
+static func registro(numero_de_rotas: int = 3) -> Registro:
+	return Registro.new(numero_de_rotas)
+
+
+## Uma lista de eventos com relógio próprio, para os sistemas montados fora da partida.
+static func eventos() -> Eventos:
+	return Eventos.new(Relogio.new())
+
+
 ## A formação com as medidas da fase de teste.
 static func formacao_de_teste() -> Formacao:
 	return Formacao.new(fase_de_teste())
