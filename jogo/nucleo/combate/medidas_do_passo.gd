@@ -146,10 +146,12 @@ func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Ini
 	livres = livres_do_passo
 	for inimigo in livres:
 		var no_caminho := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
-		var desvio := inimigo.pos.distance_to(no_caminho) if inimigo.fora_da_rota else 0.0
+		var desvio := _desvio_de(inimigo, no_caminho)
 		_caminho.append(no_caminho)
 		_onde.append(_mapa.posicao_do(inimigo))
 		_desvio.append(desvio)
+		# A conta de `_minimo` escrita aqui, sem a chamada: roda por par (livre, tropa) em todo passo,
+		# e a chamada pesa na carga.
 		for grupo in grupos:
 			var minimo := grupo.ponto.distance_to(no_caminho) - desvio
 			if inimigo.fora_da_rota:
@@ -167,15 +169,12 @@ func ao_alcance(j: int, i: int, raio: float) -> bool:
 	return minimos[j * grupos.size() + i] <= limite and distancia(j, i) <= limite
 
 
-## A distância de alcance do livre `j` ao grupo `i`: no caminho, a pé; fora dele, a maior entre a
-## linha reta até a posição real e a pé menos o desvio.
+## A distância de alcance do livre `j` ao grupo `i` (`_distancia_de_alcance`), guardada.
 func distancia(j: int, i: int) -> float:
 	var k := j * grupos.size() + i
 	var guardada := _distancia[k]
 	if guardada < 0.0:
-		guardada = a_pe(j, i) - _desvio[j]
-		if livres[j].fora_da_rota:
-			guardada = maxf(guardada, grupos[i].ponto.distance_to(livres[j].pos))
+		guardada = _distancia_de_alcance(grupos[i].ponto, livres[j], a_pe(j, i), _desvio[j])
 		_distancia[k] = guardada
 	return guardada
 
@@ -192,19 +191,41 @@ func ao_alcance_de(grupo: Grupo, inimigo: Inimigo, raio: float) -> bool:
 	return alcanca(_mapa, grupo.posicao, grupo.ponto, inimigo, raio)
 
 
-## A mesma medida para uma tropa em `posicao` (`ponto` no mapa), fora da decisão de bloqueios: o
-## alcance a pé do corpo a corpo, como no bloqueio.
+## A mesma medida para uma tropa em `posicao` (`ponto` no mapa), sem guardar: para quem não está
+## entre os livres e fora da decisão de bloqueios (a ordem do jogador).
 static func alcanca(mapa: Mapa, posicao: Posicao, ponto: Vector2, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	var no_caminho := mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
-	var desvio := 0.0
-	if inimigo.fora_da_rota:
-		if ponto.distance_to(inimigo.pos) > limite:
-			return false
-		desvio = inimigo.pos.distance_to(no_caminho)
-	if ponto.distance_to(no_caminho) - desvio > limite:
+	var desvio := _desvio_de(inimigo, no_caminho)
+	if _minimo(ponto, inimigo, no_caminho, desvio) > limite:
 		return false
-	return mapa.distancia_a_pe(posicao, mapa.posicao_do(inimigo)) - desvio <= limite
+	return _distancia_de_alcance(ponto, inimigo, mapa.distancia_a_pe(posicao, mapa.posicao_do(inimigo)), desvio) <= limite
+
+
+# As três partes da medida, as mesmas guardada (por livre e por par, no passo) e sem guardar.
+
+## Fora do caminho, a linha reta da posição real ao ponto do caminho em `s` (`no_caminho`); no
+## caminho, 0.
+static func _desvio_de(inimigo: Inimigo, no_caminho: Vector2) -> float:
+	return inimigo.pos.distance_to(no_caminho) if inimigo.fora_da_rota else 0.0
+
+
+## Um limite por baixo da distância de alcance de quem está em `ponto`, só com linhas retas (a pé
+## nunca é menos que em linha reta): quem passa do raio por ele está fora, sem a conta a pé.
+static func _minimo(ponto: Vector2, inimigo: Inimigo, no_caminho: Vector2, desvio: float) -> float:
+	var minimo := ponto.distance_to(no_caminho) - desvio
+	if inimigo.fora_da_rota:
+		minimo = maxf(minimo, ponto.distance_to(inimigo.pos))
+	return minimo
+
+
+## A distância de alcance de quem está em `ponto`, com a distância a pé (pelo `s`) já medida: no
+## caminho, a pé; fora dele, a maior entre a linha reta até a posição real e a pé menos o desvio.
+static func _distancia_de_alcance(ponto: Vector2, inimigo: Inimigo, a_pe_: float, desvio: float) -> float:
+	var distancia_ := a_pe_ - desvio
+	if inimigo.fora_da_rota:
+		distancia_ = maxf(distancia_, ponto.distance_to(inimigo.pos))
+	return distancia_
 
 
 ## A distância a pé do livre `j` (pelo `s`) até onde o grupo `i` está.
