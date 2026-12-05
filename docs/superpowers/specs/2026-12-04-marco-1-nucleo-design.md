@@ -71,6 +71,7 @@ Regras:
 - `telas/` não muda estado por conta própria: chama comandos da partida.
 - As regras recebem fichas prontas. Só quem monta a partida (ou um teste) chama o catálogo.
 - **Teste de regra usa ficha criada no próprio teste**, para não quebrar quando o John ajustar um número. Só os testes de dados leem os arquivos de `jogo/dados/`.
+- Cada sistema novo (economia, tropas, combate, torres) entra como classe própria em `nucleo/sistemas/` ou `nucleo/combate/`. `Partida` só coordena: guarda a ordem do passo e repassa os comandos.
 
 ### 2. Medidas [C]
 
@@ -98,7 +99,7 @@ Os números de status vêm da proposta do PR #55 (#21, aguardando o John). Com o
 
 - **Rota:** uma linha quebrada do ponto de entrada até a borda do círculo do castelo. O inimigo anda por ela pela distância percorrida `s`.
 - **Castelo:** portão (um ponto) e raio do castelo (um círculo onde tropas podem ficar). As três rotas terminam na borda desse círculo, espaçadas (GDD §10).
-- **O inimigo tira a vida e some ao chegar ao fim da rota**, na borda do círculo, e não no portão. Assim uma tropa parada no portão não defende as três rotas sozinha, e o fim de cada rota "é de fato um problema" (GDD §10). [C]
+- **O inimigo tira a vida e some ao chegar ao fim da rota**, na borda do círculo, e não no portão. Assim uma tropa parada no portão não defende as três rotas sozinha, e o fim de cada rota "é de fato um problema" (GDD §10). [P] (#83)
 - **Posição** é um de dois tipos: `(rota, s)` ou `(castelo, x, y)`. Não há busca em grafo: as rotas só se ligam pelo castelo.
 - **Distância a pé** é conta fechada: na mesma rota, a diferença de `s`; entre rotas, o que falta de cada uma até o castelo mais a travessia do círculo em linha reta.
 - **Destino da tropa:** qualquer ponto das rotas ou do círculo (GDD §5.3). Um toque fora disso vai para o ponto válido mais próximo.
@@ -114,10 +115,10 @@ O **relógio** converte tempo real em passos: recebe o tempo do quadro, respeita
 Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(torre)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
 
 - Cada comando devolve se foi aceito e, se não, o motivo (saldo, pausa, fora do mapa).
-- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas e `desistir` (que sai do menu de pausa).
+- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas, `definir_velocidade` e `desistir` (que sai do menu de pausa).
 - Na pausa tática o jogador **olha e seleciona** (isso é da tela), mas nenhum comando de jogo é aceito (GDD §3.2 e D6).
 - `desistir` encerra com derrota (GDD §3.4).
-- Os comandos aceitos ficam numa lista `(passo, comando, dados)`: é o que permite repetir uma partida igual.
+- Os comandos de jogo aceitos ficam numa lista de `Comando` (passo, nome, dados): é o que permite repetir uma partida igual. Pausa e velocidade não entram na lista, porque não mudam o resultado, só quando os passos rodam.
 
 O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova) sai numa lista de **eventos do passo**.
 
@@ -133,7 +134,7 @@ O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova
 
 Listas percorridas sempre na ordem de criação (ids crescentes): é isso que deixa a partida reproduzível.
 
-**Fim de fase:** vitória quando a última onda já entrou e não sobra inimigo vivo, tenha o último morrido ou chegado ao castelo com vidas sobrando [C]. Derrota quando as vidas chegam a zero ou o jogador desiste.
+**Fim de fase:** vitória quando a última onda já entrou e não sobra inimigo vivo, tenha o último morrido ou chegado ao castelo com vidas sobrando [P] (#84). Derrota quando as vidas chegam a zero ou o jogador desiste.
 
 ### 7. Combate (GDD §11)
 
@@ -163,7 +164,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 ### 9. Espera e antecipação (GDD §3.1, §4.3, D4)
 
 - A primeira onda só começa pelo sinalizador. A renda por tempo começa aí.
-- A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (é o que faz a conta de 15 minutos fechar, H-13). [P]
+- A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (a fase fica com cerca de 12 a 13 minutos mais a preparação, dentro da estimativa de 12 a 16 da H-13). [P]
 - Antecipar soma as ondas e pode ser feito em cadeia. [P]
 - Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. [P]
 - O comando guarda a origem (botão ou toque duplo), para a H-14.
@@ -230,9 +231,11 @@ Em todos, o desenvolvimento segue com a proposta; a resposta do John troca um da
 | Arqueiro inimigo atira em quem recua | Não | #66 |
 | Espera, antecipação em cadeia e extra | Seção 9 | #67 |
 | Painel do castelo na pausa tática | Fechado | #69 |
-| Lista das 10 ondas | Orçamento do GDD §12 com os pontos da D3 | quando a proposta existir (N5) |
-| Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | quando a proposta existir (N3) |
-| Recompensa por abate em cada nível | 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | quando a proposta existir (N6) |
+| Onde o inimigo tira a vida | No fim da rota, na borda do círculo | #83 |
+| Vitória com o último inimigo chegando ao castelo | Vale, se sobram vidas | #84 |
+| Lista das 10 ondas | Orçamento do GDD §12 com os pontos da D3, quantidade crescendo de 10 a 23 | #80 |
+| Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
+| Recompensa por abate em cada nível | 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
 | Presets: o que cada faixa compra | Três composições fixas | quando a proposta existir (N7a) |
 
 Depende dos dois: qual variante do greybox vira a câmera do jogo (#59).
