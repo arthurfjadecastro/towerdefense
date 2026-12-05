@@ -56,13 +56,15 @@ func montar(dono: Node) -> void:
 
 
 func mostrar_onda(titulo: String, texto: String, rotulo_do_botao: String) -> void:
-	_titulo.text = titulo
-	_texto.text = texto
-	_botao.text = rotulo_do_botao
+	_atribuir(_titulo, titulo)
+	_atribuir(_texto, texto)
+	_atribuir(_botao, rotulo_do_botao)
 
 
-func definir_rotulo_do_botao(rotulo: String) -> void:
-	_botao.text = rotulo
+## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
+func _atribuir(no: Control, texto: String) -> void:
+	if no.text != texto:
+		no.text = texto
 
 
 func _rotulo(nome: String, tamanho: int, pai: Control, dono: Node) -> Label:

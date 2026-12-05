@@ -12,12 +12,12 @@ const COR_DO_FUNDO := Color(0.1, 0.1, 0.11)
 const COR_DO_CHAO := Color(0.62, 0.6, 0.55)
 const COR_DO_MAR := Color(0.36, 0.44, 0.5)
 const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
+## O caminho da próxima onda (GDD §3.1): um tom quente que se destaca da areia.
+const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
 const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
-## Quanto a rota da próxima onda clareia (GDD §3.1: o caminho da próxima onda aparece no mapa).
-const CLAREAR_ROTA_DESTACADA := 0.25
 const FAIXA_DO_MAR := 3.0
 const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
 const RAIO_DO_PONTO_DE_TORRE := 1.5
@@ -112,10 +112,10 @@ func pontos_de_enquadramento() -> PackedVector3Array:
 	return pontos
 
 
-## Clareia as rotas de `indices` e devolve as outras à cor normal.
+## Põe em destaque as rotas de `indices` e devolve as outras à cor normal.
 func destacar_rotas(indices: Array[int]) -> void:
 	for i in _materiais_das_rotas.size():
-		var cor := COR_DA_ROTA.lightened(CLAREAR_ROTA_DESTACADA) if indices.has(i) else COR_DA_ROTA
+		var cor := COR_DA_ROTA_DESTACADA if indices.has(i) else COR_DA_ROTA
 		for material: StandardMaterial3D in _materiais_das_rotas[i]:
 			material.albedo_color = cor
 

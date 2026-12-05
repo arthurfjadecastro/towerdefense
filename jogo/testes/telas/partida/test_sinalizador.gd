@@ -16,12 +16,12 @@ func _fase_de_tres_ondas() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura := 1920) -> TelaPartida:
+func _montar(altura := 1920, fase: FichaFase = null) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase_de_tres_ondas())
+	tela.configurar_fase(fase if fase != null else _fase_de_tres_ondas())
 	_vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(1)
@@ -60,7 +60,7 @@ func test_ao_entrar_ha_o_sinalizador_da_rota_da_primeira_onda() -> void:
 
 func test_as_rotas_da_proxima_onda_ficam_mais_claras() -> void:
 	var tela := await _montar()
-	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA.lightened(0.25))
+	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA_DESTACADA)
 	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
 	assert_eq(tela.vista.cor_da_rota(2), VistaDoMapa.COR_DA_ROTA)
 
@@ -99,7 +99,7 @@ func test_o_botao_do_painel_comeca_a_primeira_onda() -> void:
 	assert_string_contains(botao.text, "B")
 	assert_string_contains(botao.text, "10")
 	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA.lightened(0.25))
+	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
 
 
 func test_toque_duplo_antes_da_primeira_onda_comeca_a_onda() -> void:
@@ -162,7 +162,10 @@ func test_o_botao_de_antecipar_se_atualiza_a_cada_quadro_com_o_painel_aberto() -
 	tela.tocar_sinalizador(1, 5000)
 	var antes: String = tela.get_node("%BotaoDaOnda").text
 	_passar(tela, 100)
+	var premio := tela.partida.premio_de_antecipar_agora()
+	var esperado := "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
 	assert_ne(tela.get_node("%BotaoDaOnda").text, antes)
+	assert_eq(tela.get_node("%BotaoDaOnda").text, esperado)
 
 
 func test_a_onda_que_comeca_sozinha_troca_o_painel_aberto() -> void:
@@ -184,8 +187,12 @@ func test_depois_da_ultima_onda_nao_sobra_sinalizador_nem_painel() -> void:
 	tela.partida.chamar_primeira_onda()
 	_passar(tela, 1)
 	tela.tocar_sinalizador(1, 5000)
-	tela.partida.antecipar_onda(&"botao")
-	tela.partida.antecipar_onda(&"botao")
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	_passar(tela, 1)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	tela.tocar_sinalizador(0, 9000)
+	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 3 de 3")
+	tela.get_node("%BotaoDaOnda").pressed.emit()
 	_passar(tela, 1)
 	assert_eq(tela.partida.ondas.iniciadas, 3)
 	assert_eq(_nomes(tela), [] as Array[String])
@@ -231,3 +238,107 @@ func test_o_painel_cabe_na_tela_acima_da_margem_de_baixo_em_todos_os_formatos() 
 			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "sinalizador em %d (%s)" % [altura, rect])
 			assert_gte(rect.size.x, 120.0)
 			assert_gte(rect.size.y, 120.0)
+
+
+func _fase_com_rotas_por_onda(rotas_por_onda: Array) -> FichaFase:
+	var ondas: Array[FichaOnda] = []
+	for rotas in rotas_por_onda:
+		var grupos: Array[FichaGrupoDeOnda] = []
+		for rota in rotas:
+			grupos.append(Fabrica.grupo(Fabrica.inimigo(), 1, rota))
+		ondas.append(Fabrica.onda(grupos))
+	return Fabrica.fase_com_ondas(ondas, 10.0)
+
+
+func _antecipacoes(tela: TelaPartida) -> int:
+	return tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"antecipar_onda").size()
+
+
+func test_o_toque_duplo_nao_atravessa_a_troca_de_onda() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0], [1], [1]]))
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	_passar(tela, 200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	tela.tocar_sinalizador(1, 5200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_eq(_antecipacoes(tela), 0)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 3 de 3")
+
+
+func test_quatro_toques_rapidos_antecipam_uma_onda_so() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0], [1], [1], [1]]))
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	for agora in [5000, 5150, 5300, 5450]:
+		tela.tocar_sinalizador(1, agora)
+	assert_eq(_antecipacoes(tela), 1)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+
+
+func test_passada_a_trava_um_novo_toque_duplo_antecipa_de_novo() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0], [1], [1], [1]]))
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	tela.tocar_sinalizador(1, 5150)
+	tela.tocar_sinalizador(1, 6300)
+	tela.tocar_sinalizador(1, 6450)
+	assert_eq(_antecipacoes(tela), 2)
+
+
+func test_o_resumo_da_onda_so_e_recalculado_quando_a_proxima_muda() -> void:
+	var tela := await _montar()
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	var antes := tela.recomposicoes_do_resumo
+	_passar(tela, 50)
+	assert_eq(tela.recomposicoes_do_resumo, antes, "mesma próxima onda, mesmo resumo")
+	_passar(tela, 160)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_eq(tela.recomposicoes_do_resumo, antes + 1, "a próxima mudou: recalcula uma vez")
+
+
+func test_partida_encerrada_apaga_sinalizadores_e_fecha_o_painel() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	tela.partida.desistir()
+	tela._process(0.0)
+	assert_eq(tela.partida.estado, Partida.Estado.DERROTA)
+	assert_eq(_nomes(tela), [] as Array[String])
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_os_sinalizadores_acompanham_o_inicio_da_rota_quando_a_tela_muda_de_tamanho() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0, 1, 2]]))
+	await wait_process_frames(2)
+	var antes := _sinalizador(tela, 1).get_global_rect().position
+	_vp.size = Vector2i(1080, 2520)
+	_vp.size_changed.emit()
+	await wait_process_frames(2)
+	assert_ne(_sinalizador(tela, 1).get_global_rect().position, antes)
+	var area := tela._area_do_mapa()
+	for rota in 3:
+		var botao := _sinalizador(tela, rota)
+		var inicio := tela.vista.na_tela(tela.partida.fase.rotas[rota][0])
+		var dentro := area.grow(-65.0)
+		var centro := botao.get_global_rect().get_center()
+		assert_almost_eq(centro.x, clampf(inicio.x, dentro.position.x, dentro.end.x), 1.0, "x da rota %d" % rota)
+		assert_almost_eq(centro.y, clampf(inicio.y, dentro.position.y, dentro.end.y), 1.0, "y da rota %d" % rota)
+
+
+func test_o_painel_aberto_nao_cobre_nenhum_sinalizador() -> void:
+	for altura in [1920, 2340, 2520, 1440]:
+		var tela := await _montar(altura, _fase_com_rotas_por_onda([[0, 1, 2]]))
+		tela.tocar_sinalizador(0, 1000)
+		await wait_process_frames(2)
+		var painel: Rect2 = tela.get_node("%PainelDaOnda").get_global_rect()
+		for rota in 3:
+			var rect := _sinalizador(tela, rota).get_global_rect()
+			assert_false(painel.intersects(rect), "painel %s cruza o sinalizador %d %s em %d" % [painel, rota, rect, altura])

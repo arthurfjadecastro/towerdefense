@@ -85,7 +85,7 @@ func test_destacar_rotas_clareia_so_as_pedidas() -> void:
 	var vista := _montar()
 	vista.montar(Fabrica.fase_de_teste())
 	vista.destacar_rotas([0, 2] as Array[int])
-	var clara := VistaDoMapa.COR_DA_ROTA.lightened(0.25)
+	var clara := VistaDoMapa.COR_DA_ROTA_DESTACADA
 	assert_eq(vista.cor_da_rota(0), clara)
 	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
 	assert_eq(vista.cor_da_rota(2), clara)
@@ -97,7 +97,7 @@ func test_destacar_de_novo_devolve_as_outras_a_cor_normal() -> void:
 	vista.destacar_rotas([0] as Array[int])
 	vista.destacar_rotas([1] as Array[int])
 	assert_eq(vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA.lightened(0.25))
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
 	vista.destacar_rotas([] as Array[int])
 	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
 
@@ -107,3 +107,7 @@ func test_destacar_rota_inexistente_nao_da_erro() -> void:
 	vista.montar(Fabrica.fase_de_teste())
 	vista.destacar_rotas([7] as Array[int])
 	assert_eq(vista.cor_da_rota(7), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_a_cor_da_rota_destacada_e_o_tom_quente() -> void:
+	assert_eq(VistaDoMapa.COR_DA_ROTA_DESTACADA, Color(0.6, 0.38, 0.28))
