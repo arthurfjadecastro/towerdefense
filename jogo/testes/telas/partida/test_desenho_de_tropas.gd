@@ -184,3 +184,71 @@ func test_tropa_do_meio_eliminada_as_pecas_seguintes_sao_da_terceira() -> void:
 	var peca_da_terceira := _pecas()[2]
 	assert_eq((peca_da_terceira.mesh as BoxMesh).size, Vector3(1.0, 1.5, 1.4))
 	assert_false(_pecas()[4].visible)
+
+
+## A vista enquadrada num SubViewport de 1080 x 1920, como na tela.
+func _vista() -> VistaDoMapa:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var vista := VistaDoMapa.new()
+	vp.add_child(vista)
+	vista.montar(fase)
+	vista.enquadrar(Rect2(0, 200, 1080, 1600))
+	return vista
+
+
+func _projetar(vista: VistaDoMapa, tropa: Tropa) -> Rect2:
+	desenho.atualizar(partida.tropas.em_campo)
+	return desenho.area_na_tela(tropa, vista.camera)
+
+
+func test_a_area_de_toque_contem_o_centro_de_cada_unidade() -> void:
+	var vista := _vista()
+	var tropa := _tropa(Fabrica.duas_infantarias())
+	var area := _projetar(vista, tropa)
+	assert_gt(area.size.x, 0.0)
+	assert_gt(area.size.y, 0.0)
+	for unidade in tropa.unidades:
+		assert_true(area.has_point(vista.na_tela(unidade.pos)), "o chão sob a unidade %d" % unidade.id)
+		assert_true(area.has_point(vista.camera.unproject_position(Vector3(unidade.pos.x, 0.6, unidade.pos.y))),
+				"o meio do corpo da unidade %d" % unidade.id)
+
+
+func test_a_area_de_uma_tropa_de_10_e_maior_que_a_de_uma_de_2() -> void:
+	var vista := _vista()
+	var pequena := _tropa(Fabrica.duas_infantarias())
+	var area_pequena := _projetar(vista, pequena)
+	var grande := Fabrica.tropa_parada(partida, Fabrica.lista([
+			Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(),
+			Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro()]),
+			Posicao.na_rota(0, 20.0))
+	var area_grande := _projetar(vista, grande)
+	assert_gt(area_grande.size.x, area_pequena.size.x)
+	assert_gt(area_grande.size.y, area_pequena.size.y)
+
+
+func test_duas_tropas_nas_vagas_0_e_1_do_mesmo_ponto_nao_se_cruzam() -> void:
+	var vista := _vista()
+	var primeira := _tropa(Fabrica.duas_infantarias())
+	var segunda := _tropa(Fabrica.duas_infantarias())
+	assert_eq(primeira.vaga, 0)
+	assert_eq(segunda.vaga, 1)
+	var a := _projetar(vista, primeira)
+	var b := _projetar(vista, segunda)
+	assert_false(a.intersects(b), "%s e %s" % [a, b])
+
+
+func test_so_as_unidades_vivas_entram_na_area() -> void:
+	var vista := _vista()
+	var tropa := _tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()]))
+	var inteira := _projetar(vista, tropa)
+	tropa.unidades.pop_back()
+	assert_lt(_projetar(vista, tropa).size.x, inteira.size.x)
+
+
+func test_tropa_sem_unidades_tem_area_vazia() -> void:
+	var vista := _vista()
+	var tropa := _tropa(Fabrica.duas_infantarias())
+	tropa.unidades.clear()
+	assert_eq(_projetar(vista, tropa).size, Vector2.ZERO)

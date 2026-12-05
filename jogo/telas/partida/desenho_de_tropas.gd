@@ -60,6 +60,25 @@ func atualizar(tropas: Array[Tropa]) -> void:
 			_numeros[i].visible = false
 
 
+## Área de toque de uma tropa na tela: o retângulo que envolve as caixas das unidades vivas
+## dela, projetadas pela câmera (base e topo de cada caixa). Sem folga: quem soma é o
+## `AlvoDoToque`. Tropa sem unidades: retângulo vazio.
+func area_na_tela(tropa: Tropa, camera: Camera3D) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for unidade in tropa.unidades:
+		var tamanho: Vector3 = TAMANHOS[unidade.ficha.linha]
+		for altura in [0.0, tamanho.y]:
+			for lado in [-1.0, 1.0]:
+				for fundo in [-1.0, 1.0]:
+					var canto := Vector3(unidade.pos.x + lado * tamanho.x / 2.0, altura,
+							unidade.pos.y + fundo * tamanho.z / 2.0)
+					var ponto := camera.unproject_position(canto)
+					area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+					primeiro = false
+	return area
+
+
 ## Quantas peças estão de fato visíveis (lê `visible` de cada uma).
 func pecas_visiveis() -> int:
 	var total := 0
