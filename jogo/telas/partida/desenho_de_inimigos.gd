@@ -119,7 +119,9 @@ func _material(cor: Color) -> StandardMaterial3D:
 
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float) -> Vector3:
 	var rota := _mapa.rotas[inimigo.rota]
-	var ponto := rota.ponto_em(inimigo.s + avanco_em_u * inimigo.ficha.velocidade)
+	# O bloqueado está parado (GDD §11): adiantá-lo faria a peça tremer para a frente e para trás.
+	var avanco := 0.0 if inimigo.bloqueador != 0 else avanco_em_u * inimigo.ficha.velocidade
+	var ponto := rota.ponto_em(inimigo.s + avanco)
 	var direcao := rota.direcao_em(inimigo.s)
 	var perpendicular := Vector2(-direcao.y, direcao.x)
 	ponto += perpendicular * ((inimigo.id % FAIXAS) - 2) * _largura_da_rota / DIVISOR_DA_FAIXA

@@ -6,12 +6,17 @@ extends Control
 
 signal voltar
 
+## Modo normal: o toque no mapa ainda não faz nada. Bandeira: o próximo toque no chão move a bandeira.
+enum Modo { NORMAL, BANDEIRA }
+
 const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
+## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
+const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 const TAMANHO_DO_TEXTO_DA_BARRA := 40
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const TAMANHO_DO_TEXTO_FIM := 96
@@ -21,8 +26,11 @@ const FASE_PADRAO := &"praia_de_troia"
 var partida: Partida
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
+var desenho_de_tropas: DesenhoDeTropas
+var desenho_da_bandeira: DesenhoDaBandeira
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
+var modo := Modo.NORMAL
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -36,6 +44,8 @@ var _ouro: Label
 var _onda: Label
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
+var _acoes: BarraDeAcoes
+var _faixa_do_modo: FaixaDoModo
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 var _resumo_da_proxima := ""
@@ -59,6 +69,7 @@ func _ready() -> void:
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	partida = Partida.new(_fase)
 
 	vista = VistaDoMapa.new()
@@ -69,11 +80,61 @@ func _ready() -> void:
 	desenho.name = "Desenho"
 	add_child(desenho)
 	desenho.montar(partida.mapa, _fase.largura_da_rota)
+	desenho_de_tropas = DesenhoDeTropas.new()
+	desenho_de_tropas.name = "DesenhoDeTropas"
+	add_child(desenho_de_tropas)
+	desenho_da_bandeira = DesenhoDaBandeira.new()
+	desenho_da_bandeira.name = "DesenhoDaBandeira"
+	add_child(desenho_da_bandeira)
 
 	_montar_interface()
 	_enquadrar()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
+	_atualizar_tropas_e_bandeira()
+
+
+## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
+## chega como clique emulado, o que depende de `input_devices/pointing/emulate_mouse_from_touch`
+## ligado no projeto (testado em test_projeto.gd). Tratar também `InputEventScreenTouch`
+## contaria o mesmo toque duas vezes.
+func _gui_input(evento: InputEvent) -> void:
+	var clique := evento as InputEventMouseButton
+	if clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
+		tocar_no_mapa(clique.position)
+
+
+## O que acontece quando um toque chega ao mapa, conforme o modo.
+func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
+	match modo:
+		Modo.BANDEIRA:
+			# Acima do fim da barra do topo não é mapa (rótulos da barra caem aqui).
+			if ponto_da_tela.y < _barra.get_global_rect().end.y:
+				return
+			var ponto := vista.no_mapa(ponto_da_tela)
+			if ponto == Vector2.INF:
+				return
+			# A partida pode recusar (pausa): a tela não guarda estado próprio e sai do modo igual.
+			partida.mover_bandeira(ponto)
+			_definir_modo(Modo.NORMAL)
+		Modo.NORMAL:
+			pass
+
+
+func _definir_modo(novo: Modo) -> void:
+	modo = novo
+	_faixa_do_modo.visible = novo == Modo.BANDEIRA
+	if novo == Modo.BANDEIRA:
+		_painel_da_onda.visible = false
+
+
+func _ao_pedir_a_bandeira() -> void:
+	if partida.estado == Partida.Estado.EM_CURSO:
+		_definir_modo(Modo.BANDEIRA)
+
+
+func _ao_pedir_a_tropa() -> void:
+	partida.comprar_preset(0)
 
 
 func _enter_tree() -> void:
@@ -98,6 +159,7 @@ func _process(delta: float) -> void:
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
+	_atualizar_tropas_e_bandeira()
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	if partida.estado != Partida.Estado.EM_CURSO:
@@ -105,9 +167,16 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
+func _atualizar_tropas_e_bandeira() -> void:
+	desenho_de_tropas.atualizar(partida.tropas.em_campo)
+	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
+
+
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
 ## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
+	# Quem abre outro painel ou começa a onda sai do modo bandeira, sem mover.
+	_definir_modo(Modo.NORMAL)
 	if _sinalizadores.toque.tocar(rota, agora_ms):
 		_painel_da_onda.visible = false
 		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
@@ -185,6 +254,8 @@ func _texto_da_onda() -> String:
 func _mostrar_fim() -> void:
 	_texto_fim.text = "Vitória" if partida.estado == Partida.Estado.VITORIA else "Derrota"
 	_painel_fim.visible = true
+	_acoes.visible = false
+	_definir_modo(Modo.NORMAL)
 
 
 ## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
@@ -214,6 +285,16 @@ func _enquadrar() -> void:
 	vista.enquadrar(_area_do_mapa())
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
+	if _acoes != null:
+		_posicionar_as_acoes()
+
+
+## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo.
+func _posicionar_as_acoes() -> void:
+	var area := _area_do_mapa()
+	_acoes.size = _acoes.get_combined_minimum_size()
+	_acoes.position = Vector2(area.end.x - MARGEM_LATERAL - _acoes.size.x,
+			area.end.y - ALTURA_RESERVADA_PARA_A_FAIXA - _acoes.size.y)
 
 
 func _montar_interface() -> void:
@@ -267,6 +348,12 @@ func _montar_interface() -> void:
 	_sinalizadores.montar(partida, vista, _area_do_mapa)
 	_sinalizadores.tocado.connect(tocar_sinalizador)
 
+	_acoes = BarraDeAcoes.new()
+	add_child(_acoes)
+	_acoes.montar(self)
+	_acoes.bandeira_pedida.connect(_ao_pedir_a_bandeira)
+	_acoes.tropa_pedida.connect(_ao_pedir_a_tropa)
+
 	_painel_da_onda = PainelDaOnda.new()
 	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_painel_da_onda.offset_left = MARGEM_LATERAL
@@ -278,6 +365,11 @@ func _montar_interface() -> void:
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
+
+	_faixa_do_modo = FaixaDoModo.new()
+	add_child(_faixa_do_modo)
+	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
+	_faixa_do_modo.cancelar_pedido.connect(_definir_modo.bind(Modo.NORMAL))
 
 	var centro := CenterContainer.new()
 	centro.name = "CentroDoFim"
