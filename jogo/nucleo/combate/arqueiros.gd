@@ -92,7 +92,6 @@ func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
 			continue
-		medidas.preparar_grupos()
 		inimigo.mira = _unidade_mais_proxima(medidas, inimigo.id, _mapa.ponto_do(inimigo), inimigo.ficha.raio)
 
 
@@ -104,19 +103,15 @@ static func _unidade_mais_proxima(medidas: MedidasDoPasso, id: int, ponto: Vecto
 	var escolhida: Unidade = null
 	var menor := INF
 	for grupo in medidas.grupos:
-		if grupo.centro.distance_to(ponto) - grupo.espalhamento > limite:
-			continue
 		if grupo.tropa.recua_de(id):
 			continue
-		for unidade in grupo.tropa.unidades:
-			if unidade.vida <= 0.0:
-				continue
-			var distancia := unidade.pos.distance_to(ponto)
-			if distancia > limite:
-				continue
-			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
-				escolhida = unidade
-				menor = distancia
+		var candidata := grupo.mais_proxima_no_raio(ponto, limite)
+		if candidata == null:
+			continue
+		var distancia := candidata.pos.distance_to(ponto)
+		if distancia < menor or (distancia == menor and candidata.id < escolhida.id):
+			escolhida = candidata
+			menor = distancia
 	return escolhida.id if escolhida != null else 0
 
 
@@ -148,4 +143,3 @@ static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVec
 		if not recua or not tropa.recua_de(ordenados[k].id):
 			return ordenados[k]
 	return null
-

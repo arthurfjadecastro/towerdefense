@@ -11,7 +11,8 @@ extends RefCounted
 ## real dele, e também a pé, pelo `s`, menos o desvio (a linha reta da posição real ao ponto do
 ## caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está numa rota vizinha.
 
-## Uma tropa em campo, com o que o passo calcula dela uma vez.
+## Uma tropa em campo, com o que o passo calcula dela uma vez, e quem dela pode ser alvo em linha
+## reta (de uma presa, de um arqueiro inimigo, do raio de um inimigo na retirada).
 class Grupo:
 	var tropa: Tropa
 	## Parada no ponto de defesa; senão, em marcha (anda ou parou para lutar no caminho).
@@ -20,20 +21,98 @@ class Grupo:
 	var posicao: Posicao
 	## A mesma, no mapa.
 	var ponto: Vector2
-	## As unidades que podem bloquear neste passo: corpo a corpo, vivas, sem inimigo bloqueado.
+	## As unidades que podem bloquear neste passo: vivas, com capacidade de bloqueio, sem inimigo
+	## bloqueado. Quem decide é o `Combate`.
 	var aptas: Array[Unidade] = []
 	var raio_das_aptas := 0.0
 	## O maior raio entre todas as unidades: o alcance da tropa no registro do bloqueio.
 	var alcance := 0.0
-	## O maior raio entre as vivas que atiram e entre as vivas corpo a corpo (`Tropa.maior_raio`; -1
-	## sem nenhuma).
-	var raio_de_quem_atira := -1.0
-	var raio_do_corpo_a_corpo := -1.0
+
+	var _mapa: Mapa
+	## O que só algumas etapas usam, medido na primeira consulta: o maior raio de quem atira e do
+	## corpo a corpo, a falta até o portão e o círculo que cobre as unidades.
+	var _raio_de_quem_atira := NAN
+	var _raio_do_corpo_a_corpo := NAN
+	var _falta := NAN
+	var _centro := Vector2.ZERO
+	var _espalhamento := 0.0
+	var _coberto := false
+
+	func _init(da_tropa: Tropa, mapa: Mapa) -> void:
+		tropa = da_tropa
+		_mapa = mapa
+		posicao = tropa.posicao
+		ponto = mapa.ponto_de(posicao)
+		for unidade in tropa.unidades:
+			alcance = maxf(alcance, unidade.ficha.raio)
+
+	## O maior raio entre as vivas que atiram (`Tropa.maior_raio`; -1 sem nenhuma).
+	func raio_de_quem_atira() -> float:
+		if is_nan(_raio_de_quem_atira):
+			_raio_de_quem_atira = tropa.maior_raio(true)
+		return _raio_de_quem_atira
+
+	## O maior raio entre as vivas corpo a corpo (`Tropa.maior_raio`; -1 sem nenhuma).
+	func raio_do_corpo_a_corpo() -> float:
+		if is_nan(_raio_do_corpo_a_corpo):
+			_raio_do_corpo_a_corpo = tropa.maior_raio(false)
+		return _raio_do_corpo_a_corpo
+
 	## A distância a pé de onde ela está até o portão.
-	var falta := 0.0
-	## O círculo que cobre as unidades, para pular a tropa inteira de longe ao procurar presa.
-	var centro := Vector2.ZERO
-	var espalhamento := 0.0
+	func falta() -> float:
+		if is_nan(_falta):
+			_falta = _mapa.distancia_a_pe(posicao, Posicao.no_castelo(_mapa.portao))
+		return _falta
+
+	## Pode ser alvo em linha reta: viva e a até `limite` de `p`.
+	static func viva_no_raio(unidade: Unidade, p: Vector2, limite: float) -> bool:
+		return unidade.vida > 0.0 and unidade.pos.distance_to(p) <= limite
+
+	## Nenhuma unidade dela pode estar a até `limite` de `p`: o círculo das unidades fica todo além.
+	func longe_de(p: Vector2, limite: float) -> bool:
+		if not _coberto:
+			_cobrir()
+		return _centro.distance_to(p) - _espalhamento > limite
+
+	# As duas abaixo repetem a conta de `longe_de` em vez de chamá-la: rodam por inimigo e por tropa
+	# em todo passo, e a chamada a mais pesa.
+	func tem_viva_no_raio(p: Vector2, limite: float) -> bool:
+		if not _coberto:
+			_cobrir()
+		if _centro.distance_to(p) - _espalhamento > limite:
+			return false
+		for unidade in tropa.unidades:
+			if viva_no_raio(unidade, p, limite):
+				return true
+		return false
+
+	## A viva mais próxima de `p` a até `limite` (empate, menor id); nula se nenhuma.
+	func mais_proxima_no_raio(p: Vector2, limite: float) -> Unidade:
+		if not _coberto:
+			_cobrir()
+		if _centro.distance_to(p) - _espalhamento > limite:
+			return null
+		var escolhida: Unidade = null
+		var menor := INF
+		for unidade in tropa.unidades:
+			if not viva_no_raio(unidade, p, limite):
+				continue
+			var distancia := unidade.pos.distance_to(p)
+			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
+				escolhida = unidade
+				menor = distancia
+		return escolhida
+
+	func _cobrir() -> void:
+		_coberto = true
+		var unidades := tropa.unidades
+		if unidades.is_empty():
+			return
+		for unidade in unidades:
+			_centro += unidade.pos
+		_centro /= unidades.size()
+		for unidade in unidades:
+			_espalhamento = maxf(_espalhamento, _centro.distance_to(unidade.pos))
 
 
 ## As tropas em campo com unidades, na ordem de criação.
@@ -58,7 +137,6 @@ var _a_pe := PackedFloat64Array()
 var _distancia := PackedFloat64Array()
 ## Id da tropa -> índice do grupo; montado na primeira consulta.
 var _indice_da_tropa: Dictionary = {}
-var _grupos_prontos := false
 
 
 func _init(mapa: Mapa, grupos_do_passo: Array[Grupo], livres_do_passo: Array[Inimigo]) -> void:
@@ -143,22 +221,3 @@ func indice_da_tropa(id: int) -> int:
 		for i in grupos.size():
 			_indice_da_tropa[grupos[i].tropa.id] = i
 	return _indice_da_tropa.get(id, -1)
-
-
-## Calcula o círculo que cobre as unidades de cada tropa (para a presa e para o arqueiro inimigo),
-## uma vez.
-func preparar_grupos() -> void:
-	if _grupos_prontos:
-		return
-	_grupos_prontos = true
-	for grupo in grupos:
-		_cobrir(grupo)
-
-
-static func _cobrir(grupo: Grupo) -> void:
-	var unidades := grupo.tropa.unidades
-	for unidade in unidades:
-		grupo.centro += unidade.pos
-	grupo.centro /= unidades.size()
-	for unidade in unidades:
-		grupo.espalhamento = maxf(grupo.espalhamento, grupo.centro.distance_to(unidade.pos))

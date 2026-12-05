@@ -50,20 +50,12 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 	_soltar_pendurados(inimigos, indices)
 	var por_id := indices.inimigo_por_id
 	var grupos: Array[MedidasDoPasso.Grupo] = []
-	var portao := Posicao.no_castelo(_mapa.portao)
 	for tropa in tropas.em_campo:
 		if tropa.unidades.is_empty():
 			continue
-		var grupo := MedidasDoPasso.Grupo.new()
-		grupo.tropa = tropa
+		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
 		grupo.no_ponto = tropas.esta_no_ponto(tropa)
-		grupo.posicao = tropa.posicao
-		grupo.ponto = _mapa.ponto_de(tropa.posicao)
-		grupo.falta = _mapa.distancia_a_pe(tropa.posicao, portao)
-		grupo.raio_de_quem_atira = tropa.maior_raio(true)
-		grupo.raio_do_corpo_a_corpo = tropa.maior_raio(false)
 		for unidade in tropa.unidades:
-			grupo.alcance = maxf(grupo.alcance, unidade.ficha.raio)
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
 				grupo.aptas.append(unidade)
 				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)

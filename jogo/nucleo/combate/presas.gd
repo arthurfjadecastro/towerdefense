@@ -39,7 +39,6 @@ func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 			var i := medidas.indice_da_tropa(atual.tropa) if atual != null else -1
 			if i >= 0 and _presa_possivel(medidas, j, i, atual, ponto, raio):
 				continue
-		medidas.preparar_grupos()
 		inimigo.presa = _mais_proxima(medidas, j, ponto, raio)
 		if inimigo.presa == 0:
 			continue
@@ -80,10 +79,8 @@ func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 ## castelo. Vale para a tropa andando também (decisão #64), menos para quem ela soltou e de quem
 ## recua (#129: "a tropa que recua não é atacada pelos inimigos que ela soltou").
 static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, ponto: Vector2, raio: float) -> bool:
-	if unidade == null or unidade.vida <= 0.0:
-		return false
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	if unidade.pos.distance_to(ponto) > limite:
+	if unidade == null or not MedidasDoPasso.Grupo.viva_no_raio(unidade, ponto, limite):
 		return false
 	var grupo := medidas.grupos[i]
 	if grupo.tropa.recua_de(medidas.livres[j].id):
@@ -101,7 +98,7 @@ static func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio:
 	var menor := INF
 	for i in medidas.grupos.size():
 		var grupo := medidas.grupos[i]
-		if grupo.centro.distance_to(ponto) - grupo.espalhamento > raio + Mapa.FOLGA_DO_ALCANCE:
+		if grupo.longe_de(ponto, raio + Mapa.FOLGA_DO_ALCANCE):
 			continue
 		for unidade in grupo.tropa.unidades:
 			if not _presa_possivel(medidas, j, i, unidade, ponto, raio):
