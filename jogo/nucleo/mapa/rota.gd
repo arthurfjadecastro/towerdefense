@@ -53,6 +53,20 @@ func direcao_em(s: float) -> Vector2:
 	return _pontos[i].direction_to(_pontos[i + 1])
 
 
+## Os vértices da rota com s estritamente entre os dois, na ordem de quem anda de `s_de` até
+## `s_ate` (do fim para o início quando `s_de` é maior).
+func vertices_entre(s_de: float, s_ate: float) -> PackedVector2Array:
+	var pontos := PackedVector2Array()
+	var menor := minf(s_de, s_ate)
+	var maior := maxf(s_de, s_ate)
+	for i in _pontos.size():
+		if _acumulado[i] > menor and _acumulado[i] < maior:
+			pontos.append(_pontos[i])
+	if s_de > s_ate:
+		pontos.reverse()
+	return pontos
+
+
 ## O s do ponto da rota mais perto de `p`. Em empate vale o mais perto do início.
 func s_mais_proximo(p: Vector2) -> float:
 	var melhor_s := 0.0
