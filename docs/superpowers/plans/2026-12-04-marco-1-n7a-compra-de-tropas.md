@@ -177,7 +177,7 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName
 
 - A partida começa com os presets da ficha da fase. `salvar_preset` troca a composição de um preset durante a partida (não há gravação entre partidas no Marco 1).
 - **`comprar_preset(indice)`** — recusas, nesta ordem: `PARTIDA_ENCERRADA`; `PAUSA`; `PRESET_INVALIDO` (índice fora da lista, ou preset com composição inválida); `SEM_COMIDA`. Aceito: igual à compra, contando em `compras_por_preset`, com `origem = &"preset"` e `"preset": indice` no comando. Passa a ser a "última composição".
-- **`salvar_preset(indice, unidades)`** — recusas: `PARTIDA_ENCERRADA`; `PRESET_INVALIDO` (índice fora da lista); `TROPA_INVALIDA`. Funciona em pausa [C] (é configuração, não ordem de jogo). Aceito: guarda cópia e registra o comando `salvar_preset` com `"preset"` e `"unidades"`, porque muda o que as compras seguintes fazem.
+- **`salvar_preset(indice, unidades)`** — recusas: `PARTIDA_ENCERRADA`; `PRESET_INVALIDO` (índice fora da lista); `TROPA_INVALIDA`. Não vale em pausa (D6); corrigido na história N8b. Aceito: guarda cópia e registra o comando `salvar_preset` com `"preset"` e `"unidades"`, porque muda o que as compras seguintes fazem.
 
 **Presets da praia** [P]: três, nesta ordem:
 

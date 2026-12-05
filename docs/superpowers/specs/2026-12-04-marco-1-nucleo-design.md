@@ -115,7 +115,7 @@ O **relógio** converte tempo real em passos: recebe o tempo do quadro, respeita
 Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(torre)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
 
 - Cada comando devolve se foi aceito e, se não, o motivo (saldo, pausa, fora do mapa).
-- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas, `definir_velocidade` e `desistir` (que sai do menu de pausa).
+- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas, `definir_velocidade` e `desistir` (que sai do menu de pausa). Montar a tropa e salvar preset também não valem em pausa.
 - Na pausa tática o jogador **olha e seleciona** (isso é da tela), mas nenhum comando de jogo é aceito (GDD §3.2 e D6).
 - `desistir` encerra com derrota (GDD §3.4).
 - Os comandos de jogo aceitos ficam numa lista de `Comando` (passo, nome, dados): é o que permite repetir uma partida igual. Pausa e velocidade não entram na lista, porque não mudam o resultado, só quando os passos rodam.
@@ -143,12 +143,14 @@ O GDD §2.6 pede duas etapas: primeiro o mínimo (um bloqueador por inimigo), de
 Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o John:
 
 - **Quando o inimigo corpo a corpo para.** Só quando é bloqueado, ou quando um arqueiro do jogador entra no raio dele (aí ele vai até o arqueiro, GDD §11.4). Com todas as unidades por perto já ocupadas, o excedente segue a rota (GDD §5.6). Um arqueiro pode ser atacado por qualquer número de inimigos. [P]
-- **De onde o raio é medido.** O da tropa parte do **ponto de defesa**, não de onde a unidade está no momento; senão a tropa seria arrastada rota acima. O do inimigo e o da torre partem de onde eles estão. [C]
+- **De onde o raio é medido.** O da tropa parte do **ponto de defesa**, não de onde a unidade está no momento; senão a tropa seria arrastada rota acima. O do inimigo e o da torre partem de onde eles estão. [P] (#105)
 - **Corpo a corpo mede a pé; quem atira mede em linha reta.** Então arqueiros e torre alcançam outra rota; infantaria e cavalaria não correm para ela (GDD §11.1). [P]
 - **Contato:** corpo a corpo bate a até 1 u do alvo. [C]
 - **Primeiro golpe:** imediato se o intervalo já acabou; o intervalo é estado da unidade e conta sempre (GDD §11.5).
-- **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [C]
-- **Retirada:** a ordem de mover solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
+- **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [P] (#105)
+- **O inimigo bloqueado para na hora**, mesmo que a unidade ainda precise andar até ele; nesse tempo nenhum dos dois bate. [P] (#105)
+- **O raio do inimigo corpo a corpo** só é usado contra arqueiros do jogador (história dos arqueiros). Contra corpo a corpo, quem decide o encontro é o raio da tropa. [C]
+- **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2). A ordem de mover solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
 - **Arqueiro inimigo não atira em quem está recuando.** [P]
 - **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). As 2 flechas da torre saem com uma pausa curta entre elas.
 - **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer; morto, passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo.
@@ -166,7 +168,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - A primeira onda só começa pelo sinalizador. A renda por tempo começa aí.
 - A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (a fase fica com cerca de 12 a 13 minutos mais a preparação, dentro da estimativa de 12 a 16 da H-13). [P]
 - Antecipar soma as ondas e pode ser feito em cadeia. [P]
-- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. [P]
+- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
 - O comando guarda a origem (botão ou toque duplo), para a H-14.
 
 ### 10. Tela da partida
@@ -237,6 +239,7 @@ Em todos, o desenvolvimento segue com a proposta; a resposta do John troca um da
 | Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
 | Recompensa por abate em cada nível | 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
 | Presets: o que cada faixa compra | Três composições fixas | quando a proposta existir (N7a) |
+| Regras de bloqueio: raio do ponto de defesa, inimigo para na hora, o mais avançado primeiro | Como está no combate mínimo | #105 |
 
 Depende dos dois: qual variante do greybox vira a câmera do jogo (#59).
 
