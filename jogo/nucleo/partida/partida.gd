@@ -22,6 +22,7 @@ var entrada_encerrada := false
 var comandos: Array[Comando] = []
 ## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
 var ondas: Ondas
+var economia: Economia
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -33,6 +34,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	relogio = Relogio.new()
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
+	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -51,7 +53,9 @@ func avancar_passo() -> void:
 	if estado != Estado.EM_CURSO:
 		return
 	_etapa_de_ondas()
+	_etapa_de_renda()
 	_mover_inimigos()
+	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -171,9 +175,41 @@ func _etapa_de_ondas() -> void:
 	entrada_encerrada = ondas.entrada_encerrada()
 
 
+## Renda por tempo (GDD §4.2): conta em passos desde a primeira onda, por isso em 2x
+## rende o dobro por segundo real e o mesmo por tempo de partida.
+func _etapa_de_renda() -> void:
+	if registro.inicio_das_ondas.is_empty():
+		return
+	var rodados := relogio.passo + 1 - registro.inicio_das_ondas[0]
+	if rodados <= 0 or rodados % Relogio.PASSOS_POR_SEGUNDO != 0:
+		return
+	economia.receber_comida(fase.renda_de_comida_por_segundo)
+	economia.receber_ouro(fase.renda_de_ouro_por_segundo)
+	registro.comida_por_tempo += fase.renda_de_comida_por_segundo
+	registro.ouro_por_tempo += fase.renda_de_ouro_por_segundo
+
+
 func _mover_inimigos() -> void:
 	for inimigo in inimigos:
 		inimigo.s += inimigo.ficha.velocidade * fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+
+
+## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
+func _etapa_de_mortes() -> void:
+	var mortos: Array[Inimigo] = []
+	for inimigo in inimigos:
+		if inimigo.vida <= 0.0:
+			mortos.append(inimigo)
+	for inimigo in mortos:
+		inimigos.erase(inimigo)
+		var comida := inimigo.ficha.comida_por_abate
+		var ouro := inimigo.ficha.ouro_por_abate
+		economia.receber_comida(comida)
+		economia.receber_ouro(ouro)
+		registro.abates += 1
+		registro.comida_por_abate += comida
+		registro.ouro_por_abate += ouro
+		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, comida)
 
 
 func _chegadas_ao_castelo() -> void:

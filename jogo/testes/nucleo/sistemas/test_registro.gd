@@ -17,6 +17,14 @@ func test_registro_novo_em_texto() -> void:
 		"antecipações: 0",
 		"antecipações por toque duplo: 0",
 		"passos antecipados: 0",
+		"abates: 0",
+		"comida por tempo: 0",
+		"ouro por tempo: 0",
+		"comida por abate: 0",
+		"ouro por abate: 0",
+		"comida por retorno: 0",
+		"comida por antecipação: 0",
+		"ouro por antecipação: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -44,6 +52,14 @@ func test_registro_preenchido_em_texto() -> void:
 		"antecipações: 0",
 		"antecipações por toque duplo: 0",
 		"passos antecipados: 0",
+		"abates: 0",
+		"comida por tempo: 0",
+		"ouro por tempo: 0",
+		"comida por abate: 0",
+		"ouro por abate: 0",
+		"comida por retorno: 0",
+		"comida por antecipação: 0",
+		"ouro por antecipação: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -63,8 +79,29 @@ func test_linhas_das_ondas_em_texto() -> void:
 	r.antecipacoes_por_toque_duplo = 1
 	r.passos_antecipados = 180
 	var linhas := r.como_texto().split("\n")
-	assert_eq(linhas.size(), 12)
+	assert_eq(linhas.size(), 20)
 	assert_eq(linhas[8], "início das ondas em passos: 0, 200, 400")
 	assert_eq(linhas[9], "antecipações: 1")
 	assert_eq(linhas[10], "antecipações por toque duplo: 1")
 	assert_eq(linhas[11], "passos antecipados: 180")
+
+
+func test_linhas_da_economia_em_texto() -> void:
+	var r := Registro.new(3)
+	r.abates = 3
+	r.comida_por_tempo = 10
+	r.ouro_por_tempo = 10
+	r.comida_por_abate = 45
+	r.ouro_por_abate = 24
+	r.comida_por_antecipacao = 12
+	r.ouro_por_antecipacao = 10
+	var linhas := r.como_texto().split("\n")
+	assert_eq(linhas.size(), 20)
+	assert_eq(linhas[12], "abates: 3")
+	assert_eq(linhas[13], "comida por tempo: 10")
+	assert_eq(linhas[14], "ouro por tempo: 10")
+	assert_eq(linhas[15], "comida por abate: 45")
+	assert_eq(linhas[16], "ouro por abate: 24")
+	assert_eq(linhas[17], "comida por retorno: 0")
+	assert_eq(linhas[18], "comida por antecipação: 12")
+	assert_eq(linhas[19], "ouro por antecipação: 10")
