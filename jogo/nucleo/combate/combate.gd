@@ -34,36 +34,15 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_retirada = Retirada.new(mapa, fase)
 
 
-## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
-## ficam cada um com a unidade mais próxima entre as que podem bloqueá-lo. A ajudante também
-## pode: ela larga o inimigo que ajudava, porque bloquear todo inimigo livre vem antes de
-## concentrar. O bloqueado para de andar já neste passo, mesmo com o bloqueador longe. Depois,
-## as unidades que sobraram livres ajudam, o excedente corpo a corpo toma presa (decisão #64,
-## em `Presas`), os arqueiros miram (`Arqueiros`) e a tropa em marcha que tem com quem lutar para
-## (`Retirada`). O inimigo com presa continua livre aqui: quem o alcança o bloqueia, e o alcance
-## de quem saiu do caminho vale pela posição real dele e pelo caminho a pé (`MedidasDoPasso`). A
-## tropa andando também bloqueia, ajuda e atira (GDD §5.3), com o alcance medido de onde ela está,
-## menos contra quem ela soltou e de quem recua (`Tropa.recuando_de`).
-## Roda em todo passo com todas as tropas e todos os inimigos, então o que não muda no passo é
-## calculado uma vez: onde cada tropa está, as unidades dela que podem bloquear e o maior raio
-## entre elas; a distância até cada inimigo livre, uma vez por par (tropa, inimigo).
+## As decisões de combate do passo, com as posições do começo dele, uma fase por linha na ordem em
+## que valem: bloquear todo inimigo livre vem antes de concentrar (a ajuda), e bloqueio vale mais
+## que presa (a presa vem depois). A tropa andando também bloqueia, ajuda e atira (GDD §5.3), com o
+## alcance medido de onde ela está, menos contra quem ela soltou e de quem recua.
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_soltar_pendurados(inimigos, indices)
-	var por_id := indices.inimigo_por_id
-	var grupos: Array[MedidasDoPasso.Grupo] = []
-	for tropa in tropas.em_campo:
-		if tropa.unidades.is_empty():
-			continue
-		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
-		grupo.no_ponto = tropas.esta_no_ponto(tropa)
-		for unidade in tropa.unidades:
-			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
-				grupo.aptas.append(unidade)
-				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
-		grupos.append(grupo)
-	var medidas := MedidasDoPasso.new(_mapa, grupos, _do_mais_avancado(inimigos, false))
-	_retirada.podar(medidas, por_id, indices.unidade_por_id)
-	_bloquear_livres(medidas, por_id)
+	var medidas := _medir(tropas, inimigos, indices.inimigo_por_id)
+	_retirada.podar(medidas, indices.inimigo_por_id, indices.unidade_por_id)
+	_bloquear_livres(medidas, indices.inimigo_por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, indices.unidade_por_id)
 	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id)
@@ -71,8 +50,30 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 	_passagens.acompanhar(medidas)
 
 
-## Os inimigos livres, do mais avançado para o menos, ficam cada um com a unidade mais próxima
-## entre as que o alcançam.
+## O que não muda no passo, medido uma vez (as decisões rodam em todo passo com todas as tropas e
+## todos os inimigos): onde cada tropa está, as unidades dela que podem bloquear e o maior raio
+## entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na primeira consulta.
+func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary) -> MedidasDoPasso:
+	var grupos: Array[MedidasDoPasso.Grupo] = []
+	for tropa in tropas.em_campo:
+		if tropa.unidades.is_empty():
+			continue
+		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
+		grupo.no_ponto = tropas.esta_no_ponto(tropa)
+		for unidade in tropa.unidades:
+			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, inimigo_por_id):
+				grupo.aptas.append(unidade)
+				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
+		grupos.append(grupo)
+	return MedidasDoPasso.new(_mapa, grupos, _do_mais_avancado(inimigos, false))
+
+
+## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos, ficam
+## cada um com a unidade mais próxima entre as que podem bloqueá-lo. A ajudante também pode: ela
+## larga o inimigo que ajudava, porque bloquear todo inimigo livre vem antes de concentrar. O
+## bloqueado para de andar já neste passo, mesmo com o bloqueador longe. O inimigo com presa
+## continua livre até aqui: quem o alcança o bloqueia, e o alcance de quem saiu do caminho vale pela
+## posição real dele e pelo caminho a pé (`MedidasDoPasso`).
 func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 	var grupos := medidas.grupos
 	var n := grupos.size()
