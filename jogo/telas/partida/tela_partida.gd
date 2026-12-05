@@ -232,6 +232,8 @@ func _atualizar_tropas_e_bandeira() -> void:
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
 ## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
+	if not _sinalizadores.a_vista:
+		return
 	# Quem abre outro painel ou começa a onda sai do modo bandeira, sem mover.
 	_definir_modo(Modo.NORMAL)
 	if _sinalizadores.toque.tocar(rota, agora_ms):
@@ -274,7 +276,7 @@ func _atualizar_proxima_onda() -> void:
 		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
 		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
 		recomposicoes_do_resumo += 1
-	if not partida.ondas.ha_proxima() or partida.estado != Partida.Estado.EM_CURSO:
+	if not _sinalizadores.a_vista:
 		_painel_da_onda.visible = false
 	elif _painel_da_onda.visible:
 		_atualizar_painel()

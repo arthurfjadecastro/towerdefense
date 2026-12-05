@@ -1,7 +1,8 @@
 class_name Sinalizadores
 extends Control
 ## Os sinalizadores da próxima onda (GDD §3.1): um botão por rota que ela usa, sobre o início
-## da rota. Não manda comando: avisa à tela quando um toque fecha um toque duplo.
+## da rota. Só existem antes da primeira onda e nos últimos 15 s da espera (decisão #67); quem
+## diz é o núcleo. Não manda comando: avisa à tela quando um toque fecha um toque duplo.
 
 signal tocado(rota: int, agora_ms: int)
 
@@ -15,6 +16,8 @@ var _vista: VistaDoMapa
 var _area_do_mapa: Callable
 ## Quantas ondas tinham começado quando os botões foram feitos pela última vez (-1: nunca).
 var _iniciadas_vistas := -1
+## Verdadeiro enquanto os botões existem (o núcleo mostra o sinalizador e a partida está em curso).
+var a_vista := false
 
 
 ## `area_do_mapa` devolve o `Rect2` onde os botões podem ficar.
@@ -24,20 +27,22 @@ func montar(partida: Partida, vista: VistaDoMapa, area_do_mapa: Callable) -> voi
 	_area_do_mapa = area_do_mapa
 
 
-## Refaz os botões e o destaque do mapa quando a próxima onda muda (e esquece o toque
-## pendente, que era no botão antigo); no mais, só muda o texto que mudou. Com a partida
-## encerrada ou sem próxima onda, nada sobra. Devolve verdadeiro quando refez.
+## Refaz os botões e o destaque do mapa quando a próxima onda muda ou o sinalizador entra ou
+## sai de vista (e esquece o toque pendente, que era no botão antigo); no mais, só muda o
+## texto que mudou. Fora da janela, com a partida encerrada ou sem próxima onda, nada sobra.
+## Devolve verdadeiro quando a próxima onda mudou (o resumo dela precisa ser refeito).
 func atualizar() -> bool:
 	var ondas := _partida.ondas
-	var ha_proxima := ondas.ha_proxima() and _partida.estado == Partida.Estado.EM_CURSO
-	var mudou := ondas.iniciadas != _iniciadas_vistas or (not ha_proxima and get_child_count() > 0)
-	if mudou:
+	var visivel := ondas.sinalizador_a_vista(_partida.relogio.passo) 			and ondas.ha_proxima() and _partida.estado == Partida.Estado.EM_CURSO
+	var onda_mudou := ondas.iniciadas != _iniciadas_vistas
+	if onda_mudou or visivel != a_vista:
 		_iniciadas_vistas = ondas.iniciadas
+		a_vista = visivel
 		toque.reiniciar()
-		_refazer(ondas.proxima() if ha_proxima else null)
-	if ha_proxima:
+		_refazer(ondas.proxima() if visivel else null)
+	if visivel:
 		_atualizar_textos()
-	return mudou
+	return onda_mudou
 
 
 ## Centrado no início da rota, puxado para dentro da área do mapa se sair dela.
