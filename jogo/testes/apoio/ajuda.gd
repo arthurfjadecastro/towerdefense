@@ -22,7 +22,7 @@ static func eventos_do_tipo(eventos: Array[Evento], tipo: Evento.Tipo) -> Array[
 
 
 static func ponto_do(partida: Partida, inimigo: Inimigo) -> Vector2:
-	return partida.mapa.rotas[inimigo.rota].ponto_em(inimigo.s)
+	return partida.mapa.ponto_do(inimigo)
 
 
 static func assert_vetor(teste: GutTest, obtido: Vector2, esperado: Vector2) -> void:

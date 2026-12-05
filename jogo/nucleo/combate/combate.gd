@@ -69,7 +69,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			maior_raio.append(raio)
 	for inimigo in _livres_do_mais_avancado(inimigos):
 		var onde := Posicao.na_rota(inimigo.rota, inimigo.s)
-		var ponto := _ponto_do(inimigo)
+		var ponto := _mapa.ponto_do(inimigo)
 		var escolhida: Unidade = null
 		var menor := INF
 		for i in paradas.size():
@@ -113,9 +113,9 @@ func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			var unidade := tropa.unidades[i]
 			var passo := _passo_de(unidade.ficha)
 			if por_id.has(unidade.alvo):
-				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
+				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:
-				unidade.pos = _aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
+				unidade.pos = Mapa.aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
 
 
 ## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
@@ -218,7 +218,7 @@ func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
-	return unidade.pos.distance_to(_ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
+	return unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
 static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
@@ -293,22 +293,6 @@ static func _unidades_por_id(unidades: Array[Unidade]) -> Dictionary:
 	return por_id
 
 
-func _ponto_do(inimigo: Inimigo) -> Vector2:
-	return _mapa.rotas[inimigo.rota].ponto_em(inimigo.s)
-
-
 ## Distância que quem tem esta ficha anda num passo.
 func _passo_de(ficha: FichaUnidade) -> float:
 	return ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
-
-
-## Anda `passo` de `de` rumo a `para`, em linha reta, e para a `parar_a` de distância dele.
-## Quem já está a essa distância, ou menos, não se mexe.
-static func _aproximar(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> Vector2:
-	var distancia := de.distance_to(para)
-	var falta := distancia - parar_a
-	if falta <= 0.0:
-		return de
-	if falta <= passo + Mapa.FOLGA_DO_ALCANCE:
-		return para + (de - para) / distancia * parar_a
-	return de + (para - de) / distancia * passo

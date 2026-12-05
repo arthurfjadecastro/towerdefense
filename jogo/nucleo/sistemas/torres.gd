@@ -116,7 +116,7 @@ func escolher_alvos(inimigos: Array[Inimigo]) -> void:
 	var pontos: Dictionary = {}
 	for inimigo in inimigos:
 		if inimigo.vida > 0.0:
-			pontos[inimigo.id] = _mapa.rotas[inimigo.rota].ponto_em(inimigo.s)
+			pontos[inimigo.id] = _mapa.ponto_do(inimigo)
 	for torre in construidas:
 		var distancias := _atualizar_mira(torre, inimigos, pontos)
 		if distancias.has(torre.alvo):

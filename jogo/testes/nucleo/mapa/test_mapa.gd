@@ -23,6 +23,35 @@ func test_ponto_de() -> void:
 	Ajuda.assert_vetor(self, mapa.ponto_de(Posicao.no_castelo(Vector2(1, 2))), Vector2(1, 2))
 
 
+func test_ponto_do_inimigo() -> void:
+	var inimigo := Inimigo.new()
+	inimigo.rota = 2
+	inimigo.s = 20.0
+	# Rota 2: (25,-10) → (25,0) → (5,0); em s = 20, 10 u depois da curva.
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(15, 0))
+
+
+func test_aproximar_anda_o_passo_em_linha_reta() -> void:
+	# De (0,0) a (3,4), a 5 u: um passo de 1 anda (0,6; 0,8).
+	Ajuda.assert_vetor(self, Mapa.aproximar(Vector2.ZERO, Vector2(3, 4), 1.0), Vector2(0.6, 0.8))
+	assert_false(Mapa.chega_no_passo(Vector2.ZERO, Vector2(3, 4), 1.0))
+
+
+func test_aproximar_chega_quando_falta_no_maximo_o_passo() -> void:
+	assert_true(Mapa.chega_no_passo(Vector2.ZERO, Vector2(3, 4), 5.0))
+	assert_eq(Mapa.aproximar(Vector2.ZERO, Vector2(3, 4), 5.0), Vector2(3, 4))
+	assert_true(Mapa.chega_no_passo(Vector2(3, 4), Vector2(3, 4), 1.0), "já está lá")
+	assert_eq(Mapa.aproximar(Vector2(3, 4), Vector2(3, 4), 1.0), Vector2(3, 4))
+
+
+func test_aproximar_para_a_uma_distancia() -> void:
+	# Parar a 1 de (0,10) vindo de (0,0) com passo 9: chega e fica em (0,9).
+	assert_true(Mapa.chega_no_passo(Vector2.ZERO, Vector2(0, 10), 9.0, 1.0))
+	Ajuda.assert_vetor(self, Mapa.aproximar(Vector2.ZERO, Vector2(0, 10), 9.0, 1.0), Vector2(0, 9))
+	# Já a 1 ou menos: não se mexe.
+	assert_eq(Mapa.aproximar(Vector2(0, 9.5), Vector2(0, 10), 1.0, 1.0), Vector2(0, 9.5))
+
+
 func test_distancia_reta() -> void:
 	var d := mapa.distancia_reta(Posicao.na_rota(0, 20.0), Posicao.na_rota(1, 20.0))
 	assert_almost_eq(d, RAIZ_50, 0.001)

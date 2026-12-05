@@ -44,15 +44,14 @@ func avancar(inimigos: Array[Inimigo]) -> Array[Projetil]:
 		var alvo: Inimigo = por_id.get(projetil.alvo)
 		if alvo == null:
 			continue
-		var ponto := _mapa.rotas[alvo.rota].ponto_em(alvo.s)
+		var ponto := _mapa.ponto_do(alvo)
 		var passo := projetil.velocidade * Relogio.DURACAO_DO_PASSO
-		var falta := projetil.pos.distance_to(ponto)
-		if falta <= passo + Mapa.FOLGA_DO_ALCANCE:
-			projetil.pos = ponto
+		var chega := Mapa.chega_no_passo(projetil.pos, ponto, passo)
+		projetil.pos = Mapa.aproximar(projetil.pos, ponto, passo)
+		if chega:
 			_combate.somar_dano(alvo, Dano.por_golpe(projetil.ataque, alvo.ficha.defesa), projetil.fonte)
 			chegaram.append(projetil)
 		else:
-			projetil.pos += (ponto - projetil.pos) / falta * passo
 			seguem.append(projetil)
 	em_voo.assign(seguem)
 	return chegaram
