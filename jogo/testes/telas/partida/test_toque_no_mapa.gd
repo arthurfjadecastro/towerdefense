@@ -68,7 +68,7 @@ func test_ao_entrar_o_modo_e_normal_e_a_barra_de_acoes_cabe_em_toda_altura() -> 
 		assert_true(barra.visible)
 		var visivel := Rect2(0, 0, 1080, altura)
 		var topo: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for nome in ["%BotaoBandeira", "%BotaoTropaProvisorio"]:
+		for nome in ["%BotaoBandeira", "%BotaoCastelo"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_gte(rect.size.x, 120.0, "%s largo em %d" % [nome, altura])
 			assert_gte(rect.size.y, 120.0, "%s alto em %d" % [nome, altura])
@@ -147,10 +147,10 @@ func test_em_pausa_tatica_a_partida_recusa_e_o_modo_volta_ao_normal() -> void:
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 
 
-func test_botao_tropa_provisorio_compra_o_preset_0_e_o_desenho_mostra() -> void:
+func test_tropa_comprada_pela_partida_aparece_no_desenho() -> void:
 	var tela := await _montar()
 	var comida := tela.partida.economia.comida
-	tela.get_node("%BotaoTropaProvisorio").pressed.emit()
+	tela.partida.comprar_preset(0)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_lt(tela.partida.economia.comida, comida)
 	tela._process(0.05)
@@ -213,7 +213,7 @@ func test_clique_pelo_viewport_no_chao_move_a_bandeira() -> void:
 
 
 func test_clique_pelo_viewport_em_cima_dos_botoes_nao_move_a_bandeira() -> void:
-	for nome in ["%BotaoBandeira", "%BotaoTropaProvisorio"]:
+	for nome in ["%BotaoBandeira", "%BotaoCastelo"]:
 		var tela := await _montar()
 		_entrar_no_modo_bandeira(tela)
 		await _clicar(tela.get_node(nome).get_global_rect().get_center())

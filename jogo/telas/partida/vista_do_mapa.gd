@@ -130,6 +130,29 @@ func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 	return no_mapa(ponto_da_tela) != Vector2.INF
 
 
+## Dentro do círculo do castelo ou do retângulo do corpo dele (no chão).
+func e_o_castelo(ponto_do_mapa: Vector2) -> bool:
+	if ponto_do_mapa.distance_to(_fase.portao) <= _fase.raio_do_castelo:
+		return true
+	var corpo := Rect2(_fase.portao.x - CASTELO.x / 2.0, _fase.portao.y, CASTELO.x, CASTELO.z)
+	return corpo.has_point(ponto_do_mapa)
+
+
+## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
+## câmera (base e topo). O alto do corpo aparece acima do chão dele, então o raio até o chão
+## erraria; por isso o toque no castelo confere este retângulo antes de ir ao chão.
+func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
+	var primeiro := true
+	var retangulo := Rect2()
+	for altura in [0.0, ALTURA_DO_CASTELO]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [0.0, CASTELO.z]:
+				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
+				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
+				primeiro = false
+	return retangulo.has_point(ponto_da_tela)
+
+
 ## Os 4 cantos dos limites no chão e os 4 do topo do castelo.
 func pontos_de_enquadramento() -> PackedVector3Array:
 	var pontos := PackedVector3Array()

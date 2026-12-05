@@ -119,3 +119,14 @@ func test_custo_de() -> void:
 func test_cabe_falso_para_o_que_adicionar_recusa() -> void:
 	assert_false(composicao.cabe(Fabrica.inimigo(), 1000))
 	assert_false(composicao.adicionar(Fabrica.inimigo()))
+
+
+func test_cabe_no_saldo_exige_lista_valida_e_custo_dentro_do_saldo() -> void:
+	var duas := Fabrica.duas_infantarias()
+	assert_true(Composicao.cabe_no_saldo(duas, 140))
+	assert_true(Composicao.cabe_no_saldo(duas, 1000))
+	assert_false(Composicao.cabe_no_saldo(duas, 139))
+	var uma := _lista_repetida(1)
+	assert_false(Composicao.cabe_no_saldo(uma, 1000), "uma unidade não é tropa")
+	assert_false(Composicao.cabe_no_saldo(_lista_repetida(11), 100000), "mais que o máximo")
+	assert_false(Composicao.cabe_no_saldo(_lista_repetida(0), 1000))

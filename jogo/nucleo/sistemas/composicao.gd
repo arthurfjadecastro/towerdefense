@@ -62,6 +62,11 @@ static func e_valida(unidades_: Array[FichaUnidade]) -> bool:
 	return true
 
 
+## Lista válida cujo custo cabe no saldo: o que Confirmar, Repetir e os presets exigem.
+static func cabe_no_saldo(unidades_: Array[FichaUnidade], saldo_de_comida: int) -> bool:
+	return e_valida(unidades_) and custo_de(unidades_) <= saldo_de_comida
+
+
 static func custo_de(unidades_: Array[FichaUnidade]) -> int:
 	var total := 0
 	for ficha in unidades_:

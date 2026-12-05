@@ -184,3 +184,17 @@ func test_raio_quase_horizontal_nao_vira_ponto() -> void:
 	vista.enquadrar(AREA)
 	vista.camera.rotation = Vector3(deg_to_rad(-0.001), 0, 0)
 	assert_eq(vista.no_mapa(Vector2(540, 960)), Vector2.INF)
+
+
+func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	# O alto do corpo cai na tela acima do chão dele: o raio desse ponto acerta o chão atrás do castelo.
+	var alto := vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
+	assert_true(vista.castelo_na_tela(alto), "o alto do corpo")
+	assert_false(vista.e_o_castelo(vista.no_mapa(alto)), "no chão, esse ponto não é o castelo")
+	assert_true(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
+	assert_false(vista.castelo_na_tela(vista.na_tela(Vector2(0, -20))), "a rota longe")
+	assert_false(vista.castelo_na_tela(Vector2(5, 5)), "o canto da tela")
