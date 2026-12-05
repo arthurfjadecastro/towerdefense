@@ -13,6 +13,10 @@ func test_registro_novo_em_texto() -> void:
 		"chegadas por rota: 0, 0, 0",
 		"vidas perdidas por rota: 0, 0, 0",
 		"vidas perdidas por onda:",
+		"início das ondas em passos:",
+		"antecipações: 0",
+		"antecipações por toque duplo: 0",
+		"passos antecipados: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -36,6 +40,10 @@ func test_registro_preenchido_em_texto() -> void:
 		"chegadas por rota: 1, 0, 0",
 		"vidas perdidas por rota: 1, 0, 0",
 		"vidas perdidas por onda: 1",
+		"início das ondas em passos:",
+		"antecipações: 0",
+		"antecipações por toque duplo: 0",
+		"passos antecipados: 0",
 	])
 	assert_eq(r.como_texto(), esperado)
 
@@ -46,3 +54,17 @@ func test_resultado_derrota_em_texto() -> void:
 	r.vidas_perdidas_por_onda = [0, 2]
 	assert_string_contains(r.como_texto(), "resultado: derrota")
 	assert_string_contains(r.como_texto(), "vidas perdidas por onda: 0, 2")
+
+
+func test_linhas_das_ondas_em_texto() -> void:
+	var r := Registro.new(3)
+	r.inicio_das_ondas = [0, 200, 400]
+	r.antecipacoes = 1
+	r.antecipacoes_por_toque_duplo = 1
+	r.passos_antecipados = 180
+	var linhas := r.como_texto().split("\n")
+	assert_eq(linhas.size(), 12)
+	assert_eq(linhas[8], "início das ondas em passos: 0, 200, 400")
+	assert_eq(linhas[9], "antecipações: 1")
+	assert_eq(linhas[10], "antecipações por toque duplo: 1")
+	assert_eq(linhas[11], "passos antecipados: 180")

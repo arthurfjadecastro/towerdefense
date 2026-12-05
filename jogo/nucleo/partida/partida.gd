@@ -16,10 +16,12 @@ var estado := Estado.EM_CURSO
 var vidas: int
 ## Só os vivos, na ordem de criação.
 var inimigos: Array[Inimigo] = []
-## Quem alimenta a partida avisa aqui que não entra mais inimigo.
+## Não entra mais inimigo. Com ondas, a partida copia daqui a cada passo; sem ondas, quem alimenta avisa.
 var entrada_encerrada := false
 ## Comandos aceitos: { "passo": int, "nome": StringName, "dados": Dictionary }.
 var comandos: Array[Dictionary] = []
+## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
+var ondas: Ondas
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -31,6 +33,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	relogio = Relogio.new()
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
+	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
 ## Pergunta ao relógio quantos passos rodar e roda. Devolve quantos rodou.
@@ -47,6 +50,7 @@ func avancar(delta_real: float) -> int:
 func avancar_passo() -> void:
 	if estado != Estado.EM_CURSO:
 		return
+	_etapa_de_ondas()
 	_mover_inimigos()
 	_chegadas_ao_castelo()
 	_conferir_fim_de_fase()
@@ -98,6 +102,64 @@ func desistir() -> StringName:
 	_terminar(Estado.DERROTA)
 	registro.passos = relogio.passo
 	return Recusa.NENHUMA
+
+
+## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
+func chamar_primeira_onda() -> StringName:
+	var recusa := _recusa_de_onda()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if ondas.ja_comecou():
+		return Recusa.ONDA_JA_CHAMADA
+	comandos.append({ "passo": relogio.passo, "nome": &"chamar_primeira_onda", "dados": {} })
+	_comecar_onda()
+	return Recusa.NENHUMA
+
+
+## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1). `origem` é
+## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
+func antecipar_onda(origem: StringName = &"botao") -> StringName:
+	var recusa := _recusa_de_onda()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if not ondas.ja_comecou() or not ondas.ha_proxima():
+		return Recusa.SEM_PROXIMA_ONDA
+	var pulados := ondas.passos_para_a_proxima(relogio.passo)
+	comandos.append({ "passo": relogio.passo, "nome": &"antecipar_onda", "dados": { "origem": origem } })
+	registro.antecipacoes += 1
+	if origem == &"toque_duplo":
+		registro.antecipacoes_por_toque_duplo += 1
+	registro.passos_antecipados += pulados
+	_emitir(Evento.Tipo.ONDA_ANTECIPADA, 0, -1, pulados)
+	_comecar_onda()
+	return Recusa.NENHUMA
+
+
+func _recusa_de_onda() -> StringName:
+	if estado != Estado.EM_CURSO:
+		return Recusa.PARTIDA_ENCERRADA
+	if not relogio.aceita_comandos():
+		return Recusa.PAUSA
+	if ondas.total() == 0:
+		return Recusa.SEM_PROXIMA_ONDA
+	return Recusa.NENHUMA
+
+
+func _comecar_onda() -> void:
+	ondas.iniciar_proxima(relogio.passo)
+	registro.inicio_das_ondas.append(relogio.passo)
+	_emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, ondas.iniciadas)
+
+
+## Começa a onda que venceu a espera e cria os inimigos devidos neste passo.
+func _etapa_de_ondas() -> void:
+	if ondas.total() == 0:
+		return
+	if ondas.ja_comecou() and ondas.passos_para_a_proxima(relogio.passo) == 0:
+		_comecar_onda()
+	for entrada in ondas.entradas_de(relogio.passo):
+		criar_inimigo(entrada["ficha"], entrada["rota"], entrada["onda"])
+	entrada_encerrada = ondas.entrada_encerrada()
 
 
 func _mover_inimigos() -> void:

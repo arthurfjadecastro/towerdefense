@@ -7,6 +7,12 @@ var chegadas_por_rota: Array[int] = []
 var vidas_perdidas_por_rota: Array[int] = []
 ## Índice = número da onda (0 = fora de onda). Cresce conforme a necessidade.
 var vidas_perdidas_por_onda: Array[int] = []
+## Passo em que cada onda começou, na ordem.
+var inicio_das_ondas: Array[int] = []
+var antecipacoes := 0
+var antecipacoes_por_toque_duplo := 0
+## Soma dos passos pulados pelas antecipações.
+var passos_antecipados := 0
 ## Duração da partida em passos.
 var passos := 0
 ## Um `Partida.Estado`.
@@ -40,6 +46,10 @@ func como_texto() -> String:
 		_linha_de_lista("chegadas por rota", chegadas_por_rota),
 		_linha_de_lista("vidas perdidas por rota", vidas_perdidas_por_rota),
 		_linha_de_lista("vidas perdidas por onda", vidas_perdidas_por_onda),
+		_linha_de_lista("início das ondas em passos", inicio_das_ondas),
+		"antecipações: %d" % antecipacoes,
+		"antecipações por toque duplo: %d" % antecipacoes_por_toque_duplo,
+		"passos antecipados: %d" % passos_antecipados,
 	]
 	return "\n".join(linhas)
 
