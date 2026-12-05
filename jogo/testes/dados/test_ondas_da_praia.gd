@@ -79,7 +79,7 @@ func test_total_de_inimigos() -> void:
 	var total := 0
 	for onda in ficha.ondas:
 		total += onda.quantidade_total()
-	assert_eq(total, 142)
+	assert_eq(total, 179)
 
 
 func test_grupos_da_mesma_rota_nao_se_sobrepoem() -> void:
@@ -109,10 +109,43 @@ func test_a_onda_3_na_rota_do_centro_segue_o_exemplo_do_plano() -> void:
 	assert_eq(centro[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 
 
-func test_conta_de_tempo_da_onda_10() -> void:
+func _dificuldade(onda: FichaOnda) -> float:
+	var soma := 0.0
+	for g in onda.grupos:
+		soma += g.quantidade * g.inimigo.vida * (100.0 + g.inimigo.defesa) / 100.0
+	return soma
+
+
+func test_a_quantidade_cresce_a_cada_onda() -> void:
+	for n in range(2, 11):
+		assert_gt(ficha.ondas[n - 1].quantidade_total(), ficha.ondas[n - 2].quantidade_total(), "onda %d" % n)
+
+
+func test_a_dificuldade_cresce_a_cada_onda() -> void:
+	for n in range(2, 11):
+		assert_gt(_dificuldade(ficha.ondas[n - 1]), _dificuldade(ficha.ondas[n - 2]), "onda %d" % n)
+
+
+func test_quantidades_de_inimigos_por_onda() -> void:
+	var quantidades: Array[int] = []
+	for onda in ficha.ondas:
+		quantidades.append(onda.quantidade_total())
+	assert_eq(quantidades, [10, 13, 16, 17, 18, 19, 20, 21, 22, 23] as Array[int])
+
+
+func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
 	assert_eq(inicio, 675.0)
 	var ultima := 0.0
 	for g in ficha.ondas[9].grupos:
 		ultima = maxf(ultima, _ultima_entrada(g))
 	assert_lt(inicio + ultima, 700.0)
+	# Sem defesa e sem antecipação: a última entrada mais a infantaria na rota mais longa.
+	var mapa := Mapa.new(ficha)
+	var mais_longa := 0.0
+	for rota in mapa.rotas:
+		mais_longa = maxf(mais_longa, rota.comprimento)
+	var infantaria := ficha.ondas[0].grupos[0].inimigo
+	var travessia := mais_longa / (infantaria.velocidade * ficha.velocidade_base)
+	var fim := inicio + ultima + travessia
+	assert_between(fim / 60.0, 11.0, 14.0, "minutos de partida")
