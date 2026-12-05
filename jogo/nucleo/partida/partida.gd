@@ -42,6 +42,7 @@ var bandeira: Posicao:
 var eventos: Eventos
 
 var _inimigos: Inimigos
+var _indices := IndicesDoPasso.new()
 
 
 func _init(ficha_da_fase: FichaFase) -> void:
@@ -76,17 +77,20 @@ func avancar_passo() -> void:
 		return
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
-	combate.decidir_bloqueios(tropas, inimigos)
+	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
+	# etapas de combate do passo.
+	_indices.montar(tropas, inimigos)
+	combate.decidir_bloqueios(tropas, inimigos, _indices)
 	torres.escolher_alvos(inimigos)
 	_inimigos.mover()
-	combate.mover_inimigos_fora_da_rota(tropas, inimigos)
+	combate.mover_inimigos_fora_da_rota(inimigos, _indices)
 	tropas.mover()
-	combate.mover_unidades(tropas, inimigos)
+	combate.mover_unidades(tropas, _indices)
 	torres.disparar()
-	combate.disparar_arqueiros(tropas, inimigos, projeteis)
+	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
-	projeteis.avancar(tropas, inimigos)
-	combate.trocar_golpes(tropas, inimigos)
+	projeteis.avancar(_indices)
+	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos

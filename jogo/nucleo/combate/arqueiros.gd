@@ -22,7 +22,7 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ##   a posição atual, se anda (a luta no caminho, GDD §5.3). Menos quem a tropa soltou e de quem
 ##   recua (GDD §11.5).
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). `unidade_por_id`
-## é o índice do passo do `Combate`, só para consulta.
+## é o índice do passo, só para consulta.
 func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	_mirar_unidades(medidas, inimigos)
 	_mirar_quem_encostou(inimigos, unidade_por_id)
@@ -57,7 +57,7 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 
 ## Disparo do passo: cada arqueiro com mira lança uma flecha da posição dele contra ela, com o
 ## ataque da ficha, e a espera volta ao intervalo; primeiro os do jogador, depois os inimigos. A
-## mira se apaga: a do passo seguinte é decidida de novo. `indices` são os do passo do `Combate`.
+## mira se apaga: a do passo seguinte é decidida de novo.
 func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, indices: IndicesDoPasso) -> void:
 	for tropa in tropas.em_campo:
 		for unidade in tropa.unidades:

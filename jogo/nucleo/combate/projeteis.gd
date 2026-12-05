@@ -45,12 +45,11 @@ func lancar_em_unidade(origem: Vector2, alvo: int, ataque: float, linha_do_inimi
 ## (`Mapa.ponto_do`) ou a posição da unidade. Chega quem está a no máximo o que anda num passo: o
 ## dano entra no acúmulo do passo e ele sai de `em_voo`. Devolve os que chegaram, na ordem de
 ## lançamento. Projétil cujo alvo não está mais em campo some sem chegar. O alvo é achado pelos
-## índices do passo do `Combate`.
-func avancar(tropas: Tropas, inimigos: Array[Inimigo]) -> Array[Projetil]:
+## índices do passo.
+func avancar(indices: IndicesDoPasso) -> Array[Projetil]:
 	var chegaram: Array[Projetil] = []
 	if em_voo.is_empty():
 		return chegaram
-	var indices := _combate.indices(tropas, inimigos)
 	var seguem: Array[Projetil] = []
 	for projetil in em_voo:
 		var inimigo: Inimigo = null

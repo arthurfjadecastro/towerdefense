@@ -23,6 +23,13 @@ func before_each() -> void:
 	inimigos = []
 
 
+## Os índices do passo, como a `Partida` monta antes das etapas de combate.
+func _indices() -> IndicesDoPasso:
+	var indices := IndicesDoPasso.new()
+	indices.montar(tropas, inimigos)
+	return indices
+
+
 func _inimigo(id: int, vida: float = 100.0) -> Inimigo:
 	var inimigo := Inimigo.new()
 	inimigo.id = id
@@ -38,7 +45,7 @@ func test_o_dano_somado_so_sai_da_vida_na_troca_de_golpes() -> void:
 	combate.somar_dano(inimigo, 10.0, Fonte.Tipo.TORRE)
 	combate.somar_dano(inimigo, 15.0, Fonte.Tipo.TORRE)
 	assert_eq(inimigo.vida, 100.0)
-	combate.trocar_golpes(tropas, inimigos)
+	combate.trocar_golpes(inimigos, _indices())
 	assert_eq(inimigo.vida, 75.0)
 	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.TORRE)
 	assert_eq(registro.dano_por_fonte, [0.0, 0.0, 0.0, 25.0] as Array[float])
@@ -47,8 +54,8 @@ func test_o_dano_somado_so_sai_da_vida_na_troca_de_golpes() -> void:
 func test_o_acumulo_e_esvaziado_depois_de_aplicado() -> void:
 	var inimigo := _inimigo(1)
 	combate.somar_dano(inimigo, 10.0, Fonte.Tipo.TORRE)
-	combate.trocar_golpes(tropas, inimigos)
-	combate.trocar_golpes(tropas, inimigos)
+	combate.trocar_golpes(inimigos, _indices())
+	combate.trocar_golpes(inimigos, _indices())
 	assert_eq(inimigo.vida, 90.0)
 	assert_eq(registro.dano_por_fonte[Fonte.Tipo.TORRE], 10.0)
 
@@ -59,7 +66,7 @@ func test_conta_por_fonte_so_o_que_saiu_da_vida_e_a_morte_vai_para_o_ultimo() ->
 	combate.somar_dano(inimigo, 10.0, Fonte.Tipo.TORRE)
 	combate.somar_dano(inimigo, 10.0, Fonte.Tipo.TORRE)
 	combate.somar_dano(outro, 10.0, Fonte.Tipo.TORRE)
-	combate.trocar_golpes(tropas, inimigos)
+	combate.trocar_golpes(inimigos, _indices())
 	assert_eq(inimigo.vida, -5.0)
 	assert_eq(outro.vida, 90.0)
 	assert_eq(registro.dano_por_fonte[Fonte.Tipo.TORRE], 25.0, "15 do primeiro e 10 do outro")
@@ -80,7 +87,7 @@ func test_com_um_golpe_corpo_a_corpo_no_mesmo_passo_os_dois_entram_e_o_golpe_e_o
 	inimigo.s = 0.0
 	unidade.pos = Vector2(-25, 0)
 	combate.somar_dano(inimigo, 30.0, Fonte.Tipo.TORRE)
-	combate.trocar_golpes(tropas, inimigos)
+	combate.trocar_golpes(inimigos, _indices())
 	assert_eq(inimigo.vida, 60.0)
 	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.INFANTARIA)
 	assert_eq(registro.dano_por_fonte, [10.0, 0.0, 0.0, 30.0] as Array[float])

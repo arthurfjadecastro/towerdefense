@@ -23,7 +23,7 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 ## possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
 ## linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho, no ponto
 ## onde está; a primeira da vida dele conta no registro, na onda dele.
-## `unidade_por_id` é o índice do passo do `Combate`, só para consulta.
+## `unidade_por_id` é o índice do passo, só para consulta.
 func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
@@ -54,7 +54,7 @@ func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 ## Um passo de quem está fora do caminho e não está bloqueado: com presa, em linha reta até o
 ## contato com ela; sem presa, em linha reta de volta ao ponto do caminho em `s`, de onde saiu,
 ## e, chegando, volta ao caminho (segue no passo seguinte). Na velocidade dele. `unidade_por_id`
-## é o índice do passo do `Combate`, só para consulta.
+## é o índice do passo, só para consulta.
 func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	for inimigo in inimigos:
 		if not inimigo.fora_da_rota or inimigo.bloqueador != 0:
