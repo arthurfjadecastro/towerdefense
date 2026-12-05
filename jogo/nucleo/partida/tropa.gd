@@ -9,6 +9,8 @@ var unidades: Array[Unidade] = []
 var posicao: Posicao
 ## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3).
 var ponto_de_defesa: Posicao
+## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
+var vaga := 0
 
 
 ## A composição, na ordem.

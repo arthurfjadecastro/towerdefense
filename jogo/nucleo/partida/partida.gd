@@ -221,7 +221,7 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var tropa := tropas.por_id(id_da_tropa)
 	if tropa == null:
 		return Recusa.TROPA_INEXISTENTE
-	tropa.ponto_de_defesa = mapa.posicao_mais_proxima(ponto)
+	tropas.definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
 	registro.ordens_de_movimento += 1
 	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))
 	return Recusa.NENHUMA
@@ -283,7 +283,8 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Diction
 	var custo := Composicao.custo_de(unidades)
 	var pagou := economia.pagar_comida(custo)
 	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
-	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao), bandeira)
+	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
+	tropas.definir_ponto(tropa, bandeira, mapa)
 	registro.registrar_compra(unidades, origem, custo)
 	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
 	dados.merge(extras)

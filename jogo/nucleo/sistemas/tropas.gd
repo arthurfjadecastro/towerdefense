@@ -80,6 +80,31 @@ func por_id(id: int) -> Tropa:
 	return null
 
 
+## Dá um ponto de defesa à tropa e escolhe a vaga dela nesse ponto: a menor livre entre as
+## tropas que defendem o mesmo ponto. As outras não trocam de vaga. Quem continua no mesmo
+## ponto fica com a vaga, a não ser que outra tropa já a ocupe (a recém-criada, por exemplo).
+func definir_ponto(tropa: Tropa, ponto: Posicao, mapa: Mapa) -> void:
+	var mesmo_ponto := no_mesmo_ponto(tropa.ponto_de_defesa, ponto, mapa)
+	tropa.ponto_de_defesa = ponto.copia()
+	var ocupadas: Dictionary = {}
+	for outra in em_campo:
+		if outra != tropa and no_mesmo_ponto(outra.ponto_de_defesa, ponto, mapa):
+			ocupadas[outra.vaga] = true
+	if not mesmo_ponto or ocupadas.has(tropa.vaga):
+		var vaga := 0
+		while ocupadas.has(vaga):
+			vaga += 1
+		tropa.vaga = vaga
+
+
+## Do mesmo tipo (as duas na mesma rota, ou as duas no castelo) e a menos de
+## `Formacao.MESMO_PONTO` de distância a pé.
+func no_mesmo_ponto(a: Posicao, b: Posicao, mapa: Mapa) -> bool:
+	if a.rota != b.rota:
+		return false
+	return mapa.distancia_a_pe(a, b) < Formacao.MESMO_PONTO
+
+
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
 	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
 
