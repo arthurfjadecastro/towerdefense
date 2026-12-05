@@ -66,11 +66,11 @@ func somar_dano(inimigo: Inimigo, dano: float, fonte: Fonte.Tipo) -> void:
 ## pode: ela larga o inimigo que ajudava, porque bloquear todo inimigo livre vem antes de
 ## concentrar. O bloqueado para de andar já neste passo, mesmo com o bloqueador longe. Depois,
 ## as unidades que sobraram livres ajudam, e o excedente corpo a corpo toma presa (decisão #64,
-## em `Presas`). O inimigo com presa continua livre aqui: quem o alcança o bloqueia, medindo
-## pela posição dele no caminho.
+## em `Presas`). O inimigo com presa continua livre aqui: quem o alcança o bloqueia, e o
+## alcance de quem saiu do caminho é medido pela posição real dele (`_ate_o_inimigo`).
 ## Roda em todo passo com todas as tropas e todos os inimigos, então o que não muda no passo é
 ## calculado uma vez: as tropas paradas, as unidades delas que podem bloquear e o maior raio entre
-## elas; a distância a pé, uma vez por par (tropa, inimigo).
+## elas; a distância até cada inimigo livre, uma vez por par (tropa, inimigo).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_soltar_pendurados(tropas, inimigos)
 	var por_id := _inimigos_por_id(inimigos)
@@ -92,18 +92,18 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		parada.longe_ao_quadrado = longe * longe
 		paradas.append(parada)
 	var livres := _do_mais_avancado(inimigos, false)
-	# A distância a pé de cada inimigo livre (na ordem de `livres`) a cada tropa parada. A pé nunca
-	# é menos que em linha reta: quem está longe em linha reta fica com INF, sem a conta a pé.
+	# A distância de cada inimigo livre (na ordem de `livres`) a cada tropa parada, a de
+	# `_ate_o_inimigo`. A pé nunca é menos que em linha reta: quem está longe em linha reta fica com
+	# INF, sem a conta a pé.
 	var a_pe: Array[PackedFloat64Array] = []
 	for inimigo in livres:
-		var onde := _mapa.posicao_do(inimigo)
-		var ponto := _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
+		var ponto := inimigo.pos if inimigo.fora_da_rota else _mapa.ponto_no_caminho(inimigo.rota, inimigo.s)
 		var linha := PackedFloat64Array()
 		for parada in paradas:
 			if ponto.distance_squared_to(parada.ponto) > parada.longe_ao_quadrado:
 				linha.append(INF)
 			else:
-				linha.append(_mapa.distancia_a_pe(parada.tropa.ponto_de_defesa, onde))
+				linha.append(_ate_o_inimigo(parada.tropa, parada.ponto, inimigo))
 		a_pe.append(linha)
 	_bloquear_livres(paradas, livres, a_pe, por_id)
 	_distribuir_ajuda(paradas, inimigos)
@@ -147,6 +147,8 @@ func _acompanhar_passagens(paradas: Array[Parada], livres: Array[Inimigo], a_pe:
 		var inimigo := livres[j]
 		if inimigo.bloqueador != 0:
 			continue
+		# Fora do caminho ele não passa por ninguém (o s não muda): só pode entrar no alcance.
+		var fora := inimigo.fora_da_rota
 		var falta := _mapa.falta_para_o_portao(inimigo)
 		var dentro: Array[int] = []
 		var saiu_para_o_castelo: Array[int] = []
@@ -157,7 +159,7 @@ func _acompanhar_passagens(paradas: Array[Parada], livres: Array[Inimigo], a_pe:
 				saiu_para_o_castelo.append(paradas[i].tropa.id)
 		var seguem: Array[int] = []
 		for id in inimigo.ao_alcance_de:
-			if dentro.has(id):
+			if dentro.has(id) or fora:
 				seguem.append(id)
 			elif saiu_para_o_castelo.has(id):
 				inimigo.passagens_encerradas.append(id)
@@ -207,7 +209,7 @@ func _distribuir_ajuda(paradas: Array[Parada], inimigos: Array[Inimigo]) -> void
 			return
 		var a_pe: Array[float] = []
 		for inimigo in bloqueados:
-			a_pe.append(_mapa.distancia_a_pe(parada.tropa.ponto_de_defesa, _mapa.posicao_do(inimigo)))
+			a_pe.append(_ate_o_inimigo(parada.tropa, parada.ponto, inimigo))
 		for unidade in livres:
 			for j in bloqueados.size():
 				if _no_raio(a_pe[j], unidade):
@@ -218,12 +220,22 @@ func _distribuir_ajuda(paradas: Array[Parada], inimigos: Array[Inimigo]) -> void
 ## O raio da unidade parte do ponto de defesa da tropa, não de onde ela está [C], e o corpo a
 ## corpo mede a pé (GDD §11.1): a tropa na vaga do lado alcança igual à do meio.
 func ao_alcance(tropa: Tropa, unidade: Unidade, inimigo: Inimigo) -> bool:
-	return _no_raio(_mapa.distancia_a_pe(tropa.ponto_de_defesa, _mapa.posicao_do(inimigo)), unidade)
+	return _no_raio(_ate_o_inimigo(tropa, _mapa.ponto_de(tropa.ponto_de_defesa), inimigo), unidade)
 
 
-## `a_pe`: distância a pé do ponto de defesa da tropa da unidade até o inimigo.
-static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
-	return a_pe <= unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE
+## A distância da tropa ao inimigo que decide o alcance dela: no caminho, a pé do ponto de defesa
+## (GDD §11.1); fora do caminho (decisão #64), em linha reta do ponto de defesa até a posição real
+## dele [C]: é o círculo que o jogador vê ao selecionar a tropa. `ponto_da_tropa` é o ponto de
+## defesa no mapa, já calculado.
+func _ate_o_inimigo(tropa: Tropa, ponto_da_tropa: Vector2, inimigo: Inimigo) -> float:
+	if inimigo.fora_da_rota:
+		return ponto_da_tropa.distance_to(inimigo.pos)
+	return _mapa.distancia_a_pe(tropa.ponto_de_defesa, _mapa.posicao_do(inimigo))
+
+
+## `distancia`: do ponto de defesa da tropa da unidade até o inimigo, a de `_ate_o_inimigo`.
+static func _no_raio(distancia: float, unidade: Unidade) -> bool:
+	return distancia <= unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE
 
 
 ## Um passo de quem está fora do caminho (decisão #64): até a presa ou de volta ao caminho.

@@ -129,20 +129,22 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	# Mudou na N12 (#83): a última chegada acontecia 5 u de travessia depois (960 → 1060 passos).
 	# Mudou na N9a (decisão #64): antes, em cada rota, as duas unidades seguravam um inimigo cada
 	# uma em duelos iguais (morriam juntos) e o terceiro passava: 18 vidas, 4 abates, a tropa forte
-	# sobrava. Agora o 2º e o 3º de cada onda chegam a 3 u da unidade da frente antes de entrar no
-	# alcance da tropa e param para atacá-la, sem serem bloqueados; com três batendo, as unidades
-	# morrem antes dos inimigos que seguram, e os que sobram voltam à rota e passam: 16 vidas,
-	# 2 abates, 1331 passos, as quatro unidades perdidas.
-	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.passos, 1331)
-	assert_eq(a.registro.abates, 2)
+	# sobrava. Agora o 2º e o 3º de cada onda param para atacar as unidades em vez de passar. O 2º
+	# é bloqueado pela ajudante quando chega ao alcance (pela posição real), e o 3º, sem ninguém
+	# livre, bate na unidade da frente sem ser bloqueado: as unidades morrem antes dos inimigos que
+	# seguram, e os que sobram voltam à rota e passam. 15 vidas, 1 abate, 1301 passos, as quatro
+	# unidades perdidas. (Com o alcance medido pelo s de onde o inimigo saiu, eram 16 vidas e
+	# 2 abates.)
+	assert_eq(a.vidas, 15)
+	assert_eq(a.registro.passos, 1301)
+	assert_eq(a.registro.abates, 1)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0
 	for n in a.registro.abates_por_fonte:
 		abates_por_fonte += n
 	assert_eq(a.registro.abates, abates_por_fonte)
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 2, 2")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3, 3")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))

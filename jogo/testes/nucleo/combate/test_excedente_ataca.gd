@@ -10,14 +10,26 @@ extends GutTest
 # Tropa parada em rota 0, s = 10, ponto (0,-15). Com duas unidades, os lugares são (0,5;-15) e
 # (-0,5;-15); com três, (1,-15), (0,-15) e (-1,-15).
 #
-# Cena dos três inimigos (tropa de 2 infantarias): A em s = 8, (0,-17), e B em s = 7,5, (0,-17,5),
-# postos à mão, já ao alcance; C nasce em s = 0, também antes da chamada 1. Na chamada 1 A, o mais
-# avançado, fica com a 1ª (empate a √4,25: menor id) e B com a 2ª. A 1ª anda √4,25 − 1 = 1,0616 u
-# (22 passos) e para em (0,2425;-16,0299); a 2ª anda √6,5 − 1 = 1,5495 u (31 passos) e para em
-# (-0,1961;-16,5194). C, em (0; −25 + 0,05 (k − 1)), chega a 3 u da 2ª quando
-# 0,0385 + (y + 16,5194)² ≤ 9, y ≥ −19,513: s = 5,5, chamada 111 (na 110, s = 5,45, está a 3,037 u).
-# A 1ª, nesse momento, está a 3,48 u. Com s = 5,5 ele está a 4,5 u a pé do ponto: fora do alcance
-# da tropa, ninguém o bloqueia.
+# Alcance da tropa até quem está fora do caminho [C, decisão do controlador depois da 1ª entrega
+# da N9a]: em linha reta, do ponto de defesa até a posição real dele (`pos`). No caminho, a pé,
+# pelo `s`, como sempre.
+#
+# Cena dos três inimigos seguidos (tropa de 2 infantarias; A, B e C nascem antes das chamadas 1, 21
+# e 41, 1 u um atrás do outro). Na 141 A, em s = 7, (0,-18), é bloqueado pela 1ª (empate de
+# distância, menor id) e a 2ª ajuda. As duas andam espelhadas em x rumo a (0,-18): t = k − 141
+# passos depois, a 1ª está em (0,5 − 0,00822 t; −15 − 0,04932 t).
+# - B, em (0; −19 + 0,05 t), fica a 3 u em linha reta das duas quando t = 11 (chamada 152):
+#   dx² + dy² = 0,4096² + 2,9075² = 8,621 ≤ 9 (em t = 10, 0,4178² + 3,0068² = 9,215). Ele está em
+#   s = 6,55, a 3,45 u a pé do ponto: a decisão de bloqueios não o alcança, e ele toma a presa
+#   (empate, a 1ª) e sai do caminho.
+# - B anda rumo à 1ª, que anda rumo a A: na decisão da 161 a posição real dele está a 3,005 u do
+#   ponto (0,-15); na da 162, a 2,956 u: ao alcance. A 2ª, ajudante, larga A e o bloqueia (troca).
+# - C fica a 3 u da 1ª na 162 (t = 21: 0,3274² + 2,9143² = 8,600 ≤ 9; na 161, 9,194), em s = 6,05,
+#   e a toma como presa. Com as duas ocupadas bloqueando, ninguém o bloqueia, mesmo quando, a
+#   partir da decisão da 182, a posição real dele (encostado na 1ª, a 2,972 u do ponto) fica ao
+#   alcance.
+# As posições depois da 152 (B e C perseguindo uma unidade que anda) foram conferidas com uma conta
+# passo a passo fora do jogo, que reproduz a regra.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
@@ -44,18 +56,18 @@ func _arqueiros(quantos: int) -> Array[FichaUnidade]:
 	return lista
 
 
-## A cena dos três inimigos; devolve [tropa, A, B, C].
+## A cena dos três inimigos seguidos; devolve [tropa, A, B, C].
 func _tres_inimigos_e_duas_infantarias() -> Array:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var a := _inimigo()
-	a.s = 8.0
+	_ate_a_chamada(20)
 	var b := _inimigo()
-	b.s = 7.5
+	_ate_a_chamada(40)
 	var c := _inimigo()
 	return [tropa, a, b, c]
 
 
-func test_o_terceiro_nao_passa_para_no_raio_sai_da_rota_e_bate() -> void:
+func test_tres_seguidos_o_2o_e_bloqueado_pela_ajudante_e_o_3o_para_e_ataca() -> void:
 	var cena := _tres_inimigos_e_duas_infantarias()
 	var tropa: Tropa = cena[0]
 	var a: Inimigo = cena[1]
@@ -63,32 +75,53 @@ func test_o_terceiro_nao_passa_para_no_raio_sai_da_rota_e_bate() -> void:
 	var c: Inimigo = cena[3]
 	var primeira := tropa.unidades[0]
 	var segunda := tropa.unidades[1]
-	_ate_a_chamada(1)
-	assert_eq(a.bloqueador, primeira.id, "dois são bloqueados")
-	assert_eq(b.bloqueador, segunda.id, "dois são bloqueados")
-	_ate_a_chamada(110)
-	assert_eq(c.presa, 0, "ninguém no raio de C na 110")
-	assert_false(c.fora_da_rota)
-	assert_almost_eq(c.s, 5.5, 0.0001)
-	var s_parado := c.s
-	_ate_a_chamada(111)
-	assert_eq(c.presa, segunda.id, "a mais próxima dele, não a de menor id")
-	assert_true(c.fora_da_rota)
-	assert_eq(c.bloqueador, 0)
-	assert_eq(c.s, s_parado, "não anda na rota no passo em que toma a presa")
-	# Ele está a √8,9223 = 2,987 u dela, parada: 40 passos até 1 u (39 × 0,05 = 1,95 não basta),
-	# chamadas 111 a 150. B bate na 2ª na 31, 51, 71, 91, 111 e 131 (40 de vida na 149); C, no
-	# contato, na 150.
-	_ate_a_chamada(149)
-	assert_eq(segunda.vida, 40.0)
-	assert_gt(Ajuda.ponto_do(partida, c).distance_to(segunda.pos), partida.fase.contato_corpo_a_corpo)
-	_ate_a_chamada(150)
-	assert_almost_eq(Ajuda.ponto_do(partida, c).distance_to(segunda.pos), partida.fase.contato_corpo_a_corpo, 0.001, "encostou na 150")
-	assert_eq(segunda.vida, 30.0, "e bateu")
-	assert_eq(c.s, s_parado)
-	assert_eq(c.bloqueador, 0)
-	assert_eq(primeira.vida, 100.0 - 7 * 10.0, "a 1ª só apanha de A: 22, 42, …, 142")
+	_ate_a_chamada(141)
+	assert_eq(a.bloqueador, primeira.id)
+	assert_eq(segunda.alvo, a.id, "a 2ª ajuda")
+	_ate_a_chamada(151)
+	assert_eq(b.presa, 0)
+	_ate_a_chamada(152)
+	assert_eq(b.presa, primeira.id, "B entra no raio antes do alcance da tropa")
+	assert_true(b.fora_da_rota)
+	assert_almost_eq(b.s, 6.55, 0.0001)
+	_ate_a_chamada(161)
+	assert_eq(b.bloqueador, 0, "na 161 ele ainda está fora do alcance")
+	assert_eq(c.presa, 0)
+	_ate_a_chamada(162)
+	assert_eq(b.bloqueador, segunda.id, "a ajudante larga A e bloqueia B, ao alcance pela posição real")
+	assert_eq(segunda.alvo, b.id)
+	assert_eq(b.presa, 0)
+	assert_almost_eq(b.s, 6.55, 0.0001)
+	assert_eq(c.presa, primeira.id, "C toma a 1ª como presa na 162")
+	assert_almost_eq(c.s, 6.05, 0.0001)
+	var s_de_c := c.s
+	for n in range(163, 200):
+		_ate_a_chamada(n)
+		assert_eq(c.bloqueador, 0, "com as duas ocupadas, C não é bloqueado (chamada %d)" % n)
+		assert_eq(c.presa, primeira.id)
+		assert_eq(c.s, s_de_c, "e não anda na rota (chamada %d)" % n)
+	assert_lt(primeira.vida, 90.0, "além do golpe de A na 181, a 1ª apanhou de C")
 	assert_eq(partida.vidas, 20)
+
+
+func test_quem_fica_livre_bloqueia_o_excedente_ao_alcance_pela_posicao_real() -> void:
+	var cena := _tres_inimigos_e_duas_infantarias()
+	var tropa: Tropa = cena[0]
+	var a: Inimigo = cena[1]
+	var c: Inimigo = cena[3]
+	var primeira := tropa.unidades[0]
+	# A é zerado à mão e sai na 200; a 1ª fica livre. Na decisão da 201 C está em s = 6,05 (a 3,95 u
+	# a pé do ponto) mas, encostado na 1ª, a 2,972 u em linha reta: ela o bloqueia.
+	_ate_a_chamada(199)
+	assert_eq(c.presa, primeira.id)
+	a.vida = 0.0
+	_ate_a_chamada(200)
+	assert_eq(c.bloqueador, 0)
+	_ate_a_chamada(201)
+	assert_eq(c.bloqueador, primeira.id)
+	assert_eq(primeira.alvo, c.id)
+	assert_eq(c.presa, 0)
+	assert_true(c.fora_da_rota, "bloqueado, ele luta onde está")
 
 
 func test_a_presa_e_a_mais_proxima_e_arqueiros_nao_bloqueiam() -> void:
@@ -251,32 +284,53 @@ func test_unidade_morta_pela_presa_conta_na_linha_do_inimigo_e_paga_o_retorno() 
 	assert_eq(partida.economia.comida, 1008)
 
 
-## Tropa no castelo, ponto (-4,5;-2): as unidades ficam em (-4;-2) e (-5;-2). O inimigo vem pela
-## rota 1, (−25 + s; 0). A pé, o ponto está a |(-4,5;-2) − (-5;0)| = 2,062 u do fim da rota, mais
-## 20 − s: fora do alcance da tropa enquanto s < 19,06. Em linha reta, a unidade de (-5;-2) fica a
-## ≤ 3 u dele quando (20 − s)² + 4 ≤ 9, s ≥ 17,764: s = 17,8, chamada 357 (a pé, 4,26 u). Ela está
-## a √8,84 = 2,973 u; 40 passos até 1 u (39 × 0,05 = 1,95 não basta): contato na 396.
-func test_revide_a_unidade_livre_que_e_presa_bloqueia_no_contato() -> void:
-	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2(-4.5, -2)))
-	var presa := tropa.unidades[1]
-	assert_eq(presa.pos, Vector2(-5, -2))
-	var inimigo := _inimigo(Fabrica.inimigo(), 1)
-	_ate_a_chamada(356)
+## Revide: só vale para a presa fora do alcance da tropa, e o alcance de quem está fora do caminho
+## é o círculo de 3 u em volta do ponto de defesa. Para a presa estar longe dele, duas infantarias
+## de velocidade 0 (não voltam ao lugar) são postas à mão em (0;-21) e (0,8;-21), a 6 u do ponto
+## (0,-15): a 1ª com vida 100 e a 2ª com 1000. O inimigo, forte (ataque 100, vida 1000), chega a
+## 3 u da 1ª em s = 1, (0,-24), chamada 21 (a 2ª está a √9,64 = 3,105 u): presa. Anda 2 u até 1 u
+## dela, em (0,-22): 40 passos, contato na 60, a 7 u do ponto (fora do alcance): ela revida e
+## passa a bloqueá-lo, e os dois batem; o golpe de 100 a mata na mesma 60. Sem herdeira (ninguém
+## ajuda um inimigo fora do alcance), na 61 ele está livre e a regra da presa vale de novo: a 2ª,
+## a √1,64 = 1,281 u, vira presa; 6 passos até 1 u (5 × 0,05 = 0,25 não basta), contato e revide
+## na 66.
+func test_revide_bloqueio_fora_do_caminho_e_a_presa_de_novo_quando_o_bloqueador_morre() -> void:
+	var parada := Fabrica.infantaria()
+	parada.velocidade = 0.0
+	var dura := Fabrica.infantaria()
+	dura.velocidade = 0.0
+	dura.vida = 1000.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada, dura])
+	var primeira := tropa.unidades[0]
+	var segunda := tropa.unidades[1]
+	primeira.pos = Vector2(0, -21)
+	segunda.pos = Vector2(0.8, -21)
+	var forte := Fabrica.inimigo()
+	forte.ataque = 100.0
+	forte.vida = 1000.0
+	var inimigo := _inimigo(forte)
+	_ate_a_chamada(20)
 	assert_eq(inimigo.presa, 0)
-	_ate_a_chamada(357)
-	assert_eq(inimigo.presa, presa.id)
-	assert_almost_eq(inimigo.s, 17.8, 0.0001)
-	_ate_a_chamada(395)
+	_ate_a_chamada(21)
+	assert_eq(inimigo.presa, primeira.id)
+	assert_almost_eq(inimigo.s, 1.0, 0.0001)
+	_ate_a_chamada(59)
+	assert_eq(inimigo.bloqueador, 0, "fora do alcance da tropa: ninguém o bloqueia antes do contato")
+	assert_eq(primeira.alvo, 0)
+	_ate_a_chamada(60)
+	assert_false(tropa.unidades.has(primeira), "revidou, bateu e morreu na 60")
+	assert_eq(inimigo.vida, 990.0, "ela respondeu no passo do contato")
+	assert_eq(inimigo.bloqueador, 0, "sem herdeira")
+	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(0, -22))
+	_ate_a_chamada(61)
+	assert_eq(inimigo.presa, segunda.id, "livre de novo, toma a outra como presa")
+	assert_true(inimigo.fora_da_rota)
+	_ate_a_chamada(65)
 	assert_eq(inimigo.bloqueador, 0)
-	assert_eq(presa.alvo, 0)
-	assert_eq(presa.vida, 100.0)
-	_ate_a_chamada(396)
-	assert_eq(inimigo.bloqueador, presa.id, "no passo do contato ela passa a bloqueá-lo")
-	assert_eq(presa.alvo, inimigo.id)
-	assert_eq(inimigo.presa, 0)
-	assert_eq(presa.vida, 90.0)
-	assert_eq(inimigo.vida, 90.0, "e responde no mesmo passo")
-	assert_eq(tropa.unidades[0].alvo, 0, "a outra está fora do alcance dele")
+	_ate_a_chamada(66)
+	assert_eq(inimigo.bloqueador, segunda.id, "a 2ª revida no contato")
+	assert_eq(segunda.alvo, inimigo.id)
+	assert_almost_eq(inimigo.s, 1.0, 0.0001, "o s nunca mudou")
 
 
 func test_unidade_a_3_5_u_ele_segue_sem_parar() -> void:
