@@ -40,11 +40,20 @@ func test_o_grupo_mede_a_tropa_onde_ela_esta() -> void:
 	assert_eq(grupo.raio_do_corpo_a_corpo(), 3.0)
 
 
-func test_longe_de_quando_o_circulo_das_unidades_fica_todo_alem_do_limite() -> void:
-	# Unidades em (0,0) e (2,0): o círculo tem centro (1,0) e raio 1.
-	var grupo := MedidasDoPasso.Grupo.new(_tropa([Vector2(0, 0), Vector2(2, 0)] as Array[Vector2]), mapa)
-	assert_true(grupo.longe_de(Vector2(1, 10), 8.9))
-	assert_false(grupo.longe_de(Vector2(1, 10), 9.0))
+func test_vivas_no_raio_na_ordem_da_tropa() -> void:
+	var tropa := _tropa([Vector2(4, 0), Vector2(0, 0), Vector2(2, 0), Vector2(9, 0)] as Array[Vector2])
+	tropa.unidades[2].vida = 0.0
+	var grupo := MedidasDoPasso.Grupo.new(tropa, mapa)
+	var esperadas: Array[Unidade] = [tropa.unidades[0], tropa.unidades[1]]
+	var vivas: Array[Unidade] = [tropa.unidades[3]]
+	grupo.vivas_no_raio(Vector2(1, 0), 3.0, vivas)
+	assert_eq(vivas, esperadas, "a lista é esvaziada antes")
+	grupo.vivas_no_raio(Vector2(1, 20), 3.0, vivas)
+	assert_eq(vivas, [] as Array[Unidade], "o círculo das unidades fica todo além")
+	# O círculo tem centro (3,75; 0) e raio 5,25: (3,75; 6) fica a 0,75 dele, e ninguém a 1 u.
+	grupo.vivas_no_raio(Vector2(3.75, 6), 1.0, vivas)
+	assert_eq(vivas, [] as Array[Unidade], "dentro do círculo, mas ninguém no raio")
+	assert_false(grupo.tem_viva_no_raio(Vector2(3.75, 6), 1.0))
 
 
 func test_tem_viva_no_raio_so_conta_as_vivas() -> void:

@@ -65,29 +65,37 @@ class Grupo:
 			_falta = _mapa.distancia_a_pe(posicao, Posicao.no_castelo(_mapa.portao))
 		return _falta
 
-	## Pode ser alvo em linha reta: viva e a até `limite` de `p`.
+	## Pode ser alvo em linha reta: viva e a até `limite` de `p`. As consultas abaixo escrevem a
+	## mesma conta em vez de chamá-la, como escrevem a do círculo das unidades (que fica todo além do
+	## limite quando nenhuma unidade pode estar nele): rodam por inimigo, por tropa e por unidade em
+	## todo passo, e cada chamada a mais pesa na carga.
 	static func viva_no_raio(unidade: Unidade, p: Vector2, limite: float) -> bool:
 		return unidade.vida > 0.0 and unidade.pos.distance_to(p) <= limite
 
-	## Nenhuma unidade dela pode estar a até `limite` de `p`: o círculo das unidades fica todo além.
-	func longe_de(p: Vector2, limite: float) -> bool:
+	## Põe em `vivas` (esvaziada antes) as que podem ser alvo, na ordem da tropa. Quem chama
+	## reaproveita a lista e pergunta antes `tem_viva_no_raio`, que não mexe em lista: a consulta roda
+	## por inimigo e por tropa em todo passo, e quase sempre a tropa inteira está longe.
+	func vivas_no_raio(p: Vector2, limite: float, vivas: Array[Unidade]) -> void:
+		vivas.clear()
 		if not _coberto:
 			_cobrir()
-		return _centro.distance_to(p) - _espalhamento > limite
+		if _centro.distance_to(p) - _espalhamento > limite:
+			return
+		for unidade in tropa.unidades:
+			if unidade.vida > 0.0 and unidade.pos.distance_to(p) <= limite:
+				vivas.append(unidade)
 
-	# As duas abaixo repetem a conta de `longe_de` em vez de chamá-la: rodam por inimigo e por tropa
-	# em todo passo, e a chamada a mais pesa.
 	func tem_viva_no_raio(p: Vector2, limite: float) -> bool:
 		if not _coberto:
 			_cobrir()
 		if _centro.distance_to(p) - _espalhamento > limite:
 			return false
 		for unidade in tropa.unidades:
-			if viva_no_raio(unidade, p, limite):
+			if unidade.vida > 0.0 and unidade.pos.distance_to(p) <= limite:
 				return true
 		return false
 
-	## A viva mais próxima de `p` a até `limite` (empate, menor id); nula se nenhuma.
+	## A mais próxima de `p` entre as que podem ser alvo (empate, menor id); nula se nenhuma.
 	func mais_proxima_no_raio(p: Vector2, limite: float) -> Unidade:
 		if not _coberto:
 			_cobrir()
@@ -96,9 +104,11 @@ class Grupo:
 		var escolhida: Unidade = null
 		var menor := INF
 		for unidade in tropa.unidades:
-			if not viva_no_raio(unidade, p, limite):
+			if unidade.vida <= 0.0:
 				continue
 			var distancia := unidade.pos.distance_to(p)
+			if distancia > limite:
+				continue
 			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
 				escolhida = unidade
 				menor = distancia

@@ -10,6 +10,8 @@ extends RefCounted
 var _mapa: Mapa
 var _fase: FichaFase
 var _registro: Registro
+## As vivas de uma tropa no raio do inimigo da vez; a mesma lista o tempo todo.
+var _vivas: Array[Unidade] = []
 
 
 func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
@@ -72,19 +74,24 @@ func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 
 
 ## A unidade viva do grupo `i` é presa possível do livre `j` [C]: a até o raio dele em linha
-## reta, do ponto dele até ela, e com o caminho a pé cabendo no raio (decisão #65: o corpo a corpo
-## mede a pé). Para o caminho a pé até a unidade vale um limite por baixo: a pé (pelo `s`) até onde
-## a tropa está (o ponto de defesa, se parada nele), menos a linha reta da unidade a esse ponto. É
-## generoso na mesma rota e no castelo e barra a rota vizinha, onde o caminho dá a volta pelo
-## castelo. Vale para a tropa andando também (decisão #64), menos para quem ela soltou e de quem
-## recua (#129: "a tropa que recua não é atacada pelos inimigos que ela soltou").
+## reta, do ponto dele até ela (`MedidasDoPasso.Grupo`), e com o caminho a pé cabendo no raio
+## (`_a_pe_cabe`). Vale para a tropa andando também (decisão #64), menos para quem ela soltou e de
+## quem recua (#129: "a tropa que recua não é atacada pelos inimigos que ela soltou").
 static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, ponto: Vector2, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	if unidade == null or not MedidasDoPasso.Grupo.viva_no_raio(unidade, ponto, limite):
 		return false
-	var grupo := medidas.grupos[i]
-	if grupo.tropa.recua_de(medidas.livres[j].id):
+	if medidas.grupos[i].tropa.recua_de(medidas.livres[j].id):
 		return false
+	return _a_pe_cabe(medidas, j, i, unidade, limite)
+
+
+## Decisão #65: o corpo a corpo mede a pé. Para o caminho a pé até a unidade vale um limite por
+## baixo: a pé (pelo `s`) até onde a tropa está (o ponto de defesa, se parada nele), menos a linha
+## reta da unidade a esse ponto. É generoso na mesma rota e no castelo e barra a rota vizinha, onde
+## o caminho dá a volta pelo castelo.
+static func _a_pe_cabe(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, limite: float) -> bool:
+	var grupo := medidas.grupos[i]
 	var ate_o_ponto := unidade.pos.distance_to(grupo.ponto)
 	# A pé nunca é menos que em linha reta: poupa a conta a pé de quem está longe.
 	if grupo.ponto.distance_to(medidas.caminho(j)) - ate_o_ponto > limite:
@@ -93,15 +100,18 @@ static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Un
 
 
 ## O id da presa possível mais próxima do livre `j` (empate, menor id); 0 se ninguém.
-static func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float) -> int:
+func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float) -> int:
+	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	var id_do_livre := medidas.livres[j].id
 	var escolhida: Unidade = null
 	var menor := INF
 	for i in medidas.grupos.size():
 		var grupo := medidas.grupos[i]
-		if grupo.longe_de(ponto, raio + Mapa.FOLGA_DO_ALCANCE):
+		if not grupo.tem_viva_no_raio(ponto, limite) or grupo.tropa.recua_de(id_do_livre):
 			continue
-		for unidade in grupo.tropa.unidades:
-			if not _presa_possivel(medidas, j, i, unidade, ponto, raio):
+		grupo.vivas_no_raio(ponto, limite, _vivas)
+		for unidade in _vivas:
+			if not _a_pe_cabe(medidas, j, i, unidade, limite):
 				continue
 			var distancia := unidade.pos.distance_to(ponto)
 			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
