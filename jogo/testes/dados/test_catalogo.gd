@@ -112,6 +112,14 @@ func test_segunda_evolucao_da_torre_da_a_terceira_flecha() -> void:
 	assert_eq(Catalogo.torre().niveis[2].flechas_por_disparo, 3)
 
 
+func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
+	# Decisão do construtor: a flecha cruza o raio da base em menos de meio segundo, e as flechas
+	# de um disparo saem com uma pausa curta entre elas (GDD §9 e §11.7).
+	var torre := Catalogo.torre()
+	assert_eq(torre.velocidade_da_flecha, 20.0)
+	assert_eq(torre.pausa_entre_flechas, 0.15)
+
+
 func test_todo_inimigo_fraco_tira_uma_vida() -> void:
 	# GDD §3.4: o inimigo comum tira 1 vida do castelo.
 	for id in Catalogo.INIMIGOS:

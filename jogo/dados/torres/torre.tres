@@ -33,3 +33,5 @@ id = &"torre"
 nome = "Torre"
 custo_ouro = 300
 niveis = Array[ExtResource("2")]([SubResource("base"), SubResource("evolucao_1"), SubResource("evolucao_2")])
+velocidade_da_flecha = 20.0
+pausa_entre_flechas = 0.15
