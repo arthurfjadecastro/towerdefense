@@ -594,10 +594,10 @@ func _montar_hud() -> void:
 	var troca := HBoxContainer.new()
 	troca.add_theme_constant_override("separation", 16)
 	base.add_child(troca)
-	_botao(troca, "◀", func() -> void: mudar_variante(variante - 1)).custom_minimum_size.x = 110.0
+	_botao(troca, "<", func() -> void: mudar_variante(variante - 1)).custom_minimum_size.x = 110.0
 	_nome_variante = _texto(troca, 34)
 	_nome_variante.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_botao(troca, "▶", func() -> void: mudar_variante(variante + 1)).custom_minimum_size.x = 110.0
+	_botao(troca, ">", func() -> void: mudar_variante(variante + 1)).custom_minimum_size.x = 110.0
 	_botao_tamanho = _botao(troca, "Tropas M", func() -> void: mudar_tamanho(tamanho + 1))
 	_botao_tamanho.custom_minimum_size.x = 190.0
 	var areas := _botao(troca, "Áreas", Callable())
