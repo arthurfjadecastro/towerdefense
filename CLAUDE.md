@@ -31,6 +31,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `briefing` | briefing, o que rolou, onde estamos |
 | `novo` | quero adicionar, tive uma ideia, achei um bug, mudança |
 | `pendencias` | pendências, o que está comigo, lista |
+| `progresso` | progresso, como estamos na sprint, em que pé estamos, barras |
 | `testar` | testar, o que tem pra testar, link de teste |
 | `homologar` | homologar, testei o #N, homologação |
 | `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois |

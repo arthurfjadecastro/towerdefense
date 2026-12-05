@@ -13,6 +13,7 @@ description: Menu do dia do Tower Defense Tactics, entrada principal da esteira.
    - Testar: `testar`
    - O que está comigo, Ver o que espera o Arthur, Revisar PR do John: `pendencias`
    - Andamento completo: `briefing`
+   - Como estamos na sprint (barras de progresso): `progresso`
    - Adicionar algo novo: `novo`
    - Fechar a sprint: `fechar-sprint`
    - Ajuda: `ajuda`
