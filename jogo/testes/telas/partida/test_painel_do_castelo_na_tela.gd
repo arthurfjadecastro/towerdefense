@@ -227,7 +227,7 @@ func test_com_o_painel_aberto_a_area_do_mapa_nao_muda() -> void:
 	assert_eq(tela.vista.camera.global_transform, antes)
 
 
-func test_painel_aberto_nao_cobre_a_barra_do_topo_nem_os_sinalizadores() -> void:
+func test_painel_aberto_cabe_na_tela_e_nao_cobre_a_barra_do_topo() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		_abrir(tela)
@@ -235,5 +235,113 @@ func test_painel_aberto_nao_cobre_a_barra_do_topo_nem_os_sinalizadores() -> void
 		var rect := _painel(tela).get_global_rect()
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "painel dentro da tela em %d (%s)" % [altura, rect])
 		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
+
+
+func test_painel_aberto_nao_cobre_os_sinalizadores_nos_celulares() -> void:
+	# Em 1080 x 1440 (tablet 3:4, só rede de segurança) o painel de tamanho confortável pode
+	# cobrir os sinalizadores; nos celulares de 9:16 a 9:21 não.
+	for altura in [1920, 2340, 2520]:
+		var tela := await _montar(altura)
+		_abrir(tela)
+		await wait_process_frames(2)
+		var rect := _painel(tela).get_global_rect()
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
+
+
+func test_abrir_o_painel_sai_do_modo_bandeira() -> void:
+	var tela := await _montar()
+	tela.get_node("%BotaoBandeira").pressed.emit()
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+	tela.get_node("%BotaoCastelo").pressed.emit()
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_true(_painel(tela).visible)
+	assert_false(tela.get_node("%FaixaDoModo").visible)
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
+	assert_eq(tela.partida.comandos.size(), 0, "o toque seguinte não move a bandeira")
+
+
+func test_confirmar_duas_vezes_seguidas_compra_uma_tropa_so() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_eq(tela.partida.economia.comida, 860)
+
+
+func test_preset_recusado_mantem_a_montagem_e_o_preset_intacto() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%Preset0").pressed.emit()
+	tela.partida.relogio.pausar_tatica()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 0)
+	assert_eq(_painel(tela).composicao().quantidade(), 2)
+	tela.partida.relogio.retomar()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
+
+
+func _clicar(posicao: Vector2) -> void:
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = posicao
+		evento.global_position = posicao
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+
+
+func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	await wait_process_frames(2)
+	await _clicar(tela.get_node("%Carta0").get_global_rect().get_center())
+	assert_eq(_painel(tela).composicao().quantidade(), 1)
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_true(_painel(tela).visible)
+
+
+func test_clique_numa_area_vazia_do_painel_nao_faz_nada_no_mapa() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	await wait_process_frames(2)
+	var rect := _painel(tela).get_global_rect()
+	await _clicar(rect.position + Vector2(3, 3))
+	assert_true(_painel(tela).visible, "não fecha")
+	assert_eq(_painel(tela).composicao().quantidade(), 0)
+	assert_eq(tela.partida.comandos.size(), 0)
+
+
+func test_bandeira_do_painel_fecha_o_painel_e_entra_no_modo_bandeira() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%BotaoBandeiraDoPainel").pressed.emit()
+	assert_false(_painel(tela).visible)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+	assert_true(tela.get_node("%FaixaDoModo").visible)
+
+
+func test_a_barra_de_acoes_some_com_o_painel_aberto_e_volta_ao_fechar() -> void:
+	var tela := await _montar()
+	assert_true(tela.get_node("%BarraDeAcoes").visible)
+	_abrir(tela)
+	assert_false(tela.get_node("%BarraDeAcoes").visible)
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	assert_true(tela.get_node("%BarraDeAcoes").visible)
+	_abrir(tela)
+	tela.partida.desistir()
+	tela._process(0.0)
+	assert_false(tela.get_node("%BarraDeAcoes").visible, "partida encerrada")
+
+
+func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
+	var tela := await _montar()
+	var fase := tela.partida.fase
+	var alto := tela.vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
+	tela.tocar_no_mapa(alto)
+	assert_true(_painel(tela).visible)

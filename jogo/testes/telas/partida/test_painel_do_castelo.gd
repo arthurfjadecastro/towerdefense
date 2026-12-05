@@ -90,10 +90,13 @@ func test_carta_sem_saldo_fica_desligada_e_avermelhada_e_nao_acrescenta() -> voi
 	_painel.atualizar(139, false, 0, "x")
 	assert_true(_no("Carta0").disabled)
 	assert_true(_no("Carta2").disabled)
-	assert_eq(_no("Carta0").modulate, Color(1, 0.55, 0.5))
-	assert_eq(_no("Carta2").modulate, Color(1, 0.55, 0.5))
+	for i in [0, 2]:
+		var fundo := _no("Carta%d" % i).get_theme_stylebox("disabled") as StyleBoxFlat
+		assert_not_null(fundo)
+		assert_eq(fundo.bg_color, Color(0.42, 0.12, 0.1), "fundo vermelho escuro da carta %d" % i)
+		assert_gte(_no("Carta%d" % i).find_child("Detalhe", true, false).get_theme_color("font_color").get_luminance(), 0.7, "texto claro")
 	assert_false(_no("Carta1").disabled)
-	assert_eq(_no("Carta1").modulate, Color.WHITE)
+	assert_ne((_no("Carta1").get_theme_stylebox("normal") as StyleBoxFlat).bg_color, Color(0.42, 0.12, 0.1))
 	_no("Carta2").pressed.emit()
 	assert_eq(_painel.composicao().quantidade(), 1)
 
@@ -251,3 +254,78 @@ func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
 		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
 	for i in 3:
 		assert_gte(_no("Carta%d" % i).get_global_rect().size.y, 120.0, "carta %d" % i)
+
+
+func test_cartas_tem_texto_confortavel() -> void:
+	_montar()
+	for i in 3:
+		assert_gte(_no("Carta%d" % i).find_child("Detalhe", true, false).get_theme_font_size("font_size"), 28)
+		assert_gte(_no("Carta%d" % i).find_child("Nome", true, false).get_theme_font_size("font_size"), 32)
+		assert_gte(_no("Carta%d" % i).custom_minimum_size.y, 120.0)
+
+
+func _altura_do_painel() -> float:
+	await wait_process_frames(2)
+	return _painel.size.y
+
+
+func test_a_altura_do_painel_nao_muda_com_saldo_montagem_ou_nomes_longos() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var normal := _painel.size.y
+	_painel.atualizar(0, false, 0, "Enviar para o castelo")
+	assert_eq(await _altura_do_painel(), normal, "saldo 0")
+	_painel.atualizar(1000, true, 190, "Enviar para a rota B")
+	_painel.definir_presets(PackedStringArray(["Pouco recurso", "Médio recurso", "Muito recurso"]),
+			[Fabrica.lista([_fichas[0], _fichas[0]]), Fabrica.lista([_fichas[1], _fichas[1]]), Fabrica.lista([_fichas[2], _fichas[2]])])
+	assert_eq(await _altura_do_painel(), normal, "nomes do catálogo")
+	_tocar_carta(0, 3)
+	assert_eq(await _altura_do_painel(), normal, "com montagem")
+	_no("BotaoSalvarPreset").pressed.emit()
+	assert_eq(await _altura_do_painel(), normal, "modo salvar")
+
+
+func test_botao_bandeira_do_painel_avisa() -> void:
+	_montar()
+	var pedidos := []
+	_painel.pedir_bandeira.connect(func() -> void: pedidos.append(1))
+	_no("BotaoBandeiraDoPainel").pressed.emit()
+	assert_eq(pedidos.size(), 1)
+	assert_gte(_no("BotaoBandeiraDoPainel").custom_minimum_size.y, 120.0)
+
+
+func test_fechar_o_painel_sai_do_modo_salvar() -> void:
+	_montar()
+	_tocar_carta(2, 2)
+	_no("BotaoSalvarPreset").pressed.emit()
+	assert_eq(_no("Preset0").text, "Salvar em Pequeno")
+	_painel.visible = false
+	_painel.visible = true
+	assert_eq(_no("Preset0").text, "Pequeno (140)")
+
+
+func test_trocar_de_preset_confirma_o_ultimo() -> void:
+	_montar()
+	_no("Preset0").pressed.emit()
+	_no("Preset1").pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 5)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], 1)
+
+
+func test_entrar_e_sair_do_modo_salvar_sem_salvar_mantem_o_preset_intacto() -> void:
+	_montar()
+	_no("Preset1").pressed.emit()
+	_no("BotaoSalvarPreset").pressed.emit()
+	_no("BotaoSalvarPreset").pressed.emit()
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0][1], 1)
+
+
+func test_saldo_que_cai_abaixo_da_montagem_desliga_confirmar_e_marca_as_cartas() -> void:
+	_montar()
+	_tocar_carta(0, 3)
+	_painel.atualizar(100, false, 0, "x")
+	assert_true(_no("BotaoConfirmar").disabled)
+	for i in 3:
+		assert_true(_no("Carta%d" % i).disabled, "carta %d" % i)
