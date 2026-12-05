@@ -15,6 +15,5 @@ var onda: int
 var bloqueador: int
 ## Passos até poder golpear de novo; 0 = pode.
 var espera: int
-## De quem veio o último dano, na posição das listas por fonte do `Registro`; -1 = de ninguém.
-## É por ela que a morte é contada.
-var fonte_do_ultimo_dano := -1
+## De quem veio o último dano. É por ela que a morte é contada.
+var fonte_do_ultimo_dano := Fonte.Tipo.NENHUMA

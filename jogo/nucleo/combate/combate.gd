@@ -7,13 +7,15 @@ extends RefCounted
 ## Corpo a corpo bate a até 1 u do alvo [C].
 const CONTATO := 1.0
 
-## Um golpe do passo, guardado até todos baterem. `fonte` é a linha de quem bateu.
+## Um golpe do passo, guardado até todos baterem.
 class Golpe:
-	var fonte: int
 	var dano: float
+	## Golpe num inimigo: quem bateu, para o registro.
+	var fonte := Fonte.Tipo.NENHUMA
+	## Golpe numa unidade: a linha do inimigo que bateu.
+	var linha_do_inimigo := -1
 
-	func _init(linha: int, valor: float) -> void:
-		fonte = linha
+	func _init(valor: float) -> void:
 		dano = valor
 
 
@@ -130,12 +132,16 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
-			_anotar(em_inimigos, alvo.id, Golpe.new(unidade.ficha.linha, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa)))
+			var golpe := Golpe.new(Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa))
+			golpe.fonte = Fonte.de_linha(unidade.ficha.linha)
+			_anotar(em_inimigos, alvo.id, golpe)
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		var bloqueador: Unidade = unidade_por_id.get(inimigo.bloqueador)
 		if bloqueador != null and inimigo.espera == 0 and _em_contato(bloqueador, inimigo):
-			_anotar(em_unidades, bloqueador.id, Golpe.new(inimigo.ficha.linha, Dano.por_golpe(inimigo.ficha.ataque, bloqueador.ficha.defesa)))
+			var golpe := Golpe.new(Dano.por_golpe(inimigo.ficha.ataque, bloqueador.ficha.defesa))
+			golpe.linha_do_inimigo = inimigo.ficha.linha
+			_anotar(em_unidades, bloqueador.id, golpe)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	for inimigo in inimigos:
 		if em_inimigos.has(inimigo.id):
@@ -202,7 +208,7 @@ func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
 		if _registro != null:
 			var descontado := minf(golpe.dano, restante)
 			restante -= descontado
-			_registro.dano_por_fonte[golpe.fonte] += descontado
+			_registro.contar_dano_por_fonte(golpe.fonte, descontado)
 	var ultimo: Golpe = golpes.back()
 	inimigo.fonte_do_ultimo_dano = ultimo.fonte
 
@@ -211,7 +217,7 @@ func _aplicar_na_unidade(unidade: Unidade, golpes: Array) -> void:
 	for golpe: Golpe in golpes:
 		unidade.vida -= golpe.dano
 	var ultimo: Golpe = golpes.back()
-	unidade.linha_do_ultimo_dano = ultimo.fonte
+	unidade.linha_do_ultimo_dano = ultimo.linha_do_inimigo
 
 
 ## Todas as unidades em campo, na ordem das tropas e, dentro delas, das unidades.

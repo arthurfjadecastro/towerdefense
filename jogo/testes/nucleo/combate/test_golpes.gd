@@ -285,10 +285,10 @@ func test_golpe_guarda_a_fonte_do_ultimo_dano_nos_dois_lados() -> void:
 	var tropa := _tropa()
 	var inimigo := _inimigo()
 	_ate_a_chamada(CONTATO - 1)
-	assert_eq(inimigo.fonte_do_ultimo_dano, -1)
+	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.NENHUMA)
 	assert_eq(tropa.unidades[0].linha_do_ultimo_dano, -1)
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_eq(inimigo.fonte_do_ultimo_dano, FichaUnidade.Linha.INFANTARIA)
+	assert_eq(inimigo.fonte_do_ultimo_dano, Fonte.Tipo.INFANTARIA)
 	assert_eq(tropa.unidades[0].linha_do_ultimo_dano, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(tropa.unidades[1].linha_do_ultimo_dano, -1)
 
@@ -323,7 +323,7 @@ func test_abate_da_torre_conta_na_quarta_fonte() -> void:
 	var inimigo := _inimigo()
 	_ate_a_chamada(CONTATO)
 	inimigo.vida = 0.0
-	inimigo.fonte_do_ultimo_dano = 3
+	inimigo.fonte_do_ultimo_dano = Fonte.Tipo.TORRE
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_eq(partida.registro.abates_por_fonte, [0, 0, 0, 1] as Array[int])
 

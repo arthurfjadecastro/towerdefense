@@ -208,9 +208,9 @@ func test_dano_em_texto_tem_uma_casa_decimal() -> void:
 
 func test_contar_abate_por_fonte_ignora_fonte_desconhecida() -> void:
 	var r := Registro.new(3)
-	r.contar_abate_por_fonte(0)
-	r.contar_abate_por_fonte(3)
-	r.contar_abate_por_fonte(-1)
+	r.contar_abate_por_fonte(Fonte.Tipo.INFANTARIA)
+	r.contar_abate_por_fonte(Fonte.Tipo.TORRE)
+	r.contar_abate_por_fonte(Fonte.Tipo.NENHUMA)
 	assert_eq(r.abates_por_fonte, [1, 0, 0, 1] as Array[int])
 
 

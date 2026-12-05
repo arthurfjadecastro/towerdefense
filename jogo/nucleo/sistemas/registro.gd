@@ -39,11 +39,10 @@ var passos := 0
 var resultado := 0
 var vidas_no_fim := 0
 var estrelas := 0
-## Combate (GDD §11), por fonte: infantaria, arqueiro e cavalaria, na ordem de
-## `FichaUnidade.Linha`, e torre. O dano é o que de fato saiu da vida dos inimigos; o abate
-## conta para a fonte do último dano.
-var dano_por_fonte: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var abates_por_fonte: Array[int] = [0, 0, 0, 0]
+## Combate (GDD §11), uma posição por `Fonte.Tipo` (infantaria, arqueiro, cavalaria e torre). O
+## dano é o que de fato saiu da vida dos inimigos; o abate conta para a fonte do último dano.
+var dano_por_fonte: Array[float] = []
+var abates_por_fonte: Array[int] = []
 ## Unidades do jogador mortas, pela linha delas e pela linha do inimigo do último dano.
 var unidades_perdidas_por_linha: Array[int] = [0, 0, 0]
 var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
@@ -53,6 +52,9 @@ func _init(numero_de_rotas: int) -> void:
 	for _i in numero_de_rotas:
 		chegadas_por_rota.append(0)
 		vidas_perdidas_por_rota.append(0)
+	for _i in Fonte.QUANTIDADE:
+		dano_por_fonte.append(0.0)
+		abates_por_fonte.append(0)
 
 
 ## Soma uma chegada à rota e à onda do inimigo.
@@ -64,10 +66,16 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 	vidas_perdidas_por_onda[onda] += vidas
 
 
-## Abate pela fonte do último dano; sem fonte conhecida (-1), em nenhuma. O total de abates é
-## contado pela `Economia`, junto com a recompensa.
-func contar_abate_por_fonte(fonte: int) -> void:
-	if fonte >= 0:
+## Dano que de fato saiu da vida de um inimigo; de `Fonte.Tipo.NENHUMA`, em nenhuma posição.
+func contar_dano_por_fonte(fonte: Fonte.Tipo, dano: float) -> void:
+	if fonte != Fonte.Tipo.NENHUMA:
+		dano_por_fonte[fonte] += dano
+
+
+## Abate pela fonte do último dano; de `Fonte.Tipo.NENHUMA`, em nenhuma posição. O total de
+## abates é contado pela `Economia`, junto com a recompensa.
+func contar_abate_por_fonte(fonte: Fonte.Tipo) -> void:
+	if fonte != Fonte.Tipo.NENHUMA:
 		abates_por_fonte[fonte] += 1
 
 
