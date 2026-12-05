@@ -232,8 +232,9 @@ func test_tropa_eliminada_sai_de_campo_e_o_inimigo_volta_a_andar() -> void:
 	var s_parado := inimigo.s
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_gt(inimigo.s, s_parado, "volta a andar na 223")
-	# De s = 7 faltam 13 u: 260 passos, nas chamadas 223 a 482.
-	_ate_a_chamada(481)
+	# Mudou na N12 (#83): de s = 7 faltam 13 u de rota e 5 u de travessia até o portão: 18 u,
+	# 360 passos, nas chamadas 223 a 582.
+	_ate_a_chamada(581)
 	assert_eq(partida.vidas, 20)
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_eq(partida.vidas, 19)

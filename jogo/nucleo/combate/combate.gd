@@ -67,9 +67,11 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			paradas.append(tropa)
 			aptas_por_tropa.append(aptas)
 			maior_raio.append(raio)
+	if paradas.is_empty():
+		return
 	for inimigo in _livres_do_mais_avancado(inimigos):
-		var onde := Posicao.na_rota(inimigo.rota, inimigo.s)
 		var ponto := _mapa.ponto_do(inimigo)
+		var onde := _mapa.posicao_em(inimigo, ponto)
 		var escolhida: Unidade = null
 		var menor := INF
 		for i in paradas.size():
@@ -92,8 +94,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 ## O raio da unidade parte do ponto de defesa da tropa, não de onde ela está [C], e o corpo a
 ## corpo mede a pé (GDD §11.1): a tropa na vaga do lado alcança igual à do meio.
 func ao_alcance(tropa: Tropa, unidade: Unidade, inimigo: Inimigo) -> bool:
-	var onde := Posicao.na_rota(inimigo.rota, inimigo.s)
-	return _no_raio(_mapa.distancia_a_pe(tropa.ponto_de_defesa, onde), unidade)
+	return _no_raio(_mapa.distancia_a_pe(tropa.ponto_de_defesa, _mapa.posicao_do(inimigo)), unidade)
 
 
 ## `a_pe`: distância a pé do ponto de defesa da tropa da unidade até o inimigo.
@@ -261,16 +262,20 @@ func _pode_bloquear(unidade: Unidade) -> bool:
 	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1 and unidade.alvo == 0
 
 
-## Os inimigos sem bloqueador, do mais avançado (menor distância até o fim da própria rota)
+## Os inimigos sem bloqueador, do mais avançado (menor distância até o portão)
 ## para o menos; empate, menor id.
 func _livres_do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 	var livres: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if inimigo.bloqueador == 0:
 			livres.append(inimigo)
+	# A falta de cada um, uma vez, antes de ordenar; só para consulta por id.
+	var faltas: Dictionary = {}
+	for inimigo in livres:
+		faltas[inimigo.id] = _mapa.falta_para_o_portao(inimigo)
 	livres.sort_custom(func(a: Inimigo, b: Inimigo) -> bool:
-		var falta_a := _mapa.rotas[a.rota].comprimento - a.s
-		var falta_b := _mapa.rotas[b.rota].comprimento - b.s
+		var falta_a: float = faltas[a.id]
+		var falta_b: float = faltas[b.id]
 		if falta_a != falta_b:
 			return falta_a < falta_b
 		return a.id < b.id)

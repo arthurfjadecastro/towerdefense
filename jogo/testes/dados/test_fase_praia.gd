@@ -27,6 +27,13 @@ func test_mapa_sem_problemas() -> void:
 	assert_eq(mapa.problemas(), PackedStringArray())
 
 
+func test_todo_fim_de_rota_fica_a_um_raio_do_portao_e_a_travessia_soma_ao_caminho() -> void:
+	# N12 (#130, decisão #83): o inimigo cruza o círculo do fim da rota até o portão (7 u).
+	for i in mapa.rotas.size():
+		assert_almost_eq(mapa.rotas[i].fim().distance_to(ficha.portao), ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "fim da rota %d" % i)
+		assert_almost_eq(mapa.comprimento_ate_o_portao(i), mapa.rotas[i].comprimento + ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "caminho da rota %d" % i)
+
+
 func test_fins_de_rota_espacados() -> void:
 	for i in mapa.rotas.size():
 		for j in range(i + 1, mapa.rotas.size()):

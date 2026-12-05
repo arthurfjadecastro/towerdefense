@@ -62,13 +62,16 @@ func test_as_unidades_andam_com_o_bloco() -> void:
 		assert_gt(tropa.unidades[i].pos.distance_to(Vector2(0, -15)), 9.0, "unidade %d longe do ponto antigo" % i)
 
 
-func test_o_inimigo_solto_chega_ao_castelo() -> void:
+func test_o_inimigo_solto_chega_ao_portao() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(BLOQUEIO)
-	partida.mover_tropa(tropa.id, Vector2(0, 0))
-	# Parado em s = 7, faltam 13 u: 260 passos de 0,05, a chamada 401, como no inimigo sem tropa.
-	Ajuda.rodar(partida, 259)
+	# Mudou na N12 (#83): a tropa vai para (-4,0), a 4 u do caminho do inimigo até o portão. No
+	# portão (0,0) ela chegaria justo quando o inimigo cruza o raio de 3 u e o seguraria.
+	partida.mover_tropa(tropa.id, Vector2(-4, 0))
+	# Parado em s = 7, faltam 13 u de rota e 5 u de travessia: 360 passos de 0,05, a chamada 501,
+	# como no inimigo sem tropa.
+	Ajuda.rodar(partida, 359)
 	assert_eq(partida.vidas, 20)
 	assert_true(partida.inimigos.has(inimigo))
 	Ajuda.rodar(partida, 1)

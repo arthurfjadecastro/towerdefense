@@ -117,10 +117,15 @@ func test_flechas_no_ar_quando_o_alvo_morre_somem_sem_ferir_outro() -> void:
 
 
 func test_flecha_no_ar_quando_o_alvo_chega_ao_castelo_some_e_a_seguinte_e_perdida() -> void:
+	# Mudou na N12 (#83): o inimigo chega ao portão (s = 25), a 14,1 u da torre do ponto 1, fora do
+	# raio de 12; o teste dá à torre o raio de 20 para a flecha ainda estar no ar na chegada.
+	var fase := Fabrica.fase_de_teste()
+	fase.torre.niveis[0].raio = 20.0
+	partida = Partida.new(fase)
 	partida.construir_torre(1)
-	# Em s = 19,9, (0;-5,1), a √(10² + 4,9²) = 11,1 da torre. Anda 0,05 por passo e chega ao fim
-	# (s = 20) no movimento do passo 1, quando a 1ª flecha (lançada em 0) ainda está no ar.
-	var inimigo := _na_rota_0(19.9, _ficha(100.0, 1.0))
+	# Em s = 24,9, (0;-0,1), a √(10² + 9,9²) = 14,07 da torre. Anda 0,05 por passo e chega ao
+	# portão (s = 25) no movimento do passo 1, quando a 1ª flecha (lançada em 0) ainda está no ar.
+	var inimigo := _na_rota_0(24.9, _ficha(100.0, 1.0))
 	Ajuda.rodar(partida, 2)
 	assert_false(partida.inimigos.has(inimigo))
 	assert_eq(partida.registro.chegadas_por_rota[0], 1)

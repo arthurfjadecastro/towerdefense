@@ -100,8 +100,9 @@ Os números de status vêm da proposta do PR #55 (#21, aguardando o John). Com o
 ### 4. Mapa lógico
 
 - **Rota:** uma linha quebrada do ponto de entrada até a borda do círculo do castelo. O inimigo anda por ela pela distância percorrida `s`.
+- **Caminho do inimigo:** a rota mais a travessia do castelo, do fim da rota até o portão, em linha reta. O `s` do inimigo continua crescendo além do comprimento da rota [C]; quem converte `s` em ponto, em `Posicao` e em "quanto falta" é o `Mapa` (`ponto_do`, `posicao_do`, `falta_para_o_portao`, `comprimento_ate_o_portao`), num lugar só.
 - **Castelo:** portão (um ponto) e raio do castelo (um círculo onde tropas podem ficar). As três rotas terminam na borda desse círculo, espaçadas (GDD §10).
-- **O inimigo tira a vida e some ao chegar ao fim da rota**, na borda do círculo, e não no portão. Assim uma tropa parada no portão não defende as três rotas sozinha, e o fim de cada rota "é de fato um problema" (GDD §10). [P] (#83)
+- **O inimigo tira a vida e some ao chegar ao portão**, depois de cruzar o círculo do castelo. Enquanto cruza, pode ser bloqueado, atingido pela torre e morto como em qualquer outro lugar, e a tropa no portão é a última defesa das três rotas. Decidido pelo John no #83 (opção B). (Antes valia a proposta provisória: a vida era tirada no fim da rota, na borda do círculo.)
 - **Posição** é um de dois tipos: `(rota, s)` ou `(castelo, x, y)`. Não há busca em grafo: as rotas só se ligam pelo castelo.
 - **Distância a pé** é conta fechada: na mesma rota, a diferença de `s`; entre rotas, o que falta de cada uma até o castelo mais a travessia do círculo em linha reta.
 - **Destino da tropa:** qualquer ponto das rotas ou do círculo (GDD §5.3). Um toque fora disso vai para o ponto válido mais próximo.
@@ -136,12 +137,12 @@ O que a tela precisa saber que aconteceu (morte, flecha, vida perdida, onda nova
 7. Voo das flechas: cada uma anda; a que chega soma o dano no acúmulo do passo, com a fonte de quem atirou.
 8. Golpes corpo a corpo, somados no mesmo acúmulo depois das flechas, e a aplicação do dano somado. O dano do passo é **somado primeiro e aplicado depois**; só então as mortes. Assim dois que se matam no mesmo passo morrem os dois, e ninguém leva vantagem por ter sido criado antes.
 9. Mortes: inimigos (recompensa e abate pela fonte do último dano), depois unidades (retorno) e tropas vazias.
-10. Castelo: inimigo que chegou ao fim da rota tira 1 vida e some.
+10. Castelo: inimigo que chegou ao portão tira as vidas dele e some.
 11. Fim de fase.
 
 Listas percorridas sempre na ordem de criação (ids crescentes): é isso que deixa a partida reproduzível.
 
-**Fim de fase:** vitória quando a última onda já entrou e não sobra inimigo vivo, tenha o último morrido ou chegado ao castelo com vidas sobrando [P] (#84). Derrota quando as vidas chegam a zero ou o jogador desiste.
+**Fim de fase:** vitória quando a última onda já entrou e não sobra inimigo vivo, tenha o último morrido ou chegado ao portão com vidas sobrando (decidido no #84, opção A). Derrota quando as vidas chegam a zero ou o jogador desiste.
 
 ### 7. Combate (GDD §11)
 
@@ -193,6 +194,7 @@ Decidido pelo John no #67 (opção C, 2026-12-05): "A 1ª onda só começa quand
 - Formas simples no lugar da arte, com as cores do GDD §5.4 e um número ou emblema por tropa.
 - Cada unidade é uma peça simples reaproveitada entre quadros, e as barras de vida saem num desenho só: o celular precisa aguentar a onda 10 (H-12). A primeira tela já vem com um teste de carga. O desenho em lote (`MultiMesh`) foi tentado e descartado: no export web as instâncias alteradas depois do primeiro quadro saíam erradas.
 - HUD: recursos e onda no topo, vidas, sinalizador na base da rota, ações na lateral, painel do castelo embaixo (GDD §13). O painel do castelo fica fechado na pausa tática (decidido no #69).
+- A travessia do castelo aparece como uma faixa da largura da rota, na cor dela, do fim da rota ao portão, e o portão tem um marco (disco de 1,5 u de raio, dourado): é onde a vida é tirada (N12). O destaque da próxima onda inclui a travessia da rota destacada. [C]
 - O botão Jogar da tela inicial abre a fase.
 
 ### 11. Registro da partida (P0-08)
@@ -229,6 +231,8 @@ Base da pilha: PR #61 (#60, os testes do jogo falham quando um arquivo de teste 
 | N10 | Torre: construir, flechas, trava de alvo e evoluções | N4, N6 |
 | T5 | Torres na tela: construir e evoluir | T4, N10 |
 | N11 | Ondas como o John decidiu (#67): sinalizador e antecipação só nos últimos 15 s da espera | N5, N6, T2 |
+| N12 | O inimigo tira a vida no portão (#83): cruza o círculo do castelo, e a travessia e o marco do portão aparecem na tela (#130) | N8, N10, T5 |
+| N13 | Presets vazios: a partida começa sem preset (#92) | N7a |
 | N9a | Bloqueio completo: garantido, herança e troca do excedente, e o excedente que para e ataca (#64) | N8 |
 | N9b | Arqueiros dos dois lados | N9a, N10 |
 | N9c | Retirada e movimento durante o combate | N9b |
@@ -250,13 +254,13 @@ Nos que ainda esperam, o desenvolvimento segue com a proposta; a resposta do Joh
 | Arqueiro inimigo atira em quem recua | **Decidido no #66 (opção A):** não | #66 |
 | Espera, antecipação em cadeia e extra | **Decidido no #67 (opção C):** seção 9 | #67 |
 | Painel do castelo na pausa tática | **Decidido no #69 (opção A):** fechado; na pausa tática só se olha o mapa e se toca em tropas e torres para ver as informações | #69 |
-| Onde o inimigo tira a vida | No fim da rota, na borda do círculo | #83 |
-| Vitória com o último inimigo chegando ao castelo | Vale, se sobram vidas | #84 |
+| Onde o inimigo tira a vida | **Decidido no #83 (opção B):** no portão; o inimigo cruza o círculo do castelo, e a tropa no portão é a última defesa das três rotas. Entra na história N12 | #83 |
+| Vitória com o último inimigo chegando ao castelo | **Decidido no #84 (opção A):** vale, se sobram vidas; chefe que chega ao castelo é derrota (não há chefe no Marco 1) | #84 |
 | Lista das 10 ondas | **Decidido no #80 (opção A):** ponto de partida, a ajustar depois do teste do Marco 1. Orçamento do GDD §12 com os pontos da D3, quantidade crescendo de 10 a 23 | #80 |
 | Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | **Decidido no #74 (opção A):** ponto de partida, a ajustar depois do teste. Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
 | Recompensa por abate em cada nível | **Decidido no #81 (opção A):** ponto de partida. 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
-| Presets: o que cada faixa compra | Três composições fixas | quando a proposta existir (N7a) |
-| Regras de bloqueio: raio do ponto de defesa, inimigo para na hora, o mais avançado primeiro | Como está no combate mínimo | #105 |
+| Presets: o que cada faixa compra | **Decidido no #92 (opção C):** a partida começa sem preset; entra na história N13 | #92 |
+| Regras de bloqueio: raio do ponto de defesa, inimigo para na hora, o mais avançado primeiro | **Decidido no #105 (opção A):** mantidas como estão no combate mínimo | #105 |
 
 Depende dos dois: qual variante do greybox vira a câmera do jogo (#59).
 

@@ -7,6 +7,9 @@ extends GutTest
 # etapa de bloqueio, então na chamada k o bloqueio vê s = 0,05 × (k − 1). Tropa parada em rota
 # 0, s = 10, ponto (0,-15): a distância a pé é |10 − s| e fica ≤ 3 com s ≥ 7, isto é,
 # k − 1 = 140: o bloqueio acontece na chamada 141, com o inimigo em s = 7, ponto (0,-18).
+#
+# Na N12 (#130, decisão #83) o inimigo só tira a vida no portão: depois da rota ele ainda anda
+# 5 u pelo castelo, então a chegada, que era na chamada 400, passou para a 500 (25 u ÷ 0,05).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
@@ -39,8 +42,8 @@ func _unidades_com_alvo(inimigo: Inimigo) -> int:
 
 func test_sem_tropa_o_inimigo_chega_ao_castelo_no_passo_de_sempre() -> void:
 	_inimigo()
-	# 20 u a 0,05 u por passo: 400 passos.
-	Ajuda.rodar(partida, 399)
+	# Mudou na N12 (#83): 20 u de rota + 5 u de travessia = 25 u a 0,05 u por passo: 500 passos.
+	Ajuda.rodar(partida, 499)
 	assert_eq(partida.vidas, 20)
 	Ajuda.rodar(partida, 1)
 	assert_eq(partida.vidas, 19)
@@ -113,8 +116,8 @@ func test_tres_inimigos_e_duas_infantarias_o_terceiro_passa() -> void:
 		partida.avancar_passo()
 		assert_eq(c.bloqueador, 0, "chamada %d" % (162 + n))
 		assert_gt(c.s, s_antes, "C anda na chamada %d" % (162 + n))
-	# C anda 400 passos desde a chamada 41: chega ao castelo na chamada 440.
-	Ajuda.rodar(partida, 439 - 281)
+	# Mudou na N12 (#83): C anda 500 passos (25 u) desde a chamada 41: chega ao portão na chamada 540.
+	Ajuda.rodar(partida, 539 - 281)
 	assert_eq(partida.vidas, 20)
 	Ajuda.rodar(partida, 1)
 	assert_eq(partida.vidas, 19)
@@ -124,7 +127,8 @@ func test_tres_inimigos_e_duas_infantarias_o_terceiro_passa() -> void:
 func test_tropa_de_arqueiros_nao_bloqueia() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros())
 	var inimigo := _inimigo()
-	for n in 399:
+	# Mudou na N12 (#83): chega ao portão na chamada 500, não na 400.
+	for n in 499:
 		partida.avancar_passo()
 		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
 	for unidade in tropa.unidades:
@@ -148,7 +152,10 @@ func test_tropa_andando_nao_bloqueia_quem_passa_por_ela() -> void:
 	Ajuda.rodar(partida, 1)
 	assert_true(partida.tropas.esta_no_ponto(tropa))
 	assert_eq(inimigo.bloqueador, 0)
-	Ajuda.rodar(partida, 100)
+	# Mudou na N12 (#83): o inimigo chega ao portão na chamada 500; da 300 faltam 199 e depois 1.
+	Ajuda.rodar(partida, 199)
+	assert_eq(partida.vidas, 20)
+	Ajuda.rodar(partida, 1)
 	assert_eq(partida.vidas, 19)
 	for unidade in tropa.unidades:
 		assert_eq(unidade.alvo, 0)
@@ -169,8 +176,10 @@ func test_tropa_no_castelo_bloqueia_pelo_alcance_a_pe() -> void:
 func test_tropa_no_castelo_longe_a_pe_nao_bloqueia() -> void:
 	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2(-4, 0)))
 	var inimigo := _inimigo()
-	# A pé: |(-4,0) − (0,-5)| = √41 ≈ 6,4 u só de castelo; nunca fica ≤ 3.
-	for n in 399:
+	# A pé: |(-4,0) − (0,-5)| = √41 ≈ 6,4 u só de castelo no fim da rota; e na travessia
+	# (0,y) com y de -5 a 0 o inimigo passa a 4 u no mínimo: nunca fica ≤ 3.
+	# Mudou na N12 (#83): chega ao portão na chamada 500, não na 400.
+	for n in 499:
 		partida.avancar_passo()
 		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
 	Ajuda.rodar(partida, 1)

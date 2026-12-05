@@ -29,8 +29,9 @@ func test_roteiro_de_referencia() -> void:
 	assert_eq(partida.vidas, 17)
 	assert_eq(partida.estrelas(), 3)
 	assert_eq(partida.registro.chegadas_por_rota, [1, 1, 1] as Array[int])
-	# Rota 0 chega no passo 400, rota 1 no 440 (40 + 400), rota 2 no 500 (100 + 400).
-	assert_eq(partida.registro.passos, 500)
+	# Mudou na N12 (#83): a chegada é no portão. Rota 0: 25 u a 0,05 = 500 passos; rota 1: 40 + 500 = 540;
+	# rota 2 (30 u + 5 u = 35 u a 0,075 = 466,7, ou seja 467 passos): 100 + 467 = 567.
+	assert_eq(partida.registro.passos, 567)
 
 
 func test_mesmo_roteiro_mesmo_registro() -> void:
@@ -44,7 +45,8 @@ func test_trocar_o_passo_de_uma_acao_muda_o_registro() -> void:
 	var a := _rodar_o_roteiro(_roteiro())
 	var b := _rodar_o_roteiro(_roteiro(101))
 	assert_ne(a.registro.como_texto(), b.registro.como_texto())
-	assert_eq(b.registro.passos, 501)
+	# Mudou na N12 (#83): a última chegada é a da rota 2, 467 passos depois de criada: 101 + 467 = 568.
+	assert_eq(b.registro.passos, 568)
 
 
 func test_desistir_no_meio() -> void:
@@ -125,7 +127,9 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	# mudança de regra do combate, das ondas ou do movimento; aí confira e atualize.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
 	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.passos, 960)
+	# Mudou na N12 (#83): a última chegada acontece 5 u de travessia depois, 100 passos (960 → 1060);
+	# vidas e abates seguem iguais.
+	assert_eq(a.registro.passos, 1060)
 	assert_eq(a.registro.abates, 4)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0

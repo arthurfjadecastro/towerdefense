@@ -71,15 +71,20 @@ func test_fica_no_primeiro_mesmo_com_o_segundo_no_raio_e_passa_ao_segundo_quando
 
 
 func test_alvo_que_chega_ao_castelo_da_lugar_ao_seguinte() -> void:
+	# Mudou na N12 (#83): a chegada é no portão, a 14,1 u da torre do ponto 1, fora do raio de 12;
+	# o teste dá à torre o raio de 20 para o alvo estar no raio até chegar.
+	var fase := Fabrica.fase_de_teste()
+	fase.torre.niveis[0].raio = 20.0
+	partida = Partida.new(fase)
 	partida.construir_torre(1)
 	var primeiro: Inimigo = partida.criar_inimigo(_duro(), 0)
 	var segundo: Array[Inimigo] = []
 	var acoes: Array[Dictionary] = [
 		{ "passo": 20, "fazer": func(p: Partida) -> void: segundo.append(p.criar_inimigo(_duro(), 0)) },
 	]
-	# O primeiro chega ao fim da rota (s = 20) com o movimento do passo 399 e sai no castelo desse
-	# passo; no passo 400 a torre já não o encontra. A rota 0 acaba dentro do raio (|−5 + 10| = 5).
-	Roteiro.rodar(partida, 400, acoes)
+	# O primeiro chega ao portão (s = 25) com o movimento do passo 499 e sai no castelo desse
+	# passo; no passo 500 a torre já não o encontra. O portão fica dentro do raio de 20 (14,1 u).
+	Roteiro.rodar(partida, 500, acoes)
 	assert_eq(_torre().alvo, primeiro.id)
 	assert_eq(partida.registro.chegadas_por_rota[0], 1)
 	Ajuda.rodar(partida, 1)
@@ -188,3 +193,21 @@ func test_partida_sem_torres_roda_com_inimigos() -> void:
 	Ajuda.rodar(partida, 50)
 	assert_eq(partida.torres.construidas.size(), 0)
 	assert_eq(partida.inimigos.size(), 1)
+
+
+func test_a_torre_escolhe_o_alvo_pela_posicao_real_dentro_do_circulo() -> void:
+	# Torre do ponto 1, (10,-10), raio 12 (o real da fase). Inimigo parado na rota 0 em s = 23, 3 u
+	# depois do fim da rota: ponto real (0,-2), a √(10² + 8²) = 12,81 da torre: fora. O fim da
+	# rota, (0,-5), onde o ponto ficava preso antes da N12, está a √(10² + 5²) = 11,18: dentro.
+	partida.construir_torre(1)
+	var inimigo := _parado(0, 23.0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, 0, "fora do raio pela posição real")
+	assert_true(_torre().na_mira.is_empty())
+	# Em s = 21 o ponto real é (0,-4), a √(10² + 6²) = 11,66: dentro, e a torre o escolhe.
+	inimigo.s = 21.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, inimigo.id, "dentro do raio pela posição real")
+	# O caso espelhado (dentro pela posição real e fora pelo fim da rota) não existe nesta fase: a
+	# travessia vai para o portão, que fica mais longe das torres do que o fim de cada rota.
+

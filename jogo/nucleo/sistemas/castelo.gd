@@ -1,6 +1,6 @@
 class_name Castelo
 extends RefCounted
-## O castelo (GDD §3.4 e §10): as vidas, o inimigo que chega ao fim da rota e as estrelas.
+## O castelo (GDD §3.4 e §10): as vidas, o inimigo que chega ao portão e as estrelas.
 
 var vidas: int
 
@@ -18,11 +18,12 @@ func _init(fase: FichaFase, mapa: Mapa, registro: Registro, eventos: Eventos) ->
 	vidas = fase.vidas
 
 
-## Tira da lista quem chegou ao fim da rota; cada um tira as suas vidas, na ordem da lista.
+## Tira da lista quem chegou ao portão (decisão #83: o fim da rota não tira vida); cada um tira
+## as suas vidas, na ordem da lista.
 func receber_chegadas(inimigos: Array[Inimigo]) -> void:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
-		if inimigo.s >= _mapa.rotas[inimigo.rota].comprimento - Mapa.FOLGA_DA_CHEGADA:
+		if _mapa.falta_para_o_portao(inimigo) <= Mapa.FOLGA_DA_CHEGADA:
 			chegaram.append(inimigo)
 	for inimigo in chegaram:
 		inimigos.erase(inimigo)

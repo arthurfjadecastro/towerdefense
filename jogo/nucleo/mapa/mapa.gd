@@ -10,7 +10,7 @@ const TOLERANCIA_DA_BORDA := 0.05
 const DISTANCIA_MINIMA_ENTRE_FINS := 0.5
 ## Folgas das comparações de distância, em u: sem elas, um erro de arredondamento custaria um
 ## passo a mais.
-## Chegada ao fim da rota (o castelo) e ao ponto de defesa: o s soma passos em precisão dupla.
+## Chegada ao portão e ao ponto de defesa: o s soma passos em precisão dupla.
 const FOLGA_DA_CHEGADA := 0.000001
 ## Raio, contato e chegada da unidade ao seu lugar: `Vector2` é de precisão simples e o s do
 ## inimigo acumula 0,05 por passo (6,99999999999998 depois de 140 passos). 1/10 000 de u,
@@ -23,6 +23,8 @@ var raio_do_castelo: float
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
+## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
+var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
 
 
 func _init(ficha: FichaFase) -> void:
@@ -32,6 +34,8 @@ func _init(ficha: FichaFase) -> void:
 	raio_do_castelo = ficha.raio_do_castelo
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
+	for rota in rotas:
+		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
 
 
 func ponto_de(p: Posicao) -> Vector2:
@@ -40,9 +44,52 @@ func ponto_de(p: Posicao) -> Vector2:
 	return rotas[p.rota].ponto_em(p.s)
 
 
-## Onde o inimigo está, pela rota e pelo s dele.
+## Quanto o inimigo desta rota anda da entrada até o portão: a rota inteira mais a travessia do
+## castelo (do fim da rota ao portão, em linha reta). Decisão do #83: a vida é tirada no portão.
+func comprimento_ate_o_portao(rota: int) -> float:
+	return _comprimentos_ate_o_portao[rota]
+
+
+## Quanto falta para o inimigo chegar ao portão.
+func falta_para_o_portao(inimigo: Inimigo) -> float:
+	return comprimento_ate_o_portao(inimigo.rota) - inimigo.s
+
+
+## Onde o inimigo está: na rota enquanto o s dele cabe nela; depois, no ponto da travessia do
+## castelo, sem passar do portão.
 func ponto_do(inimigo: Inimigo) -> Vector2:
-	return rotas[inimigo.rota].ponto_em(inimigo.s)
+	return ponto_no_caminho(inimigo.rota, inimigo.s)
+
+
+## O ponto do caminho da rota (rota e travessia do castelo) à distância `s` da entrada. A tela usa
+## para desenhar o inimigo um pouco adiante do `s` dele, entre dois passos.
+func ponto_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.ponto_em(s)
+	return r.fim().move_toward(portao, s - r.comprimento)
+
+
+## Para onde o caminho aponta em `s`: o trecho da rota e, depois dela, a travessia em linha reta.
+func direcao_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.direcao_em(s)
+	return r.fim().direction_to(portao)
+
+
+## Onde o inimigo está, como `Posicao`: na rota enquanto o s dele cabe nela; depois, no castelo.
+func posicao_do(inimigo: Inimigo) -> Posicao:
+	if inimigo.s <= rotas[inimigo.rota].comprimento:
+		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	return Posicao.no_castelo(ponto_do(inimigo))
+
+
+## Igual a `posicao_do`, para quem já calculou `ponto_do(inimigo)` e não quer calcular de novo.
+func posicao_em(inimigo: Inimigo, ponto: Vector2) -> Posicao:
+	if inimigo.s <= rotas[inimigo.rota].comprimento:
+		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	return Posicao.no_castelo(ponto)
 
 
 ## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no
