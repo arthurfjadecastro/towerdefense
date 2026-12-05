@@ -86,13 +86,23 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 				if _e_bloqueadora(unidade, por_id) or not _no_raio(a_pe, unidade):
 					continue
 				var distancia := unidade.pos.distance_to(ponto)
-				if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
+				if distancia < menor or (distancia == menor and _vem_antes(unidade, escolhida)):
 					escolhida = unidade
 					menor = distancia
 		if escolhida != null:
 			escolhida.alvo = inimigo.id
 			inimigo.bloqueador = escolhida.id
 	_distribuir_ajuda(paradas, aptas_por_tropa, inimigos)
+
+
+## Desempate de quem bloqueia, à mesma distância [C]: a livre antes da ajudante (que teria de
+## largar o alvo); entre iguais, a de menor id.
+static func _vem_antes(unidade: Unidade, escolhida: Unidade) -> bool:
+	var livre := unidade.alvo == 0
+	var escolhida_livre := escolhida.alvo == 0
+	if livre != escolhida_livre:
+		return livre
+	return unidade.id < escolhida.id
 
 
 ## Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): a unidade corpo a corpo que continua
@@ -201,7 +211,7 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
 	for unidade in tropas.retirar_mortas():
-		soltar_bloqueado(inimigos, unidade)
+		_passar_o_bloqueio(tropas, inimigos, unidade)
 		_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
 		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
@@ -225,8 +235,29 @@ func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 		soltar_bloqueado(inimigos, unidade)
 
 
-## A unidade morreu: o inimigo que ela bloqueava fica livre e, se ninguém o bloquear no passo
-## seguinte, volta a andar.
+## Herança (GDD §11.3): morta a bloqueadora, a ajudante do inimigo mais próxima dele em linha
+## reta (empate, menor id) vira a bloqueadora no mesmo passo, e ele não fica um passo livre. A
+## espera dela continua. Sem ajudante, ele fica livre.
+func _passar_o_bloqueio(tropas: Tropas, inimigos: Array[Inimigo], morta: Unidade) -> void:
+	for inimigo in inimigos:
+		if inimigo.bloqueador != morta.id:
+			continue
+		var ponto := _mapa.ponto_do(inimigo)
+		var herdeira: Unidade = null
+		var menor := INF
+		for tropa in tropas.em_campo:
+			for unidade in tropa.unidades:
+				if unidade.alvo != inimigo.id:
+					continue
+				var distancia := unidade.pos.distance_to(ponto)
+				if distancia < menor or (distancia == menor and unidade.id < herdeira.id):
+					herdeira = unidade
+					menor = distancia
+		inimigo.bloqueador = herdeira.id if herdeira != null else 0
+
+
+## A ordem do jogador soltou a unidade: o inimigo que ela bloqueava fica livre e, se ninguém o
+## bloquear no passo seguinte, volta a andar.
 func soltar_bloqueado(inimigos: Array[Inimigo], unidade: Unidade) -> void:
 	for inimigo in inimigos:
 		if inimigo.bloqueador == unidade.id:

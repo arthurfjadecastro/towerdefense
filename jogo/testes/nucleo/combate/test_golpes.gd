@@ -197,25 +197,27 @@ func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
 	assert_eq(segundo.vida, 75.0, "chamada 261")
 
 
-func test_unidade_morta_solta_o_inimigo_e_a_outra_o_bloqueia() -> void:
+func test_unidade_morta_passa_o_bloqueio_para_a_ajudante_no_mesmo_passo() -> void:
 	var tropa := _tropa()
 	var primeira := tropa.unidades[0]
 	var segunda := tropa.unidades[1]
 	var inimigo := _inimigo(100.0, 100.0)
 	_ate_a_chamada(CONTATO)
 	assert_false(tropa.unidades.has(primeira), "morre no 1º golpe, na 181")
-	assert_eq(inimigo.bloqueador, 0)
+	# Mudou na N9a: a segunda, ajudante, herda o bloqueio no mesmo passo (antes, o inimigo ficava
+	# livre na 181 e era bloqueado de novo na 182).
+	assert_eq(inimigo.bloqueador, segunda.id, "chamada 181")
+	assert_eq(segunda.alvo, inimigo.id)
 	var s_parado := inimigo.s
 	_rodar_guardando_os_ultimos_eventos(1)
 	assert_eq(inimigo.bloqueador, segunda.id, "chamada 182")
-	assert_eq(segunda.alvo, inimigo.id)
 	assert_eq(inimigo.s, s_parado)
 
 
 ## Inimigo forte (ataque 100, vida 1000) contra a tropa de 2 infantarias. A 1ª morre no contato
 ## (181). Mudou na N9a: a 2ª, ajudante, já encostou na 181 (mesma distância) e bateu junto; ela
-## bloqueia na 182, já em contato, e o inimigo a mata no golpe seguinte, na 201, quando ela bate
-## pela 2ª vez. O inimigo leva 3 golpes de 10: 970.
+## herda o bloqueio na própria 181, já em contato, e o inimigo a mata no golpe seguinte, na 201,
+## quando ela bate pela 2ª vez. O inimigo leva 3 golpes de 10: 970.
 func _tropa_eliminada() -> Array:
 	var tropa := _tropa()
 	var inimigo := _inimigo(1000.0, 100.0)
