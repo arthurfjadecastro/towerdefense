@@ -132,7 +132,7 @@ func repetir_ultima() -> StringName:
 ## manda para a bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	var custo := Composicao.custo_de(unidades)
-	if custo > _economia.comida:
+	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA
 	var pagou := _economia.pagar_comida(custo)
 	assert(pagou, "o saldo foi conferido antes: cobre o custo")

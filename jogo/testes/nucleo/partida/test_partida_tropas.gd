@@ -346,3 +346,14 @@ func test_preset_invalido_vem_antes_de_sem_comida() -> void:
 	partida.economia.comida = 0
 	assert_eq(partida.comprar_preset(7), Recusa.PRESET_INVALIDO)
 	assert_eq(partida.comprar_preset(0), Recusa.SEM_COMIDA)
+
+
+# Revisão da N15: o saldo é conferido pela mesma regra do pagamento; custo negativo não é tropa de
+# graça (antes caía na asserção "o saldo foi conferido antes").
+func test_tropa_de_custo_negativo_e_sem_comida_e_nada_muda() -> void:
+	var barata := Fabrica.infantaria()
+	barata.custo_comida = -10
+	var comida := partida.economia.comida
+	assert_eq(partida.comprar_tropa(Fabrica.lista([barata, barata])), Recusa.SEM_COMIDA)
+	assert_eq(partida.tropas.em_campo.size(), 0)
+	assert_eq(partida.economia.comida, comida)
