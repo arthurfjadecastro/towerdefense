@@ -113,6 +113,51 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
+## Retirada e luta no caminho (N9c): duas tropas de 3 infantarias e 2 arqueiros compradas com a
+## bandeira no portão, a primeira onda chamada e, só 10 s depois, as duas mandadas rota acima, para
+## um quarto da rota do centro: no caminho elas encontram a onda descendo. 3000 passos. Devolve a
+## partida e, da primeira tropa, quantos passos ela passou parada para lutar e se voltou a andar
+## depois de lutar.
+func _praia_mandadas_rota_acima() -> Array:
+	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var centro := partida.mapa.rotas[1]
+	var acima := centro.ponto_em(centro.comprimento / 4.0)
+	var inf := Catalogo.unidade(&"infantaria")
+	var arq := Catalogo.unidade(&"arqueiro")
+	var medio := Fabrica.lista([inf, inf, inf, arq, arq])
+	assert_eq(partida.comprar_tropa(medio), Recusa.NENHUMA)
+	assert_eq(partida.comprar_tropa(medio), Recusa.NENHUMA)
+	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
+	var tropa := partida.tropas.em_campo[0]
+	var parada_para_lutar := 0
+	var seguiu := false
+	for n in 3000:
+		if n == 200:
+			for id in [1, 2]:
+				assert_eq(partida.mover_tropa(id, acima), Recusa.NENHUMA)
+		var antes := partida.mapa.ponto_de(tropa.posicao)
+		partida.avancar_passo()
+		if tropa.lutando_no_caminho:
+			parada_para_lutar += 1
+		elif parada_para_lutar > 0 and not partida.mapa.ponto_de(tropa.posicao).is_equal_approx(antes):
+			seguiu = true
+	return [partida, parada_para_lutar, seguiu]
+
+
+func test_praia_tropas_mandadas_rota_acima_param_lutam_e_seguem_e_e_reproduzivel() -> void:
+	var a: Array = _praia_mandadas_rota_acima()
+	var b: Array = _praia_mandadas_rota_acima()
+	var pa: Partida = a[0]
+	var pb: Partida = b[0]
+	gut.p("parada para lutar %d passos; seguiu: %s; abates %d; vidas %d; tropas %d" % [a[1], a[2], pa.registro.abates, pa.vidas, pa.tropas.em_campo.size()])
+	assert_gt(a[1], 0, "a primeira tropa parou para lutar no caminho")
+	assert_true(a[2], "e voltou a andar depois")
+	assert_gt(pa.registro.abates, 0)
+	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
+	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
+	assert_eq(a[1], b[1])
+
+
 ## Torres nos pontos 0 e 3 e a primeira onda chamada, sem tropas; 2000 passos.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))

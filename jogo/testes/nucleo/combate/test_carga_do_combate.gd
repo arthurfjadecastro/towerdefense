@@ -192,3 +192,52 @@ func test_pior_caso_dos_arqueiros_sem_ninguem_ao_alcance_roda_em_menos_de_4_s() 
 	assert_eq(partida.projeteis.em_voo.size(), 0, "ninguém ao alcance de ninguém")
 	assert_eq(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 0.0)
 	assert_lt(gasto, LIMITE_EM_MS)
+
+
+func test_20_tropas_andando_em_meio_a_60_inimigos_rodam_200_passos_em_menos_de_4_s() -> void:
+	# N9c: tropas de 5 infantarias e 5 arqueiros (raio 7) nas três rotas, de s = 1 a s = 19, e 60
+	# inimigos com vida alta, um terço arqueiros (raio 7). Depois de 20 passos de luta, cada tropa é
+	# mandada para a outra ponta da sua rota: todas recuam dos que soltaram (as listas de quem elas
+	# ignoram têm vários ids) e, no caminho, param para lutar com os outros. Os 200 passos medidos
+	# têm tropas andando, recuando e lutando no caminho ao mesmo tempo.
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 7.0
+	var mista: Array[FichaUnidade] = []
+	for _i in 5:
+		mista.append(Fabrica.infantaria())
+	for _i in 5:
+		mista.append(arqueiro)
+	for i in 20:
+		Fabrica.tropa_parada(partida, mista, Posicao.na_rota(i % 3, 1.0 + (i / 3) * 3.0))
+	var corpo_a_corpo := Fabrica.inimigo()
+	corpo_a_corpo.vida = 1000000.0
+	var arqueiro_inimigo := Fabrica.inimigo()
+	arqueiro_inimigo.vida = 1000000.0
+	arqueiro_inimigo.linha = FichaUnidade.Linha.ARQUEIRO
+	arqueiro_inimigo.a_distancia = true
+	arqueiro_inimigo.raio = 7.0
+	arqueiro_inimigo.velocidade_do_projetil = 20.0
+	for i in 60:
+		var inimigo := partida.criar_inimigo(arqueiro_inimigo if i % 3 == 0 else corpo_a_corpo, i % 3)
+		inimigo.s = (i / 3) * 1.0
+	for _i in 20:
+		partida.avancar_passo()
+	var recuando := 0
+	for tropa in partida.tropas.em_campo:
+		var rota := partida.mapa.rotas[tropa.ponto_de_defesa.rota]
+		var ponta := rota.ponto_em(0.0) if tropa.ponto_de_defesa.s > rota.comprimento / 2.0 else rota.ponto_em(rota.comprimento)
+		assert_eq(partida.mover_tropa(tropa.id, ponta), Recusa.NENHUMA)
+		recuando += tropa.recuando_de.size()
+	var inicio := Time.get_ticks_msec()
+	var lutando := 0
+	for _i in 200:
+		partida.avancar_passo()
+		for tropa in partida.tropas.em_campo:
+			if tropa.lutando_no_caminho:
+				lutando += 1
+	var gasto := Time.get_ticks_msec() - inicio
+	gut.p("20 tropas andando entre 60 inimigos, 200 passos: %d ms (%d ids em recuando_de na ordem; %d tropa-passos parados para lutar)" % [gasto, recuando, lutando])
+	assert_gt(recuando, 20, "as tropas recuam de vários inimigos")
+	assert_gt(lutando, 0, "e param para lutar no caminho")
+	assert_lt(gasto, LIMITE_EM_MS)
