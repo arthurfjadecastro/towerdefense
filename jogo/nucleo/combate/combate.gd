@@ -11,13 +11,26 @@ const CONTATO := 1.0
 ## lugar, o contato ou a entrada no raio. É 1/10 000 de u, invisível no jogo.
 const FOLGA := 0.0001
 
+## Um golpe do passo, guardado até todos baterem. `fonte` é a linha de quem bateu.
+class Golpe:
+	var fonte: int
+	var dano: float
+
+	func _init(linha: int, valor: float) -> void:
+		fonte = linha
+		dano = valor
+
+
 var _mapa: Mapa
 var _fase: FichaFase
+var _registro: Registro
 
 
-func _init(mapa: Mapa, fase: FichaFase) -> void:
+## Com `registro`, o dano, os abates e as unidades perdidas também são contados nele.
+func _init(mapa: Mapa, fase: FichaFase, registro: Registro = null) -> void:
 	_mapa = mapa
 	_fase = fase
+	_registro = registro
 
 
 ## Põe as unidades da tropa nos seus lugares do bloco, sem caminhar: é onde elas nascem.
@@ -71,6 +84,101 @@ func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, CONTATO)
 			else:
 				unidade.pos = _aproximar(unidade.pos, lugares[i], passo)
+
+
+## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
+## dele. Bate quem tem par (a unidade, o seu alvo; o inimigo, o seu bloqueador), está em contato
+## com ele e tem a espera zerada; todo golpe acerta. O dano é somado por alvo e só descontado
+## depois que todos bateram: dois que se matam no mesmo passo morrem os dois.
+func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	var unidades := _unidades_em_campo(tropas)
+	for unidade in unidades:
+		unidade.espera = maxi(0, unidade.espera - 1)
+	for inimigo in inimigos:
+		inimigo.espera = maxi(0, inimigo.espera - 1)
+	var inimigo_por_id := _inimigos_por_id(inimigos)
+	var unidade_por_id: Dictionary = {}
+	for unidade in unidades:
+		unidade_por_id[unidade.id] = unidade
+	# Id do alvo -> os golpes que ele levou neste passo, na ordem em que saíram.
+	var em_inimigos: Dictionary = {}
+	var em_unidades: Dictionary = {}
+	for unidade in unidades:
+		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
+		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
+			_anotar(em_inimigos, alvo.id, Golpe.new(unidade.ficha.linha, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa)))
+			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
+	for inimigo in inimigos:
+		var bloqueador: Unidade = unidade_por_id.get(inimigo.bloqueador)
+		if bloqueador != null and inimigo.espera == 0 and _em_contato(bloqueador, inimigo):
+			_anotar(em_unidades, bloqueador.id, Golpe.new(inimigo.ficha.linha, Dano.por_golpe(inimigo.ficha.ataque, bloqueador.ficha.defesa)))
+			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
+	for inimigo in inimigos:
+		if em_inimigos.has(inimigo.id):
+			_aplicar_no_inimigo(inimigo, em_inimigos[inimigo.id])
+	for unidade in unidades:
+		if em_unidades.has(unidade.id):
+			_aplicar_na_unidade(unidade, em_unidades[unidade.id])
+
+
+## O inimigo saiu (morreu): quem o bloqueava fica sem alvo e volta para o seu lugar.
+func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
+	for tropa in tropas.em_campo:
+		for unidade in tropa.unidades:
+			if unidade.alvo == inimigo.id:
+				unidade.alvo = 0
+
+
+## A unidade morreu: o inimigo que ela bloqueava fica livre e, se ninguém o bloquear no passo
+## seguinte, volta a andar.
+func soltar_bloqueado(inimigos: Array[Inimigo], unidade: Unidade) -> void:
+	for inimigo in inimigos:
+		if inimigo.bloqueador == unidade.id:
+			inimigo.bloqueador = 0
+
+
+func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
+	return unidade.pos.distance_to(_ponto_do(inimigo)) <= CONTATO + FOLGA
+
+
+static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
+	if not golpes_por_alvo.has(id_do_alvo):
+		golpes_por_alvo[id_do_alvo] = []
+	golpes_por_alvo[id_do_alvo].append(golpe)
+
+
+## Desconta a soma dos golpes. O registro conta, por fonte, só o que de fato saiu da vida, e o
+## abate vai para quem deu o último golpe.
+func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
+	var vivo := inimigo.vida > 0.0
+	var restante := maxf(inimigo.vida, 0.0)
+	for golpe: Golpe in golpes:
+		inimigo.vida -= golpe.dano
+		if _registro != null:
+			var descontado := minf(golpe.dano, restante)
+			restante -= descontado
+			_registro.dano_por_fonte[golpe.fonte] += descontado
+	if vivo and inimigo.vida <= 0.0 and _registro != null:
+		var ultimo: Golpe = golpes.back()
+		_registro.abates_por_fonte[ultimo.fonte] += 1
+
+
+func _aplicar_na_unidade(unidade: Unidade, golpes: Array) -> void:
+	var vivo := unidade.vida > 0.0
+	for golpe: Golpe in golpes:
+		unidade.vida -= golpe.dano
+	if vivo and unidade.vida <= 0.0 and _registro != null:
+		var ultimo: Golpe = golpes.back()
+		_registro.unidades_perdidas_por_linha[unidade.ficha.linha] += 1
+		_registro.unidades_perdidas_por_linha_do_inimigo[ultimo.fonte] += 1
+
+
+## Todas as unidades em campo, na ordem das tropas e, dentro delas, das unidades.
+static func _unidades_em_campo(tropas: Tropas) -> Array[Unidade]:
+	var lista: Array[Unidade] = []
+	for tropa in tropas.em_campo:
+		lista.append_array(tropa.unidades)
+	return lista
 
 
 ## Só bloqueia quem está vivo, tem capacidade de bloqueio e ainda não bloqueia ninguém: uma

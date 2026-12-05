@@ -40,7 +40,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase.presets)
-	combate = Combate.new(mapa, ficha_da_fase)
+	combate = Combate.new(mapa, ficha_da_fase, registro)
 	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
@@ -65,6 +65,7 @@ func avancar_passo() -> void:
 	_mover_inimigos()
 	_mover_tropas()
 	combate.mover_unidades(tropas, inimigos)
+	combate.trocar_golpes(tropas, inimigos)
 	_etapa_de_mortes()
 	_chegadas_ao_castelo()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
@@ -353,6 +354,7 @@ func _mover_tropas() -> void:
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
+## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias.
 func _etapa_de_mortes() -> void:
 	var mortos: Array[Inimigo] = []
 	for inimigo in inimigos:
@@ -360,8 +362,15 @@ func _etapa_de_mortes() -> void:
 			mortos.append(inimigo)
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
+		combate.soltar_bloqueador(tropas, inimigo)
 		economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
 		_emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+	for unidade in tropas.retirar_mortas():
+		combate.soltar_bloqueado(inimigos, unidade)
+		economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, fase.retorno_por_unidade_morta))
+		_emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
+	for tropa in tropas.retirar_vazias():
+		_emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
 func _chegadas_ao_castelo() -> void:

@@ -123,6 +123,32 @@ func lugares(tropa: Tropa, mapa: Mapa) -> PackedVector2Array:
 	return pontos
 
 
+## Tira das tropas as unidades sem vida e as devolve, na ordem das tropas e das unidades.
+func retirar_mortas() -> Array[Unidade]:
+	var mortas: Array[Unidade] = []
+	for tropa in em_campo:
+		var da_tropa: Array[Unidade] = []
+		for unidade in tropa.unidades:
+			if unidade.vida <= 0.0:
+				da_tropa.append(unidade)
+		for unidade in da_tropa:
+			tropa.unidades.erase(unidade)
+		mortas.append_array(da_tropa)
+	return mortas
+
+
+## Tira de campo as tropas que ficaram sem unidades e as devolve. Não há reforço (GDD §5.1), e
+## a vaga delas fica livre para a próxima tropa mandada ao mesmo ponto.
+func retirar_vazias() -> Array[Tropa]:
+	var vazias: Array[Tropa] = []
+	for tropa in em_campo:
+		if tropa.unidades.is_empty():
+			vazias.append(tropa)
+	for tropa in vazias:
+		em_campo.erase(tropa)
+	return vazias
+
+
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
 	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
 

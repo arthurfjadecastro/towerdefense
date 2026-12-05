@@ -169,7 +169,7 @@ func test_registro_em_texto_com_as_linhas_novas() -> void:
 	partida.comprar_tropa(_lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	partida.repetir_ultima_tropa()
 	var linhas := partida.registro.como_texto().split("\n")
-	assert_eq("\n".join(linhas.slice(linhas.size() - 8, linhas.size() - 2)), "\n".join([
+	assert_eq("\n".join(linhas.slice(20, 26)), "\n".join([
 		"tropas compradas: 2",
 		"compras por montagem: 1",
 		"compras por repetir: 1",

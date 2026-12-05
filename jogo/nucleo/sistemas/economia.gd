@@ -67,6 +67,14 @@ func receber_antecipacao(premio: Premio) -> void:
 		_registro.ouro_por_antecipacao += maxi(0, premio.ouro)
 
 
+## Retorno por unidade morta (GDD §4.4): entra na hora.
+func receber_retorno(de_comida: int) -> void:
+	de_comida = maxi(0, de_comida)
+	receber_comida(de_comida)
+	if _registro != null:
+		_registro.comida_por_retorno += de_comida
+
+
 ## Falso, sem mudar nada, se não há saldo ou se a quantia é negativa.
 func pagar_comida(quantia: int) -> bool:
 	if quantia < 0 or quantia > comida:
