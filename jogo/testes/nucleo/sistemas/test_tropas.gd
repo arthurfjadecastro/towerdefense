@@ -7,7 +7,7 @@ var tropas: Tropas
 
 
 func before_each() -> void:
-	tropas = Tropas.new()
+	tropas = Tropas.new(Fabrica.formacao_de_teste())
 
 
 func _dois_inf_e_arq() -> Array[FichaUnidade]:
@@ -69,7 +69,7 @@ func _tropas_com_presets() -> Tropas:
 		Fabrica.preset("Pequeno", [Fabrica.infantaria(), Fabrica.infantaria()]),
 		Fabrica.preset("Misto", [Fabrica.infantaria(), Fabrica.arqueiro()]),
 	]
-	return Tropas.new(presets)
+	return Tropas.new(Fabrica.formacao_de_teste(), presets)
 
 
 func test_quantidade_de_presets() -> void:
@@ -99,7 +99,7 @@ func test_guardar_preset_troca_so_o_indicado_e_guarda_copia() -> void:
 
 func test_presets_nao_alteram_a_ficha_da_fase() -> void:
 	var fase_presets: Array[FichaPreset] = [Fabrica.preset("A", [Fabrica.infantaria(), Fabrica.infantaria()])]
-	var com_presets := Tropas.new(fase_presets)
+	var com_presets := Tropas.new(Fabrica.formacao_de_teste(), fase_presets)
 	com_presets.guardar_preset(0, [Fabrica.cavalaria(), Fabrica.cavalaria()] as Array[FichaUnidade])
 	assert_eq(fase_presets[0].unidades[0].linha, FichaUnidade.Linha.INFANTARIA)
 
@@ -185,11 +185,11 @@ func _tropas_da_partida() -> Tropas:
 	relogio = Relogio.new()
 	registro = Registro.new(3)
 	eventos = Eventos.new(relogio)
-	return Tropas.new([] as Array[FichaPreset], Vector2.ZERO, registro, eventos)
+	return Tropas.new(Fabrica.formacao_de_teste(), [] as Array[FichaPreset], Vector2.ZERO, registro, eventos)
 
 
 func test_bandeira_nasce_no_portao() -> void:
-	var t := Tropas.new([] as Array[FichaPreset], Vector2(3, 4))
+	var t := Tropas.new(Fabrica.formacao_de_teste(), [] as Array[FichaPreset], Vector2(3, 4))
 	assert_true(t.bandeira.esta_no_castelo())
 	assert_eq(t.bandeira.ponto, Vector2(3, 4))
 
@@ -248,7 +248,7 @@ func _tropas_da_partida_com_presets() -> Tropas:
 		Fabrica.preset("Pequeno", [Fabrica.infantaria(), Fabrica.infantaria()]),
 		Fabrica.preset("Inválido", [Fabrica.infantaria()]),
 	]
-	return Tropas.new(presets, Vector2.ZERO, registro, eventos)
+	return Tropas.new(Fabrica.formacao_de_teste(), presets, Vector2.ZERO, registro, eventos)
 
 
 func test_colocar_no_lugar_poe_as_unidades_nos_lugares_do_bloco() -> void:

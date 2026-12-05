@@ -238,7 +238,7 @@ func test_unidade_com_alvo_anda_ate_o_contato_e_para() -> void:
 	Ajuda.rodar(partida, 39)
 	assert_almost_eq(unidade.pos.distance_to(Ajuda.ponto_do(partida, inimigo)), sqrt(9.25) - 2.0, 0.001, "chamada 180")
 	Ajuda.rodar(partida, 1)
-	assert_almost_eq(unidade.pos.distance_to(Ajuda.ponto_do(partida, inimigo)), Combate.CONTATO, 0.001, "chamada 181")
+	assert_almost_eq(unidade.pos.distance_to(Ajuda.ponto_do(partida, inimigo)), partida.fase.contato_corpo_a_corpo, 0.001, "chamada 181")
 	var pos_no_contato := unidade.pos
 	Ajuda.rodar(partida, 30)
 	assert_eq(unidade.pos, pos_no_contato)
@@ -279,3 +279,15 @@ func test_inimigo_com_bloqueador_que_nao_existe_e_bloqueado_por_uma_de_verdade()
 	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
 	assert_eq(tropa.unidades[0].alvo, inimigo.id)
 	assert_eq(inimigo.s, 8.0)
+
+
+func test_a_distancia_de_contato_vem_da_fase() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.contato_corpo_a_corpo = 2.0
+	partida = Partida.new(fase)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	# Bloqueado na chamada 141, em s = 7; a unidade para a 2 u dele, não a 1.
+	Ajuda.rodar(partida, 200)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_almost_eq(tropa.unidades[0].pos.distance_to(Ajuda.ponto_do(partida, inimigo)), 2.0, 0.001)

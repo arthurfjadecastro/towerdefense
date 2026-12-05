@@ -91,3 +91,13 @@ func test_tres_presets_da_praia() -> void:
 		assert_true(Composicao.e_valida(preset.unidades), preset.nome)
 		assert_eq(Composicao.custo_de(preset.unidades), esperado[i][1], preset.nome)
 		assert_lte(Composicao.custo_de(preset.unidades), ficha.comida_inicial, preset.nome)
+
+
+func test_medidas_de_formacao_e_de_contato() -> void:
+	assert_eq(ficha.espaco_entre_unidades, 1.0)
+	assert_eq(ficha.unidades_por_fileira, 5)
+	assert_eq(ficha.vagas_por_fileira, 3)
+	assert_eq(ficha.largura_da_vaga, 5.5)
+	assert_eq(ficha.profundidade_da_vaga, 2.5)
+	assert_eq(ficha.distancia_do_mesmo_ponto, 2.5)
+	assert_eq(ficha.contato_corpo_a_corpo, 1.0)

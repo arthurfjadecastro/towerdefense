@@ -4,33 +4,39 @@ extends GutTest
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
+var formacao: Formacao
+
+
+func before_each() -> void:
+	formacao = Fabrica.formacao_de_teste()
+
 
 func _mapa() -> Mapa:
 	return Mapa.new(Fabrica.fase_de_teste())
 
 
 func test_lugares_de_zero_e_vazio() -> void:
-	assert_eq(Formacao.lugares(0).size(), 0)
+	assert_eq(formacao.lugares(0).size(), 0)
 
 
 func test_lugares_de_1() -> void:
-	Ajuda.assert_pontos(self, Formacao.lugares(1), [Vector2(0, 0)])
+	Ajuda.assert_pontos(self, formacao.lugares(1), [Vector2(0, 0)])
 
 
 func test_lugares_de_2() -> void:
-	Ajuda.assert_pontos(self, Formacao.lugares(2), [Vector2(-0.5, 0), Vector2(0.5, 0)])
+	Ajuda.assert_pontos(self, formacao.lugares(2), [Vector2(-0.5, 0), Vector2(0.5, 0)])
 
 
 func test_lugares_de_5_numa_fileira() -> void:
-	Ajuda.assert_pontos(self, Formacao.lugares(5), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0)])
+	Ajuda.assert_pontos(self, formacao.lugares(5), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0)])
 
 
 func test_lugares_de_6_tem_um_atras_no_meio() -> void:
-	Ajuda.assert_pontos(self, Formacao.lugares(6), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(0, 1)])
+	Ajuda.assert_pontos(self, formacao.lugares(6), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(0, 1)])
 
 
 func test_lugares_de_7_tem_dois_atras_centrados() -> void:
-	Ajuda.assert_pontos(self, Formacao.lugares(7), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(-0.5, 1), Vector2(0.5, 1)])
+	Ajuda.assert_pontos(self, formacao.lugares(7), [Vector2(-2, 0), Vector2(-1, 0), Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(-0.5, 1), Vector2(0.5, 1)])
 
 
 func test_lugares_de_10_sao_duas_fileiras_de_cinco() -> void:
@@ -38,17 +44,17 @@ func test_lugares_de_10_sao_duas_fileiras_de_cinco() -> void:
 	for y in 2:
 		for x in 5:
 			esperado.append(Vector2(x - 2, y))
-	Ajuda.assert_pontos(self, Formacao.lugares(10), esperado)
+	Ajuda.assert_pontos(self, formacao.lugares(10), esperado)
 
 
 func test_deslocamento_das_vagas() -> void:
-	assert_eq(Formacao.deslocamento_da_vaga(0), Vector2(0, 0))
-	assert_eq(Formacao.deslocamento_da_vaga(1), Vector2(-5.5, 0))
-	assert_eq(Formacao.deslocamento_da_vaga(2), Vector2(5.5, 0))
-	assert_eq(Formacao.deslocamento_da_vaga(3), Vector2(0, 2.5))
-	assert_eq(Formacao.deslocamento_da_vaga(4), Vector2(-5.5, 2.5))
-	assert_eq(Formacao.deslocamento_da_vaga(5), Vector2(5.5, 2.5))
-	assert_eq(Formacao.deslocamento_da_vaga(6), Vector2(0, 5))
+	assert_eq(formacao.deslocamento_da_vaga(0), Vector2(0, 0))
+	assert_eq(formacao.deslocamento_da_vaga(1), Vector2(-5.5, 0))
+	assert_eq(formacao.deslocamento_da_vaga(2), Vector2(5.5, 0))
+	assert_eq(formacao.deslocamento_da_vaga(3), Vector2(0, 2.5))
+	assert_eq(formacao.deslocamento_da_vaga(4), Vector2(-5.5, 2.5))
+	assert_eq(formacao.deslocamento_da_vaga(5), Vector2(5.5, 2.5))
+	assert_eq(formacao.deslocamento_da_vaga(6), Vector2(0, 5))
 
 
 func test_eixos_na_rota_0() -> void:

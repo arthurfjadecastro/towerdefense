@@ -21,6 +21,13 @@ static func fase_de_teste() -> FichaFase:
 	f.retorno_por_unidade_morta = 0.15
 	f.extra_da_antecipacao = 0.10
 	f.fator_de_reagrupamento = 1.0
+	f.espaco_entre_unidades = 1.0
+	f.unidades_por_fileira = 5
+	f.vagas_por_fileira = 3
+	f.largura_da_vaga = 5.5
+	f.profundidade_da_vaga = 2.5
+	f.distancia_do_mesmo_ponto = 2.5
+	f.contato_corpo_a_corpo = 1.0
 	f.rotas = [
 		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
 		PackedVector2Array([Vector2(-25, 0), Vector2(-5, 0)]),
@@ -32,6 +39,11 @@ static func fase_de_teste() -> FichaFase:
 		preset("Grande", [infantaria(), infantaria(), infantaria(), arqueiro(), arqueiro()]),
 	]
 	return f
+
+
+## A formação com as medidas da fase de teste.
+static func formacao_de_teste() -> Formacao:
+	return Formacao.new(fase_de_teste())
 
 
 static func inimigo(velocidade: float = 1.0, vidas_que_tira: int = 1) -> FichaUnidade:

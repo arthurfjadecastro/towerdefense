@@ -15,12 +15,14 @@ var _presets: Array = []
 var _nomes_dos_presets: Array[String] = []
 var _proximo_id_de_tropa := 1
 var _proximo_id_de_unidade := 1
+var _formacao: Formacao
 var _registro: Registro
 var _eventos: Eventos
 
 
 ## Com `registro` e `eventos`, as ordens e as chegadas também são contadas e avisadas.
-func _init(presets_da_fase: Array[FichaPreset] = [], portao := Vector2.ZERO, registro: Registro = null, eventos: Eventos = null) -> void:
+func _init(formacao: Formacao, presets_da_fase: Array[FichaPreset] = [], portao := Vector2.ZERO, registro: Registro = null, eventos: Eventos = null) -> void:
+	_formacao = formacao
 	for preset in presets_da_fase:
 		_presets.append(preset.unidades.duplicate())
 		_nomes_dos_presets.append(preset.nome)
@@ -178,18 +180,18 @@ func definir_ponto(tropa: Tropa, ponto: Posicao, mapa: Mapa) -> void:
 
 
 ## Do mesmo tipo (as duas na mesma rota, ou as duas no castelo) e a menos de
-## `Formacao.MESMO_PONTO` de distância a pé.
+## `distancia_do_mesmo_ponto` da formação, a pé.
 func no_mesmo_ponto(a: Posicao, b: Posicao, mapa: Mapa) -> bool:
 	if a.rota != b.rota:
 		return false
-	return mapa.distancia_a_pe(a, b) < Formacao.MESMO_PONTO
+	return mapa.distancia_a_pe(a, b) < _formacao.distancia_do_mesmo_ponto()
 
 
 ## Centro da fileira da frente da tropa no mapa: o ponto da posição atual dela mais o
 ## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
 func ancora(tropa: Tropa, mapa: Mapa) -> Vector2:
 	var eixos := Formacao.eixos(tropa.posicao, mapa)
-	return Formacao.no_mapa(mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], Formacao.deslocamento_da_vaga(tropa.vaga))
+	return Formacao.no_mapa(mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _formacao.deslocamento_da_vaga(tropa.vaga))
 
 
 ## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas
@@ -198,7 +200,7 @@ func lugares(tropa: Tropa, mapa: Mapa) -> PackedVector2Array:
 	var eixos := Formacao.eixos(tropa.posicao, mapa)
 	var centro := ancora(tropa, mapa)
 	var pontos := PackedVector2Array()
-	for local in Formacao.lugares(tropa.unidades.size()):
+	for local in _formacao.lugares(tropa.unidades.size()):
 		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
 	return pontos
 

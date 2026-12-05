@@ -46,7 +46,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
-	tropas = Tropas.new(ficha_da_fase.presets, mapa.portao, registro, eventos)
+	tropas = Tropas.new(Formacao.new(ficha_da_fase), ficha_da_fase.presets, mapa.portao, registro, eventos)
 	combate = Combate.new(mapa, ficha_da_fase, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)

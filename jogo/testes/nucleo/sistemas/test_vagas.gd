@@ -8,7 +8,7 @@ var mapa: Mapa
 
 
 func before_each() -> void:
-	tropas = Tropas.new()
+	tropas = Tropas.new(Fabrica.formacao_de_teste())
 	mapa = Mapa.new(Fabrica.fase_de_teste())
 
 
@@ -128,3 +128,17 @@ func test_ordem_para_perto_de_outra_tropa_troca_a_vaga() -> void:
 	tropas.definir_ponto(a, Posicao.na_rota(0, 11.9), mapa)
 	assert_eq(a.vaga, 1)
 	assert_eq(c.vaga, 0)
+
+
+func test_a_largura_da_vaga_vem_da_fase() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_vaga = 8.0
+	var mapa_largo := Mapa.new(fase)
+	var largas := Tropas.new(Formacao.new(fase))
+	var ponto := Posicao.na_rota(0, 10.0)
+	for _i in 2:
+		var tropa := largas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa_largo.portao))
+		largas.definir_ponto(tropa, ponto, mapa_largo)
+	largas.em_campo[1].posicao = ponto.copia()
+	assert_eq(largas.em_campo[1].vaga, 1)
+	assert_almost_eq(largas.ancora(largas.em_campo[1], mapa_largo).distance_to(mapa_largo.ponto_de(ponto)), 8.0, 0.0001, "a 8 u, não a 5,5")

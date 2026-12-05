@@ -177,7 +177,7 @@ func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
 	# A infantaria parou a 1 u de (0,-18), em (0,1644;-17,0136); até 1 u de (0,-15,95) faltam
 	# ≈ 0,076 u: dois passos, contato na chamada 243.
 	_rodar_guardando_os_ultimos_eventos(1)
-	assert_almost_eq(infantaria.pos.distance_to(Ajuda.ponto_do(partida, segundo)), Combate.CONTATO, 0.001, "contato na 243")
+	assert_almost_eq(infantaria.pos.distance_to(Ajuda.ponto_do(partida, segundo)), partida.fase.contato_corpo_a_corpo, 0.001, "contato na 243")
 	# O segundo tinha espera 0 e bate no contato; a infantaria, não: a espera dela vem do golpe
 	# da chamada 241 e só zera na 261.
 	assert_eq(infantaria.vida, 50.0)

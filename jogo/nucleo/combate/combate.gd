@@ -4,9 +4,6 @@ extends RefCounted
 ## combate (alvo, bloqueador, espera, vida e a posição das unidades) e resolve as mortes. A
 ## `Partida` chama as etapas na ordem do passo.
 
-## Corpo a corpo bate a até 1 u do alvo [C].
-const CONTATO := 1.0
-
 ## Um golpe do passo, guardado até todos baterem.
 class Golpe:
 	var dano: float
@@ -102,7 +99,7 @@ func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			var unidade := tropa.unidades[i]
 			var passo := _passo_de(unidade.ficha)
 			if por_id.has(unidade.alvo):
-				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, CONTATO)
+				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:
 				unidade.pos = _aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
 
@@ -206,7 +203,7 @@ func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
-	return unidade.pos.distance_to(_ponto_do(inimigo)) <= CONTATO + Mapa.FOLGA_DO_ALCANCE
+	return unidade.pos.distance_to(_ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
 static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
