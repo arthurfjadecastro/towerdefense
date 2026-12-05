@@ -506,3 +506,35 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 	assert_eq(unidade.alvo, na_frente.id)
 	assert_eq(atras.bloqueador, 0, "o outro continua livre, com a presa")
 	assert_eq(atras.presa, unidade.id)
+
+
+## Não chega ao portão por fora: um arqueiro (não bloqueia) sozinho numa tropa no castelo, em
+## (0,1), atrás do portão. O inimigo da rota 0 cruza o círculo por (0; −25 + s) e fica a 3 u dele
+## em s = 23, (0,-2), chamada 461 (no castelo a pé é linha reta: 3 − 0 ≤ 3, presa possível). Anda
+## 2 u até 1 u dele: para em (0,0), em cima do portão, na chamada 500, com s = 23 (faltam 2 u). A
+## vida só é tirada pelo s: ele bate no arqueiro na 500, 520, …, e o 10º golpe o mata na 680. Na
+## 681, sem presa, volta 2 u até (0,-2): chega na 720 (40 passos). Daí anda os 2 u que faltam e
+## chega ao portão na 760.
+func test_encostado_em_cima_do_portao_nao_tira_vida_antes_de_voltar_ao_caminho() -> void:
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.arqueiro()]), Posicao.no_castelo(Vector2(0, 1)))
+	var arqueiro := tropa.unidades[0]
+	var inimigo := _inimigo()
+	_ate_a_chamada(460)
+	assert_eq(inimigo.presa, 0)
+	_ate_a_chamada(461)
+	assert_eq(inimigo.presa, arqueiro.id)
+	_ate_a_chamada(500)
+	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), partida.mapa.portao)
+	assert_eq(arqueiro.vida, 90.0)
+	for n in range(501, 720):
+		_ate_a_chamada(n)
+		assert_eq(partida.vidas, 20, "chamada %d" % n)
+		assert_true(inimigo.fora_da_rota, "chamada %d" % n)
+	assert_false(partida.tropas.em_campo.has(tropa), "o arqueiro morreu na 680")
+	_ate_a_chamada(720)
+	assert_false(inimigo.fora_da_rota, "de volta ao caminho na 720")
+	assert_almost_eq(inimigo.s, 23.0, 0.0001)
+	_ate_a_chamada(759)
+	assert_eq(partida.vidas, 20)
+	_ate_a_chamada(760)
+	assert_eq(partida.vidas, 19)
