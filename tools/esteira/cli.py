@@ -1,6 +1,6 @@
 """Comandos da esteira chamados pelas skills: `python tools/esteira.py <comando>`.
 
-Comandos de leitura (painel, pendencias, testar, ajuda) nunca escrevem no GitHub
+Comandos de leitura (painel, pendencias, testar, ajuda, progresso) nunca escrevem no GitHub
 e nunca falham: qualquer problema vira mensagem legível e código 0.
 """
 import argparse
@@ -21,6 +21,7 @@ from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, esperando, ler_sprint,
                                   pedidos_para_responder,
                                   renderizar)
+from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
 from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
@@ -418,6 +419,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     rf.add_argument('--hipotese')
     ra = sub.add_parser('rastrear')
     ra.add_argument('--issue', type=int, required=True)
+    sub.add_parser('progresso').add_argument('--pessoa')
     mt = sub.add_parser('metricas')
     mt.add_argument('--sprint', required=True)
     mt.add_argument('--anterior')
@@ -456,9 +458,9 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         except (OSError, ValueError):
             pass
 
-    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear', 'metricas', 'pedidos')
+    leitura = args.comando in ('painel', 'pendencias', 'testar', 'ajuda', 'rastrear', 'metricas', 'pedidos', 'progresso')
     pessoa = _pessoa(getattr(args, 'pessoa', None))
-    if leitura and args.comando not in ('rastrear', 'metricas') and not pessoa:
+    if leitura and args.comando not in ('rastrear', 'metricas', 'progresso') and not pessoa:
         print(SEM_PESSOA)
         return 0
     if args.comando in ('homologar', 'aprovar', 'responder', 'registrar-decisao') and not pessoa:
@@ -470,6 +472,12 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         return 0 if leitura else 1
     if args.comando == 'rastrear':
         print(rastrear(gh, args.issue))
+        return 0
+    if args.comando == 'progresso':
+        try:
+            print(texto_do_progresso(coletar_progresso(gh, ler_sprint(str(ROADMAP)), pessoa)))
+        except Exception as e:  # leitura nunca quebra a sessão
+            print(f'GitHub indisponível ({e}).')
         return 0
     if args.comando == 'metricas':
         try:
