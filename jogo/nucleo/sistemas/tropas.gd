@@ -105,6 +105,24 @@ func no_mesmo_ponto(a: Posicao, b: Posicao, mapa: Mapa) -> bool:
 	return mapa.distancia_a_pe(a, b) < Formacao.MESMO_PONTO
 
 
+## Centro da fileira da frente da tropa no mapa: o ponto da posição atual dela mais o
+## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
+func ancora(tropa: Tropa, mapa: Mapa) -> Vector2:
+	var eixos := Formacao.eixos(tropa.posicao, mapa)
+	return Formacao.no_mapa(mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], Formacao.deslocamento_da_vaga(tropa.vaga))
+
+
+## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas
+## unidades que existem agora.
+func lugares(tropa: Tropa, mapa: Mapa) -> PackedVector2Array:
+	var eixos := Formacao.eixos(tropa.posicao, mapa)
+	var centro := ancora(tropa, mapa)
+	var pontos := PackedVector2Array()
+	for local in Formacao.lugares(tropa.unidades.size()):
+		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
+	return pontos
+
+
 func esta_no_ponto(tropa: Tropa, mapa: Mapa) -> bool:
 	return mapa.distancia_a_pe(tropa.posicao, tropa.ponto_de_defesa) <= Partida.FOLGA_DA_CHEGADA
 
