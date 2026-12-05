@@ -43,7 +43,7 @@ class Grupo:
 		tropa = da_tropa
 		_mapa = mapa
 		posicao = tropa.posicao
-		ponto = mapa.ponto_de(posicao)
+		ponto = tropa.centro_do_alcance(mapa)
 		for unidade in tropa.unidades:
 			alcance = maxf(alcance, unidade.ficha.raio)
 

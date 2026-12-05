@@ -33,6 +33,41 @@ func fichas() -> Array[FichaUnidade]:
 	return lista
 
 
+## O alcance de quem atira nela, em linha reta (GDD §11.4): o maior raio entre as vivas; 0 se não
+## tem quem atire. É o que a tela mostra.
+func alcance_de_quem_atira() -> float:
+	return maxf(maior_raio(true), 0.0)
+
+
+## O alcance do corpo a corpo dela, a pé (GDD §11.1): o maior raio entre as vivas; 0 se não tem.
+func alcance_do_corpo_a_corpo() -> float:
+	return maxf(maior_raio(false), 0.0)
+
+
+## Onde o raio dela é medido agora (GDD §11.1 e §5.3): onde ela está. Parada, é o ponto de defesa;
+## andando ou lutando no caminho, a posição atual.
+func centro_do_alcance(mapa: Mapa) -> Vector2:
+	return mapa.ponto_de(posicao)
+
+
+## Chegou ao ponto de defesa (e está nele).
+func esta_no_ponto(mapa: Mapa) -> bool:
+	return mapa.distancia_a_pe(posicao, ponto_de_defesa) <= Mapa.FOLGA_DA_CHEGADA
+
+
+## `&"parada"` no ponto de defesa; fora dele, `&"lutando_no_caminho"` se parou para lutar (GDD
+## §5.3), `&"recuando"` se anda ignorando quem soltou (GDD §11.5) e `&"andando"` se só anda.
+## Parada para lutar não está andando, tenha ou não quem ignorar.
+func situacao(mapa: Mapa) -> StringName:
+	if esta_no_ponto(mapa):
+		return &"parada"
+	if lutando_no_caminho:
+		return &"lutando_no_caminho"
+	if not recuando_de.is_empty():
+		return &"recuando"
+	return &"andando"
+
+
 ## O maior raio entre as unidades vivas dela que atiram (`atiram`) ou que lutam corpo a corpo; -1
 ## se não tem nenhuma viva dessa medida (a regra separa "ninguém" de uma unidade de raio 0).
 func maior_raio(atiram: bool) -> float:
