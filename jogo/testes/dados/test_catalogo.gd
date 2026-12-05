@@ -110,3 +110,9 @@ func test_no_marco_1_nenhuma_evolucao_da_torre_exige_era() -> void:
 func test_segunda_evolucao_da_torre_da_a_terceira_flecha() -> void:
 	# Proposta aguardando o John (#58).
 	assert_eq(Catalogo.torre().niveis[2].flechas_por_disparo, 3)
+
+
+func test_todo_inimigo_fraco_tira_uma_vida() -> void:
+	# GDD §3.4: o inimigo comum tira 1 vida do castelo.
+	for id in Catalogo.INIMIGOS:
+		assert_eq(Catalogo.unidade(id).vidas_que_tira, 1, "vidas que %s tira" % id)

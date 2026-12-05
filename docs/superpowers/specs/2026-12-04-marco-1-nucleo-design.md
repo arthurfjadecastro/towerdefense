@@ -114,7 +114,7 @@ O **relógio** converte tempo real em passos: recebe o tempo do quadro, respeita
 Comandos: `chamar_primeira_onda`, `antecipar_onda(origem)`, `comprar_tropa(composição)`, `repetir_ultima_tropa`, `comprar_preset(faixa)`, `mover_bandeira(ponto)`, `mover_tropa(tropa, ponto)`, `construir_torre(ponto)`, `evoluir_torre(torre)`, `desistir`, `pausar_menu`, `pausar_tatica`, `retomar`, `definir_velocidade(1 ou 2)`.
 
 - Cada comando devolve se foi aceito e, se não, o motivo (saldo, pausa, fora do mapa).
-- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só `retomar` e as próprias pausas funcionam.
+- A D6 vale: todo comando de jogo funciona em tempo de partida, com ou sem onda. Em pausa só funcionam `retomar`, as próprias pausas e `desistir` (que sai do menu de pausa).
 - Na pausa tática o jogador **olha e seleciona** (isso é da tela), mas nenhum comando de jogo é aceito (GDD §3.2 e D6).
 - `desistir` encerra com derrota (GDD §3.4).
 - Os comandos aceitos ficam numa lista `(passo, comando, dados)`: é o que permite repetir uma partida igual.

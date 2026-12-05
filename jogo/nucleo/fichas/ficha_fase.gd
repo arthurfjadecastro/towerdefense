@@ -15,3 +15,8 @@ extends Resource
 @export var limites: Rect2
 ## u por segundo de quem tem velocidade 1,0.
 @export var velocidade_base: float
+## Vidas do castelo no começo da fase (GDD §3.4).
+@export var vidas: int
+## Menor número de vidas que ainda vale 3 estrelas, e 2 estrelas; abaixo disso, 1.
+@export var estrelas_3_a_partir_de: int
+@export var estrelas_2_a_partir_de: int

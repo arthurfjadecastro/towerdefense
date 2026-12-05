@@ -62,3 +62,10 @@ func test_infantaria_atravessa_cada_rota_em_40_a_55_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
 		assert_between(tempo, 40.0, 55.0, "tempo da rota %d" % i)
+
+
+func test_vidas_e_estrelas_do_gdd() -> void:
+	# GDD §3.4: de 20 a 17 vidas, três estrelas; de 16 a 10, duas; de 9 a 1, uma.
+	assert_eq(ficha.vidas, 20)
+	assert_eq(ficha.estrelas_3_a_partir_de, 17)
+	assert_eq(ficha.estrelas_2_a_partir_de, 10)
