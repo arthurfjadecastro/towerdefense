@@ -14,6 +14,12 @@ static func fase_de_teste() -> FichaFase:
 	f.vidas = 20
 	f.estrelas_3_a_partir_de = 17
 	f.estrelas_2_a_partir_de = 10
+	f.comida_inicial = 1000
+	f.ouro_inicial = 1000
+	f.renda_de_comida_por_segundo = 1
+	f.renda_de_ouro_por_segundo = 1
+	f.retorno_por_unidade_morta = 0.15
+	f.extra_da_antecipacao = 0.10
 	f.rotas = [
 		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
 		PackedVector2Array([Vector2(-25, 0), Vector2(-5, 0)]),
@@ -39,6 +45,8 @@ static func inimigo(velocidade: float = 1.0, vidas_que_tira: int = 1) -> FichaUn
 	u.velocidade = velocidade
 	u.vidas_que_tira = vidas_que_tira
 	u.pontos_de_onda = 1
+	u.comida_por_abate = 15
+	u.ouro_por_abate = 8
 	return u
 
 

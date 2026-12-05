@@ -69,3 +69,12 @@ func test_vidas_e_estrelas_do_gdd() -> void:
 	assert_eq(ficha.vidas, 20)
 	assert_eq(ficha.estrelas_3_a_partir_de, 17)
 	assert_eq(ficha.estrelas_2_a_partir_de, 10)
+
+
+func test_economia_da_praia() -> void:
+	assert_eq(ficha.comida_inicial, 1000)
+	assert_eq(ficha.ouro_inicial, 1000)
+	assert_eq(ficha.renda_de_comida_por_segundo, 1)
+	assert_eq(ficha.renda_de_ouro_por_segundo, 1)
+	assert_eq(ficha.retorno_por_unidade_morta, 0.15)
+	assert_eq(ficha.extra_da_antecipacao, 0.10)
