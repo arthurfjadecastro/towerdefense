@@ -1,23 +1,52 @@
 class_name Tropas
 extends RefCounted
-## As tropas do jogador em campo e a última composição comprada (GDD §5.1).
+## As tropas do jogador em campo, a bandeira de reunião, a última composição comprada e os
+## presets (GDD §5.1 a §5.3).
 
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
+## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
+var bandeira: Posicao
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
 var _nomes_dos_presets: Array[String] = []
 var _proximo_id_de_tropa := 1
 var _proximo_id_de_unidade := 1
+var _registro: Registro
+var _eventos: Eventos
 
 
-func _init(presets_da_fase: Array[FichaPreset] = []) -> void:
+## Com `registro` e `eventos`, as ordens e as chegadas também são contadas e avisadas.
+func _init(presets_da_fase: Array[FichaPreset] = [], portao := Vector2.ZERO, registro: Registro = null, eventos: Eventos = null) -> void:
 	for preset in presets_da_fase:
 		_presets.append(preset.unidades.duplicate())
 		_nomes_dos_presets.append(preset.nome)
+	bandeira = Posicao.no_castelo(portao)
+	_registro = registro
+	_eventos = eventos
+
+
+## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
+## que já existem: só as próximas compras vão para o lugar novo.
+func mover_bandeira(ponto: Vector2, mapa: Mapa) -> void:
+	bandeira = mapa.posicao_mais_proxima(ponto)
+	if _registro != null:
+		_registro.registrar_movimento_da_bandeira()
+
+
+## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
+## de onde está, em bloco: não existe ordem para uma unidade só. Devolve uma `Recusa`.
+func mandar(id_da_tropa: int, ponto: Vector2, mapa: Mapa) -> StringName:
+	var tropa := por_id(id_da_tropa)
+	if tropa == null:
+		return Recusa.TROPA_INEXISTENTE
+	definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
+	if _registro != null:
+		_registro.registrar_ordem_de_movimento()
+	return Recusa.NENHUMA
 
 
 func quantidade_de_presets() -> int:
@@ -165,4 +194,6 @@ func mover(mapa: Mapa, velocidade_base: float) -> Array[Tropa]:
 		if esta_no_ponto(tropa, mapa):
 			tropa.posicao = tropa.ponto_de_defesa.copia()
 			chegaram.append(tropa)
+			if _eventos != null:
+				_eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 	return chegaram

@@ -30,8 +30,10 @@ var economia: Economia
 var tropas: Tropas
 var combate: Combate
 var castelo: Castelo
-## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
-var bandeira: Posicao
+## A bandeira de reunião, que é das tropas.
+var bandeira: Posicao:
+	get:
+		return tropas.bandeira
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
@@ -45,11 +47,10 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
-	tropas = Tropas.new(ficha_da_fase.presets)
+	tropas = Tropas.new(ficha_da_fase.presets, mapa.portao, registro, eventos)
 	combate = Combate.new(mapa, ficha_da_fase, registro, eventos)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
-	bandeira = Posicao.no_castelo(mapa.portao)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas), registro, eventos)
 
 
@@ -71,7 +72,7 @@ func avancar_passo() -> void:
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	combate.decidir_bloqueios(tropas, inimigos)
 	_inimigos.mover()
-	_mover_tropas()
+	tropas.mover(mapa, fase.velocidade_base)
 	combate.mover_unidades(tropas, inimigos)
 	combate.trocar_golpes(tropas, inimigos)
 	combate.resolver_mortes(tropas, inimigos, economia)
@@ -180,32 +181,23 @@ func repetir_ultima_tropa() -> StringName:
 	return Recusa.NENHUMA
 
 
-## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas
-## tropas que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
+## Move a bandeira (GDD §5.2): só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
 func mover_bandeira(ponto: Vector2) -> StringName:
 	var recusa := _recusa_de_momento()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	bandeira = mapa.posicao_mais_proxima(ponto)
-	registro.registrar_movimento_da_bandeira()
-	comandos.append(Comando.new(relogio.passo, &"mover_bandeira", { "x": ponto.x, "y": ponto.y }))
-	return Recusa.NENHUMA
+	if recusa == Recusa.NENHUMA:
+		tropas.mover_bandeira(ponto, mapa)
+	return _registrar_se_aceito(recusa, &"mover_bandeira", { "x": ponto.x, "y": ponto.y })
 
 
-## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a
-## partir de onde está, em bloco: não existe ordem para uma unidade só. Devolve uma `Recusa`.
+## Manda a tropa para outro ponto (GDD §5.3). A ordem encerra o combate dela (GDD §11.2 e
+## §11.5). Devolve uma `Recusa`.
 func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var recusa := _recusa_de_momento()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	var tropa := tropas.por_id(id_da_tropa)
-	if tropa == null:
-		return Recusa.TROPA_INEXISTENTE
-	combate.soltar_tropa(tropa, inimigos)
-	tropas.definir_ponto(tropa, mapa.posicao_mais_proxima(ponto), mapa)
-	registro.registrar_ordem_de_movimento()
-	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))
-	return Recusa.NENHUMA
+	if recusa == Recusa.NENHUMA:
+		recusa = tropas.mandar(id_da_tropa, ponto, mapa)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
+	return _registrar_se_aceito(recusa, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
 
 
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
@@ -286,11 +278,6 @@ func _etapa_de_ondas() -> void:
 	for entrada in ondas.entradas_do_passo(relogio.passo):
 		_inimigos.criar(entrada.ficha, entrada.rota, entrada.onda)
 	entrada_encerrada = ondas.entrada_encerrada()
-
-
-func _mover_tropas() -> void:
-	for tropa in tropas.mover(mapa, fase.velocidade_base):
-		eventos.emitir(Evento.Tipo.TROPA_CHEGOU, 0, -1, tropa.id)
 
 
 ## A derrota vem antes da vitória.

@@ -171,3 +171,68 @@ func test_tropa_sem_unidades_nao_anda_e_nao_tem_velocidade() -> void:
 		assert_eq(tropas.mover(mapa, 1.0).size(), 0)
 	assert_eq(tropa.posicao.ponto, Vector2.ZERO)
 	assert_true(tropa.posicao.esta_no_castelo())
+
+
+# Bandeira, ordem de movimento e chegada (GDD §5.2 e §5.3), com registro e eventos.
+
+var relogio: Relogio
+var registro: Registro
+var eventos: Eventos
+
+
+## Tropas como a partida monta: portão em (0,0), com registro e eventos.
+func _tropas_da_partida() -> Tropas:
+	relogio = Relogio.new()
+	registro = Registro.new(3)
+	eventos = Eventos.new(relogio)
+	return Tropas.new([] as Array[FichaPreset], Vector2.ZERO, registro, eventos)
+
+
+func test_bandeira_nasce_no_portao() -> void:
+	var t := Tropas.new([] as Array[FichaPreset], Vector2(3, 4))
+	assert_true(t.bandeira.esta_no_castelo())
+	assert_eq(t.bandeira.ponto, Vector2(3, 4))
+
+
+func test_mover_bandeira_vai_ao_ponto_valido_mais_proximo_e_conta() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var t := _tropas_da_partida()
+	t.mover_bandeira(Vector2(-40, 3), mapa)
+	assert_eq(t.bandeira.rota, 1)
+	assert_almost_eq(t.bandeira.s, 0.0, 0.0001)
+	t.mover_bandeira(Vector2(1, 1), mapa)
+	assert_true(t.bandeira.esta_no_castelo())
+	assert_eq(registro.movimentos_da_bandeira, 2)
+
+
+func test_mandar_tropa_que_nao_existe_e_recusado() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var t := _tropas_da_partida()
+	assert_eq(t.mandar(1, Vector2(0, -15), mapa), Recusa.TROPA_INEXISTENTE)
+	assert_eq(registro.ordens_de_movimento, 0)
+
+
+func test_mandar_da_o_ponto_mais_proximo_e_conta() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var t := _tropas_da_partida()
+	var tropa := t.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2.ZERO))
+	assert_eq(t.mandar(tropa.id, Vector2(2, -15), mapa), Recusa.NENHUMA)
+	assert_eq(tropa.ponto_de_defesa.rota, 0)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
+	assert_eq(registro.ordens_de_movimento, 1)
+
+
+func test_mover_avisa_a_chegada() -> void:
+	var mapa := Mapa.new(Fabrica.fase_de_teste())
+	var t := _tropas_da_partida()
+	var tropa := t.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2.ZERO))
+	t.definir_ponto(tropa, Posicao.no_castelo(Vector2(0.01, 0)), mapa)
+	relogio.passo = 12
+	t.mover(mapa, 1.0)
+	var recolhidos := eventos.recolher()
+	assert_eq(recolhidos.size(), 1)
+	assert_eq(recolhidos[0].tipo, Evento.Tipo.TROPA_CHEGOU)
+	assert_eq(recolhidos[0].passo, 12)
+	assert_eq(recolhidos[0].valor, tropa.id)
+	assert_eq(recolhidos[0].inimigo, 0)
+	assert_eq(recolhidos[0].rota, -1)
