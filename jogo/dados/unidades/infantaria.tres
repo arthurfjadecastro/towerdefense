@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FichaUnidade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"infantaria"
+nome = "Infantaria"
+lado = 0
+linha = 0
+nivel = 1
+vida = 200.0
+ataque = 20.0
+defesa = 20.0
+intervalo = 1.0
+raio = 3.0
+velocidade = 1.0
+bloqueio = 1
+a_distancia = false
+custo_comida = 70
+pontos_de_onda = 0
+comida_por_abate = 0
+ouro_por_abate = 0
