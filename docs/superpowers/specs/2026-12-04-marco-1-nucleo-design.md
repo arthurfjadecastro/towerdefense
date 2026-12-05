@@ -151,19 +151,19 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 
 - **Quando o inimigo corpo a corpo para.** Só quando é bloqueado, ou quando um arqueiro do jogador entra no raio dele (aí ele vai até o arqueiro, GDD §11.4). Com todas as unidades por perto já ocupadas, o excedente segue a rota (GDD §5.6). Um arqueiro pode ser atacado por qualquer número de inimigos. [P]
 - **De onde o raio é medido.** O da tropa parte do **ponto de defesa**, não de onde a unidade está no momento; senão a tropa seria arrastada rota acima. O do inimigo e o da torre partem de onde eles estão. [P] (#105)
-- **Corpo a corpo mede a pé; quem atira mede em linha reta.** Então arqueiros e torre alcançam outra rota; infantaria e cavalaria não correm para ela (GDD §11.1). [P]
+- **Corpo a corpo mede a pé; quem atira mede em linha reta.** Então arqueiros e torre alcançam outra rota; infantaria e cavalaria não correm para ela (GDD §11.1). Decidido no #65.
 - **Contato:** corpo a corpo bate a até 1 u do alvo. [C]
 - **Primeiro golpe:** imediato se o intervalo já acabou; o intervalo é estado da unidade e conta sempre (GDD §11.5).
 - **Quem bloqueia quem:** o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima. [P] (#105)
 - **O inimigo bloqueado para na hora**, mesmo que a unidade ainda precise andar até ele; nesse tempo nenhum dos dois bate. [P] (#105)
 - **O raio do inimigo corpo a corpo** só é usado contra arqueiros do jogador (história dos arqueiros). Contra corpo a corpo, quem decide o encontro é o raio da tropa. [C]
 - **Retirada:** A ordem de mover encerra o combate da tropa na hora (GDD §11.2) e solta os inimigos. Enquanto a tropa não chega ao destino, ela e os inimigos que ela soltou se ignoram; outros inimigos no caminho ainda a fazem parar e lutar (GDD §5.3 e §11.5). [C]
-- **Arqueiro inimigo não atira em quem está recuando.** [P]
+- **Arqueiro inimigo não atira em quem está recuando.** Decidido no #66.
 - **Projéteis:** têm velocidade, seguem o alvo, somem se ele morrer antes e continuam depois de uma nova ordem (GDD §11.7). A flecha nasce no ponto da torre e, a cada passo, anda em linha reta rumo ao ponto atual do alvo; chega quando falta no máximo o que ela anda num passo. O dano `Dano.por_golpe(ataque, defesa do alvo)` entra no mesmo acúmulo do passo que os golpes (`Combate.somar_dano`), com a fonte de quem atirou: não há outro caminho de dano, de morte nem de contagem de abate. Alvo que morreu ou chegou ao castelo: a flecha some, sem buscar outro. A flecha leva o ataque do nível da torre no momento do lançamento e continua depois de a torre trocar de alvo ou ser evoluída. [C]
 - **Disparo da torre (GDD §9):** com alvo e a espera zerada, a primeira flecha sai no passo e as outras do disparo a cada pausa da ficha (0,15 s); a espera volta ao intervalo do nível e diminui 1 por passo, com ou sem alvo. Cada flecha restante vai contra o alvo que a torre tiver no momento dela; sem alvo, é perdida. Com pausa 0, sai uma flecha por passo (o passo é a menor unidade de tempo). Um disparo novo descarta as flechas que faltavam do anterior (com os dados de hoje isso não acontece: a sequência acaba antes do intervalo). O disparo usa o alvo escolhido antes do movimento, mesmo que ele tenha acabado de sair do raio. [C]
 - **Abate (GDD §11.7 e registro):** é de quem deu o último golpe do passo na ordem do acúmulo (flechas primeiro, golpes corpo a corpo depois), mesmo que esse golpe tenha descontado 0 porque outro dano do mesmo passo já tinha zerado a vida. O dano fica com cada fonte, só o que de fato saiu da vida; o abate, com a última. [C]
-- **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer, mesmo bloqueado e mesmo com outro mais perto ou mais avançado; morto (ou chegado ao castelo), passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo dentro dele (empate, menor id). Com inimigos de rotas diferentes vale a mesma regra. Dois que entram no mesmo passo entram na ordem dos ids. O raio é o do nível atual, medido em linha reta do ponto da torre [P] (#65).
-- **2ª evolução da torre:** o GDD §9 exige a 2ª era, que é do Marco 2, mas a D2 pôs a evolução no Marco 1. No Marco 1 ela fica liberada sem era. [P]
+- **Trava da torre (GDD §9), ao pé da letra:** fica no primeiro inimigo que entrou no raio até ele morrer, mesmo bloqueado e mesmo com outro mais perto ou mais avançado; morto (ou chegado ao castelo), passa ao que entrou depois; se o alvo sai vivo do raio, passa ao mais próximo dentro dele (empate, menor id). Com inimigos de rotas diferentes vale a mesma regra. Dois que entram no mesmo passo entram na ordem dos ids. O raio é o do nível atual, medido em linha reta do ponto da torre (decidido no #65).
+- **2ª evolução da torre:** o GDD §9 exige a 2ª era, que é do Marco 2, mas a D2 pôs a evolução no Marco 1. No Marco 1 ela fica liberada sem era (decidido no #68; a exigência de era volta no Marco 2).
 
 ### 8. Tropas
 
@@ -175,10 +175,15 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 
 ### 9. Espera e antecipação (GDD §3.1, §4.3, D4)
 
+Decidido pelo John no #67 (opção C, 2026-12-05): "A 1ª onda só começa quando o jogador aciona o sinalizador. A partir da 2ª, as ondas são automáticas: cada onda dura 75 s, contados do início dela. O sinalizador da próxima onda aparece nos últimos 15 s, e só então o jogador pode antecipar. Não há antecipação em cadeia. Com inimigos vivos, as ondas se somam. Renda do tempo pulado e extra de até 10% como no GDD §4.3, contados dentro da janela de 15 s."
+
 - A primeira onda só começa pelo sinalizador. A renda por tempo começa aí.
-- A espera de 75 s conta **a partir do início da onda anterior**, haja ou não inimigos vivos (a fase fica com cerca de 12 a 13 minutos mais a preparação, dentro da estimativa de 12 a 16 da H-13). [P]
-- Antecipar soma as ondas e pode ser feito em cadeia. [P]
-- Ao antecipar, o jogador recebe a renda do tempo pulado mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, proporcional ao tempo que faltava. [P] A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
+- Cada onda seguinte começa sozinha 75 s depois do **início** da anterior (antecipada ou não), haja ou não inimigos vivos; as ondas se somam.
+- O sinalizador da próxima onda só aparece antes da primeira onda e nos últimos 15 s da espera (a janela é dado da fase: `janela_de_antecipacao`). Só nessa janela se pode antecipar; fora dela o comando é recusado (`fora_da_janela`) e não paga nada.
+- Não há cadeia: como a onda antecipada começa agora e a seguinte só abre a janela 60 s depois, não há como antecipar duas seguidas. Não existe código próprio para isso.
+- Ao antecipar, o jogador recebe a renda do tempo pulado (no máximo 15 s) mais o extra: até 10% do que a onda rende em abates, em Comida e em Ouro, máximo quando a janela abre e zero no fim dela. A renda do tempo pulado conta só os segundos inteiros, porque Comida e Ouro são inteiros. [C]
+- Com janela maior ou igual à espera, a janela fica sempre aberta e vale a espera inteira; com janela 0, nunca se antecipa. [C]
+- O texto da barra do topo (`Onda x de y · próxima em N s`) aparece o tempo todo, só como informação. [C]
 - O comando guarda a origem (botão ou toque duplo), para a H-14.
 
 ### 10. Tela da partida
@@ -186,7 +191,7 @@ Leituras do GDD que este desenho adota. As marcadas [P] viraram pedido para o Jo
 - Câmera 2,5D inclinada, a variante B do greybox (#20), até a H-04 ter resposta (#59). Câmera e enquadramento ficam isolados para trocar sem mexer no resto. [C]
 - Formas simples no lugar da arte, com as cores do GDD §5.4 e um número ou emblema por tropa.
 - Cada unidade é uma peça simples reaproveitada entre quadros, e as barras de vida saem num desenho só: o celular precisa aguentar a onda 10 (H-12). A primeira tela já vem com um teste de carga. O desenho em lote (`MultiMesh`) foi tentado e descartado: no export web as instâncias alteradas depois do primeiro quadro saíam erradas.
-- HUD: recursos e onda no topo, vidas, sinalizador na base da rota, ações na lateral, painel do castelo embaixo (GDD §13). O painel do castelo fica fechado na pausa tática. [P]
+- HUD: recursos e onda no topo, vidas, sinalizador na base da rota, ações na lateral, painel do castelo embaixo (GDD §13). O painel do castelo fica fechado na pausa tática (decidido no #69).
 - O botão Jogar da tela inicial abre a fase.
 
 ### 11. Registro da partida (P0-08)
@@ -222,7 +227,8 @@ Base da pilha: PR #61 (#60, os testes do jogo falham quando um arquivo de teste 
 | N8 | Combate mínimo: raios, bloqueio, ataque e morte | N7c |
 | N10 | Torre: construir, flechas, trava de alvo e evoluções | N4, N6 |
 | T5 | Torres na tela: construir e evoluir | T4, N10 |
-| N9a | Bloqueio completo: garantido, herança e troca do excedente | N8 |
+| N11 | Ondas como o John decidiu (#67): sinalizador e antecipação só nos últimos 15 s da espera | N5, N6, T2 |
+| N9a | Bloqueio completo: garantido, herança e troca do excedente, e o excedente que para e ataca (#64) | N8 |
 | N9b | Arqueiros dos dois lados | N9a, N10 |
 | N9c | Retirada e movimento durante o combate | N9b |
 | T6 | Pausas, 2x, desistir e tela de resultado | T5 |
@@ -231,23 +237,23 @@ Base da pilha: PR #61 (#60, os testes do jogo falham quando um arquivo de teste 
 
 ## O que depende do John
 
-Em todos, o desenvolvimento segue com a proposta; a resposta do John troca um dado ou um ponto do código.
+Nos que ainda esperam, o desenvolvimento segue com a proposta; a resposta do John troca um dado ou um ponto do código. As linhas marcadas como decididas já valem e estão no jogo.
 
-| Assunto | Proposta usada enquanto isso | Pedido |
+| Assunto | Proposta ou decisão | Pedido |
 |---|---|---|
 | Metas e tabela de status v0 | `docs/STATUS_V0.md` do PR #55 | Homologação do PR #55 |
-| Efeito da 2ª evolução da torre | Terceira flecha por disparo | #58 |
-| 2ª evolução da torre sem era no Marco 1 | Liberada | #68 |
-| Quando o inimigo corpo a corpo para | Só bloqueado ou com arqueiro no raio | #64 |
-| Arqueiros e torre atiram entre rotas | Sim, em linha reta | #65 |
-| Arqueiro inimigo atira em quem recua | Não | #66 |
-| Espera, antecipação em cadeia e extra | Seção 9 | #67 |
-| Painel do castelo na pausa tática | Fechado | #69 |
+| Efeito da 2ª evolução da torre | **Decidido no #58 (opção A):** terceira flecha por disparo | #58 |
+| 2ª evolução da torre sem era no Marco 1 | **Decidido no #68 (opção A):** liberada; a exigência de era volta no Marco 2 | #68 |
+| Quando o inimigo corpo a corpo para | **Decidido no #64 (opção B):** para e ataca qualquer unidade do jogador no raio dele; só avança sem ninguém vivo no raio. Entra na história N9a | #64 |
+| Arqueiros e torre atiram entre rotas | **Decidido no #65 (opção A):** sim, quem atira mede em linha reta | #65 |
+| Arqueiro inimigo atira em quem recua | **Decidido no #66 (opção A):** não | #66 |
+| Espera, antecipação em cadeia e extra | **Decidido no #67 (opção C):** seção 9 | #67 |
+| Painel do castelo na pausa tática | **Decidido no #69 (opção A):** fechado; na pausa tática só se olha o mapa e se toca em tropas e torres para ver as informações | #69 |
 | Onde o inimigo tira a vida | No fim da rota, na borda do círculo | #83 |
 | Vitória com o último inimigo chegando ao castelo | Vale, se sobram vidas | #84 |
-| Lista das 10 ondas | Orçamento do GDD §12 com os pontos da D3, quantidade crescendo de 10 a 23 | #80 |
-| Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
-| Recompensa por abate em cada nível | 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
+| Lista das 10 ondas | **Decidido no #80 (opção A):** ponto de partida, a ajustar depois do teste do Marco 1. Orçamento do GDD §12 com os pontos da D3, quantidade crescendo de 10 a 23 | #80 |
+| Medidas do mapa: comprimento das rotas, velocidade, pontos de torre | **Decidido no #74 (opção A):** ponto de partida, a ajustar depois do teste. Rotas de cerca de 60 u, infantaria a 1,2 u/s, 4 pontos | #74 |
+| Recompensa por abate em cada nível | **Decidido no #81 (opção A):** ponto de partida. 15, 18 e 20 de Comida; 8, 9 e 10 de Ouro; sem crescer por onda | #81 |
 | Presets: o que cada faixa compra | Três composições fixas | quando a proposta existir (N7a) |
 | Regras de bloqueio: raio do ponto de defesa, inimigo para na hora, o mais avançado primeiro | Como está no combate mínimo | #105 |
 
