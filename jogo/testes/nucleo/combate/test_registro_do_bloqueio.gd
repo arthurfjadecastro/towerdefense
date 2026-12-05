@@ -156,3 +156,20 @@ func test_quem_nunca_entra_no_alcance_nao_conta() -> void:
 	_ate_a_chamada(499)
 	assert_eq(partida.registro.valor_de(PASSARAM), "")
 	assert_eq(partida.registro.valor_de(ATACARAM), "")
+
+
+func test_quem_chega_ao_portao_ao_alcance_de_uma_tropa_que_nunca_o_bloqueou_passou_por_ela() -> void:
+	# Arqueiros no portão, postos na vaga do lado: a tropa defende (0,0) e as unidades ficam em (5;0)
+	# e (6;0), a mais de 5 u de quem cruza o círculo por x = 0 (nunca no raio dele). Pela rota 0 ele
+	# entra no alcance (3 u do portão) em s = 22 e não sai mais: chega ao portão na chamada 500 e
+	# tira a vida. A passagem conta no passo da chegada [C].
+	var tropa := Fabrica.tropa_parada(partida, _arqueiros(2), Posicao.no_castelo(Vector2.ZERO))
+	tropa.vaga = 1
+	partida.tropas.colocar_no_lugar(tropa)
+	partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
+	_ate_a_chamada(499)
+	assert_eq(partida.registro.valor_de(PASSARAM), "")
+	_ate_a_chamada(500)
+	assert_eq(partida.vidas, 19)
+	assert_eq(partida.registro.valor_de(PASSARAM), "0, 1")
+	assert_eq(partida.registro.valor_de(ATACARAM), "")

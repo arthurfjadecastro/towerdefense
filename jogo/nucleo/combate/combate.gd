@@ -300,6 +300,12 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
+## Quem chegou ao portão ao alcance de uma tropa parada que nunca o bloqueou passou por ela
+## (registro do bloqueio, em `Passagens`).
+func contar_chegadas(tropas: Tropas, chegaram: Array[Inimigo]) -> void:
+	_passagens.contar_chegadas(tropas, chegaram)
+
+
 ## O inimigo saiu (morreu): quem o bloqueava fica sem alvo e volta para o seu lugar.
 func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 	for tropa in tropas.em_campo:
