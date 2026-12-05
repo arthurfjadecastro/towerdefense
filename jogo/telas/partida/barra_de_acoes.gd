@@ -1,14 +1,22 @@
 class_name BarraDeAcoes
-extends VBoxContainer
-## A coluna de ações na lateral direita da área do mapa (GDD §13). Só mostra e avisa: quem
-## manda comando é a tela. Os botões têm pelo menos 120 x 120 px.
+extends GridContainer
+## As ações na lateral direita da área do mapa (GDD §13), em uma coluna ou, nas telas baixas,
+## em duas (a tela decide). Só mostra e avisa: quem manda comando é a tela. Os botões têm pelo
+## menos 120 x 120 px.
 
+signal pausa_pedida
+signal velocidade_pedida
 signal bandeira_pedida
 signal castelo_pedido
 
 const LADO := 140
 const TAMANHO_DO_TEXTO := 30
 const SEPARACAO := 16
+
+var _pausa: Button
+var _velocidade: Button
+var _bandeira: Button
+var _castelo: Button
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%BotaoBandeira` etc.) valerem nela.
@@ -18,9 +26,29 @@ func montar(dono: Node) -> void:
 	unique_name_in_owner = true
 	owner = dono
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", SEPARACAO)
-	_botao("BotaoBandeira", "Bandeira", dono).pressed.connect(bandeira_pedida.emit)
-	_botao("BotaoCastelo", "Castelo", dono).pressed.connect(castelo_pedido.emit)
+	columns = 1
+	add_theme_constant_override("h_separation", SEPARACAO)
+	add_theme_constant_override("v_separation", SEPARACAO)
+	_pausa = _botao("BotaoPausaTatica", "Pausa", dono)
+	_pausa.pressed.connect(pausa_pedida.emit)
+	_velocidade = _botao("BotaoVelocidade", "1x", dono)
+	_velocidade.pressed.connect(velocidade_pedida.emit)
+	_bandeira = _botao("BotaoBandeira", "Bandeira", dono)
+	_bandeira.pressed.connect(bandeira_pedida.emit)
+	_castelo = _botao("BotaoCastelo", "Castelo", dono)
+	_castelo.pressed.connect(castelo_pedido.emit)
+
+
+## O texto do botão de pausa (`Pausa` ou `Continuar`) e o da velocidade atual (`1x` ou `2x`).
+func definir_textos(da_pausa: String, da_velocidade: String) -> void:
+	_pausa.text = da_pausa
+	_velocidade.text = da_velocidade
+
+
+## Na pausa tática os botões que dão ordem ficam desligados (decisão do pedido #69).
+func desligar_as_ordens(desligar: bool) -> void:
+	_bandeira.disabled = desligar
+	_castelo.disabled = desligar
 
 
 func _botao(nome: String, texto: String, dono: Node) -> Button:

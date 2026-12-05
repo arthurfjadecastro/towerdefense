@@ -17,6 +17,8 @@ const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
 ## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
+## Medido: com 1077 de área a coluna única cruza um sinalizador; com 1557 cabe folgada.
+const ALTURA_DA_AREA_PARA_UMA_COLUNA := 1300
 const TAMANHO_DO_TEXTO_DA_BARRA := 40
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const FASE_PADRAO := &"praia_de_troia"
@@ -58,6 +60,7 @@ var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
 var _torres: LigacaoDasTorres
+var _pausas: LigacaoDasPausas
 var _selecao: SelecaoDeTropa
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
@@ -120,6 +123,7 @@ func _ready() -> void:
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	_atualizar_tropas_e_bandeira()
+	_pausas.atualizar()
 
 
 ## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
@@ -168,20 +172,27 @@ func _definir_modo(novo: Modo) -> void:
 
 
 func _ao_pedir_a_bandeira() -> void:
-	if partida.estado == Partida.Estado.EM_CURSO:
+	if partida.estado == Partida.Estado.EM_CURSO and partida.relogio.aceita_comandos():
 		_definir_modo(Modo.BANDEIRA)
 
 
 ## Abrir o painel sai do modo bandeira (o próximo toque fora dele não pode mover a bandeira)
 ## e fecha o painel da onda.
 func _abrir_o_castelo() -> void:
-	if partida.estado != Partida.Estado.EM_CURSO:
+	if partida.estado != Partida.Estado.EM_CURSO or not partida.relogio.aceita_comandos():
 		return
 	_definir_modo(Modo.NORMAL)
 	_selecao.limpar()
 	_painel_da_onda.visible = false
 	_torres.fechar()
 	_castelo.abrir()
+
+
+## Na pausa tática só se olha (pedido #69): fecha o que dá ordem. O card da torre fica, só para olhar.
+func _ao_pausar_a_tatica() -> void:
+	_definir_modo(Modo.NORMAL)
+	_painel_da_onda.visible = false
+	_castelo.fechar()
 
 
 ## O card da torre abre sozinho e fecha os outros painéis de baixo (nunca ficam dois abertos).
@@ -223,6 +234,7 @@ func _process(delta: float) -> void:
 	_atualizar_barra()
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
+	_pausas.atualizar()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
@@ -237,7 +249,7 @@ func _atualizar_tropas_e_bandeira() -> void:
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
 ## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
-	if not _sinalizadores.a_vista:
+	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
 	# Quem abre outro painel ou começa a onda sai do modo bandeira, sem mover.
 	_definir_modo(Modo.NORMAL)
@@ -355,9 +367,12 @@ func _enquadrar() -> void:
 		_posicionar_as_acoes()
 
 
-## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo.
+## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo. Com a área
+## baixa (1440 de altura) quatro botões em coluna cruzariam o sinalizador da rota da direita:
+## vão para duas colunas.
 func _posicionar_as_acoes() -> void:
 	var area := _area_do_mapa()
+	_acoes.columns = 1 if area.size.y >= ALTURA_DA_AREA_PARA_UMA_COLUNA else 2
 	_acoes.size = _acoes.get_combined_minimum_size()
 	_acoes.position = Vector2(area.end.x - MARGEM_LATERAL - _acoes.size.x,
 			area.end.y - ALTURA_RESERVADA_PARA_A_FAIXA - _acoes.size.y)
@@ -455,6 +470,9 @@ func _montar_interface() -> void:
 	add_child(_faixa_do_modo)
 	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
 	_faixa_do_modo.cancelar_pedido.connect(_definir_modo.bind(Modo.NORMAL))
+
+	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
+	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 
 	_fim = PainelDoFim.new()
 	add_child(_fim)

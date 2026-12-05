@@ -72,6 +72,9 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 func ordenar(ponto_da_tela: Vector2) -> bool:
 	if _partida.estado != Partida.Estado.EM_CURSO or tropa == 0:
 		return false
+	# Em pausa o toque só olha: a tela nem tenta a ordem e a seleção continua.
+	if not _partida.relogio.aceita_comandos():
+		return true
 	# O alto do corpo do castelo aparece acima do chão dele: o raio até o chão erraria.
 	var destino := _partida.mapa.portao if _vista.castelo_na_tela(ponto_da_tela) else _vista.no_mapa(ponto_da_tela)
 	if destino != Vector2.INF:

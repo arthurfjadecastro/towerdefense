@@ -9,6 +9,8 @@ extends RefCounted
 ## O jogador abriu o card: a tela fecha os outros painéis de baixo.
 signal aberto
 
+const MOTIVO_DA_PAUSA := "Em pausa tática"
+
 var card: CardDaTorre
 var desenho_de_torres: DesenhoDeTorres
 var desenho_de_flechas: DesenhoDeFlechas
@@ -17,6 +19,16 @@ var _partida: Partida
 var _vista: VistaDoMapa
 ## Quantas vezes o card e o raio foram refeitos (só quando algo que eles mostram muda).
 var remontagens := 0
+
+## Em pausa o card abre só para olhar (pedido #69): o botão fica desligado e o motivo diz por quê.
+var so_olhar := false:
+	set(valor):
+		if valor == so_olhar:
+			return
+		so_olhar = valor
+		_chave = []
+		if _ponto >= 0:
+			_mostrar()
 
 ## O ponto de torre do card aberto, ou -1.
 var _ponto := -1
@@ -81,7 +93,7 @@ func atualizar() -> void:
 ## Aceito: o card passa a mostrar o próximo estado da mesma torre. Recusado (pausa, sem Ouro): nada
 ## muda e o card continua como está.
 func _ao_comprar() -> void:
-	if _ponto < 0:
+	if _ponto < 0 or so_olhar:
 		return
 	var recusa := _partida.construir_torre(_ponto) if _partida.torres.no_ponto(_ponto) == null \
 			else _partida.evoluir_torre(_ponto)
@@ -101,7 +113,7 @@ func _mostrar() -> void:
 	remontagens += 1
 	if torre == null:
 		card.mostrar("Construir torre", _linhas_do_nivel(ficha.niveis[0]), ficha.custo_ouro,
-				ouro >= ficha.custo_ouro, "Falta Ouro")
+				_pode(ouro >= ficha.custo_ouro), _motivo("Falta Ouro"))
 		# O raio do nível base, para ver o que a torre alcança antes de pagar.
 		desenho_de_torres.mostrar_raio(_partida.mapa.pontos_de_torre[_ponto], ficha.niveis[0].raio)
 		return
@@ -114,9 +126,17 @@ func _mostrar() -> void:
 	var exige_era := proximo.era_exigida > _partida.era
 	var motivo := "Exige a %dª era" % proximo.era_exigida if exige_era else "Falta Ouro"
 	card.mostrar("Evoluir torre", _linhas_da_evolucao(atual, proximo), proximo.custo_ouro,
-			not exige_era and ouro >= proximo.custo_ouro, motivo)
+			_pode(not exige_era and ouro >= proximo.custo_ouro), _motivo(motivo))
 	# O disco do próximo nível só aparece quando ele alcança mais longe.
 	desenho_de_torres.mostrar_raio(torre.pos, atual.raio, proximo.raio if proximo.raio > atual.raio else 0.0)
+
+
+func _pode(saldo_cobre: bool) -> bool:
+	return saldo_cobre and not so_olhar
+
+
+func _motivo(da_compra: String) -> String:
+	return MOTIVO_DA_PAUSA if so_olhar else da_compra
 
 
 static func _linhas_do_nivel(nivel: FichaNivelTorre) -> PackedStringArray:
