@@ -177,7 +177,7 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName
 
 - A partida começa com os presets da ficha da fase. `salvar_preset` troca a composição de um preset durante a partida (não há gravação entre partidas no Marco 1).
 - **`comprar_preset(indice)`** — recusas, nesta ordem: `PARTIDA_ENCERRADA`; `PAUSA`; `PRESET_INVALIDO` (índice fora da lista, ou preset com composição inválida); `SEM_COMIDA`. Aceito: igual à compra, contando em `compras_por_preset`, com `origem = &"preset"` e `"preset": indice` no comando. Passa a ser a "última composição".
-- **`salvar_preset(indice, unidades)`** — recusas: `PARTIDA_ENCERRADA`; `PRESET_INVALIDO` (índice fora da lista); `TROPA_INVALIDA`. Funciona em pausa [C] (é configuração, não ordem de jogo). Aceito: guarda cópia e registra o comando `salvar_preset` com `"preset"` e `"unidades"`, porque muda o que as compras seguintes fazem.
+- **`salvar_preset(indice, unidades)`** — recusas: `PARTIDA_ENCERRADA`; `PRESET_INVALIDO` (índice fora da lista); `TROPA_INVALIDA`. Não vale em pausa (D6); corrigido na história N8b. Aceito: guarda cópia e registra o comando `salvar_preset` com `"preset"` e `"unidades"`, porque muda o que as compras seguintes fazem.
 
 **Presets da praia** [P]: três, nesta ordem:
 
@@ -195,6 +195,6 @@ A `Fabrica.fase_de_teste()` passa a ter dois presets: "Pequeno" (2 infantarias d
 - `comprar_preset(1)` custa 310.
 - `comprar_preset(2)` e `comprar_preset(-1)` → `PRESET_INVALIDO`, nada muda. Sem saldo → `SEM_COMIDA`. Em pausa → `PAUSA`.
 - `salvar_preset(0, [cavalaria, cavalaria])` → aceito; `comprar_preset(0)` passa a custar 220; o preset da ficha da fase não foi alterado (`fase.presets[0].unidades` continua com 2 infantarias).
-- `salvar_preset(5, …)` → `PRESET_INVALIDO`; com 1 unidade → `TROPA_INVALIDA`; em pausa tática → aceito.
+- `salvar_preset(5, …)` → `PRESET_INVALIDO`; com 1 unidade → `TROPA_INVALIDA`; em pausa tática → `PAUSA` (corrigido na N8b).
 - `tropas.nome_do_preset(0)` devolve o nome da ficha; índice inválido devolve texto vazio.
 - Dados: a praia tem 3 presets com os nomes e custos da tabela, todos válidos e pagáveis com o saldo inicial.

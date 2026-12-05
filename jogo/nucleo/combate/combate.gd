@@ -97,7 +97,8 @@ static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
 
 ## Um passo de movimento das unidades. Com alvo, a unidade anda em linha reta até o contato com
 ## ele; sem alvo, para o seu lugar no bloco. O lugar anda junto com a tropa, e a unidade é pelo
-## menos tão rápida quanto a tropa.
+## menos tão rápida quanto a tropa; sem alvo e fora do lugar ela se reagrupa mais rápido (fator da
+## fase), senão quem ficou para trás nunca alcançaria o bloco em movimento.
 func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var por_id := _inimigos_por_id(inimigos)
 	for tropa in tropas.em_campo:
@@ -108,7 +109,7 @@ func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 			if por_id.has(unidade.alvo):
 				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, CONTATO)
 			else:
-				unidade.pos = _aproximar(unidade.pos, lugares[i], passo)
+				unidade.pos = _aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
 
 
 ## Troca de golpes do passo (GDD §11.5 a §11.7). A espera de todos diminui, em combate ou fora
@@ -150,6 +151,14 @@ func soltar_bloqueador(tropas: Tropas, inimigo: Inimigo) -> void:
 		for unidade in tropa.unidades:
 			if unidade.alvo == inimigo.id:
 				unidade.alvo = 0
+
+
+## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5): as unidades ficam sem
+## alvo e os inimigos que elas bloqueavam ficam livres. A espera de cada um não é mexida.
+func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
+	for unidade in tropa.unidades:
+		unidade.alvo = 0
+		soltar_bloqueado(inimigos, unidade)
 
 
 ## A unidade morreu: o inimigo que ela bloqueava fica livre e, se ninguém o bloquear no passo
