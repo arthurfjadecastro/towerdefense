@@ -90,7 +90,7 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 ## bloqueador.
 func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
-		if not inimigo.ficha.a_distancia or inimigo.bloqueador != 0:
+		if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
 			continue
 		medidas.preparar_grupos()
 		inimigo.mira = _unidade_mais_proxima(medidas, inimigo.id, _mapa.ponto_do(inimigo), inimigo.ficha.raio)

@@ -60,6 +60,8 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 		grupo.posicao = tropa.posicao
 		grupo.ponto = _mapa.ponto_de(tropa.posicao)
 		grupo.falta = _mapa.distancia_a_pe(tropa.posicao, portao)
+		grupo.raio_de_quem_atira = tropa.maior_raio(true)
+		grupo.raio_do_corpo_a_corpo = tropa.maior_raio(false)
 		for unidade in tropa.unidades:
 			grupo.alcance = maxf(grupo.alcance, unidade.ficha.raio)
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, por_id):
@@ -326,7 +328,8 @@ func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
 	return unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
-## Só bloqueia (e só ajuda) quem está vivo e tem capacidade de bloqueio: é o corpo a corpo.
+## Só bloqueia (e só ajuda) quem está vivo e tem capacidade de bloqueio (GDD §5.6). Não é o mesmo
+## que `FichaUnidade.e_corpo_a_corpo`: quem não atira e tem `bloqueio` 0 mede a pé e não bloqueia.
 func _pode_bloquear(unidade: Unidade) -> bool:
 	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1
 

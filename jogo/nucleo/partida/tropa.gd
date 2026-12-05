@@ -33,6 +33,16 @@ func fichas() -> Array[FichaUnidade]:
 	return lista
 
 
+## O maior raio entre as unidades vivas dela que atiram (`atiram`) ou que lutam corpo a corpo; -1
+## se não tem nenhuma viva dessa medida (a regra separa "ninguém" de uma unidade de raio 0).
+func maior_raio(atiram: bool) -> float:
+	var maior := -1.0
+	for unidade in unidades:
+		if unidade.vida > 0.0 and unidade.ficha.e_corpo_a_corpo() != atiram:
+			maior = maxf(maior, unidade.ficha.raio)
+	return maior
+
+
 ## A tropa anda em bloco único: vale a menor velocidade entre as unidades (GDD §5.2).
 func velocidade() -> float:
 	if unidades.is_empty():

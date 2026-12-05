@@ -25,6 +25,10 @@ class Grupo:
 	var raio_das_aptas := 0.0
 	## O maior raio entre todas as unidades: o alcance da tropa no registro do bloqueio.
 	var alcance := 0.0
+	## O maior raio entre as vivas que atiram e entre as vivas corpo a corpo (`Tropa.maior_raio`; -1
+	## sem nenhuma).
+	var raio_de_quem_atira := -1.0
+	var raio_do_corpo_a_corpo := -1.0
 	## A distância a pé de onde ela está até o portão.
 	var falta := 0.0
 	## O círculo que cobre as unidades, para pular a tropa inteira de longe ao procurar presa.

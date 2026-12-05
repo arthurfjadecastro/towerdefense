@@ -30,7 +30,7 @@ func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 		if inimigo.bloqueador != 0:
 			inimigo.presa = 0
 			continue
-		if inimigo.ficha.a_distancia:
+		if not inimigo.ficha.e_corpo_a_corpo():
 			continue
 		var ponto := _mapa.ponto_do(inimigo)
 		var raio := inimigo.ficha.raio

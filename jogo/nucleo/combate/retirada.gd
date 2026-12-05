@@ -32,8 +32,8 @@ func soltar(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 		if unidade.alvo != 0:
 			alvos[unidade.alvo] = true
 	var ponto := _mapa.ponto_de(tropa.posicao)
-	var raio_dos_arqueiros := _maior_raio(tropa, true)
-	var raio_do_corpo_a_corpo := _maior_raio(tropa, false)
+	var raio_dos_arqueiros := tropa.maior_raio(true)
+	var raio_do_corpo_a_corpo := tropa.maior_raio(false)
 	for inimigo in inimigos:
 		# Vínculo [C]: bloqueado ou ajudado por unidade dela, com presa nela, ou ao alcance.
 		var vinculo := da_tropa.has(inimigo.bloqueador) or da_tropa.has(inimigo.presa) or alvos.has(inimigo.id)
@@ -63,10 +63,8 @@ func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: 
 		if not grupo.no_ponto or lista.is_empty():
 			continue
 		medidas.preparar_grupos()
-		var raio_dos_arqueiros := _maior_raio(tropa, true)
-		var raio_do_corpo_a_corpo := _maior_raio(tropa, false)
 		# A medida mais barata primeiro, aqui mesmo: a dos arqueiros dela, em linha reta.
-		var limite_dos_arqueiros := raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE if raio_dos_arqueiros >= 0.0 else -1.0
+		var limite_dos_arqueiros := grupo.raio_de_quem_atira + Mapa.FOLGA_DO_ALCANCE if grupo.raio_de_quem_atira >= 0.0 else -1.0
 		for k in range(lista.size() - 1, -1, -1):
 			var id := lista[k]
 			var inimigo: Inimigo = inimigo_por_id.get(id)
@@ -79,7 +77,7 @@ func podar(medidas: MedidasDoPasso, inimigo_por_id: Dictionary, unidade_por_id: 
 				pontos[id] = ponto_dele
 			var ao_alcance := grupo.ponto.distance_to(ponto_dele) <= limite_dos_arqueiros
 			if not ao_alcance:
-				ao_alcance = _ao_alcance(tropa, inimigo, ponto_dele, grupo.ponto, -1.0, raio_do_corpo_a_corpo, grupo)
+				ao_alcance = _ao_alcance(tropa, inimigo, ponto_dele, grupo.ponto, -1.0, grupo.raio_do_corpo_a_corpo, grupo)
 			# Só pode estar engajado com outra tropa quem está bloqueado, tem presa ou atira.
 			var pode_estar_engajado := inimigo.bloqueador != 0 or inimigo.presa != 0 or inimigo.ficha.a_distancia
 			if not ao_alcance or (pode_estar_engajado and _com_outra_tropa(tropa, inimigo, ponto_dele, medidas, unidade_por_id, tropas_no_raio)):
@@ -141,20 +139,17 @@ func marcar_quem_luta(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade
 		if grupo.no_ponto:
 			continue
 		var tropa := grupo.tropa
-		var raio_dos_arqueiros := -1.0
 		for unidade in tropa.unidades:
 			if unidade.alvo != 0:
 				tropa.lutando_no_caminho = true
 				break
-			if unidade.ficha.a_distancia and unidade.vida > 0.0:
-				raio_dos_arqueiros = maxf(raio_dos_arqueiros, unidade.ficha.raio)
-		if tropa.lutando_no_caminho or raio_dos_arqueiros < 0.0:
+		if tropa.lutando_no_caminho or grupo.raio_de_quem_atira < 0.0:
 			continue
 		if not mediu:
 			for inimigo in inimigos:
 				pontos.append(_mapa.ponto_do(inimigo))
 			mediu = true
-		var limite := raio_dos_arqueiros + Mapa.FOLGA_DO_ALCANCE
+		var limite := grupo.raio_de_quem_atira + Mapa.FOLGA_DO_ALCANCE
 		for k in inimigos.size():
 			if grupo.ponto.distance_to(pontos[k]) <= limite and not tropa.recua_de(inimigos[k].id):
 				tropa.lutando_no_caminho = true
@@ -196,13 +191,3 @@ func _ao_alcance(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, ponto: Vec
 		if unidade.vida > 0.0 and unidade.pos.distance_to(ponto_dele) <= limite:
 			return true
 	return false
-
-
-## O maior raio entre as unidades vivas da tropa que atiram (`a_distancia`) ou que lutam corpo a
-## corpo; -1 se não há nenhuma.
-static func _maior_raio(tropa: Tropa, a_distancia: bool) -> float:
-	var maior := -1.0
-	for unidade in tropa.unidades:
-		if unidade.vida > 0.0 and unidade.ficha.a_distancia == a_distancia:
-			maior = maxf(maior, unidade.ficha.raio)
-	return maior
