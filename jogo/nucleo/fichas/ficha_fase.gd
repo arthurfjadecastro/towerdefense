@@ -35,6 +35,19 @@ extends Resource
 ## Quanto a unidade sem alvo e fora do lugar é mais rápida que o normal para voltar ao bloco
 ## (1 = igual à tropa, que nunca a alcançaria).
 @export var fator_de_reagrupamento := 1.0
+## Formação das tropas (GDD §5.4), em u (1 u = 1 diâmetro de infantaria): distância entre
+## vizinhos no bloco e quantos cabem numa fileira.
+@export var espaco_entre_unidades: float
+@export var unidades_por_fileira: int
+## Vagas das tropas que defendem o mesmo ponto: quantas por fileira (no meio, de um lado, do
+## outro), a largura (cabe um bloco de 5 mais folga) e a profundidade (cabem 2 fileiras mais folga).
+@export var vagas_por_fileira: int
+@export var largura_da_vaga: float
+@export var profundidade_da_vaga: float
+## Pontos de defesa mais perto que isso, a pé, são "o mesmo ponto".
+@export var distancia_do_mesmo_ponto: float
+## Corpo a corpo bate a até esta distância do alvo [C].
+@export var contato_corpo_a_corpo: float
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).

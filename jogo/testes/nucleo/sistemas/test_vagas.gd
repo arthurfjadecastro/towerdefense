@@ -8,19 +8,15 @@ var mapa: Mapa
 
 
 func before_each() -> void:
-	tropas = Tropas.new()
-	mapa = Mapa.new(Fabrica.fase_de_teste())
-
-
-func _composicao() -> Array[FichaUnidade]:
-	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
-	return lista
+	var fase := Fabrica.fase_de_teste()
+	mapa = Mapa.new(fase)
+	tropas = Fabrica.tropas_sobre(fase, mapa)
 
 
 ## Cria a tropa no portão e manda para o ponto, como a Partida faz.
 func _mandar(ponto: Posicao) -> Tropa:
-	var tropa := tropas.criar(_composicao(), Posicao.no_castelo(mapa.portao))
-	tropas.definir_ponto(tropa, ponto, mapa)
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa.portao))
+	tropas.definir_ponto(tropa, ponto)
 	return tropa
 
 
@@ -64,14 +60,14 @@ func test_castelo_e_borda_da_rota_sao_pontos_diferentes() -> void:
 	var b := _mandar(Posicao.na_rota(0, 20.0))
 	assert_eq(a.vaga, 0)
 	assert_eq(b.vaga, 0)
-	assert_false(tropas.no_mesmo_ponto(a.ponto_de_defesa, b.ponto_de_defesa, mapa))
+	assert_false(tropas.no_mesmo_ponto(a.ponto_de_defesa, b.ponto_de_defesa))
 
 
 func test_quem_sai_libera_a_vaga_e_as_outras_nao_trocam() -> void:
 	var t0 := _mandar(Posicao.na_rota(0, 10.0))
 	var t1 := _mandar(Posicao.na_rota(0, 10.0))
 	var t2 := _mandar(Posicao.na_rota(0, 10.0))
-	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0), mapa)
+	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0))
 	assert_eq(t0.vaga, 0)
 	assert_eq(t2.vaga, 2)
 	assert_eq(t1.vaga, 0, "no ponto novo ela é a primeira")
@@ -82,9 +78,9 @@ func test_receber_o_mesmo_ponto_nao_troca_a_vaga() -> void:
 	_mandar(Posicao.na_rota(0, 10.0))
 	_mandar(Posicao.na_rota(0, 10.0))
 	var t2 := _mandar(Posicao.na_rota(0, 10.0))
-	tropas.definir_ponto(t2, Posicao.na_rota(0, 10.0), mapa)
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 10.0))
 	assert_eq(t2.vaga, 2)
-	tropas.definir_ponto(t2, Posicao.na_rota(0, 11.0), mapa)
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 11.0))
 	assert_eq(t2.vaga, 2)
 
 
@@ -99,8 +95,8 @@ func test_manter_a_vaga_com_buraco_no_ponto() -> void:
 	var t0 := _mandar(Posicao.na_rota(0, 10.0))
 	var t1 := _mandar(Posicao.na_rota(0, 10.0))
 	var t2 := _mandar(Posicao.na_rota(0, 10.0))
-	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0), mapa)
-	tropas.definir_ponto(t2, Posicao.na_rota(0, 10.0), mapa)
+	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0))
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 10.0))
 	assert_eq(t0.vaga, 0)
 	assert_eq(t2.vaga, 2, "o buraco da vaga 1 não puxa quem já está no ponto")
 
@@ -109,8 +105,8 @@ func test_manter_a_vaga_com_buraco_num_ponto_a_1_u() -> void:
 	_mandar(Posicao.na_rota(0, 10.0))
 	var t1 := _mandar(Posicao.na_rota(0, 10.0))
 	var t2 := _mandar(Posicao.na_rota(0, 10.0))
-	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0), mapa)
-	tropas.definir_ponto(t2, Posicao.na_rota(0, 11.0), mapa)
+	tropas.definir_ponto(t1, Posicao.na_rota(1, 10.0))
+	tropas.definir_ponto(t2, Posicao.na_rota(0, 11.0))
 	assert_eq(t2.vaga, 2)
 
 
@@ -130,6 +126,20 @@ func test_ordem_para_perto_de_outra_tropa_troca_a_vaga() -> void:
 	var c := _mandar(Posicao.na_rota(0, 14.0))
 	assert_eq(a.vaga, 0)
 	assert_eq(c.vaga, 0)
-	tropas.definir_ponto(a, Posicao.na_rota(0, 11.9), mapa)
+	tropas.definir_ponto(a, Posicao.na_rota(0, 11.9))
 	assert_eq(a.vaga, 1)
 	assert_eq(c.vaga, 0)
+
+
+func test_a_largura_da_vaga_vem_da_fase() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_vaga = 8.0
+	var mapa_largo := Mapa.new(fase)
+	var largas := Fabrica.tropas_sobre(fase, mapa_largo)
+	var ponto := Posicao.na_rota(0, 10.0)
+	for _i in 2:
+		var tropa := largas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa_largo.portao))
+		largas.definir_ponto(tropa, ponto)
+	largas.em_campo[1].posicao = ponto.copia()
+	assert_eq(largas.em_campo[1].vaga, 1)
+	assert_almost_eq(largas.ancora(largas.em_campo[1]).distance_to(mapa_largo.ponto_de(ponto)), 8.0, 0.0001, "a 8 u, não a 5,5")

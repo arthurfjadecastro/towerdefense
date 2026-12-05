@@ -58,7 +58,7 @@ jogo/
     combate/             dano, raios, bloqueio, alvo, projéteis
     mapa/                rotas, posições, distâncias, castelo, pontos de torre
     partida/             relógio, partida (estado raiz), comandos, fim de fase
-    sistemas/            economia, ondas, tropas, torres, registro
+    sistemas/            economia, ondas, tropas, torres, registro, castelo, inimigos
     fichas/              scripts dos Resources (contratos de dados)
   dados/                 números do jogo (.tres) e o catálogo que os carrega
   telas/partida/         desenha o estado, recebe toques, manda comandos
@@ -69,9 +69,11 @@ Regras:
 
 - `nucleo/` não usa `Node`, `SceneTree`, entrada, relógio de parede nem sorteio sem semente.
 - `telas/` não muda estado por conta própria: chama comandos da partida.
+  Duas exceções, as duas da tela: o modo de carga cria inimigos direto (`criar_inimigo`), porque existe só para medir desempenho e não é partida de verdade; e a tela recolhe os eventos a cada quadro para a lista não crescer.
 - As regras recebem fichas prontas. Só quem monta a partida (ou um teste) chama o catálogo.
 - **Teste de regra usa ficha criada no próprio teste**, para não quebrar quando o John ajustar um número. Só os testes de dados leem os arquivos de `jogo/dados/`.
 - Cada sistema novo (economia, tropas, combate, torres) entra como classe própria em `nucleo/sistemas/` ou `nucleo/combate/`. `Partida` só coordena: guarda a ordem do passo e repassa os comandos.
+- Dependências dos sistemas: o que é fixo pela partida inteira (a ficha da fase, o mapa, a economia, o registro, os eventos) vai no construtor; o que muda a cada chamada (o passo, o ponto tocado, a composição) vai por parâmetro.
 
 ### 2. Medidas [C]
 

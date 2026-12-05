@@ -8,7 +8,7 @@ func before_each() -> void:
 	r = Relogio.new()
 
 
-func _rodar(quadros: int, delta: float) -> int:
+func _rodar_quadros(quadros: int, delta: float) -> int:
 	var total := 0
 	for _i in quadros:
 		total += r.consumir(delta)
@@ -25,7 +25,7 @@ func test_comeca_parado_no_passo_zero_em_1x_e_sem_pausa() -> void:
 func test_vinte_passos_por_segundo() -> void:
 	assert_eq(Relogio.PASSOS_POR_SEGUNDO, 20)
 	assert_almost_eq(Relogio.DURACAO_DO_PASSO, 0.05, 0.000001)
-	assert_eq(_rodar(20, 0.05), 20)
+	assert_eq(_rodar_quadros(20, 0.05), 20)
 
 
 func test_quadro_menor_que_um_passo_acumula() -> void:
@@ -35,12 +35,12 @@ func test_quadro_menor_que_um_passo_acumula() -> void:
 
 
 func test_um_segundo_a_60_quadros_da_20_passos() -> void:
-	assert_eq(_rodar(60, 1.0 / 60.0), 20)
+	assert_eq(_rodar_quadros(60, 1.0 / 60.0), 20)
 
 
 func test_em_2x_o_tempo_de_partida_corre_o_dobro() -> void:
 	assert_true(r.definir_velocidade(2))
-	assert_eq(_rodar(60, 1.0 / 60.0), 40)
+	assert_eq(_rodar_quadros(60, 1.0 / 60.0), 40)
 
 
 func test_velocidade_fora_de_1_e_2_e_recusada() -> void:
@@ -91,20 +91,20 @@ func test_pausa_tatica_congela_e_recusa_comandos() -> void:
 	r.pausar_tatica()
 	assert_eq(r.pausa, Relogio.Pausa.TATICA)
 	assert_false(r.aceita_comandos())
-	assert_eq(_rodar(60, 1.0 / 60.0), 0)
+	assert_eq(_rodar_quadros(60, 1.0 / 60.0), 0)
 
 
 func test_pausa_de_menu_congela_e_recusa_comandos() -> void:
 	r.pausar_menu()
 	assert_eq(r.pausa, Relogio.Pausa.MENU)
 	assert_false(r.aceita_comandos())
-	assert_eq(_rodar(60, 1.0 / 60.0), 0)
+	assert_eq(_rodar_quadros(60, 1.0 / 60.0), 0)
 
 
 func test_tempo_em_pausa_nao_e_cobrado_depois() -> void:
 	r.consumir(0.04)
 	r.pausar_tatica()
-	_rodar(600, 1.0 / 60.0)
+	_rodar_quadros(600, 1.0 / 60.0)
 	r.retomar()
 	assert_eq(r.consumir(0.04), 1, "só a sobra de antes da pausa conta")
 	assert_eq(r.consumir(0.01), 0)
@@ -115,7 +115,7 @@ func test_retomar_volta_a_andar_e_aceitar_comandos() -> void:
 	r.retomar()
 	assert_eq(r.pausa, Relogio.Pausa.NENHUMA)
 	assert_true(r.aceita_comandos())
-	assert_eq(_rodar(20, 0.05), 20)
+	assert_eq(_rodar_quadros(20, 0.05), 20)
 
 
 func test_fechar_o_menu_aberto_sobre_a_pausa_tatica_volta_para_ela() -> void:
@@ -153,7 +153,7 @@ func test_velocidade_pode_mudar_em_pausa_e_vale_ao_retomar() -> void:
 	r.pausar_tatica()
 	assert_true(r.definir_velocidade(2))
 	r.retomar()
-	assert_eq(_rodar(60, 1.0 / 60.0), 40)
+	assert_eq(_rodar_quadros(60, 1.0 / 60.0), 40)
 
 
 func test_contar_passo_avanca_o_tempo_de_partida() -> void:

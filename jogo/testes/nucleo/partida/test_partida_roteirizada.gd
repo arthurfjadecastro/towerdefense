@@ -17,14 +17,14 @@ func _roteiro(passo_do_terceiro: int = 100) -> Array[Dictionary]:
 	return acoes
 
 
-func _rodar(acoes: Array[Dictionary], passos: int = 2000) -> Partida:
+func _rodar_o_roteiro(acoes: Array[Dictionary], passos: int = 2000) -> Partida:
 	var partida := Partida.new(Fabrica.fase_de_teste())
 	Roteiro.rodar(partida, passos, acoes)
 	return partida
 
 
 func test_roteiro_de_referencia() -> void:
-	var partida := _rodar(_roteiro())
+	var partida := _rodar_o_roteiro(_roteiro())
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 	assert_eq(partida.vidas, 17)
 	assert_eq(partida.estrelas(), 3)
@@ -34,15 +34,15 @@ func test_roteiro_de_referencia() -> void:
 
 
 func test_mesmo_roteiro_mesmo_registro() -> void:
-	var a := _rodar(_roteiro())
-	var b := _rodar(_roteiro())
+	var a := _rodar_o_roteiro(_roteiro())
+	var b := _rodar_o_roteiro(_roteiro())
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
 func test_trocar_o_passo_de_uma_acao_muda_o_registro() -> void:
-	var a := _rodar(_roteiro())
-	var b := _rodar(_roteiro(101))
+	var a := _rodar_o_roteiro(_roteiro())
+	var b := _rodar_o_roteiro(_roteiro(101))
 	assert_ne(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(b.registro.passos, 501)
 
@@ -50,7 +50,7 @@ func test_trocar_o_passo_de_uma_acao_muda_o_registro() -> void:
 func test_desistir_no_meio() -> void:
 	var acoes := _roteiro()
 	acoes.append({ "passo": 200, "fazer": func(p: Partida) -> void: p.desistir() })
-	var partida := _rodar(acoes)
+	var partida := _rodar_o_roteiro(acoes)
 	assert_eq(partida.estado, Partida.Estado.DERROTA)
 	assert_eq(partida.registro.passos, 200)
 	assert_eq(partida.comandos.size(), 1)
@@ -69,12 +69,12 @@ func _roteiro_de_tropas() -> Array[Dictionary]:
 
 
 func test_roteiro_de_tropas_e_reproduzivel() -> void:
-	var a := _rodar(_roteiro_de_tropas(), 700)
-	var b := _rodar(_roteiro_de_tropas(), 700)
+	var a := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
+	var b := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
-	assert_string_contains(a.registro.como_texto(), "movimentos da bandeira: 1")
-	assert_string_contains(a.registro.como_texto(), "ordens de movimento: 1")
+	assert_eq(a.registro.valor_de("movimentos da bandeira"), "1")
+	assert_eq(a.registro.valor_de("ordens de movimento"), "1")
 	for i in 2:
 		var pa := a.tropas.em_campo[i].posicao
 		var pb := b.tropas.em_campo[i].posicao

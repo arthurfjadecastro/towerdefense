@@ -1,40 +1,34 @@
 class_name Combate
 extends RefCounted
-## Combate mínimo (GDD §11, etapa mínima do §2.6): um bloqueador por inimigo. Só muda o que é
-## de combate: alvo, bloqueador, espera, vida e a posição das unidades. A `Partida` chama as
-## etapas na ordem do passo.
+## Combate mínimo (GDD §11, etapa mínima do §2.6): um bloqueador por inimigo. Muda o que é de
+## combate (alvo, bloqueador, espera, vida e a posição das unidades) e resolve as mortes. A
+## `Partida` chama as etapas na ordem do passo.
 
-## Corpo a corpo bate a até 1 u do alvo [C].
-const CONTATO := 1.0
-
-## Um golpe do passo, guardado até todos baterem. `fonte` é a linha de quem bateu.
+## Um golpe do passo, guardado até todos baterem.
 class Golpe:
-	var fonte: int
 	var dano: float
+	## Golpe num inimigo: quem bateu, para o registro.
+	var fonte := Fonte.Tipo.NENHUMA
+	## Golpe numa unidade: a linha do inimigo que bateu.
+	var linha_do_inimigo := -1
 
-	func _init(linha: int, valor: float) -> void:
-		fonte = linha
+	func _init(valor: float) -> void:
 		dano = valor
 
 
 var _mapa: Mapa
 var _fase: FichaFase
+var _economia: Economia
 var _registro: Registro
+var _eventos: Eventos
 
 
-## Com `registro`, o dano por fonte também é contado nele. As mortes, não: quem as conta é a
-## etapa de mortes da `Partida`, pela fonte do último dano que o combate deixa anotada.
-func _init(mapa: Mapa, fase: FichaFase, registro: Registro = null) -> void:
+func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
 	_mapa = mapa
 	_fase = fase
+	_economia = economia
 	_registro = registro
-
-
-## Põe as unidades da tropa nos seus lugares do bloco, sem caminhar: é onde elas nascem.
-func colocar_no_lugar(tropas: Tropas, tropa: Tropa) -> void:
-	var lugares := tropas.lugares(tropa, _mapa)
-	for i in tropa.unidades.size():
-		tropa.unidades[i].pos = lugares[i]
+	_eventos = eventos
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos,
@@ -49,7 +43,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var aptas_por_tropa: Array[Array] = []
 	var maior_raio: Array[float] = []
 	for tropa in tropas.em_campo:
-		if not tropas.esta_no_ponto(tropa, _mapa):
+		if not tropas.esta_no_ponto(tropa):
 			continue
 		var aptas: Array[Unidade] = []
 		var raio := 0.0
@@ -102,12 +96,12 @@ static func _no_raio(a_pe: float, unidade: Unidade) -> bool:
 func mover_unidades(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	var por_id := _inimigos_por_id(inimigos)
 	for tropa in tropas.em_campo:
-		var lugares := tropas.lugares(tropa, _mapa)
+		var lugares := tropas.lugares(tropa)
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := _passo_de(unidade.ficha)
 			if por_id.has(unidade.alvo):
-				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, CONTATO)
+				unidade.pos = _aproximar(unidade.pos, _ponto_do(por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:
 				unidade.pos = _aproximar(unidade.pos, lugares[i], passo * _fase.fator_de_reagrupamento)
 
@@ -130,12 +124,16 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		if alvo != null and unidade.espera == 0 and _em_contato(unidade, alvo):
-			_anotar(em_inimigos, alvo.id, Golpe.new(unidade.ficha.linha, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa)))
+			var golpe := Golpe.new(Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa))
+			golpe.fonte = Fonte.de_linha(unidade.ficha.linha)
+			_anotar(em_inimigos, alvo.id, golpe)
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		var bloqueador: Unidade = unidade_por_id.get(inimigo.bloqueador)
 		if bloqueador != null and inimigo.espera == 0 and _em_contato(bloqueador, inimigo):
-			_anotar(em_unidades, bloqueador.id, Golpe.new(inimigo.ficha.linha, Dano.por_golpe(inimigo.ficha.ataque, bloqueador.ficha.defesa)))
+			var golpe := Golpe.new(Dano.por_golpe(inimigo.ficha.ataque, bloqueador.ficha.defesa))
+			golpe.linha_do_inimigo = inimigo.ficha.linha
+			_anotar(em_unidades, bloqueador.id, golpe)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	for inimigo in inimigos:
 		if em_inimigos.has(inimigo.id):
@@ -143,6 +141,29 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for unidade in unidades:
 		if em_unidades.has(unidade.id):
 			_aplicar_na_unidade(unidade, em_unidades[unidade.id])
+
+
+## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
+## Primeiro os inimigos, depois as unidades e, por fim, as tropas que ficaram vazias. É o único
+## lugar que conta mortes, seja qual for a via que zerou a vida: pela fonte do último dano.
+func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
+	var mortos: Array[Inimigo] = []
+	for inimigo in inimigos:
+		if inimigo.vida <= 0.0:
+			mortos.append(inimigo)
+	for inimigo in mortos:
+		inimigos.erase(inimigo)
+		soltar_bloqueador(tropas, inimigo)
+		_economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
+		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+	for unidade in tropas.retirar_mortas():
+		soltar_bloqueado(inimigos, unidade)
+		_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
+		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
+		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
+	for tropa in tropas.retirar_vazias():
+		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
 ## O inimigo saiu (morreu): quem o bloqueava fica sem alvo e volta para o seu lugar.
@@ -184,7 +205,7 @@ func _soltar_pendurados(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 
 func _em_contato(unidade: Unidade, inimigo: Inimigo) -> bool:
-	return unidade.pos.distance_to(_ponto_do(inimigo)) <= CONTATO + Mapa.FOLGA_DO_ALCANCE
+	return unidade.pos.distance_to(_ponto_do(inimigo)) <= _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
 
 static func _anotar(golpes_por_alvo: Dictionary, id_do_alvo: int, golpe: Golpe) -> void:
@@ -199,10 +220,9 @@ func _aplicar_no_inimigo(inimigo: Inimigo, golpes: Array) -> void:
 	var restante := maxf(inimigo.vida, 0.0)
 	for golpe: Golpe in golpes:
 		inimigo.vida -= golpe.dano
-		if _registro != null:
-			var descontado := minf(golpe.dano, restante)
-			restante -= descontado
-			_registro.dano_por_fonte[golpe.fonte] += descontado
+		var descontado := minf(golpe.dano, restante)
+		restante -= descontado
+		_registro.registrar_dano_por_fonte(golpe.fonte, descontado)
 	var ultimo: Golpe = golpes.back()
 	inimigo.fonte_do_ultimo_dano = ultimo.fonte
 
@@ -211,7 +231,7 @@ func _aplicar_na_unidade(unidade: Unidade, golpes: Array) -> void:
 	for golpe: Golpe in golpes:
 		unidade.vida -= golpe.dano
 	var ultimo: Golpe = golpes.back()
-	unidade.linha_do_ultimo_dano = ultimo.fonte
+	unidade.linha_do_ultimo_dano = ultimo.linha_do_inimigo
 
 
 ## Todas as unidades em campo, na ordem das tropas e, dentro delas, das unidades.
