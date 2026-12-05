@@ -27,7 +27,7 @@ func _inimigo(id: int, rota: int, s: float, linha := INFANTARIA, velocidade := 1
 	return i
 
 
-func _lista(inimigos: Array) -> Array[Inimigo]:
+func _lista_de_inimigos(inimigos: Array) -> Array[Inimigo]:
 	var lista: Array[Inimigo] = []
 	for i in inimigos:
 		lista.append(i)
@@ -52,18 +52,18 @@ func _total_desenhado() -> int:
 
 
 func test_sem_inimigos_nada_visivel() -> void:
-	desenho.atualizar(_lista([]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([]), 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
 
 
 func test_conta_por_linha() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 1, 1.0, CAVALARIA)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 1, 1.0, CAVALARIA)]), 0.0)
 	assert_eq(_visiveis(), [2, 0, 1])
 
 
 func test_lista_vazia_de_novo_esconde_tudo() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 1, 1.0, ARQUEIRO)]), 0.0)
-	desenho.atualizar(_lista([]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0), _inimigo(2, 1, 1.0, ARQUEIRO)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([]), 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
 	assert_eq(_total_desenhado(), 0, "nenhuma peça sobrando visível")
 
@@ -72,47 +72,47 @@ func test_centenas_de_inimigos_e_depois_poucos() -> void:
 	var muitos: Array = []
 	for k in 150:
 		muitos.append(_inimigo(k + 1, k % 3, 1.0))
-	desenho.atualizar(_lista(muitos), 0.0)
+	desenho.atualizar(_lista_de_inimigos(muitos), 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 150)
 	assert_eq(_desenhadas(INFANTARIA), 150)
-	desenho.atualizar(_lista(muitos.slice(0, 3)), 0.0)
+	desenho.atualizar(_lista_de_inimigos(muitos.slice(0, 3)), 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 3)
 	assert_eq(_desenhadas(INFANTARIA), 3, "as 147 peças que sobraram ficam escondidas")
 	assert_eq(_total_desenhado(), 3)
-	desenho.atualizar(_lista(muitos), 0.0)
+	desenho.atualizar(_lista_de_inimigos(muitos), 0.0)
 	assert_eq(_desenhadas(INFANTARIA), 150)
 
 
 func test_posicao_na_rota_com_a_base_no_chao() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, 5.0)]), 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(p, Vector3(0, 0.6, -20), Vector3.ONE * 0.0001)
 
 
 func test_altura_da_instancia_e_metade_da_caixa_de_cada_linha() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(CAVALARIA, 0).y, 0.75, 0.0001)
 
 
 func test_avanco_em_u_e_multiplicado_pela_velocidade_da_ficha() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, 5.0)]), 0.5)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -19.5), Vector3.ONE * 0.0001)
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -19.0), Vector3.ONE * 0.0001)
 
 
 func test_deslocamento_lateral_na_perpendicular_e_dentro_da_rota() -> void:
-	desenho.atualizar(_lista([_inimigo(4, 0, 5.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(4, 0, 5.0)]), 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(absf(p.x), fase.largura_da_rota / 3.0, 0.0001)
 	assert_almost_eq(p.z, -20.0, 0.0001)
 	for id in range(1, 11):
-		desenho.atualizar(_lista([_inimigo(id, 0, 5.0)]), 0.0)
+		desenho.atualizar(_lista_de_inimigos([_inimigo(id, 0, 5.0)]), 0.0)
 		assert_lte(absf(desenho.posicao_da_instancia(INFANTARIA, 0).x), fase.largura_da_rota / 2.0)
 
 
 func test_deslocamento_lateral_numa_rota_horizontal_vai_no_eixo_z() -> void:
-	desenho.atualizar(_lista([_inimigo(4, 1, 5.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(4, 1, 5.0)]), 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(p.x, -20.0, 0.0001)
 	assert_almost_eq(absf(p.z), fase.largura_da_rota / 3.0, 0.0001)
@@ -120,12 +120,12 @@ func test_deslocamento_lateral_numa_rota_horizontal_vai_no_eixo_z() -> void:
 
 func test_no_fim_da_rota_o_avanco_nao_passa_do_castelo() -> void:
 	var rota := Mapa.new(fase).rotas[0]
-	desenho.atualizar(_lista([_inimigo(2, 0, rota.comprimento)]), 3.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, rota.comprimento)]), 3.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, -5.0, 0.0001)
 
 
 func test_ordem_das_instancias_segue_a_ordem_da_lista() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0), _inimigo(2, 0, 8.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(2, 0, 5.0), _inimigo(2, 0, 8.0)]), 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, -20.0, 0.0001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, -17.0, 0.0001)
 
@@ -137,7 +137,7 @@ func _cor_da_peca(indice: int, linha := INFANTARIA) -> Color:
 
 func test_cor_da_infantaria_por_nivel() -> void:
 	var base := Color(0.55, 0.2, 0.15)
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
 			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
 	assert_eq(_cor_da_peca(0), base.lightened(0.25))
 	assert_eq(_cor_da_peca(1), base)
@@ -145,13 +145,13 @@ func test_cor_da_infantaria_por_nivel() -> void:
 
 
 func test_cor_base_do_arqueiro_e_da_cavalaria() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0)
 	assert_eq(_cor_da_peca(0), Color(0.45, 0.2, 0.5))
 	assert_eq(_cor_da_peca(1), Color(0.3, 0.2, 0.15))
 
 
 func test_pecas_da_mesma_cor_dividem_o_material() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
 	var a := (desenho.get_child(0) as MeshInstance3D).material_override
 	var b := (desenho.get_child(1) as MeshInstance3D).material_override
 	var c := (desenho.get_child(2) as MeshInstance3D).material_override
@@ -160,20 +160,20 @@ func test_pecas_da_mesma_cor_dividem_o_material() -> void:
 
 
 func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0)]), 0.0)
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 	await wait_process_frames(1)
 	assert_eq(_total_desenhado(), 0, "nenhuma peça velha visível")
 	assert_eq(desenho.get_child_count(), 0)
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0)]), 0.0)
 	assert_eq(_total_desenhado(), 1)
 
 
 func test_peca_ja_visivel_e_com_o_material_certo_nao_e_reatribuida() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 1.0)]), 0.0)
 	var peca := desenho.get_child(0) as MeshInstance3D
 	var material := peca.material_override
-	desenho.atualizar(_lista([_inimigo(1, 0, 2.0)]), 0.0)
+	desenho.atualizar(_lista_de_inimigos([_inimigo(1, 0, 2.0)]), 0.0)
 	assert_same(peca.material_override, material)
 	assert_true(peca.visible)
 
@@ -182,7 +182,7 @@ func test_inimigo_bloqueado_nao_e_adiantado_e_o_livre_e() -> void:
 	var bloqueado := _inimigo(1, 0, 10.0, INFANTARIA, 2.0)
 	bloqueado.bloqueador = 7
 	var livre := _inimigo(2, 0, 10.0, INFANTARIA, 2.0)
-	desenho.atualizar(_lista([bloqueado, livre]), 0.5)
+	desenho.atualizar(_lista_de_inimigos([bloqueado, livre]), 0.5)
 	var rota := Mapa.new(fase).rotas[0]
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, rota.ponto_em(10.0).y, 0.001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, rota.ponto_em(11.0).y, 0.001)

@@ -10,7 +10,7 @@ func before_each() -> void:
 	composicao = Composicao.new()
 
 
-func _lista(quantidade: int, ficha: FichaUnidade = null) -> Array[FichaUnidade]:
+func _lista_repetida(quantidade: int, ficha: FichaUnidade = null) -> Array[FichaUnidade]:
 	var lista: Array[FichaUnidade] = []
 	for _i in quantidade:
 		lista.append(ficha if ficha != null else Fabrica.infantaria())
@@ -95,25 +95,25 @@ func test_cabe_nulo_e_falso() -> void:
 
 
 func test_e_valida() -> void:
-	assert_true(Composicao.e_valida(_lista(2)))
-	assert_true(Composicao.e_valida(_lista(10)))
-	assert_false(Composicao.e_valida(_lista(1)))
-	assert_false(Composicao.e_valida(_lista(11)))
-	assert_false(Composicao.e_valida(_lista(0)))
-	var com_nulo := _lista(3)
+	assert_true(Composicao.e_valida(_lista_repetida(2)))
+	assert_true(Composicao.e_valida(_lista_repetida(10)))
+	assert_false(Composicao.e_valida(_lista_repetida(1)))
+	assert_false(Composicao.e_valida(_lista_repetida(11)))
+	assert_false(Composicao.e_valida(_lista_repetida(0)))
+	var com_nulo := _lista_repetida(3)
 	com_nulo[1] = null
 	assert_false(Composicao.e_valida(com_nulo))
-	var com_inimigo := _lista(3)
+	var com_inimigo := _lista_repetida(3)
 	com_inimigo[2] = Fabrica.inimigo()
 	assert_false(Composicao.e_valida(com_inimigo))
 
 
 func test_custo_de() -> void:
-	var lista := _lista(3)
+	var lista := _lista_repetida(3)
 	lista.append(Fabrica.arqueiro())
 	lista.append(Fabrica.arqueiro())
 	assert_eq(Composicao.custo_de(lista), 310)
-	assert_eq(Composicao.custo_de(_lista(0)), 0)
+	assert_eq(Composicao.custo_de(_lista_repetida(0)), 0)
 
 
 func test_cabe_falso_para_o_que_adicionar_recusa() -> void:

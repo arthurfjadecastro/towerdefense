@@ -2,6 +2,7 @@ extends GutTest
 # Onde está cada unidade da tropa no mapa (GDD §5.4).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var tropas: Tropas
 var mapa: Mapa
@@ -21,17 +22,10 @@ func _tropa_de(quantidade: int, posicao: Posicao, ponto: Posicao = null) -> Trop
 	return tropa
 
 
-func _assert_pontos(obtido: PackedVector2Array, esperado: Array) -> void:
-	assert_eq(obtido.size(), esperado.size())
-	for i in mini(obtido.size(), esperado.size()):
-		assert_almost_eq(obtido[i].x, esperado[i].x, 0.001, "x da unidade %d" % i)
-		assert_almost_eq(obtido[i].y, esperado[i].y, 0.001, "y da unidade %d" % i)
-
-
 func test_tropa_de_2_parada_na_vaga_0() -> void:
 	var tropa := _tropa_de(2, Posicao.na_rota(0, 10.0))
 	assert_eq(tropas.ancora(tropa, mapa), Vector2(0, -15))
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(0.5, -15), Vector2(-0.5, -15)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(0.5, -15), Vector2(-0.5, -15)])
 
 
 func test_vaga_1_fica_para_o_lado() -> void:
@@ -40,7 +34,7 @@ func test_vaga_1_fica_para_o_lado() -> void:
 	var ancora := tropas.ancora(tropa, mapa)
 	assert_almost_eq(ancora.x, 5.5, 0.001)
 	assert_almost_eq(ancora.y, -15.0, 0.001)
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(6, -15), Vector2(5, -15)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(6, -15), Vector2(5, -15)])
 
 
 func test_vaga_3_fica_atras() -> void:
@@ -53,7 +47,7 @@ func test_vaga_3_fica_atras() -> void:
 
 func test_tropa_de_7_tem_duas_fileiras() -> void:
 	var tropa := _tropa_de(7, Posicao.na_rota(0, 10.0))
-	_assert_pontos(tropas.lugares(tropa, mapa), [
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [
 		Vector2(2, -15), Vector2(1, -15), Vector2(0, -15), Vector2(-1, -15), Vector2(-2, -15),
 		Vector2(0.5, -14), Vector2(-0.5, -14),
 	])
@@ -61,17 +55,17 @@ func test_tropa_de_7_tem_duas_fileiras() -> void:
 
 func test_na_rota_1_os_eixos_giram() -> void:
 	var tropa := _tropa_de(2, Posicao.na_rota(1, 10.0))
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(-15, -0.5), Vector2(-15, 0.5)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(-15, -0.5), Vector2(-15, 0.5)])
 
 
 func test_no_castelo_os_eixos_sao_fixos() -> void:
 	var tropa := _tropa_de(2, Posicao.no_castelo(Vector2(1, 2)))
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(1.5, 2), Vector2(0.5, 2)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(1.5, 2), Vector2(0.5, 2)])
 
 
 func test_andando_o_bloco_acompanha_a_posicao_atual() -> void:
 	var tropa := _tropa_de(2, Posicao.na_rota(0, 5.0), Posicao.na_rota(0, 15.0))
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(0.5, -20), Vector2(-0.5, -20)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(0.5, -20), Vector2(-0.5, -20)])
 
 
 func test_unidade_perdida_recentra_a_fileira_de_tras() -> void:
@@ -103,7 +97,7 @@ func test_vaga_1_na_rota_1_fica_para_o_lado_do_eixo() -> void:
 	var ancora := tropas.ancora(tropa, mapa)
 	assert_almost_eq(ancora.x, -15.0, 0.001)
 	assert_almost_eq(ancora.y, -5.5, 0.001)
-	_assert_pontos(tropas.lugares(tropa, mapa), [Vector2(-15, -6), Vector2(-15, -5)])
+	Ajuda.assert_pontos(self, tropas.lugares(tropa, mapa), [Vector2(-15, -6), Vector2(-15, -5)])
 
 
 func test_blocos_de_10_nas_vagas_0_e_3_nao_se_sobrepoem() -> void:

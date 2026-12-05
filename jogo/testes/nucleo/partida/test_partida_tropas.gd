@@ -10,19 +10,8 @@ func before_each() -> void:
 	partida = Partida.new(Fabrica.fase_de_teste())
 
 
-func _lista(fichas: Array) -> Array[FichaUnidade]:
-	var lista: Array[FichaUnidade] = []
-	for f in fichas:
-		lista.append(f)
-	return lista
-
-
-func _duas_infantarias() -> Array[FichaUnidade]:
-	return _lista([Fabrica.infantaria(), Fabrica.infantaria()])
-
-
 func _tropa_mista() -> Array[FichaUnidade]:
-	return _lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()])
+	return Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()])
 
 
 func _nada_mudou(comida: int) -> void:
@@ -34,7 +23,7 @@ func _nada_mudou(comida: int) -> void:
 
 
 func test_comprar_duas_infantarias() -> void:
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 860)
 	assert_eq(partida.tropas.em_campo.size(), 1)
 	var tropa := partida.tropas.em_campo[0]
@@ -57,34 +46,34 @@ func test_comprar_duas_infantarias() -> void:
 
 
 func test_tropa_mista_custa_a_soma() -> void:
-	var lista := _lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()])
+	var lista := Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()])
 	assert_eq(partida.comprar_tropa(lista), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 770)
 	assert_eq(partida.registro.unidades_compradas_por_linha, [1, 1, 1] as Array[int])
 
 
 func test_lista_invalida_e_recusada_sem_mudar_nada() -> void:
-	var com_inimigo := _lista([Fabrica.infantaria(), Fabrica.inimigo()])
-	var onze := _lista([])
+	var com_inimigo := Fabrica.lista([Fabrica.infantaria(), Fabrica.inimigo()])
+	var onze := Fabrica.lista([])
 	for _i in 11:
 		onze.append(Fabrica.arqueiro())
-	for lista in [_lista([Fabrica.infantaria()]), onze, _lista([]), com_inimigo]:
+	for lista in [Fabrica.lista([Fabrica.infantaria()]), onze, Fabrica.lista([]), com_inimigo]:
 		assert_eq(partida.comprar_tropa(lista), Recusa.TROPA_INVALIDA)
 		_nada_mudou(1000)
 
 
 func test_sem_comida() -> void:
 	partida.economia.comida = 139
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.SEM_COMIDA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.SEM_COMIDA)
 	_nada_mudou(139)
 	partida.economia.comida = 140
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 0)
 
 
 func test_em_pausa() -> void:
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.PAUSA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.PAUSA)
 	_nada_mudou(1000)
 
 
@@ -92,7 +81,7 @@ func test_partida_encerrada() -> void:
 	partida.desistir()
 	partida.recolher_eventos()
 	var comandos := partida.comandos.size()
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.comandos.size(), comandos)
@@ -105,7 +94,7 @@ func test_antes_da_primeira_onda_a_compra_vale() -> void:
 	var inimigo := Fabrica.inimigo()
 	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda([Fabrica.grupo(inimigo, 2, 0)])]))
 	assert_false(partida.ondas.ja_comecou())
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
 
 
 func test_repetir_sem_compra_anterior() -> void:
@@ -157,7 +146,7 @@ func test_mudar_a_lista_depois_da_compra_nao_muda_o_comprado() -> void:
 
 
 func test_dez_compras_esvaziam_o_saldo() -> void:
-	var dois_arqueiros := _lista([Fabrica.arqueiro(), Fabrica.arqueiro()])
+	var dois_arqueiros := Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()])
 	for _i in 10:
 		assert_eq(partida.comprar_tropa(dois_arqueiros), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 0)
@@ -166,7 +155,7 @@ func test_dez_compras_esvaziam_o_saldo() -> void:
 
 
 func test_registro_em_texto_com_as_linhas_novas() -> void:
-	partida.comprar_tropa(_lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	partida.repetir_ultima_tropa()
 	var linhas := partida.registro.como_texto().split("\n")
 	assert_eq("\n".join(linhas.slice(20, 26)), "\n".join([
@@ -238,7 +227,7 @@ func test_comprar_preset_com_partida_encerrada() -> void:
 func test_salvar_preset_muda_as_compras_seguintes_e_nao_a_ficha() -> void:
 	var fase := Fabrica.fase_de_teste()
 	partida = Partida.new(fase)
-	var cavalarias := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	var cavalarias := Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
 	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.NENHUMA)
 	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 780)
@@ -251,7 +240,7 @@ func test_salvar_preset_muda_as_compras_seguintes_e_nao_a_ficha() -> void:
 
 
 func test_salvar_preset_guarda_copia() -> void:
-	var lista := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	var lista := Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
 	partida.salvar_preset(0, lista)
 	lista.clear()
 	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
@@ -259,22 +248,22 @@ func test_salvar_preset_guarda_copia() -> void:
 
 
 func test_salvar_preset_recusas() -> void:
-	assert_eq(partida.salvar_preset(5, _duas_infantarias()), Recusa.PRESET_INVALIDO)
-	assert_eq(partida.salvar_preset(-1, _duas_infantarias()), Recusa.PRESET_INVALIDO)
-	assert_eq(partida.salvar_preset(0, _lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
+	assert_eq(partida.salvar_preset(5, Fabrica.duas_infantarias()), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.salvar_preset(-1, Fabrica.duas_infantarias()), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.salvar_preset(0, Fabrica.lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
 	assert_eq(partida.comandos.size(), 0)
 	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 860)
 	partida.desistir()
 	var comandos := partida.comandos.size()
-	assert_eq(partida.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.salvar_preset(0, Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()])), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.comandos.size(), comandos)
 	assert_eq(partida.tropas.composicao_do_preset(0).size(), 2)
 	assert_eq(partida.tropas.composicao_do_preset(0)[0].linha, FichaUnidade.Linha.INFANTARIA)
 
 
 func test_salvar_preset_nao_vale_em_pausa() -> void:
-	var cavalarias := _lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
+	var cavalarias := Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()])
 	partida.relogio.pausar_tatica()
 	assert_eq(partida.salvar_preset(0, cavalarias), Recusa.PAUSA)
 	partida.relogio.retomar()
@@ -288,14 +277,14 @@ func test_salvar_preset_nao_vale_em_pausa() -> void:
 
 func test_salvar_preset_em_pausa_vem_antes_das_recusas_de_conteudo() -> void:
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.salvar_preset(9, _duas_infantarias()), Recusa.PAUSA)
-	assert_eq(partida.salvar_preset(0, _lista([Fabrica.infantaria()])), Recusa.PAUSA)
+	assert_eq(partida.salvar_preset(9, Fabrica.duas_infantarias()), Recusa.PAUSA)
+	assert_eq(partida.salvar_preset(0, Fabrica.lista([Fabrica.infantaria()])), Recusa.PAUSA)
 
 
 func test_salvar_preset_encerrada_e_em_pausa_e_partida_encerrada() -> void:
 	partida.relogio.pausar_tatica()
 	partida.desistir()
-	assert_eq(partida.salvar_preset(0, _duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.salvar_preset(0, Fabrica.duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
 
 
 func test_nome_do_preset() -> void:
@@ -307,7 +296,7 @@ func test_nome_do_preset() -> void:
 
 func test_preset_de_composicao_invalida_e_recusado_sem_mudar_nada() -> void:
 	var fase := Fabrica.fase_de_teste()
-	fase.presets = [Fabrica.preset("Curto", _lista([Fabrica.infantaria()])), fase.presets[0]]
+	fase.presets = [Fabrica.preset("Curto", Fabrica.lista([Fabrica.infantaria()])), fase.presets[0]]
 	partida = Partida.new(fase)
 	assert_eq(partida.comprar_preset(0), Recusa.PRESET_INVALIDO)
 	_nada_mudou(1000)
@@ -317,7 +306,7 @@ func test_preset_de_composicao_invalida_e_recusado_sem_mudar_nada() -> void:
 
 func test_salvar_preset_nao_muda_a_ultima_composicao() -> void:
 	partida.comprar_preset(0)
-	partida.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	partida.salvar_preset(0, Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
 	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
 	assert_eq(partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(partida.economia.comida, 720)
@@ -326,7 +315,7 @@ func test_salvar_preset_nao_muda_a_ultima_composicao() -> void:
 func test_salvar_preset_nao_vaza_para_outra_partida() -> void:
 	var fase := Fabrica.fase_de_teste()
 	var primeira := Partida.new(fase)
-	primeira.salvar_preset(0, _lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
+	primeira.salvar_preset(0, Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
 	var segunda := Partida.new(fase)
 	assert_eq(segunda.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(segunda.economia.comida, 860)
@@ -341,17 +330,17 @@ func test_repetir_sem_anterior_em_pausa_e_pausa() -> void:
 
 func test_lista_invalida_e_sem_comida_e_tropa_invalida() -> void:
 	partida.economia.comida = 0
-	assert_eq(partida.comprar_tropa(_lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
+	assert_eq(partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria()])), Recusa.TROPA_INVALIDA)
 
 
 func test_salvar_preset_indice_e_lista_invalidos_e_preset_invalido() -> void:
-	assert_eq(partida.salvar_preset(9, _lista([Fabrica.infantaria()])), Recusa.PRESET_INVALIDO)
+	assert_eq(partida.salvar_preset(9, Fabrica.lista([Fabrica.infantaria()])), Recusa.PRESET_INVALIDO)
 
 
 func test_encerrada_e_em_pausa_e_partida_encerrada() -> void:
 	partida.relogio.pausar_tatica()
 	partida.desistir()
-	assert_eq(partida.comprar_tropa(_duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.comprar_preset(0), Recusa.PARTIDA_ENCERRADA)
 

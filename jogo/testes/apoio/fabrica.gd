@@ -111,6 +111,35 @@ static func cavalaria() -> FichaUnidade:
 	return tropa_de(FichaUnidade.Linha.CAVALARIA, 110)
 
 
+## A mesma lista, tipada.
+static func lista(fichas: Array) -> Array[FichaUnidade]:
+	var tipada: Array[FichaUnidade] = []
+	for ficha in fichas:
+		tipada.append(ficha)
+	return tipada
+
+
+static func duas_infantarias() -> Array[FichaUnidade]:
+	return lista([infantaria(), infantaria()])
+
+
+## Mais rápida que a infantaria: a tropa com ela anda na velocidade da mais lenta.
+static func cavalaria_rapida() -> FichaUnidade:
+	var ficha := cavalaria()
+	ficha.velocidade = 1.6
+	return ficha
+
+
+## Três inimigos na rota 0, a partir do início da onda, a cada 1,5 s.
+static func onda_a(inimigo_da_onda: FichaUnidade) -> FichaOnda:
+	return onda([grupo(inimigo_da_onda, 3, 0, 0.0, 1.5)])
+
+
+## Dois inimigos na rota 1, 2 s depois do início da onda, a cada 1 s.
+static func onda_b(inimigo_da_onda: FichaUnidade) -> FichaOnda:
+	return onda([grupo(inimigo_da_onda, 2, 1, 2.0, 1.0)])
+
+
 static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
 	var p := FichaPreset.new()
 	p.nome = nome
@@ -125,3 +154,10 @@ static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto:
 	partida.tropas.definir_ponto(tropa, ponto, partida.mapa)
 	partida.combate.colocar_no_lugar(partida.tropas, tropa)
 	return tropa
+
+
+## Tropa parada na rota 0, em `s`; sem `unidades`, duas infantarias.
+static func tropa_parada_na_rota_0(partida: Partida, s: float, unidades: Array[FichaUnidade] = []) -> Tropa:
+	if unidades.is_empty():
+		unidades = duas_infantarias()
+	return tropa_parada(partida, unidades, Posicao.na_rota(0, s))

@@ -9,6 +9,7 @@ extends GutTest
 # de o inimigo andar.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 const BLOQUEIO := 141
 const CONTATO := 181
@@ -20,22 +21,8 @@ func before_each() -> void:
 	partida = Partida.new(Fabrica.fase_de_teste())
 
 
-func _infantarias() -> Array[FichaUnidade]:
-	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
-	return lista
-
-
-func _tropa_em(s: float) -> Tropa:
-	return Fabrica.tropa_parada(partida, _infantarias(), Posicao.na_rota(0, s))
-
-
-func _rodar(passos: int) -> void:
-	for _i in passos:
-		partida.avancar_passo()
-
-
 func _ate_a_chamada(chamada: int) -> void:
-	_rodar(chamada - partida.relogio.passo)
+	Ajuda.rodar(partida, chamada - partida.relogio.passo)
 
 
 func _ninguem_com_alvo(tropa: Tropa) -> bool:
@@ -46,7 +33,7 @@ func _ninguem_com_alvo(tropa: Tropa) -> bool:
 
 
 func test_a_ordem_solta_a_unidade_e_o_inimigo_e_ele_volta_a_andar() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	assert_ne(inimigo.bloqueador, 0, "em combate antes da ordem")
@@ -54,21 +41,21 @@ func test_a_ordem_solta_a_unidade_e_o_inimigo_e_ele_volta_a_andar() -> void:
 	assert_true(_ninguem_com_alvo(tropa), "nenhuma unidade com alvo no mesmo instante")
 	assert_eq(inimigo.bloqueador, 0)
 	assert_almost_eq(inimigo.s, 7.0, 0.0001)
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	# Chamada 182: a tropa já saiu do ponto e não bloqueia; o inimigo anda 0,05 u.
 	assert_eq(inimigo.bloqueador, 0)
 	assert_almost_eq(inimigo.s, 7.05, 0.0001)
 
 
 func test_as_unidades_andam_com_o_bloco() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(BLOQUEIO)
 	# Na chamada 141 a unidade acabou de dar o primeiro passo rumo ao inimigo: está a 0,05 u do
 	# lugar. Ordem para o portão: o bloco anda 10 u de rota (200 passos) e a unidade, na mesma
 	# velocidade, acompanha com essa folga de 0,05 u.
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA)
-	_rodar(200)
+	Ajuda.rodar(partida, 200)
 	var lugares := partida.tropas.lugares(tropa, partida.mapa)
 	for i in tropa.unidades.size():
 		assert_lt(tropa.unidades[i].pos.distance_to(lugares[i]), 1.5, "unidade %d perto do lugar" % i)
@@ -76,31 +63,31 @@ func test_as_unidades_andam_com_o_bloco() -> void:
 
 
 func test_o_inimigo_solto_chega_ao_castelo() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(BLOQUEIO)
 	partida.mover_tropa(tropa.id, Vector2(0, 0))
 	# Parado em s = 7, faltam 13 u: 260 passos de 0,05, a chamada 401, como no inimigo sem tropa.
-	_rodar(259)
+	Ajuda.rodar(partida, 259)
 	assert_eq(partida.vidas, 20)
 	assert_true(partida.inimigos.has(inimigo))
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	assert_eq(partida.vidas, 19)
 	assert_false(partida.inimigos.has(inimigo))
 
 
 func test_outra_tropa_parada_adiante_bloqueia_o_inimigo_solto() -> void:
-	var primeira := _tropa_em(10.0)
-	var segunda := _tropa_em(15.0)
+	var primeira := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var segunda := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(BLOQUEIO)
 	partida.mover_tropa(primeira.id, Vector2(0, 0))
 	# A segunda tropa (ponto em s = 15, raio 3) alcança o inimigo com s ≥ 12. Solto em s = 7, a
 	# chamada 141 + j vê s = 7 + 0,05 × (j − 1): s = 12 em j = 101.
-	_rodar(100)
+	Ajuda.rodar(partida, 100)
 	assert_eq(inimigo.bloqueador, 0, "ainda livre na chamada 241")
 	assert_almost_eq(inimigo.s, 12.0, 0.0001)
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	var das_unidades_da_segunda: Array[int] = []
 	for unidade in segunda.unidades:
 		das_unidades_da_segunda.append(unidade.id)
@@ -109,21 +96,21 @@ func test_outra_tropa_parada_adiante_bloqueia_o_inimigo_solto() -> void:
 
 
 func test_a_espera_de_quem_lutava_continua_contando() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	var unidade := tropa.unidades[0]
-	_rodar(5)
+	Ajuda.rodar(partida, 5)
 	# Bateu na 181 com espera 20; as chamadas 182 a 186 tiram 5.
 	assert_eq(unidade.espera, 15)
 	partida.mover_tropa(tropa.id, Vector2(0, 0))
-	_rodar(10)
+	Ajuda.rodar(partida, 10)
 	# A ordem não zera nem dá golpe: mais 10 passos tiram 10.
 	assert_eq(unidade.espera, 5)
 
 
 func test_ordem_em_pausa_e_recusada_e_os_vinculos_continuam() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	partida.relogio.pausar_tatica()
@@ -133,7 +120,7 @@ func test_ordem_em_pausa_e_recusada_e_os_vinculos_continuam() -> void:
 
 
 func test_ordem_para_tropa_inexistente_nao_solta_ninguem() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	assert_eq(partida.mover_tropa(99, Vector2(0, 0)), Recusa.TROPA_INEXISTENTE)
@@ -142,14 +129,14 @@ func test_ordem_para_tropa_inexistente_nao_solta_ninguem() -> void:
 
 
 func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_e_bloqueado_de_novo() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	var antigo := tropa.unidades[0].id
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -15)), Recusa.NENHUMA)
 	assert_true(_ninguem_com_alvo(tropa), "os vínculos foram soltos")
 	assert_eq(inimigo.bloqueador, 0)
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	# Comportamento fixado até a história N9c (a retirada): a tropa já está parada no ponto e o
 	# inimigo continua ao alcance, então o bloqueio é decidido de novo no passo seguinte, pela
 	# unidade mais próxima (a que já estava em contato), e o inimigo não anda.
@@ -158,7 +145,7 @@ func test_ordem_para_o_proprio_ponto_solta_e_o_inimigo_e_bloqueado_de_novo() -> 
 
 
 func test_tropa_sem_combate_so_muda_o_ponto_de_defesa() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var posicoes: Array[Vector2] = []
 	for unidade in tropa.unidades:
 		posicoes.append(unidade.pos)
@@ -170,8 +157,8 @@ func test_tropa_sem_combate_so_muda_o_ponto_de_defesa() -> void:
 
 
 func test_a_ordem_a_uma_tropa_nao_solta_o_combate_de_outra() -> void:
-	var primeira := _tropa_em(10.0)
-	var segunda := Fabrica.tropa_parada(partida, _infantarias(), Posicao.na_rota(1, 10.0))
+	var primeira := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var segunda := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	assert_eq(partida.mover_tropa(segunda.id, Vector2(-15, 0)), Recusa.NENHUMA)
@@ -180,12 +167,12 @@ func test_a_ordem_a_uma_tropa_nao_solta_o_combate_de_outra() -> void:
 
 
 func test_a_ordem_solta_todas_as_unidades_e_todos_os_inimigos_da_tropa() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var atras := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	var na_frente := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	atras.s = 7.5
 	na_frente.s = 8.0
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	# Os dois estão ao alcance (|10 − s| ≤ 3) e cada um prende uma das duas unidades.
 	assert_eq(na_frente.bloqueador, tropa.unidades[0].id)
 	assert_eq(atras.bloqueador, tropa.unidades[1].id)
@@ -197,13 +184,13 @@ func test_a_ordem_solta_todas_as_unidades_e_todos_os_inimigos_da_tropa() -> void
 
 
 func test_ordem_a_uma_tropa_mantem_presa_a_outra_na_mesma_rota() -> void:
-	var a := _tropa_em(10.0)
-	var b := _tropa_em(15.0)
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
 	var do_a := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	var do_b := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	do_a.s = 8.0
 	do_b.s = 13.0
-	_rodar(1)
+	Ajuda.rodar(partida, 1)
 	# Em s = 8 só A alcança (|15 − 8| = 7 > 3). Em s = 13 as duas alcançam; a unidade livre mais
 	# próxima de (0,-12) é uma de B, que está em torno de (0,-10).
 	var unidades_de_b: Array[int] = []
@@ -219,7 +206,7 @@ func test_ordem_a_uma_tropa_mantem_presa_a_outra_na_mesma_rota() -> void:
 
 
 func test_ordem_com_a_partida_encerrada_e_recusada_e_os_vinculos_continuam() -> void:
-	var tropa := _tropa_em(10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	_ate_a_chamada(CONTATO)
 	partida.desistir()

@@ -2,6 +2,7 @@ extends GutTest
 # A partida alimentada pelas ondas: primeira por comando, seguintes sozinhas, antecipação.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 # Espera de 10 s = 200 passos.
 var inimigo: FichaUnidade
@@ -11,66 +12,44 @@ var eventos: Array[Evento]
 
 func before_each() -> void:
 	inimigo = Fabrica.inimigo()
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)], 10.0))
 	eventos = []
-
-
-func _onda_a() -> FichaOnda:
-	return Fabrica.onda([Fabrica.grupo(inimigo, 3, 0, 0.0, 1.5)])
-
-
-func _onda_b() -> FichaOnda:
-	return Fabrica.onda([Fabrica.grupo(inimigo, 2, 1, 2.0, 1.0)])
-
-
-func _rodar(passos: int) -> void:
-	for _i in passos:
-		partida.avancar_passo()
-		eventos.append_array(partida.recolher_eventos())
-
-
-func _eventos_do_tipo(tipo: Evento.Tipo) -> Array[Evento]:
-	var achados: Array[Evento] = []
-	for e in eventos:
-		if e.tipo == tipo:
-			achados.append(e)
-	return achados
 
 
 func _passos_de_entrada() -> Array[int]:
 	var passos: Array[int] = []
-	for e in _eventos_do_tipo(Evento.Tipo.INIMIGO_ENTROU):
+	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU):
 		passos.append(e.passo)
 	return passos
 
 
 func test_sem_chamar_nada_entra() -> void:
-	_rodar(500)
+	Ajuda.rodar_recolhendo(partida, 500, eventos)
 	assert_eq(partida.inimigos.size(), 0)
 	assert_eq(partida.registro.inimigos_criados, 0)
-	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_COMECOU).size(), 0)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU).size(), 0)
 	assert_eq(partida.estado, Partida.Estado.EM_CURSO)
 
 
 func test_chamar_a_primeira_onda() -> void:
 	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
-	_rodar(1)
-	var comecou := _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou.size(), 1)
 	assert_eq(comecou[0].valor, 1)
 	assert_eq(partida.inimigos.size(), 1)
 	assert_eq(partida.inimigos[0].rota, 0)
 	assert_eq(partida.inimigos[0].onda, 1)
-	_rodar(30)
+	Ajuda.rodar_recolhendo(partida, 30, eventos)
 	assert_eq(partida.inimigos.size(), 2)
-	_rodar(30)
+	Ajuda.rodar_recolhendo(partida, 30, eventos)
 	assert_eq(partida.inimigos.size(), 3)
 
 
 func test_a_onda_2_comeca_sozinha_com_a_1_viva() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(201)
-	var comecou := _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU)
+	Ajuda.rodar_recolhendo(partida, 201, eventos)
+	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou.size(), 2)
 	assert_eq(comecou[1].valor, 2)
 	assert_eq(comecou[1].passo, 200)
@@ -79,9 +58,9 @@ func test_a_onda_2_comeca_sozinha_com_a_1_viva() -> void:
 		if i.onda == 1:
 			da_onda_1 += 1
 	assert_eq(da_onda_1, 3)
-	_rodar(100)
+	Ajuda.rodar_recolhendo(partida, 100, eventos)
 	var entradas_da_2: Array[int] = []
-	for e in _eventos_do_tipo(Evento.Tipo.INIMIGO_ENTROU):
+	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU):
 		if e.rota == 1:
 			entradas_da_2.append(e.passo)
 	assert_eq(entradas_da_2, [240, 260] as Array[int])
@@ -123,7 +102,7 @@ func test_antecipar_em_pausa() -> void:
 
 func test_antecipar_sem_proxima_onda_nao_acrescenta_nada() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
 	var comandos_antes := partida.comandos.size()
 	assert_eq(partida.antecipar_onda(), Recusa.SEM_PROXIMA_ONDA)
@@ -134,13 +113,13 @@ func test_antecipar_sem_proxima_onda_nao_acrescenta_nada() -> void:
 
 func test_antecipar_no_passo_20() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
-	_rodar(100)
-	var antecipada := _eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA)
+	Ajuda.rodar_recolhendo(partida, 100, eventos)
+	var antecipada := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_ANTECIPADA)
 	assert_eq(antecipada.size(), 1)
 	assert_eq(antecipada[0].valor, 180)
-	var comecou := _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU)
+	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou[1].valor, 2)
 	assert_eq(comecou[1].passo, 20)
 	# Onda 1: 0, 30, 60. Onda 2: 20 + 40 e 20 + 60.
@@ -153,22 +132,22 @@ func test_antecipar_no_passo_20() -> void:
 
 
 func test_antecipar_em_cadeia() -> void:
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	partida.antecipar_onda()
-	_rodar(100)
+	Ajuda.rodar_recolhendo(partida, 100, eventos)
 	assert_eq(partida.ondas.iniciadas, 3)
 	assert_eq(partida.registro.passos_antecipados, 380)
 	assert_eq(partida.registro.inicio_das_ondas, [0, 20, 20] as Array[int])
 	var pulos: Array[int] = []
-	for e in _eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA):
+	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_ANTECIPADA):
 		pulos.append(e.valor)
 	assert_eq(pulos, [180, 200] as Array[int])
 	var comecos: Array[int] = []
 	var numeros: Array[int] = []
-	for e in _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU):
+	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU):
 		comecos.append(e.passo)
 		numeros.append(e.valor)
 	assert_eq(comecos, [0, 20, 20] as Array[int])
@@ -182,23 +161,23 @@ func test_antecipar_em_cadeia() -> void:
 
 
 func test_a_contagem_recomeca_na_antecipacao() -> void:
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
-	_rodar(250)
-	var comecou := _eventos_do_tipo(Evento.Tipo.ONDA_COMECOU)
+	Ajuda.rodar_recolhendo(partida, 250, eventos)
+	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou.size(), 3)
 	assert_eq(comecou[2].valor, 3)
 	assert_eq(comecou[2].passo, 220)
 
 
 func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha() -> void:
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
-	_rodar(200)
+	Ajuda.rodar_recolhendo(partida, 200, eventos)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.ondas.iniciadas, 2)
 	assert_eq(partida.registro.inicio_das_ondas, [0, 200] as Array[int])
 	# Nada foi antecipado: o comando fica na lista, mas não conta como antecipação.
@@ -206,21 +185,21 @@ func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha() -> void:
 	assert_eq(partida.comandos[1].nome, &"antecipar_onda")
 	assert_eq(partida.registro.antecipacoes, 0)
 	assert_eq(partida.registro.passos_antecipados, 0)
-	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_ANTECIPADA).size(), 0)
-	assert_eq(_eventos_do_tipo(Evento.Tipo.ONDA_COMECOU).size(), 2)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_ANTECIPADA).size(), 0)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU).size(), 2)
 
 
 func test_entrada_encerrada_no_passo_do_ultimo() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(260)
+	Ajuda.rodar_recolhendo(partida, 260, eventos)
 	assert_false(partida.entrada_encerrada)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_true(partida.entrada_encerrada)
 
 
 func test_vitoria_quando_todos_chegam() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(2000)
+	Ajuda.rodar_recolhendo(partida, 2000, eventos)
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 	assert_eq(partida.vidas, 15)
 	assert_eq(partida.registro.inicio_das_ondas, [0, 200] as Array[int])
@@ -230,7 +209,7 @@ func test_grupo_de_rota_inexistente_nao_quebra() -> void:
 	var com_rota_ruim := Fabrica.onda([Fabrica.grupo(inimigo, 2, 9), Fabrica.grupo(inimigo, 1, 0)])
 	partida = Partida.new(Fabrica.fase_com_ondas([com_rota_ruim], 10.0))
 	partida.chamar_primeira_onda()
-	_rodar(2000)
+	Ajuda.rodar_recolhendo(partida, 2000, eventos)
 	assert_eq(partida.registro.inimigos_criados, 1)
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 
@@ -239,7 +218,7 @@ func test_comandos_aceitos_ficam_na_lista() -> void:
 	partida.antecipar_onda()
 	partida.chamar_primeira_onda()
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	assert_eq(partida.comandos.size(), 2)
 	assert_eq(partida.comandos[0].nome, &"chamar_primeira_onda")
@@ -251,7 +230,7 @@ func test_comandos_aceitos_ficam_na_lista() -> void:
 
 func test_comandos_como_texto_uma_linha_por_comando() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	assert_eq(partida.comandos_como_texto(), "0 chamar_primeira_onda
 20 antecipar_onda origem=botao")
@@ -259,7 +238,7 @@ func test_comandos_como_texto_uma_linha_por_comando() -> void:
 
 func test_registro_da_antecipacao() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	assert_eq(partida.registro.inicio_das_ondas, [0, 20] as Array[int])
 	assert_eq(partida.registro.antecipacoes, 1)
@@ -269,7 +248,7 @@ func test_registro_da_antecipacao() -> void:
 
 func test_registro_da_antecipacao_por_toque_duplo() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda(&"toque_duplo")
 	assert_eq(partida.registro.antecipacoes, 1)
 	assert_eq(partida.registro.antecipacoes_por_toque_duplo, 1)

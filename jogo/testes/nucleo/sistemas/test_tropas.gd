@@ -106,16 +106,10 @@ func test_presets_nao_alteram_a_ficha_da_fase() -> void:
 
 # Movimento (GDD §5.2 e §5.3)
 
-func _cavalaria_rapida() -> FichaUnidade:
-	var ficha := Fabrica.cavalaria()
-	ficha.velocidade = 1.6
-	return ficha
-
-
 func test_velocidade_da_tropa_e_a_da_unidade_mais_lenta() -> void:
 	var so_infantaria := tropas.criar([Fabrica.infantaria(), Fabrica.infantaria()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
-	var mista := tropas.criar([Fabrica.infantaria(), _cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
-	var so_cavalaria := tropas.criar([_cavalaria_rapida(), _cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
+	var mista := tropas.criar([Fabrica.infantaria(), Fabrica.cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
+	var so_cavalaria := tropas.criar([Fabrica.cavalaria_rapida(), Fabrica.cavalaria_rapida()] as Array[FichaUnidade], Posicao.no_castelo(Vector2.ZERO))
 	assert_eq(so_infantaria.velocidade(), 1.0)
 	assert_eq(mista.velocidade(), 1.0)
 	assert_eq(so_cavalaria.velocidade(), 1.6)

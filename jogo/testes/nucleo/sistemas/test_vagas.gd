@@ -12,14 +12,9 @@ func before_each() -> void:
 	mapa = Mapa.new(Fabrica.fase_de_teste())
 
 
-func _composicao() -> Array[FichaUnidade]:
-	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
-	return lista
-
-
 ## Cria a tropa no portão e manda para o ponto, como a Partida faz.
 func _mandar(ponto: Posicao) -> Tropa:
-	var tropa := tropas.criar(_composicao(), Posicao.no_castelo(mapa.portao))
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa.portao))
 	tropas.definir_ponto(tropa, ponto, mapa)
 	return tropa
 

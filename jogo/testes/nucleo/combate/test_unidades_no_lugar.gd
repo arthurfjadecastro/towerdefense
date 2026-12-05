@@ -11,11 +11,6 @@ func before_each() -> void:
 	partida = Partida.new(Fabrica.fase_de_teste())
 
 
-func _infantarias() -> Array[FichaUnidade]:
-	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
-	return lista
-
-
 func _assert_nos_lugares(tropa: Tropa, contexto: String) -> void:
 	var lugares := partida.tropas.lugares(tropa, partida.mapa)
 	for i in tropa.unidades.size():
@@ -25,7 +20,7 @@ func _assert_nos_lugares(tropa: Tropa, contexto: String) -> void:
 
 
 func test_unidades_recem_compradas_nascem_nos_lugares_do_bloco_no_portao() -> void:
-	partida.comprar_tropa(_infantarias())
+	partida.comprar_tropa(Fabrica.duas_infantarias())
 	var tropa := partida.tropas.em_campo[0]
 	# Portão em (0,0), eixos fixos do castelo: lado = (-1,0), então a 1ª unidade fica em x = +0,5.
 	assert_eq(tropa.unidades[0].pos, Vector2(0.5, 0))
@@ -34,7 +29,7 @@ func test_unidades_recem_compradas_nascem_nos_lugares_do_bloco_no_portao() -> vo
 
 
 func test_unidade_nasce_sem_alvo_e_sem_espera() -> void:
-	partida.comprar_tropa(_infantarias())
+	partida.comprar_tropa(Fabrica.duas_infantarias())
 	for unidade in partida.tropas.em_campo[0].unidades:
 		assert_eq(unidade.alvo, 0)
 		assert_eq(unidade.espera, 0)
@@ -48,7 +43,7 @@ func test_inimigo_nasce_livre_e_sem_espera() -> void:
 
 func test_andando_as_unidades_acompanham_o_bloco_ate_a_chegada() -> void:
 	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(_infantarias())
+	partida.comprar_tropa(Fabrica.duas_infantarias())
 	var tropa := partida.tropas.em_campo[0]
 	# Do portão (0,0) até rota 0, s = 10: 5 u no castelo + 10 u de rota = 15 u = 300 passos.
 	for n in 300:
@@ -62,7 +57,7 @@ func test_andando_as_unidades_acompanham_o_bloco_ate_a_chegada() -> void:
 
 
 func test_unidade_tirada_do_lugar_volta_005_por_passo_e_para_no_lugar() -> void:
-	var tropa := Fabrica.tropa_parada(partida, _infantarias(), Posicao.na_rota(0, 10.0))
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
 	var unidade := tropa.unidades[0]
 	assert_eq(unidade.pos, Vector2(0.5, -15))
 	unidade.pos = Vector2(3, -15)

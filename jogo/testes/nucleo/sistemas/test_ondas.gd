@@ -13,8 +13,8 @@ var ondas: Ondas
 
 func before_each() -> void:
 	inimigo = Fabrica.inimigo()
-	onda_a = Fabrica.onda([Fabrica.grupo(inimigo, 3, 0, 0.0, 1.5)])
-	onda_b = Fabrica.onda([Fabrica.grupo(inimigo, 2, 1, 2.0, 1.0)])
+	onda_a = Fabrica.onda_a(inimigo)
+	onda_b = Fabrica.onda_b(inimigo)
 	ondas = Ondas.new([onda_a, onda_b], ESPERA)
 
 

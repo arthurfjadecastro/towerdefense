@@ -2,6 +2,7 @@ extends GutTest
 # A economia dentro da partida: renda por tempo e recompensa por abate (GDD §4.2).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 # Espera de 10 s = 200 passos. O inimigo vale 15 de Comida e 8 de Ouro.
 var inimigo: FichaUnidade
@@ -11,34 +12,16 @@ var eventos: Array[Evento]
 
 func before_each() -> void:
 	inimigo = Fabrica.inimigo()
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0))
 	eventos = []
 
 
-func _onda_a() -> FichaOnda:
-	return Fabrica.onda([Fabrica.grupo(inimigo, 3, 0, 0.0, 1.5)])
-
-
-func _onda_b() -> FichaOnda:
+func _onda_b_sem_atraso() -> FichaOnda:
 	return Fabrica.onda([Fabrica.grupo(inimigo, 2, 1, 0.0, 1.0)])
-
-
-func _rodar(passos: int) -> void:
-	for _i in passos:
-		partida.avancar_passo()
-		eventos.append_array(partida.recolher_eventos())
 
 
 func _partida_sem_ondas() -> void:
 	partida = Partida.new(Fabrica.fase_de_teste())
-
-
-func _mortes() -> Array[Evento]:
-	var achados: Array[Evento] = []
-	for e in eventos:
-		if e.tipo == Evento.Tipo.INIMIGO_MORREU:
-			achados.append(e)
-	return achados
 
 
 func test_partida_nova_tem_o_saldo_da_fase() -> void:
@@ -47,20 +30,20 @@ func test_partida_nova_tem_o_saldo_da_fase() -> void:
 
 
 func test_sem_chamar_a_onda_nao_ha_renda() -> void:
-	_rodar(1000)
+	Ajuda.rodar_recolhendo(partida, 1000, eventos)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.economia.ouro, 1000)
 
 
 func test_renda_comeca_na_primeira_onda_chamada_no_passo_0() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(19)
+	Ajuda.rodar_recolhendo(partida, 19, eventos)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.economia.ouro, 1000)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.economia.comida, 1001)
 	assert_eq(partida.economia.ouro, 1001)
-	_rodar(180)
+	Ajuda.rodar_recolhendo(partida, 180, eventos)
 	assert_eq(partida.economia.comida, 1010)
 	assert_eq(partida.economia.ouro, 1010)
 	assert_eq(partida.registro.comida_por_tempo, 10)
@@ -68,31 +51,31 @@ func test_renda_comeca_na_primeira_onda_chamada_no_passo_0() -> void:
 
 
 func test_renda_conta_a_partir_do_passo_da_chamada() -> void:
-	_rodar(7)
+	Ajuda.rodar_recolhendo(partida, 7, eventos)
 	partida.chamar_primeira_onda()
-	_rodar(19)
+	Ajuda.rodar_recolhendo(partida, 19, eventos)
 	assert_eq(partida.relogio.passo, 26)
 	assert_eq(partida.economia.comida, 1000)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.relogio.passo, 27)
 	assert_eq(partida.economia.comida, 1001)
 	assert_eq(partida.economia.ouro, 1001)
 
 
 func test_renda_vem_da_ficha_da_fase() -> void:
-	var fase := Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
 	fase.renda_de_comida_por_segundo = 3
 	fase.renda_de_ouro_por_segundo = 0
 	partida = Partida.new(fase)
 	partida.chamar_primeira_onda()
-	_rodar(40)
+	Ajuda.rodar_recolhendo(partida, 40, eventos)
 	assert_eq(partida.economia.comida, 1006)
 	assert_eq(partida.economia.ouro, 1000)
 
 
 func test_fase_sem_ondas_nao_tem_renda() -> void:
 	_partida_sem_ondas()
-	_rodar(1000)
+	Ajuda.rodar_recolhendo(partida, 1000, eventos)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.economia.ouro, 1000)
 
@@ -102,14 +85,14 @@ func test_abate_paga_a_recompensa() -> void:
 	var morto := partida.criar_inimigo(inimigo, 1)
 	eventos.append_array(partida.recolher_eventos())
 	morto.vida = 0.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.inimigos.size(), 0)
 	assert_eq(partida.economia.comida, 1015)
 	assert_eq(partida.economia.ouro, 1008)
-	assert_eq(_mortes().size(), 1)
-	assert_eq(_mortes()[0].inimigo, morto.id)
-	assert_eq(_mortes()[0].rota, 1)
-	assert_eq(_mortes()[0].valor, 15)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU).size(), 1)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU)[0].inimigo, morto.id)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU)[0].rota, 1)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU)[0].valor, 15)
 	assert_eq(partida.registro.abates, 1)
 	assert_eq(partida.registro.comida_por_abate, 15)
 	assert_eq(partida.registro.ouro_por_abate, 8)
@@ -118,7 +101,7 @@ func test_abate_paga_a_recompensa() -> void:
 func test_vida_negativa_tambem_e_morte() -> void:
 	_partida_sem_ondas()
 	partida.criar_inimigo(inimigo, 0).vida = -30.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.inimigos.size(), 0)
 	assert_eq(partida.registro.abates, 1)
 
@@ -126,7 +109,7 @@ func test_vida_negativa_tambem_e_morte() -> void:
 func test_inimigo_vivo_nao_morre() -> void:
 	_partida_sem_ondas()
 	partida.criar_inimigo(inimigo, 0)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.inimigos.size(), 1)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.registro.abates, 0)
@@ -136,7 +119,7 @@ func test_a_lista_de_inimigos_continua_a_mesma_instancia() -> void:
 	_partida_sem_ondas()
 	var lista := partida.inimigos
 	partida.criar_inimigo(inimigo, 0).vida = 0.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_same(partida.inimigos, lista)
 
 
@@ -145,7 +128,7 @@ func test_morrer_no_passo_em_que_chegaria_nao_tira_vida() -> void:
 	var morto := partida.criar_inimigo(inimigo, 0)
 	morto.s = partida.mapa.rotas[0].comprimento - 0.05
 	morto.vida = 0.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.vidas, 20)
 	assert_eq(partida.economia.comida, 1015)
 	assert_eq(partida.registro.chegadas_por_rota[0], 0)
@@ -156,7 +139,7 @@ func test_chegar_ao_castelo_nao_da_recompensa() -> void:
 	_partida_sem_ondas()
 	var vivo := partida.criar_inimigo(inimigo, 0)
 	vivo.s = partida.mapa.rotas[0].comprimento - 0.05
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.vidas, 19)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.economia.ouro, 1000)
@@ -169,10 +152,10 @@ func test_dois_mortos_no_mesmo_passo_em_ordem_de_criacao() -> void:
 	var segundo := partida.criar_inimigo(inimigo, 2)
 	primeiro.vida = 0.0
 	segundo.vida = 0.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.economia.comida, 1030)
 	assert_eq(partida.economia.ouro, 1016)
-	var mortes := _mortes()
+	var mortes := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_MORREU)
 	assert_eq(mortes.size(), 2)
 	assert_eq(mortes[0].inimigo, primeiro.id)
 	assert_eq(mortes[1].inimigo, segundo.id)
@@ -183,7 +166,7 @@ func test_vitoria_por_abate_no_mesmo_passo() -> void:
 	_partida_sem_ondas()
 	partida.entrada_encerrada = true
 	partida.criar_inimigo(inimigo, 0).vida = 0.0
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 	assert_eq(partida.vidas, 20)
 	assert_eq(partida.estrelas(), 3)
@@ -194,7 +177,7 @@ func test_vitoria_por_abate_no_mesmo_passo() -> void:
 
 func test_antecipar_no_passo_20_paga_renda_pulada_e_extra() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	assert_eq(partida.economia.comida, 1001)
 	assert_eq(partida.economia.ouro, 1001)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
@@ -207,7 +190,7 @@ func test_antecipar_no_passo_20_paga_renda_pulada_e_extra() -> void:
 
 func test_antecipar_com_um_passo_faltando_nao_paga() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(199)
+	Ajuda.rodar_recolhendo(partida, 199, eventos)
 	assert_eq(partida.economia.comida, 1009)
 	assert_eq(partida.economia.ouro, 1009)
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
@@ -219,7 +202,7 @@ func test_antecipar_com_um_passo_faltando_nao_paga() -> void:
 func test_antecipacao_recusada_nao_muda_o_saldo() -> void:
 	assert_eq(partida.antecipar_onda(), Recusa.SEM_PROXIMA_ONDA, "antes da primeira")
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.relogio.pausar_tatica()
 	assert_eq(partida.antecipar_onda(), Recusa.PAUSA)
 	assert_eq(partida.economia.comida, 1001)
@@ -239,7 +222,7 @@ func test_premio_antes_da_primeira_onda_e_zero() -> void:
 
 func test_premio_no_passo_20_e_o_que_antecipar_paga() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	var comida_antes := partida.economia.comida
 	var ouro_antes := partida.economia.ouro
 	var premio := partida.premio_de_antecipar_agora()
@@ -254,7 +237,7 @@ func test_premio_no_passo_20_e_o_que_antecipar_paga() -> void:
 
 func test_premio_depois_da_ultima_onda_comecar_e_zero() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	var premio := partida.premio_de_antecipar_agora()
 	assert_eq(premio.comida, 0)
@@ -262,7 +245,7 @@ func test_premio_depois_da_ultima_onda_comecar_e_zero() -> void:
 
 
 func test_antecipar_em_cadeia_com_tres_ondas() -> void:
-	partida = Partida.new(Fabrica.fase_com_ondas([_onda_a(), _onda_b(), _onda_a()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso(), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 1013, "renda 10 + extra 3")
@@ -277,7 +260,7 @@ func test_antecipar_em_cadeia_com_tres_ondas() -> void:
 
 func test_premio_em_pausa_e_zero() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.relogio.pausar_tatica()
 	var premio := partida.premio_de_antecipar_agora()
 	assert_eq(premio.comida, 0)
@@ -286,7 +269,7 @@ func test_premio_em_pausa_e_zero() -> void:
 
 func test_premio_depois_de_desistir_e_zero() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.desistir()
 	var premio := partida.premio_de_antecipar_agora()
 	assert_eq(premio.comida, 0)
@@ -295,7 +278,7 @@ func test_premio_depois_de_desistir_e_zero() -> void:
 
 func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha_nao_paga() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(200)
+	Ajuda.rodar_recolhendo(partida, 200, eventos)
 	var comida := partida.economia.comida
 	var ouro := partida.economia.ouro
 	var premio := partida.premio_de_antecipar_agora()
@@ -309,24 +292,24 @@ func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha_nao_paga() -> void:
 
 func test_renda_mantem_o_ritmo_depois_de_antecipar() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.antecipar_onda()
 	assert_eq(partida.economia.comida, 1013)
-	_rodar(19)
+	Ajuda.rodar_recolhendo(partida, 19, eventos)
 	assert_eq(partida.relogio.passo, 39)
 	assert_eq(partida.economia.comida, 1013)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.economia.comida, 1014)
 	assert_eq(partida.economia.ouro, 1012)
-	_rodar(19)
+	Ajuda.rodar_recolhendo(partida, 19, eventos)
 	assert_eq(partida.economia.comida, 1014)
-	_rodar(1)
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_eq(partida.economia.comida, 1015)
 
 
 func test_renda_para_depois_do_fim() -> void:
 	partida.chamar_primeira_onda()
-	_rodar(20)
+	Ajuda.rodar_recolhendo(partida, 20, eventos)
 	partida.desistir()
 	var comida := partida.economia.comida
 	var ouro := partida.economia.ouro
@@ -365,22 +348,22 @@ func test_renda_em_pausa_por_quadros_e_zero() -> void:
 
 
 func test_dado_negativo_nao_mexe_no_saldo_nem_no_registro() -> void:
-	var fase := Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
 	fase.renda_de_comida_por_segundo = -2
 	fase.renda_de_ouro_por_segundo = -2
 	partida = Partida.new(fase)
 	partida.chamar_primeira_onda()
-	_rodar(40)
+	Ajuda.rodar_recolhendo(partida, 40, eventos)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.registro.comida_por_tempo, 0)
 	assert_eq(partida.registro.ouro_por_tempo, 0)
 
 
 func test_premio_nunca_e_negativo() -> void:
-	var fase := Fabrica.fase_com_ondas([_onda_a(), _onda_b()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
 	fase.renda_de_comida_por_segundo = -2
 	fase.renda_de_ouro_por_segundo = -2
 	fase.extra_da_antecipacao = -0.1
-	var premio := Premio.de_antecipar(fase, _onda_b(), 180, 200)
+	var premio := Premio.de_antecipar(fase, _onda_b_sem_atraso(), 180, 200)
 	assert_eq(premio.comida, 0)
 	assert_eq(premio.ouro, 0)
