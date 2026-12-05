@@ -32,7 +32,7 @@ func montar(mapa: Mapa) -> void:
 ## (a da torre e a do arqueiro do jogador miram um inimigo; a do arqueiro inimigo, uma unidade, que
 ## pode ter o mesmo id de um inimigo). Flecha cujo alvo não está lá não é desenhada (a partida a
 ## tira de `em_voo` no passo seguinte).
-func atualizar(em_voo: Array[Projetil], inimigos: Array[Inimigo], tropas: Array[Tropa] = []) -> void:
+func atualizar(em_voo: Array[Projetil], inimigos: Array[Inimigo], tropas: Array[Tropa]) -> void:
 	var usadas := 0
 	if not em_voo.is_empty():
 		_alvos.clear()
