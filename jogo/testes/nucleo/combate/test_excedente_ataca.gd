@@ -475,3 +475,34 @@ func test_no_castelo_o_caminho_a_pe_cabe_e_ele_toma_a_presa() -> void:
 	_ate_a_chamada(417)
 	assert_eq(inimigo.presa, tropa.unidades[0].id)
 	assert_almost_eq(inimigo.s, 20.8, 0.0001)
+
+
+func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> void:
+	# Uma infantaria de velocidade 0 posta à mão em (0,-21), a 6 u do ponto de defesa (0,-15): fora
+	# do alcance da tropa, só o revide a faz bloquear. Dois inimigos já fora do caminho, à mão: o 1º
+	# (id menor) em s = 2, em (-2,-21); o 2º em s = 3, em (2,-21), mais avançado (menos caminho até
+	# o portão). Os dois a 2 u dela: presa possível (a pé até o ponto, 8 e 7, menos 6 da unidade ao
+	# ponto: 2 e 1). Cada um anda 1 u até o contato, 20 passos: encostam os dois na chamada 20. O
+	# revide é contra o mais avançado (regra do #105), não o de menor id.
+	var parada := Fabrica.infantaria()
+	parada.velocidade = 0.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada])
+	var unidade := tropa.unidades[0]
+	unidade.pos = Vector2(0, -21)
+	var atras := _inimigo()
+	atras.s = 2.0
+	atras.fora_da_rota = true
+	atras.pos = Vector2(-2, -21)
+	var na_frente := _inimigo()
+	na_frente.s = 3.0
+	na_frente.fora_da_rota = true
+	na_frente.pos = Vector2(2, -21)
+	_ate_a_chamada(19)
+	assert_eq(atras.presa, unidade.id)
+	assert_eq(na_frente.presa, unidade.id)
+	assert_eq(unidade.alvo, 0)
+	_ate_a_chamada(20)
+	assert_eq(na_frente.bloqueador, unidade.id, "o mais avançado é bloqueado")
+	assert_eq(unidade.alvo, na_frente.id)
+	assert_eq(atras.bloqueador, 0, "o outro continua livre, com a presa")
+	assert_eq(atras.presa, unidade.id)

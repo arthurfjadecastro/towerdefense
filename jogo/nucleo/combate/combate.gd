@@ -227,18 +227,27 @@ func trocar_golpes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 
 
 ## Revide [C]: a unidade corpo a corpo livre que é presa de um inimigo em contato com ela passa a
-## bloqueá-lo no passo do contato, mesmo fora do alcance do ponto de defesa: ninguém apanha parado
-## sem responder.
+## bloqueá-lo no passo do contato, mesmo fora do alcance da tropa: ninguém apanha parado sem
+## responder. Se mais de um encosta nela no mesmo passo, ela fica com o mais avançado (menor
+## falta até o portão; empate, menor id), como no bloqueio (#105).
 func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+	var encostados: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if inimigo.bloqueador != 0 or inimigo.presa == 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
 		if presa != null and presa.alvo == 0 and _pode_bloquear(presa) and _em_contato(presa, inimigo):
-			presa.alvo = inimigo.id
-			inimigo.bloqueador = presa.id
-			inimigo.presa = 0
-			Passagens.encerrar(inimigo, presa)
+			encostados.append(inimigo)
+	if encostados.size() > 1:
+		encostados = _do_mais_avancado(encostados, false)
+	for inimigo in encostados:
+		var presa: Unidade = unidade_por_id[inimigo.presa]
+		if presa.alvo != 0:
+			continue
+		presa.alvo = inimigo.id
+		inimigo.bloqueador = presa.id
+		inimigo.presa = 0
+		Passagens.encerrar(inimigo, presa)
 
 
 ## Quem tem vida zerada sai antes da chegada: morrer no passo em que chegaria não tira vida.
