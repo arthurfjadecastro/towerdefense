@@ -8,7 +8,7 @@ extends Node3D
 const RAIO_DA_TORRE := 1.2
 ## Altura e cor por nível (base, 1ª e 2ª evolução). Nível acima do último usa o último.
 const ALTURAS := [3.0, 4.0, 5.0]
-const CORES := [Color(0.55, 0.5, 0.42), Color(0.6, 0.52, 0.36), Color(0.68, 0.55, 0.28)]
+const CORES := [Color(0.36, 0.3, 0.24), Color(0.52, 0.36, 0.16), Color(0.8, 0.6, 0.14)]
 const COR_DO_RAIO := Color(1, 1, 1, 0.18)
 ## O raio do próximo nível é um disco mais claro e levemente quente, sob o do nível atual.
 const COR_DO_RAIO_DO_PROXIMO := Color(1, 0.97, 0.75, 0.16)
@@ -20,6 +20,14 @@ const SEGMENTOS_DO_DISCO := 48
 
 var _pecas: Array[MeshInstance3D] = []
 var _alturas: Array[float] = []
+## O nível e o ponto em que cada peça foi pintada, para só mexer no que mudou.
+var _niveis: Array[int] = []
+var _pontos: Array[Vector2] = []
+## Quantas vezes uma malha foi alterada (cada alteração a regera): os testes conferem que não
+## sobe quando nada mudou.
+var _regeracoes := 0
+var _raio_pintado := 0.0
+var _raio_do_proximo_pintado := 0.0
 var _materiais: Array[StandardMaterial3D] = []
 var _raio: MeshInstance3D
 var _malha_do_raio: CylinderMesh
@@ -40,33 +48,53 @@ func _init() -> void:
 	_raio_do_proximo = _nova_peca("RaioDoProximo", _malha_do_raio_do_proximo, _material_do_raio_do_proximo)
 
 
+## Altura da torre no nível; acima do último, a do último.
+static func altura_do_nivel(nivel: int) -> float:
+	return ALTURAS[clampi(nivel, 0, ALTURAS.size() - 1)]
+
+
+## Só mexe na peça (e na malha dela) quando a torre mudou de nível ou de ponto.
 func atualizar(torres: Array[Torre]) -> void:
 	for i in torres.size():
 		var torre := torres[i]
-		var nivel := mini(torre.nivel, ALTURAS.size() - 1)
+		var nivel := clampi(torre.nivel, 0, ALTURAS.size() - 1)
 		var peca := _peca(i)
-		var altura: float = ALTURAS[nivel]
-		(peca.mesh as CylinderMesh).height = altura
-		_alturas[i] = altura
-		peca.position = Vector3(torre.pos.x, altura / 2.0, torre.pos.y)
-		peca.material_override = _materiais[nivel]
-		peca.visible = true
+		if _niveis[i] != nivel:
+			_niveis[i] = nivel
+			_alturas[i] = ALTURAS[nivel]
+			(peca.mesh as CylinderMesh).height = _alturas[i]
+			_regeracoes += 1
+			peca.material_override = _materiais[nivel]
+		if _pontos[i] != torre.pos:
+			_pontos[i] = torre.pos
+			peca.position = Vector3(torre.pos.x, _alturas[i] / 2.0, torre.pos.y)
+		elif not is_equal_approx(peca.position.y, _alturas[i] / 2.0):
+			peca.position.y = _alturas[i] / 2.0
+		if not peca.visible:
+			peca.visible = true
 	for i in range(torres.size(), _pecas.size()):
-		_pecas[i].visible = false
+		if _pecas[i].visible:
+			_pecas[i].visible = false
 
 
 ## Mostra o raio da torre e, se houver, o do próximo nível (`raio_do_proximo` 0 = não há).
+## Só mexe na malha quando o raio mudou.
 func mostrar_raio(centro_no_mapa: Vector2, raio: float, raio_do_proximo: float = 0.0) -> void:
-	_pintar_disco(_raio, _malha_do_raio, centro_no_mapa, raio, Y_DO_RAIO)
+	_raio_pintado = _pintar_disco(_raio, _malha_do_raio, centro_no_mapa, raio, Y_DO_RAIO, _raio_pintado)
 	if raio_do_proximo > 0.0:
-		_pintar_disco(_raio_do_proximo, _malha_do_raio_do_proximo, centro_no_mapa, raio_do_proximo, Y_DO_RAIO_DO_PROXIMO)
-	else:
+		_raio_do_proximo_pintado = _pintar_disco(_raio_do_proximo, _malha_do_raio_do_proximo, centro_no_mapa,
+				raio_do_proximo, Y_DO_RAIO_DO_PROXIMO, _raio_do_proximo_pintado)
+	elif _raio_do_proximo.visible:
 		_raio_do_proximo.visible = false
 
 
 func esconder_raio() -> void:
 	_raio.visible = false
 	_raio_do_proximo.visible = false
+
+
+func regeracoes() -> int:
+	return _regeracoes
 
 
 func pecas_visiveis() -> int:
@@ -132,6 +160,8 @@ func _peca(indice: int) -> MeshInstance3D:
 		peca.visible = true
 		_pecas.append(peca)
 		_alturas.append(0.0)
+		_niveis.append(-1)
+		_pontos.append(Vector2.INF)
 	return _pecas[indice]
 
 
@@ -153,11 +183,19 @@ func _novo_disco() -> CylinderMesh:
 	return malha
 
 
-func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, centro: Vector2, raio: float, y: float) -> void:
-	malha.top_radius = raio
-	malha.bottom_radius = raio
-	peca.position = Vector3(centro.x, y, centro.y)
-	peca.visible = true
+## Devolve o raio pintado.
+func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, centro: Vector2, raio: float, y: float,
+		raio_pintado: float) -> float:
+	if not is_equal_approx(raio_pintado, raio):
+		malha.top_radius = raio
+		malha.bottom_radius = raio
+		_regeracoes += 1
+	var posicao := Vector3(centro.x, y, centro.y)
+	if peca.position != posicao:
+		peca.position = posicao
+	if not peca.visible:
+		peca.visible = true
+	return raio
 
 
 func _material(cor: Color, translucido := false) -> StandardMaterial3D:

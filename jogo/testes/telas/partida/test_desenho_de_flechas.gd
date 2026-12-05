@@ -48,8 +48,8 @@ func test_a_peca_e_uma_caixa_fina_na_cor_da_flecha() -> void:
 	var inimigo := _criar(10.0)
 	_flecha_para(inimigo, Vector2(-5, -15))
 	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos)
-	assert_eq(desenho.tamanho_da_peca(0), Vector3(0.15, 0.15, 0.9))
-	assert_eq(desenho.cor_da_peca(0), Color(0.95, 0.9, 0.7))
+	assert_eq(desenho.tamanho_da_peca(0), Vector3(0.3, 0.3, 1.8))
+	assert_eq(desenho.cor_da_peca(0), Color(1, 0.95, 0.6))
 
 
 func test_a_flecha_aponta_para_o_alvo() -> void:
@@ -68,9 +68,14 @@ func test_a_flecha_aponta_para_o_alvo() -> void:
 
 func test_a_flecha_sobre_o_alvo_nao_quebra() -> void:
 	var inimigo := _criar(20.0)
-	_flecha_para(inimigo, partida.mapa.ponto_do(inimigo))
+	var flecha := _flecha_para(inimigo, partida.mapa.ponto_do(inimigo) + Vector2(-8, 0))
+	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos)
+	assert_almost_eq(desenho.rotacao_da_peca(0), PI / 2.0, 0.001)
+	# Sem direção, a flecha fica na horizontal padrão, sem herdar a rotação da peça.
+	flecha.pos = partida.mapa.ponto_do(inimigo)
 	desenho.atualizar(partida.projeteis.em_voo, partida.inimigos)
 	assert_eq(desenho.pecas_visiveis(), 1)
+	assert_eq(desenho.rotacao_da_peca(0), 0.0)
 
 
 func test_as_pecas_sao_reaproveitadas_e_as_que_sobram_ficam_escondidas() -> void:

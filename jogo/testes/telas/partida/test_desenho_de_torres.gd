@@ -34,15 +34,15 @@ func test_a_torre_do_nivel_base_tem_3_u_de_altura_e_a_cor_do_nivel() -> void:
 	assert_eq(desenho.pecas_visiveis(), 1)
 	assert_eq(desenho.posicao_da_peca(0), Vector2(-10, -10))
 	assert_almost_eq(desenho.altura_da_peca(0), 3.0, 0.001)
-	assert_eq(desenho.cor_da_peca(0), Color(0.55, 0.5, 0.42))
+	assert_eq(desenho.cor_da_peca(0), Color(0.36, 0.3, 0.24))
 	assert_almost_eq(desenho.raio_da_peca(0), 1.2, 0.001)
 
 
 func test_cada_nivel_tem_a_sua_altura_e_a_sua_cor() -> void:
 	var esperado := [
-		[0, 3.0, Color(0.55, 0.5, 0.42)],
-		[1, 4.0, Color(0.6, 0.52, 0.36)],
-		[2, 5.0, Color(0.68, 0.55, 0.28)],
+		[0, 3.0, Color(0.36, 0.3, 0.24)],
+		[1, 4.0, Color(0.52, 0.36, 0.16)],
+		[2, 5.0, Color(0.8, 0.6, 0.14)],
 	]
 	for linha in esperado:
 		desenho.atualizar(_lista([_torre(0, linha[0], Vector2(10, -10))]))
@@ -105,3 +105,34 @@ func test_o_raio_do_proximo_nivel_e_um_segundo_disco() -> void:
 func test_o_raio_e_o_translucido_da_especificacao() -> void:
 	assert_eq(desenho.cor_do_raio(), Color(1, 1, 1, 0.18))
 	assert_gt(desenho.cor_do_raio_do_proximo().get_luminance(), 0.9, "mais claro")
+
+
+func test_sem_mudanca_nenhuma_malha_e_regerada_por_quadro() -> void:
+	var torres := _lista([_torre(0, 1, Vector2(-10, -10)), _torre(1, 2, Vector2(10, -10))])
+	desenho.atualizar(torres)
+	desenho.mostrar_raio(Vector2(-10, -10), 12.0, 14.0)
+	var antes := desenho.regeracoes()
+	for _i in 10:
+		desenho.atualizar(torres)
+		desenho.mostrar_raio(Vector2(-10, -10), 12.0, 14.0)
+	assert_eq(desenho.regeracoes(), antes)
+
+
+func test_so_a_torre_que_mudou_de_nivel_regera_a_malha() -> void:
+	var torres := _lista([_torre(0, 0, Vector2(-10, -10)), _torre(1, 0, Vector2(10, -10))])
+	desenho.atualizar(torres)
+	var antes := desenho.regeracoes()
+	torres[0].nivel = 1
+	desenho.atualizar(torres)
+	assert_eq(desenho.regeracoes(), antes + 1)
+	assert_almost_eq(desenho.altura_da_peca(0), 4.0, 0.001)
+	desenho.mostrar_raio(Vector2(-10, -10), 12.0)
+	var com_raio := desenho.regeracoes()
+	desenho.mostrar_raio(Vector2(-10, -10), 14.0)
+	assert_eq(desenho.regeracoes(), com_raio + 1, "raio novo regera só o disco dele")
+
+
+func test_a_altura_do_nivel_e_publica_para_a_vista() -> void:
+	assert_almost_eq(DesenhoDeTorres.altura_do_nivel(0), 3.0, 0.001)
+	assert_almost_eq(DesenhoDeTorres.altura_do_nivel(2), 5.0, 0.001)
+	assert_almost_eq(DesenhoDeTorres.altura_do_nivel(7), 5.0, 0.001, "acima do último usa o último")
