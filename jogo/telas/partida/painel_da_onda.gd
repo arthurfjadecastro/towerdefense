@@ -6,12 +6,13 @@ extends PanelContainer
 signal acao_pedida
 signal fechar_pedido
 
-const TAMANHO_DO_TITULO := 52
-const TAMANHO_DO_TEXTO := 38
-const TAMANHO_DO_BOTAO := 38
-const ALTURA_DO_BOTAO := 130
-const LARGURA_DO_FECHAR := 260
-const MARGEM := 32
+const TAMANHO_DO_TITULO := 44
+const TAMANHO_DO_TEXTO := 32
+const TAMANHO_DO_BOTAO := 32
+const ALTURA_DO_BOTAO := 120
+const LARGURA_DO_FECHAR := 220
+const MARGEM := 24
+const FUNDO_ALFA := 0.82
 
 var _titulo: Label
 var _texto: Label
@@ -24,12 +25,17 @@ func montar(dono: Node) -> void:
 	unique_name_in_owner = true
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Um pouco translúcido, para o castelo não sumir por trás do painel.
+	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
+	if fundo is StyleBoxFlat:
+		fundo.bg_color.a = FUNDO_ALFA
+	add_theme_stylebox_override("panel", fundo)
 	var margem := MarginContainer.new()
 	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		margem.add_theme_constant_override(lado, MARGEM)
 	add_child(margem)
 	var coluna := VBoxContainer.new()
-	coluna.add_theme_constant_override("separation", 16)
+	coluna.add_theme_constant_override("separation", 8)
 	margem.add_child(coluna)
 
 	_titulo = _rotulo("TituloDaOnda", TAMANHO_DO_TITULO, coluna, dono)

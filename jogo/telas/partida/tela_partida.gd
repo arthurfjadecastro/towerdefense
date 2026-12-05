@@ -12,7 +12,7 @@ const MARGEM_DE_BAIXO := 96
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
-const TAMANHO_DO_TEXTO_DA_BARRA := 48
+const TAMANHO_DO_TEXTO_DA_BARRA := 40
 const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const LADO_DO_SINALIZADOR := 130
 const TAMANHO_DO_TEXTO_DO_SINALIZADOR := 30
@@ -332,6 +332,7 @@ func _montar_interface() -> void:
 	_barra.add_child(coluna)
 	var linha := HBoxContainer.new()
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 24)
 	coluna.add_child(linha)
 
 	_vidas = _texto_da_barra("Vidas", linha)
@@ -339,7 +340,7 @@ func _montar_interface() -> void:
 	_ouro = _texto_da_barra("Ouro", linha)
 
 	var voltar_topo := _botao_voltar("BotaoVoltar", ALTURA_DO_BOTAO)
-	voltar_topo.custom_minimum_size.x = 240
+	voltar_topo.custom_minimum_size.x = 200
 	linha.add_child(voltar_topo)
 	voltar_topo.owner = self
 
