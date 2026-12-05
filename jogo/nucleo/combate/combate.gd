@@ -41,7 +41,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_eventos = eventos
 	_presas = Presas.new(mapa, fase, registro)
 	_passagens = Passagens.new(mapa, registro)
-	_arqueiros = Arqueiros.new(mapa)
+	_arqueiros = Arqueiros.new(mapa, fase)
 
 
 ## Dano de outra fonte (as flechas) no acúmulo do passo: sai da vida junto com os golpes corpo a
@@ -93,7 +93,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	_bloquear_livres(medidas, por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, _indices.unidade_por_id)
-	_arqueiros.mirar(medidas, inimigos)
+	_arqueiros.mirar(medidas, inimigos, _indices.unidade_por_id)
 	_passagens.acompanhar(medidas)
 
 

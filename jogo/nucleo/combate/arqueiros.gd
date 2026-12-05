@@ -6,24 +6,30 @@ extends RefCounted
 ## até o disparo, que sai depois do movimento, junto com o das torres [C]. Quem usa é o `Combate`.
 
 var _mapa: Mapa
+var _fase: FichaFase
 
 
-func _init(mapa: Mapa) -> void:
+func _init(mapa: Mapa, fase: FichaFase) -> void:
 	_mapa = mapa
+	_fase = fase
 
 
-## Depois dos bloqueios e das presas do passo. Arqueiro do jogador pronto (vivo, espera zerada) de
-## tropa parada no ponto mira o inimigo mais avançado (menor falta até o portão; empate, menor id)
-## entre os que estão a até o raio dele, em linha reta do ponto de defesa da tropa [C]. Escolhido a
-## cada disparo, sem trava. Tropa andando não atira [C] (a luta no caminho é da retirada, N9c).
-func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
+## Depois dos bloqueios e das presas do passo. Arqueiro do jogador pronto (vivo, espera zerada):
+## - Alcançado (GDD §5.6, "bloqueia mantendo ataque e intervalo"): com um inimigo em contato que o
+##   tem como presa, mira esse inimigo; com vários, o de menor id [C]. Não vira bloqueador.
+## - Senão, de tropa parada no ponto: o inimigo mais avançado (menor falta até o portão; empate,
+##   menor id) entre os que estão a até o raio dele, em linha reta do ponto de defesa da tropa [C].
+## Escolhido a cada disparo, sem trava. Tropa andando não atira [C] (a luta no caminho é da
+## retirada, N9c). `unidade_por_id` é o índice do passo do `Combate`, só para consulta.
+func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+	_mirar_quem_encostou(inimigos, unidade_por_id)
 	# Ordenados só se algum arqueiro vai atirar.
 	var ordenados: Array[Inimigo] = []
 	var ordenou := false
 	for parada in medidas.paradas:
 		var maior := -1.0
 		for unidade in parada.tropa.unidades:
-			if _pronto(unidade):
+			if _pronto(unidade) and unidade.mira == 0:
 				maior = maxf(maior, unidade.ficha.raio)
 		if maior < 0.0:
 			continue
@@ -33,7 +39,7 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 		# O primeiro ao alcance pelo maior raio vale para todos que têm esse raio.
 		var primeiro := _primeiro_ao_alcance(ordenados, parada.ponto, maior)
 		for unidade in parada.tropa.unidades:
-			if not _pronto(unidade):
+			if not _pronto(unidade) or unidade.mira != 0:
 				continue
 			var alvo := primeiro
 			if unidade.ficha.raio < maior:
@@ -57,6 +63,19 @@ func disparar(tropas: Tropas, projeteis: Projeteis, indices: IndicesDoPasso) -> 
 			var ficha := unidade.ficha
 			projeteis.lancar(unidade.pos, alvo.id, ficha.ataque, Fonte.de_linha(ficha.linha), ficha.velocidade_do_projetil)
 			unidade.espera = Relogio.passos_de(ficha.intervalo)
+
+
+## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id.
+func _mirar_quem_encostou(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+	var contato := _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
+	for inimigo in inimigos:
+		if inimigo.presa == 0 or inimigo.bloqueador != 0:
+			continue
+		var presa: Unidade = unidade_por_id.get(inimigo.presa)
+		if presa == null or presa.mira != 0 or not _pronto(presa):
+			continue
+		if presa.pos.distance_to(_mapa.ponto_do(inimigo)) <= contato:
+			presa.mira = inimigo.id
 
 
 static func _pronto(unidade: Unidade) -> bool:
