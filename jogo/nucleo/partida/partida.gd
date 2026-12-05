@@ -23,6 +23,7 @@ var comandos: Array[Comando] = []
 ## As ondas da fase. Numa fase sem ondas, quem alimenta a partida controla `entrada_encerrada`.
 var ondas: Ondas
 var economia: Economia
+var tropas: Tropas
 
 var _eventos: Array[Evento] = []
 var _proximo_id := 1
@@ -35,6 +36,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	vidas = ficha_da_fase.vidas
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
+	tropas = Tropas.new(ficha_da_fase.presets)
 	ondas = Ondas.new(ficha_da_fase.ondas, Relogio.passos_de(ficha_da_fase.espera_entre_ondas))
 
 
@@ -148,6 +150,52 @@ func antecipar_onda(origem: StringName = &"botao") -> StringName:
 	return Recusa.NENHUMA
 
 
+## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
+func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
+	var recusa := _recusa_de_compra(unidades)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(unidades, &"montagem")
+	return Recusa.NENHUMA
+
+
+## Compra o preset de índice `indice` (GDD §5.1). Devolve uma `Recusa`.
+func comprar_preset(indice: int) -> StringName:
+	var unidades := tropas.composicao_do_preset(indice)
+	var propria := Recusa.NENHUMA if Composicao.e_valida(unidades) else Recusa.PRESET_INVALIDO
+	var recusa := _recusa_de_compra(unidades, propria)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(unidades, &"preset", { "preset": indice })
+	return Recusa.NENHUMA
+
+
+## Troca a composição de um preset. É configuração, não ordem de jogo: vale também em
+## pausa. Entra nos comandos porque muda o que as compras seguintes fazem.
+func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
+	var recusa := _recusa_de_encerrada()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if not tropas.tem_preset(indice):
+		return Recusa.PRESET_INVALIDO
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	tropas.guardar_preset(indice, unidades)
+	comandos.append(Comando.new(relogio.passo, &"salvar_preset", { "preset": indice, "unidades": _ids_em_texto(unidades) }))
+	return Recusa.NENHUMA
+
+
+## Compra de novo a última composição comprada. Devolve uma `Recusa`.
+func repetir_ultima_tropa() -> StringName:
+	var unidades := tropas.ultima_composicao
+	var propria := Recusa.NENHUMA if tropas.tem_ultima() else Recusa.SEM_TROPA_ANTERIOR
+	var recusa := _recusa_de_compra(unidades, propria)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	_comprar(unidades, &"repetir")
+	return Recusa.NENHUMA
+
+
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_antecipar() != Recusa.NENHUMA:
@@ -165,11 +213,64 @@ func _recusa_de_antecipar() -> StringName:
 	return Recusa.NENHUMA
 
 
-func _recusa_de_onda() -> StringName:
+func _recusa_de_encerrada() -> StringName:
 	if estado != Estado.EM_CURSO:
 		return Recusa.PARTIDA_ENCERRADA
+	return Recusa.NENHUMA
+
+
+func _recusa_de_momento() -> StringName:
+	var recusa := _recusa_de_encerrada()
+	if recusa != Recusa.NENHUMA:
+		return recusa
 	if not relogio.aceita_comandos():
 		return Recusa.PAUSA
+	return Recusa.NENHUMA
+
+
+func _recusa_de_saldo(unidades: Array[FichaUnidade]) -> StringName:
+	if Composicao.custo_de(unidades) > economia.comida:
+		return Recusa.SEM_COMIDA
+	return Recusa.NENHUMA
+
+
+## A cadeia de recusas das três compras: o momento, a recusa própria de quem compra
+## (`propria`, vinda de fora), a validade da lista e o saldo, nesta ordem.
+func _recusa_de_compra(unidades: Array[FichaUnidade], propria: StringName = Recusa.NENHUMA) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if propria != Recusa.NENHUMA:
+		return propria
+	if not Composicao.e_valida(unidades):
+		return Recusa.TROPA_INVALIDA
+	return _recusa_de_saldo(unidades)
+
+
+## Paga, cria a tropa no portão, avisa e registra. Quem chama já validou tudo.
+func _comprar(unidades: Array[FichaUnidade], origem: StringName, extras: Dictionary = {}) -> void:
+	var custo := Composicao.custo_de(unidades)
+	var pagou := economia.pagar_comida(custo)
+	assert(pagou, "a compra foi validada antes: o saldo cobre o custo")
+	var tropa := tropas.criar(unidades, Posicao.no_castelo(mapa.portao))
+	registro.registrar_compra(unidades, origem, custo)
+	var dados := { "unidades": _ids_em_texto(unidades), "origem": origem }
+	dados.merge(extras)
+	comandos.append(Comando.new(relogio.passo, &"comprar_tropa", dados))
+	_emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
+
+
+func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
+	var ids: Array[String] = []
+	for ficha in unidades:
+		ids.append(str(ficha.id))
+	return ",".join(ids)
+
+
+func _recusa_de_onda() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
 	if ondas.total() == 0:
 		return Recusa.SEM_PROXIMA_ONDA
 	return Recusa.NENHUMA

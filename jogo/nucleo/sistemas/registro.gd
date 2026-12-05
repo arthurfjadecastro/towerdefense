@@ -22,6 +22,14 @@ var ouro_por_abate := 0
 var comida_por_retorno := 0
 var comida_por_antecipacao := 0
 var ouro_por_antecipacao := 0
+## Compras de tropas (GDD §5.1), por origem, e o que custaram.
+var tropas_compradas := 0
+var compras_por_montagem := 0
+var compras_por_repetir := 0
+var compras_por_preset := 0
+## Infantaria, arqueiro e cavalaria, na ordem de `FichaUnidade.Linha`.
+var unidades_compradas_por_linha: Array[int] = [0, 0, 0]
+var comida_gasta_em_tropas := 0
 ## Duração da partida em passos.
 var passos := 0
 ## Um `Partida.Estado`.
@@ -43,6 +51,24 @@ func contar_chegada(rota: int, onda: int, vidas: int) -> void:
 	while vidas_perdidas_por_onda.size() <= onda:
 		vidas_perdidas_por_onda.append(0)
 	vidas_perdidas_por_onda[onda] += vidas
+
+
+## Conta uma compra de tropa aceita. `origem` é `&"montagem"`, `&"repetir"` ou `&"preset"`.
+func registrar_compra(unidades: Array[FichaUnidade], origem: StringName, custo: int) -> void:
+	match origem:
+		&"montagem":
+			compras_por_montagem += 1
+		&"repetir":
+			compras_por_repetir += 1
+		&"preset":
+			compras_por_preset += 1
+		_:
+			push_error("origem de compra desconhecida: %s" % origem)
+			return
+	tropas_compradas += 1
+	comida_gasta_em_tropas += custo
+	for ficha in unidades:
+		unidades_compradas_por_linha[ficha.linha] += 1
 
 
 func como_texto() -> String:
@@ -67,6 +93,12 @@ func como_texto() -> String:
 		"comida por retorno: %d" % comida_por_retorno,
 		"comida por antecipação: %d" % comida_por_antecipacao,
 		"ouro por antecipação: %d" % ouro_por_antecipacao,
+		"tropas compradas: %d" % tropas_compradas,
+		"compras por montagem: %d" % compras_por_montagem,
+		"compras por repetir: %d" % compras_por_repetir,
+		"compras por preset: %d" % compras_por_preset,
+		_linha_de_lista("unidades compradas por linha", unidades_compradas_por_linha),
+		"comida gasta em tropas: %d" % comida_gasta_em_tropas,
 	]
 	return "\n".join(linhas)
 

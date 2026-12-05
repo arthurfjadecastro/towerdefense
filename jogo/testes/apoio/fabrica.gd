@@ -26,6 +26,10 @@ static func fase_de_teste() -> FichaFase:
 		PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(5, 0)]),
 	]
 	f.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10)])
+	f.presets = [
+		preset("Pequeno", [infantaria(), infantaria()]),
+		preset("Grande", [infantaria(), infantaria(), infantaria(), arqueiro(), arqueiro()]),
+	]
 	return f
 
 
@@ -71,3 +75,43 @@ static func fase_com_ondas(ondas: Array[FichaOnda], espera: float = 10.0) -> Fic
 	f.ondas = ondas
 	f.espera_entre_ondas = espera
 	return f
+
+
+## Tropa do jogador de uma linha, com o custo pedido (GDD §4.1).
+static func tropa_de(linha: FichaUnidade.Linha, custo: int) -> FichaUnidade:
+	var nomes := { FichaUnidade.Linha.INFANTARIA: "infantaria", FichaUnidade.Linha.ARQUEIRO: "arqueiro", FichaUnidade.Linha.CAVALARIA: "cavalaria" }
+	var u := FichaUnidade.new()
+	u.id = StringName("%s_de_teste" % nomes[linha])
+	u.nome = "%s de teste" % String(nomes[linha]).capitalize()
+	u.lado = FichaUnidade.Lado.JOGADOR
+	u.linha = linha
+	u.nivel = 1
+	u.vida = 100.0
+	u.ataque = 10.0
+	u.defesa = 0.0
+	u.intervalo = 1.0
+	u.raio = 3.0
+	u.velocidade = 1.0
+	u.bloqueio = 0 if linha == FichaUnidade.Linha.ARQUEIRO else 1
+	u.a_distancia = linha == FichaUnidade.Linha.ARQUEIRO
+	u.custo_comida = custo
+	return u
+
+
+static func infantaria() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.INFANTARIA, 70)
+
+
+static func arqueiro() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.ARQUEIRO, 50)
+
+
+static func cavalaria() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.CAVALARIA, 110)
+
+
+static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
+	var p := FichaPreset.new()
+	p.nome = nome
+	p.unidades = unidades
+	return p

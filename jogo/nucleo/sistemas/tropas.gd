@@ -1,0 +1,78 @@
+class_name Tropas
+extends RefCounted
+## As tropas do jogador em campo e a última composição comprada (GDD §5.1).
+
+## Na ordem de criação.
+var em_campo: Array[Tropa] = []
+## Vazia até a primeira compra.
+var ultima_composicao: Array[FichaUnidade] = []
+
+## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
+var _presets: Array = []
+var _nomes_dos_presets: Array[String] = []
+var _proximo_id_de_tropa := 1
+var _proximo_id_de_unidade := 1
+
+
+func _init(presets_da_fase: Array[FichaPreset] = []) -> void:
+	for preset in presets_da_fase:
+		_presets.append(preset.unidades.duplicate())
+		_nomes_dos_presets.append(preset.nome)
+
+
+func quantidade_de_presets() -> int:
+	return _presets.size()
+
+
+func nome_do_preset(indice: int) -> String:
+	if indice < 0 or indice >= _nomes_dos_presets.size():
+		return ""
+	return _nomes_dos_presets[indice]
+
+
+func tem_preset(indice: int) -> bool:
+	return indice >= 0 and indice < _presets.size()
+
+
+## Vazia se o índice não existe.
+func composicao_do_preset(indice: int) -> Array[FichaUnidade]:
+	var lista: Array[FichaUnidade] = []
+	if tem_preset(indice):
+		lista.assign(_presets[indice])
+	return lista
+
+
+## Guarda cópia; quem chama já validou o índice e a lista.
+func guardar_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
+	_presets[indice] = unidades.duplicate()
+
+
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
+	var tropa := Tropa.new()
+	tropa.id = _proximo_id_de_tropa
+	_proximo_id_de_tropa += 1
+	tropa.posicao = posicao
+	for ficha in unidades:
+		var unidade := Unidade.new()
+		unidade.id = _proximo_id_de_unidade
+		_proximo_id_de_unidade += 1
+		unidade.ficha = ficha
+		unidade.vida = ficha.vida
+		unidade.tropa = tropa.id
+		tropa.unidades.append(unidade)
+	em_campo.append(tropa)
+	ultima_composicao = unidades.duplicate()
+	return tropa
+
+
+func tem_ultima() -> bool:
+	return not ultima_composicao.is_empty()
+
+
+## Nulo se não existe.
+func por_id(id: int) -> Tropa:
+	for tropa in em_campo:
+		if tropa.id == id:
+			return tropa
+	return null
