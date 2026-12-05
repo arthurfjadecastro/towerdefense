@@ -17,10 +17,12 @@ const TOLERANCIA_DE_DISTANCIA := 1.04
 ## A câmera precisa estar na árvore.
 static func ajustar(camera: Camera3D, pontos: PackedVector3Array, area: Rect2,
 		inclinacao_graus: float, fov_graus: float) -> void:
-	camera.fov = fov_graus
-	camera.global_rotation_degrees = Vector3(-inclinacao_graus, 0.0, 0.0)
 	if pontos.is_empty():
 		return
+	var transformacao_original := camera.global_transform
+	var fov_original := camera.fov
+	camera.fov = fov_graus
+	camera.global_rotation_degrees = Vector3(-inclinacao_graus, 0.0, 0.0)
 	var z_min := pontos[0].z
 	var z_max := pontos[0].z
 	for p in pontos:
@@ -50,7 +52,9 @@ static func ajustar(camera: Camera3D, pontos: PackedVector3Array, area: Rect2,
 		candidatos.append(Vector3(z, longe, _desvio_vertical(camera, pontos, area)))
 		menor = minf(menor, longe)
 	if candidatos.is_empty():
-		_posicionar(camera, centro_z, DISTANCIA_MAXIMA)
+		camera.global_transform = transformacao_original
+		camera.fov = fov_original
+		push_warning("Enquadramento: nenhuma posição da câmera põe os pontos dentro da área %s." % area)
 		return
 	var melhor := Vector3(0.0, 0.0, INF)
 	for c in candidatos:

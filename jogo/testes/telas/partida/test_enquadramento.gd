@@ -67,3 +67,15 @@ func test_a_camera_fica_inclinada_como_pedido() -> void:
 	Enquadramento.ajustar(camera, _pontos_da_praia(), Rect2(0, 200, 1080, 1600), INCLINACAO, FOV)
 	assert_almost_eq(camera.rotation_degrees.x, -INCLINACAO, 0.001)
 	assert_almost_eq(camera.fov, FOV, 0.001)
+
+
+func test_area_degenerada_nao_mexe_na_camera() -> void:
+	var camera := _montar(1920)
+	camera.global_position = Vector3(1, 2, 3)
+	camera.global_rotation_degrees = Vector3(-10, 0, 0)
+	camera.fov = 70.0
+	Enquadramento.ajustar(camera, _pontos_da_praia(), Rect2(0, 200, 1080, 0), INCLINACAO, FOV)
+	assert_push_warning("nenhuma posição da câmera")
+	assert_eq(camera.global_position, Vector3(1, 2, 3))
+	assert_almost_eq(camera.global_rotation_degrees.x, -10.0, 0.001)
+	assert_almost_eq(camera.fov, 70.0, 0.001)

@@ -27,6 +27,8 @@ var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
+## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
+var enquadramentos := 0
 
 var _fase: FichaFase
 var _barra: MarginContainer
@@ -34,6 +36,7 @@ var _vidas: Label
 var _medidas: Label
 var _painel_fim: PanelContainer
 var _texto_fim: Label
+var _enquadrar_pendente := false
 var _fichas_da_carga: Array[FichaUnidade] = []
 var _criados_na_carga := 0
 ## Últimos quadros: tempo gasto em `partida.avancar` (µs) e passos que rodou.
@@ -67,13 +70,24 @@ func _ready() -> void:
 	desenho.montar(partida.mapa, _fase.largura_da_rota)
 
 	_montar_interface()
-	get_viewport().size_changed.connect(_enquadrar)
 	_enquadrar()
 	_atualizar_vidas()
 
 	# Provisório: sai na história T2, quando o sinalizador de chamar a primeira onda existir.
 	if carga <= 0:
 		partida.chamar_primeira_onda()
+
+
+func _enter_tree() -> void:
+	var tamanho_do_viewport := get_viewport().size_changed
+	if not tamanho_do_viewport.is_connected(_ao_mudar_o_tamanho):
+		tamanho_do_viewport.connect(_ao_mudar_o_tamanho)
+
+
+func _exit_tree() -> void:
+	var tamanho_do_viewport := get_viewport().size_changed
+	if tamanho_do_viewport.is_connected(_ao_mudar_o_tamanho):
+		tamanho_do_viewport.disconnect(_ao_mudar_o_tamanho)
 
 
 func _process(delta: float) -> void:
@@ -147,16 +161,30 @@ func _mostrar_fim() -> void:
 	_painel_fim.visible = true
 
 
-## Área livre para o mapa: abaixo da barra do topo e acima da margem de baixo.
+## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
+## a margem do recorte) e acima da margem de baixo.
 func _area_do_mapa() -> Rect2:
 	var tela := get_viewport_rect().size
-	var topo := MARGEM_DO_RECORTE + ALTURA_DO_BOTAO + FOLGA_DO_MAPA
-	if carga > 0:
-		topo += ALTURA_DAS_MEDIDAS
+	var topo := _barra.get_combined_minimum_size().y + FOLGA_DO_MAPA
 	return Rect2(0, topo, tela.x, tela.y - topo - MARGEM_DE_BAIXO)
 
 
+## Vários `size_changed` seguidos (comum no celular) viram um só reenquadramento, no fim do quadro.
+func _ao_mudar_o_tamanho() -> void:
+	if _enquadrar_pendente:
+		return
+	_enquadrar_pendente = true
+	_enquadrar_no_fim_do_quadro.call_deferred()
+
+
+func _enquadrar_no_fim_do_quadro() -> void:
+	_enquadrar_pendente = false
+	if is_inside_tree():
+		_enquadrar()
+
+
 func _enquadrar() -> void:
+	enquadramentos += 1
 	vista.enquadrar(_area_do_mapa())
 
 

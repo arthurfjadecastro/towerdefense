@@ -35,7 +35,11 @@ var _fase: FichaFase
 
 
 ## Cria chão, mar, rotas, círculo e corpo do castelo, pontos de torre e a câmera.
+## Montar de novo apaga o que a chamada anterior criou.
 func montar(fase: FichaFase) -> void:
+	for filho in get_children():
+		remove_child(filho)
+		filho.queue_free()
 	_fase = fase
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR

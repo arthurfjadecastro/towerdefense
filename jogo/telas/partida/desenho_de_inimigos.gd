@@ -35,7 +35,15 @@ var _usadas: Dictionary = {}
 var _materiais: Dictionary = {}
 
 
+## Montar de novo apaga o que a chamada anterior criou.
 func montar(mapa: Mapa, largura_da_rota: float) -> void:
+	for filho in get_children():
+		remove_child(filho)
+		filho.queue_free()
+	_malhas.clear()
+	_pecas.clear()
+	_usadas.clear()
+	_materiais.clear()
 	_mapa = mapa
 	_largura_da_rota = largura_da_rota
 	for linha in TAMANHOS:
@@ -57,16 +65,29 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float) -> void:
 		var peca := _peca(linha, _usadas[linha])
 		_usadas[linha] += 1
 		peca.position = _posicao_de(inimigo, avanco_em_u)
-		peca.material_override = _material(_cor_de(inimigo.ficha))
-		peca.visible = true
+		var material := _material(_cor_de(inimigo.ficha))
+		if peca.material_override != material:
+			peca.material_override = material
+		if not peca.visible:
+			peca.visible = true
 	for linha in _pecas:
 		var pecas: Array[MeshInstance3D] = _pecas[linha]
 		for i in range(_usadas[linha], pecas.size()):
-			pecas[i].visible = false
+			if pecas[i].visible:
+				pecas[i].visible = false
 
 
 func instancias_visiveis(linha: FichaUnidade.Linha) -> int:
 	return _usadas[linha]
+
+
+## Quantas peças da linha estão de fato visíveis (lê `visible` de cada uma).
+func pecas_visiveis(linha: FichaUnidade.Linha) -> int:
+	var total := 0
+	for peca: MeshInstance3D in _pecas[linha]:
+		if peca.visible:
+			total += 1
+	return total
 
 
 func posicao_da_instancia(linha: FichaUnidade.Linha, indice: int) -> Vector3:

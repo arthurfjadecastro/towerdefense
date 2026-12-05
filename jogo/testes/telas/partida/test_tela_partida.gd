@@ -15,7 +15,9 @@ func _fase_de_uma_onda(vidas := 20) -> FichaFase:
 	return fase
 
 
-func _montar(altura := 1920, fase: FichaFase = null, carga := 0) -> TelaPartida:
+## Por padrão desliga o `_process` automático: os testes chamam `tela._process(delta)` com
+## delta fixo, e o resultado não depende da velocidade da máquina.
+func _montar(altura := 1920, fase: FichaFase = null, carga := 0, automatico := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
@@ -24,6 +26,7 @@ func _montar(altura := 1920, fase: FichaFase = null, carga := 0) -> TelaPartida:
 		tela.configurar_fase(fase)
 	tela.carga = carga
 	_vp.add_child(tela)
+	tela.set_process(automatico)
 	await wait_process_frames(1)
 	return tela
 
@@ -47,7 +50,7 @@ func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	for _i in 5:
 		tela.partida.avancar_passo()
-	await wait_process_frames(1)
+	tela._process(0.0)
 	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
 
 
@@ -55,7 +58,7 @@ func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	tela.partida.vidas = 1
 	_avancar_ate_o_fim(tela)
-	await wait_process_frames(1)
+	tela._process(0.0)
 	assert_true(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.get_node("%TextoFim").text, "Derrota")
 	assert_eq(tela.get_node("%Vidas").text, "Vidas 0")
@@ -64,7 +67,7 @@ func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
 func test_vitoria_mostra_o_painel() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda(20))
 	_avancar_ate_o_fim(tela)
-	await wait_process_frames(1)
+	tela._process(0.0)
 	assert_eq(tela.partida.estado, Partida.Estado.VITORIA)
 	assert_true(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.get_node("%TextoFim").text, "Vitória")
@@ -74,10 +77,18 @@ func test_vitoria_mostra_o_painel() -> void:
 func test_depois_do_fim_a_tela_para_de_avancar() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	_avancar_ate_o_fim(tela)
-	await wait_process_frames(1)
+	tela._process(0.0)
 	var passo := tela.partida.relogio.passo
-	await wait_process_frames(3)
+	tela._process(0.4)
 	assert_eq(tela.partida.relogio.passo, passo)
+	assert_false(tela.is_processing())
+
+
+func test_o_processamento_automatico_para_sozinho_no_fim() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda(), 0, true)
+	assert_true(tela.is_processing())
+	_avancar_ate_o_fim(tela)
+	await wait_process_frames(2)
 	assert_false(tela.is_processing())
 
 
@@ -100,6 +111,7 @@ func test_barra_e_painel_de_fim_cabem_na_tela_em_todos_os_formatos() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, _fase_de_uma_onda())
 		_avancar_ate_o_fim(tela)
+		tela._process(0.0)
 		await wait_process_frames(2)
 		var visivel := Rect2(0, 0, 1080, altura)
 		for no in [tela.get_node("%BarraDoTopo"), tela.get_node("%PainelFim"), tela.get_node("%BotaoVoltarFim")]:
@@ -112,7 +124,7 @@ func test_barra_e_painel_de_fim_cabem_na_tela_em_todos_os_formatos() -> void:
 func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_acima_da_margem_de_baixo() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, _fase_de_uma_onda())
-		await wait_process_frames(1)
+		await wait_process_frames(2)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
 		var area := Rect2(0, barra.end.y, 1080, altura - barra.end.y - 96)
 		for p in tela.vista.pontos_de_enquadramento():
@@ -127,7 +139,8 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 
 func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:
 	var tela := await _montar(1920, Fabrica.fase_de_teste(), 50)
-	await wait_process_frames(3)
+	for _i in 3:
+		tela._process(0.016)
 	assert_eq(tela.partida.inimigos.size(), 50)
 	assert_true(tela.get_node("%Medidas").visible)
 	assert_string_contains(tela.get_node("%Medidas").text, "50 inimigos")
@@ -138,10 +151,12 @@ func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:
 
 func test_modo_de_carga_repoe_quem_chegou_ao_castelo() -> void:
 	var tela := await _montar(1920, Fabrica.fase_de_teste(), 30)
-	await wait_process_frames(3)
+	for _i in 3:
+		tela._process(0.016)
 	for _i in 1500:
 		tela.partida.avancar_passo()
-	await wait_process_frames(3)
+	for _i in 3:
+		tela._process(0.016)
 	assert_eq(tela.partida.inimigos.size(), 30)
 
 
@@ -167,3 +182,87 @@ func test_desempenho_com_300_inimigos() -> void:
 		tela.desenho.atualizar(tela.partida.inimigos, 0.5)
 	var gasto := Time.get_ticks_msec() - inicio
 	assert_lt(gasto, 3000, "200 passos com 300 inimigos levaram %d ms" % gasto)
+
+
+func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	for _i in 5:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	var antes := tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0)
+	var passo := tela.partida.relogio.passo
+	tela._process(0.0)
+	assert_eq(tela.partida.relogio.passo, passo)
+	assert_eq(tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0), antes)
+	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
+
+
+func test_quadro_de_um_passo_roda_um_passo() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	var passo := tela.partida.relogio.passo
+	tela._process(0.05)
+	assert_eq(tela.partida.relogio.passo, passo + 1)
+
+
+func test_quadro_lento_roda_no_maximo_o_teto_de_passos() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	var passo := tela.partida.relogio.passo
+	tela._process(0.4)
+	assert_eq(tela.partida.relogio.passo, passo + Relogio.MAXIMO_DE_PASSOS_POR_QUADRO)
+	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
+
+
+func test_o_desenho_usa_a_fracao_do_passo() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	for _i in 5:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	var sem_fracao := tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0)
+	var passo := tela.partida.relogio.passo
+	tela._process(0.025)
+	assert_eq(tela.partida.relogio.passo, passo, "meio passo não roda passo nenhum")
+	var com_fracao := tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0)
+	var meio_passo := Relogio.DURACAO_DO_PASSO * tela.partida.fase.velocidade_base / 2.0
+	assert_almost_eq(com_fracao.z - sem_fracao.z, meio_passo, 0.0001)
+
+
+func test_varios_size_changed_no_mesmo_quadro_reenquadram_uma_vez() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	await wait_process_frames(2)
+	var antes := tela.enquadramentos
+	for _i in 3:
+		_vp.size_changed.emit()
+	await wait_process_frames(2)
+	assert_eq(tela.enquadramentos, antes + 1)
+
+
+func test_depois_de_sair_da_arvore_size_changed_nao_faz_nada() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	await wait_process_frames(2)
+	var antes := tela.enquadramentos
+	_vp.remove_child(tela)
+	_vp.size_changed.emit()
+	await wait_process_frames(2)
+	assert_eq(tela.enquadramentos, antes)
+	assert_false(_vp.size_changed.is_connected(tela._ao_mudar_o_tamanho))
+	tela.free()
+
+
+func test_voltar_a_entrar_na_arvore_reconecta() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	_vp.remove_child(tela)
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	var antes := tela.enquadramentos
+	_vp.size_changed.emit()
+	await wait_process_frames(2)
+	assert_eq(tela.enquadramentos, antes + 1)
+
+
+func test_area_do_mapa_comeca_logo_abaixo_da_barra_medida() -> void:
+	for carga in [0, 20]:
+		var tela := await _montar(1920, Fabrica.fase_de_teste(), carga)
+		await wait_process_frames(2)
+		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+		assert_almost_eq(tela._area_do_mapa().position.y, barra.end.y + TelaPartida.FOLGA_DO_MAPA, 0.5)

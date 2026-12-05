@@ -38,6 +38,19 @@ func _visiveis() -> Array[int]:
 	return [desenho.instancias_visiveis(INFANTARIA), desenho.instancias_visiveis(ARQUEIRO), desenho.instancias_visiveis(CAVALARIA)]
 
 
+## Conta as peças que o motor desenharia: filhos MeshInstance3D com `visible` ligado.
+func _desenhadas(linha: FichaUnidade.Linha) -> int:
+	return desenho.pecas_visiveis(linha)
+
+
+func _total_desenhado() -> int:
+	var total := 0
+	for filho in desenho.get_children():
+		if filho is MeshInstance3D and filho.visible:
+			total += 1
+	return total
+
+
 func test_sem_inimigos_nada_visivel() -> void:
 	desenho.atualizar(_lista([]), 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
@@ -52,6 +65,7 @@ func test_lista_vazia_de_novo_esconde_tudo() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 1, 1.0, ARQUEIRO)]), 0.0)
 	desenho.atualizar(_lista([]), 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
+	assert_eq(_total_desenhado(), 0, "nenhuma peça sobrando visível")
 
 
 func test_centenas_de_inimigos_e_depois_poucos() -> void:
@@ -60,10 +74,13 @@ func test_centenas_de_inimigos_e_depois_poucos() -> void:
 		muitos.append(_inimigo(k + 1, k % 3, 1.0))
 	desenho.atualizar(_lista(muitos), 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 150)
+	assert_eq(_desenhadas(INFANTARIA), 150)
 	desenho.atualizar(_lista(muitos.slice(0, 3)), 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 3)
+	assert_eq(_desenhadas(INFANTARIA), 3, "as 147 peças que sobraram ficam escondidas")
+	assert_eq(_total_desenhado(), 3)
 	desenho.atualizar(_lista(muitos), 0.0)
-	assert_eq(desenho.instancias_visiveis(INFANTARIA), 150)
+	assert_eq(_desenhadas(INFANTARIA), 150)
 
 
 func test_posicao_na_rota_com_a_base_no_chao() -> void:
@@ -111,3 +128,51 @@ func test_ordem_das_instancias_segue_a_ordem_da_lista() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0), _inimigo(2, 0, 8.0)]), 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, -20.0, 0.0001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, -17.0, 0.0001)
+
+
+func _cor_da_peca(indice: int, linha := INFANTARIA) -> Color:
+	var peca := desenho.get_child(indice) as MeshInstance3D
+	return (peca.material_override as StandardMaterial3D).albedo_color
+
+
+func test_cor_da_infantaria_por_nivel() -> void:
+	var base := Color(0.55, 0.2, 0.15)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
+			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
+	assert_eq(_cor_da_peca(0), base.lightened(0.25))
+	assert_eq(_cor_da_peca(1), base)
+	assert_eq(_cor_da_peca(2), base.darkened(0.3))
+
+
+func test_cor_base_do_arqueiro_e_da_cavalaria() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0)
+	assert_eq(_cor_da_peca(0), Color(0.45, 0.2, 0.5))
+	assert_eq(_cor_da_peca(1), Color(0.3, 0.2, 0.15))
+
+
+func test_pecas_da_mesma_cor_dividem_o_material() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
+	var a := (desenho.get_child(0) as MeshInstance3D).material_override
+	var b := (desenho.get_child(1) as MeshInstance3D).material_override
+	var c := (desenho.get_child(2) as MeshInstance3D).material_override
+	assert_same(a, b)
+	assert_not_same(a, c)
+
+
+func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0)]), 0.0)
+	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
+	await wait_process_frames(1)
+	assert_eq(_total_desenhado(), 0, "nenhuma peça velha visível")
+	assert_eq(desenho.get_child_count(), 0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
+	assert_eq(_total_desenhado(), 1)
+
+
+func test_peca_ja_visivel_e_com_o_material_certo_nao_e_reatribuida() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
+	var peca := desenho.get_child(0) as MeshInstance3D
+	var material := peca.material_override
+	desenho.atualizar(_lista([_inimigo(1, 0, 2.0)]), 0.0)
+	assert_same(peca.material_override, material)
+	assert_true(peca.visible)

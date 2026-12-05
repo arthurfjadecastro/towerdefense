@@ -58,3 +58,17 @@ func test_monta_um_ponto_de_torre_por_ponto_da_ficha() -> void:
 	var fase := Fabrica.fase_de_teste()
 	vista.montar(fase)
 	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+
+
+func test_montar_de_novo_limpa_o_que_a_primeira_chamada_criou() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.montar(fase)
+	await wait_process_frames(1)
+	var cameras := vista.get_children().filter(func(c: Node) -> bool: return c is Camera3D)
+	var ambientes := vista.get_children().filter(func(c: Node) -> bool: return c is WorldEnvironment)
+	assert_eq(cameras.size(), 1)
+	assert_eq(ambientes.size(), 1)
+	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)
