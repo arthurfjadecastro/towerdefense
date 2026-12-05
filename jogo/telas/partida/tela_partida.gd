@@ -12,14 +12,10 @@ const MARGEM_DE_BAIXO := 96
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DAS_MEDIDAS := 56
 const FOLGA_DO_MAPA := 16
-const TAMANHO_DAS_VIDAS := 64
+const TAMANHO_DO_TEXTO_DA_BARRA := 40
+const TAMANHO_DO_TEXTO_DA_ONDA := 40
 const TAMANHO_DO_TEXTO_FIM := 96
 const ALTURA_DO_BOTAO_FIM := 140
-## Vidas do castelo no modo de carga: a partida não pode acabar durante a medição.
-const VIDAS_NA_CARGA := 1000000
-## Quantos inimigos a carga cria por quadro, para a entrada não chegar toda junta.
-const CRIADOS_POR_QUADRO_NA_CARGA := 25
-const QUADROS_NA_MEDIA := 60
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -29,19 +25,25 @@ var desenho: DesenhoDeInimigos
 var carga := 0
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
+## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
+var recomposicoes_do_resumo := 0
 
 var _fase: FichaFase
 var _barra: MarginContainer
 var _vidas: Label
+var _comida: Label
+var _ouro: Label
+var _onda: Label
+var _sinalizadores: Sinalizadores
+var _painel_da_onda: PainelDaOnda
+## Título e lista da próxima onda, guardados enquanto ela não muda.
+var _titulo_da_proxima := ""
+var _resumo_da_proxima := ""
 var _medidas: Label
 var _painel_fim: PanelContainer
 var _texto_fim: Label
 var _enquadrar_pendente := false
-var _fichas_da_carga: Array[FichaUnidade] = []
-var _criados_na_carga := 0
-## Últimos quadros: tempo gasto em `partida.avancar` (µs) e passos que rodou.
-var _tempos: Array[int] = []
-var _passos: Array[int] = []
+var _modo_de_carga: ModoDeCarga
 
 
 ## Opcional, antes de entrar na árvore; o padrão é a praia de Troia do catálogo.
@@ -51,13 +53,12 @@ func configurar_fase(fase: FichaFase) -> void:
 
 func _ready() -> void:
 	if carga <= 0:
-		carga = _carga_pedida()
+		carga = ModoDeCarga.pedida()
 	if _fase == null:
 		_fase = Catalogo.fase(FASE_PADRAO)
 	if carga > 0:
-		_fase = _fase_de_carga(_fase)
-		for id in Catalogo.INIMIGOS:
-			_fichas_da_carga.append(Catalogo.unidade(id))
+		_fase = ModoDeCarga.fase_de(_fase)
+		_modo_de_carga = ModoDeCarga.new(carga)
 	partida = Partida.new(_fase)
 
 	vista = VistaDoMapa.new()
@@ -71,11 +72,8 @@ func _ready() -> void:
 
 	_montar_interface()
 	_enquadrar()
-	_atualizar_vidas()
-
-	# Provisório: sai na história T2, quando o sinalizador de chamar a primeira onda existir.
-	if carga <= 0:
-		partida.chamar_primeira_onda()
+	_atualizar_barra()
+	_atualizar_proxima_onda()
 
 
 func _enter_tree() -> void:
@@ -91,69 +89,97 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if carga > 0 and partida.estado == Partida.Estado.EM_CURSO:
-		_completar_carga()
+	if _modo_de_carga != null and partida.estado == Partida.Estado.EM_CURSO:
+		_modo_de_carga.completar(partida)
 	var antes := Time.get_ticks_usec()
 	var rodados := partida.avancar(delta)
-	if carga > 0:
-		_medir(Time.get_ticks_usec() - antes, rodados)
+	if _modo_de_carga != null:
+		_medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
-	_atualizar_vidas()
+	_atualizar_barra()
+	_atualizar_proxima_onda()
 	if partida.estado != Partida.Estado.EM_CURSO:
 		_mostrar_fim()
 		set_process(false)
 
 
-## `?carga=200` no link (web) ou `--carga=200` nos argumentos de usuário (PC). 0 = desligado.
-static func _carga_pedida() -> int:
-	if OS.has_feature("web"):
-		var valor = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('carga')")
-		return maxi(0, int(valor)) if valor != null else 0
-	for argumento in OS.get_cmdline_user_args():
-		if argumento.begins_with("--carga="):
-			return maxi(0, argumento.trim_prefix("--carga=").to_int())
-	return 0
+## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
+## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
+func tocar_sinalizador(rota: int, agora_ms: int) -> void:
+	if _sinalizadores.toque.tocar(rota, agora_ms):
+		_painel_da_onda.visible = false
+		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
+			_sinalizadores.toque.registrar_aceito(agora_ms)
+	else:
+		_painel_da_onda.visible = true
+		_atualizar_painel()
 
 
-static func _fase_de_carga(original: FichaFase) -> FichaFase:
-	var copia: FichaFase = original.duplicate(true)
-	copia.vidas = VIDAS_NA_CARGA
-	var sem_ondas: Array[FichaOnda] = []
-	copia.ondas = sem_ondas
-	return copia
+## Antes da primeira onda chama a primeira; depois, antecipa. A partida pode recusar
+## (pausa, fim de partida) e a tela não guarda estado próprio: o próximo quadro mostra o que vale.
+func _pedir_comando_de_onda(origem: StringName) -> StringName:
+	var recusa := Recusa.NENHUMA
+	if partida.ondas.ja_comecou():
+		recusa = partida.antecipar_onda(origem)
+	else:
+		recusa = partida.chamar_primeira_onda()
+	_atualizar_proxima_onda()
+	return recusa
 
 
-func _completar_carga() -> void:
-	var rotas := partida.mapa.rotas.size()
-	var criados := 0
-	while partida.inimigos.size() < carga and criados < CRIADOS_POR_QUADRO_NA_CARGA:
-		var k := _criados_na_carga
-		# O deslocamento k / 9 faz cada ficha passar por todas as rotas.
-		partida.criar_inimigo(_fichas_da_carga[k % _fichas_da_carga.size()], (k + k / _fichas_da_carga.size()) % rotas)
-		_criados_na_carga += 1
-		criados += 1
+func _ao_pedir_acao_do_painel() -> void:
+	_painel_da_onda.visible = false
+	_pedir_comando_de_onda(&"botao")
 
 
-func _medir(microssegundos: int, passos: int) -> void:
-	_tempos.append(microssegundos)
-	_passos.append(passos)
-	if _tempos.size() > QUADROS_NA_MEDIA:
-		_tempos.pop_front()
-		_passos.pop_front()
-	var total_us := 0
-	var total_passos := 0
-	for i in _tempos.size():
-		total_us += _tempos[i]
-		total_passos += _passos[i]
-	var ms_por_passo := total_us / 1000.0 / maxi(total_passos, 1)
-	_medidas.text = "%d inimigos · %d qps · %.2f ms por passo" % [
-		partida.inimigos.size(), roundi(Engine.get_frames_per_second()), ms_por_passo]
+func _ao_pedir_fechar_o_painel() -> void:
+	_painel_da_onda.visible = false
 
 
-func _atualizar_vidas() -> void:
+## Quando a próxima onda muda, guarda o resumo dela; a cada quadro só o que muda
+## (contagem dos sinalizadores e prêmio no botão do painel aberto).
+func _atualizar_proxima_onda() -> void:
+	if _sinalizadores.atualizar():
+		var proxima := partida.ondas.proxima()
+		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
+		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
+		recomposicoes_do_resumo += 1
+	if not partida.ondas.ha_proxima() or partida.estado != Partida.Estado.EM_CURSO:
+		_painel_da_onda.visible = false
+	elif _painel_da_onda.visible:
+		_atualizar_painel()
+
+
+func _atualizar_painel() -> void:
+	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _resumo_da_proxima, _rotulo_do_botao_da_onda())
+
+
+func _rotulo_do_botao_da_onda() -> String:
+	if not partida.ondas.ja_comecou():
+		return "Começar"
+	var premio := partida.premio_de_antecipar_agora()
+	return "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
+
+
+func _atualizar_barra() -> void:
 	_vidas.text = "Vidas %d" % partida.vidas
+	_comida.text = "Comida %d" % partida.economia.comida
+	_ouro.text = "Ouro %d" % partida.economia.ouro
+	_onda.text = _texto_da_onda()
+
+
+## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.
+func _texto_da_onda() -> String:
+	var ondas := partida.ondas
+	if not ondas.ja_comecou():
+		return "Toque no sinalizador para começar" if ondas.total() > 0 else ""
+	var texto := "Onda %d de %d" % [ondas.iniciadas, ondas.total()]
+	if ondas.ha_proxima():
+		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
+		texto += " · próxima em %d s" % ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
+	return texto
 
 
 func _mostrar_fim() -> void:
@@ -186,6 +212,8 @@ func _enquadrar_no_fim_do_quadro() -> void:
 func _enquadrar() -> void:
 	enquadramentos += 1
 	vista.enquadrar(_area_do_mapa())
+	if _sinalizadores != null:
+		_sinalizadores.posicionar()
 
 
 func _montar_interface() -> void:
@@ -203,21 +231,24 @@ func _montar_interface() -> void:
 	_barra.add_child(coluna)
 	var linha := HBoxContainer.new()
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha.add_theme_constant_override("separation", 24)
 	coluna.add_child(linha)
 
-	_vidas = Label.new()
-	_vidas.name = "Vidas"
-	_vidas.unique_name_in_owner = true
-	_vidas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vidas.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_vidas.add_theme_font_size_override("font_size", TAMANHO_DAS_VIDAS)
-	linha.add_child(_vidas)
-	_vidas.owner = self
+	_vidas = _texto_da_barra("Vidas", linha)
+	_comida = _texto_da_barra("Comida", linha)
+	_ouro = _texto_da_barra("Ouro", linha)
 
 	var voltar_topo := _botao_voltar("BotaoVoltar", ALTURA_DO_BOTAO)
-	voltar_topo.custom_minimum_size.x = 280
+	voltar_topo.custom_minimum_size.x = 200
 	linha.add_child(voltar_topo)
 	voltar_topo.owner = self
+
+	_onda = Label.new()
+	_onda.name = "Onda"
+	_onda.unique_name_in_owner = true
+	_onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_ONDA)
+	coluna.add_child(_onda)
+	_onda.owner = self
 
 	_medidas = Label.new()
 	_medidas.name = "Medidas"
@@ -227,6 +258,26 @@ func _montar_interface() -> void:
 	_medidas.visible = carga > 0
 	coluna.add_child(_medidas)
 	_medidas.owner = self
+
+	_sinalizadores = Sinalizadores.new()
+	_sinalizadores.name = "Sinalizadores"
+	_sinalizadores.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_sinalizadores.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_registrar(_sinalizadores)
+	_sinalizadores.montar(partida, vista, _area_do_mapa)
+	_sinalizadores.tocado.connect(tocar_sinalizador)
+
+	_painel_da_onda = PainelDaOnda.new()
+	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_painel_da_onda.offset_left = MARGEM_LATERAL
+	_painel_da_onda.offset_right = -MARGEM_LATERAL
+	_painel_da_onda.offset_bottom = -MARGEM_DE_BAIXO
+	_painel_da_onda.offset_top = -MARGEM_DE_BAIXO
+	_painel_da_onda.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_painel_da_onda)
+	_painel_da_onda.montar(self)
+	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
+	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
 
 	var centro := CenterContainer.new()
 	centro.name = "CentroDoFim"
@@ -257,6 +308,18 @@ func _montar_interface() -> void:
 	voltar_fim.custom_minimum_size.x = 480
 	conteudo.add_child(voltar_fim)
 	voltar_fim.owner = self
+
+
+func _texto_da_barra(nome: String, linha: HBoxContainer) -> Label:
+	var texto := Label.new()
+	texto.name = nome
+	texto.unique_name_in_owner = true
+	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DA_BARRA)
+	linha.add_child(texto)
+	texto.owner = self
+	return texto
 
 
 func _registrar(no: Control) -> void:

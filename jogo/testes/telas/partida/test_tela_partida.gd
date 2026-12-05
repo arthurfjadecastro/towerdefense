@@ -32,22 +32,57 @@ func _montar(altura := 1920, fase: FichaFase = null, carga := 0, automatico := f
 
 
 func _avancar_ate_o_fim(tela: TelaPartida, limite := 5000) -> void:
+	tela.partida.chamar_primeira_onda()
 	var n := 0
 	while tela.partida.estado == Partida.Estado.EM_CURSO and n < limite:
 		tela.partida.avancar_passo()
 		n += 1
 
 
-func test_ao_entrar_a_partida_comeca_com_a_primeira_onda_chamada() -> void:
+func test_ao_entrar_a_partida_espera_o_jogador_chamar_a_primeira_onda() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
 	assert_false(tela.get_node("%PainelFim").visible)
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
-	assert_true(tela.partida.ondas.ja_comecou())
+	assert_false(tela.partida.ondas.ja_comecou())
+
+
+func test_ao_entrar_a_barra_mostra_recursos_vidas_e_onda() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	assert_eq(tela.get_node("%Comida").text, "Comida 1000")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 1000")
+	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
+	assert_eq(tela.get_node("%Onda").text, "Toque no sinalizador para começar")
+
+
+func test_a_comida_sobe_com_a_renda_do_tempo() -> void:
+	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela.partida.chamar_primeira_onda()
+	for _i in 20:
+		tela._process(0.05)
+	assert_eq(tela.get_node("%Comida").text, "Comida 1001")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 1001")
+
+
+func test_o_texto_da_onda_acompanha_a_contagem() -> void:
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 1, 0)]
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos)]
+	var tela := await _montar(1920, Fabrica.fase_com_ondas(ondas, 10.0))
+	tela.partida.chamar_primeira_onda()
+	tela._process(0.0)
+	assert_eq(tela.get_node("%Onda").text, "Onda 1 de 2 · próxima em 10 s")
+	for _i in 30:
+		tela._process(0.05)
+	assert_eq(tela.get_node("%Onda").text, "Onda 1 de 2 · próxima em 9 s")
+	for _i in 175:
+		tela._process(0.05)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_eq(tela.get_node("%Onda").text, "Onda 2 de 2")
 
 
 func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela.partida.chamar_primeira_onda()
 	for _i in 5:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
@@ -119,6 +154,15 @@ func test_barra_e_painel_de_fim_cabem_na_tela_em_todos_os_formatos() -> void:
 		assert_gte(tela.get_node("%BotaoVoltar").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%BotaoVoltarFim").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%Vidas").get_global_rect().position.y, 72.0, "margem do recorte em %d" % altura)
+		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoVoltar"]:
+			var rect: Rect2 = tela.get_node(nome).get_global_rect()
+			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
+		var linha: Array[Rect2] = []
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoVoltar"]:
+			linha.append(tela.get_node(nome).get_global_rect())
+		for i in linha.size() - 1:
+			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
 
 
 func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_acima_da_margem_de_baixo() -> void:
@@ -186,6 +230,7 @@ func test_desempenho_com_300_inimigos() -> void:
 
 func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela.partida.chamar_primeira_onda()
 	for _i in 5:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
@@ -214,6 +259,7 @@ func test_quadro_lento_roda_no_maximo_o_teto_de_passos() -> void:
 
 func test_o_desenho_usa_a_fracao_do_passo() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
+	tela.partida.chamar_primeira_onda()
 	for _i in 5:
 		tela.partida.avancar_passo()
 	tela._process(0.0)

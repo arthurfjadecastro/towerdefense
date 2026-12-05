@@ -1,0 +1,56 @@
+class_name ResumoDaOnda
+extends RefCounted
+## O que a tela mostra de uma onda: por rota, quantos de cada inimigo.
+
+const NOMES_DAS_ROTAS := ["A", "B", "C"]
+
+
+## Uma linha por rota usada, na ordem das rotas: { "rota": int, "itens": [{ "nome", "quantidade" }] }.
+## Grupos do mesmo inimigo na mesma rota somam, na ordem em que aparecem na ficha.
+static func por_rota(onda: FichaOnda) -> Array[Dictionary]:
+	var linhas: Array[Dictionary] = []
+	for rota in rotas(onda):
+		var itens: Array[Dictionary] = []
+		for grupo in onda.grupos:
+			if grupo.rota != rota:
+				continue
+			var nome := grupo.inimigo.nome
+			var achado := false
+			for item in itens:
+				if item["nome"] == nome:
+					item["quantidade"] += grupo.quantidade
+					achado = true
+					break
+			if not achado:
+				itens.append({ "nome": nome, "quantidade": grupo.quantidade })
+		linhas.append({ "rota": rota, "itens": itens })
+	return linhas
+
+
+## Rotas usadas, sem repetir, em ordem crescente.
+static func rotas(onda: FichaOnda) -> Array[int]:
+	var usadas: Array[int] = []
+	if onda == null:
+		return usadas
+	for grupo in onda.grupos:
+		if not usadas.has(grupo.rota):
+			usadas.append(grupo.rota)
+	usadas.sort()
+	return usadas
+
+
+static func nome_da_rota(indice: int) -> String:
+	if indice >= 0 and indice < NOMES_DAS_ROTAS.size():
+		return NOMES_DAS_ROTAS[indice]
+	return str(indice + 1)
+
+
+## Uma linha por rota: "Rota B: 8 Inimigo X, 4 Inimigo Y".
+static func texto(onda: FichaOnda) -> String:
+	var linhas: Array[String] = []
+	for linha in por_rota(onda):
+		var partes: Array[String] = []
+		for item in linha["itens"]:
+			partes.append("%d %s" % [item["quantidade"], item["nome"]])
+		linhas.append("Rota %s: %s" % [nome_da_rota(linha["rota"]), ", ".join(partes)])
+	return "\n".join(linhas)
