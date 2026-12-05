@@ -212,6 +212,21 @@ func mover_bandeira(ponto: Vector2) -> StringName:
 	return Recusa.NENHUMA
 
 
+## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a
+## partir de onde está, em bloco: não existe ordem para uma unidade só. Devolve uma `Recusa`.
+func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var tropa := tropas.por_id(id_da_tropa)
+	if tropa == null:
+		return Recusa.TROPA_INEXISTENTE
+	tropa.ponto_de_defesa = mapa.posicao_mais_proxima(ponto)
+	registro.ordens_de_movimento += 1
+	comandos.append(Comando.new(relogio.passo, &"mover_tropa", { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y }))
+	return Recusa.NENHUMA
+
+
 ## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
 func premio_de_antecipar_agora() -> Premio:
 	if _recusa_de_antecipar() != Recusa.NENHUMA:
