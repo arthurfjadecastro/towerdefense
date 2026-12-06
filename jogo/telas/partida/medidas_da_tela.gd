@@ -9,8 +9,6 @@ var segundos_em_pausa_tatica := 0.0
 var pausas_de_menu := 0
 var segundos_em_pausa_de_menu := 0.0
 var segundos_em_2x := 0.0
-## As vidas perdidas por rota, que o `AvisosDoCombate` conta; a tela entrega o mesmo vetor.
-var vidas_perdidas_por_rota: Array[int] = []
 
 var _pausa_anterior := Relogio.Pausa.NENHUMA
 

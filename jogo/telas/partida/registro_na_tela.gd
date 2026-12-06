@@ -5,9 +5,11 @@ extends RefCounted
 ## celular e a aba pode recarregar: por isso o texto também fica num campo selecionável e num
 ## arquivo em `user://`.
 
+const LETRAS_DAS_ROTAS := "ABCDEFGH"
 const CAMINHO_PADRAO := "user://registro_da_partida.txt"
 
 
+## O texto do núcleo já traz a linha das vidas perdidas por rota; aqui entram as sete da tela.
 ## `data` vem de fora (a tela usa `data_de_agora`) para o teste poder fixar.
 static func texto(partida: Partida, medidas: MedidasDaTela, versao: String, data: String) -> String:
 	var linhas: Array[String] = [
@@ -18,9 +20,16 @@ static func texto(partida: Partida, medidas: MedidasDaTela, versao: String, data
 		"pausas de menu: %d" % medidas.pausas_de_menu,
 		"tempo em pausa de menu em segundos: %d" % roundi(medidas.segundos_em_pausa_de_menu),
 		"tempo em 2x em segundos: %d" % roundi(medidas.segundos_em_2x),
-		"vidas perdidas por rota: %s" % AvisosDoCombate.texto_das_vidas_por_rota(medidas.vidas_perdidas_por_rota),
 	]
 	return "%s\n\n%s" % [partida.registro.como_texto(), "\n".join(linhas)]
+
+
+## `A 3, B 0, C 4`: as rotas pelas letras.
+static func texto_das_vidas_por_rota(perdidas: Array[int]) -> String:
+	var partes: Array[String] = []
+	for rota in perdidas.size():
+		partes.append("%s %d" % [LETRAS_DAS_ROTAS[rota], perdidas[rota]])
+	return ", ".join(partes)
 
 
 ## `2026-12-05 14:32`, pelo relógio do aparelho.

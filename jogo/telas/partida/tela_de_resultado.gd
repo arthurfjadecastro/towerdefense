@@ -130,7 +130,7 @@ func mostrar(vitoria: bool, estrelas: int, vidas: int, vidas_totais: int, onda: 
 		"Tempo de partida: %d min %d s" % [floori(duracao_em_segundos / 60.0), duracao_em_segundos % 60],
 	]
 	if not vidas_perdidas_por_rota.is_empty():
-		linhas.append("Vidas perdidas por rota: %s" % AvisosDoCombate.texto_das_vidas_por_rota(vidas_perdidas_por_rota))
+		linhas.append("Vidas perdidas por rota: %s" % RegistroNaTela.texto_das_vidas_por_rota(vidas_perdidas_por_rota))
 	_resumo.text = "\n".join(linhas)
 	visible = true
 

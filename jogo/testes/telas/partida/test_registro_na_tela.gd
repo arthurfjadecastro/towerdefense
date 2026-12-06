@@ -83,13 +83,12 @@ func test_nada_conta_com_a_partida_encerrada() -> void:
 
 # O texto
 
-func test_o_texto_e_o_registro_da_partida_e_as_oito_linhas_da_tela() -> void:
+func test_o_texto_e_o_registro_da_partida_e_as_sete_linhas_da_tela() -> void:
 	medidas.pausas_taticas = 3
 	medidas.segundos_em_pausa_tatica = 40.6
 	medidas.pausas_de_menu = 1
 	medidas.segundos_em_pausa_de_menu = 12.2
 	medidas.segundos_em_2x = 95.0
-	medidas.vidas_perdidas_por_rota = [3, 0, 4] as Array[int]
 	var texto := RegistroNaTela.texto(partida, medidas, "v0.1.0 · a1b2c3d", "2026-12-05 14:32")
 	var esperado := partida.registro.como_texto() + "\n\n" + "\n".join([
 		"versão: v0.1.0 · a1b2c3d",
@@ -99,9 +98,12 @@ func test_o_texto_e_o_registro_da_partida_e_as_oito_linhas_da_tela() -> void:
 		"pausas de menu: 1",
 		"tempo em pausa de menu em segundos: 12",
 		"tempo em 2x em segundos: 95",
-		"vidas perdidas por rota: A 3, B 0, C 4",
 	])
 	assert_eq(texto, esperado)
+
+
+func test_o_texto_das_vidas_por_rota_usa_as_letras() -> void:
+	assert_eq(RegistroNaTela.texto_das_vidas_por_rota([3, 0, 4] as Array[int]), "A 3, B 0, C 4")
 
 
 func test_a_data_de_agora_tem_o_formato_de_data_e_hora_sem_segundos() -> void:
@@ -219,7 +221,8 @@ func test_ao_terminar_a_partida_o_painel_tem_o_registro_e_o_arquivo_tem_a_versao
 	assert_true(texto.begins_with(tela.partida.registro.como_texto()), "o registro da partida que acabou")
 	assert_true(texto.contains("\nversão: %s\n" % Versao.atual()))
 	assert_true(texto.contains("\npausas táticas: 0\n"))
-	assert_true(texto.ends_with("vidas perdidas por rota: A 0, B 0, C 0"))
+	assert_true(texto.ends_with("tempo em 2x em segundos: 0"), "sete linhas da tela; a das vidas por rota é a do núcleo")
+	assert_eq(texto.count("vidas perdidas por rota"), 1)
 	assert_true(FileAccess.file_exists(ARQUIVO))
 	assert_eq(FileAccess.get_file_as_string(ARQUIVO), texto)
 	assert_true(FileAccess.get_file_as_string(ARQUIVO).contains("versão: %s" % Versao.atual()))
@@ -258,7 +261,7 @@ func test_a_tela_mede_pausa_e_2x_pelo_process_e_o_registro_mostra() -> void:
 	assert_true(texto.contains("\ntempo em pausa tática em segundos: 2\n"), texto)
 	assert_true(texto.contains("\npausas de menu: 1\n"), texto)
 	assert_true(texto.contains("\ntempo em pausa de menu em segundos: 3\n"), texto)
-	assert_true(texto.contains("\ntempo em 2x em segundos: 1\n"), texto)
+	assert_true(texto.ends_with("\ntempo em 2x em segundos: 1"), texto)
 
 
 func test_o_botao_e_o_painel_do_registro_cabem_na_tela_em_todos_os_formatos() -> void:

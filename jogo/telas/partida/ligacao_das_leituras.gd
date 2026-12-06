@@ -34,7 +34,6 @@ func _init(partida: Partida, vista: VistaDoMapa, desenho_de_tropas: DesenhoDeTro
 	_desenho_de_tropas = desenho_de_tropas
 	_desenho_de_inimigos = desenho_de_inimigos
 	avisos = AvisosDoCombate.new(partida.mapa.rotas.size())
-	medidas.vidas_perdidas_por_rota = avisos.vidas_perdidas_por_rota()
 	desenho_dos_avisos = DesenhoDosAvisos.new()
 	desenho_dos_avisos.name = "DesenhoDosAvisos"
 	tela.add_child(desenho_dos_avisos)

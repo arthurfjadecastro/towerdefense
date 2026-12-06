@@ -318,7 +318,7 @@ func _mostrar_fim() -> void:
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
 			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO),
-			_leituras.avisos.vidas_perdidas_por_rota())
+			registro.vidas_perdidas_por_rota)
 	_resultado.definir_o_registro(_leituras.registrar_o_fim())
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false

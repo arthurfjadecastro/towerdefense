@@ -141,7 +141,6 @@ func test_chegada_na_rota_2_com_1_vida_acende_as_vidas_o_marcador_e_a_travessia_
 	assert_true(avisos.marcador_no_portao())
 	assert_eq(avisos.texto_do_marcador(), "-1")
 	assert_eq(avisos.rotas_marcadas(), [2] as Array[int])
-	assert_eq(avisos.vidas_perdidas_por_rota(), [0, 0, 1] as Array[int])
 
 
 func test_as_vidas_ficam_1_s_em_vermelho_e_o_marcador_e_a_travessia_1_5_s() -> void:
@@ -157,7 +156,6 @@ func test_as_vidas_ficam_1_s_em_vermelho_e_o_marcador_e_a_travessia_1_5_s() -> v
 	avisos.avancar(0.1)
 	assert_false(avisos.marcador_no_portao(), "1,5 s")
 	assert_false(avisos.rota_marcada(2))
-	assert_eq(avisos.vidas_perdidas_por_rota(), [0, 0, 1] as Array[int], "o contador fica")
 
 
 func test_chegada_sem_vida_tirada_nao_marca_nada() -> void:
@@ -165,18 +163,12 @@ func test_chegada_sem_vida_tirada_nao_marca_nada() -> void:
 	assert_false(avisos.vidas_em_vermelho())
 	assert_false(avisos.marcador_no_portao())
 	assert_eq(avisos.rotas_marcadas().size(), 0)
-	assert_eq(avisos.vidas_perdidas_por_rota(), [0, 0, 0] as Array[int])
 
 
 func test_tres_chegadas_no_mesmo_quadro_contam_tres() -> void:
 	avisos.receber([_chegada(0), _chegada(2), _chegada(2)] as Array[Evento], partida)
-	assert_eq(avisos.vidas_perdidas_por_rota(), [1, 0, 2] as Array[int])
 	assert_eq(avisos.texto_do_marcador(), "-3")
 	assert_eq(avisos.rotas_marcadas(), [0, 2] as Array[int])
-
-
-func test_o_texto_das_vidas_por_rota_usa_as_letras() -> void:
-	assert_eq(AvisosDoCombate.texto_das_vidas_por_rota([3, 0, 4] as Array[int]), "A 3, B 0, C 4")
 
 
 func test_a_versao_so_sobe_quando_um_aviso_nasce_ou_some() -> void:
@@ -396,7 +388,6 @@ func test_na_tela_varios_passos_num_quadro_nao_engolem_o_aviso_de_vida_perdida()
 	assert_ne(barra.cor_das_vidas(), normal, "as vidas ficam vermelhas")
 	assert_true(tela._leituras.desenho_dos_avisos.marcador_visivel())
 	assert_eq(tela._leituras.desenho_dos_avisos.texto_do_marcador(), "-3")
-	assert_eq(tela._leituras.avisos.vidas_perdidas_por_rota(), [1, 0, 2] as Array[int])
 	for _i in 70:
 		tela._process(0.016)
 	assert_eq(barra.cor_das_vidas(), normal, "depois de 1 s")
@@ -404,8 +395,10 @@ func test_na_tela_varios_passos_num_quadro_nao_engolem_o_aviso_de_vida_perdida()
 
 func test_na_tela_a_derrota_mostra_a_linha_das_vidas_por_rota() -> void:
 	var tela := await _tela()
-	tela.partida.eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, 1, 1, 2)
+	# Quem conta as vidas por rota é o núcleo; a tela só lê o registro dele.
+	tela.partida.registro.registrar_chegada(1, 0, 2)
 	tela.partida.desistir()
 	tela._process(0.016)
 	var texto: String = tela.get_node("%ResumoDoResultado").text
 	assert_true(texto.ends_with("Vidas perdidas por rota: A 0, B 2, C 0"), texto)
+	assert_eq(texto.count("Vidas perdidas por rota"), 1)

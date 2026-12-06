@@ -14,7 +14,6 @@ const DURACAO_DO_MARCADOR := 1.5
 ## Folga para somas de quadros pequenos não deixarem um aviso vivo por erro de conta.
 const MEIO_CICLO_DO_PISCAR := 0.25
 const FOLGA := 0.000001
-const LETRAS_DAS_ROTAS := "ABCDEFGH"
 
 ## Por tropa sob flechas, no mesmo índice: o id dela, o tempo que falta e o id do último atirador
 ## que se sabe vivo (0 = nenhum).
@@ -24,9 +23,9 @@ var _atiradores: Array[int] = []
 var _falta_as_vidas := 0.0
 var _falta_o_marcador := 0.0
 var _vidas_do_marcador := 0
-## Tempo que falta da marca de cada rota (a travessia vermelha) e vidas perdidas por cada uma.
+## Tempo que falta da marca de cada rota (a travessia vermelha). As vidas perdidas por rota quem
+## conta é o núcleo (`partida.registro`).
 var _faltam_as_rotas: Array[float] = []
-var _perdidas: Array[int] = []
 ## Pares de pontos (da tropa, do atirador) das linhas, refeita no lugar a cada `linhas`.
 var _linhas := PackedVector2Array()
 ## Sobe a cada vez que um aviso nasce ou some: quem desenha só refaz o que depende disso quando muda.
@@ -36,8 +35,6 @@ var versao := 0
 func _init(numero_de_rotas: int) -> void:
 	_faltam_as_rotas.resize(numero_de_rotas)
 	_faltam_as_rotas.fill(0.0)
-	_perdidas.resize(numero_de_rotas)
-	_perdidas.fill(0)
 
 
 ## Os eventos recolhidos do quadro, todos os passos juntos. Lê da partida só se a tropa ainda existe.
@@ -146,19 +143,6 @@ func rotas_marcadas() -> Array[int]:
 	return lista
 
 
-## Vidas perdidas por rota na partida, na ordem das rotas.
-func vidas_perdidas_por_rota() -> Array[int]:
-	return _perdidas
-
-
-## `A 3, B 0, C 4`: as rotas pelas letras.
-static func texto_das_vidas_por_rota(perdidas: Array[int]) -> String:
-	var partes: Array[String] = []
-	for rota in perdidas.size():
-		partes.append("%s %d" % [LETRAS_DAS_ROTAS[rota], perdidas[rota]])
-	return ", ".join(partes)
-
-
 func _flechada(evento: Evento, partida: Partida) -> void:
 	if partida.tropas.por_id(evento.tropa) == null:
 		return
@@ -185,11 +169,10 @@ func _vida_perdida(evento: Evento) -> void:
 	_vidas_do_marcador += evento.valor
 	# O número do marcador mudou: quem desenha precisa reler o texto.
 	versao += 1
-	if evento.rota >= 0 and evento.rota < _perdidas.size():
+	if evento.rota >= 0 and evento.rota < _faltam_as_rotas.size():
 		if _faltam_as_rotas[evento.rota] <= 0.0:
 			versao += 1
 		_faltam_as_rotas[evento.rota] = DURACAO_DO_MARCADOR
-		_perdidas[evento.rota] += evento.valor
 
 
 static func _inimigo_por_id(partida: Partida, id: int) -> Inimigo:
