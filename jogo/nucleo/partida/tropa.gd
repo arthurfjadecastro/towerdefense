@@ -44,7 +44,7 @@ func esta_no_ponto(mapa: Mapa) -> bool:
 
 
 ## `&"parada"` no ponto de defesa; fora dele, `&"andando"`: em marcha, ela anda todo passo e está
-## fora do combate (#142 e #145; [P, #156]).
+## fora do combate (#142 e #145; decidido no #156, opção A).
 func situacao(mapa: Mapa) -> StringName:
 	if esta_no_ponto(mapa):
 		return &"parada"

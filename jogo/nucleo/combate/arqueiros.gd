@@ -85,7 +85,8 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 ## Arqueiro inimigo (GDD §11.4) livre, com alguma unidade viva do jogador a até o raio dele em
 ## linha reta, da posição dele até ela (decisão #128): mira a mais próxima (empate, menor id), e
 ## por isso não anda neste passo. Só de tropa parada no ponto: na tropa em marcha ele não atira
-## ([P, #156]; a que recua, decisão #66, é uma delas). Só unidades: nunca a torre nem o castelo.
+## (decidido no #156, opção A; a que recua, decisão #66, é uma delas). Só unidades: nunca a torre
+## nem o castelo.
 ## Bloqueado, luta corpo a corpo com o bloqueador.
 func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:

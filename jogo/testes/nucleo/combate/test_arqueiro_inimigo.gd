@@ -2,7 +2,8 @@ extends GutTest
 # Arqueiro inimigo (GDD §11.4): livre, com alguma unidade do jogador a até o raio dele em linha
 # reta (da posição dele até a unidade; decisão #128), para de andar e atira na mais próxima (empate,
 # menor id), escolhida a cada disparo. Só em tropa parada no ponto: na tropa em marcha ele não
-# atira ([P, #156]; a que recua dele, decisão #66, é uma delas; em test_tropa_em_marcha.gd).
+# atira (decidido no #156, opção A; a que recua dele, decisão #66, é uma delas; em
+# test_tropa_em_marcha.gd).
 # Sem ninguém ao alcance, volta a seguir a rota. Só ataca unidades: nunca a torre nem o castelo.
 # Bloqueado, bate no bloqueador em contato. Não há perseguição automática: a tropa não sai do ponto
 # atrás dele.

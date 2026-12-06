@@ -3,9 +3,9 @@ extends GutTest
 # mesmo que tenha inimigo no caminho, a tropa vai para o local ordenado"), #143, opção B ("Chegando
 # ao destino, a tropa ataca quem estiver dentro do seu raio") e #145, opção C ("andando, a tropa
 # não para por inimigo nenhum"). Em marcha é a tropa em campo fora do ponto de defesa, inclusive a
-# recém-comprada a caminho da bandeira. Ela anda todo passo e está fora do combate [P, #156, opção
-# A]: não bloqueia, não ajuda, não revida, não atira; nenhum inimigo a toma como presa, mira nela ou
-# para por ela. Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
+# recém-comprada a caminho da bandeira. Ela anda todo passo e está fora do combate (decidido no
+# #156, opção A): não bloqueia, não ajuda, não revida, não atira; nenhum inimigo a toma como presa,
+# mira nela ou para por ela; a torre continua atirando em quem passa por ela. Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
 # (`TROPA_CHEGOU` na chamada N), ela é uma tropa parada como outra qualquer a partir da decisão de
 # bloqueios da chamada N + 1 (a decisão vem antes do movimento no passo): bloqueia, ajuda e atira em
 # quem estiver no raio, inclusive em quem ela soltou na ordem.

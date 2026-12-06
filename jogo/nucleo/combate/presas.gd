@@ -76,7 +76,7 @@ func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 ## A unidade viva do grupo `i` é presa possível do livre `j` [C]: a até o raio dele em linha
 ## reta, do ponto dele até ela (`MedidasDoPasso.Grupo`), e com o caminho a pé cabendo no raio
 ## (`_a_pe_cabe`). Os grupos são só das tropas paradas no ponto: a unidade de tropa em marcha não é
-## presa de ninguém ([P, #156]; a que recua não é atacada por quem soltou, #129).
+## presa de ninguém (decidido no #156, opção A; a que recua não é atacada por quem soltou, #129).
 static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, ponto: Vector2, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	if unidade == null or not MedidasDoPasso.Grupo.viva_no_raio(unidade, ponto, limite):
@@ -85,8 +85,9 @@ static func _presa_possivel(medidas: MedidasDoPasso, j: int, i: int, unidade: Un
 
 
 ## Decisão #65: o corpo a corpo mede a pé. Para o caminho a pé até a unidade vale um limite por
-## baixo: a pé (pelo `s`) até o ponto de defesa da tropa, menos a linha reta da unidade a esse ponto. É generoso na mesma rota e no castelo e barra a rota vizinha, onde
-## o caminho dá a volta pelo castelo.
+## baixo: a pé (pelo `s`) até o ponto de defesa da tropa, menos a linha reta da unidade a esse
+## ponto. É generoso na mesma rota e no castelo e barra a rota vizinha, onde o caminho dá a volta
+## pelo castelo.
 static func _a_pe_cabe(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade, limite: float) -> bool:
 	var grupo := medidas.grupos[i]
 	var ate_o_ponto := unidade.pos.distance_to(grupo.ponto)

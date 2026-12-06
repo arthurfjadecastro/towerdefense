@@ -361,11 +361,12 @@ func test_unidade_a_3_5_u_ele_segue_sem_parar() -> void:
 
 
 func test_unidade_de_tropa_andando_nao_serve_de_presa() -> void:
-	# Mudou no #157 (tropa em marcha fora do combate, [P, #156]): antes, desde a N9c, ele tomava a de
-	# menor id como presa na 202, com a tropa ainda andando. Inimigo de raio 5. A tropa comprada anda
-	# do portão até rota 0, s = 10, (0,-15): depois de m passos as unidades estão em (±0,5; −0,05m), e
-	# ele, em (0; −25 + 0,05m); a 5 u ou menos delas de m = 201 a 299. Ela chega na 300, com ele em
-	# s = 15, (0,-10), a 5,02 u das unidades: fora do raio dele, que segue para o portão.
+	# Mudou no #157 (tropa em marcha fora do combate, decidido no #156, opção A): antes, desde a N9c,
+	# ele tomava a de menor id como presa na 202, com a tropa ainda andando. Inimigo de raio 5. A
+	# tropa comprada anda do portão até rota 0, s = 10, (0,-15): depois de m passos as unidades estão
+	# em (±0,5; −0,05m), e ele, em (0; −25 + 0,05m); a 5 u ou menos delas de m = 201 a 299. Ela
+	# chega na 300, com ele em s = 15, (0,-10), a 5,02 u das unidades: fora do raio dele, que segue
+	# para o portão.
 	var ficha := Fabrica.inimigo()
 	ficha.raio = 5.0
 	partida.mover_bandeira(Vector2(0, -15))

@@ -211,8 +211,8 @@ func test_a_infantaria_que_fica_livre_bloqueia_o_inimigo_encostado_e_o_arqueiro_
 func test_a_tropa_de_arqueiros_mandada_embora_deixa_de_ser_presa_e_ele_volta_a_rota() -> void:
 	# A toma o 1º como presa na 142 e anda 0,05 por chamada até ele. Depois da 149 (8 passos, a 0,4 u
 	# do ponto do caminho), a tropa é mandada para o castelo: a ordem desfaz a presa, e a tropa em
-	# marcha não é presa de ninguém (#157; [P, #156]). Na 150 ele fica sem presa e volta: 0,4 u, 8
-	# passos (150 a 157).
+	# marcha não é presa de ninguém (#157; decidido no #156, opção A). Na 150 ele fica sem presa e
+	# volta: 0,4 u, 8 passos (150 a 157).
 	var tropa := _dois_arqueiros()
 	var a := partida.criar_inimigo(_duro(), 0)
 	_ate_a_chamada(142)

@@ -50,10 +50,11 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 ## todos os inimigos): as tropas paradas no ponto de defesa, as unidades delas que podem bloquear e
 ## o maior raio entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na
 ## primeira consulta. A tropa em marcha (fora do ponto de defesa, a recém-comprada também) não entra:
-## é aqui, num lugar só, que ela fica fora do combate (#142 e #145; [P, #156]). Nenhuma etapa da
-## decisão a vê, então ninguém a bloqueia, a toma como presa ou mira nela, e ela não bloqueia, não
-## ajuda nem atira; os vínculos que ela tinha a ordem já desfez (`soltar_tropa`). Chegando, ela
-## entra na decisão do passo seguinte.
+## é aqui, num lugar só, que ela fica fora do combate (#142 e #145; decidido no #156, opção A).
+## Nenhuma etapa da decisão a vê, então ninguém a bloqueia, a toma como presa ou mira nela, e ela
+## não bloqueia, não ajuda nem atira; os vínculos que ela tinha a ordem já desfez (`soltar_tropa`).
+## Chegando, ela entra na decisão do passo seguinte. A torre é exceção (#156): não olha tropa e
+## continua atirando em quem passa por ela.
 func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary) -> MedidasDoPasso:
 	var grupos: Array[MedidasDoPasso.Grupo] = []
 	for tropa in tropas.em_campo:
