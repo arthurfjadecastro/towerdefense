@@ -412,6 +412,9 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 			"tempo em 2x em segundos: %d" % roundi(medidas.segundos_em_2x)]:
 		assert_true(texto.contains("\n" + linha + "\n") or texto.ends_with("\n" + linha), linha)
 	assert_true(texto.contains("\ndata: "))
+	for inicio in ["quadros por segundo em 1x: ", "quadros por segundo em 2x: ", "quadros descartados por volta ao jogo: "]:
+		assert_true(texto.contains("\n" + inicio), inicio)
+	assert_true(texto.contains("quadros por segundo em 1x: " + medidas.texto_dos_quadros(1) + "\n"), "a linha de 1x é a das medidas")
 	_apertar(tela, "BotaoFecharRegistro")
 
 

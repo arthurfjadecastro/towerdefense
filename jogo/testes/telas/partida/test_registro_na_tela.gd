@@ -81,14 +81,93 @@ func test_nada_conta_com_a_partida_encerrada() -> void:
 	assert_eq(medidas.segundos_em_pausa_tatica, 0.0)
 
 
+# Os quadros (T11, #169)
+
+func _quadros(quantos: int, delta: float) -> void:
+	for _i in quantos:
+		medidas.medir(partida, delta)
+
+
+func test_cem_quadros_de_20_ms_em_1x_dao_50_por_segundo_sem_lentos() -> void:
+	_quadros(100, 0.02)
+	assert_eq(medidas.texto_dos_quadros(1), "50 (pior quadro 20 ms; 0 lentos de 100)")
+
+
+func test_um_quadro_de_50_ms_no_meio_e_o_pior_e_conta_como_lento() -> void:
+	_quadros(50, 0.02)
+	medidas.medir(partida, 0.05)
+	_quadros(49, 0.02)
+	assert_eq(medidas.texto_dos_quadros(1), "49 (pior quadro 50 ms; 1 lentos de 100)")
+
+
+func test_quadros_de_2x_vao_para_a_linha_de_2x_e_nao_para_a_de_1x() -> void:
+	_quadros(10, 0.02)
+	partida.relogio.definir_velocidade(2)
+	_quadros(10, 0.04)
+	assert_eq(medidas.texto_dos_quadros(2), "25 (pior quadro 40 ms; 10 lentos de 10)")
+	assert_eq(medidas.texto_dos_quadros(1), "50 (pior quadro 20 ms; 0 lentos de 10)")
+
+
+func test_quadros_em_pausa_tatica_ou_de_menu_nao_contam() -> void:
+	partida.relogio.pausar_tatica()
+	_quadros(10, 0.02)
+	partida.relogio.pausar_menu()
+	_quadros(10, 0.02)
+	assert_eq(medidas.texto_dos_quadros(1), "sem medida")
+	assert_eq(medidas.texto_dos_quadros(2), "sem medida")
+	partida.relogio.retomar()
+	partida.relogio.retomar()
+	_quadros(5, 0.02)
+	assert_eq(medidas.quadros[0], 5)
+
+
+func test_quadro_de_2_s_e_descartado_e_nao_estraga_media_nem_pior_quadro() -> void:
+	_quadros(10, 0.02)
+	medidas.medir(partida, 2.0)
+	_quadros(10, 0.02)
+	assert_eq(medidas.quadros_descartados, 1)
+	assert_eq(medidas.texto_dos_quadros(1), "50 (pior quadro 20 ms; 0 lentos de 20)")
+	partida.relogio.definir_velocidade(2)
+	medidas.medir(partida, 3.0)
+	assert_eq(medidas.quadros_descartados, 2)
+	assert_eq(medidas.texto_dos_quadros(2), "sem medida", "o descartado em 2x também não entra")
+
+
+func test_sem_nenhum_quadro_em_2x_diz_sem_medida() -> void:
+	_quadros(10, 0.02)
+	assert_eq(medidas.texto_dos_quadros(2), "sem medida")
+
+
+func test_depois_do_fim_da_partida_nenhum_quadro_conta() -> void:
+	_quadros(5, 0.02)
+	partida.desistir()
+	_quadros(10, 0.02)
+	medidas.medir(partida, 3.0)
+	assert_eq(medidas.quadros[0], 5)
+	assert_eq(medidas.quadros_descartados, 0)
+
+
+func test_medir_mil_quadros_nao_cria_objeto() -> void:
+	_quadros(10, 0.02)
+	var antes := Performance.get_monitor(Performance.OBJECT_COUNT)
+	_quadros(1000, 0.02)
+	assert_eq(Performance.get_monitor(Performance.OBJECT_COUNT), antes)
+	assert_eq(medidas.quadros[0], 1010)
+
+
 # O texto
 
-func test_o_texto_e_o_registro_da_partida_e_as_sete_linhas_da_tela() -> void:
+func test_o_texto_e_o_registro_da_partida_e_as_dez_linhas_da_tela() -> void:
 	medidas.pausas_taticas = 3
 	medidas.segundos_em_pausa_tatica = 40.6
 	medidas.pausas_de_menu = 1
 	medidas.segundos_em_pausa_de_menu = 12.2
 	medidas.segundos_em_2x = 95.0
+	medidas.quadros = [20431, 0]
+	medidas.segundos_dos_quadros = [352.2, 0.0]
+	medidas.pior_quadro = [0.0405, 0.0]
+	medidas.quadros_lentos = [12, 0]
+	medidas.quadros_descartados = 2
 	var texto := RegistroNaTela.texto(partida, medidas, "v0.1.0 · a1b2c3d", "2026-12-05 14:32")
 	var esperado := partida.registro.como_texto() + "\n\n" + "\n".join([
 		"versão: v0.1.0 · a1b2c3d",
@@ -98,6 +177,9 @@ func test_o_texto_e_o_registro_da_partida_e_as_sete_linhas_da_tela() -> void:
 		"pausas de menu: 1",
 		"tempo em pausa de menu em segundos: 12",
 		"tempo em 2x em segundos: 95",
+		"quadros por segundo em 1x: 58 (pior quadro 41 ms; 12 lentos de 20431)",
+		"quadros por segundo em 2x: sem medida",
+		"quadros descartados por volta ao jogo: 2",
 	])
 	assert_eq(texto, esperado)
 
@@ -256,7 +338,8 @@ func test_ao_terminar_a_partida_o_painel_tem_o_registro_e_o_arquivo_tem_a_versao
 	assert_true(texto.begins_with(tela.partida.registro.como_texto()), "o registro da partida que acabou")
 	assert_true(texto.contains("\nversão: %s\n" % Versao.atual()))
 	assert_true(texto.contains("\npausas táticas: 0\n"))
-	assert_true(texto.ends_with("tempo em 2x em segundos: 0"), "sete linhas da tela; a das vidas por rota é a do núcleo")
+	assert_true(texto.ends_with("\nquadros por segundo em 2x: sem medida\nquadros descartados por volta ao jogo: 0"), "dez linhas da tela; a das vidas por rota é a do núcleo")
+	assert_true(texto.contains("\ntempo em 2x em segundos: 0\nquadros por segundo em 1x: sem medida\n"))
 	assert_eq(texto.count("vidas perdidas por rota"), 1)
 	assert_true(FileAccess.file_exists(ARQUIVO))
 	assert_eq(FileAccess.get_file_as_string(ARQUIVO), texto)
@@ -296,7 +379,9 @@ func test_a_tela_mede_pausa_e_2x_pelo_process_e_o_registro_mostra() -> void:
 	assert_true(texto.contains("\ntempo em pausa tática em segundos: 2\n"), texto)
 	assert_true(texto.contains("\npausas de menu: 1\n"), texto)
 	assert_true(texto.contains("\ntempo em pausa de menu em segundos: 3\n"), texto)
-	assert_true(texto.ends_with("\ntempo em 2x em segundos: 1"), texto)
+	assert_true(texto.contains("\ntempo em 2x em segundos: 1\nquadros por segundo em 1x: sem medida\n"), texto)
+	assert_true(texto.contains("\nquadros por segundo em 2x: 1 (pior quadro 1000 ms; 1 lentos de 1)\n"), texto)
+	assert_true(texto.ends_with("\nquadros descartados por volta ao jogo: 0"), texto)
 
 
 func test_o_botao_e_o_painel_do_registro_cabem_na_tela_em_todos_os_formatos() -> void:
