@@ -2,11 +2,11 @@
 
 | Campo | Valor |
 |---|---|
-| Issue | #118 (R1, última história do Marco 1, épico #57) |
+| Issue | #118 (R1, última história do Marco 1, épico #57) e #163 (T9, tocar na torre com tropas ao lado) |
 | Data | 2026-12-06 |
-| Onde | Branch `marco-1/r1-pronto-para-teste`, topo da pilha de PRs do marco (#61 a #162) |
-| Suíte | 1465 testes, todos passando, código 0, nenhum `SCRIPT ERROR` |
-| Quem conferiu | O agente da R1, abrindo cada arquivo de teste citado e rodando a suíte inteira |
+| Onde | Branch `marco-1/t9-toque-na-torre`, em cima da R1 (PR #164), no topo da pilha de PRs do marco (#61 a #164) |
+| Suíte | 1478 testes, todos passando, código 0, nenhum `SCRIPT ERROR` |
+| Quem conferiu | O agente da R1 (e o da T9, no que mudou), abrindo cada arquivo de teste citado e rodando a suíte inteira |
 
 **Papel deste arquivo:** liga cada item do Marco 1 (`docs/MVP_ESCOPO.md`, seção 3) à história e ao PR que o entregou, aos testes que o provam e às decisões que valem. As regras continuam no GDD e nas decisões; o escopo, no `MVP_ESCOPO.md`. Como testar está no `docs/GUIA_TESTE_MARCO_1.md`.
 
@@ -95,9 +95,9 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 | Ponto | Situação | Prova |
 |---|---|---|
 | Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase inteira jogada só com toques no Chrome do PC, em tela de celular (540 × 960), até o resultado e o registro: vitória com 11 vidas, console sem erros, 64 quadros por segundo na onda 10 (relatório da R1). O celular de verdade é o teste do Arthur e do John |
-| Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1465 testes, código 0 |
+| Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1478 testes, código 0 |
 | O registro grava o que o roteiro de teste pede | Conferido, com um conserto na R1 | Seção 3. Faltava a composição de cada compra; entrou na R1 |
-| Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 33 histórias anteriores do marco e o bug #60 estão abertos, em `testes-automaticos`, com os PRs da pilha abertos. A #163 (torre coberta, achada na R1) também está aberta. Fecham com o merge, depois da homologação |
+| Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 33 histórias anteriores do marco e o bug #60 estão abertos, em `testes-automaticos`, com os PRs da pilha abertos. A #163 (torre coberta, achada na R1 e consertada na T9) também está aberta. Fecham com o merge, depois da homologação |
 
 ---
 
@@ -144,7 +144,7 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 
 | Pendência | Situação |
 |---|---|
-| Uma torre pode ficar sem como ser tocada | **Nova, achada na R1.** Tropas em fileira ao lado de um ponto de torre cobrem o toque na torre (o toque na tropa vem antes do toque na torre). Na partida jogada pela tela, a torre do ponto entre as rotas A e B, no meio do mapa, ficou sem um lugar livre para o dedo depois de uns 4 a 5 minutos de jogo, conforme o roteiro. Sem tropa em volta, o toque volta a cair na torre (pela mesma regra; sem teste próprio). **História aberta para consertar: #163** |
+| Uma torre pode ficar sem como ser tocada | **Consertada na T9 (#163).** Achada na R1: tropas em fileira ao lado de uma torre cobriam o toque nela, e na partida jogada pela tela a torre entre as rotas A e B ficou sem lugar livre para o dedo. Agora, quando o dedo cai ao mesmo tempo numa tropa e numa torre, vale o que tem o centro mais perto do dedo (empate, a tropa). Provas: `telas/partida/test_toque_disputado.gd` (toque no centro da torre abre o card, no centro da tropa seleciona, em cada uma das quatro alturas de tela) e `telas/partida/test_fase_inteira_na_tela.gd` (a cada 200 passos da partida inteira, toda torre construída tem onde o dedo a toque; as torres são evoluídas pelo toque com as tropas no lugar) |
 | Custo do núcleo com muitas tropas | **Nova, medida na R1.** Na partida roteirizada (21 tropas, 75 unidades), cada passo custa 0,47 ms em média e 1,3 ms no pior caso no PC; a decisão de bloqueios é 52% desse tempo e o passo das unidades, 24%. Na web do PC sobra folga (64 quadros por segundo na onda 10), mas num celular fraco, em 2x (até 16 passos por quadro), pode pesar. **Não medido num celular** |
 | Texto da seleção no singular | `Tropa 2 · 2 Arqueiro` (o nome da linha não vai para o plural) |
 | Botão Castelo com o painel da onda aberto | O botão `Castelo` aparece apagado por trás do painel translúcido da onda |
