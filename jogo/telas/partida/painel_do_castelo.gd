@@ -20,6 +20,13 @@ const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## A linha dos atributos é a mais larga: com 26 cabe na carta de 325 px, com 28 quebraria em duas.
 const TAMANHO_DOS_ATRIBUTOS_DA_CARTA := 26
 const TAMANHO_DO_BOTAO := 28
+## A segunda linha do Confirmar (destino ou motivo) é menor que a primeira, mas nunca abaixo de 26.
+const TAMANHO_DO_DESTINO_DO_CONFIRMAR := 26
+const MARGEM_DO_TEXTO_DO_CONFIRMAR := 8
+## O Confirmar é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
+const PESO_DO_CONFIRMAR := 2.5
+const MOTIVO_DO_MINIMO := "Mínimo de %d unidades"
+const MOTIVO_DO_SALDO := "Falta Comida"
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DA_CARTA := 176
 const ALTURA_DO_PRESET := 150
@@ -66,6 +73,10 @@ var _texto_da_montagem: Label
 var _botao_limpar: Button
 var _botao_repetir: Button
 var _botao_confirmar: Button
+var _acao_do_confirmar: Label
+var _destino_do_confirmar: Label
+## Texto que toma o lugar da montagem até a próxima ação no painel (a tropa que espera no portão).
+var _aviso := ""
 var _botao_salvar: Button
 ## Só refaz os textos e os estados quando algo que eles mostram mudou.
 var _sujo := true
@@ -131,7 +142,8 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_botao_repetir = _botao("BotaoRepetir", "Repetir", acoes, raiz)
 	_botao_repetir.pressed.connect(_ao_tocar_em_repetir)
 	_botao_confirmar = _botao("BotaoConfirmar", "", acoes, raiz)
-	_botao_confirmar.size_flags_stretch_ratio = 1.6
+	_botao_confirmar.size_flags_stretch_ratio = PESO_DO_CONFIRMAR
+	_texto_em_duas_linhas(_botao_confirmar)
 	_botao_confirmar.pressed.connect(_ao_tocar_em_confirmar)
 
 	var linha_dos_presets := HBoxContainer.new()
@@ -179,8 +191,17 @@ func composicao() -> Composicao:
 	return _composicao
 
 
+## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. O texto ocupa o
+## lugar da montagem e sai na próxima ação no painel (carta, preset, Limpar) ou ao fechá-lo.
+func mostrar_aviso(texto: String) -> void:
+	_aviso = texto
+	_sujo = true
+	_atualizar_tudo()
+
+
 ## A tela chama depois de uma compra aceita.
 func limpar_montagem() -> void:
+	_aviso = ""
 	_composicao.limpar()
 	_preset_intacto = -1
 	_sujo = true
@@ -189,8 +210,9 @@ func limpar_montagem() -> void:
 
 ## Fechar o painel desliga o modo salvar: ao reabrir, os presets voltam a comprar.
 func _ao_mudar_a_visibilidade() -> void:
-	if not visible and _modo_salvar:
+	if not visible and (_modo_salvar or not _aviso.is_empty()):
 		_modo_salvar = false
+		_aviso = ""
 		_sujo = true
 		_atualizar_tudo()
 
@@ -201,6 +223,7 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	if not _composicao.cabe(ficha, _saldo):
 		return
 	_composicao.adicionar(ficha)
+	_aviso = ""
 	_preset_intacto = -1
 	_sujo = true
 	_atualizar_tudo()
@@ -244,6 +267,7 @@ func _ao_tocar_no_preset(indice: int) -> void:
 	_composicao.limpar()
 	for ficha in unidades:
 		_composicao.adicionar(ficha)
+	_aviso = ""
 	_preset_intacto = indice
 	_sujo = true
 	_atualizar_tudo()
@@ -266,14 +290,33 @@ func _atualizar_tudo() -> void:
 	for i in _botoes_das_cartas.size():
 		_atualizar_a_carta(i)
 	PecasDePainel.atribuir(_texto_da_montagem, _texto_da_montagem_agora())
-	PecasDePainel.atribuir(_botao_confirmar, _destino)
+	_atualizar_o_confirmar()
 	_botao_limpar.disabled = _composicao.quantidade() == 0
-	_botao_confirmar.disabled = not _pode_confirmar()
 	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
 	_botao_repetir.disabled = not _pode_repetir()
 	_botao_salvar.disabled = not _composicao.pode_confirmar()
 	_botao_salvar.modulate = COR_DO_MODO_SALVAR if _modo_salvar else Color.WHITE
 	_atualizar_presets()
+
+
+## Primeira linha: a ação e o preço. Segunda: o motivo de estar desligado (só com algo montado) ou,
+## no resto, para onde a tropa vai. Ligado e desligado vêm da mesma regra do núcleo que o toque usa.
+func _atualizar_o_confirmar() -> void:
+	var pode := _pode_confirmar()
+	var acao := "Confirmar"
+	var detalhe := _destino
+	if _composicao.quantidade() > 0:
+		acao = "Confirmar (%d de Comida)" % _composicao.custo()
+		# Só os dois motivos que o núcleo nomeia; outro motivo de estar desligado fica sem texto.
+		if not pode and _composicao.quantidade() < Composicao.MINIMO_DE_UNIDADES:
+			detalhe = MOTIVO_DO_MINIMO % Composicao.MINIMO_DE_UNIDADES
+		elif not pode and _composicao.custo() > _saldo:
+			detalhe = MOTIVO_DO_SALDO
+	PecasDePainel.atribuir(_botao_confirmar, acao + "\n" + detalhe)
+	PecasDePainel.atribuir(_acao_do_confirmar, acao)
+	PecasDePainel.atribuir(_destino_do_confirmar, detalhe)
+	_botao_confirmar.disabled = not pode
+	_acao_do_confirmar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
 
 
 ## Liga ou desliga a carta pelo motivo do núcleo: sem saldo é vermelha, cheia só apagada.
@@ -338,6 +381,8 @@ func _todos_os_presets_vazios() -> bool:
 
 
 func _texto_da_montagem_agora() -> String:
+	if not _aviso.is_empty():
+		return _aviso
 	# "Cheia" vem do núcleo (já calculada nas cartas) e o custo segue à vista: é a hora de enviar.
 	var cheia := " · cheia" if _motivos_das_cartas.has(Composicao.CHEIA) else ""
 	var primeira := "Tropa %d de %d%s · %d de Comida" % [_composicao.quantidade(),
@@ -399,6 +444,39 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	_rotulo_da_carta("Atributos", _atributos_da_carta(ficha), TAMANHO_DOS_ATRIBUTOS_DA_CARTA, coluna)
 	carta.pressed.connect(_ao_tocar_na_carta.bind(indice))
 	return carta
+
+
+## Um botão só tem uma fonte: o `text` guarda as duas linhas, sem aparecer, e dois rótulos
+## desenham a ação (maior) e o destino ou motivo (menor).
+func _texto_em_duas_linhas(botao: Button) -> void:
+	botao.autowrap_mode = TextServer.AUTOWRAP_OFF
+	botao.clip_text = true
+	botao.add_theme_font_size_override("font_size", 10)
+	for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+			"font_hover_pressed_color", "font_disabled_color"]:
+		botao.add_theme_color_override(cor, Color(0, 0, 0, 0))
+	var margem := PecasDePainel.margem(MARGEM_DO_TEXTO_DO_CONFIRMAR, botao)
+	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var coluna := VBoxContainer.new()
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.add_theme_constant_override("separation", 0)
+	margem.add_child(coluna)
+	_acao_do_confirmar = _linha_do_confirmar("Acao", TAMANHO_DO_BOTAO, coluna)
+	_destino_do_confirmar = _linha_do_confirmar("Detalhe", TAMANHO_DO_DESTINO_DO_CONFIRMAR, coluna)
+
+
+func _linha_do_confirmar(nome: String, tamanho: int, pai: Control) -> Label:
+	var rotulo := Label.new()
+	rotulo.name = nome
+	rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rotulo.add_theme_font_size_override("font_size", tamanho)
+	rotulo.add_theme_color_override("font_color", COR_DO_TEXTO_DA_CARTA)
+	pai.add_child(rotulo)
+	return rotulo
 
 
 func _rotulo_da_carta(nome: String, texto: String, tamanho: int, pai: Control) -> void:

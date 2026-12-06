@@ -143,11 +143,11 @@ func test_repetir_compra_uma_tropa_igual() -> void:
 func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
 	var tela := await _montar()
 	_abrir(tela)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para o castelo")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa espera no portão")
 	tela.partida.mover_bandeira(Vector2(-15, 0))
 	tela._process(0.05)
 	assert_eq(tela.partida.bandeira.rota, 1)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para a rota B")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota B")
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -398,3 +398,246 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	var alto := tela.vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
 	tela.tocar_no_mapa(alto)
 	assert_true(_painel(tela).visible)
+
+
+## T13 (#166): na tela inteira, o Confirmar com o pior texto (tropa cheia de cavalarias e o destino
+## mais longo) cabe no botão, sem cortar, nas quatro alturas.
+func test_o_confirmar_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 100000
+		tela.partida.mover_bandeira(Vector2(-15, 0))
+		_abrir(tela)
+		_carta(tela, 2, Composicao.MAXIMO_DE_UNIDADES)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var botao: Button = tela.get_node("%BotaoConfirmar")
+		var contexto := "altura %d" % altura
+		assert_eq(botao.text, "Confirmar (1100 de Comida)\nA tropa vai para a bandeira, na rota B", contexto)
+		assert_false(botao.disabled, contexto)
+		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
+		var acao: Label = botao.find_child("Acao", true, false)
+		var detalhe: Label = botao.find_child("Detalhe", true, false)
+		assert_eq(acao.get_line_count(), 1, contexto)
+		assert_eq(detalhe.get_line_count(), 1, contexto)
+		var conteudo := botao.get_child(0) as Control
+		assert_lte(conteudo.get_global_rect().size.y, botao.get_global_rect().size.y, contexto + ": o texto cabe na altura do botão")
+		assert_lte(botao.get_global_rect().end.x, 1080.0, contexto)
+
+
+# --- T13 (#166): a tropa que espera no portão ---
+
+const AVISO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
+const ROTA_A := Vector2(0, -15)
+const ROTA_B := Vector2(-15, 0)
+const ROTA_C := Vector2(15, 0)
+
+
+func _texto_do_alto(tela: TelaPartida) -> String:
+	return tela.get_node("%TextoDaMontagem").text
+
+
+func _centro_da_tropa(tela: TelaPartida, tropa: Tropa) -> Vector2:
+	return tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
+
+
+func test_comprar_com_a_bandeira_no_portao_avisa_que_a_tropa_espera_la() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	assert_eq(_texto_do_alto(tela), AVISO)
+	tela._process(0.05)
+	assert_eq(_texto_do_alto(tela), AVISO, "o aviso fica nos quadros seguintes")
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+
+
+func test_o_aviso_sai_na_proxima_acao_no_painel() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	_carta(tela, 1)
+	assert_ne(_texto_do_alto(tela), AVISO)
+	assert_true(_texto_do_alto(tela).begins_with("Tropa 1 de 10"))
+
+
+func test_o_aviso_nao_volta_ao_reabrir_o_painel() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	_abrir(tela)
+	assert_ne(_texto_do_alto(tela), AVISO)
+
+
+func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
+	var tela := await _montar()
+	tela.partida.mover_bandeira(ROTA_A)
+	_comprar_duas_infantarias(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_ne(_texto_do_alto(tela), AVISO)
+	assert_true(_texto_do_alto(tela).begins_with("Tropa 0 de 10"))
+
+
+func test_comprar_por_preset_com_a_bandeira_no_portao_tambem_avisa() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%Preset0").pressed.emit()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(_texto_do_alto(tela), AVISO)
+
+
+func test_compra_recusada_nao_mostra_o_aviso() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.partida.relogio.pausar_tatica()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_ne(_texto_do_alto(tela), AVISO)
+
+
+func test_o_aviso_cabe_na_largura_e_na_altura_do_texto_nas_quatro_alturas() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		_comprar_duas_infantarias(tela)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var rotulo: Label = tela.get_node("%TextoDaMontagem")
+		var contexto := "altura %d" % altura
+		assert_eq(rotulo.get_line_count(), 2, contexto)
+		var fonte := rotulo.get_theme_font("font")
+		var tamanho := rotulo.get_theme_font_size("font_size")
+		for linha in AVISO.split("
+"):
+			assert_lte(fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x, rotulo.get_global_rect().size.x, contexto + ": " + linha)
+		assert_lte(rotulo.get_minimum_size().y, rotulo.get_global_rect().size.y + 1.0, contexto)
+
+
+## O caminho que o John descreveu, só por toques: comprar com a bandeira no portão, fechar, tocar na
+## tropa e tocar na rota.
+func test_do_portao_toca_na_tropa_e_manda_para_a_rota_a() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	tela._process(0.05)
+	var tropa := tela.partida.tropas.em_campo[0]
+	assert_true(tela.partida.tropas.esta_no_ponto(tropa), "esperando no portão")
+	tela.tocar_no_mapa(_centro_da_tropa(tela, tropa))
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	tela.tocar_no_mapa(tela.vista.na_tela(ROTA_A))
+	assert_eq(tela.partida.comandos[tela.partida.comandos.size() - 1].nome, &"mover_tropa")
+	assert_eq(tropa.ponto_de_defesa.rota, 0)
+	for _i in 20:
+		tela._process(0.05)
+	assert_false(tela.partida.tropas.esta_no_ponto(tropa), "saiu do portão")
+	assert_ne(tela.partida.mapa.ponto_de(tropa.posicao), tela.partida.mapa.portao)
+
+
+func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 1000
+		for _i in 3:
+			_comprar_duas_infantarias(tela)
+		tela.get_node("%BotaoFecharCastelo").pressed.emit()
+		tela._process(0.05)
+		var tropas: Array[Tropa] = tela.partida.tropas.em_campo.duplicate()
+		assert_eq(tropas.size(), 3)
+		var rotas := [ROTA_A, ROTA_B, ROTA_C]
+		for i in 3:
+			var contexto := "altura %d, tropa %d" % [altura, i]
+			tela.tocar_no_mapa(_centro_da_tropa(tela, tropas[i]))
+			assert_eq(tela.tropa_selecionada, tropas[i].id, contexto)
+			tela.tocar_no_mapa(tela.vista.na_tela(rotas[i]))
+			assert_eq(tropas[i].ponto_de_defesa.rota, i, contexto)
+
+
+# --- Revisão da T13: Repetir segue a mesma regra do aviso que o Confirmar ---
+
+func _repetir(tela: TelaPartida) -> void:
+	tela._process(0.05)
+	tela.get_node("%BotaoRepetir").pressed.emit()
+
+
+func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	_carta(tela, 1)
+	assert_ne(_texto_do_alto(tela), AVISO, "a ação seguinte tirou o aviso")
+	_repetir(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(_texto_do_alto(tela), AVISO)
+
+
+func test_repetir_com_a_bandeira_numa_rota_tira_o_aviso_que_havia() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	assert_eq(_texto_do_alto(tela), AVISO)
+	tela.partida.mover_bandeira(ROTA_A)
+	_repetir(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_ne(_texto_do_alto(tela), AVISO)
+
+
+func test_repetir_recusado_nao_muda_o_aviso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	tela.partida.relogio.pausar_tatica()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 1, "recusado")
+	assert_eq(_texto_do_alto(tela), AVISO, "o aviso que havia continua")
+	_carta(tela, 1)
+	tela.get_node("%BotaoLimpar").pressed.emit()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_ne(_texto_do_alto(tela), AVISO, "sem aviso antes, sem aviso depois")
+
+
+## Texto de botão sem corte: a largura e a altura que o texto pede, com a quebra de palavras, cabem
+## dentro do botão menos as margens do estilo.
+func _texto_do_botao_cabe(botao: Button, contexto: String) -> void:
+	var estilo := botao.get_theme_stylebox("normal")
+	var largura := botao.size.x - estilo.get_minimum_size().x
+	var fonte := botao.get_theme_font("font")
+	var tamanho := botao.get_theme_font_size("font_size")
+	var pedido := fonte.get_multiline_string_size(botao.text, HORIZONTAL_ALIGNMENT_CENTER, largura, tamanho)
+	assert_lte(pedido.x, largura, contexto + ": largura do texto")
+	assert_lte(pedido.y, botao.size.y - estilo.get_minimum_size().y, contexto + ": altura do texto")
+
+
+## Revisão da T13: Limpar e Repetir, com o Repetir no maior custo, seguem com 120 ou mais e sem corte.
+func test_limpar_e_repetir_cabem_nas_quatro_alturas_com_o_maior_custo() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 100000
+		var cavalarias: Array[FichaUnidade] = []
+		for _i in Composicao.MAXIMO_DE_UNIDADES:
+			cavalarias.append(Fabrica.cavalaria())
+		assert_eq(tela.partida.comprar_tropa(cavalarias), Recusa.NENHUMA)
+		_abrir(tela)
+		_carta(tela, 2, 2)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var contexto := "altura %d" % altura
+		var repetir: Button = tela.get_node("%BotaoRepetir")
+		var limpar: Button = tela.get_node("%BotaoLimpar")
+		assert_eq(repetir.text, "Repetir (1100)", contexto)
+		assert_false(repetir.disabled, contexto)
+		assert_false(limpar.disabled, contexto)
+		for botao in [repetir, limpar]:
+			assert_gte(botao.get_global_rect().size.x, 120.0, contexto + ": " + botao.name)
+			assert_gte(botao.get_global_rect().size.y, 120.0, contexto + ": " + botao.name)
+			_texto_do_botao_cabe(botao, contexto + ": " + botao.name)
+
+
+## Revisão da T13: o saldo muda por fora com o painel aberto e o botão acompanha no quadro seguinte.
+func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_confirmar_com_o_motivo() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.partida.economia.comida = 139
+	tela._process(0.05)
+	var botao: Button = tela.get_node("%BotaoConfirmar")
+	assert_true(botao.disabled)
+	assert_eq(botao.text, "Confirmar (140 de Comida)\nFalta Comida")
+	tela.partida.economia.comida = 140
+	tela._process(0.05)
+	assert_false(botao.disabled)
+	assert_eq(botao.text, "Confirmar (140 de Comida)\nA tropa espera no portão")
+	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")

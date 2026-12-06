@@ -117,7 +117,7 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para a rota A")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota A")
 
 
 ## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.
