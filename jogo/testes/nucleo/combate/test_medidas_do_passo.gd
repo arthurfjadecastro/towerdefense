@@ -79,3 +79,27 @@ func test_fora_do_caminho_vale_a_maior_entre_a_linha_reta_e_a_pe_menos_o_desvio(
 	var tropa_em := Posicao.na_rota(0, 10.0)
 	assert_true(_alcanca(mapa, tropa_em, inimigo, 3.61))
 	assert_false(_alcanca(mapa, tropa_em, inimigo, 3.6))
+
+
+## Revisão da N15: o limite por baixo (`_minimo`) está escrito também no laço do construtor. No
+## limite do alcance a pé, a medida guardada e a sem guardar têm de concordar: na mesma rota, a 3 u a
+## pé (e em linha reta), alcança com raio 3 (limite 3 + folga) e não com 3 menos duas folgas.
+func test_no_limite_do_alcance_a_pe_a_medida_guardada_e_a_sem_guardar_concordam() -> void:
+	var mapa := Mapa.new(fase)
+	var tropa_em := Posicao.na_rota(0, 10.0)
+	assert_true(_alcanca(mapa, tropa_em, _inimigo(1, 0, 7.0), 3.0))
+	assert_false(_alcanca(mapa, tropa_em, _inimigo(1, 0, 7.0), 3.0 - 2.0 * Mapa.FOLGA_DO_ALCANCE))
+
+
+## Fora do caminho a linha reta até a posição real é o termo que decide: no limite dela, as duas
+## medidas também concordam. Saiu do caminho em s = 7 da rota 0 e está em (2,-18); a tropa em
+## s = 10, (0,-15), está a √13 dele.
+func test_no_limite_da_linha_reta_de_quem_saiu_do_caminho_as_duas_medidas_concordam() -> void:
+	var mapa := Mapa.new(fase)
+	var inimigo := _inimigo(1, 0, 7.0)
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(2, -18)
+	var tropa_em := Posicao.na_rota(0, 10.0)
+	var reta := Vector2(0, -15).distance_to(inimigo.pos)
+	assert_true(_alcanca(mapa, tropa_em, inimigo, reta))
+	assert_false(_alcanca(mapa, tropa_em, inimigo, reta - 2.0 * Mapa.FOLGA_DO_ALCANCE))

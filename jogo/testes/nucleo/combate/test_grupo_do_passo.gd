@@ -72,3 +72,31 @@ func test_mais_proxima_no_raio_viva_e_no_empate_a_de_menor_id() -> void:
 	tropa.unidades[2].vida = 0.0
 	assert_eq(grupo.mais_proxima_no_raio(Vector2.ZERO, 5.0), tropa.unidades[0], "empate a 3 u: menor id")
 	assert_null(grupo.mais_proxima_no_raio(Vector2.ZERO, 2.0))
+
+
+## Revisão da N15: as consultas do Grupo escrevem a conta de `viva_no_raio` (e a do círculo) em vez
+## de chamá-la. Uma tropa de uma unidade só, para o círculo coincidir com ela: no limite exato
+## (distância == limite), um pouco dentro, um pouco fora e morta dentro do raio, as três consultas
+## têm de dizer o mesmo que `viva_no_raio`.
+func test_as_consultas_concordam_com_viva_no_raio_no_limite() -> void:
+	var casos := [
+		# [posição da unidade, vida, limite, pode ser alvo]
+		[Vector2(3, 0), 100.0, 3.0, true],
+		[Vector2(0, -4), 100.0, 4.0, true],
+		[Vector2(2.99, 0), 100.0, 3.0, true],
+		[Vector2(3.01, 0), 100.0, 3.0, false],
+		[Vector2(2, 0), 0.0, 3.0, false],
+	]
+	for caso: Array in casos:
+		var tropa := _tropa([caso[0]] as Array[Vector2])
+		tropa.unidades[0].vida = caso[1]
+		var unidade := tropa.unidades[0]
+		var grupo := MedidasDoPasso.Grupo.new(tropa, mapa)
+		var texto := "unidade em %s, vida %s, limite %s" % [caso[0], caso[1], caso[2]]
+		var esperado: bool = caso[3]
+		assert_eq(MedidasDoPasso.Grupo.viva_no_raio(unidade, Vector2.ZERO, caso[2]), esperado, texto)
+		assert_eq(grupo.tem_viva_no_raio(Vector2.ZERO, caso[2]), esperado, "tem_viva_no_raio, " + texto)
+		var vivas: Array[Unidade] = []
+		grupo.vivas_no_raio(Vector2.ZERO, caso[2], vivas)
+		assert_eq(vivas.has(unidade), esperado, "vivas_no_raio, " + texto)
+		assert_eq(grupo.mais_proxima_no_raio(Vector2.ZERO, caso[2]) == unidade, esperado, "mais_proxima_no_raio, " + texto)
