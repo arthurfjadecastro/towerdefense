@@ -11,18 +11,6 @@ var posicao: Posicao
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
-## Ids dos inimigos que ela soltou por ordem do jogador (GDD §11.5): ela e eles se ignoram.
-## Cresce a cada ordem, sem repetir. Andando, ninguém sai por distância; parada no ponto, sai quem
-## sai do alcance dela ou é pego por outra tropa (`Retirada.podar`). Quem morre ou chega ao castelo
-## sai sempre. Só leitura: muda por `recuar_de` e `deixar_de_recuar`, que mantêm o conjunto de
-## consulta junto. A ordem da lista é a das ordens.
-var recuando_de: Array[int] = []
-## Fora do ponto de defesa, parou para lutar no caminho (GDD §5.3): decidido a cada passo, na
-## decisão de bloqueios (`Retirada.marcar_quem_luta`); enquanto verdadeiro, ela não anda.
-var lutando_no_caminho := false
-
-## Os ids de `recuando_de`, só para consulta (id -> true; nunca percorrido).
-var _recuando: Dictionary = {}
 
 
 ## A composição, na ordem.
@@ -44,10 +32,10 @@ func alcance_do_corpo_a_corpo() -> float:
 	return maxf(maior_raio(false), 0.0)
 
 
-## Onde o raio dela é medido agora (GDD §11.1 e §5.3): onde ela está. Parada, é o ponto de defesa;
-## andando ou lutando no caminho, a posição atual.
+## Onde o raio dela é medido (GDD §11.1; decisão #105): o ponto de defesa, onde ela defende. Em
+## marcha ela está fora do combate e não tem alcance em uso (#157) [C].
 func centro_do_alcance(mapa: Mapa) -> Vector2:
-	return mapa.ponto_de(posicao)
+	return mapa.ponto_de(ponto_de_defesa)
 
 
 ## Chegou ao ponto de defesa (e está nele).
@@ -55,16 +43,11 @@ func esta_no_ponto(mapa: Mapa) -> bool:
 	return mapa.distancia_a_pe(posicao, ponto_de_defesa) <= Mapa.FOLGA_DA_CHEGADA
 
 
-## `&"parada"` no ponto de defesa; fora dele, `&"lutando_no_caminho"` se parou para lutar (GDD
-## §5.3), `&"recuando"` se anda ignorando quem soltou (GDD §11.5) e `&"andando"` se só anda.
-## Parada para lutar não está andando, tenha ou não quem ignorar.
+## `&"parada"` no ponto de defesa; fora dele, `&"andando"`: em marcha, ela anda todo passo e está
+## fora do combate (#142 e #145; decidido no #156, opção A).
 func situacao(mapa: Mapa) -> StringName:
 	if esta_no_ponto(mapa):
 		return &"parada"
-	if lutando_no_caminho:
-		return &"lutando_no_caminho"
-	if not recuando_de.is_empty():
-		return &"recuando"
 	return &"andando"
 
 
@@ -86,22 +69,6 @@ func velocidade() -> float:
 	for unidade in unidades:
 		menor = minf(menor, unidade.ficha.velocidade)
 	return menor
-
-
-## Ela recua do inimigo de id `id`?
-func recua_de(id: int) -> bool:
-	return _recuando.has(id)
-
-
-func recuar_de(id: int) -> void:
-	if not _recuando.has(id):
-		_recuando[id] = true
-		recuando_de.append(id)
-
-
-func deixar_de_recuar(id: int) -> void:
-	if _recuando.erase(id):
-		recuando_de.erase(id)
 
 
 func custo() -> int:

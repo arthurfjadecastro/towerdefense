@@ -111,36 +111,27 @@ func test_tropa_de_arqueiros_nao_bloqueia() -> void:
 		assert_eq(unidade.alvo, 0)
 
 
-func test_tropa_andando_bloqueia_quem_encontra_no_caminho_luta_e_segue() -> void:
-	# Mudou na N9c: era "tropa andando não bloqueia quem passa por ela" (regra provisória); agora,
-	# se encontra um inimigo no trajeto, ela para e luta (GDD §5.3), com o raio medido da posição
-	# atual (test_luta_no_caminho.gd). A tropa comprada anda do portão (0,0) até rota 0, s = 10:
-	# depois de m passos ela está em (0; −0,05m) (castelo e rota 0 em linha reta; na rota,
-	# s = 25 − 0,05m), e a decisão da chamada k = m + 1 vê o inimigo em s = 0,05m: a pé, a
-	# 25 − 0,1m. A 3 u na chamada 221 (ela em s = 14, ele em s = 11, (0,-14)): bloqueado pela 1ª
-	# (empate a √9,25, menor id), a 2ª ajuda. Contato na 261, ele morre na 341 (golpes de 20 na 261,
-	# 281, 301, 321 e 341). Na 342 ela volta a andar: de s = 14 a s = 10, 80 passos (342 a 421).
+func test_tropa_andando_nao_bloqueia_quem_cruza_com_ela_e_ele_chega_ao_portao() -> void:
+	# Mudou no #157 (decisão #142, opção C: "Se o movimento do jogador não for feito de forma a barrar
+	# um inimigo, esse inimigo não será bloqueado e continuará avançando até o castelo"). Antes, desde
+	# a N9c, ela o bloqueava na 221, parava e lutava. A tropa comprada anda do portão (0,0) até rota
+	# 0, s = 10, (0,-15): 15 u, chega na 300. O inimigo nasce em s = 0 e desce: os dois se cruzam
+	# perto da 250, em (0;-12,5), e ninguém para. Na chegada ele está em s = 15, a 5 u a pé do ponto
+	# (raio 3): passa, chega ao portão (s = 25) na 500 e tira a vida. Quem passou por ela enquanto ela
+	# andava não conta em "passaram sem bloqueio".
 	partida.mover_bandeira(Vector2(0, -15))
 	partida.comprar_tropa(Fabrica.duas_infantarias())
 	var tropa := partida.tropas.em_campo[0]
 	var inimigo := _inimigo()
-	for n in 220:
+	for n in range(1, 500):
 		partida.avancar_passo()
-		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
-	Ajuda.rodar(partida, 1)
-	assert_eq(inimigo.bloqueador, tropa.unidades[0].id, "encontro na 221")
-	assert_almost_eq(tropa.posicao.s, 14.0, 0.0001)
-	Ajuda.rodar(partida, 119)
-	assert_true(partida.inimigos.has(inimigo))
-	assert_almost_eq(tropa.posicao.s, 14.0, 0.0001, "parada enquanto luta")
-	Ajuda.rodar(partida, 1)
-	assert_false(partida.inimigos.has(inimigo), "morre na 341")
-	Ajuda.rodar(partida, 79)
-	assert_false(partida.tropas.esta_no_ponto(tropa))
-	Ajuda.rodar(partida, 1)
-	assert_true(partida.tropas.esta_no_ponto(tropa), "chega na 421")
-	Ajuda.rodar(partida, 79)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_almost_eq(inimigo.s, 0.05 * n, 0.0001, "chamada %d" % n)
+		assert_eq(partida.tropas.esta_no_ponto(tropa), n >= 300, "chega na 300 (chamada %d)" % n)
 	assert_eq(partida.vidas, 20)
+	Ajuda.rodar(partida, 1)
+	assert_eq(partida.vidas, 19, "ele chega ao portão na 500")
+	assert_eq(partida.registro.valor_de("passaram sem bloqueio por onda"), "")
 
 
 func test_tropa_no_castelo_bloqueia_pelo_alcance_a_pe() -> void:

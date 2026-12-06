@@ -1,6 +1,6 @@
 extends GutTest
-# As medidas do combate que valem em qualquer etapa: o contato do corpo a corpo e o alcance a pé de
-# uma tropa até um inimigo. Sem partida: a fase e o mapa de teste, unidades e inimigos à mão.
+# As medidas do combate: o contato do corpo a corpo, que vale em qualquer etapa, e o alcance a pé de
+# uma tropa parada até um inimigo. Sem partida: a fase e o mapa de teste, unidades e inimigos à mão.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 
@@ -39,18 +39,19 @@ func _inimigo(id: int, rota: int, s: float) -> Inimigo:
 	return inimigo
 
 
-## O alcance de uma tropa parada em `posicao` com o `raio`, pela medida sem guardar (`alcanca`) e
-## pela guardada do passo (`ao_alcance`, com o inimigo entre os livres): as duas têm de dar o mesmo.
+## O alcance de uma tropa parada em `posicao` com o `raio`, pela medida guardada do passo
+## (`ao_alcance`, com o inimigo entre os livres) e pela sem guardar (`ao_alcance_de`, a do inimigo
+## fora dos livres): as duas têm de dar o mesmo.
 func _alcanca(mapa: Mapa, posicao: Posicao, inimigo: Inimigo, raio: float) -> bool:
 	var tropa := Tropa.new()
 	tropa.id = 1
 	tropa.posicao = posicao
+	tropa.ponto_de_defesa = posicao
 	var grupos: Array[MedidasDoPasso.Grupo] = [MedidasDoPasso.Grupo.new(tropa, mapa)]
 	var livres: Array[Inimigo] = [inimigo]
 	var medidas := MedidasDoPasso.new(mapa, grupos, livres)
-	var sem_guardar := MedidasDoPasso.alcanca(mapa, posicao, mapa.ponto_de(posicao), inimigo, raio)
+	var sem_guardar := medidas.ao_alcance_de(grupos[0], inimigo, raio)
 	assert_eq(medidas.ao_alcance(0, 0, raio), sem_guardar, "a medida guardada e a sem guardar")
-	assert_eq(medidas.ao_alcance_de(grupos[0], inimigo, raio), sem_guardar, "e a do inimigo fora dos livres")
 	return sem_guardar
 
 

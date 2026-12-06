@@ -1,6 +1,6 @@
 extends GutTest
-# O grupo do passo (`MedidasDoPasso.Grupo`): uma tropa em campo com o que o passo mede dela uma vez,
-# e quem dela pode ser alvo em linha reta. Sem partida: o mapa da fase de teste e as unidades postas
+# O grupo do passo (`MedidasDoPasso.Grupo`): uma tropa parada no ponto com o que o passo mede dela
+# uma vez, e quem dela pode ser alvo em linha reta. Sem partida: o mapa da fase de teste e as unidades postas
 # à mão.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -25,19 +25,22 @@ func _tropa(pontos: Array[Vector2], fichas: Array[FichaUnidade] = []) -> Tropa:
 	return tropa
 
 
-func test_o_grupo_mede_a_tropa_onde_ela_esta() -> void:
+func test_o_grupo_mede_a_tropa_no_ponto_de_defesa() -> void:
 	var arqueiro := Fabrica.arqueiro()
 	arqueiro.raio = 7.0
 	var tropa := tropas.criar(Fabrica.lista([Fabrica.infantaria(), arqueiro]), Posicao.na_rota(0, 10.0))
 	tropas.colocar_no_lugar(tropa)
+	# Parada no ponto, a um fio dele (a ordem para onde ela já está não a faz andar): o grupo mede
+	# do ponto de defesa, a posição e o ponto no mapa.
+	tropa.posicao = Posicao.na_rota(0, 10.0 + Mapa.FOLGA_DA_CHEGADA / 2.0)
+	assert_true(tropas.esta_no_ponto(tropa))
 	var grupo := MedidasDoPasso.Grupo.new(tropa, mapa)
 	assert_eq(grupo.tropa, tropa)
-	Ajuda.assert_vetor(self, grupo.ponto, Vector2(0, -15))
+	assert_eq(grupo.posicao.s, 10.0)
+	assert_eq(grupo.ponto, Vector2(0, -15))
 	# Rota 0: 20 u de rota, s = 10, mais os 5 u do fim da rota ao portão.
 	assert_almost_eq(grupo.falta(), 15.0, 0.0001)
 	assert_eq(grupo.alcance, 7.0)
-	assert_eq(grupo.raio_de_quem_atira(), 7.0)
-	assert_eq(grupo.raio_do_corpo_a_corpo(), 3.0)
 
 
 func test_vivas_no_raio_na_ordem_da_tropa() -> void:
