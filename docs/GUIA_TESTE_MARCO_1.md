@@ -10,7 +10,7 @@
 
 ## Antes de jogar
 
-1. O link de teste é o do PR do topo da pilha do Marco 1. O controlador vai mandar o endereço.
+1. O link de teste é o que aparece quando você diz `testar` ao Claude (o do PR mais novo do Marco 1).
 2. Abra o link no navegador do celular, com o celular em pé.
 3. Na tela inicial, anote a versão escrita embaixo. Os dois precisam testar a mesma.
 4. Toque em **Jogar**.
@@ -145,8 +145,9 @@ Faça isso antes de tocar em **Voltar ao início**: depois não dá para abrir o
 
 1. Na tela de resultado, toque em **Registro da partida**.
 2. Toque em **Copiar**.
-3. Cole o texto onde o roteiro pede (seção 7 do roteiro).
-4. Se não colar: toque e segure no texto, selecione tudo e copie.
+3. Se não colar: toque e segure no texto, selecione tudo e copie.
+4. Cole o texto num comentário do mesmo PR do link de teste, dizendo quem jogou e qual partida foi (1ª, 2ª...).
+5. Depois, o resultado de cada hipótese vai na issue dela, como diz a seção 7 do roteiro.
 
 Para ler o registro:
 
