@@ -1,0 +1,91 @@
+class_name BarrasDeVida
+extends Control
+## Uma barra pequena acima de cada unidade e de cada inimigo ferido (vida abaixo da cheia), num
+## desenho só: um `Control` em tela cheia com um único `_draw`, sem nó por barra (GDD §3.4 e §13).
+## Quem está com a vida cheia não tem barra, para não poluir. Não pega toque.
+##
+## Nada é refeito sem necessidade: `atualizar` monta as barras em listas reaproveitadas e só pede
+## redesenho quando alguma mudou (posição, fração ou quantidade).
+
+## Medidas na base de 1080 de largura; crescem e encolhem com a largura da tela.
+const LARGURA := 44.0
+const ALTURA := 8.0
+## O centro da barra fica esta folga acima do topo da peça na tela.
+const FOLGA_ACIMA := 14.0
+const LARGURA_BASE_DA_TELA := 1080.0
+const COR_DO_FUNDO := Color(0, 0, 0, 0.6)
+const COR_DO_JOGADOR := Color(0.3, 0.85, 0.35)
+const COR_DO_INIMIGO := Color(0.9, 0.3, 0.25)
+
+## Quantas vezes o desenho foi pedido e quantas vezes ele rodou (os testes conferem).
+var pedidos_de_redesenho := 0
+var desenhos := 0
+
+var _centros := PackedVector2Array()
+var _fracoes := PackedFloat32Array()
+var _do_jogador := PackedByteArray()
+var _novos_centros := PackedVector2Array()
+var _novas_fracoes := PackedFloat32Array()
+var _novos_do_jogador := PackedByteArray()
+
+
+func _init() -> void:
+	name = "BarrasDeVida"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Refaz a lista das barras com o que está ferido agora. A posição é a da peça na tela: o topo dela
+## (altura do desenho) projetado pela câmera.
+func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaDoMapa, mapa: Mapa) -> void:
+	_novos_centros.clear()
+	_novas_fracoes.clear()
+	_novos_do_jogador.clear()
+	var escala := _escala()
+	for unidade in unidades:
+		if unidade.vida < unidade.ficha.vida:
+			var altura: float = (DesenhoDeTropas.TAMANHOS[unidade.ficha.linha] as Vector3).y
+			_acrescentar(vista.camera.unproject_position(Vector3(unidade.pos.x, altura, unidade.pos.y)),
+					unidade.vida / unidade.ficha.vida, true, escala)
+	for inimigo in inimigos:
+		if inimigo.vida < inimigo.ficha.vida:
+			var ponto := mapa.ponto_do(inimigo)
+			var altura: float = (DesenhoDeInimigos.TAMANHOS[inimigo.ficha.linha] as Vector3).y
+			_acrescentar(vista.camera.unproject_position(Vector3(ponto.x, altura, ponto.y)),
+					inimigo.vida / inimigo.ficha.vida, false, escala)
+	if (_novos_centros == _centros and _novas_fracoes == _fracoes
+			and _novos_do_jogador == _do_jogador):
+		return
+	_centros = _novos_centros.duplicate()
+	_fracoes = _novas_fracoes.duplicate()
+	_do_jogador = _novos_do_jogador.duplicate()
+	pedidos_de_redesenho += 1
+	queue_redraw()
+
+
+## Para os testes: uma entrada por barra, na ordem das unidades e depois dos inimigos.
+func barras() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for i in _centros.size():
+		lista.append({"centro": _centros[i], "fracao": _fracoes[i], "do_jogador": _do_jogador[i] == 1})
+	return lista
+
+
+func _draw() -> void:
+	desenhos += 1
+	var escala := _escala()
+	var tamanho := Vector2(LARGURA, ALTURA) * escala
+	for i in _centros.size():
+		var canto := _centros[i] - tamanho / 2.0
+		draw_rect(Rect2(canto, tamanho), COR_DO_FUNDO)
+		var cor := COR_DO_JOGADOR if _do_jogador[i] == 1 else COR_DO_INIMIGO
+		draw_rect(Rect2(canto, Vector2(tamanho.x * _fracoes[i], tamanho.y)), cor)
+
+
+func _acrescentar(topo_na_tela: Vector2, fracao: float, do_jogador: bool, escala: float) -> void:
+	_novos_centros.append(topo_na_tela - Vector2(0, FOLGA_ACIMA * escala))
+	_novas_fracoes.append(clampf(fracao, 0.0, 1.0))
+	_novos_do_jogador.append(1 if do_jogador else 0)
+
+
+func _escala() -> float:
+	return get_viewport_rect().size.x / LARGURA_BASE_DA_TELA

@@ -78,6 +78,7 @@ var _resumo_da_proxima := ""
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
+var _leituras: LigacaoDasLeituras
 
 
 ## Opcional, antes de entrar na árvore; o padrão são as três tropas do catálogo, nessa ordem.
@@ -200,6 +201,7 @@ func _process(delta: float) -> void:
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo)
+	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
@@ -362,6 +364,7 @@ func _posicionar_as_acoes() -> void:
 
 
 func _montar_interface() -> void:
+	_leituras = LigacaoDasLeituras.new(partida, vista, self)
 	_barra = BarraDoTopo.new()
 	add_child(_barra)
 	_barra.montar(self, carga > 0)
