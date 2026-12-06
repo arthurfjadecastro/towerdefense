@@ -29,7 +29,7 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 
 - **Entregue em:** N1 (#62, PR #70) fichas e dano; N4 (#73, PR #78) inimigos nas rotas.
 - **Testes:** `dados/test_catalogo.gd` (nove inimigos fracos, três linhas em três níveis; todo inimigo fraco tira uma vida; pontos de onda seguem o nível); `dados/test_metas_de_status.gd` (metas M1 a M8 de tempo para matar); `nucleo/sistemas/test_castelo.gd`.
-- **Decisões que valem:** D3 (#27, 1/2/3 pontos), D9 (#33, metas de tempo para matar), #81 (recompensa por abate).
+- **Decisões que valem:** D3 (#27, 1/2/3 pontos), D9 (#33: só o caso base, M1, infantaria mata o inimigo fraco nível 1 em 5 a 7 s; as metas M2 a M8 são proposta e esperam a homologação do PR #55), #81 (recompensa por abate).
 - **Observação:** os números de vida, ataque e defesa são os da tabela de status v0 (PR #55, ainda aberto para homologação). A ficha `fraco_arqueiro_3` existe no catálogo, mas nenhuma onda da lista do #80 a usa.
 
 ### 1.3 Castelo com 20 vidas, estrelas por vidas restantes
@@ -97,7 +97,7 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 | Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase inteira jogada só com toques no Chrome do PC, em tela de celular (540 × 960), até o resultado e o registro: vitória com 11 vidas, console sem erros, 64 quadros por segundo na onda 10 (relatório da R1). O celular de verdade é o teste do Arthur e do John |
 | Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1465 testes, código 0 |
 | O registro grava o que o roteiro de teste pede | Conferido, com um conserto na R1 | Seção 3. Faltava a composição de cada compra; entrou na R1 |
-| Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 34 histórias anteriores do marco estão abertas, em `testes-automaticos`, com os PRs da pilha abertos. Fecham com o merge, depois da homologação |
+| Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 33 histórias anteriores do marco e o bug #60 estão abertos, em `testes-automaticos`, com os PRs da pilha abertos. A #163 (torre coberta, achada na R1) também está aberta. Fecham com o merge, depois da homologação |
 
 ---
 
