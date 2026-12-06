@@ -35,8 +35,10 @@ func _init() -> void:
 
 
 ## Refaz a lista das barras com o que está ferido agora. A posição é a da peça na tela: o topo dela
-## (altura do desenho) projetado pela câmera.
-func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaDoMapa, mapa: Mapa) -> void:
+## (altura do desenho) projetado pela câmera. Com o `desenho` dos inimigos, a barra segue a peça
+## desenhada (que pode estar espalhada em volta do ponto real); sem ele, o ponto real.
+func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaDoMapa, mapa: Mapa,
+		desenho: DesenhoDeInimigos = null) -> void:
 	_novos_centros.clear()
 	_novas_fracoes.clear()
 	_novos_do_jogador.clear()
@@ -49,6 +51,10 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 	for inimigo in inimigos:
 		if inimigo.vida < inimigo.ficha.vida:
 			var ponto := mapa.ponto_do(inimigo)
+			if desenho != null:
+				var desenhado := desenho.ponto_desenhado(inimigo.id)
+				if desenhado != Vector3.INF:
+					ponto = Vector2(desenhado.x, desenhado.z)
 			var altura: float = (DesenhoDeInimigos.TAMANHOS[inimigo.ficha.linha] as Vector3).y
 			_acrescentar(vista.camera.unproject_position(Vector3(ponto.x, altura, ponto.y)),
 					inimigo.vida / inimigo.ficha.vida, false, escala)

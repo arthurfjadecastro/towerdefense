@@ -19,6 +19,7 @@ var registros_montados := 0
 var _partida: Partida
 var _vista: VistaDoMapa
 var _desenho_de_tropas: DesenhoDeTropas
+var _desenho_de_inimigos: DesenhoDeInimigos
 ## Todas as unidades em campo, refeita no lugar a cada quadro (sem lista nova por quadro).
 var _unidades: Array[Unidade] = []
 var _versao_dos_avisos := -1
@@ -26,10 +27,12 @@ var _versao_dos_avisos := -1
 
 ## Cria os desenhos como filhos da `tela`, na ordem em que devem ficar: acima do mapa e abaixo da
 ## interface, que a tela monta depois.
-func _init(partida: Partida, vista: VistaDoMapa, desenho_de_tropas: DesenhoDeTropas, tela: Control) -> void:
+func _init(partida: Partida, vista: VistaDoMapa, desenho_de_tropas: DesenhoDeTropas,
+		desenho_de_inimigos: DesenhoDeInimigos, tela: Control) -> void:
 	_partida = partida
 	_vista = vista
 	_desenho_de_tropas = desenho_de_tropas
+	_desenho_de_inimigos = desenho_de_inimigos
 	avisos = AvisosDoCombate.new(partida.mapa.rotas.size())
 	medidas.vidas_perdidas_por_rota = avisos.vidas_perdidas_por_rota()
 	desenho_dos_avisos = DesenhoDosAvisos.new()
@@ -63,8 +66,8 @@ func atualizar() -> void:
 	_unidades.clear()
 	for tropa in _partida.tropas.em_campo:
 		_unidades.append_array(tropa.unidades)
-	barras.atualizar(_unidades, _partida.inimigos, _vista, _partida.mapa)
-	desenho_dos_avisos.atualizar(avisos, _partida)
+	barras.atualizar(_unidades, _partida.inimigos, _vista, _partida.mapa, _desenho_de_inimigos)
+	desenho_dos_avisos.atualizar(avisos, _partida, _desenho_de_inimigos)
 
 
 ## O texto do registro da partida que acabou, com as linhas da tela no fim; também grava em

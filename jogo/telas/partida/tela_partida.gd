@@ -199,10 +199,10 @@ func _process(delta: float) -> void:
 		partida.avancar(delta)
 	_leituras.receber(partida.recolher_eventos(), delta)
 	desenho.atualizar(partida.inimigos,
-			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
+			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
-	desenho_de_flechas.atualizar(partida.projeteis.em_voo)
+	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
@@ -368,7 +368,7 @@ func _posicionar_as_acoes() -> void:
 
 
 func _montar_interface() -> void:
-	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, self)
+	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, desenho, self)
 	_leituras.caminho_do_registro = caminho_do_registro
 	_barra = BarraDoTopo.new()
 	add_child(_barra)

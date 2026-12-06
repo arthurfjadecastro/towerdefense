@@ -91,6 +91,20 @@ func test_a_linha_liga_o_centro_da_tropa_ao_atirador() -> void:
 	assert_almost_eq(linhas[1], partida.mapa.ponto_do(atirador), Vector2.ONE * 0.001)
 
 
+func test_com_o_desenho_a_linha_vai_ate_a_peca_desenhada_do_atirador() -> void:
+	var desenho: DesenhoDeInimigos = add_child_autofree(DesenhoDeInimigos.new())
+	desenho.montar(partida.mapa, 2.0)
+	var tropa := _tropa()
+	var atirador := _atirador()
+	atirador.id = 4
+	desenho.atualizar(partida.inimigos, 0.0)
+	avisos.receber(_flechada(tropa, atirador.id), partida)
+	var desenhado := desenho.ponto_desenhado(atirador.id)
+	var linhas := avisos.linhas(partida, desenho)
+	assert_almost_eq(linhas[1], Vector2(desenhado.x, desenhado.z), Vector2.ONE * 0.0001)
+	assert_ne(linhas[1], partida.mapa.ponto_do(atirador), "a peça tem a faixa da rota")
+
+
 func test_atirador_morto_apaga_a_linha_mas_o_aviso_dura_ate_o_fim_do_tempo() -> void:
 	var tropa := _tropa()
 	var atirador := _atirador()

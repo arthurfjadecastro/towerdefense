@@ -23,11 +23,17 @@ func montar() -> void:
 
 
 ## Uma peça por flecha em voo, virada para o `ponto_do_alvo` que a partida gravou no passo. A partida
-## já tira de `em_voo` a flecha cujo alvo saiu de campo.
-func atualizar(em_voo: Array[Projetil]) -> void:
+## já tira de `em_voo` a flecha cujo alvo saiu de campo. Com o `desenho` dos inimigos, a flecha em
+## inimigo aponta para a peça desenhada dele (que pode estar espalhada em volta do ponto real).
+func atualizar(em_voo: Array[Projetil], desenho: DesenhoDeInimigos = null) -> void:
 	var usadas := 0
 	for projetil in em_voo:
-		_posicionar(_peca(usadas), projetil.pos, projetil.ponto_do_alvo)
+		var alvo := projetil.ponto_do_alvo
+		if desenho != null and projetil.lado_do_alvo == FichaUnidade.Lado.INIMIGO:
+			var desenhado := desenho.ponto_desenhado(projetil.alvo)
+			if desenhado != Vector3.INF:
+				alvo = Vector2(desenhado.x, desenhado.z)
+		_posicionar(_peca(usadas), projetil.pos, alvo)
 		usadas += 1
 	for i in range(usadas, _pecas.size()):
 		_pecas[i].visible = false

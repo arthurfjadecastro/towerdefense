@@ -90,8 +90,9 @@ func esta_sob_flechas(id_da_tropa: int) -> bool:
 
 
 ## Pontos do chão em pares: o centro da tropa e o atirador, enquanto a tropa está sob flechas e o
-## atirador existe. Refeita no lugar (o mesmo vetor a cada chamada).
-func linhas(partida: Partida) -> PackedVector2Array:
+## atirador existe. Refeita no lugar (o mesmo vetor a cada chamada). Com o `desenho` dos inimigos, a
+## linha vai até a peça desenhada do atirador.
+func linhas(partida: Partida, desenho: DesenhoDeInimigos = null) -> PackedVector2Array:
 	_linhas.clear()
 	for i in _tropas.size():
 		var tropa := partida.tropas.por_id(_tropas[i])
@@ -102,7 +103,12 @@ func linhas(partida: Partida) -> PackedVector2Array:
 		for unidade in tropa.unidades:
 			soma += unidade.pos
 		_linhas.append(soma / tropa.unidades.size())
-		_linhas.append(partida.mapa.ponto_do(atirador))
+		var ponto := partida.mapa.ponto_do(atirador)
+		if desenho != null:
+			var desenhado := desenho.ponto_desenhado(atirador.id)
+			if desenhado != Vector3.INF:
+				ponto = Vector2(desenhado.x, desenhado.z)
+		_linhas.append(ponto)
 	return _linhas
 
 

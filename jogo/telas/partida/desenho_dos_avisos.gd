@@ -76,7 +76,7 @@ func montar(fase: FichaFase) -> void:
 
 ## O marcador, o texto e as travessias só mudam quando um aviso nasce ou some; as linhas seguem a
 ## tropa e o atirador e só são regravadas quando um dos pontos se mexeu.
-func atualizar(avisos: AvisosDoCombate, partida: Partida) -> void:
+func atualizar(avisos: AvisosDoCombate, partida: Partida, desenho_de_inimigos: DesenhoDeInimigos = null) -> void:
 	if avisos.versao != _versao_vista:
 		_versao_vista = avisos.versao
 		_marcador.visible = avisos.marcador_no_portao()
@@ -85,7 +85,7 @@ func atualizar(avisos: AvisosDoCombate, partida: Partida) -> void:
 			_texto.text = avisos.texto_do_marcador()
 		for rota in _travessias.size():
 			_travessias[rota].visible = avisos.rota_marcada(rota)
-	var pontos := avisos.linhas(partida)
+	var pontos := avisos.linhas(partida, desenho_de_inimigos)
 	_em_uso = pontos.size() / 2
 	for i in _em_uso:
 		_posicionar(_linha(i), pontos[2 * i], pontos[2 * i + 1])

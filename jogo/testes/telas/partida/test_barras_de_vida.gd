@@ -181,3 +181,49 @@ func test_na_tela_o_ferido_ganha_barra_a_cada_quadro_e_a_barra_fica_sob_a_interf
 	assert_eq(na_tela.barras().size(), 1)
 	assert_lt(na_tela.get_index(), tela.get_node("%BarraDoTopo").get_index(), "a interface fica por cima")
 	assert_eq(na_tela.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_com_o_desenho_a_barra_do_inimigo_segue_a_peca_desenhada_e_nao_o_ponto_real() -> void:
+	var desenho: DesenhoDeInimigos = add_child_autofree(DesenhoDeInimigos.new())
+	desenho.montar(partida.mapa, 2.0)
+	var primeiro := _inimigo()
+	var segundo := _inimigo()
+	for inimigo in [primeiro, segundo]:
+		inimigo.fora_da_rota = true
+		inimigo.pos = Vector2(0, -15)
+		inimigo.presa = 7
+		inimigo.vida = 25.0
+	desenho.atualizar(partida.inimigos, 0.0)
+	var unidades: Array[Unidade] = []
+	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho)
+	var peca := desenho.ponto_desenhado(segundo.id)
+	assert_ne(Vector2(peca.x, peca.z), Vector2(0, -15), "o segundo foi espalhado")
+	var topo := vista.camera.unproject_position(Vector3(peca.x, 1.2, peca.z))
+	var lista := barras.barras()
+	assert_almost_eq((lista[1]["centro"] as Vector2).x, topo.x, 0.01)
+	assert_almost_eq((lista[1]["centro"] as Vector2).y, topo.y - BarrasDeVida.FOLGA_ACIMA, 0.01)
+
+
+func test_na_tela_a_barra_do_inimigo_espalhado_segue_a_peca() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var tela: TelaPartida = load("res://telas/partida/tela_partida.tscn").instantiate()
+	tela.configurar_fase(Fabrica.fase_de_teste())
+	vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	var segundo: Inimigo
+	for _i in 2:
+		segundo = tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+		segundo.s = 10.0
+		segundo.fora_da_rota = true
+		segundo.pos = Vector2(0, -15)
+		segundo.presa = 7
+		segundo.vida = 25.0
+	tela._process(0.0)
+	var peca := tela.desenho.ponto_desenhado(segundo.id)
+	var topo := tela.vista.camera.unproject_position(Vector3(peca.x, 1.2, peca.z))
+	var centro: Vector2 = (tela.get_node("%BarrasDeVida") as BarrasDeVida).barras()[1]["centro"]
+	assert_almost_eq(centro.x, topo.x, 0.01)
+	assert_almost_eq(centro.y, topo.y - BarrasDeVida.FOLGA_ACIMA, 0.01)
