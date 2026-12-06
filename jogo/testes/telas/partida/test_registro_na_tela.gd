@@ -259,3 +259,29 @@ func test_a_tela_mede_pausa_e_2x_pelo_process_e_o_registro_mostra() -> void:
 	assert_true(texto.contains("\npausas de menu: 1\n"), texto)
 	assert_true(texto.contains("\ntempo em pausa de menu em segundos: 3\n"), texto)
 	assert_true(texto.contains("\ntempo em 2x em segundos: 1\n"), texto)
+
+
+func test_o_botao_e_o_painel_do_registro_cabem_na_tela_em_todos_os_formatos() -> void:
+	for altura in [1920, 2340, 2520, 1440]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1080, altura)
+		add_child_autofree(vp)
+		var tela: TelaPartida = CENA.instantiate()
+		tela.configurar_fase(Fabrica.fase_de_teste())
+		vp.add_child(tela)
+		tela.set_process(false)
+		await wait_process_frames(2)
+		tela.partida.desistir()
+		tela._process(0.016)
+		await wait_process_frames(2)
+		var area := Rect2(Vector2.ZERO, Vector2(1080, altura))
+		var abrir: Control = tela.get_node("%BotaoRegistro")
+		var voltar: Control = tela.get_node("%BotaoVoltarDoResultado")
+		assert_true(area.encloses(abrir.get_global_rect()), "botão do registro em %d" % altura)
+		assert_lt(abrir.get_global_rect().end.y, voltar.get_global_rect().position.y + 1.0, "um acima do outro em %d" % altura)
+		assert_gte(abrir.get_global_rect().size.y, 120.0)
+		tela.get_node("%BotaoRegistro").pressed.emit()
+		await wait_process_frames(2)
+		for nome in ["BotaoCopiarRegistro", "BotaoFecharRegistro", "TextoDoRegistro"]:
+			assert_true(area.encloses(tela.get_node("%" + nome).get_global_rect()), "%s em %d" % [nome, altura])
+		assert_gt(tela.get_node("%TextoDoRegistro").get_global_rect().size.y, 400.0, "o texto tem espaço para rolar em %d" % altura)
