@@ -409,3 +409,57 @@ func test_a_espera_continua_contando_em_marcha_e_quem_bateu_nao_bate_de_novo_ant
 	assert_eq(inimigo.vida, 80.0, "não batem antes do intervalo")
 	_ate_a_chamada(61)
 	assert_eq(inimigo.vida, 60.0, "batem na 61")
+
+
+## Revisão da N16: a cena do registro do bloqueio com o inimigo preso por OUTRA tropa. A, de 2
+## arqueiros de raio 7, parada em s = 10; B, de 2 infantarias imortais, parada em s = 14. O inimigo
+## E (imortal, de raio 0,1 para não tomar presa nos arqueiros) nasce em s = 0: entra no alcance de
+## A (7 u a pé) na 61 e é bloqueado por B na 221, em s = 11. Bloqueado, ele não é acompanhado pelo
+## registro, e A continua em `ao_alcance_de` dele.
+func _cena_do_bloqueado_por_outra() -> Array:
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [_arqueiro(7.0), _arqueiro(7.0)])
+	var imortal := Fabrica.infantaria()
+	imortal.vida = 1000000.0
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 14.0, [imortal, imortal])
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000000.0
+	ficha.raio = 0.1
+	var e := partida.criar_inimigo(ficha, 0)
+	_ate_a_chamada(221)
+	assert_true(b.unidades.map(func(u: Unidade) -> int: return u.id).has(e.bloqueador), "B o bloqueia na 221")
+	assert_eq(e.ao_alcance_de, [a.id] as Array[int], "A o tem no alcance desde a 61")
+	return [a, b, e]
+
+
+func test_a_ordem_tira_a_tropa_do_registro_do_bloqueio_de_quem_outra_tropa_bloqueia() -> void:
+	# A ordem manda A para a rota 1, s = 10, (-15,0), longe de E; ela chega por volta da 820. Depois
+	# da 900, B é mandada para a rota 2: na 901 E fica livre, fora do alcance de A e mais perto do
+	# portão que o ponto dela (falta 14 contra 15). Tropa mandada andar não conta passagem
+	# (`Passagens`): E nunca passou por A parada. Antes da correção, A sobrava em `ao_alcance_de` e
+	# contava 1 em "passaram sem bloqueio" na 901.
+	var cena := _cena_do_bloqueado_por_outra()
+	var a: Tropa = cena[0]
+	var b: Tropa = cena[1]
+	var e: Inimigo = cena[2]
+	assert_eq(partida.mover_tropa(a.id, Vector2(-15, 0)), Recusa.NENHUMA)
+	assert_eq(e.ao_alcance_de, [] as Array[int], "a ordem a tira do registro na hora")
+	_ate_a_chamada(900)
+	assert_true(partida.tropas.esta_no_ponto(a), "A chegou")
+	assert_ne(e.bloqueador, 0)
+	assert_eq(partida.mover_tropa(b.id, Vector2(25, -5)), Recusa.NENHUMA)
+	_ate_a_chamada(1100)
+	assert_eq(e.bloqueador, 0, "livre desde a 901")
+	assert_gt(e.s, 11.0, "e andando")
+	assert_eq(_soma(partida.registro.passaram_sem_bloqueio_por_onda), 0)
+
+
+func test_a_tropa_eliminada_sai_do_registro_do_bloqueio_de_quem_outra_tropa_bloqueia() -> void:
+	# A mesma cena; depois da 221, as unidades de A ficam sem vida e ela sai de campo na 222.
+	var cena := _cena_do_bloqueado_por_outra()
+	var a: Tropa = cena[0]
+	var e: Inimigo = cena[2]
+	for unidade in a.unidades:
+		unidade.vida = 0.0
+	_ate_a_chamada(222)
+	assert_false(partida.tropas.em_campo.has(a))
+	assert_eq(e.ao_alcance_de, [] as Array[int], "não sobra o id dela")

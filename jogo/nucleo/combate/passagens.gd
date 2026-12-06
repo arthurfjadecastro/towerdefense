@@ -67,6 +67,14 @@ func contar_chegadas(tropas: Tropas, chegaram: Array[Inimigo]) -> void:
 		inimigo.ao_alcance_de = []
 
 
+## A tropa saiu do combate (mandada andar ou eliminada): sai do `ao_alcance_de` de todos, sem contar
+## passagem. Também de quem está bloqueado por outra tropa, que `acompanhar` não olha: senão ela
+## sobraria ali e, parada em outro lugar, contaria a passagem de um inimigo que nunca passou por ela.
+static func esquecer_tropa(inimigos: Array[Inimigo], id_da_tropa: int) -> void:
+	for inimigo in inimigos:
+		inimigo.ao_alcance_de.erase(id_da_tropa)
+
+
 ## O inimigo bloqueado por uma unidade não conta passagem pela tropa dela.
 static func encerrar(inimigo: Inimigo, bloqueadora: Unidade) -> void:
 	inimigo.ao_alcance_de.erase(bloqueadora.tropa)

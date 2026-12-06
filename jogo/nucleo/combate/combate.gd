@@ -235,6 +235,7 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
+		Passagens.esquecer_tropa(inimigos, tropa.id)
 		_eventos.emitir(Evento.Tipo.TROPA_ELIMINADA, 0, -1, tropa.id)
 
 
@@ -254,11 +255,12 @@ func _soltar_quem_o_atacava(tropas: Tropas, inimigo: Inimigo) -> void:
 
 ## A ordem do jogador encerra o combate da tropa na hora (GDD §11.2 e §11.5; decisões #66 e #129:
 ## a retirada sempre funciona): as unidades ficam sem alvo, os inimigos que elas bloqueavam ficam
-## livres e quem tinha unidade dela como presa a esquece. Daí até chegar ela está em marcha, fora
-## do combate (`_medir`). Nada mais: sem lentidão, ataque de oportunidade, custo ou recarga, a
-## espera de cada um não é mexida e a flecha no ar segue o voo (GDD §11.7). A ordem para onde ela
-## já está também encerra o combate, que volta na decisão seguinte, com quem estiver no raio
-## (#143, opção B). Chamada depois de as `Tropas` darem o ponto novo.
+## livres, quem tinha unidade dela como presa a esquece e ela sai do registro do bloqueio de todos
+## (`Passagens.esquecer_tropa`). Daí até chegar ela está em marcha, fora do combate (`_medir`).
+## Nada mais: sem lentidão, ataque de oportunidade, custo ou recarga, a espera de cada um não é
+## mexida e a flecha no ar segue o voo (GDD §11.7). A ordem para onde ela já está também encerra o
+## combate, que volta na decisão seguinte, com quem estiver no raio (#143, opção B). Chamada depois
+## de as `Tropas` darem o ponto novo.
 func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	# Chaves inteiras, só consultadas.
 	var da_tropa: Dictionary = {}
@@ -270,6 +272,7 @@ func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 			inimigo.bloqueador = 0
 		if da_tropa.has(inimigo.presa):
 			inimigo.presa = 0
+	Passagens.esquecer_tropa(inimigos, tropa.id)
 
 
 ## Herança (GDD §11.3): morta a bloqueadora, a ajudante do inimigo mais próxima dele em linha
