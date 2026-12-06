@@ -562,4 +562,3 @@ func test_o_custo_da_tropa_cheia_mais_cara_cabe_numa_linha() -> void:
 	var tamanho := rotulo.get_theme_font_size("font_size")
 	var largura := fonte.get_string_size(primeira, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
 	assert_lte(largura, rotulo.get_global_rect().size.x, "cabe sem cortar")
-	gut.p("LARGURA %s de %s" % [largura, rotulo.get_global_rect().size.x])
