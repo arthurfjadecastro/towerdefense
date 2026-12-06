@@ -20,33 +20,63 @@ exit "$CODIGO_FALSO"
 FALSO
 chmod +x "$tmp/godot"
 
-roda() { # roda <arquivo de saída> <código do Godot>; guarda o código em $codigo
-	SAIDA_FALSA="$1" CODIGO_FALSO="$2" GODOT="$tmp/godot" bash "$script" > "$tmp/visto.txt" 2>&1
+roda() { # roda <arquivo de saída> <código do Godot> [<modo>]; guarda o código em $codigo
+	SAIDA_AO_VIVO="${3:-}" SAIDA_FALSA="$1" CODIGO_FALSO="$2" GODOT="$tmp/godot" bash "$script" > "$tmp/visto.txt" 2>&1
 	codigo=$?
 }
 
-printf 'Tests                66\nPassing Tests        66\n---- All tests passed! ----\n' > "$tmp/verde.txt"
-printf 'Tests                66\nPassing Tests        65\nFailing Tests         1\n' > "$tmp/falhou.txt"
-printf 'SCRIPT ERROR: Parse Error: Identifier "Dano" not declared in the current scope.\n   at: GDScript::reload (res://testes/nucleo/test_dano.gd:6)\nTests                39\nPassing Tests        39\n---- All tests passed! ----\n' > "$tmp/quebrado.txt"
+printf 'Tests                66
+Passing Tests        66
+---- All tests passed! ----
+' > "$tmp/verde.txt"
+printf 'Tests                66
+Passing Tests        65
+Failing Tests         1
+' > "$tmp/falhou.txt"
+printf 'SCRIPT ERROR: Parse Error: Identifier "Dano" not declared in the current scope.
+   at: GDScript::reload (res://testes/nucleo/test_dano.gd:6)
+Tests                39
+Passing Tests        39
+---- All tests passed! ----
+' > "$tmp/quebrado.txt"
 
+# Todos os casos rodam nos dois modos (1: ao vivo, com `tee`; 0: arquivo e `cat` no fim), e o mesmo
+# caso tem de dar o mesmo código e a mesma saída nos dois.
+for modo in 1 0; do
+	m="modo $modo"
+	roda "$tmp/verde.txt" 0 "$modo"
+	if [ "$codigo" -eq 0 ]; then ok "$m: suíte sem erro continua verde"; else falha "$m: suíte sem erro continua verde (saiu $codigo)"; fi
+	if cmp -s "$tmp/visto.txt" "$tmp/verde.txt"; then ok "$m: a saída do Godot aparece no log, uma vez só"; else falha "$m: a saída do Godot aparece no log, uma vez só"; fi
+
+	roda "$tmp/falhou.txt" 1 "$modo"
+	if [ "$codigo" -eq 1 ]; then ok "$m: teste falhando deixa vermelho"; else falha "$m: teste falhando deixa vermelho (saiu $codigo)"; fi
+
+	roda "$tmp/falhou.txt" 3 "$modo"
+	if [ "$codigo" -eq 3 ]; then ok "$m: o código do Godot é o que o script devolve"; else falha "$m: o código do Godot é o que o script devolve (saiu $codigo)"; fi
+	if cmp -s "$tmp/visto.txt" "$tmp/falhou.txt"; then ok "$m: com o Godot em erro a saída ainda é impressa"; else falha "$m: com o Godot em erro a saída ainda é impressa"; fi
+
+	roda "$tmp/quebrado.txt" 0 "$modo"
+	if [ "$codigo" -eq 1 ]; then ok "$m: SCRIPT ERROR com código 0 do Godot dá 1"; else falha "$m: SCRIPT ERROR com código 0 do Godot dá 1 (saiu $codigo)"; fi
+	if grep -q "não carregou" "$tmp/visto.txt"; then ok "$m: explica que um script não carregou"; else falha "$m: explica que um script não carregou"; fi
+	if grep -q "SCRIPT ERROR: Parse Error" "$tmp/visto.txt"; then ok "$m: com SCRIPT ERROR a saída também é impressa"; else falha "$m: com SCRIPT ERROR a saída também é impressa"; fi
+done
+
+# Interrompido (o Godot manda TERM ao script depois de escrever): o que já havia sai no log, uma vez só.
+cat > "$tmp/godot_travado" <<'FALSO'
+#!/usr/bin/env bash
+echo "linha antes de travar"
+kill -TERM "$PPID" 2>/dev/null
+sleep 1
+FALSO
+chmod +x "$tmp/godot_travado"
+for modo in 1 0; do
+	SAIDA_AO_VIVO="$modo" GODOT="$tmp/godot_travado" bash "$script" > "$tmp/visto.txt" 2>&1
+	if [ "$(grep -c "linha antes de travar" "$tmp/visto.txt")" -eq 1 ]; then ok "modo $modo: interrompido, a saída que havia aparece uma vez só"; else falha "modo $modo: interrompido, a saída que havia aparece uma vez só"; fi
+done
+
+# Sem a variável, o sistema decide e o script roda do mesmo jeito.
 roda "$tmp/verde.txt" 0
-if [ "$codigo" -eq 0 ]; then ok "suíte sem erro continua verde"; else falha "suíte sem erro continua verde (saiu $codigo)"; fi
-if grep -q "All tests passed" "$tmp/visto.txt"; then ok "a saída do Godot aparece no log"; else falha "a saída do Godot aparece no log"; fi
-
-roda "$tmp/falhou.txt" 1
-if [ "$codigo" -ne 0 ]; then ok "teste falhando deixa vermelho"; else falha "teste falhando deixa vermelho"; fi
-
-roda "$tmp/quebrado.txt" 0
-if [ "$codigo" -ne 0 ]; then ok "arquivo de teste quebrado deixa vermelho"; else falha "arquivo de teste quebrado deixa vermelho"; fi
-if grep -q "não carregou" "$tmp/visto.txt"; then ok "explica que um script não carregou"; else falha "explica que um script não carregou"; fi
-
-roda "$tmp/falhou.txt" 3
-if [ "$codigo" -eq 3 ]; then ok "o código do Godot é o que o script devolve"; else falha "o código do Godot é o que o script devolve (saiu $codigo)"; fi
-if grep -q "Failing Tests" "$tmp/visto.txt"; then ok "com o Godot em erro a saída ainda é impressa"; else falha "com o Godot em erro a saída ainda é impressa"; fi
-
-roda "$tmp/quebrado.txt" 0
-if [ "$codigo" -eq 1 ]; then ok "SCRIPT ERROR com código 0 do Godot dá 1"; else falha "SCRIPT ERROR com código 0 do Godot dá 1 (saiu $codigo)"; fi
-if grep -q "SCRIPT ERROR: Parse Error" "$tmp/visto.txt"; then ok "com SCRIPT ERROR a saída também é impressa"; else falha "com SCRIPT ERROR a saída também é impressa"; fi
+if [ "$codigo" -eq 0 ] && cmp -s "$tmp/visto.txt" "$tmp/verde.txt"; then ok "sem SAIDA_AO_VIVO, o sistema escolhe o modo e a saída é a mesma"; else falha "sem SAIDA_AO_VIVO, o sistema escolhe o modo e a saída é a mesma"; fi
 
 GODOT="" bash "$script" > "$tmp/visto.txt" 2>&1
 if [ $? -ne 0 ]; then ok "sem GODOT definido, falha"; else falha "sem GODOT definido, falha"; fi

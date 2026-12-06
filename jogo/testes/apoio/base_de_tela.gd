@@ -5,12 +5,13 @@
 ## chamam `_process` com delta fixo).
 extends GutTest
 
-const SONO_PADRAO_US := 6900
+var _sono_antes := 0
 
 
 func before_all() -> void:
+	_sono_antes = OS.low_processor_usage_mode_sleep_usec
 	OS.low_processor_usage_mode_sleep_usec = 0
 
 
 func after_all() -> void:
-	OS.low_processor_usage_mode_sleep_usec = SONO_PADRAO_US
+	OS.low_processor_usage_mode_sleep_usec = _sono_antes
