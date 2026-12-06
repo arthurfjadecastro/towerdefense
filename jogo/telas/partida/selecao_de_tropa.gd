@@ -98,7 +98,7 @@ func atualizar() -> void:
 		_desenho.esconder_raio()
 		_texto.text = ""
 	else:
-		_desenho.mostrar_raio(_partida.mapa.ponto_de(selecionada.ponto_de_defesa), _maior_raio(selecionada))
+		_desenho.mostrar_raio(_partida.mapa.ponto_de(selecionada.ponto_de_defesa), _raio_da(selecionada))
 		_texto.text = _descricao(selecionada)
 	_texto.visible = selecionada != null
 	_onda.visible = selecionada == null
@@ -129,20 +129,19 @@ func _mandar(destino: Vector2) -> void:
 	tropa = 0
 
 
-func _maior_raio(da_tropa: Tropa) -> float:
-	var maior := 0.0
-	for unidade in da_tropa.unidades:
-		maior = maxf(maior, unidade.ficha.raio)
-	return maior
+## Um círculo só: o maior entre o de quem atira e o do corpo a corpo.
+func _raio_da(da_tropa: Tropa) -> float:
+	return maxf(da_tropa.alcance_de_quem_atira(), da_tropa.alcance_do_corpo_a_corpo())
 
 
 ## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum.
 func _descricao(da_tropa: Tropa) -> String:
-	var contagem: Array[int] = [0, 0, 0]
-	for unidade in da_tropa.unidades:
-		contagem[unidade.ficha.linha] += 1
 	var partes := PackedStringArray()
 	for linha in NOMES_DAS_LINHAS:
-		if contagem[linha] > 0:
-			partes.append("%d %s" % [contagem[linha], NOMES_DAS_LINHAS[linha]])
+		var quantas := 0
+		for unidade in da_tropa.unidades:
+			if unidade.ficha.linha == linha:
+				quantas += 1
+		if quantas > 0:
+			partes.append("%d %s" % [quantas, NOMES_DAS_LINHAS[linha]])
 	return "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]

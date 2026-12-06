@@ -10,6 +10,7 @@ extends RefCounted
 signal aberto
 
 const MOTIVO_DA_PAUSA := "Em pausa tática"
+const MOTIVO_SEM_OURO := "Falta Ouro"
 
 var card: CardDaTorre
 var desenho_de_torres: DesenhoDeTorres
@@ -19,20 +20,11 @@ var _vista: VistaDoMapa
 ## Quantas vezes o card e o raio foram refeitos (só quando algo que eles mostram muda).
 var remontagens := 0
 
-## Em pausa o card abre só para olhar (pedido #69): o botão fica desligado e o motivo diz por quê.
-var so_olhar := false:
-	set(valor):
-		if valor == so_olhar:
-			return
-		so_olhar = valor
-		_chave = []
-		if _ponto >= 0:
-			_mostrar()
-
 ## O ponto de torre do card aberto, ou -1.
 var _ponto := -1
-## O que o card mostrava na última montagem: ponto, Ouro, nível (-1 sem torre) e era.
-var _chave: Array[int] = []
+## O que o card mostrava na última montagem: ponto, Ouro, nível (-1 sem torre), era e a recusa do
+## núcleo (que traz a pausa: o card abre só para olhar, pedido #69).
+var _chave: Array = []
 
 
 ## Cria o desenho das torres e o card como filhos da `tela`, que é a dona dos nomes únicos.
@@ -84,10 +76,16 @@ func atualizar() -> void:
 	_mostrar()
 
 
+## Refaz o card se o que ele mostra mudou (a pausa liga e desliga o botão sem esperar o quadro).
+func atualizar_o_card() -> void:
+	if _ponto >= 0 and _partida.em_curso():
+		_mostrar()
+
+
 ## Aceito: o card passa a mostrar o próximo estado da mesma torre. Recusado (pausa, sem Ouro): nada
 ## muda e o card continua como está.
 func _ao_comprar() -> void:
-	if _ponto < 0 or so_olhar:
+	if _ponto < 0:
 		return
 	var recusa := _partida.construir_torre(_ponto) if _partida.torres.no_ponto(_ponto) == null \
 			else _partida.evoluir_torre(_ponto)
@@ -99,38 +97,43 @@ func _ao_comprar() -> void:
 func _mostrar() -> void:
 	var ficha := _partida.fase.torre
 	var torre := _partida.torres.no_ponto(_ponto)
-	var ouro := _partida.economia.ouro
-	var chave: Array[int] = [_ponto, ouro, -1 if torre == null else torre.nivel, _partida.era]
+	# O ligado e o motivo vêm da recusa do núcleo, que já junta pausa e partida encerrada.
+	var recusa := _partida.recusa_de_construir_torre(_ponto) if torre == null 			else _partida.recusa_de_evoluir_torre(_ponto)
+	var chave: Array = [_ponto, _partida.economia.ouro, -1 if torre == null else torre.nivel,
+			_partida.era, recusa]
 	if chave == _chave:
 		return
 	_chave = chave
 	remontagens += 1
 	if torre == null:
 		card.mostrar("Construir torre", _linhas_do_nivel(ficha.niveis[0]), ficha.custo_ouro,
-				_pode(ouro >= ficha.custo_ouro), _motivo("Falta Ouro"))
+				recusa == Recusa.NENHUMA, _motivo(recusa))
 		# O raio do nível base, para ver o que a torre alcança antes de pagar.
 		desenho_de_torres.mostrar_raio(_partida.mapa.pontos_de_torre[_ponto], ficha.niveis[0].raio)
 		return
 	var atual := ficha.niveis[torre.nivel]
-	if torre.nivel + 1 >= ficha.niveis.size():
+	# Em pausa a recusa é a da pausa e não diz se é o último nível: pergunta à torre.
+	if _partida.torres.recusa_de_evoluir(_ponto, _partida.era) == Recusa.NIVEL_MAXIMO:
 		card.mostrar("Torre no nível máximo", _linhas_do_nivel(atual), -1, false)
 		desenho_de_torres.mostrar_raio(torre.pos, atual.raio)
 		return
 	var proximo := ficha.niveis[torre.nivel + 1]
-	var exige_era := proximo.era_exigida > _partida.era
-	var motivo := "Exige a %dª era" % proximo.era_exigida if exige_era else "Falta Ouro"
 	card.mostrar("Evoluir torre", _linhas_da_evolucao(atual, proximo), proximo.custo_ouro,
-			_pode(not exige_era and ouro >= proximo.custo_ouro), _motivo(motivo))
+			recusa == Recusa.NENHUMA, _motivo(recusa, proximo.era_exigida))
 	# O disco do próximo nível só aparece quando ele alcança mais longe.
 	desenho_de_torres.mostrar_raio(torre.pos, atual.raio, proximo.raio if proximo.raio > atual.raio else 0.0)
 
 
-func _pode(saldo_cobre: bool) -> bool:
-	return saldo_cobre and not so_olhar
-
-
-func _motivo(da_compra: String) -> String:
-	return MOTIVO_DA_PAUSA if so_olhar else da_compra
+## O texto que explica a recusa no card (vazio quando não há o que explicar).
+static func _motivo(recusa: StringName, era_exigida := 0) -> String:
+	match recusa:
+		Recusa.SEM_OURO:
+			return MOTIVO_SEM_OURO
+		Recusa.ERA_INSUFICIENTE:
+			return "Exige a %dª era" % era_exigida
+		Recusa.PAUSA:
+			return MOTIVO_DA_PAUSA
+	return ""
 
 
 static func _linhas_do_nivel(nivel: FichaNivelTorre) -> PackedStringArray:

@@ -54,7 +54,7 @@ func texto_do_destino() -> String:
 	var bandeira := _partida.bandeira
 	if bandeira.esta_no_castelo():
 		return "Enviar para o castelo"
-	return "Enviar para a rota %s" % char(65 + bandeira.rota)
+	return "Enviar para a rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
 
 
 ## Compra aceita: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.
