@@ -12,3 +12,224 @@ static func rodar(partida: Partida, passos: int, acoes: Array[Dictionary]) -> vo
 			if acao["passo"] == n:
 				acao["fazer"].call(partida)
 		partida.avancar_passo()
+
+
+## Replay: roda a partida do zero repetindo a lista de comandos gravada, cada um no passo dele, até
+## ela terminar ou rodar `limite` passos. Cada comando tem de ser aceito de novo. `ficha_de`
+## recebe o id de uma unidade (texto) e devolve a ficha. `depois_do_passo`, se dada, recebe a partida
+## logo depois de cada passo.
+static func repetir_comandos(teste: GutTest, partida: Partida, comandos: Array[Comando], limite: int, ficha_de: Callable,
+		depois_do_passo: Callable = Callable()) -> void:
+	var proximo := 0
+	for n in limite:
+		while proximo < comandos.size() and comandos[proximo].passo == n:
+			var comando := comandos[proximo]
+			teste.assert_eq(_executar(partida, comando, ficha_de), Recusa.NENHUMA, comando.como_texto())
+			proximo += 1
+		if partida.estado != Partida.Estado.EM_CURSO:
+			break
+		partida.avancar_passo()
+		if depois_do_passo.is_valid():
+			depois_do_passo.call(partida)
+	teste.assert_eq(proximo, comandos.size(), "todos os comandos foram repetidos")
+
+
+static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> StringName:
+	var d := comando.dados
+	match comando.nome:
+		&"chamar_primeira_onda":
+			return p.chamar_primeira_onda()
+		&"antecipar_onda":
+			return p.antecipar_onda(d["origem"])
+		&"comprar_tropa":
+			match d["origem"]:
+				&"repetir":
+					return p.repetir_ultima_tropa()
+				&"preset":
+					return p.comprar_preset(d["preset"])
+			return p.comprar_tropa(_fichas(d["unidades"], ficha_de))
+		&"salvar_preset":
+			return p.salvar_preset(d["preset"], _fichas(d["unidades"], ficha_de))
+		&"mover_bandeira":
+			return p.mover_bandeira(Vector2(d["x"], d["y"]))
+		&"mover_tropa":
+			return p.mover_tropa(d["tropa"], Vector2(d["x"], d["y"]))
+		&"construir_torre":
+			return p.construir_torre(d["ponto"])
+		&"evoluir_torre":
+			return p.evoluir_torre(d["ponto"])
+		&"desistir":
+			return p.desistir()
+	return &"comando_desconhecido"
+
+
+static func _fichas(ids: String, ficha_de: Callable) -> Array[FichaUnidade]:
+	var lista: Array[FichaUnidade] = []
+	for id in ids.split(","):
+		lista.append(ficha_de.call(id))
+	return lista
+
+
+# O roteiro de defesa da praia que os dois testes de ponta a ponta jogam (R1, #118), um pelos comandos
+# da partida e o outro pela tela. Aqui só as escolhas, lidas da partida; quem dá o comando é o teste.
+
+## Onde ficam as tropas, em fração do comprimento da rota a partir da entrada.
+const FRENTE := 0.55
+const ATRAS := 0.7
+## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
+const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
+## No começo desta onda os arqueiros da rota A (a tropa 2) vão para a rota C.
+const ONDA_DA_TRAVESSIA := 5
+const TROPA_DA_TRAVESSIA := 2
+## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
+const PONTOS_DE_TORRE := [1, 2, 3]
+
+
+static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
+	var r := p.mapa.rotas[rota]
+	return r.ponto_em(r.comprimento * fracao)
+
+
+## Entre as `rotas` (vazia: todas), a com menos unidades vivas defendendo nela; empate, a primeira.
+static func rota_mais_fraca(p: Partida, rotas: Array = []) -> int:
+	var vivas: Array[int] = []
+	vivas.resize(p.mapa.rotas.size())
+	vivas.fill(0)
+	for tropa in p.tropas.em_campo:
+		if not tropa.ponto_de_defesa.esta_no_castelo():
+			vivas[tropa.ponto_de_defesa.rota] += tropa.unidades.size()
+	var candidatas: Array = rotas if not rotas.is_empty() else range(vivas.size())
+	var menor: int = candidatas[0]
+	for rota: int in candidatas:
+		if vivas[rota] < vivas[menor]:
+			menor = rota
+	return menor
+
+
+## A torre de menor nível que a partida deixaria evoluir agora (empate, a construída antes), entre as
+## que `pode_tocar` aceita (recebe a `Torre`; vazio aceita todas). Nula se nenhuma.
+static func torre_a_evoluir(p: Partida, pode_tocar: Callable = Callable()) -> Torre:
+	var escolhida: Torre = null
+	for torre in p.torres.construidas:
+		if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
+			continue
+		if pode_tocar.is_valid() and not pode_tocar.call(torre):
+			continue
+		if escolhida == null or torre.nivel < escolhida.nivel:
+			escolhida = torre
+	return escolhida
+
+
+## A Comida paga o reforço (o preset 1).
+static func cabe_o_reforco(p: Partida) -> bool:
+	return p.economia.comida >= Composicao.custo_de(p.tropas.composicao_do_preset(0))
+
+
+## O reforço alterna: preset, Repetir, preset...
+static func reforco_por_repetir(p: Partida) -> bool:
+	return p.registro.compras_por_preset > p.registro.compras_por_repetir
+
+
+## Se a próxima onda é das antecipadas e o pedido seria aceito agora, a origem dele; senão `&""`.
+static func antecipacao_agora(p: Partida) -> StringName:
+	var seguinte := p.ondas.iniciadas + 1
+	if p.ondas.ja_comecou() and ANTECIPADAS.has(seguinte) and p.recusa_de_pedir_onda() == Recusa.NENHUMA:
+		return ANTECIPADAS[seguinte]
+	return &""
+
+
+## Um retrato do estado para comparar duas execuções no meio do caminho, não só no fim: passo,
+## vidas, Comida, Ouro, posição e vida de cada unidade e `s` e vida de cada inimigo.
+static func resumo_do_estado(p: Partida) -> String:
+	var partes := PackedStringArray(["passo %d vidas %d comida %d ouro %d" % [p.relogio.passo, p.vidas, p.economia.comida, p.economia.ouro]])
+	for tropa in p.tropas.em_campo:
+		for unidade in tropa.unidades:
+			partes.append("u%d %s %s" % [unidade.id, unidade.vida, unidade.pos])
+	for inimigo in p.inimigos:
+		partes.append("i%d %s %s" % [inimigo.id, inimigo.s, inimigo.vida])
+	return " | ".join(partes)
+
+
+## Acompanha uma partida passo a passo, por fora do registro, para conferir o registro no fim (R1,
+## #118): os menores saldos e as vidas em todo passo e, pelos eventos, quantos inimigos entraram,
+## morreram e chegaram, e em que rota e onda cada vida saiu (a rota e a onda vêm do próprio inimigo,
+## guardadas quando ele entra). Chame `depois_do_passo` logo depois de cada passo: ele recolhe os
+## eventos da partida.
+class Conferencia:
+	var menor_comida := 1 << 30
+	var menor_ouro := 1 << 30
+	var menores_vidas := 1 << 30
+	var maiores_vidas := -1
+	var entraram := 0
+	var morreram := 0
+	var chegadas_por_rota: Array[int] = []
+	var vidas_por_rota: Array[int] = []
+	## Onda -> vidas perdidas nela.
+	var vidas_por_onda := {}
+	## Id do inimigo -> [rota, onda].
+	var _de_onde := {}
+
+	func depois_do_passo(p: Partida) -> void:
+		if vidas_por_rota.is_empty():
+			for _i in p.mapa.rotas.size():
+				vidas_por_rota.append(0)
+				chegadas_por_rota.append(0)
+		for evento in p.recolher_eventos():
+			match evento.tipo:
+				Evento.Tipo.INIMIGO_ENTROU:
+					entraram += 1
+					for inimigo in p.inimigos:
+						if inimigo.id == evento.inimigo:
+							_de_onde[inimigo.id] = [inimigo.rota, inimigo.onda]
+				Evento.Tipo.INIMIGO_MORREU:
+					morreram += 1
+				Evento.Tipo.INIMIGO_CHEGOU:
+					var rota: int = _de_onde[evento.inimigo][0]
+					var onda: int = _de_onde[evento.inimigo][1]
+					chegadas_por_rota[rota] += 1
+					vidas_por_rota[rota] += evento.valor
+					vidas_por_onda[onda] = vidas_por_onda.get(onda, 0) + evento.valor
+		menor_comida = mini(menor_comida, p.economia.comida)
+		menor_ouro = mini(menor_ouro, p.economia.ouro)
+		menores_vidas = mini(menores_vidas, p.vidas)
+		maiores_vidas = maxi(maiores_vidas, p.vidas)
+
+	## O registro da partida que acabou bate com o que foi visto passo a passo e consigo mesmo.
+	func conferir(teste: GutTest, p: Partida) -> void:
+		var r := p.registro
+		var fase := p.fase
+		teste.assert_eq(Conferencia.soma(r.abates_por_fonte), r.abates, "abates por fonte somam os abates")
+		teste.assert_eq(r.abates, morreram, "abates = inimigos mortos vistos")
+		teste.assert_eq(r.inimigos_criados, entraram, "criados = inimigos que entraram")
+		teste.assert_eq(r.inimigos_criados, r.abates + Conferencia.soma(r.chegadas_por_rota) + p.inimigos.size(),
+				"criados = abatidos + chegaram + vivos no fim")
+		teste.assert_eq(r.chegadas_por_rota, chegadas_por_rota, "chegadas por rota")
+		teste.assert_eq(r.vidas_perdidas_por_rota, vidas_por_rota, "vidas perdidas por rota")
+		for onda in maxi(r.vidas_perdidas_por_onda.size(), 11):
+			var registrada: int = r.vidas_perdidas_por_onda[onda] if onda < r.vidas_perdidas_por_onda.size() else 0
+			teste.assert_eq(registrada, vidas_por_onda.get(onda, 0), "vidas perdidas na onda %d" % onda)
+		teste.assert_eq(Conferencia.soma(r.vidas_perdidas_por_rota), fase.vidas - r.vidas_no_fim, "vidas perdidas somam as que faltam")
+		teste.assert_eq(Conferencia.soma(r.vidas_perdidas_por_onda), fase.vidas - r.vidas_no_fim, "por onda também")
+		teste.assert_eq(r.vidas_no_fim, p.vidas)
+		teste.assert_eq(r.tropas_compradas, r.compras_por_montagem + r.compras_por_repetir + r.compras_por_preset)
+		teste.assert_eq(r.composicao_das_compras.size(), r.tropas_compradas, "uma composição por compra")
+		teste.assert_eq(p.economia.comida, fase.comida_inicial + r.comida_por_tempo + r.comida_por_abate
+				+ r.comida_por_retorno + r.comida_por_antecipacao - r.comida_gasta_em_tropas, "conta da Comida")
+		teste.assert_eq(p.economia.ouro, fase.ouro_inicial + r.ouro_por_tempo + r.ouro_por_abate
+				+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres, "conta do Ouro")
+		teste.assert_true(menor_comida >= 0, "Comida nunca negativa (menor %d)" % menor_comida)
+		teste.assert_true(menor_ouro >= 0, "Ouro nunca negativo (menor %d)" % menor_ouro)
+		teste.assert_true(menores_vidas >= 0 and maiores_vidas <= fase.vidas,
+				"vidas entre 0 e %d (de %d a %d)" % [fase.vidas, menores_vidas, maiores_vidas])
+		if r.resultado == Partida.Estado.DERROTA:
+			teste.assert_eq(r.vidas_no_fim, 0, "sem desistir, a derrota é com as vidas em zero")
+		else:
+			teste.assert_eq(r.resultado, Partida.Estado.VITORIA)
+			teste.assert_eq(p.inimigos.size(), 0, "vitória sem inimigo vivo")
+			teste.assert_true(p.ondas.entrada_encerrada(), "e com a entrada encerrada")
+
+	static func soma(lista: Array) -> int:
+		var total := 0
+		for n: int in lista:
+			total += n
+		return total

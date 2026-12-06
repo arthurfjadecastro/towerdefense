@@ -32,6 +32,7 @@ func test_registro_novo_por_titulo() -> void:
 		["compras por repetir", "0"],
 		["compras por preset", "0"],
 		["unidades compradas por linha", "0, 0, 0"],
+		["composição de cada compra", ""],
 		["comida gasta em tropas", "0"],
 		["movimentos da bandeira", "0"],
 		["ordens de movimento", "0"],
@@ -86,6 +87,7 @@ func test_registro_preenchido_por_titulo() -> void:
 		["compras por repetir", "0"],
 		["compras por preset", "0"],
 		["unidades compradas por linha", "0, 0, 0"],
+		["composição de cada compra", ""],
 		["comida gasta em tropas", "0"],
 		["movimentos da bandeira", "0"],
 		["ordens de movimento", "0"],
@@ -118,7 +120,7 @@ func test_linhas_das_ondas_em_texto() -> void:
 	r.antecipacoes = 1
 	r.antecipacoes_por_toque_duplo = 1
 	r.passos_antecipados = 180
-	assert_eq(r.titulos().size(), 37)
+	assert_eq(r.titulos().size(), 38)
 	assert_eq(r.valor_de("início das ondas em passos"), "0, 200, 400")
 	assert_eq(r.valor_de("antecipações"), "1")
 	assert_eq(r.valor_de("antecipações por toque duplo"), "1")
@@ -134,7 +136,7 @@ func test_linhas_da_economia_em_texto() -> void:
 	r.ouro_por_abate = 24
 	r.comida_por_antecipacao = 12
 	r.ouro_por_antecipacao = 10
-	assert_eq(r.titulos().size(), 37)
+	assert_eq(r.titulos().size(), 38)
 	assert_eq(r.valor_de("abates"), "3")
 	assert_eq(r.valor_de("comida por tempo"), "10")
 	assert_eq(r.valor_de("ouro por tempo"), "10")
@@ -175,6 +177,20 @@ func test_registrar_compra_conta_por_origem_e_por_linha() -> void:
 	assert_eq(r.comida_gasta_em_tropas, 870)
 
 
+## O roteiro de teste pede a composição de cada compra (H-01), não só a soma por linha: quantas de
+## cada linha, na ordem infantaria, arqueiro e cavalaria, com as letras I, A e C.
+func test_registrar_compra_guarda_a_composicao_de_cada_compra_na_ordem() -> void:
+	var r := Registro.new(3)
+	assert_eq(r.valor_de("composição de cada compra"), "")
+	r.registrar_compra(Fabrica.lista([Fabrica.arqueiro(), Fabrica.infantaria(), Fabrica.infantaria()]), &"montagem", 190)
+	r.registrar_compra(Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]), &"preset", 100)
+	r.registrar_compra(Fabrica.lista([Fabrica.cavalaria(), Fabrica.infantaria(), Fabrica.arqueiro()]), &"repetir", 230)
+	assert_eq(r.valor_de("composição de cada compra"), "2I+1A, 2A, 1I+1A+1C")
+	r.registrar_compra(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]), &"outra", 140)
+	assert_push_error("origem de compra desconhecida")
+	assert_eq(r.valor_de("composição de cada compra"), "2I+1A, 2A, 1I+1A+1C", "compra recusada não entra")
+
+
 func test_registrar_compra_de_origem_desconhecida_nao_passa_em_silencio() -> void:
 	var r := Registro.new(3)
 	var lista: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
@@ -187,7 +203,7 @@ func test_linhas_da_bandeira_e_das_ordens_em_texto() -> void:
 	var r := Registro.new(3)
 	r.movimentos_da_bandeira = 2
 	r.ordens_de_movimento = 5
-	assert_eq(r.titulos().size(), 37)
+	assert_eq(r.titulos().size(), 38)
 	assert_eq(r.valor_de("movimentos da bandeira"), "2")
 	assert_eq(r.valor_de("ordens de movimento"), "5")
 
@@ -198,7 +214,7 @@ func test_linhas_do_combate_em_texto() -> void:
 	r.abates_por_fonte = [2, 0, 0, 0]
 	r.unidades_perdidas_por_linha = [1, 0, 0]
 	r.unidades_perdidas_por_linha_do_inimigo = [1, 0, 0]
-	assert_eq(r.titulos().size(), 37)
+	assert_eq(r.titulos().size(), 38)
 	assert_eq(r.valor_de("dano por fonte"), "240.0, 0.0, 0.0, 0.0")
 	assert_eq(r.valor_de("abates por fonte"), "2, 0, 0, 0")
 	assert_eq(r.valor_de("unidades perdidas por linha"), "1, 0, 0")
@@ -210,7 +226,7 @@ func test_linhas_das_torres_em_texto() -> void:
 	r.torres_construidas = 2
 	r.evolucoes_de_torre = 3
 	r.ouro_gasto_em_torres = 1200
-	assert_eq(r.titulos().size(), 37)
+	assert_eq(r.titulos().size(), 38)
 	assert_eq(r.valor_de("torres construídas"), "2")
 	assert_eq(r.valor_de("evoluções de torre"), "3")
 	assert_eq(r.valor_de("ouro gasto em torres"), "1200")
@@ -276,6 +292,7 @@ const TITULOS: Array[String] = [
 	"compras por repetir",
 	"compras por preset",
 	"unidades compradas por linha",
+	"composição de cada compra",
 	"comida gasta em tropas",
 	"movimentos da bandeira",
 	"ordens de movimento",
@@ -319,6 +336,7 @@ func _registro_preenchido() -> Registro:
 	r.compras_por_repetir = 2
 	r.compras_por_preset = 1
 	r.unidades_compradas_por_linha = [12, 5, 3]
+	r.composicao_das_compras = ["3I+2A", "2I+1A+1C", "2I+1A+1C", "2I+1C", "3I", "1A"]
 	r.comida_gasta_em_tropas = 1420
 	r.movimentos_da_bandeira = 4
 	r.ordens_de_movimento = 9
@@ -361,6 +379,7 @@ func test_texto_de_ouro() -> void:
 		"compras por repetir: 2",
 		"compras por preset: 1",
 		"unidades compradas por linha: 12, 5, 3",
+		"composição de cada compra: 3I+2A, 2I+1A+1C, 2I+1A+1C, 2I+1C, 3I, 1A",
 		"comida gasta em tropas: 1420",
 		"movimentos da bandeira: 4",
 		"ordens de movimento: 9",

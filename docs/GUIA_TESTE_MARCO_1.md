@@ -1,0 +1,184 @@
+# Guia de teste do Marco 1
+
+| Campo | Valor |
+|---|---|
+| Para quem | Arthur e John |
+| Issue | #118 |
+| Data | 2026-12-06 |
+
+**Papel deste guia:** diz o que dá para fazer nesta versão e como fazer cada coisa. **O que observar, o que perguntar e onde anotar** está no roteiro de teste (`docs/ROTEIRO_TESTE_MARCO_1.md`, PR #56). Siga o roteiro; use este guia quando não souber onde tocar.
+
+## Antes de jogar
+
+1. O link de teste é o que aparece quando você diz `testar` ao Claude (o do PR mais novo do Marco 1).
+2. Abra o link no navegador do celular, com o celular em pé.
+3. Na tela inicial, anote a versão escrita embaixo. Os dois precisam testar a mesma.
+4. Toque em **Jogar**.
+
+**Um pedido:** o jogo ainda não foi medido num celular de verdade. Se ficar lento ou travar, anote em que onda foi e se estava em 2x.
+
+## O que dá para fazer nesta versão
+
+- Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
+- Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
+- Repetir a última tropa e usar 3 presets (que você mesmo salva).
+- Mover a bandeira, que diz para onde vão as tropas novas.
+- Selecionar uma tropa e mandá-la para outro lugar.
+- Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
+- Começar a primeira onda e antecipar as seguintes.
+- Pausa tática, menu (com desistir) e velocidade 2x.
+- Ver o resultado com as estrelas e copiar o registro da partida.
+
+## Como fazer cada coisa
+
+### A tela
+
+- No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima.
+- À direita, embaixo: os botões **Pausa**, **1x**, **Bandeira** e **Castelo**.
+- Esses quatro botões somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
+- O castelo fica embaixo, no fim das três rotas.
+- A bandeira é a pequena bandeira amarela no mapa. No começo ela está no portão do castelo.
+
+### Começar a primeira onda
+
+1. Toque no quadrado do sinalizador, no começo da rota (escrito "Iniciar").
+2. Abre um painel com os inimigos da onda.
+3. Toque em **Começar**.
+
+Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
+
+### Mover a bandeira (faça isso antes de treinar)
+
+A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
+
+1. Toque em **Bandeira** (na barra da direita ou dentro do painel do castelo).
+2. Embaixo aparece "Toque no mapa para mover a bandeira".
+3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo.
+4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
+
+Para desistir de mover, toque em **Cancelar**.
+
+### Treinar uma tropa
+
+1. Toque em **Castelo**.
+2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade.
+3. A linha de cima do painel mostra quantas unidades e quanto custa.
+4. Toque no botão grande de enviar:
+   - com a bandeira no portão, ele diz **Enviar para o castelo**, e a tropa fica no portão;
+   - com a bandeira numa rota, ele diz **Enviar para a rota A** (ou B, ou C), e a tropa anda até a bandeira.
+5. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
+
+Carta vermelha: falta Comida. Carta apagada: a tropa já tem 10.
+
+Tocar no próprio castelo também abre o painel, mas só sem tropa selecionada: com uma tropa selecionada, o toque no castelo manda a tropa para lá.
+
+### Repetir a última tropa
+
+1. Abra o **Castelo**.
+2. Toque em **Repetir**. Compra na hora uma tropa igual à última e manda para a bandeira.
+3. Toque em **Fechar**.
+
+### Salvar e usar um preset
+
+Os presets começam vazios ("(vazio)"). As cartas só aceitam o que a Comida paga: salve o preset quando tiver Comida para montá-lo.
+
+1. Abra o **Castelo** e monte a tropa nas cartas.
+2. Toque em **Salvar preset**.
+3. Toque no preset onde quer guardar ("Salvar em ...").
+4. Toque em **Limpar** se não quiser comprar agora.
+5. Para usar: toque no preset e depois no botão de enviar.
+
+O preset fica guardado no aparelho para a próxima partida.
+
+### Mandar uma tropa para outro lugar
+
+1. Toque na tropa. Aparece o círculo do alcance e, embaixo, o que ela tem.
+2. Toque no lugar para onde ela deve ir (pode ser o castelo).
+3. A tropa vai até lá sem parar.
+
+Tocar de novo na tropa selecionada tira a seleção.
+
+### Construir e evoluir uma torre
+
+1. Toque num dos círculos claros do mapa: são os pontos de torre.
+2. O card mostra o que a torre faz e o preço.
+3. Toque em **Construir (300 de Ouro)**.
+4. Para evoluir, toque na torre e depois em **Evoluir**.
+5. Toque em **Fechar** para sair do card.
+
+Se faltar Ouro, o card diz "Falta Ouro" e o botão fica apagado.
+
+### Antecipar uma onda
+
+O sinalizador da próxima onda só aparece nos últimos 15 segundos da espera.
+
+1. Toque no sinalizador: o painel mostra os inimigos e quanto você ganha por antecipar.
+2. Toque em **Antecipar (+... Comida, +... Ouro)**.
+
+Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
+
+### Pausa tática
+
+1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel do castelo estava aberto, ele fecha.
+2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
+3. Não dá para dar ordens nem comprar.
+4. Toque em **Continuar** para voltar.
+
+### Velocidade
+
+- Toque em **1x** para jogar em 2x. Toque de novo para voltar.
+- Na 1ª partida do roteiro, não use o 2x.
+
+### Menu e desistir
+
+1. Toque em **Menu**. O jogo para.
+2. **Continuar** volta ao jogo.
+3. **Desistir** pede confirmação; **Sim, desistir** termina em derrota.
+
+Se você trocar de aplicativo ou de aba, o jogo deve pausar sozinho, pelo menu. Isso só foi conferido no computador: se não pausar no seu celular, anote.
+
+### O fim da partida
+
+A tela de resultado mostra vitória ou derrota, as estrelas, as vidas, as ondas, os inimigos abatidos, o tempo de partida e as vidas perdidas por rota.
+
+## Como mandar o registro da partida
+
+Faça isso antes de tocar em **Voltar ao início**: depois não dá para abrir o registro de novo.
+
+1. Na tela de resultado, toque em **Registro da partida**.
+2. Toque em **Copiar**.
+3. Se não colar: toque e segure no texto, selecione tudo e copie.
+4. Cole o texto num comentário do mesmo PR do link de teste, dizendo quem jogou e qual partida foi (1ª, 2ª...).
+5. Depois, o resultado de cada hipótese vai na issue dela, como diz a seção 7 do roteiro.
+
+Para ler o registro:
+
+- As rotas são A, B e C, na ordem de cada lista.
+- Nas listas "por onda", o primeiro número é "fora de onda"; depois vêm as ondas 1, 2, 3...
+- "Por fonte" segue a ordem infantaria, arqueiro, cavalaria, torre.
+- "Composição de cada compra" usa I, A e C (infantaria, arqueiro, cavalaria). Exemplo: `2I+2A` são 2 infantarias e 2 arqueiros.
+- A duração e o começo das ondas vêm em passos; 20 passos são 1 segundo. Por exemplo, 15 909 passos são 13 min 15 s. A tela de resultado já mostra o tempo em minutos.
+
+## O que ainda é provisório
+
+- Formas simples no lugar da arte. Não há som.
+- As vidas aparecem como número, não como corações.
+- Os números de vida, ataque, custo, recompensa e das ondas são ponto de partida, para ajustar depois deste teste (tabela de status do PR #55; pedidos #74, #80 e #81).
+- O GDD com todas as decisões está nos PRs #126, #127 e #134, que ainda esperam homologação. O jogo já segue as decisões.
+
+## O que mudou por último e pode surpreender
+
+- **A tropa em marcha não luta até chegar.** Andando, ela não ataca e não é atacada. As torres continuam atirando. Chegando, luta com quem estiver no alcance dela, o círculo que aparece ao selecioná-la (#142, #143, #145, #156).
+- **A tropa recém-comprada também está em marcha** até chegar à bandeira: ela não defende no caminho.
+- **O arqueiro alcançado segura o inimigo** que encostou nele, um por arqueiro (#146).
+- **O inimigo sem bloqueio para e ataca** a unidade sua que estiver perto dele (#64). As lutas ficam mais duras.
+- **O arqueiro inimigo atira de longe**: tão longe quanto os seus arqueiros, mais que o dobro do alcance da sua infantaria. Tropa só de infantaria ou cavalaria, parada, apanha sem responder.
+- **Ordens repetidas permitem "bater e sair".** Foi aceito (#143, #156); vale observar se incomoda.
+- A seleção mostra um círculo só, o do maior alcance da tropa (#149).
+- A torre atira no mesmo ritmo do arqueiro; a vantagem dela são as flechas por disparo (#148).
+- A fase dura uns 12 a 13 minutos, não 15 (#147).
+
+## Coisas conhecidas
+
+- **Torre atrás das tropas:** com tropas paradas bem ao lado de uma torre, o toque escolhe a tropa, e não dá para abrir o card da torre. Tire as tropas de perto para tocar na torre.
+- **Muitos inimigos na mesma unidade:** eles ficam em volta dela, e um número como `x8` mostra quantos são.
