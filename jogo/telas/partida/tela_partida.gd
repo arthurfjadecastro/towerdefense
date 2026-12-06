@@ -15,10 +15,8 @@ const FOLGA_DO_MAPA := 16
 ## Onde acaba a área em que o mapa é enquadrado: em telas mais altas que 1920 o mapa encosta no
 ## alto e a sobra fica embaixo.
 const FIM_DO_ENQUADRAMENTO := 1920 - MARGEM_DE_BAIXO
-## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
+## Espaço que a faixa do modo ocupa embaixo da área do mapa; os botões de ação ficam acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
-## Medido: com 1077 de área a coluna única cruza um sinalizador; com 1557 cabe folgada.
-const ALTURA_DA_AREA_PARA_UMA_COLUNA := 1300
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -359,15 +357,10 @@ func _enquadrar() -> void:
 		_posicionar_as_acoes()
 
 
-## Na lateral direita, no fim da área do mapa, acima do espaço da faixa do modo. Com a área
-## baixa (1440 de altura) quatro botões em coluna cruzariam o sinalizador da rota da direita:
-## vão para duas colunas.
+## Os dois grupos de botões, cada um no seu canto de baixo da área do mapa, acima do espaço da faixa
+## do modo (#180); a conta é da `BarraDeAcoes`.
 func _posicionar_as_acoes() -> void:
-	var area := _area_do_mapa()
-	_acoes.columns = 1 if area.size.y >= ALTURA_DA_AREA_PARA_UMA_COLUNA else 2
-	_acoes.size = _acoes.get_combined_minimum_size()
-	_acoes.position = Vector2(area.end.x - MARGEM_LATERAL - _acoes.size.x,
-			area.end.y - ALTURA_RESERVADA_PARA_A_FAIXA - _acoes.size.y)
+	_acoes.posicionar(_area_do_mapa(), ALTURA_RESERVADA_PARA_A_FAIXA)
 
 
 func _montar_interface() -> void:

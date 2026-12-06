@@ -40,6 +40,8 @@ const RAIO_DO_MARCO_DO_PORTAO := 1.5
 const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
 const ALTURA_DO_PONTO_DE_TORRE := 0.3
 const ESPESSURA := 0.02
+## Lados do polígono que representa um disco (junta da rota, ponto de torre) nas medidas da tela.
+const LADOS_DO_DISCO := 16
 ## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
 ## O círculo do castelo fica um fio acima das rotas, que terminam na borda dele.
 const Y_DO_CHAO := -0.02
@@ -212,7 +214,7 @@ func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
 	var escolhido := -1
 	var menor := INF
 	for torre in torres:
-		var area := _area_da_torre_na_tela(torre)
+		var area := area_da_torre_na_tela(torre)
 		var distancia := area.get_center().distance_to(ponto_da_tela)
 		if area.has_point(ponto_da_tela) and distancia < menor:
 			escolhido = torre.ponto
@@ -222,7 +224,7 @@ func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
 
 ## O centro, na tela, do corpo da torre (o mesmo retângulo que o `torre_na_tela` usa).
 func centro_da_torre_na_tela(torre: Torre) -> Vector2:
-	return _area_da_torre_na_tela(torre).get_center()
+	return area_da_torre_na_tela(torre).get_center()
 
 
 func toca_o_chao(ponto_da_tela: Vector2) -> bool:
@@ -241,6 +243,11 @@ func e_o_castelo(ponto_do_mapa: Vector2) -> bool:
 ## câmera (base e topo). O alto do corpo aparece acima do chão dele, então o raio até o chão
 ## erraria; por isso o toque no castelo confere este retângulo antes de ir ao chão.
 func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
+	return area_do_castelo_na_tela().has_point(ponto_da_tela)
+
+
+## O retângulo, na tela, que envolve o corpo do castelo (base e topo).
+func area_do_castelo_na_tela() -> Rect2:
 	var primeiro := true
 	var retangulo := Rect2()
 	for altura in [0.0, ALTURA_DO_CASTELO]:
@@ -249,7 +256,39 @@ func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
 				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
-	return retangulo.has_point(ponto_da_tela)
+	return retangulo
+
+
+## O retângulo, na tela, que envolve o disco do ponto de torre `indice` no chão.
+func area_do_ponto_de_torre_na_tela(indice: int) -> Rect2:
+	var area := Rect2()
+	var centro := _fase.pontos_de_torre[indice]
+	for passo in LADOS_DO_DISCO:
+		var angulo := TAU * passo / LADOS_DO_DISCO
+		var ponto := na_tela(centro + Vector2(cos(angulo), sin(angulo)) * RAIO_DO_PONTO_DE_TORRE)
+		area = Rect2(ponto, Vector2.ZERO) if passo == 0 else area.expand(ponto)
+	return area
+
+
+## A faixa que a rota `indice` ocupa no chão, vista da câmera: um polígono por trecho (com a
+## largura da fase), um por junta e um para a travessia do castelo (do fim da rota ao portão).
+## Cada polígono é convexo; quem mede a tela confere cada um.
+func faixa_da_rota_na_tela(indice: int) -> Array[PackedVector2Array]:
+	var faixa: Array[PackedVector2Array] = []
+	var pontos := _fase.rotas[indice].duplicate()
+	pontos.append(_fase.portao)
+	var meia := _fase.largura_da_rota / 2.0
+	for i in range(pontos.size() - 1):
+		var lado := (pontos[i + 1] - pontos[i]).normalized().orthogonal() * meia
+		faixa.append(PackedVector2Array([na_tela(pontos[i] + lado), na_tela(pontos[i + 1] + lado),
+				na_tela(pontos[i + 1] - lado), na_tela(pontos[i] - lado)]))
+	for ponto in _fase.rotas[indice]:
+		var junta := PackedVector2Array()
+		for passo in LADOS_DO_DISCO:
+			var angulo := TAU * passo / LADOS_DO_DISCO
+			junta.append(na_tela(ponto + Vector2(cos(angulo), sin(angulo)) * meia))
+		faixa.append(junta)
+	return faixa
 
 
 ## Os 4 cantos dos limites no chão e os 4 do topo do castelo.
@@ -347,7 +386,7 @@ func _peca(pai: Node3D, nome: String, malha: PrimitiveMesh, posicao: Vector3, co
 	return no
 
 
-func _area_da_torre_na_tela(torre: Torre) -> Rect2:
+func area_da_torre_na_tela(torre: Torre) -> Rect2:
 	var area := Rect2()
 	var primeiro := true
 	for altura in [0.0, DesenhoDeTorres.altura_do_nivel(torre.nivel)]:

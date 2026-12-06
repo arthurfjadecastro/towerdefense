@@ -266,19 +266,21 @@ func test_depois_de_continuar_a_ordem_para_a_tropa_volta_a_valer() -> void:
 	assert_eq(tela.partida.tropas.por_id(tropa.id).id, tropa.id)
 
 
-func test_os_quatro_botoes_da_barra_cabem_e_nao_cruzam_os_sinalizadores_nem_a_barra_do_topo() -> void:
+func test_os_quatro_botoes_dos_dois_grupos_cabem_na_tela_e_nao_cruzam_a_barra_do_topo() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
-		var barra: Rect2 = tela.get_node("%BarraDeAcoes").get_global_rect()
-		assert_true(Rect2(0, 0, 1080, altura).encloses(barra), "dentro da tela em %d (%s)" % [altura, barra])
-		assert_false(barra.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
+		var grupos: Array[Rect2] = tela.get_node("%BarraDeAcoes").retangulos()
 		for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
 			var rect := _botao(tela, nome).get_global_rect()
 			assert_gte(rect.size.y, 120.0, "%s alto o bastante em %d" % [nome, altura])
 			assert_gte(rect.size.x, 120.0)
-			assert_true(barra.encloses(rect))
-		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
-			assert_false(barra.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
+			var no_grupo := false
+			for grupo in grupos:
+				no_grupo = no_grupo or grupo.encloses(rect)
+			assert_true(no_grupo, "%s dentro de um dos dois grupos em %d" % [nome, altura])
+		for grupo in grupos:
+			assert_true(Rect2(0, 0, 1080, altura).encloses(grupo), "dentro da tela em %d (%s)" % [altura, grupo])
+			assert_false(grupo.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
 		# Nenhum botão cobre o que o jogador precisa tocar: o portão do castelo e os pontos de torre.
 		var alvos: Array[Vector2] = [tela.vista.na_tela(tela.partida.mapa.portao)]
 		for ponto in tela.partida.mapa.pontos_de_torre:
@@ -315,7 +317,7 @@ func test_a_marca_de_pausa_cabe_na_tela_e_nao_cobre_o_mapa_nem_os_paineis() -> v
 		assert_false(marca.intersects(tela.get_node("%BarraDoTopo").get_global_rect()))
 
 
-func test_com_o_texto_continuar_a_coluna_nao_muda_de_largura_nem_passa_da_margem() -> void:
+func test_com_o_texto_continuar_os_grupos_nao_mudam_de_largura_nem_passam_da_margem() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		_botao(tela, "BotaoPausaTatica").pressed.emit()
@@ -324,4 +326,5 @@ func test_com_o_texto_continuar_a_coluna_nao_muda_de_largura_nem_passa_da_margem
 		for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
 			var rect := _botao(tela, nome).get_global_rect()
 			assert_eq(rect.size.x, largura, "%s com a mesma largura em %d" % [nome, altura])
-			assert_lte(rect.end.x, 1080.0 - 40.0 + 1.0, "%s dentro da margem em %d" % [nome, altura])
+			assert_gte(rect.position.x, 40.0 - 1.0, "%s dentro da margem da esquerda em %d" % [nome, altura])
+			assert_lte(rect.end.x, 1080.0 - 40.0 + 1.0, "%s dentro da margem da direita em %d" % [nome, altura])

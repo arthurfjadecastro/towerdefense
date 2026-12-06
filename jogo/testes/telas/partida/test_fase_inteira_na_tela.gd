@@ -121,11 +121,18 @@ func _clicar(tela: TelaPartida, posicao: Vector2) -> void:
 ## O ponto da rota em `fracao` ou, se a barra de ações o cobre na tela, o primeiro livre andando
 ## pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
 func _ponto_livre(tela: TelaPartida, rota: int, fracao: float, sentido := -1) -> Vector2:
-	var barra := (tela.get_node("%BarraDeAcoes") as Control).get_global_rect().grow(FOLGA_DA_BARRA)
+	var grupos: Array[Rect2] = tela.get_node("%BarraDeAcoes").retangulos()
 	var f := fracao
-	while f > 0.0 and f < 1.0 and barra.has_point(tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
+	while f > 0.0 and f < 1.0 and _algum_tem(grupos, tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
 		f += sentido * PASSO_NA_ROTA
 	return Roteiro.ponto_da_rota(tela.partida, rota, f)
+
+
+func _algum_tem(grupos: Array[Rect2], ponto: Vector2) -> bool:
+	for grupo in grupos:
+		if grupo.grow(FOLGA_DA_BARRA).has_point(ponto):
+			return true
+	return false
 
 
 func _visivel(tela: TelaPartida, nome: String) -> bool:
