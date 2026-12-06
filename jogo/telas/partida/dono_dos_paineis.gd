@@ -88,10 +88,11 @@ func fechar_o_que_da_ordem() -> void:
 		_fechar_um(cada)
 
 
-## Os painéis de baixo cobrem os botões da barra: ela fica escondida enquanto um está aberto.
+## Os painéis de baixo (castelo, card da torre e onda) cobrem os botões da barra: ela fica escondida
+## enquanto um está aberto. O modo bandeira não tem painel e a deixa à vista.
 func atualizar_a_barra_de_acoes() -> void:
 	_acoes.visible = (not _esta_aberto(PainelAberto.CASTELO) and not _esta_aberto(PainelAberto.CARD_DA_TORRE)
-			and _partida.em_curso())
+			and not _esta_aberto(PainelAberto.ONDA) and _partida.em_curso())
 
 
 func _aceita_ordens() -> bool:

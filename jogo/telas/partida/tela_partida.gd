@@ -419,6 +419,7 @@ func _montar_interface() -> void:
 			_selecao)
 	painel_do_castelo.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
 	_torres.card.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
+	_painel_da_onda.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
 	_faixa_do_modo.cancelar_pedido.connect(_paineis.fechar.bind(DonoDosPaineis.PainelAberto.BANDEIRA))
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
