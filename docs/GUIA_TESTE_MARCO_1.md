@@ -133,7 +133,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 2. **Continuar** volta ao jogo.
 3. **Desistir** pede confirmação; **Sim, desistir** termina em derrota.
 
-Se você trocar de aplicativo ou de aba, o jogo pausa sozinho pelo menu.
+Se você trocar de aplicativo ou de aba, o jogo deve pausar sozinho, pelo menu. Isso só foi conferido no computador: se não pausar no seu celular, anote.
 
 ### O fim da partida
 
@@ -155,7 +155,7 @@ Para ler o registro:
 - Nas listas "por onda", o primeiro número é "fora de onda"; depois vêm as ondas 1, 2, 3...
 - "Por fonte" segue a ordem infantaria, arqueiro, cavalaria, torre.
 - "Composição de cada compra" usa I, A e C (infantaria, arqueiro, cavalaria). Exemplo: `2I+2A` são 2 infantarias e 2 arqueiros.
-- A duração está em passos: 20 passos são 1 segundo.
+- A duração e o começo das ondas vêm em passos; 20 passos são 1 segundo. Por exemplo, 15 909 passos são 13 min 15 s. A tela de resultado já mostra o tempo em minutos.
 
 ## O que ainda é provisório
 
@@ -166,11 +166,11 @@ Para ler o registro:
 
 ## O que mudou por último e pode surpreender
 
-- **A tropa em marcha não luta até chegar.** Andando, ela não ataca e não é atacada. As torres continuam atirando. Chegando, luta com quem estiver no raio (#142, #143, #145, #156).
+- **A tropa em marcha não luta até chegar.** Andando, ela não ataca e não é atacada. As torres continuam atirando. Chegando, luta com quem estiver no alcance dela, o círculo que aparece ao selecioná-la (#142, #143, #145, #156).
 - **A tropa recém-comprada também está em marcha** até chegar à bandeira: ela não defende no caminho.
 - **O arqueiro alcançado segura o inimigo** que encostou nele, um por arqueiro (#146).
-- **O inimigo sem bloqueio para e ataca** quem estiver no raio dele (#64). As lutas ficam mais duras.
-- **O arqueiro inimigo atira de longe** (7 de alcance, em linha reta). Tropa corpo a corpo parada apanha sem responder.
+- **O inimigo sem bloqueio para e ataca** a unidade sua que estiver perto dele (#64). As lutas ficam mais duras.
+- **O arqueiro inimigo atira de longe**: tão longe quanto os seus arqueiros, mais que o dobro do alcance da sua infantaria. Tropa só de infantaria ou cavalaria, parada, apanha sem responder.
 - **Ordens repetidas permitem "bater e sair".** Foi aceito (#143, #156); vale observar se incomoda.
 - A seleção mostra um círculo só, o do maior alcance da tropa (#149).
 - A torre atira no mesmo ritmo do arqueiro; a vantagem dela são as flechas por disparo (#148).
