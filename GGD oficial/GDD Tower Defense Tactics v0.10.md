@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio). Em 06/12/2026 entrou a mudança pedida pelo John na issue #166 (compra da tropa: botão Confirmar e tropa esperando no portão).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -176,9 +176,9 @@ Cada unidade que morre devolve 15% do seu custo em Comida, por unidade, na hora.
 
 - O jogador escolhe unidades nas cartas e monta a tropa. Durante a montagem o saldo não muda: a tela mostra o custo acumulado, abatido só ao confirmar.
 - Uma carta fica vermelha quando o saldo não cobre o acumulado mais ela. O botão Confirmar só habilita com 2 unidades (máximo 10).
-- A compra é instantânea: ao confirmar, a tropa sai do castelo e vai para a bandeira.
+- A compra é instantânea: ao confirmar, a tropa sai do castelo e vai para a bandeira. Com a bandeira no lugar inicial (o portão), a tropa vai para a frente do portão e espera ali; depois o jogador toca nela e a encaminha para uma rota. Com a bandeira marcada em outro ponto, a tropa vai sozinha para a bandeira.
 - **Repetir última tropa:** um botão recompra a última composição.
-- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. O que ele salva fica guardado no aparelho, e a próxima partida já começa com os presets que ele salvou. Na partida: castelo, preset, confirmar. O botão mostra o destino, por exemplo "Enviar para a rota A".
+- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. O que ele salva fica guardado no aparelho, e a próxima partida já começa com os presets que ele salvou. Na partida: castelo, preset, confirmar. O botão é o Confirmar, com o preço da tropa; o destino aparece junto dele, por exemplo "A tropa vai para a bandeira, na rota A".
 - **Sem reforço:** uma tropa incompleta não é completada; o jogador produz outra.
 - **Sem teto de tropas no mapa:** a Comida é o limite natural.
 
