@@ -78,7 +78,8 @@ Tocar no próprio castelo também abre o painel, mas só sem tropa selecionada: 
 
 1. Abra o **Castelo**.
 2. Toque em **Repetir**. Compra na hora uma tropa igual à última e manda para a bandeira.
-3. Toque em **Fechar**.
+3. Com a bandeira no portão, a tropa repetida também espera no portão, e a linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Com a bandeira numa rota, ela vai sozinha para lá.
+4. Toque em **Fechar**.
 
 ### Salvar e usar um preset
 
