@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143 e #145 (ordem de mover), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143 e #145 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -41,7 +41,7 @@ O MVP testa o núcleo: movimentação, disposição do mapa e das torres, funcio
 
 ### 2.2 O que entra
 
-- **Fase:** a praia de Troia, com cerca de 15 minutos, 10 ondas e 3 rotas. As ondas não usam necessariamente as três rotas ao mesmo tempo.
+- **Fase:** a praia de Troia, com 12 a 13 minutos, 10 ondas e 3 rotas. As ondas não usam necessariamente as três rotas ao mesmo tempo.
 - **Inimigos:** só fracos, com níveis (o mesmo inimigo fica mais resistente nas ondas finais). Espelham infantaria, arqueiro e cavalaria. Cada um tira 1 vida do castelo.
 - **Castelo:** três eras (nomes provisórios), pagas com Ouro.
 - **Tropas:** infantaria, cavalaria e arqueiros, com evoluções fixas (sem a ramificação final). Tropas de 2 a 10 unidades, controle coletivo, bloco único, botão Repetir última tropa e presets por faixa de recurso.
@@ -219,7 +219,7 @@ O inimigo corpo a corpo excedente não segue a rota: para e ataca qualquer unida
 | --- | --- |
 | Infantaria | 1; passa a 2 na última evolução |
 | Cavalaria | 1; passa a 2 na última evolução |
-| Arqueiro | 0; só bloqueia se for alcançado, mantendo ataque e intervalo. A penalidade é morrer rápido |
+| Arqueiro | 0; só bloqueia se for alcançado, mantendo ataque e intervalo. Alcançado, vira o bloqueador daquele inimigo, que passa a contar como bloqueado. A penalidade é morrer rápido |
 | Herói | 2; 3 como possível evolução ou item |
 
 ### 5.7 Evolução de tropas
@@ -290,7 +290,7 @@ Recuperação de vida (depois do MVP): o herói recupera vida aos poucos, coisa 
 
 - Construídas só em pontos fixos ao longo das rotas, cerca de 3 a 4 por fase (varia por fase). Custam 300 de Ouro.
 - Pode-se construir num ponto de rota ainda fechada, como risco de decisão.
-- **Torre x arqueiros:** a torre não exige recompra e ataca mais rápido.
+- **Torre x arqueiros:** a torre não exige recompra e ataca mais rápido, porque lança mais de uma flecha por disparo (duas; três na 2ª evolução). O intervalo entre os disparos não precisa ser menor que o do arqueiro.
 - **Disparo:** várias flechas em sequência; a torre do MVP começa com 2 flechas por disparo e passa a 3 na 2ª evolução.
 - **Trava de alvo:** a torre fica no primeiro inimigo que entra no raio até ele morrer, mesmo que esteja bloqueado. Se ele sair vivo do raio, a torre passa ao inimigo mais próximo dentro do raio. Com inimigos de rotas diferentes, ataca sempre o primeiro, o que cria o dilema de qual rota defender.
 - Inimigos comuns não destroem torres. Só inimigos específicos, como um chefe, poderão destruí-las ou desabilitá-las por um tempo.
@@ -326,7 +326,7 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 - **Raio do arqueiro:** maior, para fazer sentido o ataque à distância.
 - **Quem atira mede em linha reta.** Os arqueiros do jogador e a torre medem o raio em linha reta e alcançam inimigo de outra rota. O arqueiro inimigo também mede em linha reta e alcança unidade do jogador em outra rota.
 - **O corpo a corpo mede o caminho a pé.** A unidade corpo a corpo só sai do lugar se o caminho a pé até o inimigo couber no raio; se não couber, só observa. Isso evita que uma tropa no ponto de torre duplo corra para a rota do outro lado.
-- Ao selecionar a tropa, o jogo mostra o raio dela.
+- Ao selecionar a tropa, o jogo mostra o raio dela. Na tropa com raios diferentes (arqueiros e corpo a corpo), mostra só o maior.
 
 ### 11.2 Início e fim do combate
 
@@ -347,7 +347,7 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 
 ### 11.4 Arqueiros
 
-- **Arqueiro do jogador:** não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (seção 11.1). Se um inimigo corpo a corpo o alcança, ele bloqueia mantendo ataque e intervalo.
+- **Arqueiro do jogador:** não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (seção 11.1). Se um inimigo corpo a corpo o alcança, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
 - **Inimigo contra arqueiros do jogador:** o inimigo corpo a corpo ataca o arqueiro que entrar no raio dele. Se o arqueiro sair do raio ou morrer, o inimigo ataca outra unidade do jogador que esteja no raio dele; sem nenhuma, volta à rota.
 - **Arqueiro inimigo:** mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota (seção 11.1). Quando tem um alvo no alcance, para de andar e ataca; quando o alvo morre, sai do alcance ou recua (seção 11.5), volta a seguir a rota. Só ataca unidades e heróis, nunca torre nem castelo.
 - **Não há perseguição automática** ao arqueiro inimigo que atira de fora do raio: cabe ao jogador mover a tropa até ele. Por isso, a tela precisa deixar claro quando uma tropa está sendo atingida de longe.
@@ -384,7 +384,7 @@ Escala recomendada para a tabela de status (ponto de partida): defesa de 0 a 200
 - No Capítulo 1, os inimigos são o exército grego, e os chefes são heróis gregos. Criaturas mitológicas podem vir dos deuses que apoiam os gregos.
 - A cada onda sobem a dificuldade e a quantidade. A partir de certa onda aparecem inimigos melhorados, um sinal para evoluir, não um muro.
 - Cada região tem inimigos próprios. Inimigos novos são apresentados e entram numa biblioteca consultável fora da partida.
-- **Ondas por fase:** de 10 a 15, conforme a dificuldade; a fase do MVP tem 10, em cerca de 15 minutos.
+- **Ondas por fase:** de 10 a 15, conforme a dificuldade; a fase do MVP tem 10, em 12 a 13 minutos (10 ondas de 75 segundos, mais a preparação antes da primeira).
 - **Ondas 1 e 2 são de farm:** só inimigos fracos, poucos, para o jogador juntar recurso.
 - **Orçamento por onda (proposta a validar):** o fraco vale 1 ponto e o forte 3; a onda n vale 10 + 3 × (n − 1) pontos (onda 1 = 10 pontos; onda 10 = 37).
 - A fase pode alterar a ordem das ondas; os tipos de inimigo da fase não mudam.
@@ -548,7 +548,7 @@ Riscos a observar:
 - O herói resolve demais sozinho? Alerta se fizer mais de 35% dos abates.
 - A faixa de três estrelas (perder no máximo 3 vidas) é estreita demais?
 - A pausa tática dá vantagem demais?
-- A conta de tempo fecha (10 ondas de 75 segundos em cerca de 15 minutos)?
+- A fase de 12 a 13 minutos (10 ondas de 75 segundos) tem a duração certa?
 - As três rotas cabem na tela vertical sem rolar demais?
 - As tropas em fileiras são fáceis de selecionar com o dedo?
 - O toque duplo no sinalizador antecipa ondas sem querer?
