@@ -63,10 +63,12 @@ Para desistir de mover, toque em **Cancelar**.
 1. Toque em **Castelo**.
 2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade.
 3. A linha de cima do painel mostra quantas unidades e quanto custa.
-4. Toque no botão grande de enviar:
-   - com a bandeira no portão, ele diz **Enviar para o castelo**, e a tropa fica no portão;
-   - com a bandeira numa rota, ele diz **Enviar para a rota A** (ou B, ou C), e a tropa anda até a bandeira.
-5. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
+4. Toque no botão grande **Confirmar**. Só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
+   - com a bandeira no portão: **A tropa espera no portão**;
+   - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
+5. O botão fica apagado com uma só unidade (**Mínimo de 2 unidades**) ou quando a Comida não chega (**Falta Comida**).
+6. Comprou com a bandeira no portão? A linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque em **Fechar**, toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
+7. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
 
 Carta vermelha: falta Comida. Carta apagada: a tropa já tem 10.
 
