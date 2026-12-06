@@ -62,6 +62,7 @@ var _roteador: RoteadorDoToque
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
 var _faixa_do_modo: FaixaDoModo
+var _faixa_da_selecao: FaixaDaSelecao
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 ## O rótulo do botão da onda muda com o passo (o prêmio de antecipar cai com o tempo), com o pedido
@@ -222,6 +223,9 @@ func _notification(o_que: int) -> void:
 
 func _atualizar_tropas_e_bandeira() -> void:
 	_selecao.atualizar()
+	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
+	_faixa_da_selecao.visible = (_selecao.tropa != 0
+			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo)
 	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
@@ -306,6 +310,7 @@ func _mostrar_fim() -> void:
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
 			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
 	_paineis.fechar()
+	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
 
 
@@ -355,8 +360,11 @@ func _montar_interface() -> void:
 	_barra = BarraDoTopo.new()
 	add_child(_barra)
 	_barra.montar(self, carga > 0)
+	_faixa_da_selecao = FaixaDaSelecao.new()
+	add_child(_faixa_da_selecao)
+	_faixa_da_selecao.montar(self)
 	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
-			SelecaoDeTropa.novo_texto(_barra.onda, self), _barra.onda)
+			_faixa_da_selecao.texto)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"

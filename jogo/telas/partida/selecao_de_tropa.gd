@@ -5,7 +5,6 @@ extends RefCounted
 ## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
 ## `atualizar` a cada quadro. A única coisa que muda na partida é o comando `mover_tropa`.
 
-const TAMANHO_DO_TEXTO := 36
 const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.INFANTARIA: "Infantaria",
 	FichaUnidade.Linha.ARQUEIRO: "Arqueiro",
@@ -19,8 +18,8 @@ var _partida: Partida
 var _vista: VistaDoMapa
 var _tropas_na_tela: DesenhoDeTropas
 var _desenho: DesenhoDaSelecao
+## O texto da `FaixaDaSelecao`; a linha da onda, na barra do topo, nunca é tocada pela seleção.
 var _texto: Label
-var _onda: Label
 ## A tropa a que o caminho desenhado pertence.
 var _tropa_do_caminho := 0
 ## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
@@ -29,33 +28,13 @@ var _descricao_da_tropa := 0
 var _descricao_das_unidades := -1
 
 
-## O texto da seleção, na barra do topo, no lugar do texto da onda enquanto há seleção (os
-## segundos até a próxima onda seguem nos sinalizadores). Uma linha a mais na barra empurraria
-## o mapa para baixo e o painel do castelo passaria a cobrir um sinalizador em 1440 de altura.
-## Tem a altura da linha da onda, para a barra não mudar de tamanho a cada seleção.
-static func novo_texto(onda: Label, dono: Node) -> Label:
-	# Linha própria empurraria os sinalizadores para baixo do painel do castelo na tela de 1440.
-	var texto := Label.new()
-	texto.name = "TextoDaSelecao"
-	texto.unique_name_in_owner = true
-	texto.visible = false
-	texto.custom_minimum_size.y = onda.get_minimum_size().y
-	texto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
-	onda.get_parent().add_child(texto)
-	onda.get_parent().move_child(texto, onda.get_index())
-	texto.owner = dono
-	return texto
-
-
 func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas,
-		desenho: DesenhoDaSelecao, texto: Label, onda: Label) -> void:
+		desenho: DesenhoDaSelecao, texto: Label) -> void:
 	_partida = partida
 	_vista = vista
 	_tropas_na_tela = tropas_na_tela
 	_desenho = desenho
 	_texto = texto
-	_onda = onda
 
 
 ## Primeira prioridade do toque no modo normal, já abaixo da barra do topo: a tropa tocada
@@ -108,7 +87,6 @@ func atualizar() -> void:
 		_desenho.mostrar_raio(_partida.mapa.ponto_de(selecionada.ponto_de_defesa), _raio_da(selecionada))
 		_mostrar_a_descricao(selecionada)
 	_texto.visible = selecionada != null
-	_onda.visible = selecionada == null
 	if _desenho.caminho_visivel():
 		var andando := _partida.tropas.por_id(_tropa_do_caminho)
 		if encerrada or andando == null or _partida.tropas.esta_no_ponto(andando):

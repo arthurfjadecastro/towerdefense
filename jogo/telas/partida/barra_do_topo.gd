@@ -11,7 +11,7 @@ const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
 
 var botao_menu: Button
-## O texto da onda; a seleção de tropa toma o lugar dele enquanto há seleção.
+## O texto da onda: sempre visível (a seleção de tropa tem a faixa dela, embaixo).
 var onda: Label
 var medidas: Label
 
