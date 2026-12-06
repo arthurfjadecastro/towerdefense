@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # T9 (#163): quando o dedo cai ao mesmo tempo na área de uma tropa e na de uma torre (ou de um ponto
 # de torre), ganha quem tem o centro mais perto do dedo; empate, a tropa (GDD §5.4, §9 e §13).
 

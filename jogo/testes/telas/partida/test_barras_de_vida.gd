@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # BarrasDeVida (T7, #117): uma barrinha acima de cada unidade e de cada inimigo ferido, num desenho
 # só (um `_draw`), sem nó por barra e sem redesenho quando nada mudou.
 

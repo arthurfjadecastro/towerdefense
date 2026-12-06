@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # O registro da partida na tela (T7, #117; P0-08): as medidas de relógio de parede, o texto, o painel
 # selecionável e o arquivo em `user://`.
 

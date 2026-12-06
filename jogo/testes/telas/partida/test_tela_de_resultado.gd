@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # A tela de resultado (GDD §3.4): vitória com estrelas ou derrota, com o resumo da partida.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")

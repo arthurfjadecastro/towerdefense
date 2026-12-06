@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # T10 (#168): nas telas mais altas que 1920 o mapa encosta logo abaixo da barra do alto e a sobra
 # fica embaixo. Em 1920 e 1440 nada muda de lugar.
 

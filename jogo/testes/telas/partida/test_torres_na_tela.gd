@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # Construir e evoluir a torre tocando no ponto do mapa, e ver a torre e as flechas (GDD §9 e §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")

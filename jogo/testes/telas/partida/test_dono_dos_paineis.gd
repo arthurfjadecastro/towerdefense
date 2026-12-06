@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # Um painel aberto de cada vez: castelo, card da torre, painel da onda e modo bandeira (GDD §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")

@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # A praia de Troia inteira jogada pela tela (R1, #118): a `TelaPartida` com a fase do catálogo, sem o
 # processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
@@ -63,6 +63,7 @@ static var _resumos_do_replay := {}
 
 ## A tela vive entre os testes do arquivo (a partida roda uma vez só) e sai no fim.
 func after_all() -> void:
+	super.after_all()
 	_jogo = null
 	_replay = null
 	_conferencia = null

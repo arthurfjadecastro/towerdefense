@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # Os botões de pausa tática e de velocidade e o que a pausa tática deixa fazer (GDD §3.2, D6 e
 # a decisão do pedido #69: só olhar o mapa e tocar em tropas e torres para ver as informações).
 

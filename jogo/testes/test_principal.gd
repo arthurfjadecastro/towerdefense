@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 
 
 func test_abre_na_tela_inicial() -> void:

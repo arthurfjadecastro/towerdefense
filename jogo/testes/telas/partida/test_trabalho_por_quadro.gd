@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # Nada é refeito por quadro sem necessidade (revisão do Marco 1): com o jogo parado, dez quadros não
 # refazem texto nenhum e uma mudança refaz uma vez só. O molde é o `regeracoes()` do DesenhoDeTorres.
 

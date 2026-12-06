@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 
 const ALTURAS := [1920, 2340, 2520, 1440]  # 9:16, 9:19,5, 9:21 e 3:4 (rede de segurança)
 const CENA := preload("res://telas/tela_inicial/tela_inicial.tscn")

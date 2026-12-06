@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # Avisos do combate (T7, #117): flechada de longe (H-06, GDD §11.4) e vida perdida (H-02, GDD §3.4).
 # A lógica (`AvisosDoCombate`) é testada com eventos feitos à mão; os desenhos e a tela, por baixo.
 

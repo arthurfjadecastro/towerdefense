@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # O botão do painel da onda liga e desliga pela recusa do núcleo (`recusa_de_pedir_onda`), não por
 # regra da tela (GDD §3.1 e §3.2).
 

@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 
 var _vp: SubViewport
 var _card: CardDaTorre

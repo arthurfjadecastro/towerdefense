@@ -1,4 +1,4 @@
-extends GutTest
+extends "res://testes/apoio/base_de_tela.gd"
 # O menu de pausa (GDD §3.2: "um menu cobre o mapa, sem comandos"), o desistir com confirmação e a
 # pausa automática quando o aparelho tira o jogo da frente.
 
