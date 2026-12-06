@@ -18,10 +18,8 @@ const GASTAR_A_CADA := 100
 ## O que uma partida jogada deixou para os testes conferirem.
 class Jogada:
 	var partida: Partida
-	var menor_comida := 1 << 30
-	var menor_ouro := 1 << 30
-	var menores_vidas := 1 << 30
-	var maiores_vidas := -1
+	## O que foi visto passo a passo, por fora do registro.
+	var conferencia := Roteiro.Conferencia.new()
 	## Da tropa mandada de uma rota para outra: o passo da ordem, o da chegada e quantos passos da
 	## marcha ela ficou sem andar.
 	var passo_da_ordem := -1
@@ -121,10 +119,7 @@ func _jogar(com_defesa: bool) -> Jogada:
 				j.sem_andar += 1
 			if p.tropas.esta_no_ponto(travessia):
 				j.chegou = p.relogio.passo
-		j.menor_comida = mini(j.menor_comida, p.economia.comida)
-		j.menor_ouro = mini(j.menor_ouro, p.economia.ouro)
-		j.menores_vidas = mini(j.menores_vidas, p.vidas)
-		j.maiores_vidas = maxi(j.maiores_vidas, p.vidas)
+		j.conferencia.depois_do_passo(p)
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	return j
 
@@ -140,13 +135,6 @@ func _repetir_os_comandos(comandos: Array[Comando]) -> Partida:
 	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	Roteiro.repetir_comandos(self, p, comandos, LIMITE_DE_PASSOS, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)))
 	return p
-
-
-func _soma(lista: Array) -> int:
-	var total := 0
-	for n: int in lista:
-		total += n
-	return total
 
 
 func test_a_partida_com_defesa_termina_antes_do_limite() -> void:
@@ -207,41 +195,30 @@ func _estado_das_tropas(p: Partida) -> Array[String]:
 	return estado
 
 
-func test_o_registro_e_coerente() -> void:
+func _jogada_sem_defesa() -> Jogada:
+	if _sem_defesa == null:
+		_sem_defesa = _jogar(false)
+		gut.p("sem defesa: %d ms" % _sem_defesa.milissegundos)
+	return _sem_defesa
+
+
+## A partida com defesa vence sem perder vida: a conferência dela não exercita chegadas nem derrota.
+func test_o_registro_e_coerente_na_partida_com_defesa() -> void:
 	var j := _jogada_com_defesa()
-	var p := j.partida
-	var r := p.registro
-	var fase := p.fase
-	assert_eq(_soma(r.abates_por_fonte), r.abates, "abates por fonte somam os abates")
-	assert_eq(r.inimigos_criados, r.abates + _soma(r.chegadas_por_rota) + p.inimigos.size(),
-			"criados = abatidos + chegaram + vivos no fim")
-	assert_eq(_soma(r.vidas_perdidas_por_rota), fase.vidas - r.vidas_no_fim, "vidas perdidas por rota")
-	assert_eq(_soma(r.vidas_perdidas_por_onda), fase.vidas - r.vidas_no_fim, "vidas perdidas por onda")
-	assert_eq(r.vidas_no_fim, p.vidas)
-	assert_eq(r.tropas_compradas, r.compras_por_montagem + r.compras_por_repetir + r.compras_por_preset)
-	assert_eq(r.composicao_das_compras.size(), r.tropas_compradas, "uma composição por compra")
-	assert_eq(r.inicio_das_ondas.size(), 10)
-	assert_eq(p.economia.comida, fase.comida_inicial + r.comida_por_tempo + r.comida_por_abate
-			+ r.comida_por_retorno + r.comida_por_antecipacao - r.comida_gasta_em_tropas, "conta da Comida")
-	assert_eq(p.economia.ouro, fase.ouro_inicial + r.ouro_por_tempo + r.ouro_por_abate
-			+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres, "conta do Ouro")
-	assert_true(j.menor_comida >= 0, "Comida nunca negativa (menor %d)" % j.menor_comida)
-	assert_true(j.menor_ouro >= 0, "Ouro nunca negativo (menor %d)" % j.menor_ouro)
-	assert_true(j.menores_vidas >= 0 and j.maiores_vidas <= fase.vidas,
-			"vidas entre 0 e %d (de %d a %d)" % [fase.vidas, j.menores_vidas, j.maiores_vidas])
-	if r.resultado == Partida.Estado.DERROTA:
-		assert_eq(r.vidas_no_fim, 0)
-	else:
-		assert_eq(r.resultado, Partida.Estado.VITORIA)
-		assert_eq(p.inimigos.size(), 0)
+	j.conferencia.conferir(self, j.partida)
+	assert_eq(j.partida.registro.inicio_das_ondas.size(), 10)
+
+
+## A sem defesa perde: confere chegadas, vidas por rota e por onda e o ramo da derrota.
+func test_o_registro_e_coerente_na_partida_sem_defesa() -> void:
+	var j := _jogada_sem_defesa()
+	assert_gt(Roteiro.Conferencia.soma(j.partida.registro.chegadas_por_rota), 0, "houve chegadas")
+	j.conferencia.conferir(self, j.partida)
 
 
 func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
 	var com := _jogada_com_defesa().partida
-	if _sem_defesa == null:
-		_sem_defesa = _jogar(false)
-		gut.p("sem defesa: %d ms" % _sem_defesa.milissegundos)
-	var sem := _sem_defesa.partida
+	var sem := _jogada_sem_defesa().partida
 	assert_eq(sem.estado, Partida.Estado.DERROTA)
 	assert_gt(com.registro.abates, sem.registro.abates)
 	assert_gt(com.vidas, sem.vidas)

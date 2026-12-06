@@ -12,8 +12,13 @@ const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
 ## O roteiro olha o saldo e gasta a cada tantos quadros (25 quadros = 10 s de partida em 2x).
 const GASTAR_A_CADA := 25
-## Os arqueiros da travessia vão para mais perto do castelo na rota C, longe das outras tropas.
+## Os arqueiros da travessia vão para mais perto do castelo na rota B, longe das outras tropas.
+const ROTA_DA_TRAVESSIA := 1
 const DESTINO_DA_TRAVESSIA := 0.8
+## Só as rotas A e B recebem tropas; das torres (pontos 0, 2 e 3), só a do ponto 3 alcança o fim da
+## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
+const ROTAS_DEFENDIDAS := [0, 1]
+const PONTOS_DE_TORRE := [0, 2, 3]
 ## Quem joga não toca num ponto do mapa coberto pela barra de ações: o roteiro anda pela rota, de
 ## tanto em tanto, até achar um ponto livre, com esta folga em pixels.
 const PASSO_NA_ROTA := 0.02
@@ -38,11 +43,16 @@ class Jogo:
 
 
 static var _jogo: Jogo
+## O replay, só no núcleo, dos comandos que a tela deu, e o que foi visto passo a passo nele.
+static var _replay: Partida
+static var _conferencia: Roteiro.Conferencia
 
 
 ## A tela vive entre os testes do arquivo (a partida roda uma vez só) e sai no fim.
 func after_all() -> void:
 	_jogo = null
+	_replay = null
+	_conferencia = null
 	if is_instance_valid(_vp):
 		_vp.free()
 
@@ -151,7 +161,7 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 	_apertar(tela, "BotaoFecharCard")
 
 
-## Três torres; em cada rota 3 infantarias na frente e 2 arqueiros atrás; o reforço salvo no preset 1.
+## Três torres; nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás; o reforço salvo no preset 1.
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	# O painel só deixa pôr na montagem o que o saldo paga: o preset é salvo antes das compras.
@@ -163,9 +173,9 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoLimpar")
 	_apertar(tela, "BotaoFecharCastelo")
 	assert_false(tela.partida.tropas.preset_vazio(0), "o preset 1 foi salvo pela tela")
-	for indice: int in Roteiro.PONTOS_DE_TORRE:
+	for indice: int in PONTOS_DE_TORRE:
 		await _comprar_no_card(tela, indice)
-	for rota in 3:
+	for rota: int in ROTAS_DEFENDIDAS:
 		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.FRENTE))
 		_treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
 		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.ATRAS))
@@ -198,7 +208,7 @@ func _gastar(tela: TelaPartida, j: Jogo) -> void:
 		torre = Roteiro.torre_a_evoluir(p, pode_tocar)
 	if not Roteiro.cabe_o_reforco(p):
 		return
-	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
+	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
 	_apertar(tela, "BotaoCastelo")
@@ -228,14 +238,14 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 	assert_eq(p.ondas.iniciadas, antes + 1, "a onda %d foi antecipada pela tela" % seguinte)
 
 
-## Toca na tropa para selecionar e no chão da rota C para mandá-la.
+## Toca na tropa para selecionar e no chão da rota B para mandá-la.
 func _mandar_os_arqueiros(tela: TelaPartida) -> void:
 	var tropa := tela.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
 	assert_not_null(tropa, "a tropa da travessia está viva")
 	await _clicar(tela, tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, Roteiro.TROPA_DA_TRAVESSIA)
-	await _clicar(tela, tela.vista.na_tela(_ponto_livre(tela, 2, DESTINO_DA_TRAVESSIA, 1)))
-	assert_eq(tropa.ponto_de_defesa.rota, 2, "a ordem pelo toque mandou a tropa para a rota C")
+	await _clicar(tela, tela.vista.na_tela(_ponto_livre(tela, ROTA_DA_TRAVESSIA, DESTINO_DA_TRAVESSIA, 1)))
+	assert_eq(tropa.ponto_de_defesa.rota, ROTA_DA_TRAVESSIA, "a ordem pelo toque mandou a tropa para a rota B")
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
 
@@ -292,7 +302,7 @@ func _jogar() -> Jogo:
 	await wait_process_frames(2)
 	j.nos_no_fim = _contar_nos(tela)
 	j.milissegundos = Time.get_ticks_msec() - inicio
-	gut.p("fase pela tela: %s, %d quadros, %d ms, nós %d -> %d; torres cobertas pelas tropas (ponto: passo) %s" % [tela.partida.registro.valor_de("resultado"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_cobertas])
+	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres cobertas pelas tropas (ponto: passo) %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_cobertas])
 	return j
 
 
@@ -314,7 +324,7 @@ func test_a_fase_vai_ate_a_tela_de_resultado() -> void:
 func test_os_comandos_entraram_pela_tela() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var r := j.tela.partida.registro
-	assert_eq(r.torres_construidas, 3)
+	assert_eq(r.torres_construidas, PONTOS_DE_TORRE.size())
 	assert_gt(r.evolucoes_de_torre, 0)
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
@@ -386,12 +396,30 @@ func test_a_tela_nao_vaza_no() -> void:
 
 
 
+func _replay_pronto() -> Partida:
+	var j: Jogo = await _jogo_pronto()
+	if _replay == null:
+		var inicio := Time.get_ticks_msec()
+		_replay = Partida.new(Catalogo.fase(&"praia_de_troia"))
+		_conferencia = Roteiro.Conferencia.new()
+		Roteiro.repetir_comandos(self, _replay, j.tela.partida.comandos, LIMITE_DE_QUADROS * 8,
+				func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)), _conferencia.depois_do_passo)
+		gut.p("replay no núcleo: %d ms" % (Time.get_ticks_msec() - inicio))
+	return _replay
+
+
 ## A tela não muda a partida por fora dos comandos (desenho, seção 1): o replay, só no núcleo, da
 ## lista de comandos que a tela deu dá o mesmo registro.
 func test_o_replay_no_nucleo_dos_comandos_da_tela_da_o_mesmo_registro() -> void:
 	var j: Jogo = await _jogo_pronto()
-	var a := j.tela.partida
-	var b := Partida.new(Catalogo.fase(&"praia_de_troia"))
-	Roteiro.repetir_comandos(self, b, a.comandos, LIMITE_DE_QUADROS * 8, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)))
+	var b: Partida = await _replay_pronto()
 	assert_false(b.em_curso())
-	assert_eq(b.registro.como_texto(), a.registro.como_texto())
+	assert_eq(b.registro.como_texto(), j.tela.partida.registro.como_texto())
+
+
+## O registro da fase jogada pela tela, conferido passo a passo no replay (que é a mesma partida, pelo
+## teste acima); a rota C sem tropa deixa passar inimigos, então há vidas perdidas a conferir.
+func test_o_registro_da_fase_pela_tela_e_coerente_e_tem_vidas_perdidas() -> void:
+	var b: Partida = await _replay_pronto()
+	assert_gt(b.fase.vidas - b.registro.vidas_no_fim, 0, "perdeu vidas")
+	_conferencia.conferir(self, b)
