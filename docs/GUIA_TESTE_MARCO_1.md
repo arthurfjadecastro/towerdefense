@@ -119,7 +119,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel da onda estava aberto, ou se você estava escolhendo onde pôr a bandeira, isso se fecha. Com o painel do castelo ou o card de uma torre aberto, o botão **Pausa** fica escondido: feche-os antes. Um card de torre aberto não é fechado pela pausa tática.
+1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel da onda estava aberto, ou se você estava escolhendo onde pôr a bandeira, isso se fecha. Com o painel do castelo ou o card de uma torre aberto, o botão **Pausa** fica escondido: feche-os antes.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.
