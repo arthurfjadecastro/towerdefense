@@ -123,8 +123,24 @@ func montar(fase: FichaFase) -> void:
 
 
 ## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
-func enquadrar(area: Rect2) -> void:
-	Enquadramento.ajustar(camera, pontos_de_enquadramento(), area, INCLINACAO, FOV)
+## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado só
+## até aí e depois encostado no alto da área, para a sobra ficar embaixo e não entre o mapa e a barra.
+func enquadrar(area: Rect2, fim_maximo := INF) -> void:
+	var pontos := pontos_de_enquadramento()
+	if area.end.y <= fim_maximo:
+		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+		return
+	area.size.y = fim_maximo - area.position.y
+	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+	var topo := INF
+	var base := -INF
+	for ponto in pontos:
+		var y := camera.unproject_position(ponto).y
+		topo = minf(topo, y)
+		base = maxf(base, y)
+	# O mapa ocupa [topo, base]: uma área só desse tamanho (com 2 px de folga) o põe no alto dela.
+	area.size.y = base - topo + 2.0
+	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
 
 
 func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
