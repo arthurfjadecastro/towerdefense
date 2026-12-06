@@ -183,6 +183,11 @@ func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
 	return escolhido
 
 
+## O centro, na tela, do corpo da torre (o mesmo retângulo que o `torre_na_tela` usa).
+func centro_da_torre_na_tela(torre: Torre) -> Vector2:
+	return _area_da_torre_na_tela(torre).get_center()
+
+
 func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 	return no_mapa(ponto_da_tela) != Vector2.INF
 
