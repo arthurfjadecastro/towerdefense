@@ -33,7 +33,9 @@
 
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima.
 - À direita, embaixo: os botões **Pausa**, **1x**, **Bandeira** e **Castelo**.
+- Esses quatro botões somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
 - O castelo fica embaixo, no fim das três rotas.
+- A bandeira é a pequena bandeira amarela no mapa. No começo ela está no portão do castelo.
 
 ### Começar a primeira onda
 
@@ -43,37 +45,48 @@
 
 Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
 
+### Mover a bandeira (faça isso antes de treinar)
+
+A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
+
+1. Toque em **Bandeira** (na barra da direita ou dentro do painel do castelo).
+2. Embaixo aparece "Toque no mapa para mover a bandeira".
+3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo.
+4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
+
+Para desistir de mover, toque em **Cancelar**.
+
 ### Treinar uma tropa
 
-1. Toque em **Castelo** (ou no próprio castelo).
+1. Toque em **Castelo**.
 2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade.
-3. A linha de cima mostra quantas unidades e quanto custa.
-4. Toque no botão grande, "Enviar para a rota ...".
-5. A tropa nasce no castelo e anda até a bandeira.
+3. A linha de cima do painel mostra quantas unidades e quanto custa.
+4. Toque no botão grande de enviar:
+   - com a bandeira no portão, ele diz **Enviar para o castelo**, e a tropa fica no portão;
+   - com a bandeira numa rota, ele diz **Enviar para a rota A** (ou B, ou C), e a tropa anda até a bandeira.
+5. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
 
 Carta vermelha: falta Comida. Carta apagada: a tropa já tem 10.
+
+Tocar no próprio castelo também abre o painel, mas só sem tropa selecionada: com uma tropa selecionada, o toque no castelo manda a tropa para lá.
 
 ### Repetir a última tropa
 
 1. Abra o **Castelo**.
-2. Toque em **Repetir**. Compra na hora uma tropa igual à última.
+2. Toque em **Repetir**. Compra na hora uma tropa igual à última e manda para a bandeira.
+3. Toque em **Fechar**.
 
 ### Salvar e usar um preset
+
+Os presets começam vazios ("(vazio)"). As cartas só aceitam o que a Comida paga: salve o preset quando tiver Comida para montá-lo.
 
 1. Abra o **Castelo** e monte a tropa nas cartas.
 2. Toque em **Salvar preset**.
 3. Toque no preset onde quer guardar ("Salvar em ...").
-4. Para usar: toque no preset e depois em "Enviar para a rota ...".
+4. Toque em **Limpar** se não quiser comprar agora.
+5. Para usar: toque no preset e depois no botão de enviar.
 
 O preset fica guardado no aparelho para a próxima partida.
-
-### Mover a bandeira
-
-1. Toque em **Bandeira** (na barra ou dentro do painel do castelo).
-2. Toque no lugar do mapa onde quer a bandeira.
-3. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
-
-Para desistir de mover, toque em **Cancelar**.
 
 ### Mandar uma tropa para outro lugar
 
@@ -91,6 +104,8 @@ Tocar de novo na tropa selecionada tira a seleção.
 4. Para evoluir, toque na torre e depois em **Evoluir**.
 5. Toque em **Fechar** para sair do card.
 
+Se faltar Ouro, o card diz "Falta Ouro" e o botão fica apagado.
+
 ### Antecipar uma onda
 
 O sinalizador da próxima onda só aparece nos últimos 15 segundos da espera.
@@ -102,7 +117,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**.
+1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel do castelo estava aberto, ele fecha.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.
