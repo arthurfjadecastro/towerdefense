@@ -74,15 +74,16 @@ func _tropas() -> Tropas:
 	return Fabrica.tropas_sobre(fase, mapa)
 
 
-func test_centro_do_alcance_e_onde_ela_esta() -> void:
+func test_centro_do_alcance_e_sempre_o_ponto_de_defesa() -> void:
+	# #157: o alcance vale onde ela defende; em marcha ela não tem alcance em uso [C]. Mudou: antes,
+	# andando, era a posição atual.
 	var tropas := _tropas()
 	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
 	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -15))
-	# Mandada para outro ponto, mede de onde está, não do ponto de defesa novo.
 	tropas.definir_ponto(tropa, Posicao.na_rota(0, 2.0))
-	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -15))
+	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -23))
 	tropa.posicao = Posicao.na_rota(0, 8.0)
-	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -17))
+	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -23))
 
 
 func test_situacao_da_tropa_parada_no_ponto_ou_andando() -> void:

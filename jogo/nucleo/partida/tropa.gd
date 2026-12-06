@@ -32,10 +32,10 @@ func alcance_do_corpo_a_corpo() -> float:
 	return maxf(maior_raio(false), 0.0)
 
 
-## Onde o raio dela é medido agora (GDD §11.1 e §5.3): onde ela está. Parada, é o ponto de defesa;
-## andando, a posição atual.
+## Onde o raio dela é medido (GDD §11.1; decisão #105): o ponto de defesa, onde ela defende. Em
+## marcha ela está fora do combate e não tem alcance em uso (#157) [C].
 func centro_do_alcance(mapa: Mapa) -> Vector2:
-	return mapa.ponto_de(posicao)
+	return mapa.ponto_de(ponto_de_defesa)
 
 
 ## Chegou ao ponto de defesa (e está nele).

@@ -15,7 +15,7 @@ extends RefCounted
 ## alvo em linha reta (de uma presa, de um arqueiro inimigo).
 class Grupo:
 	var tropa: Tropa
-	## De onde o alcance é medido: onde a tropa está, o ponto de defesa.
+	## De onde o alcance é medido: o ponto de defesa (`Tropa.centro_do_alcance`).
 	var posicao: Posicao
 	## A mesma, no mapa.
 	var ponto: Vector2
@@ -37,12 +37,12 @@ class Grupo:
 	func _init(da_tropa: Tropa, mapa: Mapa) -> void:
 		tropa = da_tropa
 		_mapa = mapa
-		posicao = tropa.posicao
+		posicao = tropa.ponto_de_defesa
 		ponto = tropa.centro_do_alcance(mapa)
 		for unidade in tropa.unidades:
 			alcance = maxf(alcance, unidade.ficha.raio)
 
-	## A distância a pé de onde ela está até o portão.
+	## A distância a pé do ponto de defesa até o portão.
 	func falta() -> float:
 		if is_nan(_falta):
 			_falta = _mapa.distancia_a_pe(posicao, Posicao.no_castelo(_mapa.portao))
