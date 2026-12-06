@@ -138,7 +138,7 @@ func test_quem_fica_livre_bloqueia_o_excedente_ao_alcance_pela_posicao_real() ->
 	assert_true(c.fora_da_rota, "bloqueado, ele luta onde está")
 
 
-func test_a_presa_e_a_mais_proxima_e_arqueiros_nao_bloqueiam() -> void:
+func test_a_presa_e_a_mais_proxima_e_so_ela_bloqueia_ao_ser_alcancada() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(3))
 	var meio := tropa.unidades[1]
 	var inimigo := _inimigo()
@@ -152,11 +152,15 @@ func test_a_presa_e_a_mais_proxima_e_arqueiros_nao_bloqueiam() -> void:
 	# Anda 3 − 1 = 2 u até o contato: 40 passos (141 a 180), e bate na 180.
 	_ate_a_chamada(179)
 	assert_eq(meio.vida, 100.0)
+	assert_eq(inimigo.bloqueador, 0, "arqueiro não bloqueia pelo alcance da tropa")
 	_ate_a_chamada(180)
 	assert_eq(meio.vida, 90.0)
-	assert_eq(inimigo.bloqueador, 0, "arqueiro não bloqueia")
-	for unidade in tropa.unidades:
-		assert_eq(unidade.alvo, 0)
+	# Mudou na N17 (#146, opção B): alcançado, o arqueiro do meio vira o bloqueador dele; os outros
+	# não.
+	assert_eq(inimigo.bloqueador, meio.id, "o arqueiro alcançado o bloqueia")
+	assert_eq(meio.alvo, inimigo.id)
+	assert_eq(tropa.unidades[0].alvo, 0)
+	assert_eq(tropa.unidades[2].alvo, 0)
 	assert_almost_eq(inimigo.s, 7.0, 0.0001)
 
 
@@ -476,14 +480,16 @@ func test_a_tropa_da_rota_vizinha_nao_bloqueia_quem_saiu_do_caminho_perto_dela()
 	# 2,53 u do ponto (-2,-15) da tropa de infantarias da rota 1. Em linha reta está ao alcance; a pé,
 	# do s 7,05 até o ponto, são 12,95 + 2,0431 + 10,4174 = 25,41 u, menos o desvio (1,99 u da
 	# posição real ao ponto do caminho, (0,-17,95)): mais que 3. Ela não o bloqueia.
-	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
+	# Mudou na N17 (#146, opção B): no contato, na 181, o arqueiro alcançado passa a bloqueá-lo. Daí
+	# ele está bloqueado perto da vizinha, que também não ajuda contra ele (a ajuda mede a pé).
+	var arqueiros := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros(2))
 	var vizinha := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
 	var inimigo := _inimigo()
 	_ate_a_chamada(142)
 	assert_ne(inimigo.presa, 0)
 	for n in range(143, 400):
 		_ate_a_chamada(n)
-		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_eq(inimigo.bloqueador, 0 if n < 181 else arqueiros.unidades[0].id, "chamada %d" % n)
 		for unidade in vizinha.unidades:
 			assert_eq(unidade.alvo, 0, "chamada %d" % n)
 	assert_lt(Ajuda.ponto_do(partida, inimigo).distance_to(Vector2(-2, -15)), 3.0, "em linha reta, perto da vizinha")
