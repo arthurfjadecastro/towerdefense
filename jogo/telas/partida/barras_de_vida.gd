@@ -79,7 +79,8 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 		for i in centros.size():
 			# A borda de trás do grupo: o 2º círculo, afastado da câmera, na altura das peças.
 			var tras := Vector3(centros[i].x, 1.2, centros[i].y - DesenhoDeInimigos.RAIO_DO_2O_CIRCULO)
-			_novos_centros_dos_contadores.append(vista.camera.unproject_position(tras) - Vector2(0, FOLGA_DO_CONTADOR * escala))
+			var na_tela := vista.camera.unproject_position(tras)
+			_novos_centros_dos_contadores.append(na_tela - Vector2(0, FOLGA_DO_CONTADOR * escala))
 			_novos_quantos_dos_contadores.append(quantos[i])
 	if (_novos_centros == _centros and _novas_fracoes == _fracoes
 			and _novos_do_jogador == _do_jogador

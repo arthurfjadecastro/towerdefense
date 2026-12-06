@@ -11,8 +11,9 @@ extends RefCounted
 const DURACAO_DAS_FLECHAS := 2.0
 const DURACAO_DAS_VIDAS := 1.0
 const DURACAO_DO_MARCADOR := 1.5
-## Folga para somas de quadros pequenos não deixarem um aviso vivo por erro de conta.
+## A travessia fica acesa este tempo, depois apagada o mesmo tempo, e assim por diante.
 const MEIO_CICLO_DO_PISCAR := 0.25
+## Folga para somas de quadros pequenos não deixarem um aviso vivo por erro de conta.
 const FOLGA := 0.000001
 
 ## Por tropa sob flechas, no mesmo índice: o id dela, o tempo que falta e o id do último atirador

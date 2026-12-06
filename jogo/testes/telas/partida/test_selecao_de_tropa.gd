@@ -652,6 +652,9 @@ func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_mu
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
 		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "fora da barra do topo em %d" % altura)
 		assert_false(rect.intersects(tela.get_node("%BarraDeAcoes").get_global_rect()), "fora da barra de ações em %d" % altura)
+		var sinalizadores: Array[Node] = tela.get_node("%Sinalizadores").get_children()
+		assert_gt(sinalizadores.size(), 0, "há sinalizador para conferir em %d (antes da 1ª onda há o de começar)" % altura)
+		assert_true((sinalizadores[0] as Control).visible, "e ele está visível em %d" % altura)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
 		await wait_process_frames(1)

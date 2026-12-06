@@ -402,3 +402,26 @@ func test_na_tela_a_derrota_mostra_a_linha_das_vidas_por_rota() -> void:
 	var texto: String = tela.get_node("%ResumoDoResultado").text
 	assert_true(texto.ends_with("Vidas perdidas por rota: A 0, B 2, C 0"), texto)
 	assert_eq(texto.count("Vidas perdidas por rota"), 1)
+
+
+func test_na_tela_a_travessia_que_pisca_nao_muda_de_fase_em_pausa_tatica_nem_de_menu() -> void:
+	var tela := await _tela()
+	tela.partida.eventos.emitir(Evento.Tipo.INIMIGO_CHEGOU, 1, 2, 1)
+	tela._process(0.0625)
+	var avisos_no_chao: DesenhoDosAvisos = tela._leituras.desenho_dos_avisos
+	assert_true(avisos_no_chao.travessia_visivel(2), "acesa")
+	var gravadas := avisos_no_chao.visibilidades_gravadas
+	for pausa in [Relogio.Pausa.TATICA, Relogio.Pausa.MENU]:
+		if pausa == Relogio.Pausa.TATICA:
+			tela.partida.relogio.pausar_tatica()
+		else:
+			tela.partida.relogio.pausar_menu()
+		for _i in 8:
+			tela._process(0.5)
+		assert_true(avisos_no_chao.travessia_visivel(2), "continua acesa na pausa %d" % pausa)
+		assert_eq(avisos_no_chao.visibilidades_gravadas, gravadas, "nenhuma gravação na pausa %d" % pausa)
+		tela.partida.relogio.retomar()
+		tela.partida.relogio.retomar()
+	tela._process(0.3125)
+	assert_false(avisos_no_chao.travessia_visivel(2), "solta a pausa: volta a alternar")
+	assert_eq(avisos_no_chao.visibilidades_gravadas, gravadas + 1)

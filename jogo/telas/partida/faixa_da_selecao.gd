@@ -1,7 +1,7 @@
 class_name FaixaDaSelecao
 extends PanelContainer
-## O texto da tropa selecionada (GDD §5.3 e §13), numa faixa embaixo da área do mapa, de uma linha (duas quando a tropa anda e o texto não cabe), no
-## mesmo lugar dos painéis de baixo. Fica fora da barra do topo: a linha da onda nunca some e nada
+## O texto da tropa selecionada (GDD §5.3 e §13), numa faixa embaixo da área do mapa, de uma linha
+## (duas quando a tropa anda e o texto não cabe), no mesmo lugar dos painéis de baixo. Fica fora da barra do topo: a linha da onda nunca some e nada
 ## muda de lugar. Não pega toque (a tropa selecionada recebe ordens pelo mapa) e a tela a esconde
 ## enquanto um painel de baixo está aberto, para nunca cobrir nem ser coberta por ele.
 

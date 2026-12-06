@@ -10,6 +10,7 @@ const CAMINHO_PADRAO := "user://registro_da_partida.txt"
 
 
 ## O texto do núcleo já traz a linha das vidas perdidas por rota; aqui entram as sete da tela.
+##
 ## `data` vem de fora (a tela usa `data_de_agora`) para o teste poder fixar.
 static func texto(partida: Partida, medidas: MedidasDaTela, versao: String, data: String) -> String:
 	var linhas: Array[String] = [
