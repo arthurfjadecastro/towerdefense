@@ -7,6 +7,8 @@ const COR := Color(0.95, 0.85, 0.2)
 const MASTRO := Vector3(0.15, 3.0, 0.15)
 const PANO := Vector3(1.2, 0.8, 0.1)
 
+var _posicoes_gravadas := 0
+
 
 func _init() -> void:
 	var material := StandardMaterial3D.new()
@@ -16,8 +18,17 @@ func _init() -> void:
 	_caixa(PANO, Vector3(MASTRO.x / 2.0 + PANO.x / 2.0, MASTRO.y - PANO.y / 2.0, 0), material)
 
 
+## Só grava a posição quando a bandeira se moveu.
 func atualizar(ponto_do_mapa: Vector2) -> void:
-	position = Vector3(ponto_do_mapa.x, 0.0, ponto_do_mapa.y)
+	var nova := Vector3(ponto_do_mapa.x, 0.0, ponto_do_mapa.y)
+	if position != nova:
+		position = nova
+		_posicoes_gravadas += 1
+
+
+## Quantas vezes a posição foi gravada (os testes conferem).
+func posicoes_gravadas() -> int:
+	return _posicoes_gravadas
 
 
 func posicao() -> Vector3:

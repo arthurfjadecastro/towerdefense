@@ -43,3 +43,15 @@ func test_na_tela_mover_a_bandeira_muda_o_desenho_no_proximo_quadro() -> void:
 	var posicao := tela.desenho_da_bandeira.posicao()
 	assert_almost_eq(posicao.x, 0.0, 0.001)
 	assert_almost_eq(posicao.z, -15.0, 0.001)
+
+
+func test_so_grava_a_posicao_quando_a_bandeira_se_move() -> void:
+	var desenho: DesenhoDaBandeira = add_child_autofree(DesenhoDaBandeira.new())
+	desenho.atualizar(Vector2(4, -6))
+	var antes := desenho.posicoes_gravadas()
+	for _i in 10:
+		desenho.atualizar(Vector2(4, -6))
+	assert_eq(desenho.posicoes_gravadas(), antes)
+	desenho.atualizar(Vector2(5, -6))
+	assert_eq(desenho.posicoes_gravadas(), antes + 1)
+	assert_eq(desenho.posicao(), Vector3(5, 0, -6))

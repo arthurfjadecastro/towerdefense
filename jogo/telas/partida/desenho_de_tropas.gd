@@ -30,8 +30,10 @@ var _numeros: Array[Label3D] = []
 var _usadas := 0
 var _destacada := 0
 var _numeros_usados := 0
-## Um material por cor, repartido entre as peças.
+## Os 6 materiais (três linhas, tropa de id par e ímpar), montados uma vez: por linha, [par, ímpar].
 var _materiais: Dictionary = {}
+## Quantas posições de peça foram gravadas (só quando mudaram; os testes conferem).
+var _posicoes_gravadas := 0
 
 
 func _init() -> void:
@@ -39,6 +41,12 @@ func _init() -> void:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
 		_malhas[linha] = caixa
+		_materiais[linha] = [_novo_material(_cor_de(linha, 0)), _novo_material(_cor_de(linha, 1))]
+
+
+## Quantas posições de peça e de número foram gravadas: quem não se mexeu não conta.
+func posicoes_gravadas() -> int:
+	return _posicoes_gravadas
 
 
 func atualizar(tropas: Array[Tropa]) -> void:
@@ -127,8 +135,11 @@ func _desenhar_unidade(unidade: Unidade, id_da_tropa: int) -> void:
 	var peca := _peca(_usadas, linha)
 	_usadas += 1
 	var altura: float = (TAMANHOS[linha] as Vector3).y
-	peca.position = Vector3(unidade.pos.x, altura / 2.0, unidade.pos.y)
-	var material := _material(_cor_de(linha, id_da_tropa))
+	var posicao := Vector3(unidade.pos.x, altura / 2.0, unidade.pos.y)
+	if peca.position != posicao:
+		peca.position = posicao
+		_posicoes_gravadas += 1
+	var material := _material_de(linha, id_da_tropa)
 	if peca.material_override != material:
 		peca.material_override = material
 	if not peca.visible:
@@ -140,7 +151,9 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 		_numeros.append(_novo_numero())
 	var numero := _numeros[_numeros_usados]
 	_numeros_usados += 1
-	numero.position = posicao
+	if numero.position != posicao:
+		numero.position = posicao
+		_posicoes_gravadas += 1
 	var texto := str(id_da_tropa)
 	if numero.text != texto:
 		numero.text = texto
@@ -176,16 +189,19 @@ func _novo_numero() -> Label3D:
 	return numero
 
 
-func _material(cor: Color) -> StandardMaterial3D:
-	if not _materiais.has(cor):
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = cor
-		_materiais[cor] = material
-	return _materiais[cor]
+func _material_de(linha: FichaUnidade.Linha, id_da_tropa: int) -> StandardMaterial3D:
+	var por_paridade: Array = _materiais[linha]
+	return por_paridade[id_da_tropa % 2]
 
 
-func _cor_de(linha: FichaUnidade.Linha, id_da_tropa: int) -> Color:
+func _novo_material(cor: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = cor
+	return material
+
+
+static func _cor_de(linha: FichaUnidade.Linha, id_da_tropa: int) -> Color:
 	var base := COR_INFANTARIA
 	if linha == FichaUnidade.Linha.ARQUEIRO:
 		base = COR_ARQUEIRO
