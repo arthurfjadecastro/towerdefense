@@ -83,7 +83,7 @@ func test_um_toque_abre_o_painel_sem_comecar_a_onda() -> void:
 	tela.tocar_sinalizador(0, 1000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 3")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de teste")
+	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes")
 	assert_eq(tela.get_node("%BotaoDaOnda").text, "Começar")
 	assert_false(tela.partida.ondas.ja_comecou())
 

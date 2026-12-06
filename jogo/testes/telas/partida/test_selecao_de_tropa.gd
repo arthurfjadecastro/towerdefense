@@ -95,7 +95,7 @@ func test_tocar_na_tropa_seleciona_e_mostra_raio_texto_e_destaque() -> void:
 	assert_eq(tela.tropa_selecionada, 1)
 	tela._process(0.05)
 	assert_true(tela.desenho_da_selecao.raio_visivel())
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias")
 	assert_eq(tela.desenho_de_tropas.cor_do_numero(0), AMARELO)
 	assert_eq(_ordens(tela).size(), 0)
 
@@ -117,10 +117,10 @@ func test_o_texto_conta_as_unidades_na_ordem_infantaria_arqueiro_cavalaria() -> 
 	var tropa := _tropa_no_ponto(tela, 1)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela._process(0.05)
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 3 Infantaria, 2 Arqueiro")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 3 Infantarias, 2 Arqueiros")
 	tropa.unidades.pop_front()
 	tela._process(0.05)
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria, 2 Arqueiro", "só as vivas")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias, 2 Arqueiros", "só as vivas")
 
 
 func test_duas_tropas_no_mesmo_ponto_o_toque_pega_a_do_centro_mais_perto() -> void:
@@ -393,7 +393,7 @@ func test_a_selecao_tem_faixa_propria_e_o_texto_da_onda_continua_visivel_e_igual
 	assert_eq(onda.text, texto_da_onda, "e segue com o mesmo texto")
 	assert_true(faixa.visible)
 	assert_true(tela.get_node("%TextoDaSelecao").is_visible_in_tree())
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria", "a faixa mostra a composição")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias", "a faixa mostra a composição")
 	assert_false(barra.is_ancestor_of(tela.get_node("%TextoDaSelecao")), "o texto não está na barra")
 	assert_eq(barra.get_combined_minimum_size().y, altura)
 	assert_eq(tela._area_do_mapa(), area)
@@ -528,7 +528,7 @@ func test_parada_no_ponto_o_raio_fica_no_ponto_de_defesa_e_o_texto_nao_diz_estad
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela._process(0.05)
 	assert_eq(tela.desenho_da_selecao.centro_do_raio(), Vector2(0, -15))
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias")
 
 
 func test_em_marcha_o_raio_ja_esta_no_destino_no_primeiro_quadro_e_nao_se_mexe_enquanto_ela_anda() -> void:
@@ -554,7 +554,7 @@ func test_em_marcha_o_texto_diz_que_anda_e_ao_chegar_volta_ao_normal() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	await _mandar_para_longe_e_selecionar(tela, tropa)
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria · " + TEXTO_ANDANDO)
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias · " + TEXTO_ANDANDO)
 	var chegou := false
 	for _i in 2000:
 		tela.partida.avancar_passo()
@@ -564,7 +564,7 @@ func test_em_marcha_o_texto_diz_que_anda_e_ao_chegar_volta_ao_normal() -> void:
 			break
 	assert_true(chegou)
 	tela._process(0.0)
-	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria")
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias")
 
 
 func test_tropa_mista_mostra_um_circulo_so_com_o_raio_dos_arqueiros() -> void:
@@ -661,3 +661,16 @@ func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_mu
 		tela._process(0.0)
 		await wait_process_frames(1)
 		assert_eq(faixa.get_global_rect(), primeiro, "a altura não muda do 1º para o 2º quadro em %d" % altura)
+
+
+func test_o_texto_usa_o_singular_so_com_uma_unidade_da_linha() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela, 1)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tropa.unidades.pop_front()
+	for i in tropa.unidades.size():
+		if tropa.unidades[i].ficha.linha == FichaUnidade.Linha.ARQUEIRO:
+			tropa.unidades.remove_at(i)
+			break
+	tela._process(0.05)
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantarias, 1 Arqueiro")

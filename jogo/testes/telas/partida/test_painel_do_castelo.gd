@@ -71,9 +71,19 @@ func test_montagem_mostra_o_custo_acumulado_e_a_contagem_por_nome() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	_tocar_carta(1)
-	assert_eq(_no("TextoDaMontagem").text, "Tropa 3 de 10 · 190 de Comida\n2 Infantaria, 1 Arqueiro")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 3 de 10 · 190 de Comida\n2 Infantarias, 1 Arqueiro")
 	assert_false(_no("BotaoConfirmar").disabled)
 	assert_eq(_no("BotaoConfirmar").text, "Confirmar (190 de Comida)\nA tropa espera no portão")
+
+
+func test_contagem_da_montagem_no_singular_com_um_e_no_plural_com_dois() -> void:
+	_montar()
+	_tocar_carta(1)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 1 de 10 · 50 de Comida
+1 Arqueiro")
+	_tocar_carta(1)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 100 de Comida
+2 Arqueiros")
 
 
 func test_com_uma_unidade_so_confirmar_fica_desligado() -> void:
@@ -300,7 +310,7 @@ func test_linha_de_ajuda_com_tudo_vazio_e_some_com_a_montagem_ou_o_primeiro_pres
 	_presets_vazios()
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\n" + PainelDoCastelo.AJUDA_DO_PRESET)
 	_tocar_carta(0, 2)
-	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 140 de Comida\n2 Infantaria")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 140 de Comida\n2 Infantarias")
 	_painel.limpar_montagem()
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\n" + PainelDoCastelo.AJUDA_DO_PRESET)
 	var duas := Fabrica.lista([_fichas[0], _fichas[0]])

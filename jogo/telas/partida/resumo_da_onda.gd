@@ -45,12 +45,12 @@ static func nome_da_rota(indice: int) -> String:
 	return str(indice + 1)
 
 
-## Uma linha por rota: "Rota B: 8 Inimigo X, 4 Inimigo Y".
+## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
 static func texto(onda: FichaOnda) -> String:
 	var linhas: Array[String] = []
 	for linha in por_rota(onda):
 		var partes: Array[String] = []
 		for item in linha["itens"]:
-			partes.append("%d %s" % [item["quantidade"], item["nome"]])
+			partes.append(Textos.contagem_de_inimigo(item["quantidade"], item["nome"]))
 		linhas.append("Rota %s: %s" % [nome_da_rota(linha["rota"]), ", ".join(partes)])
 	return "\n".join(linhas)

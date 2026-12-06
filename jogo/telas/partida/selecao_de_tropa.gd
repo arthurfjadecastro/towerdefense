@@ -159,7 +159,7 @@ func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
 			if unidade.ficha.linha == linha:
 				quantas += 1
 		if quantas > 0:
-			partes.append("%d %s" % [quantas, NOMES_DAS_LINHAS[linha]])
+			partes.append(Textos.contagem(quantas, NOMES_DAS_LINHAS[linha]))
 	var texto := "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
 	if situacao == &"andando":
 		texto += " · " + TEXTO_ANDANDO

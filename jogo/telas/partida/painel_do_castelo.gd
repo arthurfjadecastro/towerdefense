@@ -395,7 +395,7 @@ func _texto_da_montagem_agora() -> String:
 	for ficha in _cartas:
 		var quantas := _composicao.unidades.count(ficha)
 		if quantas > 0:
-			partes.append("%d %s" % [quantas, ficha.nome])
+			partes.append(Textos.contagem(quantas, ficha.nome))
 	return primeira + "\n" + ", ".join(partes)
 
 

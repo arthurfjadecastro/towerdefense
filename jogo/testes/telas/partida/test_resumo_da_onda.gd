@@ -26,7 +26,7 @@ func test_por_rota_soma_grupos_do_mesmo_inimigo() -> void:
 
 
 func test_texto_tem_uma_linha_por_rota() -> void:
-	assert_eq(ResumoDaOnda.texto(_onda_de_teste()), "Rota A: 4 Inimigo de teste\nRota B: 5 Inimigo de teste")
+	assert_eq(ResumoDaOnda.texto(_onda_de_teste()), "Rota A: 4 Inimigo de testes\nRota B: 5 Inimigo de testes")
 
 
 func test_nomes_das_rotas() -> void:
@@ -56,4 +56,12 @@ func test_inimigos_diferentes_na_mesma_rota_seguem_a_ordem_da_ficha() -> void:
 		Fabrica.grupo(outro, 2, 0),
 		Fabrica.grupo(Fabrica.inimigo(), 3, 0),
 	]
-	assert_eq(ResumoDaOnda.texto(Fabrica.onda(grupos)), "Rota A: 4 Inimigo de teste, 2 Outro")
+	assert_eq(ResumoDaOnda.texto(Fabrica.onda(grupos)), "Rota A: 4 Inimigo de testes, 2 Outros")
+
+
+func test_inimigo_dos_dados_vai_ao_plural_pronto_so_com_mais_de_um() -> void:
+	var ficha := Catalogo.unidade(&"fraco_infantaria_2")
+	var varios: Array[FichaGrupoDeOnda] = [Fabrica.grupo(ficha, 3, 0), Fabrica.grupo(ficha, 5, 0)]
+	assert_eq(ResumoDaOnda.texto(Fabrica.onda(varios)), "Rota A: 8 Fracos de infantaria, nível 2")
+	var um: Array[FichaGrupoDeOnda] = [Fabrica.grupo(ficha, 1, 0)]
+	assert_eq(ResumoDaOnda.texto(Fabrica.onda(um)), "Rota A: 1 Fraco de infantaria, nível 2")
