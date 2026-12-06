@@ -290,12 +290,14 @@ func _atualizar_a_carta(indice: int) -> void:
 	carta.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if motivo == Composicao.CHEIA else Color.WHITE
 
 
-## Por que mais uma unidade da carta `indice` não entra agora: vazio, `Composicao.SEM_SALDO` ou `Composicao.CHEIA`.
+## Só para os testes: a tela não usa. Por que mais uma unidade da carta `indice` não entra agora: vazio,
+## `Composicao.SEM_SALDO` ou `Composicao.CHEIA`.
 func motivo_da_carta(indice: int) -> StringName:
 	return _motivos_das_cartas[indice]
 
 
-## O fundo que a carta mostra agora (o do estilo desligado, se ela está desligada).
+## Só para os testes: a tela não usa. O fundo que a carta mostra agora (o do estilo desligado, se ela
+## está desligada). O teste lê a cor real do estilo, não a constante, para provar o que o olho vê.
 func cor_de_fundo_da_carta(indice: int) -> Color:
 	var carta := _botoes_das_cartas[indice]
 	var estilo := carta.get_theme_stylebox("disabled" if carta.disabled else "normal") as StyleBoxFlat
