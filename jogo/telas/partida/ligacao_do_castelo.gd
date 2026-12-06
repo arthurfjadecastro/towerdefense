@@ -72,12 +72,12 @@ func atualizar() -> void:
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _destino, _pode_repetir)
 
 
-## O botão de confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
+## A segunda linha do Confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
 func texto_do_destino() -> String:
 	var bandeira := _partida.bandeira
 	if bandeira.esta_no_castelo():
-		return "Enviar para o castelo"
-	return "Enviar para a rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
+		return "A tropa espera no portão"
+	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
 
 
 ## Compra aceita: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.

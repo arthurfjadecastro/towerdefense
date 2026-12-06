@@ -143,11 +143,13 @@ func test_repetir_compra_uma_tropa_igual() -> void:
 func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
 	var tela := await _montar()
 	_abrir(tela)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para o castelo")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar
+A tropa espera no portão")
 	tela.partida.mover_bandeira(Vector2(-15, 0))
 	tela._process(0.05)
 	assert_eq(tela.partida.bandeira.rota, 1)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para a rota B")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar
+A tropa vai para a bandeira, na rota B")
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -398,3 +400,28 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	var alto := tela.vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
 	tela.tocar_no_mapa(alto)
 	assert_true(_painel(tela).visible)
+
+
+## T13 (#166): na tela inteira, o Confirmar com o pior texto (tropa cheia de cavalarias e o destino
+## mais longo) cabe no botão, sem cortar, nas quatro alturas.
+func test_o_confirmar_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 100000
+		tela.partida.mover_bandeira(Vector2(-15, 0))
+		_abrir(tela)
+		_carta(tela, 2, Composicao.MAXIMO_DE_UNIDADES)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var botao: Button = tela.get_node("%BotaoConfirmar")
+		var contexto := "altura %d" % altura
+		assert_eq(botao.text, "Confirmar (1100 de Comida)\nA tropa vai para a bandeira, na rota B", contexto)
+		assert_false(botao.disabled, contexto)
+		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
+		var acao: Label = botao.find_child("Acao", true, false)
+		var detalhe: Label = botao.find_child("Detalhe", true, false)
+		assert_eq(acao.get_line_count(), 1, contexto)
+		assert_eq(detalhe.get_line_count(), 1, contexto)
+		var conteudo := botao.get_child(0) as Control
+		assert_lte(conteudo.get_global_rect().size.y, botao.get_global_rect().size.y, contexto + ": o texto cabe na altura do botão")
+		assert_lte(botao.get_global_rect().end.x, 1080.0, contexto)
