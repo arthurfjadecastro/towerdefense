@@ -74,14 +74,27 @@ func test_em_1920_e_em_1440_o_mapa_fica_onde_estava() -> void:
 	_confere_caixa(_caixa(await _montar(1440)), CAIXA_EM_1440, "1440")
 
 
-## De 1920 para cima a caixa do mapa na tela é a de 1920 (topo, largura e altura), sem degrau em 1921;
-## a sobra de tela fica toda embaixo.
-func test_de_1920_para_cima_a_caixa_do_mapa_e_a_de_1920() -> void:
+## De 1920 para cima o mapa fica no alto, com a folga de 1920 embaixo da barra e a sobra de tela toda
+## embaixo. Pode ficar um pouco menor que em 1920 e muda pouco de uma altura alta para outra (sem tremor
+## quando a barra do navegador do celular aparece e some).
+func test_nas_telas_altas_o_mapa_fica_no_alto_com_a_folga_de_1920_e_igual_em_toda_altura() -> void:
+	var de_1920 := _chao(await _montar(1920))
+	var primeiro := Rect2()
 	for altura in [1921, 2000, 2160, 2340, 2400, 2520, 2600]:
 		var tela := await _montar(altura)
-		_confere_caixa(_caixa(tela), CAIXA_EM_1920, str(altura), 1.0)
+		var chao := _chao(tela)
+		assert_almost_eq(chao.position.y, de_1920.position.y, 3.0, "topo em %d" % altura)
+		assert_between(chao.size.x, de_1920.size.x * 0.95, de_1920.size.x + 0.5, "largura em %d" % altura)
+		assert_between(chao.size.y, de_1920.size.y * 0.95, de_1920.size.y + 0.5, "altura em %d" % altura)
+		if primeiro.size == Vector2.ZERO:
+			primeiro = chao
+		# O topo é o mesmo em toda altura; a largura e a altura mudam um pouco (a perspectiva depende da
+		# altura da tela): até 5 px na largura e 30 px (2%) na altura.
+		assert_almost_eq(chao.position.y, primeiro.position.y, 1.0, "topo igual ao de 1921 em %d" % altura)
+		assert_almost_eq(chao.size.x, primeiro.size.x, 5.0, "largura parecida com a de 1921 em %d" % altura)
+		assert_almost_eq(chao.size.y, primeiro.size.y, 30.0, "altura parecida com a de 1921 em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_gte(_chao(tela).position.y, barra.end.y, "o mapa não entra na barra em %d" % altura)
+		assert_gte(chao.position.y, barra.end.y, "o mapa não entra na barra em %d" % altura)
 
 
 func test_o_painel_do_castelo_aberto_cobre_menos_do_mapa_nas_telas_altas() -> void:

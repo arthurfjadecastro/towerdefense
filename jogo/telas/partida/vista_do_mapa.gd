@@ -25,6 +25,10 @@ const ALFA_DO_CASTELO := 0.45
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
 const MARGEM_DOS_LIMITES := 2.0
+## Nas telas altas: a folga entre a área do mapa e o topo do chão numa tela de 1920 (medida).
+const FOLGA_DO_TOPO_NAS_TELAS_ALTAS := 44.0
+## Quanto a câmera anda em z para medir a inclinação da correção do topo.
+const PASSO_DA_CORRECAO := 0.05
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
 const FAIXA_DO_MAR := 3.0
@@ -52,8 +56,6 @@ const Y_DO_PONTO_DE_TORRE := 0.15
 
 var camera: Camera3D
 
-## Altura da tela de referência quando a câmera usa a projeção em frustum das telas altas; 0 na perspectiva.
-var _referencia_do_frustum := 0.0
 var _fase: FichaFase
 ## Um material por peça de cada rota, na ordem das rotas da fase.
 var _materiais_das_rotas: Array[Array] = []
@@ -125,39 +127,42 @@ func montar(fase: FichaFase) -> void:
 
 
 ## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
-## Enquadra o mapa em `area`. Em tela mais alta que `altura_de_referencia` (telas altas) o mapa fica
-## exatamente como numa tela dessa altura: a área perde a sobra de baixo (mesmo topo, mesmo tamanho) e a
-## câmera usa a projeção de uma tela de referência (mesmo tamanho de pixel, mesmo centro da imagem). A
-## sobra fica toda embaixo. Sem referência (0) a área vale inteira.
-func enquadrar(area: Rect2, altura_de_referencia := 0.0) -> void:
-	var altura := camera.get_viewport().get_visible_rect().size.y
-	if altura_de_referencia > 0.0 and altura > altura_de_referencia:
-		area.size.y -= altura - altura_de_referencia
-		_projetar_como_na_altura(altura, altura_de_referencia)
-	else:
-		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		_referencia_do_frustum = 0.0
-	Enquadramento.ajustar(camera, pontos_de_enquadramento(), area, INCLINACAO, FOV)
+## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado primeiro
+## na área de uma tela de 1920 e depois de novo numa área só do tamanho dele, com a folga de 1920 no
+## topo: encosta no alto e a sobra de tela fica embaixo. A câmera é sempre perspectiva.
+func enquadrar(area: Rect2, fim_maximo := INF) -> void:
+	var pontos := pontos_de_enquadramento()
+	if area.end.y <= fim_maximo:
+		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+		return
+	var topo_da_area := area.position.y
+	area.size.y = fim_maximo - topo_da_area
+	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+	var vertical := _topo_e_base_na_tela(pontos)
+	# Uma área só do tamanho do mapa (com 2 px de folga) o põe no alto dela.
+	area.position.y = topo_da_area + FOLGA_DO_TOPO_NAS_TELAS_ALTAS
+	area.size.y = vertical.y - vertical.x + 2.0
+	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+	# O ajuste escolhe entre posições quase iguais e deixa o topo alguns pixels fora do lugar: dois
+	# passos de Newton, andando a câmera em z, o põem no lugar (o mapa continua inteiro na área).
+	for _passo in 2:
+		var antes := _topo_e_base_na_tela(pontos).x
+		camera.global_position.z += PASSO_DA_CORRECAO
+		var inclinacao := (_topo_e_base_na_tela(pontos).x - antes) / PASSO_DA_CORRECAO
+		camera.global_position.z -= PASSO_DA_CORRECAO
+		if absf(inclinacao) > 0.001:
+			camera.global_position.z += (area.position.y - antes) / inclinacao
 
 
-## Projeção em frustum (a altura da janela da câmera é `size`, na distância do plano próximo) com o
-## mesmo pixel por unidade e o mesmo centro de imagem de uma tela de `referencia` de altura e `FOV`.
-func _projetar_como_na_altura(altura: float, referencia: float) -> void:
-	var tamanho := 2.0 * camera.near * tan(deg_to_rad(FOV) / 2.0) * altura / referencia
-	var deslocamento := (referencia - altura) / 2.0 * tamanho / altura
-	camera.set_frustum(tamanho, Vector2(0.0, deslocamento), camera.near, camera.far)
-	_referencia_do_frustum = referencia
-
-
-## O raio de um ponto da tela na projeção em frustum: o Godot trata esse modo como ortogonal e dá
-## raios paralelos, então a direção sai da câmera, do pixel por unidade e do centro da imagem de
-## uma tela de referência (o mesmo que o `unproject_position` usa).
-func _raio_do_frustum(ponto_da_tela: Vector2) -> Vector3:
-	var pixels_por_unidade := _referencia_do_frustum / 2.0 / tan(deg_to_rad(FOV) / 2.0)
-	var largura := camera.get_viewport().get_visible_rect().size.x
-	var local := Vector3((ponto_da_tela.x - largura / 2.0) / pixels_por_unidade,
-			-(ponto_da_tela.y - _referencia_do_frustum / 2.0) / pixels_por_unidade, -1.0)
-	return (camera.global_transform.basis * local).normalized()
+## O y mais alto e o mais baixo, na tela, dos pontos de enquadramento (x é o topo, y a base).
+func _topo_e_base_na_tela(pontos: PackedVector3Array) -> Vector2:
+	var topo := INF
+	var base := -INF
+	for ponto in pontos:
+		var y := camera.unproject_position(ponto).y
+		topo = minf(topo, y)
+		base = maxf(base, y)
+	return Vector2(topo, base)
 
 
 func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
@@ -173,12 +178,8 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 ## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
 ## mais `MARGEM_DOS_LIMITES`.
 func no_mapa(ponto_da_tela: Vector2) -> Vector2:
-	var origem := camera.global_position
+	var origem := camera.project_ray_origin(ponto_da_tela)
 	var direcao := camera.project_ray_normal(ponto_da_tela)
-	if _referencia_do_frustum > 0.0:
-		direcao = _raio_do_frustum(ponto_da_tela)
-	else:
-		origem = camera.project_ray_origin(ponto_da_tela)
 	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
 		return Vector2.INF
 	var distancia := -origem.y / direcao.y
