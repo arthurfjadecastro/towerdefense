@@ -15,6 +15,8 @@
 3. Na tela inicial, anote a versão escrita embaixo. Os dois precisam testar a mesma.
 4. Toque em **Jogar**.
 
+**Um pedido:** o jogo ainda não foi medido num celular de verdade. Se ficar lento ou travar, anote em que onda foi e se estava em 2x.
+
 ## O que dá para fazer nesta versão
 
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
