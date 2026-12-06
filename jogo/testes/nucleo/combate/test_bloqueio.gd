@@ -98,17 +98,24 @@ func test_bloqueia_a_unidade_mais_proxima() -> void:
 	assert_eq(tropa.unidades[0].alvo, inimigo.id)
 
 
-func test_tropa_de_arqueiros_nao_bloqueia() -> void:
+func test_tropa_de_arqueiros_nao_bloqueia_quem_nao_a_alcancou() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros())
 	var inimigo := _inimigo()
 	# Mudou na N12 (#83): chega ao portão na chamada 500, não na 400.
 	# Mudou na N9a (decisão #64): ele não chega mais ao castelo, porque para e ataca os arqueiros
 	# (veja test_excedente_ataca.gd); aqui fica só que eles não o bloqueiam.
-	for n in 499:
+	# Mudou na N17 (#146, opção B): o arqueiro alcançado bloqueia quem o alcançou. Os arqueiros
+	# não o bloqueiam pelo alcance da tropa: até a 180, enquanto ele anda até a presa, ninguém o
+	# bloqueia; na 181 ele encosta nela, e ela passa a bloqueá-lo (test_arqueiro_atacado.gd).
+	for n in 180:
 		partida.avancar_passo()
 		assert_eq(inimigo.bloqueador, 0, "chamada %d" % (n + 1))
 	for unidade in tropa.unidades:
 		assert_eq(unidade.alvo, 0)
+	var presa := inimigo.presa
+	assert_ne(presa, 0)
+	partida.avancar_passo()
+	assert_eq(inimigo.bloqueador, presa, "chamada 181: a presa, alcançada, o bloqueia")
 
 
 func test_tropa_andando_nao_bloqueia_quem_cruza_com_ela_e_ele_chega_ao_portao() -> void:

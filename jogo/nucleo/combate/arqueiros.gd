@@ -15,8 +15,12 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 
 
 ## Depois dos bloqueios e das presas do passo. Arqueiro do jogador pronto (vivo, espera zerada):
-## - Alcançado (GDD §5.6, "bloqueia mantendo ataque e intervalo"): com um inimigo em contato que o
-##   tem como presa, mira esse inimigo; com vários, o de menor id [C]. Não vira bloqueador.
+## - Bloqueando (GDD §5.6, "Alcançado, vira o bloqueador daquele inimigo"; decidido no #146, opção
+##   B; o vínculo nasce no revide do `Combate`): mira o inimigo que segura, mesmo com outros
+##   encostados nele.
+## - Alcançado sem bloquear ainda: com um inimigo em contato que o tem como presa, mira esse
+##   inimigo; com vários, o de menor id [C]. Vale no passo em que ele ainda não o segura: o revide,
+##   que cria o bloqueio, vem no fim do passo, e o que ele segurava pode ter acabado de morrer.
 ## - Senão, o inimigo mais avançado (menor falta até o portão; empate, menor id) entre os que estão
 ##   a até o raio dele, em linha reta do ponto de defesa da tropa, de qualquer rota (#145, opção C).
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). Os grupos são só
@@ -32,8 +36,13 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 	for grupo in medidas.grupos:
 		var maior := -1.0
 		for unidade in grupo.tropa.unidades:
-			if _pronto(unidade) and unidade.mira == 0:
-				maior = maxf(maior, unidade.ficha.raio)
+			if not _pronto(unidade) or unidade.mira != 0:
+				continue
+			# O arqueiro só tem alvo quando bloqueia: mira o inimigo que segura.
+			if unidade.alvo != 0:
+				unidade.mira = unidade.alvo
+				continue
+			maior = maxf(maior, unidade.ficha.raio)
 		if maior < 0.0:
 			continue
 		if not ordenou:
@@ -112,13 +121,14 @@ static func _unidade_mais_proxima(medidas: MedidasDoPasso, ponto: Vector2, raio:
 	return escolhida.id if escolhida != null else 0
 
 
-## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id.
+## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id. O
+## que já bloqueia outro mira esse outro (`mirar`).
 func _mirar_quem_encostou(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	for inimigo in inimigos:
 		if inimigo.presa == 0 or inimigo.bloqueador != 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
-		if presa == null or presa.mira != 0 or not _pronto(presa):
+		if presa == null or presa.mira != 0 or presa.alvo != 0 or not _pronto(presa):
 			continue
 		if MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
 			presa.mira = inimigo.id

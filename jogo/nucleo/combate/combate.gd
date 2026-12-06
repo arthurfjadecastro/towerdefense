@@ -183,7 +183,9 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_revidar(inimigos, unidade_por_id)
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
-		if alvo != null and unidade.espera == 0 and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(alvo)):
+		# O arqueiro que bloqueia não golpeia: atira no que segura (`Arqueiros`), com o ataque e o
+		# intervalo de sempre (GDD §5.6).
+		if alvo != null and unidade.espera == 0 and not unidade.ficha.a_distancia and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(alvo)):
 			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa), Fonte.de_linha(unidade.ficha.linha))
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
@@ -199,16 +201,31 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 ## bloqueá-lo no passo do contato, mesmo fora do alcance da tropa: ninguém apanha parado sem
 ## responder. Se mais de um encosta nela no mesmo passo, ela fica com o mais avançado (menor
 ## falta até o portão; empate, menor id), como no bloqueio (#105).
+## O arqueiro alcançado também (GDD §5.6: "Alcançado, vira o bloqueador daquele inimigo, que passa
+## a contar como bloqueado"; decidido no #146, opção B): é este o momento em que ele bloqueia, só
+## o inimigo que o alcançou, um por vez, como qualquer bloqueador. Ele não entra na distribuição
+## de bloqueios (`_pode_bloquear`, bloqueio 0 na ficha), não avança e continua atirando
+## (`Arqueiros`). Com vários encostados no mesmo passo, fica com o de menor id, a mesma regra da
+## mira do alcançado [C]: em geral, o que ele já mirava; quando não é (a mira olha o contato no
+## começo do passo, e o revide, depois do movimento), a mira passa para o que ele bloqueia no
+## passo seguinte.
 func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	var encostados: Array[Inimigo] = []
+	var nos_arqueiros: Array[Inimigo] = []
 	for inimigo in inimigos:
 		if inimigo.bloqueador != 0 or inimigo.presa == 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
-		if presa != null and presa.alvo == 0 and _pode_bloquear(presa) and MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
+		if presa == null or presa.alvo != 0 or not MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
+			continue
+		if _pode_bloquear(presa):
 			encostados.append(inimigo)
+		elif _e_arqueiro_vivo(presa):
+			nos_arqueiros.append(inimigo)
 	if encostados.size() > 1:
 		encostados = _do_mais_avancado(encostados, false)
+	# Os do arqueiro, na ordem dos ids; as presas das duas listas são outras.
+	encostados.append_array(nos_arqueiros)
 	for inimigo in encostados:
 		var presa: Unidade = unidade_por_id[inimigo.presa]
 		if presa.alvo != 0:
@@ -328,6 +345,12 @@ func _soltar_pendurados(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> vo
 ## que `FichaUnidade.e_corpo_a_corpo`: quem não atira e tem `bloqueio` 0 mede a pé e não bloqueia.
 func _pode_bloquear(unidade: Unidade) -> bool:
 	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1
+
+
+## Vivo e atira: o arqueiro do jogador. Ele só bloqueia no revide (`_revidar`), que confere o
+## contato com quem o alcançou.
+static func _e_arqueiro_vivo(unidade: Unidade) -> bool:
+	return unidade.vida > 0.0 and unidade.ficha.a_distancia
 
 
 ## Uma unidade segura um inimigo por vez (todas as fichas do Marco 1 têm bloqueio 0 ou 1). Ter
