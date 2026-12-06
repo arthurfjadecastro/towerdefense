@@ -47,6 +47,9 @@ class Jogo:
 	## Quantas vezes as torres foram amostradas (a cada 200 passos) e as que, numa amostra, não tinham
 	## ponto tocável: "ponto tal no passo tal".
 	var amostras := 0
+	## Pares torre/amostra conferidos e amostras em que as três torres já estavam construídas.
+	var pares := 0
+	var amostras_com_tres_torres := 0
 	var proxima_amostra := 0
 	var torres_sem_toque: PackedStringArray = []
 
@@ -170,7 +173,10 @@ func _amostrar_as_torres(tela: TelaPartida, j: Jogo) -> void:
 		return
 	j.proxima_amostra = passo + AMOSTRA_A_CADA
 	j.amostras += 1
+	if tela.partida.torres.construidas.size() == PONTOS_DE_TORRE.size():
+		j.amostras_com_tres_torres += 1
 	for torre in tela.partida.torres.construidas:
+		j.pares += 1
 		if not _torre_tocavel(tela, torre):
 			j.torres_sem_toque.append("ponto %d no passo %d" % [torre.ponto, passo])
 
@@ -414,6 +420,8 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
 	var j: Jogo = await _jogo_pronto()
 	assert_gt(j.amostras, 40, "a partida foi amostrada a cada %d passos" % AMOSTRA_A_CADA)
+	assert_gt(j.amostras_com_tres_torres, 40, "quase toda amostra tem as três torres construídas")
+	assert_gt(j.pares, 120, "pares torre/amostra conferidos")
 	assert_eq(j.torres_sem_toque, PackedStringArray(), "torres sem ponto tocável")
 
 
