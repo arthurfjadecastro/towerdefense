@@ -206,7 +206,9 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 ## o inimigo que o alcançou, um por vez, como qualquer bloqueador. Ele não entra na distribuição
 ## de bloqueios (`_pode_bloquear`, bloqueio 0 na ficha), não avança e continua atirando
 ## (`Arqueiros`). Com vários encostados no mesmo passo, fica com o de menor id, a mesma regra da
-## mira do alcançado [C]: o que ele bloqueia é o que ele já mirava.
+## mira do alcançado [C]: em geral, o que ele já mirava; quando não é (a mira olha o contato no
+## começo do passo, e o revide, depois do movimento), a mira passa para o que ele bloqueia no
+## passo seguinte.
 func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	var encostados: Array[Inimigo] = []
 	var nos_arqueiros: Array[Inimigo] = []
@@ -218,7 +220,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 			continue
 		if _pode_bloquear(presa):
 			encostados.append(inimigo)
-		elif _arqueiro_alcancado(presa):
+		elif _e_arqueiro_vivo(presa):
 			nos_arqueiros.append(inimigo)
 	if encostados.size() > 1:
 		encostados = _do_mais_avancado(encostados, false)
@@ -345,8 +347,9 @@ func _pode_bloquear(unidade: Unidade) -> bool:
 	return unidade.vida > 0.0 and unidade.ficha.bloqueio >= 1
 
 
-## O arqueiro do jogador vivo, que só bloqueia quem o alcançou (no revide, `_revidar`).
-static func _arqueiro_alcancado(unidade: Unidade) -> bool:
+## Vivo e atira: o arqueiro do jogador. Ele só bloqueia no revide (`_revidar`), que confere o
+## contato com quem o alcançou.
+static func _e_arqueiro_vivo(unidade: Unidade) -> bool:
 	return unidade.vida > 0.0 and unidade.ficha.a_distancia
 
 

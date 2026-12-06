@@ -383,19 +383,35 @@ func test_a_ordem_de_mover_a_tropa_do_arqueiro_solta_o_inimigo_no_passo_da_ordem
 
 
 func test_o_bloqueado_pelo_arqueiro_contou_um_ataque_sem_bloqueio_e_nao_passa_pela_tropa_dele() -> void:
-	# A entra no alcance da tropa (raio 7) no caminho, toma o 1º como presa na 142 (atacou sem
-	# bloqueio: conta uma vez) e é bloqueado por ele na 181: daí não passa mais pela tropa dele.
-	var tropa := _dois_arqueiros()
+	# O 2º arqueiro, de velocidade 0, é posto à mão em (4,-10): a mais de 3 u do caminho, nunca é
+	# presa de A, e mantém a tropa em campo e parada no ponto. A entra no alcance da tropa (raio 7)
+	# no caminho, toma o 1º como presa na 142 (atacou sem bloqueio: conta uma vez) e é bloqueado
+	# por ele na 181. O 10º golpe de A mata o 1º na 361; sem herdeira, A fica livre, sem presa
+	# possível, volta ao caminho em s = 7,05 e segue: sai do alcance da tropa pelo lado do castelo
+	# em s = 17. Bloqueado pela tropa, ele não passou por ela: "passaram sem bloqueio" fica vazio.
+	# (Sem o bloqueio do arqueiro, A sairia do alcance sem nunca ter sido bloqueado por ela: 1.)
+	var parado := _arqueiro()
+	parado.velocidade = 0.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [_arqueiro(), parado])
+	tropa.unidades[1].pos = Vector2(4, -10)
 	var a := partida.criar_inimigo(_duro(), 0)
 	_ate_a_chamada(180)
 	assert_eq(partida.registro.atacaram_sem_bloqueio_por_onda[0], 1)
 	assert_true(a.ao_alcance_de.has(tropa.id))
 	_ate_a_chamada(181)
+	assert_eq(a.bloqueador, tropa.unidades[0].id)
 	assert_true(a.passagens_encerradas.has(tropa.id), "bloqueado pela tropa do arqueiro")
 	assert_false(a.ao_alcance_de.has(tropa.id))
-	_ate_a_chamada(360)
+	_ate_a_chamada(361)
+	assert_eq(tropa.unidades.size(), 1, "o 1º morre na 361")
+	assert_eq(a.bloqueador, 0)
+	while a.s <= 17.5 and partida.relogio.passo < 1200:
+		partida.avancar_passo()
+	assert_false(a.fora_da_rota, "de volta ao caminho")
+	assert_gt(a.s, 17.5, "saiu do alcance da tropa pelo lado do castelo")
+	assert_true(partida.tropas.em_campo.has(tropa), "a tropa continua parada no ponto")
 	assert_eq(partida.registro.atacaram_sem_bloqueio_por_onda[0], 1, "uma vez só")
-	assert_true(partida.registro.passaram_sem_bloqueio_por_onda.is_empty())
+	assert_true(partida.registro.passaram_sem_bloqueio_por_onda.is_empty(), "não passou pela tropa que o bloqueou")
 
 
 func test_a_infantaria_livre_bloqueia_antes_do_contato_e_o_arqueiro_nunca_bloqueia() -> void:
