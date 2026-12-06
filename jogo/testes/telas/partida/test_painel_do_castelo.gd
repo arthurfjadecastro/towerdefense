@@ -480,7 +480,7 @@ func _e_vermelho(cor: Color) -> bool:
 func test_carta_de_tropa_cheia_com_saldo_sobrando_fica_desligada_e_sem_vermelho() -> void:
 	_montar()
 	_tropa_cheia()
-	assert_eq(_no("TextoDaMontagem").text.split("\n")[0], "Tropa 10 de 10 · cheia")
+	assert_eq(_no("TextoDaMontagem").text.split("\n")[0], "Tropa 10 de 10 · cheia · 700 de Comida")
 	for i in 3:
 		assert_true(_no("Carta%d" % i).disabled, "carta %d desligada" % i)
 		assert_eq(_painel.motivo_da_carta(i), Composicao.CHEIA)
@@ -547,3 +547,19 @@ func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
 			var atributos: Label = carta.find_child("Atributos", true, false)
 			assert_eq(atributos.get_line_count(), 1, "atributos numa linha só: carta %d" % i)
 			assert_eq((carta.find_child("Detalhe", true, false) as Label).get_line_count(), 2, "função e custo")
+
+
+## O pior custo: 10 cavalarias (110 cada). A primeira linha cabe na largura do painel em 1080.
+func test_o_custo_da_tropa_cheia_mais_cara_cabe_numa_linha() -> void:
+	_montar()
+	_painel.atualizar(100000, false, 0, "Enviar para o castelo")
+	_tocar_carta(2, Composicao.MAXIMO_DE_UNIDADES, 100000)
+	await wait_process_frames(2)
+	var rotulo: Label = _no("TextoDaMontagem")
+	var primeira: String = rotulo.text.split("\n")[0]
+	assert_eq(primeira, "Tropa 10 de 10 · cheia · 1100 de Comida")
+	var fonte := rotulo.get_theme_font("font")
+	var tamanho := rotulo.get_theme_font_size("font_size")
+	var largura := fonte.get_string_size(primeira, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+	assert_lte(largura, rotulo.get_global_rect().size.x, "cabe sem cortar")
+	gut.p("LARGURA %s de %s" % [largura, rotulo.get_global_rect().size.x])

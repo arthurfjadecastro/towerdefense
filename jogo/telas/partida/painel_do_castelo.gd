@@ -336,10 +336,10 @@ func _todos_os_presets_vazios() -> bool:
 
 
 func _texto_da_montagem_agora() -> String:
-	var primeira := "Tropa %d de %d · %d de Comida" % [_composicao.quantidade(),
-			Composicao.MAXIMO_DE_UNIDADES, _composicao.custo()]
-	if _composicao.quantidade() >= Composicao.MAXIMO_DE_UNIDADES:
-		primeira = "Tropa %d de %d · cheia" % [_composicao.quantidade(), Composicao.MAXIMO_DE_UNIDADES]
+	# "Cheia" vem do núcleo (já calculada nas cartas) e o custo segue à vista: é a hora de enviar.
+	var cheia := " · cheia" if _motivos_das_cartas.has(Composicao.CHEIA) else ""
+	var primeira := "Tropa %d de %d%s · %d de Comida" % [_composicao.quantidade(),
+			Composicao.MAXIMO_DE_UNIDADES, cheia, _composicao.custo()]
 	if _composicao.quantidade() == 0:
 		if _todos_os_presets_vazios():
 			return primeira + "\n" + AJUDA_DO_PRESET
