@@ -106,13 +106,14 @@ func avancar_passo() -> void:
 
 
 ## Cada flecha de inimigo que chega numa unidade vira um evento, para a tela mostrar de onde vem. O
-## atirador que já morreu sai como 0; a rota ele deixou na flecha.
+## atirador que já morreu sai como 0; a rota dele ficou guardada na flecha.
 func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 	for projetil in chegaram:
 		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
 			continue
 		var atirador: int = projetil.atirador if _indices.inimigo_por_id.has(projetil.atirador) else 0
-		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo)
+		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
+		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:

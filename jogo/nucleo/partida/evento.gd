@@ -17,5 +17,8 @@ var rota: int = -1
 ## (inimigo = 0, rota = -1). UNIDADE_MORREU: id da unidade (inimigo = 0, rota = -1).
 ## TORRE_CONSTRUIDA e TORRE_EVOLUIDA: índice do ponto de torre (inimigo = 0, rota = -1).
 ## UNIDADE_ATINGIDA_DE_LONGE: id da unidade que levou a flecha do arqueiro inimigo; `inimigo` é o
-## atirador (0 se já não existe) e `rota` a rota dele.
+## atirador (0 se já não existe) e `rota` a rota dele; `tropa` é a tropa da unidade, guardada aqui
+## porque a unidade pode já ter morrido quando a tela lê o evento.
 var valor: int
+## UNIDADE_ATINGIDA_DE_LONGE: id da tropa da unidade atingida; 0 nos outros.
+var tropa: int

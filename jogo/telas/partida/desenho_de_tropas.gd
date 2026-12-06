@@ -23,12 +23,16 @@ const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12
 ## O número da tropa selecionada.
 const COR_DO_DESTAQUE := Color(1, 0.9, 0.2)
+## O número da tropa que está levando flechada de longe (GDD §11.4); vale mais que o destaque.
+const COR_SOB_FLECHAS := Color(1, 0.3, 0.25)
+const TEXTO_SOB_FLECHAS := "Flechas!"
 
 var _malhas: Dictionary = {}
 var _pecas: Array[MeshInstance3D] = []
 var _numeros: Array[Label3D] = []
 var _usadas := 0
 var _destacada := 0
+var _sob_flechas: Array[int] = []
 var _numeros_usados := 0
 ## Os 6 materiais (três linhas, tropa de id par e ímpar), montados uma vez: por linha, [par, ímpar].
 var _materiais: Dictionary = {}
@@ -74,6 +78,12 @@ func atualizar(tropas: Array[Tropa]) -> void:
 ## Pinta de amarelo o número da tropa `id_da_tropa` (0 = nenhuma) na próxima `atualizar`.
 func destacar(id_da_tropa: int) -> void:
 	_destacada = id_da_tropa
+
+
+## As tropas que levam flechada de longe, na próxima `atualizar`: o número delas fica vermelho e
+## ganha o texto `Flechas!` (o aviso não depende só da cor).
+func marcar_sob_flechas(ids_das_tropas: Array[int]) -> void:
+	_sob_flechas.assign(ids_das_tropas)
 
 
 ## Área de toque de uma tropa na tela: o retângulo que envolve as caixas das unidades vivas
@@ -154,10 +164,11 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 	if numero.position != posicao:
 		numero.position = posicao
 		_posicoes_gravadas += 1
-	var texto := str(id_da_tropa)
+	var sob_flechas := _sob_flechas.has(id_da_tropa)
+	var texto := "%d %s" % [id_da_tropa, TEXTO_SOB_FLECHAS] if sob_flechas else str(id_da_tropa)
 	if numero.text != texto:
 		numero.text = texto
-	var cor := COR_DO_DESTAQUE if id_da_tropa == _destacada else Color.WHITE
+	var cor := COR_SOB_FLECHAS if sob_flechas else (COR_DO_DESTAQUE if id_da_tropa == _destacada else Color.WHITE)
 	if numero.modulate != cor:
 		numero.modulate = cor
 	if not numero.visible:

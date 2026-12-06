@@ -195,7 +195,7 @@ func _process(delta: float) -> void:
 		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	else:
 		partida.avancar(delta)
-	partida.recolher_eventos()
+	_leituras.receber(partida.recolher_eventos(), delta)
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
@@ -315,7 +315,8 @@ func _mostrar_fim() -> void:
 	var registro := partida.registro
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
-			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
+			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO),
+			_leituras.avisos.vidas_perdidas_por_rota())
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
@@ -364,10 +365,11 @@ func _posicionar_as_acoes() -> void:
 
 
 func _montar_interface() -> void:
-	_leituras = LigacaoDasLeituras.new(partida, vista, self)
+	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, self)
 	_barra = BarraDoTopo.new()
 	add_child(_barra)
 	_barra.montar(self, carga > 0)
+	_leituras.barra_do_topo = _barra
 	_faixa_da_selecao = FaixaDaSelecao.new()
 	add_child(_faixa_da_selecao)
 	_faixa_da_selecao.montar(self)

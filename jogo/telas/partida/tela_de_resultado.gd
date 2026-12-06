@@ -99,21 +99,24 @@ func montar(dono: Node) -> void:
 
 
 ## `onda`: a onda em que a partida parou (na vitória, é a última). `duracao_em_segundos`: tempo de
-## jogo, não de relógio de parede.
+## jogo, não de relógio de parede. `vidas_perdidas_por_rota`: vazio não mostra a linha.
 func mostrar(vitoria: bool, estrelas: int, vidas: int, vidas_totais: int, onda: int, ondas: int,
-		abates: int, duracao_em_segundos: int) -> void:
+		abates: int, duracao_em_segundos: int, vidas_perdidas_por_rota: Array[int] = []) -> void:
 	vezes_mostrada += 1
 	_titulo.text = "Vitória" if vitoria else "Derrota"
 	_linha_das_estrelas.visible = vitoria
 	_estrelas.text = "%d estrela" % estrelas if estrelas == 1 else "%d estrelas" % estrelas
 	for i in ESTRELAS_NO_MAXIMO:
 		_quadrados.get_child(i).add_theme_stylebox_override("panel", _caixa(i < estrelas))
-	_resumo.text = "\n".join([
+	var linhas: Array[String] = [
 		"Vidas: %d de %d" % [vidas, vidas_totais],
 		"Ondas: %d de %d" % [onda, ondas],
 		"Inimigos abatidos: %d" % abates,
 		"Tempo de partida: %d min %d s" % [floori(duracao_em_segundos / 60.0), duracao_em_segundos % 60],
-	])
+	]
+	if not vidas_perdidas_por_rota.is_empty():
+		linhas.append("Vidas perdidas por rota: %s" % AvisosDoCombate.texto_das_vidas_por_rota(vidas_perdidas_por_rota))
+	_resumo.text = "\n".join(linhas)
 	visible = true
 
 

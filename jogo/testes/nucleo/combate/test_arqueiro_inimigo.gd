@@ -199,6 +199,7 @@ func test_flecha_do_arqueiro_inimigo_que_chega_emite_o_evento_com_unidade_atirad
 	assert_eq(achados[0].valor, tropa.unidades[0].id, "a unidade atingida")
 	assert_eq(achados[0].inimigo, arqueiro.id, "o atirador")
 	assert_eq(achados[0].rota, 0, "a rota do atirador")
+	assert_eq(achados[0].tropa, tropa.id, "a tropa da unidade, para a tela achar mesmo se ela morrer")
 
 
 func test_atirador_morto_antes_da_chegada_leva_inimigo_zero_e_a_rota_dele() -> void:
