@@ -78,7 +78,7 @@ const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
 const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-## No começo desta onda os arqueiros da rota A (a tropa 2) vão para a rota C.
+## No começo desta onda os arqueiros da rota A (a tropa 2) vão para outra rota.
 const ONDA_DA_TRAVESSIA := 5
 const TROPA_DA_TRAVESSIA := 2
 ## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
@@ -106,14 +106,11 @@ static func rota_mais_fraca(p: Partida, rotas: Array = []) -> int:
 	return menor
 
 
-## A torre de menor nível que a partida deixaria evoluir agora (empate, a construída antes), entre as
-## que `pode_tocar` aceita (recebe a `Torre`; vazio aceita todas). Nula se nenhuma.
-static func torre_a_evoluir(p: Partida, pode_tocar: Callable = Callable()) -> Torre:
+## A torre de menor nível que a partida deixaria evoluir agora (empate, a construída antes). Nula se nenhuma.
+static func torre_a_evoluir(p: Partida) -> Torre:
 	var escolhida: Torre = null
 	for torre in p.torres.construidas:
 		if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
-			continue
-		if pode_tocar.is_valid() and not pode_tocar.call(torre):
 			continue
 		if escolhida == null or torre.nivel < escolhida.nivel:
 			escolhida = torre

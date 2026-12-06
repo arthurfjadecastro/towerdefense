@@ -23,6 +23,8 @@ const PONTOS_DE_TORRE := [0, 2, 3]
 ## tanto em tanto, até achar um ponto livre, com esta folga em pixels.
 const PASSO_NA_ROTA := 0.02
 const FOLGA_DA_BARRA := 40.0
+## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
+const AMOSTRA_A_CADA := 200
 const INFANTARIA := 0
 const ARQUEIRO := 1
 ## Na pausa tática e no menu o jogo fica parado por estes quadros.
@@ -38,10 +40,15 @@ class Jogo:
 	var nos_no_comeco := 0
 	var nos_no_fim := 0
 	var milissegundos := 0
-	## Passo -> estado, no fim de cada quadro em que uma onda começou, para comparar com o replay.
+	## Passo -> estado, no fim do primeiro quadro depois de cada começo de onda (pelo painel, antecipada
+	## ou pelo relógio), para comparar com o replay.
 	var resumos := {}
-	## Ponto de torre que as tropas cobriram na tela -> passo em que isso foi visto pela primeira vez.
-	var torres_cobertas := {}
+	var ondas_resumidas := 0
+	## Quantas vezes as torres foram amostradas (a cada 200 passos) e as que, numa amostra, não tinham
+	## ponto tocável: "ponto tal no passo tal".
+	var amostras := 0
+	var proxima_amostra := 0
+	var torres_sem_toque: PackedStringArray = []
 
 
 static var _jogo: Jogo
@@ -137,29 +144,40 @@ func _treinar(tela: TelaPartida, cartas: Array) -> void:
 	_apertar(tela, "BotaoFecharCastelo")
 
 
-## Um ponto da tela que cai na torre (ou no ponto vazio) `indice` e em nenhuma área de toque de
-## tropa, que vem antes da torre no toque: o mais perto do chão da torre, numa grade de 10 px em volta
-## dela. `Vector2.INF` se as tropas cobrem a torre inteira. Usa o privado `_selecao._tropa_tocada` para
-## saber o que o toque pegaria; a história #163 (toque disputado entre tropa e torre) vai mexer nisso.
+## O centro do corpo da torre `indice` na tela, ou o do ponto vazio no chão: pela regra do toque (T9,
+## #163), ali o toque é da torre, com as tropas do jeito que estiverem.
 func _toque_na_torre(tela: TelaPartida, indice: int) -> Vector2:
-	var chao := tela.vista.na_tela(tela.partida.fase.pontos_de_torre[indice])
-	var construida := tela.partida.torres.no_ponto(indice) != null
-	var melhor := Vector2.INF
-	for dx in range(-80, 81, 10):
-		for dy in range(-240, 41, 10):
-			var ponto := chao + Vector2(dx, dy)
-			var na_torre := (tela.vista.torre_na_tela(ponto, tela.partida.torres.construidas) == indice if construida
-					else tela.vista.ponto_de_torre_em(tela.vista.no_mapa(ponto)) == indice)
-			if na_torre and tela._selecao._tropa_tocada(ponto) == 0 and ponto.distance_to(chao) < melhor.distance_to(chao):
-				melhor = ponto
-	return melhor
+	var torre := tela.partida.torres.no_ponto(indice)
+	if torre != null:
+		return tela.vista.centro_da_torre_na_tela(torre)
+	return tela.vista.na_tela(tela.partida.fase.pontos_de_torre[indice])
+
+
+## Tocar no centro do corpo da torre abriria o card dela: o corpo é dela e nenhuma tropa tem o centro
+## mais perto do dedo (as consultas do roteador, sem efeito: nada abre nem seleciona).
+func _torre_tocavel(tela: TelaPartida, torre: Torre) -> bool:
+	var centro := tela.vista.centro_da_torre_na_tela(torre)
+	if tela.vista.torre_na_tela(centro, tela.partida.torres.construidas) != torre.ponto:
+		return false
+	var da_torre := tela._torres.distancia_ate_a_torre_tocada(centro)
+	return da_torre < INF and da_torre < tela._selecao.distancia_ate_a_tropa_tocada(centro)
+
+
+## A cada 200 passos, toda torre construída tem de ser tocável.
+func _amostrar_as_torres(tela: TelaPartida, j: Jogo) -> void:
+	var passo := tela.partida.relogio.passo
+	if passo < j.proxima_amostra:
+		return
+	j.proxima_amostra = passo + AMOSTRA_A_CADA
+	j.amostras += 1
+	for torre in tela.partida.torres.construidas:
+		if not _torre_tocavel(tela, torre):
+			j.torres_sem_toque.append("ponto %d no passo %d" % [torre.ponto, passo])
 
 
 ## Toca no ponto de torre, compra no card (construir ou evoluir) e fecha o card.
 func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
-	var ponto := _toque_na_torre(tela, indice)
-	assert_ne(ponto, Vector2.INF, "dá para tocar na torre do ponto %d sem tocar numa tropa" % indice)
-	await _clicar(tela, ponto)
+	await _clicar(tela, _toque_na_torre(tela, indice))
 	assert_true(_visivel(tela, "CardDaTorre"), "o card do ponto %d abriu" % indice)
 	_apertar(tela, "BotaoComprarTorre")
 	_apertar(tela, "BotaoFecharCard")
@@ -190,26 +208,19 @@ func _sinalizador(tela: TelaPartida) -> Button:
 	return tela.get_node("%Sinalizadores").get_child(0)
 
 
-## Evolui pelo card a torre de menor nível enquanto o Ouro dá, entre as que dá para tocar (as
-## tropas que ficam em volta podem cobrir uma torre inteira: o toque na tropa vem antes); reforça
-## pelo preset (ou por Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à
-## frente dela.
-func _gastar(tela: TelaPartida, j: Jogo) -> void:
+## Evolui pelo card a torre de menor nível enquanto o Ouro dá, tocando no centro dela, com as tropas
+## onde estiverem; reforça pelo preset (ou por Repetir, alternando) a rota com menos unidades vivas,
+## levando a bandeira à frente dela.
+func _gastar(tela: TelaPartida) -> void:
 	var p := tela.partida
-	var pode_tocar := func(torre: Torre) -> bool:
-		if _toque_na_torre(tela, torre.ponto) != Vector2.INF:
-			return true
-		if not j.torres_cobertas.has(torre.ponto):
-			j.torres_cobertas[torre.ponto] = p.relogio.passo
-		return false
-	var torre := Roteiro.torre_a_evoluir(p, pode_tocar)
+	var torre := Roteiro.torre_a_evoluir(p)
 	while torre != null:
 		var nivel := torre.nivel
 		await _comprar_no_card(tela, torre.ponto)
 		assert_eq(torre.nivel, nivel + 1, "a torre do ponto %d evoluiu pelo card" % torre.ponto)
 		if torre.nivel == nivel:
-			return
-		torre = Roteiro.torre_a_evoluir(p, pode_tocar)
+			break
+		torre = Roteiro.torre_a_evoluir(p)
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
@@ -281,17 +292,18 @@ func _jogar() -> Jogo:
 	var mandou := false
 	var deixou_aberto := false
 	while j.quadros < LIMITE_DE_QUADROS and not _visivel(tela, "TelaDeResultado"):
-		var ondas_antes := tela.partida.ondas.iniciadas
 		tela._process(DELTA)
 		j.quadros += 1
-		if tela.partida.ondas.iniciadas > ondas_antes:
+		if tela.partida.ondas.iniciadas > j.ondas_resumidas:
+			j.ondas_resumidas = tela.partida.ondas.iniciadas
 			j.resumos[tela.partida.relogio.passo] = Roteiro.resumo_do_estado(tela.partida)
 		if not tela.partida.em_curso():
 			continue
+		_amostrar_as_torres(tela, j)
 		_antecipar_se_for_a_hora(tela)
 		var iniciadas := tela.partida.ondas.iniciadas
 		if not deixou_aberto and j.quadros % GASTAR_A_CADA == 0:
-			await _gastar(tela, j)
+			await _gastar(tela)
 		if not pausou and iniciadas == 2:
 			pausou = true
 			_parar_e_seguir(tela, "BotaoPausaTatica", "BotaoPausaTatica")
@@ -309,7 +321,7 @@ func _jogar() -> Jogo:
 	await wait_process_frames(2)
 	j.nos_no_fim = _contar_nos(tela)
 	j.milissegundos = Time.get_ticks_msec() - inicio
-	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres cobertas pelas tropas (ponto: passo) %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_cobertas])
+	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres sem ponto tocável %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_sem_toque])
 	return j
 
 
@@ -397,6 +409,14 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 	_apertar(tela, "BotaoFecharRegistro")
 
 
+## Em nenhum momento da partida uma torre construída ficou sem ponto onde o dedo a toque (T9, #163):
+## as tropas em fileira ao lado dela não a cobrem.
+func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
+	var j: Jogo = await _jogo_pronto()
+	assert_gt(j.amostras, 40, "a partida foi amostrada a cada %d passos" % AMOSTRA_A_CADA)
+	assert_eq(j.torres_sem_toque, PackedStringArray(), "torres sem ponto tocável")
+
+
 func test_a_tela_nao_vaza_no() -> void:
 	var j: Jogo = await _jogo_pronto()
 	assert_lte(j.nos_no_fim, 2 * j.nos_no_comeco, "nós no fim (%d) até o dobro do começo (%d)" % [j.nos_no_fim, j.nos_no_comeco])
@@ -427,7 +447,7 @@ func test_o_replay_no_nucleo_dos_comandos_da_tela_da_o_mesmo_registro() -> void:
 	var b: Partida = await _replay_pronto()
 	assert_false(b.em_curso())
 	assert_eq(b.registro.como_texto(), j.tela.partida.registro.como_texto())
-	assert_gt(j.resumos.size(), 0)
+	assert_eq(j.resumos.size(), 10, "um resumo por começo de onda")
 	for passo: int in j.resumos:
 		assert_eq(_resumos_do_replay.get(passo, "nada"), j.resumos[passo], "estado no passo %d" % passo)
 
