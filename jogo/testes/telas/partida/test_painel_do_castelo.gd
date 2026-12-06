@@ -79,11 +79,9 @@ func test_montagem_mostra_o_custo_acumulado_e_a_contagem_por_nome() -> void:
 func test_contagem_da_montagem_no_singular_com_um_e_no_plural_com_dois() -> void:
 	_montar()
 	_tocar_carta(1)
-	assert_eq(_no("TextoDaMontagem").text, "Tropa 1 de 10 · 50 de Comida
-1 Arqueiro")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 1 de 10 · 50 de Comida\n1 Arqueiro")
 	_tocar_carta(1)
-	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 100 de Comida
-2 Arqueiros")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa 2 de 10 · 100 de Comida\n2 Arqueiros")
 
 
 func test_com_uma_unidade_so_confirmar_fica_desligado() -> void:
