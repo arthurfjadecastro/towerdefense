@@ -12,18 +12,12 @@ const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
 ## O roteiro olha o saldo e gasta a cada tantos quadros (25 quadros = 10 s de partida em 2x).
 const GASTAR_A_CADA := 25
-const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-const ONDA_DA_TRAVESSIA := 5
-const TROPA_DA_TRAVESSIA := 2
-const FRENTE := 0.55
-const ATRAS := 0.7
 ## Os arqueiros da travessia vão para mais perto do castelo na rota C, longe das outras tropas.
 const DESTINO_DA_TRAVESSIA := 0.8
 ## Quem joga não toca num ponto do mapa coberto pela barra de ações: o roteiro anda pela rota, de
 ## tanto em tanto, até achar um ponto livre, com esta folga em pixels.
 const PASSO_NA_ROTA := 0.02
 const FOLGA_DA_BARRA := 40.0
-const PONTOS_DE_TORRE := [1, 2, 3]
 const INFANTARIA := 0
 const ARQUEIRO := 1
 ## Na pausa tática e no menu o jogo fica parado por estes quadros.
@@ -83,19 +77,14 @@ func _clicar(posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-func _ponto(tela: TelaPartida, rota: int, fracao: float) -> Vector2:
-	var r := tela.partida.mapa.rotas[rota]
-	return r.ponto_em(r.comprimento * fracao)
-
-
 ## O ponto da rota em `fracao` ou, se a barra de ações o cobre na tela, o primeiro livre andando
 ## pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
 func _ponto_livre(tela: TelaPartida, rota: int, fracao: float, sentido := -1) -> Vector2:
 	var barra := (tela.get_node("%BarraDeAcoes") as Control).get_global_rect().grow(FOLGA_DA_BARRA)
 	var f := fracao
-	while f > 0.0 and f < 1.0 and barra.has_point(tela.vista.na_tela(_ponto(tela, rota, f))):
+	while f > 0.0 and f < 1.0 and barra.has_point(tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
 		f += sentido * PASSO_NA_ROTA
-	return _ponto(tela, rota, f)
+	return Roteiro.ponto_da_rota(tela.partida, rota, f)
 
 
 func _visivel(tela: TelaPartida, nome: String) -> bool:
@@ -120,7 +109,8 @@ func _treinar(tela: TelaPartida, cartas: Array) -> void:
 
 ## Um ponto da tela que cai na torre (ou no ponto vazio) `indice` e em nenhuma área de toque de
 ## tropa, que vem antes da torre no toque: o mais perto do chão da torre, numa grade de 10 px em volta
-## dela. `Vector2.INF` se as tropas cobrem a torre inteira.
+## dela. `Vector2.INF` se as tropas cobrem a torre inteira. Usa o privado `_selecao._tropa_tocada` para
+## saber o que o toque pegaria; a história #163 (toque disputado entre tropa e torre) vai mexer nisso.
 func _toque_na_torre(tela: TelaPartida, indice: int) -> Vector2:
 	var chao := tela.vista.na_tela(tela.partida.fase.pontos_de_torre[indice])
 	var construida := tela.partida.torres.no_ponto(indice) != null
@@ -157,12 +147,12 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoLimpar")
 	_apertar(tela, "BotaoFecharCastelo")
 	assert_false(tela.partida.tropas.preset_vazio(0), "o preset 1 foi salvo pela tela")
-	for indice: int in PONTOS_DE_TORRE:
+	for indice: int in Roteiro.PONTOS_DE_TORRE:
 		await _comprar_no_card(tela, indice)
 	for rota in 3:
-		await _por_a_bandeira(tela, _ponto_livre(tela, rota, FRENTE))
+		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.FRENTE))
 		_treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
-		await _por_a_bandeira(tela, _ponto_livre(tela, rota, ATRAS))
+		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.ATRAS))
 		_treinar(tela, [ARQUEIRO, ARQUEIRO])
 
 
@@ -176,32 +166,27 @@ func _sinalizador(tela: TelaPartida) -> Button:
 ## frente dela.
 func _gastar(tela: TelaPartida, j: Jogo) -> void:
 	var p := tela.partida
-	var evoluiu := true
-	while evoluiu:
-		evoluiu = false
-		var escolhida: Torre = null
-		for torre in p.torres.construidas:
-			if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
-				continue
-			if _toque_na_torre(tela, torre.ponto) == Vector2.INF:
-				if not j.torres_cobertas.has(torre.ponto):
-					j.torres_cobertas[torre.ponto] = p.relogio.passo
-				continue
-			if escolhida == null or torre.nivel < escolhida.nivel:
-				escolhida = torre
-		if escolhida != null:
-			var nivel := escolhida.nivel
-			await _comprar_no_card(tela, escolhida.ponto)
-			assert_eq(escolhida.nivel, nivel + 1, "a torre do ponto %d evoluiu pelo card" % escolhida.ponto)
-			evoluiu = escolhida.nivel > nivel
-	if p.economia.comida < Composicao.custo_de(p.tropas.composicao_do_preset(0)):
+	var pode_tocar := func(torre: Torre) -> bool:
+		if _toque_na_torre(tela, torre.ponto) != Vector2.INF:
+			return true
+		if not j.torres_cobertas.has(torre.ponto):
+			j.torres_cobertas[torre.ponto] = p.relogio.passo
+		return false
+	var torre := Roteiro.torre_a_evoluir(p, pode_tocar)
+	while torre != null:
+		var nivel := torre.nivel
+		await _comprar_no_card(tela, torre.ponto)
+		assert_eq(torre.nivel, nivel + 1, "a torre do ponto %d evoluiu pelo card" % torre.ponto)
+		if torre.nivel == nivel:
+			return
+		torre = Roteiro.torre_a_evoluir(p, pode_tocar)
+	if not Roteiro.cabe_o_reforco(p):
 		return
-	var rota := _rota_mais_fraca(p)
-	var ponto := _ponto_livre(tela, rota, FRENTE)
+	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
 	_apertar(tela, "BotaoCastelo")
-	if p.registro.compras_por_preset > p.registro.compras_por_repetir:
+	if Roteiro.reforco_por_repetir(p):
 		_apertar(tela, "BotaoRepetir")
 	else:
 		_apertar(tela, "Preset0")
@@ -209,28 +194,17 @@ func _gastar(tela: TelaPartida, j: Jogo) -> void:
 	_apertar(tela, "BotaoFecharCastelo")
 
 
-func _rota_mais_fraca(p: Partida) -> int:
-	var vivas: Array[int] = [0, 0, 0]
-	for tropa in p.tropas.em_campo:
-		if not tropa.ponto_de_defesa.esta_no_castelo():
-			vivas[tropa.ponto_de_defesa.rota] += tropa.unidades.size()
-	var menor := 0
-	for rota in 3:
-		if vivas[rota] < vivas[menor]:
-			menor = rota
-	return menor
-
-
 ## A onda seguinte, se é das antecipadas, começa no primeiro quadro em que o sinalizador dela
 ## aparece: pelo botão do painel da onda ou pelo toque duplo no sinalizador.
 func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 	var p := tela.partida
-	var seguinte := p.ondas.iniciadas + 1
-	if not p.ondas.ja_comecou() or not ANTECIPADAS.has(seguinte) or tela.get_node("%Sinalizadores").get_child_count() == 0:
+	var origem := Roteiro.antecipacao_agora(p)
+	if origem == &"" or tela.get_node("%Sinalizadores").get_child_count() == 0:
 		return
 	var antes := p.ondas.iniciadas
+	var seguinte := antes + 1
 	_sinalizador(tela).pressed.emit()
-	if ANTECIPADAS[seguinte] == &"toque_duplo":
+	if origem == &"toque_duplo":
 		_sinalizador(tela).pressed.emit()
 	else:
 		assert_true(_visivel(tela, "PainelDaOnda"), "um toque no sinalizador abre o painel da onda")
@@ -240,10 +214,10 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 
 ## Toca na tropa para selecionar e no chão da rota C para mandá-la.
 func _mandar_os_arqueiros(tela: TelaPartida) -> void:
-	var tropa := tela.partida.tropas.por_id(TROPA_DA_TRAVESSIA)
+	var tropa := tela.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
 	assert_not_null(tropa, "a tropa da travessia está viva")
 	await _clicar(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
-	assert_eq(tela.tropa_selecionada, TROPA_DA_TRAVESSIA)
+	assert_eq(tela.tropa_selecionada, Roteiro.TROPA_DA_TRAVESSIA)
 	await _clicar(tela.vista.na_tela(_ponto_livre(tela, 2, DESTINO_DA_TRAVESSIA, 1)))
 	assert_eq(tropa.ponto_de_defesa.rota, 2, "a ordem pelo toque mandou a tropa para a rota C")
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
@@ -291,7 +265,7 @@ func _jogar() -> Jogo:
 		if not abriu_o_menu and iniciadas == 4:
 			abriu_o_menu = true
 			_parar_e_seguir(tela, "BotaoMenu", "BotaoContinuar")
-		if not mandou and iniciadas == ONDA_DA_TRAVESSIA:
+		if not mandou and iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
 			mandou = true
 			await _mandar_os_arqueiros(tela)
 		if not deixou_aberto and iniciadas == 10:
@@ -331,7 +305,7 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	assert_gt(r.compras_por_repetir, 0)
 	assert_gt(r.movimentos_da_bandeira, 0)
 	assert_eq(r.ordens_de_movimento, 1)
-	assert_eq(r.antecipacoes, ANTECIPADAS.size())
+	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)
 	var medidas := j.tela._leituras.medidas
 	assert_eq(medidas.pausas_taticas, 1)

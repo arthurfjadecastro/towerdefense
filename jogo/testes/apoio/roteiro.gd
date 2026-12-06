@@ -64,3 +64,70 @@ static func _fichas(ids: String, ficha_de: Callable) -> Array[FichaUnidade]:
 	for id in ids.split(","):
 		lista.append(ficha_de.call(id))
 	return lista
+
+
+# O roteiro de defesa da praia que os dois testes de ponta a ponta jogam (R1, #118), um pelos comandos
+# da partida e o outro pela tela. Aqui só as escolhas, lidas da partida; quem dá o comando é o teste.
+
+## Onde ficam as tropas, em fração do comprimento da rota a partir da entrada.
+const FRENTE := 0.55
+const ATRAS := 0.7
+## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
+const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
+## No começo desta onda os arqueiros da rota A (a tropa 2) vão para a rota C.
+const ONDA_DA_TRAVESSIA := 5
+const TROPA_DA_TRAVESSIA := 2
+## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
+const PONTOS_DE_TORRE := [1, 2, 3]
+
+
+static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
+	var r := p.mapa.rotas[rota]
+	return r.ponto_em(r.comprimento * fracao)
+
+
+## A rota com menos unidades vivas defendendo nela; empate, a de menor índice.
+static func rota_mais_fraca(p: Partida) -> int:
+	var vivas: Array[int] = []
+	vivas.resize(p.mapa.rotas.size())
+	vivas.fill(0)
+	for tropa in p.tropas.em_campo:
+		if not tropa.ponto_de_defesa.esta_no_castelo():
+			vivas[tropa.ponto_de_defesa.rota] += tropa.unidades.size()
+	var menor := 0
+	for rota in vivas.size():
+		if vivas[rota] < vivas[menor]:
+			menor = rota
+	return menor
+
+
+## A torre de menor nível que a partida deixaria evoluir agora (empate, a construída antes), entre as
+## que `pode_tocar` aceita (recebe a `Torre`; vazio aceita todas). Nula se nenhuma.
+static func torre_a_evoluir(p: Partida, pode_tocar: Callable = Callable()) -> Torre:
+	var escolhida: Torre = null
+	for torre in p.torres.construidas:
+		if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
+			continue
+		if pode_tocar.is_valid() and not pode_tocar.call(torre):
+			continue
+		if escolhida == null or torre.nivel < escolhida.nivel:
+			escolhida = torre
+	return escolhida
+
+
+## A Comida paga o reforço (o preset 1).
+static func cabe_o_reforco(p: Partida) -> bool:
+	return p.economia.comida >= Composicao.custo_de(p.tropas.composicao_do_preset(0))
+
+
+## O reforço alterna: preset, Repetir, preset...
+static func reforco_por_repetir(p: Partida) -> bool:
+	return p.registro.compras_por_preset > p.registro.compras_por_repetir
+
+
+## Se a próxima onda é das antecipadas e o pedido seria aceito agora, a origem dele; senão `&""`.
+static func antecipacao_agora(p: Partida) -> StringName:
+	var seguinte := p.ondas.iniciadas + 1
+	if p.ondas.ja_comecou() and ANTECIPADAS.has(seguinte) and p.recusa_de_pedir_onda() == Recusa.NENHUMA:
+		return ANTECIPADAS[seguinte]
+	return &""

@@ -11,16 +11,8 @@ const LIMITE_DE_PASSOS := 30000
 const PASSO_DA_PRIMEIRA_ONDA := 600
 ## O roteiro olha o saldo e gasta a cada 5 s de partida.
 const GASTAR_A_CADA := 100
-## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
-const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-## No começo desta onda os arqueiros da rota A (a tropa 2) vão para a rota C.
-const ONDA_DA_TRAVESSIA := 5
-const TROPA_DA_TRAVESSIA := 2
-## Onde ficam as tropas, em fração do comprimento da rota a partir da entrada.
-const FRENTE := 0.55
-const ATRAS := 0.7
-## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
-const PONTOS_DE_TORRE := [1, 2, 3]
+# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a travessia, as torres) é comum com o
+# teste da tela e mora em `Roteiro`.
 
 
 ## O que uma partida jogada deixou para os testes conferirem.
@@ -65,20 +57,15 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 	return lista
 
 
-func _ponto(partida: Partida, rota: int, fracao: float) -> Vector2:
-	var r := partida.mapa.rotas[rota]
-	return r.ponto_em(r.comprimento * fracao)
-
-
 ## Três torres, e em cada rota uma tropa de 3 infantarias na frente e uma de 2 arqueiros atrás
 ## (930 de Comida); o reforço fica no preset 1.
 func _montar_a_defesa(p: Partida) -> void:
-	for ponto: int in PONTOS_DE_TORRE:
+	for ponto: int in Roteiro.PONTOS_DE_TORRE:
 		assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
 	for rota in 3:
-		assert_eq(p.mover_bandeira(_ponto(p, rota, FRENTE)), Recusa.NENHUMA)
+		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
-		assert_eq(p.mover_bandeira(_ponto(p, rota, ATRAS)), Recusa.NENHUMA)
+		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
 		assert_eq(p.comprar_tropa(_lista([_arq(), _arq()])), Recusa.NENHUMA)
 	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
 
@@ -86,48 +73,19 @@ func _montar_a_defesa(p: Partida) -> void:
 ## Gasta o que tem: evolui a torre de menor nível enquanto o Ouro dá; reforça com o preset (ou com
 ## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
 func _gastar(p: Partida) -> void:
-	var evoluiu := true
-	while evoluiu:
-		evoluiu = false
-		var escolhida := -1
-		for torre in p.torres.construidas:
-			if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
-				continue
-			if escolhida < 0 or torre.nivel < p.torres.no_ponto(escolhida).nivel:
-				escolhida = torre.ponto
-		if escolhida >= 0:
-			assert_eq(p.evoluir_torre(escolhida), Recusa.NENHUMA)
-			evoluiu = true
-	if p.economia.comida < Composicao.custo_de(p.tropas.composicao_do_preset(0)):
+	var torre := Roteiro.torre_a_evoluir(p)
+	while torre != null:
+		assert_eq(p.evoluir_torre(torre.ponto), Recusa.NENHUMA)
+		torre = Roteiro.torre_a_evoluir(p)
+	if not Roteiro.cabe_o_reforco(p):
 		return
-	var rota := _rota_mais_fraca(p)
-	var frente := p.mapa.posicao_mais_proxima(_ponto(p, rota, FRENTE))
-	if not p.tropas.no_mesmo_ponto(p.bandeira, frente):
-		assert_eq(p.mover_bandeira(_ponto(p, rota, FRENTE)), Recusa.NENHUMA)
-	if p.registro.compras_por_preset > p.registro.compras_por_repetir:
+	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
+	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(frente)):
+		assert_eq(p.mover_bandeira(frente), Recusa.NENHUMA)
+	if Roteiro.reforco_por_repetir(p):
 		assert_eq(p.repetir_ultima_tropa(), Recusa.NENHUMA)
 	else:
 		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
-
-
-## A rota com menos unidades vivas defendendo nela; empate, a de menor índice.
-func _rota_mais_fraca(p: Partida) -> int:
-	var vivas: Array[int] = [0, 0, 0]
-	for tropa in p.tropas.em_campo:
-		if not tropa.ponto_de_defesa.esta_no_castelo():
-			vivas[tropa.ponto_de_defesa.rota] += tropa.unidades.size()
-	var menor := 0
-	for rota in 3:
-		if vivas[rota] < vivas[menor]:
-			menor = rota
-	return menor
-
-
-## A onda seguinte, se é das antecipadas, começa no primeiro passo em que o sinalizador dela aparece.
-func _antecipar_se_for_a_hora(p: Partida) -> void:
-	var seguinte := p.ondas.iniciadas + 1
-	if p.ondas.ja_comecou() and ANTECIPADAS.has(seguinte) and p.recusa_de_pedir_onda() == Recusa.NENHUMA:
-		assert_eq(p.antecipar_onda(ANTECIPADAS[seguinte]), Recusa.NENHUMA)
 
 
 ## Joga a praia até o fim (ou até o limite de passos). Sem defesa, só chama e antecipa as ondas nos
@@ -145,13 +103,15 @@ func _jogar(com_defesa: bool) -> Jogada:
 			_montar_a_defesa(p)
 		if n == PASSO_DA_PRIMEIRA_ONDA:
 			assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
-		_antecipar_se_for_a_hora(p)
+		var origem := Roteiro.antecipacao_agora(p)
+		if origem != &"":
+			assert_eq(p.antecipar_onda(origem), Recusa.NENHUMA)
 		if com_defesa and n % GASTAR_A_CADA == 0 and n > 0:
 			_gastar(p)
-		if com_defesa and j.passo_da_ordem < 0 and p.ondas.iniciadas == ONDA_DA_TRAVESSIA:
-			travessia = p.tropas.por_id(TROPA_DA_TRAVESSIA)
-			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % ONDA_DA_TRAVESSIA)
-			assert_eq(p.mover_tropa(TROPA_DA_TRAVESSIA, _ponto(p, 2, ATRAS)), Recusa.NENHUMA)
+		if com_defesa and j.passo_da_ordem < 0 and p.ondas.iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
+			travessia = p.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
+			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % Roteiro.ONDA_DA_TRAVESSIA)
+			assert_eq(p.mover_tropa(Roteiro.TROPA_DA_TRAVESSIA, Roteiro.ponto_da_rota(p, 2, Roteiro.ATRAS)), Recusa.NENHUMA)
 			j.passo_da_ordem = n
 		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
 		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
@@ -206,7 +166,7 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	assert_gt(r.compras_por_repetir, 0)
 	assert_gt(r.movimentos_da_bandeira, 0)
 	assert_eq(r.ordens_de_movimento, 1)
-	assert_eq(r.antecipacoes, ANTECIPADAS.size())
+	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)
 
 
@@ -215,7 +175,7 @@ func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
 	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
-	var tropa := j.partida.tropas.por_id(TROPA_DA_TRAVESSIA)
+	var tropa := j.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
 	if tropa != null:
 		assert_eq(tropa.ponto_de_defesa.rota, 2)
 
