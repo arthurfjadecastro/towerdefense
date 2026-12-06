@@ -19,5 +19,9 @@ var ataque: float
 var fonte: Fonte.Tipo
 ## Flecha do inimigo: a linha dele, para o registro das unidades perdidas; -1 nas outras.
 var linha_do_inimigo := -1
+## Flecha do inimigo: o id e a rota de quem atirou, para o evento da chegada (o atirador pode já
+## ter morrido); 0 e -1 nas outras.
+var atirador := 0
+var rota_do_atirador := -1
 ## Unidades de mapa por segundo.
 var velocidade: float

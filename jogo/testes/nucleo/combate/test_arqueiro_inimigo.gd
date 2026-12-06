@@ -177,3 +177,79 @@ func test_bloqueado_por_infantaria_luta_em_contato_com_o_bloqueador_e_nao_atira(
 			assert_eq(primeira.vida, 90.0, "ele bate no bloqueador no contato, na 22 (chamada %d)" % n)
 			assert_eq(arqueiro.vida, 80.0, "e leva os golpes dela e da ajudante (chamada %d)" % n)
 
+
+
+# Evento da flechada (T7, #117): sai uma vez por flecha de arqueiro inimigo que chega numa
+# unidade do jogador, para a tela avisar de onde vem. Nenhuma regra muda.
+
+func _flechadas(eventos: Array[Evento]) -> Array[Evento]:
+	return Ajuda.eventos_do_tipo(eventos, Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE)
+
+
+func test_flecha_do_arqueiro_inimigo_que_chega_emite_o_evento_com_unidade_atirador_e_rota() -> void:
+	# A flecha lançada na 62 chega na 68 (conta do primeiro teste).
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var arqueiro := _arqueiro_inimigo()
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 67, eventos)
+	assert_eq(_flechadas(eventos).size(), 0, "ainda em voo")
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	var achados := _flechadas(eventos)
+	assert_eq(achados.size(), 1, "uma flecha, um evento")
+	assert_eq(achados[0].valor, tropa.unidades[0].id, "a unidade atingida")
+	assert_eq(achados[0].inimigo, arqueiro.id, "o atirador")
+	assert_eq(achados[0].rota, 0, "a rota do atirador")
+
+
+func test_atirador_morto_antes_da_chegada_leva_inimigo_zero_e_a_rota_dele() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var arqueiro := _arqueiro_inimigo()
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 62, eventos)
+	assert_eq(_flechas_em_unidades().size(), 1)
+	arqueiro.vida = 0.0
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	assert_false(partida.inimigos.has(arqueiro), "morreu com a flecha no ar")
+	Ajuda.rodar_recolhendo(partida, 10, eventos)
+	var achados := _flechadas(eventos)
+	assert_eq(achados.size(), 1, "a flecha continua e chega")
+	assert_eq(achados[0].inimigo, 0, "ele já não existe")
+	assert_eq(achados[0].rota, 0, "a rota ele deixou na flecha")
+	assert_eq(achados[0].valor, tropa.unidades[0].id)
+
+
+func test_flecha_que_some_no_ar_nao_emite() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	_arqueiro_inimigo()
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 62, eventos)
+	assert_eq(_flechas_em_unidades().size(), 1)
+	for unidade in tropa.unidades:
+		unidade.vida = 0.0
+	Ajuda.rodar_recolhendo(partida, 30, eventos)
+	assert_false(partida.tropas.em_campo.has(tropa), "a tropa morreu com a flecha no ar")
+	assert_eq(_flechadas(eventos).size(), 0)
+
+
+func test_golpe_corpo_a_corpo_nao_emite() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	partida.criar_inimigo(Fabrica.inimigo(), 0)
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 300, eventos)
+	assert_lt(tropa.unidades[0].vida, 100.0, "houve golpe")
+	assert_eq(_flechadas(eventos).size(), 0)
+
+
+func test_flecha_da_torre_e_do_arqueiro_do_jogador_nao_emitem() -> void:
+	assert_eq(partida.construir_torre(1), Recusa.NENHUMA)
+	var ficha := Fabrica.arqueiro()
+	ficha.raio = 7.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [ficha, ficha])
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 5.0
+	inimigo.vida = 1000.0
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 120, eventos)
+	assert_lt(inimigo.vida, 1000.0, "torre e arqueiros atiraram")
+	assert_eq(tropa.unidades[0].vida, 100.0)
+	assert_eq(_flechadas(eventos).size(), 0)

@@ -87,7 +87,7 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 		if unidade == null or inimigo.espera != 0:
 			continue
 		var ficha := inimigo.ficha
-		projeteis.lancar_em_unidade(_mapa.ponto_do(inimigo), unidade.id, ficha.ataque, ficha.linha, ficha.velocidade_do_projetil)
+		projeteis.lancar_em_unidade(_mapa.ponto_do(inimigo), unidade.id, ficha.ataque, ficha.linha, ficha.velocidade_do_projetil, inimigo.id, inimigo.rota)
 		inimigo.espera = Relogio.passos_de(ficha.intervalo)
 
 

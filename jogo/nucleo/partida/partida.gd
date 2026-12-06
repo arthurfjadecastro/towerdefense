@@ -95,7 +95,7 @@ func avancar_passo() -> void:
 	torres.disparar()
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
-	projeteis.avancar(_indices)
+	_avisar_as_flechadas(projeteis.avancar(_indices))
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
@@ -103,6 +103,16 @@ func avancar_passo() -> void:
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)
 	relogio.contar_passo()
+
+
+## Cada flecha de inimigo que chega numa unidade vira um evento, para a tela mostrar de onde vem. O
+## atirador que já morreu sai como 0; a rota ele deixou na flecha.
+func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
+	for projetil in chegaram:
+		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
+			continue
+		var atirador: int = projetil.atirador if _indices.inimigo_por_id.has(projetil.atirador) else 0
+		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
