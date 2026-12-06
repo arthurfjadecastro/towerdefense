@@ -28,6 +28,7 @@ var _linha_das_estrelas: HBoxContainer
 var _estrelas: Label
 var _quadrados: HBoxContainer
 var _resumo: Label
+var _painel_do_registro: PainelDoRegistro
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%TelaDeResultado` etc.) valerem nela.
@@ -86,6 +87,10 @@ func montar(dono: Node) -> void:
 	_resumo = _rotulo("ResumoDoResultado", TAMANHO_DO_RESUMO, coluna, dono)
 	_resumo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	var botao_do_registro := PecasDePainel.botao("BotaoRegistro", "Registro da partida", ALTURA_DO_BOTAO,
+			TAMANHO_DO_BOTAO, coluna, dono)
+	botao_do_registro.custom_minimum_size.x = LARGURA_DO_BOTAO
+	botao_do_registro.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var botao := Button.new()
 	botao.name = "BotaoVoltarDoResultado"
 	botao.unique_name_in_owner = true
@@ -97,23 +102,36 @@ func montar(dono: Node) -> void:
 	coluna.add_child(botao)
 	botao.owner = dono
 
+	_painel_do_registro = PainelDoRegistro.new()
+	add_child(_painel_do_registro)
+	_painel_do_registro.montar(dono)
+	botao_do_registro.pressed.connect(_painel_do_registro.mostrar)
+
+
+## O texto do registro da partida, que o painel mostra (`Registro da partida`).
+func definir_o_registro(texto: String) -> void:
+	_painel_do_registro.definir_o_texto(texto)
+
 
 ## `onda`: a onda em que a partida parou (na vitória, é a última). `duracao_em_segundos`: tempo de
-## jogo, não de relógio de parede.
+## jogo, não de relógio de parede. `vidas_perdidas_por_rota`: vazio não mostra a linha.
 func mostrar(vitoria: bool, estrelas: int, vidas: int, vidas_totais: int, onda: int, ondas: int,
-		abates: int, duracao_em_segundos: int) -> void:
+		abates: int, duracao_em_segundos: int, vidas_perdidas_por_rota: Array[int] = []) -> void:
 	vezes_mostrada += 1
 	_titulo.text = "Vitória" if vitoria else "Derrota"
 	_linha_das_estrelas.visible = vitoria
 	_estrelas.text = "%d estrela" % estrelas if estrelas == 1 else "%d estrelas" % estrelas
 	for i in ESTRELAS_NO_MAXIMO:
 		_quadrados.get_child(i).add_theme_stylebox_override("panel", _caixa(i < estrelas))
-	_resumo.text = "\n".join([
+	var linhas: Array[String] = [
 		"Vidas: %d de %d" % [vidas, vidas_totais],
 		"Ondas: %d de %d" % [onda, ondas],
 		"Inimigos abatidos: %d" % abates,
 		"Tempo de partida: %d min %d s" % [floori(duracao_em_segundos / 60.0), duracao_em_segundos % 60],
-	])
+	]
+	if not vidas_perdidas_por_rota.is_empty():
+		linhas.append("Vidas perdidas por rota: %s" % RegistroNaTela.texto_das_vidas_por_rota(vidas_perdidas_por_rota))
+	_resumo.text = "\n".join(linhas)
 	visible = true
 
 

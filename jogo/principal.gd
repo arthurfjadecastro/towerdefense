@@ -4,6 +4,8 @@ extends Control
 var tela_atual: Control
 ## Onde a partida lê e grava os presets do jogador; vazio, não lê nem grava (os testes usam).
 var caminho_dos_presets := PresetsDoJogador.CAMINHO_PADRAO
+## Onde a partida grava o registro no fim; vazio, não grava (os testes usam).
+var caminho_do_registro := RegistroNaTela.CAMINHO_PADRAO
 
 
 func _ready() -> void:
@@ -19,6 +21,7 @@ func mostrar_tela_inicial() -> void:
 func mostrar_partida() -> void:
 	var tela: TelaPartida = load("res://telas/partida/tela_partida.tscn").instantiate()
 	tela.caminho_dos_presets = caminho_dos_presets
+	tela.caminho_do_registro = caminho_do_registro
 	tela.voltar.connect(_ao_voltar.bind(tela))
 	_trocar_para(tela)
 

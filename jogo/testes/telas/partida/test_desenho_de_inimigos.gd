@@ -249,3 +249,197 @@ func test_nivel_define_o_material_da_tabela_sem_criar_material_novo() -> void:
 	assert_eq(cores[2], base, "nível 2")
 	assert_eq(cores[3], base.darkened(DesenhoDeInimigos.ESCURECER_NIVEL_3), "nível 3")
 	assert_eq(cores[4], cores[3], "nível acima de 3")
+
+
+# T7 (#117): quem ataca a mesma unidade é espalhado para dar para contar; sair do caminho e voltar
+# não dá salto; barras e avisos usam o ponto desenhado.
+
+## Inimigos fora do caminho, todos no mesmo ponto, atacando a mesma presa; ids 1 a `quantos`.
+func _atacantes(quantos: int, presa := 7, ponto := Vector2(0, -15)) -> Array[Inimigo]:
+	var lista: Array[Inimigo] = []
+	for id in range(1, quantos + 1):
+		var inimigo := _inimigo(id, 0, 10.0)
+		inimigo.fora_da_rota = true
+		inimigo.pos = ponto
+		inimigo.presa = presa
+		lista.append(inimigo)
+	return lista
+
+
+func _ponto_da_peca(indice: int) -> Vector2:
+	var p := desenho.posicao_da_instancia(INFANTARIA, indice)
+	return Vector2(p.x, p.z)
+
+
+func test_oito_atacando_a_mesma_presa_vao_para_oito_pontos_separados_e_perto_do_ponto_real() -> void:
+	var real := Vector2(0, -15)
+	desenho.atualizar(_atacantes(8), 0.0)
+	for i in 8:
+		assert_lte(_ponto_da_peca(i).distance_to(real), 1.8001, "peça %d perto do ponto real" % i)
+		for j in range(i + 1, 8):
+			assert_gte(_ponto_da_peca(i).distance_to(_ponto_da_peca(j)), 0.5, "peças %d e %d separadas" % [i, j])
+
+
+func test_o_lugar_de_cada_um_e_o_da_ordem_dos_ids() -> void:
+	var real := Vector2(0, -15)
+	desenho.atualizar(_atacantes(8), 0.0)
+	assert_almost_eq(_ponto_da_peca(0), real, Vector2.ONE * 0.0001)
+	for i in range(1, 6 + 1):
+		assert_almost_eq(_ponto_da_peca(i).distance_to(real), 0.9, 0.0001, "1º círculo")
+	assert_almost_eq(_ponto_da_peca(7).distance_to(real), 1.8, 0.0001, "2º círculo")
+	for i in 8:
+		assert_almost_eq(_ponto_da_peca(i), real + DesenhoDeInimigos.deslocamento_do_lugar(i), Vector2.ONE * 0.0001)
+
+
+func test_o_primeiro_circulo_e_de_60_em_60_graus_e_o_segundo_de_30_em_30() -> void:
+	assert_almost_eq(DesenhoDeInimigos.deslocamento_do_lugar(1).angle_to(DesenhoDeInimigos.deslocamento_do_lugar(2)), deg_to_rad(60.0), 0.0001)
+	assert_almost_eq(DesenhoDeInimigos.deslocamento_do_lugar(7).angle_to(DesenhoDeInimigos.deslocamento_do_lugar(8)), deg_to_rad(30.0), 0.0001)
+	assert_eq(DesenhoDeInimigos.deslocamento_do_lugar(0), Vector2.ZERO)
+	assert_almost_eq(DesenhoDeInimigos.deslocamento_do_lugar(30).length(), 1.8, 0.0001, "passando dos lugares, repete o 2º círculo")
+
+
+func test_presas_diferentes_nao_se_espalham_entre_si() -> void:
+	var lista := _atacantes(2, 7)
+	var outro := _inimigo(3, 0, 10.0)
+	outro.fora_da_rota = true
+	outro.pos = Vector2(0, -15)
+	outro.presa = 9
+	lista.append(outro)
+	desenho.atualizar(lista, 0.0)
+	assert_almost_eq(_ponto_da_peca(2), Vector2(0, -15), Vector2.ONE * 0.0001, "primeiro da presa 9")
+
+
+func test_quem_ainda_anda_ate_a_presa_longe_do_grupo_fica_no_ponto_real() -> void:
+	var lista := _atacantes(2, 7)
+	lista[1].pos = Vector2(0, -22)
+	desenho.atualizar(lista, 0.0)
+	assert_almost_eq(_ponto_da_peca(1), Vector2(0, -22), Vector2.ONE * 0.0001)
+
+
+func test_o_bloqueado_fora_do_caminho_tambem_conta_como_atacando_o_bloqueador() -> void:
+	var lista := _atacantes(2, 0)
+	lista[0].bloqueador = 7
+	lista[1].bloqueador = 7
+	desenho.atualizar(lista, 0.0)
+	assert_gt(_ponto_da_peca(1).distance_to(_ponto_da_peca(0)), 0.5)
+
+
+func test_tirando_um_do_meio_os_outros_vao_para_os_lugares_novos_sem_teleporte() -> void:
+	var lista := _atacantes(8)
+	desenho.atualizar(lista, 0.0)
+	var antes: Array[Vector2] = []
+	for i in 8:
+		antes.append(_ponto_da_peca(i))
+	lista.remove_at(3)
+	desenho.atualizar(lista, 0.0, 0.05)
+	for i in 7:
+		var destino := Vector2(0, -15) + DesenhoDeInimigos.deslocamento_do_lugar(i)
+		var origem := antes[i if i < 3 else i + 1]
+		var caminho := origem.distance_to(destino)
+		assert_lte(origem.distance_to(_ponto_da_peca(i)), caminho * 0.25 + 0.0001, "peça %d andou no máximo um quarto" % i)
+	desenho.atualizar(lista, 0.0, 0.2)
+	for i in 7:
+		assert_almost_eq(_ponto_da_peca(i), Vector2(0, -15) + DesenhoDeInimigos.deslocamento_do_lugar(i), Vector2.ONE * 0.0001)
+
+
+func test_sair_do_caminho_nao_da_salto_de_lado_e_voltar_tambem_nao() -> void:
+	# O id 4 anda na faixa mais afastada (2 × 2/6 = 0,67 u para o lado); fora do caminho não há faixa.
+	var inimigo := _inimigo(4, 0, 10.0)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.5)
+	var no_caminho := _ponto_da_peca(0)
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(0, -15)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	assert_lt(_ponto_da_peca(0).distance_to(no_caminho), 0.3, "ao sair")
+	for _i in 30:
+		desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	assert_almost_eq(_ponto_da_peca(0), Vector2(0, -15), Vector2.ONE * 0.0001, "assentou no ponto real")
+	inimigo.fora_da_rota = false
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	assert_lt(_ponto_da_peca(0).distance_to(Vector2(0, -15)), 0.3, "ao voltar")
+	for _i in 30:
+		desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	assert_almost_eq(_ponto_da_peca(0), no_caminho, Vector2.ONE * 0.0001, "voltou à faixa")
+
+
+func test_o_ponto_desenhado_e_o_ponto_da_peca() -> void:
+	var lista := _atacantes(3)
+	desenho.atualizar(lista, 0.0)
+	for i in 3:
+		assert_eq(desenho.ponto_desenhado(lista[i].id), desenho.posicao_da_instancia(INFANTARIA, i))
+	assert_eq(desenho.ponto_desenhado(99), Vector3.INF, "desconhecido")
+
+
+func test_o_ponto_desenhado_de_quem_saiu_da_lista_e_esquecido() -> void:
+	var lista := _atacantes(3)
+	desenho.atualizar(lista, 0.0)
+	lista.remove_at(2)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.ponto_desenhado(3), Vector3.INF)
+	assert_ne(desenho.ponto_desenhado(2), Vector3.INF)
+
+
+func test_sessenta_fora_do_caminho_nao_criam_no_nem_regravam_quando_assentados() -> void:
+	var lista := _atacantes(60)
+	desenho.atualizar(lista, 0.0, 1.0)
+	var filhos := desenho.get_child_count()
+	var gravadas := desenho.posicoes_gravadas()
+	for _i in 10:
+		desenho.atualizar(lista, 0.0, 0.016)
+	assert_eq(desenho.get_child_count(), filhos, "nenhum nó novo por quadro")
+	assert_eq(desenho.posicoes_gravadas(), gravadas, "assentados: nada regravado")
+
+
+func _material_da_peca(indice: int) -> StandardMaterial3D:
+	return (desenho.get_children().filter(func(no): return no is MeshInstance3D)[indice] as MeshInstance3D).material_override
+
+
+func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem_um_borrao() -> void:
+	desenho.atualizar(_atacantes(4), 0.0)
+	var normal := _material_da_peca(0)
+	var escuro := _material_da_peca(1)
+	assert_ne(normal, escuro)
+	assert_eq(escuro.albedo_color, normal.albedo_color.darkened(DesenhoDeInimigos.ESCURECER_NO_GRUPO))
+	assert_same(_material_da_peca(2), normal, "lugar par: a cor normal")
+	assert_same(_material_da_peca(3), escuro, "lugar ímpar: a escura, a mesma de todos")
+
+
+func test_quem_nao_esta_num_grupo_fica_na_cor_normal() -> void:
+	var sozinho := _inimigo(1, 0, 10.0)
+	desenho.atualizar(_lista([sozinho]), 0.0)
+	assert_eq(_cor_da_peca(0), (DesenhoDeInimigos.CORES[INFANTARIA] as Color).lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1))
+
+
+# O contador de atacantes: a mesma contagem do espalhamento.
+
+func test_grupos_de_atacantes_so_conta_de_3_para_cima_com_o_centro_no_ponto_do_primeiro() -> void:
+	desenho.atualizar(_atacantes(2), 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0, "2 atacantes: sem grupo")
+	desenho.atualizar(_atacantes(3), 0.0)
+	var grupos := desenho.grupos_de_atacantes()
+	assert_eq(grupos.size(), 1)
+	assert_eq(grupos[0]["quantos"], 3)
+	assert_almost_eq(grupos[0]["centro"] as Vector2, Vector2(0, -15), Vector2.ONE * 0.0001)
+
+
+func test_um_que_morre_baixa_a_conta_no_quadro_seguinte_e_desfeito_o_grupo_ele_some() -> void:
+	var lista := _atacantes(10)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 10)
+	lista.remove_at(4)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 9)
+	desenho.atualizar(_lista([lista[0]]), 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0)
+
+
+func test_quem_anda_longe_do_grupo_nao_entra_na_conta_e_presas_diferentes_sao_grupos_diferentes() -> void:
+	var lista := _atacantes(3, 7)
+	lista[2].pos = Vector2(0, -25)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0, "só 2 no grupo")
+	var duas_presas := _atacantes(3, 7) + _atacantes(3, 9, Vector2(5, -15))
+	for i in duas_presas.size():
+		duas_presas[i].id = i + 1
+	desenho.atualizar(duas_presas, 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 2)

@@ -37,6 +37,8 @@ var carga := 0
 ## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
 ## Definir antes de entrar na árvore.
 var caminho_dos_presets := ""
+## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
+var caminho_do_registro := ""
 ## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
 ## o modo sem abrir nem fechar painel).
 var modo: Modo:
@@ -78,6 +80,7 @@ var _resumo_da_proxima := ""
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
+var _leituras: LigacaoDasLeituras
 
 
 ## Opcional, antes de entrar na árvore; o padrão são as três tropas do catálogo, nessa ordem.
@@ -194,12 +197,13 @@ func _process(delta: float) -> void:
 		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	else:
 		partida.avancar(delta)
-	partida.recolher_eventos()
+	_leituras.receber(partida.recolher_eventos(), delta)
 	desenho.atualizar(partida.inimigos,
-			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
+			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
-	desenho_de_flechas.atualizar(partida.projeteis.em_voo)
+	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
+	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
@@ -313,7 +317,9 @@ func _mostrar_fim() -> void:
 	var registro := partida.registro
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
-			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
+			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO),
+			registro.vidas_perdidas_por_rota)
+	_resultado.definir_o_registro(_leituras.registrar_o_fim())
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
@@ -362,9 +368,12 @@ func _posicionar_as_acoes() -> void:
 
 
 func _montar_interface() -> void:
+	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, desenho, self)
+	_leituras.caminho_do_registro = caminho_do_registro
 	_barra = BarraDoTopo.new()
 	add_child(_barra)
 	_barra.montar(self, carga > 0)
+	_leituras.barra_do_topo = _barra
 	_faixa_da_selecao = FaixaDaSelecao.new()
 	add_child(_faixa_da_selecao)
 	_faixa_da_selecao.montar(self)

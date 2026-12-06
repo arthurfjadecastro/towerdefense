@@ -11,6 +11,9 @@ const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.CAVALARIA: "Cavalaria",
 }
 
+## O que a tropa em marcha mostra depois da composição (decisões #142, #143 e #145).
+const TEXTO_ANDANDO := "andando (não luta até chegar)"
+
 ## Id da tropa selecionada, ou 0.
 var tropa := 0
 
@@ -26,6 +29,7 @@ var _tropa_do_caminho := 0
 var descricoes_refeitas := 0
 var _descricao_da_tropa := 0
 var _descricao_das_unidades := -1
+var _descricao_da_situacao: StringName = &""
 
 
 func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas,
@@ -82,9 +86,10 @@ func atualizar() -> void:
 		if _descricao_da_tropa != 0:
 			_descricao_da_tropa = 0
 			_descricao_das_unidades = -1
+			_descricao_da_situacao = &""
 			_texto.text = ""
 	else:
-		_desenho.mostrar_raio(_partida.mapa.ponto_de(selecionada.ponto_de_defesa), _raio_da(selecionada))
+		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
 		_mostrar_a_descricao(selecionada)
 	_texto.visible = selecionada != null
 	if _desenho.caminho_visivel():
@@ -119,18 +124,22 @@ func _raio_da(da_tropa: Tropa) -> float:
 	return maxf(da_tropa.alcance_de_quem_atira(), da_tropa.alcance_do_corpo_a_corpo())
 
 
-## A descrição só muda com a tropa ou com as unidades vivas dela (as mortes são as únicas mudanças).
+## A descrição só muda com a tropa, com as unidades vivas dela (as mortes) ou com ela começar ou
+## terminar a marcha.
 func _mostrar_a_descricao(da_tropa: Tropa) -> void:
-	if da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades:
+	var situacao := da_tropa.situacao(_partida.mapa)
+	if (da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades
+			and situacao == _descricao_da_situacao):
 		return
 	_descricao_da_tropa = da_tropa.id
 	_descricao_das_unidades = da_tropa.unidades.size()
+	_descricao_da_situacao = situacao
 	descricoes_refeitas += 1
-	_texto.text = _descricao(da_tropa)
+	_texto.text = _descricao(da_tropa, situacao)
 
 
-## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum.
-func _descricao(da_tropa: Tropa) -> String:
+## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum; em marcha, o estado.
+func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
 	var partes := PackedStringArray()
 	for linha in NOMES_DAS_LINHAS:
 		var quantas := 0
@@ -139,4 +148,7 @@ func _descricao(da_tropa: Tropa) -> String:
 				quantas += 1
 		if quantas > 0:
 			partes.append("%d %s" % [quantas, NOMES_DAS_LINHAS[linha]])
-	return "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
+	var texto := "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
+	if situacao == &"andando":
+		texto += " · " + TEXTO_ANDANDO
+	return texto

@@ -9,6 +9,8 @@ const ALTURA_DO_BOTAO := 120
 const LARGURA_DO_MENU := 200
 const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
+## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
+const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
 
 var botao_menu: Button
 ## O texto da onda: sempre visível (a seleção de tropa tem a faixa dela, embaixo).
@@ -19,6 +21,7 @@ var medidas: Label
 var refeitos := 0
 
 var _vidas: Label
+var _vidas_em_vermelho := false
 var _comida: Label
 var _ouro: Label
 var _ultimos: Array[int] = [-1, -1, -1]
@@ -75,6 +78,21 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	medidas.visible = com_medidas
 	coluna.add_child(medidas)
 	medidas.owner = dono
+
+
+## Pinta o texto das vidas de vermelho ou o devolve à cor normal; só mexe no tema quando muda.
+func destacar_vidas(vermelho: bool) -> void:
+	if vermelho == _vidas_em_vermelho:
+		return
+	_vidas_em_vermelho = vermelho
+	if vermelho:
+		_vidas.add_theme_color_override("font_color", COR_DAS_VIDAS_PERDIDAS)
+	else:
+		_vidas.remove_theme_color_override("font_color")
+
+
+func cor_das_vidas() -> Color:
+	return _vidas.get_theme_color("font_color")
 
 
 func atualizar(partida: Partida) -> void:

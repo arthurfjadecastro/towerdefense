@@ -34,10 +34,12 @@ func lancar(origem: Vector2, alvo: int, ataque: float, fonte: Fonte.Tipo, veloci
 
 
 ## Flecha do arqueiro inimigo numa unidade do jogador; a linha dele vai para o registro da perda.
-func lancar_em_unidade(origem: Vector2, alvo: int, ataque: float, linha_do_inimigo: int, velocidade: float) -> Projetil:
+func lancar_em_unidade(origem: Vector2, alvo: int, ataque: float, linha_do_inimigo: int, velocidade: float, atirador: int = 0, rota_do_atirador: int = -1) -> Projetil:
 	var projetil := lancar(origem, alvo, ataque, Fonte.Tipo.NENHUMA, velocidade)
 	projetil.lado_do_alvo = FichaUnidade.Lado.JOGADOR
 	projetil.linha_do_inimigo = linha_do_inimigo
+	projetil.atirador = atirador
+	projetil.rota_do_atirador = rota_do_atirador
 	return projetil
 
 

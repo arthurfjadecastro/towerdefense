@@ -1,7 +1,7 @@
 class_name FaixaDaSelecao
 extends PanelContainer
-## O texto da tropa selecionada (GDD §5.3 e §13), numa faixa de uma linha embaixo da área do mapa, no
-## mesmo lugar dos painéis de baixo. Fica fora da barra do topo: a linha da onda nunca some e nada
+## O texto da tropa selecionada (GDD §5.3 e §13), numa faixa embaixo da área do mapa, de uma linha
+## (duas quando a tropa anda e o texto não cabe), no mesmo lugar dos painéis de baixo. Fica fora da barra do topo: a linha da onda nunca some e nada
 ## muda de lugar. Não pega toque (a tropa selecionada recebe ordens pelo mapa) e a tela a esconde
 ## enquanto um painel de baixo está aberto, para nunca cobrir nem ser coberta por ele.
 
@@ -26,4 +26,6 @@ func montar(dono: Node) -> void:
 	texto = PecasDePainel.rotulo("TextoDaSelecao", TAMANHO_DO_TEXTO, margem, dono)
 	texto.visible = false
 	texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# A tropa em marcha acrescenta o estado ao texto: se não cabe numa linha, vai para a segunda (a
+	# faixa cresce para cima, dentro da área que a tela reserva) em vez de ser cortada.
+	texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

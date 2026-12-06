@@ -504,3 +504,160 @@ func test_com_a_partida_encerrada_o_toque_na_tropa_nao_seleciona() -> void:
 	tela.partida.desistir()
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	assert_eq(tela.tropa_selecionada, 0)
+
+
+# T7 (#117): a tropa em marcha mostra o raio onde ela vai defender e o texto diz que ela anda.
+
+const TEXTO_ANDANDO := "andando (não luta até chegar)"
+
+
+## Seleciona a tropa, manda para o canto da rota 1 e a seleciona de novo, já em marcha.
+func _mandar_para_longe_e_selecionar(tela: TelaPartida, tropa: Tropa) -> void:
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, 0)))
+	tela._process(0.0)
+	assert_eq(tropa.situacao(tela.partida.mapa), &"andando")
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.0)
+	assert_eq(tela.tropa_selecionada, tropa.id)
+
+
+func test_parada_no_ponto_o_raio_fica_no_ponto_de_defesa_e_o_texto_nao_diz_estado() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.05)
+	assert_eq(tela.desenho_da_selecao.centro_do_raio(), Vector2(0, -15))
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria")
+
+
+func test_em_marcha_o_raio_ja_esta_no_destino_no_primeiro_quadro_e_nao_se_mexe_enquanto_ela_anda() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	await _mandar_para_longe_e_selecionar(tela, tropa)
+	var destino := tela.partida.mapa.ponto_de(tropa.ponto_de_defesa)
+	assert_eq(tela.desenho_da_selecao.centro_do_raio(), destino, "desde o primeiro quadro")
+	var movidos := tela.desenho_da_selecao.reposicionamentos_do_raio()
+	var regerados := tela.desenho_da_selecao.regeracoes_do_raio()
+	var descricoes := tela._selecao.descricoes_refeitas
+	for _i in 40:
+		tela._process(0.05)
+	assert_eq(tropa.situacao(tela.partida.mapa), &"andando", "ainda a caminho")
+	assert_ne(tropa.unidades[0].pos, Vector2(0, -15), "ela andou")
+	assert_eq(tela.desenho_da_selecao.centro_do_raio(), destino)
+	assert_eq(tela.desenho_da_selecao.reposicionamentos_do_raio(), movidos, "o disco não se mexeu")
+	assert_eq(tela.desenho_da_selecao.regeracoes_do_raio(), regerados, "a malha não foi regerada")
+	assert_eq(tela._selecao.descricoes_refeitas, descricoes, "o texto não foi refeito")
+
+
+func test_em_marcha_o_texto_diz_que_anda_e_ao_chegar_volta_ao_normal() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	await _mandar_para_longe_e_selecionar(tela, tropa)
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria · " + TEXTO_ANDANDO)
+	var chegou := false
+	for _i in 2000:
+		tela.partida.avancar_passo()
+		for evento in tela.partida.recolher_eventos():
+			chegou = chegou or evento.tipo == Evento.Tipo.TROPA_CHEGOU
+		if chegou:
+			break
+	assert_true(chegou)
+	tela._process(0.0)
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria")
+
+
+func test_tropa_mista_mostra_um_circulo_so_com_o_raio_dos_arqueiros() -> void:
+	var tela := await _montar()
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.raio = 7.0
+	tela.partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria(), arqueiro]))
+	var tropa := _parar(tela, tela.partida.tropas.em_campo.back())
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.05)
+	assert_eq(tela.desenho_da_selecao.raio_mostrado(), 7.0)
+	var discos := 0
+	for filho in tela.desenho_da_selecao.get_children():
+		if filho is MeshInstance3D and filho.visible and filho.name == "Raio":
+			discos += 1
+	assert_eq(discos, 1)
+
+
+func test_tropa_so_de_infantaria_mostra_o_raio_do_corpo_a_corpo() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.05)
+	assert_eq(tela.desenho_da_selecao.raio_mostrado(), tropa.alcance_do_corpo_a_corpo())
+
+
+func test_dez_quadros_sem_mudanca_nao_regeram_malha_nem_refazem_texto() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.0)
+	var regerados := tela.desenho_da_selecao.regeracoes_do_raio()
+	var movidos := tela.desenho_da_selecao.reposicionamentos_do_raio()
+	var descricoes := tela._selecao.descricoes_refeitas
+	for _i in 10:
+		tela._process(0.0)
+	assert_eq(tela.desenho_da_selecao.regeracoes_do_raio(), regerados)
+	assert_eq(tela.desenho_da_selecao.reposicionamentos_do_raio(), movidos)
+	assert_eq(tela._selecao.descricoes_refeitas, descricoes)
+
+
+## O pior texto da seleção agora tem o estado: tem de caber inteiro na faixa, sem reticências.
+func test_o_pior_texto_com_andando_cabe_na_faixa_sem_corte() -> void:
+	var tela := await _montar()
+	var texto: Label = tela.get_node("%TextoDaSelecao")
+	texto.text = "Tropa 10 · 4 Infantaria, 4 Arqueiro, 2 Cavalaria · " + TEXTO_ANDANDO
+	tela.get_node("%FaixaDaSelecao").visible = true
+	texto.visible = true
+	await wait_process_frames(3)
+	var faixa: Control = tela.get_node("%FaixaDaSelecao")
+	var cabe_em_uma_linha := _largura_do_texto(texto) <= texto.get_global_rect().size.x
+	assert_true(cabe_em_uma_linha or texto.get_line_count() >= 2, "o que não cabe numa linha quebra, não é cortado")
+	assert_eq(texto.get_visible_line_count(), texto.get_line_count(), "nenhuma linha cortada")
+	assert_lte(texto.get_global_rect().size.x, 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
+	assert_lte(faixa.get_global_rect().size.y, float(TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA), "cabe na área reservada")
+	assert_lte(faixa.get_global_rect().end.y, 1920.0)
+
+
+## O texto mais longo possível (tropa 10, 10 unidades das três linhas, andando) quebra em duas linhas e a
+## faixa fica no lugar certo já no primeiro quadro, sem cruzar a barra de ações nem os sinalizadores.
+func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_muda_do_1o_ao_2o_quadro() -> void:
+	for altura in [1920, 2340, 2520, 1440]:
+		var tela := await _montar(altura)
+		var fichas: Array = []
+		for i in 4:
+			fichas.append(Fabrica.infantaria())
+			fichas.append(Fabrica.arqueiro())
+		fichas.append(Fabrica.cavalaria())
+		fichas.append(Fabrica.cavalaria())
+		tela.partida.economia.comida = 100000
+		for i in 9:
+			_tropa_no_ponto(tela)
+		var tropa := Fabrica.tropa_parada(tela.partida, Fabrica.lista(fichas), Posicao.na_rota(0, 10.0))
+		assert_eq(tropa.id, 10, "ajuste o número de tropas de enchimento")
+		assert_eq(tela.partida.mover_tropa(tropa.id, Vector2(-15, 0)), Recusa.NENHUMA)
+		tela._selecao.tropa = tropa.id
+		tela._process(0.0)
+		await wait_process_frames(1)
+		var faixa: Control = tela.get_node("%FaixaDaSelecao")
+		var texto: Label = tela.get_node("%TextoDaSelecao")
+		assert_true(texto.text.ends_with("andando (não luta até chegar)"), texto.text)
+		assert_eq(texto.get_line_count(), 2, "duas linhas em %d" % altura)
+		var primeiro := faixa.get_global_rect()
+		var rect := primeiro
+		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
+		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "fora da barra do topo em %d" % altura)
+		assert_false(rect.intersects(tela.get_node("%BarraDeAcoes").get_global_rect()), "fora da barra de ações em %d" % altura)
+		var sinalizadores: Array[Node] = tela.get_node("%Sinalizadores").get_children()
+		assert_gt(sinalizadores.size(), 0, "há sinalizador para conferir em %d (antes da 1ª onda há o de começar)" % altura)
+		assert_true((sinalizadores[0] as Control).visible, "e ele está visível em %d" % altura)
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+		await wait_process_frames(1)
+		tela._process(0.0)
+		await wait_process_frames(1)
+		assert_eq(faixa.get_global_rect(), primeiro, "a altura não muda do 1º para o 2º quadro em %d" % altura)

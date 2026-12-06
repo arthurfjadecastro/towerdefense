@@ -165,3 +165,24 @@ func test_a_flecha_aponta_para_o_ponto_gravado_no_projetil_e_nao_para_onde_o_alv
 	desenho.atualizar(partida.projeteis.em_voo)
 	assert_almost_eq(desenho.frente_da_peca(0).x, 1.0, 0.001, "rumo ao ponto gravado (+x)")
 	assert_almost_eq(desenho.frente_da_peca(0).z, 0.0, 0.001)
+
+
+func test_a_flecha_em_inimigo_aponta_para_a_peca_desenhada_dele() -> void:
+	var desenho_de_inimigos: DesenhoDeInimigos = add_child_autofree(DesenhoDeInimigos.new())
+	desenho_de_inimigos.montar(partida.mapa, 2.0)
+	var a := _criar(10.0)
+	var b := _criar(10.0)
+	for inimigo in [a, b]:
+		inimigo.fora_da_rota = true
+		inimigo.pos = Vector2(0, -15)
+		inimigo.presa = 7
+	desenho_de_inimigos.atualizar(partida.inimigos, 0.0)
+	var desenhado := desenho_de_inimigos.ponto_desenhado(b.id)
+	var flecha := _flecha_para(b, Vector2(-8, -15))
+	desenho.atualizar(partida.projeteis.em_voo, desenho_de_inimigos)
+	var para := Vector2(desenhado.x, desenhado.z) - flecha.pos
+	assert_almost_eq(desenho.rotacao_da_peca(0), atan2(para.x, para.y), 0.0001)
+	desenho.atualizar(partida.projeteis.em_voo)
+	var ponto_real := flecha.ponto_do_alvo - flecha.pos
+	assert_almost_eq(desenho.rotacao_da_peca(0), atan2(ponto_real.x, ponto_real.y), 0.0001, "sem o desenho, o ponto real")
+	assert_ne(desenho.rotacao_da_peca(0), atan2(para.x, para.y))

@@ -12,13 +12,14 @@ func _init(relogio: Relogio) -> void:
 
 
 ## O passo do evento é o do relógio no momento.
-func emitir(tipo: Evento.Tipo, inimigo: int = 0, rota: int = -1, valor: int = 0) -> void:
+func emitir(tipo: Evento.Tipo, inimigo: int = 0, rota: int = -1, valor: int = 0, tropa: int = 0) -> void:
 	var evento := Evento.new()
 	evento.tipo = tipo
 	evento.passo = _relogio.passo
 	evento.inimigo = inimigo
 	evento.rota = rota
 	evento.valor = valor
+	evento.tropa = tropa
 	_lista.append(evento)
 
 
