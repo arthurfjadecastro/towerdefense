@@ -34,6 +34,8 @@ var _versao_vista := -1
 ## Quantas linhas estão em uso e quantas posições de linha foram gravadas (os testes conferem).
 var _em_uso := 0
 var _posicoes_gravadas := 0
+## Quantas vezes a visibilidade de uma travessia foi gravada (só nas trocas do piscar).
+var visibilidades_gravadas := 0
 
 
 ## Cria o marcador, a travessia de cada rota e o texto. Montar de novo apaga o que havia.
@@ -87,8 +89,12 @@ func atualizar(avisos: AvisosDoCombate, partida: Partida, desenho_de_inimigos: D
 		_texto.visible = avisos.marcador_no_portao()
 		if avisos.marcador_no_portao() and _texto.text != avisos.texto_do_marcador():
 			_texto.text = avisos.texto_do_marcador()
-		for rota in _travessias.size():
-			_travessias[rota].visible = avisos.rota_marcada(rota)
+	# A travessia pisca: só `visible` muda, e só quando a fase do tempo muda.
+	for rota in _travessias.size():
+		var acesa := avisos.rota_acesa(rota)
+		if _travessias[rota].visible != acesa:
+			_travessias[rota].visible = acesa
+			visibilidades_gravadas += 1
 	var pontos := avisos.linhas(partida, desenho_de_inimigos)
 	_em_uso = pontos.size() / 2
 	for i in _em_uso:

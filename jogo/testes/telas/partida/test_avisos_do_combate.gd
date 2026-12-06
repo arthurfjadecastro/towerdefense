@@ -255,6 +255,37 @@ func test_o_texto_do_marcador_acompanha_uma_segunda_chegada_em_outro_quadro() ->
 	assert_eq(desenho.texto_do_marcador(), "-2", "o desenho relê o texto")
 
 
+func test_a_travessia_pisca_acesa_apagada_a_cada_0_25_s_gravando_so_nas_trocas() -> void:
+	var desenho := _desenho_dos_avisos()
+	avisos.receber([_chegada(2)] as Array[Evento], partida)
+	var fases: Array[bool] = []
+	for passo in 24:
+		desenho.atualizar(avisos, partida)
+		fases.append(desenho.travessia_visivel(2))
+		avisos.avancar(0.0625)
+	desenho.atualizar(avisos, partida)
+	assert_true(fases[0], "começa acesa")
+	assert_true(fases[3] and not fases[4], "apaga em 0,25 s")
+	assert_true(not fases[7] and fases[8], "acende em 0,5 s")
+	assert_true(fases[11] and not fases[12])
+	assert_true(not fases[15] and fases[16])
+	assert_true(fases[19] and not fases[20])
+	assert_true(not fases[23])
+	assert_false(desenho.travessia_visivel(2), "acabou")
+	assert_eq(desenho.visibilidades_gravadas, 6, "acende, e 5 trocas; nenhuma gravação fora delas")
+	assert_true(desenho.marcador_visivel() == false, "o marcador sumiu no fim (1,5 s)")
+
+
+func test_o_marcador_fica_fixo_enquanto_a_travessia_pisca() -> void:
+	var desenho := _desenho_dos_avisos()
+	avisos.receber([_chegada(2)] as Array[Evento], partida)
+	desenho.atualizar(avisos, partida)
+	avisos.avancar(0.3125)
+	desenho.atualizar(avisos, partida)
+	assert_false(desenho.travessia_visivel(2), "fase apagada")
+	assert_true(desenho.marcador_visivel(), "o marcador não pisca")
+
+
 func test_o_marcador_fica_no_portao_e_a_travessia_vai_do_fim_da_rota_ao_portao() -> void:
 	var desenho := _desenho_dos_avisos()
 	var marcador: MeshInstance3D = desenho.get_node("MarcadorDeVida")

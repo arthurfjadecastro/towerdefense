@@ -12,6 +12,7 @@ const DURACAO_DAS_FLECHAS := 2.0
 const DURACAO_DAS_VIDAS := 1.0
 const DURACAO_DO_MARCADOR := 1.5
 ## Folga para somas de quadros pequenos não deixarem um aviso vivo por erro de conta.
+const MEIO_CICLO_DO_PISCAR := 0.25
 const FOLGA := 0.000001
 const LETRAS_DAS_ROTAS := "ABCDEFGH"
 
@@ -127,6 +128,14 @@ func texto_do_marcador() -> String:
 
 func rota_marcada(rota: int) -> bool:
 	return rota >= 0 and rota < _faltam_as_rotas.size() and _faltam_as_rotas[rota] > 0.0
+
+
+## A travessia da rota pisca durante a marca: acesa 0,25 s, apagada 0,25 s, começando acesa.
+func rota_acesa(rota: int) -> bool:
+	if not rota_marcada(rota):
+		return false
+	var decorrido := DURACAO_DO_MARCADOR - _faltam_as_rotas[rota]
+	return floori(decorrido / MEIO_CICLO_DO_PISCAR) % 2 == 0
 
 
 func rotas_marcadas() -> Array[int]:
