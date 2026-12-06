@@ -1,0 +1,155 @@
+# Marco 1 · conferência do escopo
+
+| Campo | Valor |
+|---|---|
+| Issue | #118 (R1, última história do Marco 1, épico #57) |
+| Data | 2026-12-06 |
+| Onde | Branch `marco-1/r1-pronto-para-teste`, topo da pilha de PRs do marco (#61 a #162) |
+| Suíte | 1465 testes, todos passando, código 0, nenhum `SCRIPT ERROR` |
+| Quem conferiu | O agente da R1, abrindo cada arquivo de teste citado e rodando a suíte inteira |
+
+**Papel deste arquivo:** liga cada item do Marco 1 (`docs/MVP_ESCOPO.md`, seção 3) à história e ao PR que o entregou, aos testes que o provam e às decisões que valem. As regras continuam no GDD e nas decisões; o escopo, no `MVP_ESCOPO.md`. Como testar está no `docs/GUIA_TESTE_MARCO_1.md`.
+
+Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe e passa na suíte desta branch.
+
+**Pedidos de decisão:** nenhum aberto. Os 39 pedidos com a etiqueta `decisao` estão fechados como `decidido` (conferido no GitHub em 2026-12-06).
+
+---
+
+## 1. Os 11 itens do Marco 1
+
+### 1.1 Fase "praia de Troia": 3 rotas, 10 ondas, cerca de 15 min
+
+- **Entregue em:** N3 (#72, PR #75) mapa; N5 (#76, PR #82) e N5b (#85, PR #90) ondas; N11 (#122, PR #133) janela de antecipação; N12 (#130, PR #136) vida no portão; T1 (#77, PR #87) tela.
+- **Testes:** `dados/test_fase_praia.gd` (3 rotas de 50 a 65 u, 4 pontos de torre, travessia ao portão); `dados/test_ondas_da_praia.gd` (10 ondas, 75 s de espera, quantidade crescendo, conta de tempo de 11 a 14 min); `nucleo/mapa/test_mapa.gd`; `nucleo/sistemas/test_ondas.gd`; `dados/test_partida_inteira_com_defesa.gd` e `telas/partida/test_fase_inteira_na_tela.gd` (a fase inteira, R1).
+- **Decisões que valem:** D4 (#28), #74 (medidas do mapa), #80 (lista das ondas), #67 (espera e antecipação), #83 (vida no portão), #84 (vitória), #147 (a fase tem 12 a 13 minutos, não 15).
+- **Fato medido:** a partida roteirizada da R1 (três ondas antecipadas) durou 13 953 passos, 11 min 38 s de jogo.
+
+### 1.2 Inimigos fracos com 3 níveis, espelhando infantaria, arqueiro e cavalaria; cada um tira 1 vida
+
+- **Entregue em:** N1 (#62, PR #70) fichas e dano; N4 (#73, PR #78) inimigos nas rotas.
+- **Testes:** `dados/test_catalogo.gd` (nove inimigos fracos, três linhas em três níveis; todo inimigo fraco tira uma vida; pontos de onda seguem o nível); `dados/test_metas_de_status.gd` (metas M1 a M8 de tempo para matar); `nucleo/sistemas/test_castelo.gd`.
+- **Decisões que valem:** D3 (#27, 1/2/3 pontos), D9 (#33, metas de tempo para matar), #81 (recompensa por abate).
+- **Observação:** os números de vida, ataque e defesa são os da tabela de status v0 (PR #55, ainda aberto para homologação). A ficha `fraco_arqueiro_3` existe no catálogo, mas nenhuma onda da lista do #80 a usa.
+
+### 1.3 Castelo com 20 vidas, estrelas por vidas restantes
+
+- **Entregue em:** N4 (#73, PR #78); N12 (#130, PR #136); T6 (#113, PR #154) tela de resultado.
+- **Testes:** `nucleo/sistemas/test_castelo.gd` (estrelas nos limites, vidas nunca negativas, a vida sai no portão); `dados/test_fase_praia.gd` (vidas e estrelas do GDD); `nucleo/partida/test_partida.gd` (vitória, derrota, desistir); `telas/partida/test_tela_de_resultado.gd`.
+- **Decisões que valem:** #83 (vida tirada no portão), #84 (vitória com o último inimigo chegando, se sobram vidas).
+- **Diferente do GDD:** vidas como número (`Vidas 20`), não como corações, e o castelo não se deteriora na tela (GDD §3.4). Ver seção 4.
+
+### 1.4 Economia: Comida e Ouro (renda por tempo, abate, retorno de 15%)
+
+- **Entregue em:** N6 (#79, PR #93); N11 (#122, PR #133) prêmio da antecipação na janela.
+- **Testes:** `nucleo/sistemas/test_economia.gd` (renda a cada 20 passos desde a primeira onda, arredondamento do retorno); `nucleo/partida/test_partida_economia.gd` (abate paga, antecipar paga a renda pulada e o extra); `nucleo/combate/test_golpes.gd` (`test_retorno_e_registro_das_unidades_perdidas`); `dados/test_fase_praia.gd` (`test_economia_da_praia`); `dados/test_partida_inteira_com_defesa.gd` (a conta da Comida e do Ouro fecha no fim da fase e o saldo nunca fica negativo).
+- **Decisões que valem:** #81 (recompensa e arredondamentos), #67 (renda do tempo pulado e extra de até 10%).
+
+### 1.5 Tropas: montagem de 2 a 10 unidades, compra instantânea, Repetir última tropa, presets
+
+- **Entregue em:** N7a (#91, PR #98); T3b (#102, PR #119) painel do castelo; N13 (#131, PR #137) presets vazios; N14 (#138, PR #140) presets guardados no aparelho; T8 (#152, PR #159) cartas mais claras.
+- **Testes:** `nucleo/sistemas/test_composicao.gd` (com uma unidade não confirma, com dez não aceita mais); `nucleo/partida/test_partida_tropas.gd` (comprar, Repetir, presets, recusas); `telas/partida/test_painel_do_castelo.gd` e `test_painel_do_castelo_na_tela.gd`; `telas/partida/test_presets_guardados_na_tela.gd`; `telas/test_guarda_de_presets.gd`.
+- **Decisões que valem:** #92 (a partida começa sem preset), #135 (o preset salvo fica no aparelho).
+
+### 1.6 Bandeira de ponto de encontro, movimento coletivo em bloco único
+
+- **Entregue em:** N7b (#94, PR #99); N7c (#95, PR #100) fileiras; T3a (#101, PR #108) tropas e bandeira na tela; T4 (#109, PR #120) selecionar e mover; N16 (#157, PR #160) ordem inviolável.
+- **Testes:** `nucleo/partida/test_partida_bandeira.gd`; `nucleo/partida/test_partida_movimento.gd` (a tropa anda na velocidade da mais lenta); `nucleo/sistemas/test_vagas.gd` e `test_formacao.gd`; `nucleo/combate/test_tropa_em_marcha.gd`; `telas/partida/test_selecao_de_tropa.gd`; `telas/partida/test_toque_no_mapa.gd`.
+- **Decisões que valem:** D5 (#29, a bandeira começa no portão e só se move), #142 (a ordem é inviolável), #143 (chegando, luta com quem estiver no raio), #145 (andando, não para por inimigo nenhum), #156 (andando, não ataca nem é atacada; a torre continua atirando), #149 (a seleção mostra um círculo só, o maior raio).
+
+### 1.7 Combate completo do §11 (raios, bloqueio, arqueiros, retirada, fórmula de dano)
+
+- **Entregue em:** N8 (#96, PR #104); N8b (#106, PR #110); N9a (#111, PR #139) bloqueio completo; N9b (#114, PR #141) arqueiros; N9c (#116, PR #144) retirada; N15 (#151, PR #155) arrumação; N16 (#157, PR #160); N17 (#158, PR #161) arqueiro alcançado.
+- **Testes:** tudo em `nucleo/combate/`: `test_dano.gd` e `test_dano_do_passo.gd` (fórmula, dano mínimo 1), `test_bloqueio.gd`, `test_ajuda.gd`, `test_heranca_e_troca.gd`, `test_excedente_ataca.gd`, `test_bloqueio_no_portao.gd`, `test_arqueiros_do_jogador.gd`, `test_arqueiro_inimigo.gd`, `test_arqueiro_atacado.gd`, `test_ordem_durante_o_combate.gd`, `test_tropa_em_marcha.gd`, `test_golpes.gd`, `test_mortes.gd`, `test_projeteis.gd`, `test_registro_do_bloqueio.gd`; e `dados/test_partida_na_praia.gd`.
+- **Decisões que valem:** #64 (o inimigo sem bloqueador para e ataca quem está no raio), #65 (arqueiros e torre atiram entre rotas, em linha reta), #66 e #129 (quem recua não é atacado por quem soltou), #105 (regras de bloqueio), #128 (o arqueiro inimigo mede em linha reta), #142, #143, #145 e #156 (tropa em marcha), #146 (o arqueiro alcançado segura o inimigo que encostou nele).
+
+### 1.8 Torre: 1 tipo, 2 flechas, pontos fixos, trava de alvo, 1ª e 2ª evolução
+
+- **Entregue em:** N10 (#103, PR #121); T5 (#112, PR #123) torres na tela.
+- **Testes:** `nucleo/partida/test_partida_torres.gd` (construir, evoluir duas vezes, recusas); `nucleo/sistemas/test_disparo_da_torre.gd` (2 flechas; 3 na 2ª evolução); `nucleo/sistemas/test_trava_da_torre.gd`; `dados/test_catalogo.gd` (a torre do GDD, nenhuma evolução exige era no Marco 1); `telas/partida/test_torres_na_tela.gd` e `test_card_da_torre.gd`.
+- **Decisões que valem:** D2 (#26), #58 (a 2ª evolução dá a terceira flecha), #68 (a 2ª evolução sem era no Marco 1), #148 (a torre fica como está: mesmo intervalo do arqueiro).
+
+### 1.9 Sinalizador e antecipação de onda
+
+- **Entregue em:** N5 (#76, PR #82); T2 (#89, PR #97) HUD e sinalizador; N11 (#122, PR #133).
+- **Testes:** `nucleo/sistemas/test_ondas.gd` (antecipar fora da janela é recusado, o extra cai dentro da janela); `nucleo/partida/test_partida_com_ondas.gd`; `telas/partida/test_sinalizador.gd` (um toque abre o painel, toque duplo antecipa uma vez só); `telas/partida/test_toque_duplo.gd`.
+- **Decisões que valem:** #67 (sinalizador só nos últimos 15 s, sem cadeia), D6 (#30, comandos valem com ou sem onda).
+
+### 1.10 Pausa de menu, pausa tática, aceleração 2x
+
+- **Entregue em:** N2 (#63, PR #71) relógio; T6 (#113, PR #154) pausas, 2x, desistir e resultado.
+- **Testes:** `nucleo/partida/test_relogio.gd`; `telas/partida/test_pausas_na_tela.gd`; `telas/partida/test_menu_de_pausa.gd`.
+- **Decisões que valem:** D6 (#30, na pausa só se olha), #69 (o painel do castelo fecha na pausa tática).
+- **Não conferido num celular:** a pausa quando a aba do navegador sai da frente usa o evento da página (`visibilitychange`); foi conferida por simulação no Chrome do PC, não num celular.
+
+### 1.11 Registro automático da partida para o teste
+
+- **Entregue em:** cresceu a cada história desde a N4 (#73, PR #78); T7 (#117, PR #162) registro na tela; R1 (#118) composição de cada compra.
+- **Testes:** `nucleo/sistemas/test_registro.gd`; `nucleo/combate/test_registro_do_bloqueio.gd`; `telas/partida/test_registro_na_tela.gd` (as linhas da tela, o painel selecionável, o arquivo em `user://`); `dados/test_partida_inteira_com_defesa.gd` (coerência do registro); `telas/partida/test_fase_inteira_na_tela.gd` (o registro mostrado no fim).
+- **Campo a campo:** seção 3.
+
+---
+
+## 2. Pronto para teste (`MVP_ESCOPO.md`, seção 6)
+
+| Ponto | Situação | Prova |
+|---|---|---|
+| Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase jogada com toques no Chrome do PC (relatório da R1). O celular de verdade é o teste do Arthur e do John |
+| Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1465 testes, código 0 |
+| O registro grava o que o roteiro de teste pede | Conferido, com um conserto na R1 | Seção 3. Faltava a composição de cada compra; entrou na R1 |
+| Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 34 histórias anteriores do marco estão abertas, em `testes-automaticos`, com os PRs da pilha abertos. Fecham com o merge, depois da homologação |
+
+---
+
+## 3. O registro contra o roteiro de teste
+
+O roteiro é o do PR #56 (`docs/ROTEIRO_TESTE_MARCO_1.md`, seção 8). O registro do fim da partida tem as linhas do jogo e, depois de uma linha em branco, as da tela.
+
+| O roteiro pede | Linhas do registro |
+|---|---|
+| Versão do build, data e duração | `versão`, `data` (da tela); `duração em passos` (20 passos = 1 s; a tela de resultado mostra em minutos e segundos) |
+| Resultado e vidas no fim | `resultado`, `vidas no fim`, `estrelas` |
+| Vidas perdidas por onda e por rota | `vidas perdidas por onda`, `vidas perdidas por rota` (também `chegadas por rota`) |
+| Compras: por Repetir, por preset, por montagem; composição de cada uma | `compras por repetir`, `compras por preset`, `compras por montagem`, `composição de cada compra` (por exemplo `3I, 2A, 2I+2A`, com I, A e C para infantaria, arqueiro e cavalaria), `unidades compradas por linha` |
+| Inimigos que passaram por uma tropa sem ser bloqueados, por onda | `passaram sem bloqueio por onda` (e `atacaram sem bloqueio por onda`) |
+| Unidades mortas, por tipo de inimigo que matou | `unidades perdidas por linha do inimigo` (e `unidades perdidas por linha`) |
+| Dano e abates por fonte (torre, infantaria, arqueiro, cavalaria) | `dano por fonte`, `abates por fonte`, na ordem infantaria, arqueiro, cavalaria, torre |
+| Comida e Ouro por tempo, por abate e por retorno | `comida por tempo`, `ouro por tempo`, `comida por abate`, `ouro por abate`, `comida por retorno` (e o que veio da antecipação) |
+| Antecipações, e quantas por toque duplo | `antecipações`, `antecipações por toque duplo` |
+| Vezes e tempo em pausa tática; tempo em 2x | `pausas táticas`, `tempo em pausa tática em segundos`, `tempo em 2x em segundos` (da tela; também as pausas de menu) |
+
+Nas listas por onda, a primeira posição é "fora de onda" e as seguintes são as ondas 1, 2, 3...; a lista fica vazia enquanto nada foi contado.
+
+---
+
+## 4. Fora do que foi pedido ou diferente do GDD
+
+O GDD desta pasta é a v0.10 sem as decisões de dezembro: elas estão nos PRs #126, #127 e #134, abertos para homologação. O jogo segue as decisões.
+
+| O quê | GDD v0.10 | No jogo | Por quê |
+|---|---|---|---|
+| Vidas | Corações; castelo se deteriora (§3.4) | Número na barra do topo (`Vidas 20`), que fica vermelho quando cai uma; sem deterioração | Símbolos como ♥ viravam quadradinho na web (T1); arte fica para depois |
+| Vitória | Quando morre o último inimigo (§3.4) | Também quando o último chega ao portão com vidas sobrando | Decisão #84 |
+| Onde a vida sai | Ao chegar ao castelo | No portão, depois de cruzar o círculo do castelo | Decisão #83 |
+| Duração da fase | Cerca de 15 min (§2.2) | 12 a 13 min sem antecipar | Decisão #147 |
+| Torre contra arqueiro | A torre ataca mais rápido (§9) | Mesmo intervalo; a vantagem são as flechas por disparo | Decisão #148 |
+| 2ª evolução da torre | Exige a 2ª era; efeito pendente (§9) | Sem era no Marco 1; terceira flecha | Decisões #68 e #58 |
+| Ordem de mover | Tropa pode lutar no caminho (§5.3, §11.5) | Vai até o destino sem lutar; chegando, luta | Decisões #142, #143, #145, #156 |
+| Arte e som | Personagens, cenário, som | Formas simples, sem som | Fora do Marco 1 (`MVP_ESCOPO.md`, seção 5) |
+| Ficha sem uso | — | `fraco_arqueiro_3` existe e nenhuma onda usa | Lista das ondas do #80 |
+
+---
+
+## 5. Pendências conhecidas, conferidas no código
+
+| Pendência | Situação |
+|---|---|
+| Uma torre pode ficar sem como ser tocada | **Nova, achada na R1.** Tropas em fileira ao lado de um ponto de torre cobrem o toque na torre (o toque na tropa vem antes do toque na torre). Na partida jogada pela tela, a torre do ponto entre as rotas A e B, no meio do mapa, ficou sem um lugar livre para o dedo a partir dos 5 min 30 s de jogo. Sem tropa em volta, o toque volta a cair na torre (pela mesma regra; sem teste próprio) |
+| `Composicao.cabe_no_saldo` e `motivo_de_nao_caber` comparam custo e saldo por fora da `Economia` | Vale. Só diverge com custo negativo nos dados, que não existe |
+| A ordem para o lugar onde a tropa já está pode deixar de contar uma passagem em "passaram sem bloqueio" | Vale. Janela de um passo |
+| O arqueiro que segura um inimigo não volta ao lugar dele no bloco enquanto segura; no empate fica com o inimigo de menor número, e a infantaria com o mais avançado | Vale, como no desenho (seção 7) |
+| A pausa ao sair da aba na web | Conferida por simulação, não num celular |
+| Alturas de tela 1440, 2340 e 2520 | Têm teste automático; a 2340 tem captura na web da R1 |
+| `Projeteis.avancar` devolve uma lista que só os testes usam | **Já não vale:** desde a T7 a partida usa essa lista para avisar as flechadas de longe |
+| Arqueiro com vida 90 | É o número da tabela de status v0 (PR #55); não há diferença entre os dados e a tabela |
+| Efeitos de jogo para avaliar no teste | Dá para "bater e sair" com ordens repetidas (aceito no #143 e no #156); a tropa recém-comprada não defende até chegar à bandeira; o #64 deixou as lutas mais difíceis; o arqueiro inimigo (7 u em linha reta) castiga tropa corpo a corpo parada |
