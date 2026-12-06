@@ -31,7 +31,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_pre
 	_caminho_dos_presets = caminho_dos_presets
 	painel = painel_do_castelo
 	painel.confirmar.connect(_ao_confirmar)
-	painel.repetir.connect(_partida.repetir_ultima_tropa)
+	painel.repetir.connect(_ao_repetir)
 	painel.salvar_preset.connect(_ao_salvar_o_preset)
 	painel.pedir_bandeira.connect(bandeira_pedida.emit)
 	painel.fechar.connect(fechar)
@@ -89,8 +89,20 @@ func _ao_confirmar(unidades: Array[FichaUnidade], preset: int) -> void:
 	var recusa := _partida.comprar_preset(preset) if preset >= 0 else _partida.comprar_tropa(unidades)
 	if recusa == Recusa.NENHUMA:
 		painel.limpar_montagem()
-		if no_portao:
-			painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO)
+	_depois_da_compra(recusa, no_portao)
+
+
+## Repetir compra na hora, sem mexer na montagem; o aviso segue a mesma regra do Confirmar.
+func _ao_repetir() -> void:
+	var no_portao := _partida.bandeira.esta_no_castelo()
+	_depois_da_compra(_partida.repetir_ultima_tropa(), no_portao)
+
+
+## O aviso de uma compra aceita: com a bandeira no portão a tropa espera ali e o painel diz o que
+## fazer; com a bandeira numa rota ela foi para lá e o aviso que havia sai. Recusada: nada muda.
+func _depois_da_compra(recusa: StringName, no_portao: bool) -> void:
+	if recusa == Recusa.NENHUMA:
+		painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO if no_portao else "")
 
 
 func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:

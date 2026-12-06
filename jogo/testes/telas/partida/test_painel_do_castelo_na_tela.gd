@@ -547,3 +547,43 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 			tela.tocar_no_mapa(tela.vista.na_tela(rotas[i]))
 			assert_eq(tropas[i].ponto_de_defesa.rota, i, contexto)
 
+
+# --- Revisão da T13: Repetir segue a mesma regra do aviso que o Confirmar ---
+
+func _repetir(tela: TelaPartida) -> void:
+	tela._process(0.05)
+	tela.get_node("%BotaoRepetir").pressed.emit()
+
+
+func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	_carta(tela, 1)
+	assert_ne(_texto_do_alto(tela), AVISO, "a ação seguinte tirou o aviso")
+	_repetir(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(_texto_do_alto(tela), AVISO)
+
+
+func test_repetir_com_a_bandeira_numa_rota_tira_o_aviso_que_havia() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	assert_eq(_texto_do_alto(tela), AVISO)
+	tela.partida.mover_bandeira(ROTA_A)
+	_repetir(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_ne(_texto_do_alto(tela), AVISO)
+
+
+func test_repetir_recusado_nao_muda_o_aviso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	tela.partida.relogio.pausar_tatica()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 1, "recusado")
+	assert_eq(_texto_do_alto(tela), AVISO, "o aviso que havia continua")
+	_carta(tela, 1)
+	tela.get_node("%BotaoLimpar").pressed.emit()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_ne(_texto_do_alto(tela), AVISO, "sem aviso antes, sem aviso depois")
