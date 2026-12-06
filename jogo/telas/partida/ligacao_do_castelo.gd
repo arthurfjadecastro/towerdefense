@@ -4,6 +4,9 @@ extends RefCounted
 ## traduz o que o jogador pede em comandos (GDD §5.1). A tela só chama; o painel não conhece
 ## a partida e a partida não conhece o painel.
 
+## Depois de uma compra com a bandeira no portão (a tropa espera ali): o que fazer em seguida.
+const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
+
 ## O jogador pediu para definir a bandeira: a tela fecha o painel e entra no modo bandeira.
 signal bandeira_pedida
 
@@ -82,9 +85,12 @@ func texto_do_destino() -> String:
 
 ## Compra aceita: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.
 func _ao_confirmar(unidades: Array[FichaUnidade], preset: int) -> void:
+	var no_portao := _partida.bandeira.esta_no_castelo()
 	var recusa := _partida.comprar_preset(preset) if preset >= 0 else _partida.comprar_tropa(unidades)
 	if recusa == Recusa.NENHUMA:
 		painel.limpar_montagem()
+		if no_portao:
+			painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO)
 
 
 func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:

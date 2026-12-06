@@ -75,6 +75,8 @@ var _botao_repetir: Button
 var _botao_confirmar: Button
 var _acao_do_confirmar: Label
 var _destino_do_confirmar: Label
+## Texto que toma o lugar da montagem até a próxima ação no painel (a tropa que espera no portão).
+var _aviso := ""
 var _botao_salvar: Button
 ## Só refaz os textos e os estados quando algo que eles mostram mudou.
 var _sujo := true
@@ -189,8 +191,17 @@ func composicao() -> Composicao:
 	return _composicao
 
 
+## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. O texto ocupa o
+## lugar da montagem e sai na próxima ação no painel (carta, preset, Limpar) ou ao fechá-lo.
+func mostrar_aviso(texto: String) -> void:
+	_aviso = texto
+	_sujo = true
+	_atualizar_tudo()
+
+
 ## A tela chama depois de uma compra aceita.
 func limpar_montagem() -> void:
+	_aviso = ""
 	_composicao.limpar()
 	_preset_intacto = -1
 	_sujo = true
@@ -199,8 +210,9 @@ func limpar_montagem() -> void:
 
 ## Fechar o painel desliga o modo salvar: ao reabrir, os presets voltam a comprar.
 func _ao_mudar_a_visibilidade() -> void:
-	if not visible and _modo_salvar:
+	if not visible and (_modo_salvar or not _aviso.is_empty()):
 		_modo_salvar = false
+		_aviso = ""
 		_sujo = true
 		_atualizar_tudo()
 
@@ -211,6 +223,7 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	if not _composicao.cabe(ficha, _saldo):
 		return
 	_composicao.adicionar(ficha)
+	_aviso = ""
 	_preset_intacto = -1
 	_sujo = true
 	_atualizar_tudo()
@@ -254,6 +267,7 @@ func _ao_tocar_no_preset(indice: int) -> void:
 	_composicao.limpar()
 	for ficha in unidades:
 		_composicao.adicionar(ficha)
+	_aviso = ""
 	_preset_intacto = indice
 	_sujo = true
 	_atualizar_tudo()
@@ -365,6 +379,8 @@ func _todos_os_presets_vazios() -> bool:
 
 
 func _texto_da_montagem_agora() -> String:
+	if not _aviso.is_empty():
+		return _aviso
 	# "Cheia" vem do núcleo (já calculada nas cartas) e o custo segue à vista: é a hora de enviar.
 	var cheia := " · cheia" if _motivos_das_cartas.has(Composicao.CHEIA) else ""
 	var primeira := "Tropa %d de %d%s · %d de Comida" % [_composicao.quantidade(),

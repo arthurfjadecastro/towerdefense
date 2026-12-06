@@ -704,3 +704,31 @@ func test_os_textos_do_confirmar_cabem_no_botao_com_letra_de_26_ou_mais() -> voi
 			assert_lte(rotulo.get_global_rect().end.x, botao.get_global_rect().end.x, "sem passar da borda: " + estado)
 			assert_gte(rotulo.get_global_rect().position.x, botao.get_global_rect().position.x)
 
+
+
+func test_o_aviso_do_portao_toma_o_lugar_da_montagem_e_some_na_proxima_acao() -> void:
+	_montar()
+	var montagem: String = _no("TextoDaMontagem").text
+	_painel.mostrar_aviso("Tropa no portão.\nFeche e toque nela.")
+	assert_eq(_no("TextoDaMontagem").text, "Tropa no portão.\nFeche e toque nela.")
+	_painel.atualizar(1000, false, 0, NO_PORTAO)
+	assert_eq(_no("TextoDaMontagem").text, "Tropa no portão.\nFeche e toque nela.", "um quadro parado não tira o aviso")
+	_no("Carta0").pressed.emit()
+	assert_ne(_no("TextoDaMontagem").text, "Tropa no portão.\nFeche e toque nela.")
+	assert_ne(_no("TextoDaMontagem").text, montagem, "agora mostra a unidade tocada")
+
+
+func test_o_aviso_some_ao_limpar_ao_tocar_num_preset_e_ao_fechar_o_painel() -> void:
+	_montar()
+	for acao in ["limpar", "preset", "fechar"]:
+		_painel.mostrar_aviso("aviso")
+		assert_eq(_no("TextoDaMontagem").text, "aviso")
+		match acao:
+			"limpar":
+				_painel.limpar_montagem()
+			"preset":
+				_no("Preset0").pressed.emit()
+			"fechar":
+				_painel.visible = false
+				_painel.visible = true
+		assert_ne(_no("TextoDaMontagem").text, "aviso", "ação: " + acao)
