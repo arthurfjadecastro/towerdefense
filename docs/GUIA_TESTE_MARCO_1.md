@@ -34,7 +34,7 @@
 ### A tela
 
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima.
-- À direita, embaixo: os botões **Pausa**, **1x**, **Bandeira** e **Castelo**.
+- Nos dois cantos de baixo do mapa, onde não passa rota: no canto da esquerda, o tempo (**Pausa** em cima e **1x** embaixo); no canto da direita, os comandos (**Bandeira** em cima e **Castelo** embaixo). Os botões não cobrem nenhuma rota, então as tropas paradas no fim delas ficam à vista e o toque nelas funciona.
 - Esses quatro botões somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
 - O castelo fica embaixo, no fim das três rotas.
 - A bandeira é a pequena bandeira amarela no mapa. No começo ela está no portão do castelo.
@@ -51,7 +51,7 @@ Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda
 
 A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
 
-1. Toque em **Bandeira** (na barra da direita ou dentro do painel do castelo).
+1. Toque em **Bandeira** (no canto de baixo da direita ou dentro do painel do castelo).
 2. Embaixo aparece "Toque no mapa para mover a bandeira".
 3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo.
 4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
