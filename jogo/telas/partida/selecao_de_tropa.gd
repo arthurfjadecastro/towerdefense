@@ -23,6 +23,10 @@ var _texto: Label
 var _onda: Label
 ## A tropa a que o caminho desenhado pertence.
 var _tropa_do_caminho := 0
+## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
+var descricoes_refeitas := 0
+var _descricao_da_tropa := 0
+var _descricao_das_unidades := -1
 
 
 ## O texto da seleção, na barra do topo, no lugar do texto da onda enquanto há seleção (os
@@ -96,10 +100,13 @@ func atualizar() -> void:
 	_tropas_na_tela.destacar(tropa)
 	if selecionada == null:
 		_desenho.esconder_raio()
-		_texto.text = ""
+		if _descricao_da_tropa != 0:
+			_descricao_da_tropa = 0
+			_descricao_das_unidades = -1
+			_texto.text = ""
 	else:
 		_desenho.mostrar_raio(_partida.mapa.ponto_de(selecionada.ponto_de_defesa), _raio_da(selecionada))
-		_texto.text = _descricao(selecionada)
+		_mostrar_a_descricao(selecionada)
 	_texto.visible = selecionada != null
 	_onda.visible = selecionada == null
 	if _desenho.caminho_visivel():
@@ -132,6 +139,16 @@ func _mandar(destino: Vector2) -> void:
 ## Um círculo só: o maior entre o de quem atira e o do corpo a corpo.
 func _raio_da(da_tropa: Tropa) -> float:
 	return maxf(da_tropa.alcance_de_quem_atira(), da_tropa.alcance_do_corpo_a_corpo())
+
+
+## A descrição só muda com a tropa ou com as unidades vivas dela (as mortes são as únicas mudanças).
+func _mostrar_a_descricao(da_tropa: Tropa) -> void:
+	if da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades:
+		return
+	_descricao_da_tropa = da_tropa.id
+	_descricao_das_unidades = da_tropa.unidades.size()
+	descricoes_refeitas += 1
+	_texto.text = _descricao(da_tropa)
 
 
 ## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum.

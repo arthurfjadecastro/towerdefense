@@ -9,7 +9,16 @@ signal bandeira_pedida
 
 var painel: PainelDoCastelo
 
+## Quantas vezes o destino e a conta da última tropa foram refeitos (só quando algo muda).
+var refeitos := 0
+
 var _partida: Partida
+var _rota_mostrada := -2
+var _destino := ""
+var _ultima_vista: Array[FichaUnidade] = []
+var _custo_da_ultima := 0
+var _saldo_visto := -1
+var _pode_repetir := false
 ## Onde gravar os presets quando um salvar é aceito; vazio, não grava.
 var _caminho_dos_presets: String
 
@@ -45,8 +54,22 @@ func atualizar() -> void:
 		return
 	var ultima := _partida.tropas.ultima_composicao
 	var saldo := _partida.economia.comida
-	painel.atualizar(saldo, _partida.tropas.tem_ultima(), Composicao.custo_de(ultima),
-			texto_do_destino(), Composicao.cabe_no_saldo(ultima, saldo))
+	var bandeira := _partida.bandeira
+	var rota := -1 if bandeira.esta_no_castelo() else bandeira.rota
+	if rota != _rota_mostrada:
+		_rota_mostrada = rota
+		_destino = texto_do_destino()
+		refeitos += 1
+	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
+	var mudou_a_lista := not is_same(ultima, _ultima_vista)
+	if mudou_a_lista or saldo != _saldo_visto:
+		if mudou_a_lista:
+			_custo_da_ultima = Composicao.custo_de(ultima)
+		_ultima_vista = ultima
+		_saldo_visto = saldo
+		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
+		refeitos += 1
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _destino, _pode_repetir)
 
 
 ## O botão de confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.

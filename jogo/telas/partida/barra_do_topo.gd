@@ -22,7 +22,10 @@ var _vidas: Label
 var _comida: Label
 var _ouro: Label
 var _ultimos: Array[int] = [-1, -1, -1]
-var _chave_da_onda_mostrada: Array[int] = []
+## O que o texto da onda mostra agora: se já começou, quantas iniciaram e os segundos até a próxima.
+var _onda_comecou := -1
+var _onda_iniciadas := -1
+var _onda_segundos := -2
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%Vidas`, `%BotaoMenu` etc.) valerem nela.
@@ -87,22 +90,18 @@ func atualizar(partida: Partida) -> void:
 		_ultimos[2] = partida.economia.ouro
 		_ouro.text = "Ouro %d" % partida.economia.ouro
 		refeitos += 1
-	var chave := _chave_da_onda(partida)
-	if chave != _chave_da_onda_mostrada:
-		_chave_da_onda_mostrada = chave
+	var ondas := partida.ondas
+	var comecou := 1 if ondas.ja_comecou() else 0
+	var iniciadas := ondas.iniciadas if comecou == 1 else 0
+	var segundos := -1
+	if comecou == 1 and ondas.ha_proxima():
+		segundos = ceili(float(ondas.passos_para_a_proxima(partida.relogio.passo)) / Relogio.PASSOS_POR_SEGUNDO)
+	if comecou != _onda_comecou or iniciadas != _onda_iniciadas or segundos != _onda_segundos:
+		_onda_comecou = comecou
+		_onda_iniciadas = iniciadas
+		_onda_segundos = segundos
 		onda.text = _texto_da_onda(partida)
 		refeitos += 1
-
-
-## O que muda o texto da onda: se já começou, quantas iniciaram e os segundos até a próxima.
-func _chave_da_onda(partida: Partida) -> Array[int]:
-	var ondas := partida.ondas
-	if not ondas.ja_comecou():
-		return [0, 0, 0]
-	var segundos := -1
-	if ondas.ha_proxima():
-		segundos = ceili(float(ondas.passos_para_a_proxima(partida.relogio.passo)) / Relogio.PASSOS_POR_SEGUNDO)
-	return [1, ondas.iniciadas, segundos]
 
 
 ## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.

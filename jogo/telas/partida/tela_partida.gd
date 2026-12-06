@@ -64,6 +64,14 @@ var _acoes: BarraDeAcoes
 var _faixa_do_modo: FaixaDoModo
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
+## O rótulo do botão da onda muda com o passo (o prêmio de antecipar cai com o tempo), com o pedido
+## que a partida aceitaria e com já ter começado: guardado até um deles mudar.
+var _rotulo_do_botao := ""
+var _passo_do_rotulo := -1
+var _recusa_do_rotulo: StringName = &"?"
+var _comecou_no_rotulo := false
+## Quantas vezes o rótulo do botão da onda foi refeito (os testes conferem).
+var rotulos_do_botao_refeitos := 0
 var _resumo_da_proxima := ""
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
@@ -116,7 +124,7 @@ func _ready() -> void:
 	desenho_de_flechas = DesenhoDeFlechas.new()
 	desenho_de_flechas.name = "DesenhoDeFlechas"
 	add_child(desenho_de_flechas)
-	desenho_de_flechas.montar(partida.mapa)
+	desenho_de_flechas.montar()
 
 	_montar_interface()
 	_enquadrar()
@@ -178,16 +186,18 @@ func _process(delta: float) -> void:
 		return
 	if _modo_de_carga != null and partida.em_curso():
 		_modo_de_carga.completar(partida)
-	var antes := Time.get_ticks_usec()
-	var rodados := partida.avancar(delta)
 	if _modo_de_carga != null:
+		var antes := Time.get_ticks_usec()
+		var rodados := partida.avancar(delta)
 		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
+	else:
+		partida.avancar(delta)
 	partida.recolher_eventos()
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
-	desenho_de_flechas.atualizar(partida.projeteis.em_voo, partida.inimigos, partida.tropas.em_campo)
+	desenho_de_flechas.atualizar(partida.projeteis.em_voo)
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
@@ -270,10 +280,21 @@ func _atualizar_painel() -> void:
 
 
 func _rotulo_do_botao_da_onda() -> String:
-	if not partida.ondas.ja_comecou():
-		return "Começar"
-	var premio := partida.premio_de_antecipar_agora()
-	return "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
+	var passo := partida.relogio.passo
+	var recusa := partida.recusa_de_pedir_onda()
+	var comecou := partida.ondas.ja_comecou()
+	if passo == _passo_do_rotulo and recusa == _recusa_do_rotulo and comecou == _comecou_no_rotulo:
+		return _rotulo_do_botao
+	_passo_do_rotulo = passo
+	_recusa_do_rotulo = recusa
+	_comecou_no_rotulo = comecou
+	rotulos_do_botao_refeitos += 1
+	if not comecou:
+		_rotulo_do_botao = "Começar"
+	else:
+		var premio := partida.premio_de_antecipar_agora()
+		_rotulo_do_botao = "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
+	return _rotulo_do_botao
 
 
 ## Uma vez só, com os números do fim, e fecha tudo o que estava aberto por baixo.

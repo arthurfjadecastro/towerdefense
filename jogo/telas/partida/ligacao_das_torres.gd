@@ -23,8 +23,14 @@ var remontagens := 0
 ## O ponto de torre do card aberto, ou -1.
 var _ponto := -1
 ## O que o card mostrava na última montagem: ponto, Ouro, nível (-1 sem torre), era e a recusa do
-## núcleo (que traz a pausa: o card abre só para olhar, pedido #69).
-var _chave: Array = []
+## núcleo (que traz a pausa: o card abre só para olhar, pedido #69). Campos soltos: nada é alocado
+## por quadro. `_ponto_visto` -1 quer dizer que nada foi montado.
+var _ponto_visto := -1
+var _ouro_visto := 0
+var _nivel_visto := 0
+var _era_vista := 0
+var _recusa_vista: StringName = &"?"
+
 
 
 ## Cria o desenho das torres e o card como filhos da `tela`, que é a dona dos nomes únicos.
@@ -60,7 +66,7 @@ func tocar(ponto_da_tela: Vector2) -> bool:
 
 func fechar() -> void:
 	_ponto = -1
-	_chave = []
+	_ponto_visto = -1
 	card.visible = false
 	desenho_de_torres.esconder_raio()
 
@@ -99,11 +105,16 @@ func _mostrar() -> void:
 	var torre := _partida.torres.no_ponto(_ponto)
 	# O ligado e o motivo vêm da recusa do núcleo, que já junta pausa e partida encerrada.
 	var recusa := _partida.recusa_de_construir_torre(_ponto) if torre == null 			else _partida.recusa_de_evoluir_torre(_ponto)
-	var chave: Array = [_ponto, _partida.economia.ouro, -1 if torre == null else torre.nivel,
-			_partida.era, recusa]
-	if chave == _chave:
+	var ouro := _partida.economia.ouro
+	var nivel := -1 if torre == null else torre.nivel
+	if (_ponto == _ponto_visto and ouro == _ouro_visto and nivel == _nivel_visto
+			and _partida.era == _era_vista and recusa == _recusa_vista):
 		return
-	_chave = chave
+	_ponto_visto = _ponto
+	_ouro_visto = ouro
+	_nivel_visto = nivel
+	_era_vista = _partida.era
+	_recusa_vista = recusa
 	remontagens += 1
 	if torre == null:
 		card.mostrar("Construir torre", _linhas_do_nivel(ficha.niveis[0]), ficha.custo_ouro,
