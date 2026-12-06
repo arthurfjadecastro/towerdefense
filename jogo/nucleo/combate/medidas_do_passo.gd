@@ -1,24 +1,21 @@
 class_name MedidasDoPasso
 extends RefCounted
-## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros`, a
-## `Passagens` e à `Retirada`: as tropas em campo, paradas no ponto ou em marcha, os inimigos livres
-## e a distância a pé de cada par (tropa, inimigo), calculada só quando alguém precisa dela e uma
-## vez só. E, para qualquer etapa do combate, as medidas que não dependem do passo: o contato do
-## corpo a corpo (`em_contato`) e o alcance a pé de uma tropa até um inimigo (`alcanca`).
+## O que a decisão de bloqueios mede uma vez por passo e repassa a `Presas`, a `Arqueiros` e a
+## `Passagens`: as tropas paradas no ponto de defesa (as únicas que lutam; a em marcha fica de fora,
+## `Combate._medir`), os inimigos livres e a distância a pé de cada par (tropa, inimigo), calculada
+## só quando alguém precisa dela e uma vez só. E, para qualquer etapa do combate, o contato do corpo
+## a corpo (`em_contato`).
 ##
-## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé), medido de onde ela está: o
-## ponto de defesa, se parada nele; a posição atual, se anda [C] (a luta no caminho, GDD §5.3). No
-## caminho, a pé até o inimigo, pelo `s`. Fora do caminho (decisão #64), em linha reta até a posição
-## real dele, e também a pé, pelo `s`, menos o desvio (a linha reta da posição real ao ponto do
-## caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está numa rota vizinha.
+## Alcance da tropa (GDD §11.1; decisão #65: o corpo a corpo mede a pé), medido do ponto de defesa.
+## No caminho, a pé até o inimigo, pelo `s`. Fora do caminho (decisão #64), em linha reta até a
+## posição real dele, e também a pé, pelo `s`, menos o desvio (a linha reta da posição real ao ponto
+## do caminho dele) [C]: assim o círculo da tropa vale, mas não alcança quem está numa rota vizinha.
 
-## Uma tropa em campo, com o que o passo calcula dela uma vez, e quem dela pode ser alvo em linha
-## reta (de uma presa, de um arqueiro inimigo, do raio de um inimigo na retirada).
+## Uma tropa parada no ponto de defesa, com o que o passo calcula dela uma vez, e quem dela pode ser
+## alvo em linha reta (de uma presa, de um arqueiro inimigo).
 class Grupo:
 	var tropa: Tropa
-	## Parada no ponto de defesa; senão, em marcha (anda ou parou para lutar no caminho).
-	var no_ponto := false
-	## De onde o alcance é medido: onde a tropa está (o ponto de defesa, se parada nele).
+	## De onde o alcance é medido: onde a tropa está, o ponto de defesa.
 	var posicao: Posicao
 	## A mesma, no mapa.
 	var ponto: Vector2
@@ -30,10 +27,8 @@ class Grupo:
 	var alcance := 0.0
 
 	var _mapa: Mapa
-	## O que só algumas etapas usam, medido na primeira consulta: o maior raio de quem atira e do
-	## corpo a corpo, a falta até o portão e o círculo que cobre as unidades.
-	var _raio_de_quem_atira := NAN
-	var _raio_do_corpo_a_corpo := NAN
+	## O que só algumas etapas usam, medido na primeira consulta: a falta até o portão e o círculo que
+	## cobre as unidades.
 	var _falta := NAN
 	var _centro := Vector2.ZERO
 	var _espalhamento := 0.0
@@ -46,18 +41,6 @@ class Grupo:
 		ponto = tropa.centro_do_alcance(mapa)
 		for unidade in tropa.unidades:
 			alcance = maxf(alcance, unidade.ficha.raio)
-
-	## O maior raio entre as vivas que atiram (`Tropa.maior_raio`; -1 sem nenhuma).
-	func raio_de_quem_atira() -> float:
-		if is_nan(_raio_de_quem_atira):
-			_raio_de_quem_atira = tropa.maior_raio(true)
-		return _raio_de_quem_atira
-
-	## O maior raio entre as vivas corpo a corpo (`Tropa.maior_raio`; -1 sem nenhuma).
-	func raio_do_corpo_a_corpo() -> float:
-		if is_nan(_raio_do_corpo_a_corpo):
-			_raio_do_corpo_a_corpo = tropa.maior_raio(false)
-		return _raio_do_corpo_a_corpo
 
 	## A distância a pé de onde ela está até o portão.
 	func falta() -> float:
@@ -126,7 +109,7 @@ class Grupo:
 			_espalhamento = maxf(_espalhamento, _centro.distance_to(unidade.pos))
 
 
-## As tropas em campo com unidades, na ordem de criação.
+## As tropas paradas no ponto de defesa com unidades, na ordem de criação.
 var grupos: Array[Grupo] = []
 ## Os inimigos livres no começo da decisão, do mais avançado para o menos. Sem grupos, na ordem de
 ## criação e sem nada medido: sem tropa, ninguém escolhe entre eles.
@@ -194,7 +177,7 @@ func distancia(j: int, i: int) -> float:
 
 
 ## Contato [C]: o corpo a corpo bate a até `contato_corpo_a_corpo` da fase. Vale para o golpe, o
-## revide, o arqueiro alcançado e a tropa que não abandona quem apanha.
+## revide e o arqueiro alcançado.
 static func em_contato(fase: FichaFase, unidade: Unidade, ponto_do_inimigo: Vector2) -> bool:
 	return unidade.pos.distance_to(ponto_do_inimigo) <= fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 
@@ -202,18 +185,12 @@ static func em_contato(fase: FichaFase, unidade: Unidade, ponto_do_inimigo: Vect
 ## O mesmo que `ao_alcance` para um inimigo que não está entre os livres (o bloqueado, na ajuda),
 ## sem guardar a conta.
 func ao_alcance_de(grupo: Grupo, inimigo: Inimigo, raio: float) -> bool:
-	return alcanca(_mapa, grupo.posicao, grupo.ponto, inimigo, raio)
-
-
-## A mesma medida para uma tropa em `posicao` (`ponto` no mapa), sem guardar: para quem não está
-## entre os livres e fora da decisão de bloqueios (a ordem do jogador).
-static func alcanca(mapa: Mapa, posicao: Posicao, ponto: Vector2, inimigo: Inimigo, raio: float) -> bool:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
-	var no_caminho := mapa.ponto_no_caminho_do(inimigo)
+	var no_caminho := _mapa.ponto_no_caminho_do(inimigo)
 	var desvio := _desvio_de(inimigo, no_caminho)
-	if _minimo(ponto, inimigo, no_caminho, desvio) > limite:
+	if _minimo(grupo.ponto, inimigo, no_caminho, desvio) > limite:
 		return false
-	return _distancia_de_alcance(ponto, inimigo, mapa.distancia_a_pe(posicao, mapa.posicao_do(inimigo)), desvio) <= limite
+	return _distancia_de_alcance(grupo.ponto, inimigo, _mapa.distancia_a_pe(grupo.posicao, _mapa.posicao_do(inimigo)), desvio) <= limite
 
 
 # As três partes da medida, as mesmas guardada (por livre e por par, no passo) e sem guardar.

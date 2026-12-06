@@ -1,0 +1,411 @@
+extends GutTest
+# A tropa em marcha (#157). Decisões do John: #142, opção C ("O comando do jogador é inviolável [...]
+# mesmo que tenha inimigo no caminho, a tropa vai para o local ordenado"), #143, opção B ("Chegando
+# ao destino, a tropa ataca quem estiver dentro do seu raio") e #145, opção C ("andando, a tropa
+# não para por inimigo nenhum"). Em marcha é a tropa em campo fora do ponto de defesa, inclusive a
+# recém-comprada a caminho da bandeira. Ela anda todo passo e está fora do combate [P, #156, opção
+# A]: não bloqueia, não ajuda, não revida, não atira; nenhum inimigo a toma como presa, mira nela ou
+# para por ela. Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
+# (`TROPA_CHEGOU` na chamada N), ela é uma tropa parada como outra qualquer a partir da decisão de
+# bloqueios da chamada N + 1 (a decisão vem antes do movimento no passo): bloqueia, ajuda e atira em
+# quem estiver no raio, inclusive em quem ela soltou na ordem.
+#
+# Contas usadas abaixo. Rota 0 reta de (0,-25) a (0,-5): o ponto em s é (0; −25 + s); depois, a
+# travessia até o portão (0,0). Infantaria e inimigo de teste: vida 100, ataque 10, defesa 0,
+# intervalo 1 s (20 passos), raio 3, contato 1 u. Tropa e inimigo de velocidade 1 andam 0,05 u por
+# passo. A ordem é dada entre duas chamadas: a tropa anda a partir da chamada seguinte, e x u de
+# rota levam 20x chamadas (14 u: 280). As unidades andam no lugar delas no bloco, na mesma
+# velocidade da tropa.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
+
+var partida: Partida
+
+
+func before_each() -> void:
+	partida = Partida.new(Fabrica.fase_de_teste())
+
+
+func _ate_a_chamada(chamada: int) -> void:
+	Ajuda.rodar(partida, chamada - partida.relogio.passo)
+
+
+## Roda `p` até a chamada `ate` e devolve as chamadas em que a tropa `id` chegou.
+func _chegadas(p: Partida, id: int, ate: int) -> Array[int]:
+	var chamadas: Array[int] = []
+	while p.relogio.passo < ate:
+		p.avancar_passo()
+		for evento in Ajuda.eventos_do_tipo(p.recolher_eventos(), Evento.Tipo.TROPA_CHEGOU):
+			if evento.valor == id:
+				chamadas.append(p.relogio.passo)
+	return chamadas
+
+
+## Nenhum vínculo com unidade da tropa, dos dois lados: sem alvo nas unidades dela; nenhum inimigo
+## bloqueado por ela, com presa nela ou com ela no registro do bloqueio.
+func _fora_do_combate(tropa: Tropa, contexto: String) -> void:
+	var dela: Dictionary = {}
+	for unidade in tropa.unidades:
+		dela[unidade.id] = true
+		assert_eq(unidade.alvo, 0, "unidade sem alvo (%s)" % contexto)
+	for inimigo in partida.inimigos:
+		assert_false(dela.has(inimigo.bloqueador), "ninguém bloqueado por ela (%s)" % contexto)
+		assert_false(dela.has(inimigo.presa), "ninguém com presa nela (%s)" % contexto)
+		assert_false(inimigo.ao_alcance_de.has(tropa.id), "fora do registro do bloqueio (%s)" % contexto)
+
+
+## As flechas em voo com id maior que `desde` (as lançadas depois dele), como [alvo, lado].
+func _flechas_depois_de(desde: int) -> Array:
+	var novas: Array = []
+	for flecha in partida.projeteis.em_voo:
+		if flecha.id > desde:
+			novas.append([flecha.alvo, flecha.lado_do_alvo])
+	return novas
+
+
+func _maior_id_de_flecha() -> int:
+	var maior := 0
+	for flecha in partida.projeteis.em_voo:
+		maior = maxi(maior, flecha.id)
+	return maior
+
+
+func _soma(lista: Array[int]) -> int:
+	var total := 0
+	for valor in lista:
+		total += valor
+	return total
+
+
+func _arqueiro(raio: float) -> FichaUnidade:
+	var ficha := Fabrica.arqueiro()
+	ficha.raio = raio
+	return ficha
+
+
+## Arqueiro inimigo de raio 7, intervalo 1,2 s (24 passos), flecha de 1 u por passo.
+func _ficha_do_arqueiro_inimigo(velocidade: float = 1.0) -> FichaUnidade:
+	var ficha := Fabrica.inimigo(velocidade)
+	ficha.linha = FichaUnidade.Linha.ARQUEIRO
+	ficha.a_distancia = true
+	ficha.bloqueio = 0
+	ficha.raio = 7.0
+	ficha.intervalo = 1.2
+	ficha.velocidade_do_projetil = 20.0
+	return ficha
+
+
+func test_a_infantaria_cruza_o_inimigo_sem_parar_e_chega_quando_chegaria_sem_ele() -> void:
+	# Tropa de 2 infantarias em s = 19, (0,-6), mandada para s = 5, (0,-20): 14 u, chega na 280. O
+	# inimigo nasce em s = 0 e sobe a rota no sentido contrário: os dois se cruzam perto da 140, em
+	# s = 12. Ninguém bloqueia, ninguém toma presa, ninguém bate.
+	var sem_inimigo := Partida.new(Fabrica.fase_de_teste())
+	var sozinha := Fabrica.tropa_parada_na_rota_0(sem_inimigo, 19.0)
+	assert_eq(sem_inimigo.mover_tropa(sozinha.id, Vector2(0, -20)), Recusa.NENHUMA)
+	assert_eq(_chegadas(sem_inimigo, sozinha.id, 300), [280] as Array[int], "sem inimigo, chega na 280")
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -20)), Recusa.NENHUMA)
+	for n in range(1, 281):
+		var s_antes := inimigo.s
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(tropa.posicao.s, 19.0 - 0.05 * n, 0.0001, "anda todo passo (chamada %d)" % n)
+		assert_almost_eq(inimigo.s, s_antes + 0.05, 0.0001, "o inimigo anda todo passo (chamada %d)" % n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_false(inimigo.fora_da_rota, "chamada %d" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [280] as Array[int] if n == 280 else [] as Array[int], "chega na 280, como sem inimigo (chamada %d)" % n)
+	assert_true(partida.tropas.esta_no_ponto(tropa))
+	assert_eq(inimigo.vida, 100.0)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.vida, 100.0)
+	assert_eq(_soma(partida.registro.atacaram_sem_bloqueio_por_onda), 0)
+	assert_eq(_soma(partida.registro.passaram_sem_bloqueio_por_onda), 0)
+
+
+func test_os_arqueiros_em_marcha_nao_atiram_nem_param_e_atiram_na_chamada_seguinte_a_chegada() -> void:
+	# 2 arqueiros de raio 8 em s = 5, (0,-20), mandados para s = 19, (0,-6): 14 u, chegam na 280.
+	# Dois inimigos parados: um na rota dela em s = 14, (0,-11), a 9 u na hora da ordem (fora do
+	# raio), que ela atravessa; e um na rota 1, no fim dela, (-5,0), que fica a menos de 8 u da tropa
+	# no fim da marcha. Nenhuma flecha nasce enquanto ela anda. Chegando na 280, a espera deles está
+	# zerada: na decisão da 281 eles miram o mais avançado no raio, o da rota 1 (falta 5, contra 11),
+	# a √(25 + 36) ≈ 7,81 u do ponto, e as duas flechas saem na 281.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 5.0, [_arqueiro(8.0), _arqueiro(8.0)])
+	var na_rota := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	na_rota.s = 14.0
+	var na_outra := partida.criar_inimigo(Fabrica.inimigo(0.0), 1)
+	na_outra.s = 20.0
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	for n in range(1, 281):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(tropa.posicao.s, 5.0 + 0.05 * n, 0.0001, "anda todo passo (chamada %d)" % n)
+		assert_eq(partida.projeteis.em_voo.size(), 0, "nenhuma flecha enquanto anda (chamada %d)" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [280] as Array[int] if n == 280 else [] as Array[int], "chamada %d" % n)
+	_ate_a_chamada(281)
+	assert_eq(_flechas_depois_de(0), [[na_outra.id, FichaUnidade.Lado.INIMIGO], [na_outra.id, FichaUnidade.Lado.INIMIGO]], "as duas flechas saem na 281")
+	assert_almost_eq(na_rota.s, 14.0, 0.0001)
+	assert_eq(na_rota.presa, 0)
+
+
+func test_o_arqueiro_inimigo_nao_mira_na_tropa_em_marcha_e_anda_todo_passo() -> void:
+	# Tropa de 2 infantarias em s = 5, unidades em (±0,5;-20), mandada para s = 19: chega na 280.
+	# O arqueiro inimigo nasce depois da ordem em s = 0, (0,-25), a 5,02 u das unidades, e as segue
+	# na mesma velocidade: a unidade mais próxima fica a cerca de 5 u dele (dentro do raio 7) a
+	# marcha inteira, e ele não para nem atira. Ela chega na 280, ele está em s = 14, (0,-11), a
+	# √(0,25 + 25) ≈ 5,02 u das unidades, em (±0,5;-6): na 281 ele para e atira (espera zerada).
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	var arqueiro := partida.criar_inimigo(_ficha_do_arqueiro_inimigo(), 0)
+	for n in range(1, 281):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(arqueiro.s, 0.05 * n, 0.0001, "ele anda todo passo (chamada %d)" % n)
+		assert_lt(partida.mapa.ponto_do(arqueiro).distance_to(tropa.unidades[0].pos), 7.0, "ela está no raio dele (chamada %d)" % n)
+		assert_eq(partida.projeteis.em_voo.size(), 0, "ele não atira (chamada %d)" % n)
+		assert_eq(chegadas, [280] as Array[int] if n == 280 else [] as Array[int], "chamada %d" % n)
+	_ate_a_chamada(281)
+	assert_almost_eq(arqueiro.s, 14.0, 0.0001, "parada no ponto, ele para na 281")
+	assert_eq(_flechas_depois_de(0), [[tropa.unidades[0].id, FichaUnidade.Lado.JOGADOR]], "e atira na unidade mais próxima (empate, menor id)")
+
+
+func test_o_inimigo_corpo_a_corpo_nao_toma_presa_na_tropa_em_marcha() -> void:
+	# Decisão #64: o corpo a corpo livre toma como presa a unidade no raio dele (3 u). Tropa de 2
+	# arqueiros de raio 0,5 (não bloqueiam, e só alcançariam um inimigo colado no ponto dela) em
+	# s = 19, mandada para s = 5. Inimigo parado em s = 12, (0,-13), a cerca de 7 u na hora da
+	# ordem: a tropa passa por cima dele, com as unidades a 0,5 u, e ele não toma presa, não sai do
+	# caminho e não conta em "atacaram sem bloqueio".
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0, [_arqueiro(0.5), _arqueiro(0.5)])
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 12.0
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -20)), Recusa.NENHUMA)
+	var mais_perto := INF
+	for n in range(1, 281):
+		_ate_a_chamada(n)
+		mais_perto = minf(mais_perto, tropa.unidades[0].pos.distance_to(partida.mapa.ponto_do(inimigo)))
+		assert_eq(inimigo.presa, 0, "chamada %d" % n)
+		assert_false(inimigo.fora_da_rota, "não sai do caminho (chamada %d)" % n)
+		assert_almost_eq(tropa.posicao.s, 19.0 - 0.05 * n, 0.0001, "chamada %d" % n)
+		assert_eq(partida.projeteis.em_voo.size(), 0, "chamada %d" % n)
+	assert_lt(mais_perto, 0.51, "as unidades passaram a 0,5 u dele")
+	assert_eq(_soma(partida.registro.atacaram_sem_bloqueio_por_onda), 0)
+	assert_eq(inimigo.vida, 100.0)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.vida, 100.0)
+
+
+func test_na_ordem_o_bloqueado_fica_livre_e_anda_e_a_tropa_que_lutava_anda_todo_passo() -> void:
+	# Tropa de 2 infantarias em s = 10 e o inimigo nascido em s = 0: bloqueado na 141, em s = 7,
+	# pela 1ª; a 2ª ajuda; golpes na 181 (test_bloqueio.gd). Depois da 181, com as duas unidades
+	# com alvo e encostadas nele, ordem para s = 1, (0,-24), rota acima, através dele: 9 u, chega na
+	# 181 + 180 = 361. Na 182 ele já anda, e ela também, todo passo, sem voltar a lutar.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(181)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(tropa.unidades[1].alvo, inimigo.id)
+	assert_eq(inimigo.vida, 80.0)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -24)), Recusa.NENHUMA)
+	_fora_do_combate(tropa, "na hora da ordem")
+	for n in range(182, 362):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(inimigo.s, 7.0 + 0.05 * (n - 181), 0.0001, "ele anda (chamada %d)" % n)
+		assert_almost_eq(tropa.posicao.s, 10.0 - 0.05 * (n - 181), 0.0001, "ela anda (chamada %d)" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [361] as Array[int] if n == 361 else [] as Array[int], "chamada %d" % n)
+	assert_eq(inimigo.vida, 80.0, "ninguém bate depois da ordem")
+	assert_eq(tropa.unidades[0].vida, 90.0)
+
+
+func test_a_flecha_que_os_arqueiros_dela_lancaram_antes_da_ordem_acerta() -> void:
+	# 2 arqueiros de raio 7 em s = 10, (±0,5;-15), e o inimigo parado em s = 5, (0,-20), a 5,02 u:
+	# as duas flechas saem na 1 e chegam na 6 (test_arqueiros_do_jogador.gd). Ordem depois da 1
+	# para s = 19, para longe dele: as flechas acertam na 6 e nenhuma outra sai.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [_arqueiro(7.0), _arqueiro(7.0)])
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 5.0
+	_ate_a_chamada(1)
+	assert_eq(partida.projeteis.em_voo.size(), 2, "lançadas na 1")
+	var ultima := _maior_id_de_flecha()
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	_ate_a_chamada(5)
+	assert_eq(inimigo.vida, 100.0)
+	_ate_a_chamada(6)
+	assert_eq(inimigo.vida, 80.0, "as duas acertam na 6")
+	assert_eq(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 20.0)
+	for n in range(7, 200):
+		_ate_a_chamada(n)
+		assert_eq(_flechas_depois_de(ultima), [], "nenhuma outra (chamada %d)" % n)
+
+
+func test_a_flecha_inimiga_que_ja_voava_contra_ela_acerta_e_a_morte_conta_na_perda() -> void:
+	# Arqueiro inimigo parado em s = 5, (0,-20), e tropa de 2 infantarias de vida 10 em s = 10,
+	# unidades em (±0,5;-15), a 5,02 u dele: ele atira na 1, na 1ª (empate, menor id). Ordem
+	# depois da 1 para s = 19, para longe dele: a unidade se afasta 0,05 por chamada, e a flecha (1 u
+	# por passo) faltando 4,02, 3,07, 2,12, 1,17 e 0,22 depois das chamadas 1 a 5 chega na 6 e a mata.
+	# A morte conta na perda como sempre (linha infantaria; linha do inimigo, arqueiro; retorno de 15%
+	# de 70, 11). A segunda flecha dele sairia na 25 (intervalo 24), com ela ainda no raio: não sai.
+	var fraca := Fabrica.infantaria()
+	fraca.vida = 10.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [fraca, fraca])
+	var primeira := tropa.unidades[0]
+	var arqueiro := partida.criar_inimigo(_ficha_do_arqueiro_inimigo(0.0), 0)
+	arqueiro.s = 5.0
+	_ate_a_chamada(1)
+	assert_eq(_flechas_depois_de(0), [[primeira.id, FichaUnidade.Lado.JOGADOR]])
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	var retorno := partida.registro.comida_por_retorno
+	_ate_a_chamada(5)
+	assert_true(tropa.unidades.has(primeira))
+	_ate_a_chamada(6)
+	assert_false(tropa.unidades.has(primeira), "a flecha da 1 a mata na 6")
+	assert_eq(partida.registro.unidades_perdidas_por_linha, [1, 0, 0] as Array[int])
+	assert_eq(partida.registro.unidades_perdidas_por_linha_do_inimigo, [0, 1, 0] as Array[int])
+	assert_eq(partida.registro.comida_por_retorno - retorno, 11)
+	for n in range(7, 41):
+		_ate_a_chamada(n)
+		assert_lt(partida.mapa.ponto_do(arqueiro).distance_to(tropa.unidades[0].pos), 7.0, "chamada %d" % n)
+		assert_eq(partida.projeteis.em_voo.size(), 0, "nenhuma outra flecha nela (chamada %d)" % n)
+
+
+func test_chegando_ela_bloqueia_na_chamada_seguinte_o_inimigo_que_soltou() -> void:
+	# Tropa de 2 infantarias em s = 10 e o inimigo parado em s = 7, (0,-18): bloqueado na 1 pela 1ª
+	# (a √9,25 ≈ 3,04 u; empate, menor id). Ordem depois da 1 para s = 9, (0,-16), na direção dele: 1
+	# u, chega na 21. Andando, com ele a menos de 3 u, ela não o bloqueia e ele não a toma como presa.
+	# Na decisão da 22 ela está parada no ponto, a 2 u a pé dele, e o bloqueia de novo (#143: ataca
+	# quem estiver no raio, inclusive quem soltou): a 1ª, de novo, por empate e menor id.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 7.0
+	_ate_a_chamada(1)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -16)), Recusa.NENHUMA)
+	for n in range(2, 22):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_eq(inimigo.presa, 0, "chamada %d" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [21] as Array[int] if n == 21 else [] as Array[int], "chega na 21 (chamada %d)" % n)
+	_ate_a_chamada(22)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id, "bloqueado de novo na 22")
+	assert_eq(tropa.unidades[1].alvo, inimigo.id, "e a 2ª ajuda")
+
+
+func test_duas_ordens_seguidas_ela_segue_para_o_ultimo_destino_sem_parar() -> void:
+	# Tropa de 2 infantarias em s = 19 mandada para s = 5; o inimigo nasce em s = 0, rota acima. Depois
+	# da 100 (ela em s = 14, ele em s = 5, a 9 u), outra ordem, para s = 1, (0,-24): 13 u, chega na
+	# 100 + 260 = 360. Os dois se cruzam perto da 190, e ela não para.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -20)), Recusa.NENHUMA)
+	_ate_a_chamada(100)
+	assert_almost_eq(tropa.posicao.s, 14.0, 0.0001)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -24)), Recusa.NENHUMA)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 1.0, 0.0001)
+	for n in range(101, 361):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(tropa.posicao.s, 14.0 - 0.05 * (n - 100), 0.0001, "chamada %d" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [360] as Array[int] if n == 360 else [] as Array[int], "chamada %d" % n)
+	assert_eq(inimigo.vida, 100.0)
+
+
+## A tropa parada de 2 infantarias e 1 arqueiro de raio 7 em s = 10 e um inimigo de vida 1000
+## nascido em s = 0; com `outra`, uma tropa igual em s = 19, criada depois, mandada para s = 1
+## (18 u, chega na 360), que cruza o ponto da parada e o inimigo no meio do combate.
+func _cena_da_parada(com_outra: bool) -> Array:
+	var p := Partida.new(Fabrica.fase_de_teste())
+	var mista := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), _arqueiro(7.0)])
+	var parada := Fabrica.tropa_parada(p, mista, Posicao.na_rota(0, 10.0))
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000.0
+	var inimigo := p.criar_inimigo(ficha, 0)
+	var outra: Tropa = null
+	if com_outra:
+		outra = Fabrica.tropa_parada(p, mista, Posicao.na_rota(0, 19.0))
+		assert_eq(p.mover_tropa(outra.id, Vector2(0, -24)), Recusa.NENHUMA)
+	return [p, parada, inimigo, outra]
+
+
+func test_a_tropa_parada_luta_igual_com_outra_passando_em_marcha() -> void:
+	# A mesma cena com e sem a tropa em marcha, passo a passo até a chegada dela: o inimigo, as
+	# unidades da parada e as flechas são os mesmos.
+	var sem: Array = _cena_da_parada(false)
+	var com: Array = _cena_da_parada(true)
+	partida = com[0]
+	var p_sem: Partida = sem[0]
+	var parada_sem: Tropa = sem[1]
+	var parada_com: Tropa = com[1]
+	var inimigo_sem: Inimigo = sem[2]
+	var inimigo_com: Inimigo = com[2]
+	var outra: Tropa = com[3]
+	var bloqueado := 0
+	for n in range(1, 361):
+		p_sem.avancar_passo()
+		var chegadas := _chegadas(partida, outra.id, n)
+		var contexto := "chamada %d" % n
+		assert_eq([inimigo_com.s, inimigo_com.vida, inimigo_com.bloqueador, inimigo_com.presa], [inimigo_sem.s, inimigo_sem.vida, inimigo_sem.bloqueador, inimigo_sem.presa], contexto)
+		for i in parada_com.unidades.size():
+			var u_com := parada_com.unidades[i]
+			var u_sem := parada_sem.unidades[i]
+			assert_eq([u_com.pos, u_com.vida, u_com.alvo, u_com.espera], [u_sem.pos, u_sem.vida, u_sem.alvo, u_sem.espera], contexto)
+		assert_eq(partida.projeteis.em_voo.size(), p_sem.projeteis.em_voo.size(), contexto)
+		assert_almost_eq(outra.posicao.s, 19.0 - 0.05 * n, 0.0001, contexto)
+		_fora_do_combate(outra, contexto)
+		assert_eq(chegadas, [360] as Array[int] if n == 360 else [] as Array[int], contexto)
+		if inimigo_com.bloqueador != 0:
+			bloqueado += 1
+	assert_gt(bloqueado, 100, "a parada bloqueou o inimigo")
+	assert_gt(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 0.0, "e o arqueiro dela atirou")
+
+
+func test_a_recem_comprada_passa_pelos_inimigos_perto_do_portao_e_chega_a_bandeira() -> void:
+	# Bandeira em s = 10, (0,-15). A tropa nasce no portão e anda até ela: 5 u da travessia e 10 de
+	# rota, 300 chamadas. Dois inimigos parados no caminho, em s = 17 e 18, (0,-8) e (0,-7). Ela
+	# passa por eles sem lutar e chega na 300, como sem eles; do ponto, eles ficam a mais de 3 u a pé.
+	var sem_inimigos := Partida.new(Fabrica.fase_de_teste())
+	sem_inimigos.mover_bandeira(Vector2(0, -15))
+	assert_eq(sem_inimigos.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(_chegadas(sem_inimigos, sem_inimigos.tropas.em_campo[0].id, 320), [300] as Array[int])
+	partida.mover_bandeira(Vector2(0, -15))
+	var perto: Array[Inimigo] = []
+	for s in [17.0, 18.0]:
+		var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+		inimigo.s = s
+		perto.append(inimigo)
+	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	var tropa := partida.tropas.em_campo[0]
+	for n in range(1, 301):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [300] as Array[int] if n == 300 else [] as Array[int], "chamada %d" % n)
+	assert_true(partida.tropas.esta_no_ponto(tropa))
+	_ate_a_chamada(320)
+	for inimigo in perto:
+		assert_eq(inimigo.vida, 100.0)
+		assert_eq(inimigo.bloqueador, 0)
+	assert_eq(_soma(partida.registro.atacaram_sem_bloqueio_por_onda), 0)
+
+
+func test_a_espera_continua_contando_em_marcha_e_quem_bateu_nao_bate_de_novo_antes_do_intervalo() -> void:
+	# GDD §11.5: a ordem não mexe na espera. Tropa de 2 infantarias em s = 10 e o inimigo parado em
+	# s = 7, (0,-18): bloqueado na 1, as duas encostam e batem na 41 (ele fica com 80; espera delas,
+	# 20). Ordem depois da 41 para s = 9,9, (0,-15,1): 0,1 u, chega na 43; na 44 ela o bloqueia de
+	# novo e as duas voltam a encostar logo, mas só batem quando a espera zera, na 61.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 7.0
+	_ate_a_chamada(41)
+	assert_eq(inimigo.vida, 80.0, "as duas batem na 41")
+	assert_eq(tropa.unidades[0].espera, 20)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -15.1)), Recusa.NENHUMA)
+	assert_eq(_chegadas(partida, tropa.id, 43), [43] as Array[int])
+	assert_eq(tropa.unidades[0].espera, 18, "contou nos dois passos da marcha")
+	_ate_a_chamada(44)
+	assert_true(tropa.unidades[0].alvo == inimigo.id and tropa.unidades[1].alvo == inimigo.id, "de novo em combate na 44")
+	_ate_a_chamada(60)
+	for unidade in tropa.unidades:
+		assert_true(MedidasDoPasso.em_contato(partida.fase, unidade, partida.mapa.ponto_do(inimigo)), "encostada antes da 60")
+	assert_eq(inimigo.vida, 80.0, "não batem antes do intervalo")
+	_ate_a_chamada(61)
+	assert_eq(inimigo.vida, 60.0, "batem na 61")

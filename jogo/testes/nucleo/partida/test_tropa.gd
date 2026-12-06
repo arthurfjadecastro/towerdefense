@@ -85,19 +85,15 @@ func test_centro_do_alcance_e_onde_ela_esta() -> void:
 	Ajuda.assert_vetor(self, tropa.centro_do_alcance(mapa), Vector2(0, -17))
 
 
-func test_situacao_da_tropa() -> void:
+func test_situacao_da_tropa_parada_no_ponto_ou_andando() -> void:
+	# #157: em marcha ela só anda (não para para lutar nem recua de ninguém): as duas situações são
+	# parada, no ponto de defesa, e andando, fora dele.
 	var tropas := _tropas()
 	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
 	assert_eq(tropa.situacao(mapa), &"parada")
-	tropa.recuar_de(7)
-	assert_eq(tropa.situacao(mapa), &"parada", "no ponto, a lista não a faz recuar")
 	tropas.definir_ponto(tropa, Posicao.na_rota(0, 2.0))
-	assert_eq(tropa.situacao(mapa), &"recuando")
-	tropa.lutando_no_caminho = true
-	assert_eq(tropa.situacao(mapa), &"lutando_no_caminho", "parada para lutar não está andando")
-	tropa.deixar_de_recuar(7)
-	assert_eq(tropa.situacao(mapa), &"lutando_no_caminho")
-	tropa.lutando_no_caminho = false
 	assert_eq(tropa.situacao(mapa), &"andando")
 	assert_false(tropa.esta_no_ponto(mapa))
 	assert_eq(tropas.esta_no_ponto(tropa), tropa.esta_no_ponto(mapa))
+	tropa.posicao = Posicao.na_rota(0, 2.0)
+	assert_eq(tropa.situacao(mapa), &"parada", "chegou")

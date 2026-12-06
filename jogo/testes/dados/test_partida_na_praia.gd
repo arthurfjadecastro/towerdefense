@@ -63,12 +63,17 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# chega; agora a unidade de tropa andando serve de presa e a tropa andando bloqueia, atira e para
 	# para lutar. Elas seguram a onda no caminho: 20 vidas e 10 abates, 8 deles dos arqueiros; 3
 	# atacaram sem bloqueio e nenhum passou.
-	assert_eq(a.vidas, 20)
-	assert_eq(a.registro.abates, 10)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 8, 0, 0")
+	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450, a caminho da bandeira, elas
+	# não param mais para atirar na onda 1; chegam no passo 569, como sem inimigo, e lutam paradas no
+	# ponto. Os 2 primeiros da onda já tinham passado por elas andando: levam flechas depois da
+	# chegada, saem do alcance das duas sem bloqueio (4 passagens, uma por par) e tiram 2 vidas. 18
+	# vidas e 8 abates, 4 deles dos arqueiros; 4 atacaram sem bloqueio.
+	assert_eq(a.vidas, 18)
+	assert_eq(a.registro.abates, 8)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3")
-	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 
@@ -103,21 +108,25 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# arqueiros atirando, em vez de ser atacada andando. Derrota no passo 5280, com 27 abates (21 dos
 	# arqueiros) e só 2 unidades perdidas, para os arqueiros inimigos: a tropa sobrevive, mas os
 	# inimigos das outras rotas tiram as vidas.
+	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450 ela não para mais para atirar
+	# na onda 1; chega à bandeira no passo 569 e luta parada. Voltam os números da N9b: derrota no
+	# passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
+	# arqueiros inimigos.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 5280)
-	assert_eq(a.registro.abates, 27)
-	assert_eq(a.registro.valor_de("abates por fonte"), "6, 21, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 1, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 2, 0")
+	assert_eq(a.registro.passos, 4496)
+	assert_eq(a.registro.abates, 16)
+	assert_eq(a.registro.valor_de("abates por fonte"), "5, 11, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
-## Retirada e luta no caminho (N9c): duas tropas de 3 infantarias e 2 arqueiros compradas com a
-## bandeira no portão, a primeira onda chamada e, só 10 s depois, as duas mandadas rota acima, para
-## um quarto da rota do centro: no caminho elas encontram a onda descendo. 3000 passos. Devolve a
-## partida e, da primeira tropa, quantos passos ela passou parada para lutar e se voltou a andar
-## depois de lutar.
+## A ordem inviolável (#157; era "retirada e luta no caminho", N9c): duas tropas de 3 infantarias e
+## 2 arqueiros compradas com a bandeira no portão, a primeira onda chamada e, só 10 s depois, as duas
+## mandadas rota acima, para um quarto da rota do centro: no caminho elas cruzam a onda descendo.
+## 3000 passos. Devolve a partida e, da primeira tropa, em quantos passos da marcha ela ficou sem
+## andar e o passo em que chegou.
 func _praia_mandadas_rota_acima() -> Array:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -129,33 +138,43 @@ func _praia_mandadas_rota_acima() -> Array:
 	assert_eq(partida.comprar_tropa(medio), Recusa.NENHUMA)
 	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
-	var parada_para_lutar := 0
-	var seguiu := false
+	var sem_andar := 0
+	var chegou := -1
 	for n in 3000:
 		if n == 200:
 			for id in [1, 2]:
 				assert_eq(partida.mover_tropa(id, acima), Recusa.NENHUMA)
 		var antes := partida.mapa.ponto_de(tropa.posicao)
+		var em_marcha := not partida.tropas.esta_no_ponto(tropa)
 		partida.avancar_passo()
-		if tropa.lutando_no_caminho:
-			parada_para_lutar += 1
-		elif parada_para_lutar > 0 and not partida.mapa.ponto_de(tropa.posicao).is_equal_approx(antes):
-			seguiu = true
-	return [partida, parada_para_lutar, seguiu]
+		if not em_marcha:
+			continue
+		if partida.mapa.ponto_de(tropa.posicao).is_equal_approx(antes):
+			sem_andar += 1
+		if partida.tropas.esta_no_ponto(tropa):
+			chegou = partida.relogio.passo
+	return [partida, sem_andar, chegou]
 
 
-func test_praia_tropas_mandadas_rota_acima_param_lutam_e_seguem_e_e_reproduzivel() -> void:
+func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzivel() -> void:
 	var a: Array = _praia_mandadas_rota_acima()
 	var b: Array = _praia_mandadas_rota_acima()
 	var pa: Partida = a[0]
 	var pb: Partida = b[0]
-	gut.p("parada para lutar %d passos; seguiu: %s; abates %d; vidas %d; tropas %d" % [a[1], a[2], pa.registro.abates, pa.vidas, pa.tropas.em_campo.size()])
-	assert_gt(a[1], 0, "a primeira tropa parou para lutar no caminho")
-	assert_true(a[2], "e voltou a andar depois")
-	assert_gt(pa.registro.abates, 0)
+	gut.p("sem andar %d passos; chegou no passo %d; abates %d; vidas %d; tropas %d" % [a[1], a[2], pa.registro.abates, pa.vidas, pa.tropas.em_campo.size()])
+	assert_eq(a[1], 0, "em marcha, a primeira tropa anda todo passo")
+	# Âncoras de regressão, tiradas da execução no #157. Antes (N9c) elas paravam na onda que descia,
+	# lutavam e seguiam. Agora cruzam os 10 inimigos da onda 1 sem lutar e chegam no passo 995, com a
+	# onda já abaixo delas: os 10 chegam ao castelo pela rota do centro. A onda 2 vem pelas rotas 0 e
+	# 2, fora do alcance delas: nenhum abate, derrota no passo 2703.
+	assert_eq(a[2], 995, "e chega no passo 995")
+	assert_eq(pa.registro.abates, 0)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
+	assert_eq(pa.estado, Partida.Estado.DERROTA)
+	assert_eq(pa.registro.passos, 2703)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
-	assert_eq(a[1], b[1])
+	assert_eq(a[2], b[2])
 
 
 ## Torres nos pontos 0 e 3 e a primeira onda chamada, sem tropas; 2000 passos.

@@ -134,35 +134,25 @@ func test_arqueiros_nao_viram_ajudantes() -> void:
 	assert_eq(tropa.unidades[3].alvo, 0, "arqueiro não ajuda corpo a corpo")
 
 
-func test_tropa_andando_ajuda_quando_o_bloqueado_entra_no_alcance_dela_e_para_para_isso() -> void:
-	# Mudou na N9c: era "tropa andando não ajuda e ajuda quando chega" (regra provisória); agora a
-	# tropa andando também ajuda (GDD §5.3), com o alcance medido da posição atual. A tropa parada,
-	# de 1 infantaria em s = 10, bloqueia o inimigo na 141, em s = 7, e bate na 180, 200, …, 340 (no
-	# um contra um ele só morreria na 360). A comprada vai do portão até s = 5, (0,-20): a decisão
-	# da chamada k a vê em s = 25 − 0,05 × (k − 1), e o bloqueado fica a 3 u a pé na 301 (ela em
-	# s = 10): as duas passam a ajudar e ela para. Elas encostam 41 passos depois, na 341, e batem
-	# junto com o golpe da 340 + 20 da bloqueadora... que já o deixou com 10 na 340: ele morre na
-	# 341. Na 342 ela segue: de s = 10 a s = 5, 100 passos (342 a 441).
+func test_tropa_andando_nao_ajuda_e_passa_pelo_bloqueado() -> void:
+	# Mudou no #157 (decisões #142 e #145: andando, a tropa não para por inimigo nenhum): a tropa em
+	# marcha não ajuda (test_tropa_em_marcha.gd). Antes, desde a N9c, ela parava para ajudar na 301.
+	# A tropa parada, de 1 infantaria em s = 10, bloqueia o inimigo na 141, em s = 7, e bate na 180,
+	# 200, …, 360: no um contra um ele morre na 360. A comprada vai do portão até s = 5, (0,-20): 5 u
+	# da travessia e 20 de rota, 400 chamadas; ela passa pelo bloqueado perto da 360 sem ajudar e
+	# chega na 400, quando ele já morreu.
 	var parada := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
 	partida.mover_bandeira(Vector2(0, -20))
 	partida.comprar_tropa(Fabrica.duas_infantarias())
 	var andando := partida.tropas.em_campo[1]
 	var inimigo := _inimigo()
-	for n in range(BLOQUEIO, 301):
+	_ate_a_chamada(BLOQUEIO)
+	assert_eq(inimigo.bloqueador, parada.unidades[0].id)
+	for n in range(BLOQUEIO + 1, 400):
 		_ate_a_chamada(n)
-		assert_eq(inimigo.bloqueador, parada.unidades[0].id)
 		for unidade in andando.unidades:
-			assert_eq(unidade.alvo, 0, "chamada %d: ainda fora do alcance da que anda" % n)
-	_ate_a_chamada(301)
-	for unidade in andando.unidades:
-		assert_eq(unidade.alvo, inimigo.id, "ajuda na chamada 301, ainda andando")
-	assert_almost_eq(andando.posicao.s, 10.0, 0.0001)
-	_ate_a_chamada(340)
-	assert_eq(inimigo.vida, 10.0)
-	assert_almost_eq(andando.posicao.s, 10.0, 0.0001, "parada para ajudar")
-	_ate_a_chamada(341)
-	assert_false(partida.inimigos.has(inimigo), "morre na 341, não na 360")
-	_ate_a_chamada(440)
-	assert_false(partida.tropas.esta_no_ponto(andando))
-	_ate_a_chamada(441)
-	assert_true(partida.tropas.esta_no_ponto(andando))
+			assert_eq(unidade.alvo, 0, "chamada %d: andando, não ajuda" % n)
+		assert_eq(partida.inimigos.has(inimigo), n < 360, "morre na 360, só com a parada (chamada %d)" % n)
+		assert_false(partida.tropas.esta_no_ponto(andando), "chamada %d" % n)
+	_ate_a_chamada(400)
+	assert_true(partida.tropas.esta_no_ponto(andando), "chega na 400")

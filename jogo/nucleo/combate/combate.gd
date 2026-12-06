@@ -2,10 +2,11 @@ class_name Combate
 extends RefCounted
 ## Combate (GDD §11 e §2.6): um bloqueador por inimigo, as ajudantes, a herança e a troca do
 ## bloqueio, o excedente que para e ataca (decisão #64, em `Presas`), os arqueiros dos dois lados
-## (§11.4, em `Arqueiros`) e a retirada e a luta no caminho (§11.5 e §5.3, em `Retirada`). Muda o
-## que é de combate (alvo, bloqueador, presa, mira, espera, vida e a posição de quem sai do
-## caminho) e resolve as mortes; as unidades andam até o alvo pelas `Tropas`. A `Partida` chama as
-## etapas na ordem do passo.
+## (§11.4, em `Arqueiros`) e a ordem do jogador, que encerra o combate da tropa (§11.5). Só a tropa
+## parada no ponto de defesa luta: a em marcha está fora do combate (`_medir`). Muda o que é de
+## combate (alvo, bloqueador, presa, mira, espera, vida e a posição de quem sai do caminho) e
+## resolve as mortes; as unidades andam até o alvo pelas `Tropas`. A `Partida` chama as etapas na
+## ordem do passo.
 
 var _mapa: Mapa
 var _fase: FichaFase
@@ -15,7 +16,6 @@ var _eventos: Eventos
 var _presas: Presas
 var _passagens: Passagens
 var _arqueiros: Arqueiros
-var _retirada: Retirada
 ## O acúmulo do passo, o mesmo dos `Projeteis`: as flechas que chegam já estão nele quando os golpes
 ## corpo a corpo entram, e `trocar_golpes` aplica tudo junto.
 var _dano: DanoDoPasso
@@ -31,41 +31,41 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 	_presas = Presas.new(mapa, fase, registro)
 	_passagens = Passagens.new(mapa, registro)
 	_arqueiros = Arqueiros.new(mapa, fase)
-	_retirada = Retirada.new(mapa, fase)
 
 
 ## As decisões de combate do passo, com as posições do começo dele, uma fase por linha na ordem em
 ## que valem: bloquear todo inimigo livre vem antes de concentrar (a ajuda), e bloqueio vale mais
-## que presa (a presa vem depois). A tropa andando também bloqueia, ajuda e atira (GDD §5.3), com o
-## alcance medido de onde ela está, menos contra quem ela soltou e de quem recua.
+## que presa (a presa vem depois).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_soltar_pendurados(inimigos, indices)
 	var medidas := _medir(tropas, inimigos, indices.inimigo_por_id)
-	_retirada.podar(medidas, indices.inimigo_por_id, indices.unidade_por_id)
 	_bloquear_livres(medidas, indices.inimigo_por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, indices.unidade_por_id)
 	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id)
-	_retirada.marcar_quem_luta(medidas, inimigos, indices.unidade_por_id)
 	_passagens.acompanhar(medidas)
 
 
 ## O que não muda no passo, medido uma vez (as decisões rodam em todo passo com todas as tropas e
-## todos os inimigos): onde cada tropa está, as unidades dela que podem bloquear e o maior raio
-## entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na primeira consulta.
+## todos os inimigos): as tropas paradas no ponto de defesa, as unidades delas que podem bloquear e
+## o maior raio entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na
+## primeira consulta. A tropa em marcha (fora do ponto de defesa, a recém-comprada também) não entra:
+## é aqui, num lugar só, que ela fica fora do combate (#142 e #145; [P, #156]). Nenhuma etapa da
+## decisão a vê, então ninguém a bloqueia, a toma como presa ou mira nela, e ela não bloqueia, não
+## ajuda nem atira; os vínculos que ela tinha a ordem já desfez (`soltar_tropa`). Chegando, ela
+## entra na decisão do passo seguinte.
 func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary) -> MedidasDoPasso:
 	var grupos: Array[MedidasDoPasso.Grupo] = []
 	for tropa in tropas.em_campo:
-		if tropa.unidades.is_empty():
+		if tropa.unidades.is_empty() or not tropas.esta_no_ponto(tropa):
 			continue
 		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
-		grupo.no_ponto = tropas.esta_no_ponto(tropa)
 		for unidade in tropa.unidades:
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, inimigo_por_id):
 				grupo.aptas.append(unidade)
 				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
 		grupos.append(grupo)
-	# Sem tropa em campo ninguém escolhe entre os livres: nem a ordem nem as medidas valem o custo.
+	# Sem tropa parada ninguém escolhe entre os livres: nem a ordem nem as medidas valem o custo.
 	# As fases rodam assim mesmo, para soltar o que ficou (a presa, a mira, o alcance do registro).
 	if grupos.is_empty():
 		return MedidasDoPasso.new(_mapa, grupos, _com_bloqueador(inimigos, false))
@@ -92,7 +92,7 @@ func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 			var grupo := grupos[i]
 			if grupo.aptas.is_empty() or medidas.minimos[j * n + i] > grupo.raio_das_aptas + Mapa.FOLGA_DO_ALCANCE:
 				continue
-			if not medidas.ao_alcance(j, i, grupo.raio_das_aptas) or grupo.tropa.recua_de(inimigo.id):
+			if not medidas.ao_alcance(j, i, grupo.raio_das_aptas):
 				continue
 			for unidade in grupo.aptas:
 				# Quem já foi escolhida neste passo não está mais livre.
@@ -121,8 +121,7 @@ static func _vem_antes(unidade: Unidade, escolhida: Unidade) -> bool:
 ## Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): a unidade corpo a corpo que continua
 ## livre depois dos bloqueios bate no inimigo bloqueado mais avançado ao alcance da tropa dela
 ## [C], sem virar a bloqueadora; assim as ajudantes de uma tropa concentram no mesmo alvo. Sem
-## limite de ajudantes por inimigo ("sem limite de unidades por área"). Não ajuda contra quem a
-## tropa recua.
+## limite de ajudantes por inimigo ("sem limite de unidades por área").
 func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	# Ordenados só se alguma tropa tem quem ajudar.
 	var bloqueados: Array[Inimigo] = []
@@ -151,7 +150,7 @@ func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> voi
 
 static func _primeiro_ao_alcance(medidas: MedidasDoPasso, grupo: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
 	for inimigo in bloqueados:
-		if medidas.ao_alcance_de(grupo, inimigo, raio) and not grupo.tropa.recua_de(inimigo.id):
+		if medidas.ao_alcance_de(grupo, inimigo, raio):
 			return inimigo
 	return null
 
@@ -227,7 +226,6 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
 		_soltar_quem_o_atacava(tropas, inimigo)
-		Retirada.esquecer(tropas, inimigo)
 		_economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
@@ -244,8 +242,6 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 ## (registro do bloqueio, em `Passagens`).
 func contar_chegadas(tropas: Tropas, chegaram: Array[Inimigo]) -> void:
 	_passagens.contar_chegadas(tropas, chegaram)
-	for inimigo in chegaram:
-		Retirada.esquecer(tropas, inimigo)
 
 
 ## O inimigo saiu (morreu): quem o bloqueava ou ajudava fica sem alvo e volta para o seu lugar.
@@ -256,11 +252,24 @@ func _soltar_quem_o_atacava(tropas: Tropas, inimigo: Inimigo) -> void:
 				unidade.alvo = 0
 
 
-## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5) e solta os inimigos que
-## tinham vínculo com ela, que ela passa a ignorar (`Retirada`). Chamada depois de as `Tropas`
-## darem o ponto novo. A espera de cada um não é mexida.
+## A ordem do jogador encerra o combate da tropa na hora (GDD §11.2 e §11.5; decisões #66 e #129:
+## a retirada sempre funciona): as unidades ficam sem alvo, os inimigos que elas bloqueavam ficam
+## livres e quem tinha unidade dela como presa a esquece. Daí até chegar ela está em marcha, fora
+## do combate (`_medir`). Nada mais: sem lentidão, ataque de oportunidade, custo ou recarga, a
+## espera de cada um não é mexida e a flecha no ar segue o voo (GDD §11.7). A ordem para onde ela
+## já está também encerra o combate, que volta na decisão seguinte, com quem estiver no raio
+## (#143, opção B). Chamada depois de as `Tropas` darem o ponto novo.
 func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
-	_retirada.soltar(tropa, inimigos)
+	# Chaves inteiras, só consultadas.
+	var da_tropa: Dictionary = {}
+	for unidade in tropa.unidades:
+		da_tropa[unidade.id] = true
+		unidade.alvo = 0
+	for inimigo in inimigos:
+		if da_tropa.has(inimigo.bloqueador):
+			inimigo.bloqueador = 0
+		if da_tropa.has(inimigo.presa):
+			inimigo.presa = 0
 
 
 ## Herança (GDD §11.3): morta a bloqueadora, a ajudante do inimigo mais próxima dele em linha

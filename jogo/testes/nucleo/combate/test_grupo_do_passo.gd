@@ -1,6 +1,6 @@
 extends GutTest
-# O grupo do passo (`MedidasDoPasso.Grupo`): uma tropa em campo com o que o passo mede dela uma vez,
-# e quem dela pode ser alvo em linha reta. Sem partida: o mapa da fase de teste e as unidades postas
+# O grupo do passo (`MedidasDoPasso.Grupo`): uma tropa parada no ponto com o que o passo mede dela
+# uma vez, e quem dela pode ser alvo em linha reta. Sem partida: o mapa da fase de teste e as unidades postas
 # à mão.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -36,8 +36,6 @@ func test_o_grupo_mede_a_tropa_onde_ela_esta() -> void:
 	# Rota 0: 20 u de rota, s = 10, mais os 5 u do fim da rota ao portão.
 	assert_almost_eq(grupo.falta(), 15.0, 0.0001)
 	assert_eq(grupo.alcance, 7.0)
-	assert_eq(grupo.raio_de_quem_atira(), 7.0)
-	assert_eq(grupo.raio_do_corpo_a_corpo(), 3.0)
 
 
 func test_vivas_no_raio_na_ordem_da_tropa() -> void:
