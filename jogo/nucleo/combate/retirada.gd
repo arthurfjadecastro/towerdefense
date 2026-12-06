@@ -101,7 +101,7 @@ func _com_outra_tropa(tropa: Tropa, inimigo: Inimigo, ponto_dele: Vector2, medid
 	var presa: Unidade = unidade_por_id.get(inimigo.presa)
 	if presa != null and presa.tropa != tropa.id:
 		return true
-	if not inimigo.ficha.a_distancia or inimigo.bloqueador != 0:
+	if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
 		return false
 	if not tropas_no_raio.has(inimigo.id):
 		tropas_no_raio[inimigo.id] = _tropas_no_raio(medidas, inimigo, ponto_dele)
