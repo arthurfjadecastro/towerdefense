@@ -59,14 +59,30 @@ func _montar() -> TelaPartida:
 
 
 func _apertar(tela: TelaPartida, nome: String) -> void:
-	var botao: Button = tela.get_node("%" + nome)
-	botao.pressed.emit()
+	_tocar_no_botao(tela.get_node("%" + nome) as Button, nome)
 
 
-## Um clique de verdade, entregue pelo viewport (passa pela escolha de quem recebe o toque). Espera
+## Toca no botão como o dedo tocaria: só se ele está visível na árvore e ligado. (O `pressed.emit()`
+## sozinho passaria por cima de um botão escondido ou apagado por engano, e o teste não veria.)
+func _tocar_no_botao(botao: Button, nome: String) -> void:
+	var pode := botao.is_visible_in_tree() and not botao.disabled
+	assert_true(botao.is_visible_in_tree(), "o botão %s está visível" % nome)
+	assert_false(botao.disabled, "o botão %s está ligado" % nome)
+	if pode:
+		botao.pressed.emit()
+
+
+## Um clique de verdade no mapa, entregue pelo viewport (passa pela escolha de quem recebe o toque).
+## O ponto tem de estar dentro da tela e cair no mapa, não num painel ou botão por cima dele. Espera
 ## um quadro antes, como o dedo: um painel que acabou de aparecer só se arruma no quadro seguinte.
-func _clicar(posicao: Vector2) -> void:
+func _clicar(tela: TelaPartida, posicao: Vector2) -> void:
 	await wait_process_frames(1)
+	assert_true(Rect2(Vector2.ZERO, _vp.size).has_point(posicao), "o toque em %s está dentro da tela" % posicao)
+	var movimento := InputEventMouseMotion.new()
+	movimento.position = posicao
+	movimento.global_position = posicao
+	_vp.push_input(movimento)
+	assert_eq(_vp.gui_get_hovered_control(), tela, "o toque em %s cai no mapa, não num painel" % posicao)
 	for pressionado in [true, false]:
 		var evento := InputEventMouseButton.new()
 		evento.button_index = MOUSE_BUTTON_LEFT
@@ -94,7 +110,7 @@ func _visivel(tela: TelaPartida, nome: String) -> bool:
 ## Botão Bandeira e um toque no chão, no ponto do mapa.
 func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
 	_apertar(tela, "BotaoBandeira")
-	await _clicar(tela.vista.na_tela(ponto))
+	await _clicar(tela, tela.vista.na_tela(ponto))
 	assert_false(tela._paineis.modo_bandeira, "o toque no chão encerra o modo bandeira")
 
 
@@ -129,7 +145,7 @@ func _toque_na_torre(tela: TelaPartida, indice: int) -> Vector2:
 func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 	var ponto := _toque_na_torre(tela, indice)
 	assert_ne(ponto, Vector2.INF, "dá para tocar na torre do ponto %d sem tocar numa tropa" % indice)
-	await _clicar(ponto)
+	await _clicar(tela, ponto)
 	assert_true(_visivel(tela, "CardDaTorre"), "o card do ponto %d abriu" % indice)
 	_apertar(tela, "BotaoComprarTorre")
 	_apertar(tela, "BotaoFecharCard")
@@ -203,9 +219,9 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 		return
 	var antes := p.ondas.iniciadas
 	var seguinte := antes + 1
-	_sinalizador(tela).pressed.emit()
+	_tocar_no_botao(_sinalizador(tela), "sinalizador")
 	if origem == &"toque_duplo":
-		_sinalizador(tela).pressed.emit()
+		_tocar_no_botao(_sinalizador(tela), "sinalizador")
 	else:
 		assert_true(_visivel(tela, "PainelDaOnda"), "um toque no sinalizador abre o painel da onda")
 		_apertar(tela, "BotaoDaOnda")
@@ -216,9 +232,9 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 func _mandar_os_arqueiros(tela: TelaPartida) -> void:
 	var tropa := tela.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
 	assert_not_null(tropa, "a tropa da travessia está viva")
-	await _clicar(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	await _clicar(tela, tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, Roteiro.TROPA_DA_TRAVESSIA)
-	await _clicar(tela.vista.na_tela(_ponto_livre(tela, 2, DESTINO_DA_TRAVESSIA, 1)))
+	await _clicar(tela, tela.vista.na_tela(_ponto_livre(tela, 2, DESTINO_DA_TRAVESSIA, 1)))
 	assert_eq(tropa.ponto_de_defesa.rota, 2, "a ordem pelo toque mandou a tropa para a rota C")
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
@@ -244,7 +260,7 @@ func _jogar() -> Jogo:
 	j.tela = tela
 	j.nos_no_comeco = _contar_nos(tela)
 	await _montar_a_defesa(tela)
-	_sinalizador(tela).pressed.emit()
+	_tocar_no_botao(_sinalizador(tela), "sinalizador")
 	_apertar(tela, "BotaoDaOnda")
 	var pausou := false
 	var abriu_o_menu := false
