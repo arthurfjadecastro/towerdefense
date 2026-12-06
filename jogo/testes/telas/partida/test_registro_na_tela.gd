@@ -10,9 +10,19 @@ var partida: Partida
 var medidas: MedidasDaTela
 
 
+## Uma fase com duas ondas: a medida dos quadros só começa quando a primeira onda começa.
+func _fase() -> FichaFase:
+	var ondas: Array[FichaOnda] = []
+	for _i in 2:
+		var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 1, 0)]
+		ondas.append(Fabrica.onda(grupos))
+	return Fabrica.fase_com_ondas(ondas)
+
+
 func before_each() -> void:
-	partida = Partida.new(Fabrica.fase_de_teste())
+	partida = Partida.new(_fase())
 	medidas = MedidasDaTela.new()
+	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA, "a primeira onda começa: só então os quadros contam")
 	_apagar_o_arquivo()
 
 
@@ -121,16 +131,55 @@ func test_quadros_em_pausa_tatica_ou_de_menu_nao_contam() -> void:
 	assert_eq(medidas.quadros[0], 5)
 
 
-func test_quadro_de_2_s_e_descartado_e_nao_estraga_media_nem_pior_quadro() -> void:
+func test_quadro_de_2_s_e_travada_e_nao_estraga_media_nem_pior_quadro() -> void:
 	_quadros(10, 0.02)
 	medidas.medir(partida, 2.0)
 	_quadros(10, 0.02)
-	assert_eq(medidas.quadros_descartados, 1)
+	assert_eq(medidas.travadas, 1)
 	assert_eq(medidas.texto_dos_quadros(1), "50 (pior quadro 20 ms; 0 lentos de 20)")
 	partida.relogio.definir_velocidade(2)
 	medidas.medir(partida, 3.0)
-	assert_eq(medidas.quadros_descartados, 2)
-	assert_eq(medidas.texto_dos_quadros(2), "sem medida", "o descartado em 2x também não entra")
+	assert_eq(medidas.travadas, 2)
+	assert_eq(medidas.texto_dos_quadros(2), "sem medida", "a travada em 2x também fica fora")
+
+
+func test_quadros_antes_da_primeira_onda_nao_contam_nem_lentos_nem_pior_nem_travadas() -> void:
+	var sem_onda := Partida.new(_fase())
+	for _i in 5:
+		medidas.medir(sem_onda, 0.02)
+	medidas.medir(sem_onda, 0.2)
+	medidas.medir(sem_onda, 2.0)
+	assert_eq(medidas.texto_dos_quadros(1), "sem medida")
+	assert_eq(medidas.travadas, 0)
+	assert_eq(medidas.quadros_lentos[0], 0)
+	assert_eq(medidas.pior_quadro[0], 0.0)
+	sem_onda.chamar_primeira_onda()
+	medidas.medir(sem_onda, 0.02)
+	assert_eq(medidas.texto_dos_quadros(1), "50 (pior quadro 20 ms; 0 lentos de 1)", "a partir do começo da primeira onda conta")
+
+
+func test_limite_da_travada_um_segundo_entra_e_um_segundo_e_um_pouco_e_travada() -> void:
+	medidas.medir(partida, 1.0)
+	assert_eq(medidas.travadas, 0)
+	assert_eq(medidas.quadros[0], 1)
+	medidas.medir(partida, 1.0001)
+	assert_eq(medidas.travadas, 1)
+	assert_eq(medidas.quadros[0], 1)
+
+
+func test_limite_do_quadro_lento_0_0334_nao_e_lento_e_0_0335_e() -> void:
+	medidas.medir(partida, 0.0334)
+	assert_eq(medidas.quadros_lentos[0], 0)
+	medidas.medir(partida, 0.0335)
+	assert_eq(medidas.quadros_lentos[0], 1)
+
+
+func test_o_pior_quadro_em_ms_arredonda_para_cima_sem_erro_de_ponto_flutuante() -> void:
+	medidas.medir(partida, 0.05)
+	assert_eq(medidas.texto_dos_quadros(1), "20 (pior quadro 50 ms; 1 lentos de 1)")
+	var outra := MedidasDaTela.new()
+	outra.medir(partida, 0.0334)
+	assert_eq(outra.texto_dos_quadros(1), "30 (pior quadro 34 ms; 0 lentos de 1)")
 
 
 func test_sem_nenhum_quadro_em_2x_diz_sem_medida() -> void:
@@ -144,7 +193,7 @@ func test_depois_do_fim_da_partida_nenhum_quadro_conta() -> void:
 	_quadros(10, 0.02)
 	medidas.medir(partida, 3.0)
 	assert_eq(medidas.quadros[0], 5)
-	assert_eq(medidas.quadros_descartados, 0)
+	assert_eq(medidas.travadas, 0)
 
 
 func test_medir_mil_quadros_nao_cria_objeto() -> void:
@@ -167,7 +216,7 @@ func test_o_texto_e_o_registro_da_partida_e_as_dez_linhas_da_tela() -> void:
 	medidas.segundos_dos_quadros = [352.2, 0.0]
 	medidas.pior_quadro = [0.0405, 0.0]
 	medidas.quadros_lentos = [12, 0]
-	medidas.quadros_descartados = 2
+	medidas.travadas = 2
 	var texto := RegistroNaTela.texto(partida, medidas, "v0.1.0 · a1b2c3d", "2026-12-05 14:32")
 	var esperado := partida.registro.como_texto() + "\n\n" + "\n".join([
 		"versão: v0.1.0 · a1b2c3d",
@@ -179,7 +228,7 @@ func test_o_texto_e_o_registro_da_partida_e_as_dez_linhas_da_tela() -> void:
 		"tempo em 2x em segundos: 95",
 		"quadros por segundo em 1x: 58 (pior quadro 41 ms; 12 lentos de 20431)",
 		"quadros por segundo em 2x: sem medida",
-		"quadros descartados por volta ao jogo: 2",
+		"travadas de mais de 1 segundo: 2",
 	])
 	assert_eq(texto, esperado)
 
@@ -322,7 +371,7 @@ func _tela(caminho: String) -> TelaPartida:
 	vp.size = Vector2i(1080, 1920)
 	add_child_autofree(vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(Fabrica.fase_de_teste())
+	tela.configurar_fase(_fase())
 	tela.caminho_do_registro = caminho
 	vp.add_child(tela)
 	tela.set_process(false)
@@ -338,7 +387,7 @@ func test_ao_terminar_a_partida_o_painel_tem_o_registro_e_o_arquivo_tem_a_versao
 	assert_true(texto.begins_with(tela.partida.registro.como_texto()), "o registro da partida que acabou")
 	assert_true(texto.contains("\nversão: %s\n" % Versao.atual()))
 	assert_true(texto.contains("\npausas táticas: 0\n"))
-	assert_true(texto.ends_with("\nquadros por segundo em 2x: sem medida\nquadros descartados por volta ao jogo: 0"), "dez linhas da tela; a das vidas por rota é a do núcleo")
+	assert_true(texto.ends_with("\nquadros por segundo em 2x: sem medida\ntravadas de mais de 1 segundo: 0"), "dez linhas da tela; a das vidas por rota é a do núcleo")
 	assert_true(texto.contains("\ntempo em 2x em segundos: 0\nquadros por segundo em 1x: sem medida\n"))
 	assert_eq(texto.count("vidas perdidas por rota"), 1)
 	assert_true(FileAccess.file_exists(ARQUIVO))
@@ -364,6 +413,7 @@ func test_falha_ao_gravar_nao_quebra_a_tela_de_resultado() -> void:
 
 func test_a_tela_mede_pausa_e_2x_pelo_process_e_o_registro_mostra() -> void:
 	var tela := await _tela("")
+	tela.partida.chamar_primeira_onda()
 	tela.partida.relogio.definir_velocidade(2)
 	tela._process(1.0)
 	tela.partida.relogio.pausar_tatica()
@@ -381,7 +431,7 @@ func test_a_tela_mede_pausa_e_2x_pelo_process_e_o_registro_mostra() -> void:
 	assert_true(texto.contains("\ntempo em pausa de menu em segundos: 3\n"), texto)
 	assert_true(texto.contains("\ntempo em 2x em segundos: 1\nquadros por segundo em 1x: sem medida\n"), texto)
 	assert_true(texto.contains("\nquadros por segundo em 2x: 1 (pior quadro 1000 ms; 1 lentos de 1)\n"), texto)
-	assert_true(texto.ends_with("\nquadros descartados por volta ao jogo: 0"), texto)
+	assert_true(texto.ends_with("\ntravadas de mais de 1 segundo: 0"), texto)
 
 
 func test_o_botao_e_o_painel_do_registro_cabem_na_tela_em_todos_os_formatos() -> void:
