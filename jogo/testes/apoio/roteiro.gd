@@ -138,6 +138,18 @@ static func antecipacao_agora(p: Partida) -> StringName:
 	return &""
 
 
+## Um retrato do estado para comparar duas execuções no meio do caminho, não só no fim: passo,
+## vidas, Comida, Ouro, posição e vida de cada unidade e `s` e vida de cada inimigo.
+static func resumo_do_estado(p: Partida) -> String:
+	var partes := PackedStringArray(["passo %d vidas %d comida %d ouro %d" % [p.relogio.passo, p.vidas, p.economia.comida, p.economia.ouro]])
+	for tropa in p.tropas.em_campo:
+		for unidade in tropa.unidades:
+			partes.append("u%d %s %s" % [unidade.id, unidade.vida, unidade.pos])
+	for inimigo in p.inimigos:
+		partes.append("i%d %s %s" % [inimigo.id, inimigo.s, inimigo.vida])
+	return " | ".join(partes)
+
+
 ## Acompanha uma partida passo a passo, por fora do registro, para conferir o registro no fim (R1,
 ## #118): os menores saldos e as vidas em todo passo e, pelos eventos, quantos inimigos entraram,
 ## morreram e chegaram, e em que rota e onda cada vida saiu (a rota e a onda vêm do próprio inimigo,

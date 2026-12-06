@@ -38,6 +38,8 @@ class Jogo:
 	var nos_no_comeco := 0
 	var nos_no_fim := 0
 	var milissegundos := 0
+	## Passo -> estado, no fim de cada quadro em que uma onda começou, para comparar com o replay.
+	var resumos := {}
 	## Ponto de torre que as tropas cobriram na tela -> passo em que isso foi visto pela primeira vez.
 	var torres_cobertas := {}
 
@@ -46,6 +48,7 @@ static var _jogo: Jogo
 ## O replay, só no núcleo, dos comandos que a tela deu, e o que foi visto passo a passo nele.
 static var _replay: Partida
 static var _conferencia: Roteiro.Conferencia
+static var _resumos_do_replay := {}
 
 
 ## A tela vive entre os testes do arquivo (a partida roda uma vez só) e sai no fim.
@@ -53,6 +56,7 @@ func after_all() -> void:
 	_jogo = null
 	_replay = null
 	_conferencia = null
+	_resumos_do_replay = {}
 	if is_instance_valid(_vp):
 		_vp.free()
 
@@ -277,8 +281,11 @@ func _jogar() -> Jogo:
 	var mandou := false
 	var deixou_aberto := false
 	while j.quadros < LIMITE_DE_QUADROS and not _visivel(tela, "TelaDeResultado"):
+		var ondas_antes := tela.partida.ondas.iniciadas
 		tela._process(DELTA)
 		j.quadros += 1
+		if tela.partida.ondas.iniciadas > ondas_antes:
+			j.resumos[tela.partida.relogio.passo] = Roteiro.resumo_do_estado(tela.partida)
 		if not tela.partida.em_curso():
 			continue
 		_antecipar_se_for_a_hora(tela)
@@ -402,8 +409,13 @@ func _replay_pronto() -> Partida:
 		var inicio := Time.get_ticks_msec()
 		_replay = Partida.new(Catalogo.fase(&"praia_de_troia"))
 		_conferencia = Roteiro.Conferencia.new()
+		_resumos_do_replay = {}
+		var depois := func(q: Partida) -> void:
+			_conferencia.depois_do_passo(q)
+			if j.resumos.has(q.relogio.passo):
+				_resumos_do_replay[q.relogio.passo] = Roteiro.resumo_do_estado(q)
 		Roteiro.repetir_comandos(self, _replay, j.tela.partida.comandos, LIMITE_DE_QUADROS * 8,
-				func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)), _conferencia.depois_do_passo)
+				func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)), depois)
 		gut.p("replay no núcleo: %d ms" % (Time.get_ticks_msec() - inicio))
 	return _replay
 
@@ -415,6 +427,9 @@ func test_o_replay_no_nucleo_dos_comandos_da_tela_da_o_mesmo_registro() -> void:
 	var b: Partida = await _replay_pronto()
 	assert_false(b.em_curso())
 	assert_eq(b.registro.como_texto(), j.tela.partida.registro.como_texto())
+	assert_gt(j.resumos.size(), 0)
+	for passo: int in j.resumos:
+		assert_eq(_resumos_do_replay.get(passo, "nada"), j.resumos[passo], "estado no passo %d" % passo)
 
 
 ## O registro da fase jogada pela tela, conferido passo a passo no replay (que é a mesma partida, pelo

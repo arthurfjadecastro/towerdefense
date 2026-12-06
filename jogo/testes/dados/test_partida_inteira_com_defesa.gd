@@ -20,6 +20,8 @@ class Jogada:
 	var partida: Partida
 	## O que foi visto passo a passo, por fora do registro.
 	var conferencia := Roteiro.Conferencia.new()
+	## O estado no passo em que cada onda começou, para comparar com o replay.
+	var resumos: Array[String] = []
 	## Da tropa mandada de uma rota para outra: o passo da ordem, o da chegada e quantos passos da
 	## marcha ela ficou sem andar.
 	var passo_da_ordem := -1
@@ -32,12 +34,14 @@ class Jogada:
 ## (um erro do motor ou `push_error` nela reprova esse teste).
 static var _com_defesa: Jogada
 static var _replay: Partida
+static var _resumos_do_replay: Array[String] = []
 static var _sem_defesa: Jogada
 
 
 func after_all() -> void:
 	_com_defesa = null
 	_replay = null
+	_resumos_do_replay = []
 	_sem_defesa = null
 
 
@@ -120,6 +124,8 @@ func _jogar(com_defesa: bool) -> Jogada:
 			if p.tropas.esta_no_ponto(travessia):
 				j.chegou = p.relogio.passo
 		j.conferencia.depois_do_passo(p)
+		if p.ondas.iniciadas > j.resumos.size():
+			j.resumos.append(Roteiro.resumo_do_estado(p))
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	return j
 
@@ -133,7 +139,11 @@ func _jogada_com_defesa() -> Jogada:
 
 func _repetir_os_comandos(comandos: Array[Comando]) -> Partida:
 	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
-	Roteiro.repetir_comandos(self, p, comandos, LIMITE_DE_PASSOS, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)))
+	_resumos_do_replay = []
+	var depois := func(q: Partida) -> void:
+		if q.ondas.iniciadas > _resumos_do_replay.size():
+			_resumos_do_replay.append(Roteiro.resumo_do_estado(q))
+	Roteiro.repetir_comandos(self, p, comandos, LIMITE_DE_PASSOS, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)), depois)
 	return p
 
 
@@ -182,6 +192,9 @@ func test_o_replay_dos_comandos_gravados_da_o_mesmo_registro_e_os_mesmos_comando
 	assert_eq(b.registro.como_texto(), a.registro.como_texto())
 	assert_eq(b.comandos_como_texto(), a.comandos_como_texto())
 	assert_eq(_estado_das_tropas(b), _estado_das_tropas(a))
+	assert_eq(_resumos_do_replay.size(), 10, "um retrato no começo de cada onda")
+	for onda in mini(_resumos_do_replay.size(), _jogada_com_defesa().resumos.size()):
+		assert_eq(_resumos_do_replay[onda], _jogada_com_defesa().resumos[onda], "estado no começo da onda %d" % (onda + 1))
 
 
 ## Onde cada tropa em campo está e defende, e a vida de cada unidade: o registro só conta, e uma
