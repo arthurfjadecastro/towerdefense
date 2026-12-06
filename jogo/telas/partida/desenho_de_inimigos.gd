@@ -217,6 +217,9 @@ func _novo_material(cor: Color) -> StandardMaterial3D:
 	return material
 
 
+## O primeiro da lista com aquela unidade como alvo define o ponto do grupo (`_pontos_dos_grupos`).
+## Enquanto ele não chega à unidade, quem vem depois e está a mais de `ALCANCE_DO_GRUPO` dele não é
+## espalhado: fica no ponto real.
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 	var ponto := _mapa.ponto_do(inimigo)
 	var desvio := Vector2.ZERO

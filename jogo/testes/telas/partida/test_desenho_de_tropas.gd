@@ -71,7 +71,8 @@ func test_cor_do_tipo_no_tom_da_tropa_1() -> void:
 	assert_eq(DesenhoDeTropas.COR_CAVALARIA, Color(0.82, 0.2, 0.2))
 
 
-## O número fica 0,6 u acima do topo da unidade mais alta: infantaria e arqueiro 1,2 + 0,6 = 1,8.
+## O número fica 2,4 u acima do topo da unidade mais alta (acima das barras de vida): infantaria e
+## arqueiro 1,2 + 2,4 = 3,6.
 func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(3, -10), Vector2(0, -13)])
@@ -158,7 +159,7 @@ func test_o_numero_e_um_label_virado_para_a_camera_sem_teste_de_profundidade() -
 	assert_eq(rotulo.outline_size, 12)
 
 
-## Cavalaria tem 1,5 de altura: o número sobe para 1,5 + 0,6 = 2,1 e não cai dentro da caixa.
+## Cavalaria tem 1,5 de altura: o número sobe para 1,5 + 2,4 = 3,9 e não cai dentro da caixa.
 func test_o_numero_da_cavalaria_fica_acima_da_caixa_mais_alta() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(2, -10)])
