@@ -144,7 +144,12 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 
 | Pendência | Situação |
 |---|---|
-| Uma torre pode ficar sem como ser tocada | **Nova, achada na R1.** Tropas em fileira ao lado de um ponto de torre cobrem o toque na torre (o toque na tropa vem antes do toque na torre). Na partida jogada pela tela, a torre do ponto entre as rotas A e B, no meio do mapa, ficou sem um lugar livre para o dedo a partir dos 5 min 30 s de jogo. Sem tropa em volta, o toque volta a cair na torre (pela mesma regra; sem teste próprio) |
+| Uma torre pode ficar sem como ser tocada | **Nova, achada na R1.** Tropas em fileira ao lado de um ponto de torre cobrem o toque na torre (o toque na tropa vem antes do toque na torre). Na partida jogada pela tela, a torre do ponto entre as rotas A e B, no meio do mapa, ficou sem um lugar livre para o dedo depois de uns 4 a 5 minutos de jogo, conforme o roteiro. Sem tropa em volta, o toque volta a cair na torre (pela mesma regra; sem teste próprio). **História aberta para consertar: #163** |
+| Custo do núcleo com muitas tropas | **Nova, medida na R1.** Na partida roteirizada (21 tropas, 75 unidades), cada passo custa 0,47 ms em média e 1,3 ms no pior caso no PC; a decisão de bloqueios é 52% desse tempo e o passo das unidades, 24%. Na web do PC sobra folga (64 quadros por segundo na onda 10), mas num celular fraco, em 2x (até 16 passos por quadro), pode pesar. **Não medido num celular** |
+| Texto da seleção no singular | `Tropa 2 · 2 Arqueiro` (o nome da linha não vai para o plural) |
+| Botão Castelo com o painel da onda aberto | O botão `Castelo` aparece apagado por trás do painel translúcido da onda |
+| Telas altas | Em 450 × 975 e na proporção 1080 × 2340 sobra uma faixa vazia entre a barra do topo e o mapa |
+| Tempo da suíte | Com os dois testes de ponta a ponta da R1, a suíte inteira passou de 56 s para cerca de 84 s nas medidas da R1 (o revisor mediu 87 s) |
 | `Composicao.cabe_no_saldo` e `motivo_de_nao_caber` comparam custo e saldo por fora da `Economia` | Vale. Só diverge com custo negativo nos dados, que não existe |
 | A ordem para o lugar onde a tropa já está pode deixar de contar uma passagem em "passaram sem bloqueio" | Vale. Janela de um passo |
 | O arqueiro que segura um inimigo não volta ao lugar dele no bloco enquanto segura; no empate fica com o inimigo de menor número, e a infantaria com o mais avançado | Vale, como no desenho (seção 7) |
