@@ -80,7 +80,7 @@ func test_em_1920_e_em_1440_o_mapa_fica_onde_estava() -> void:
 func test_nas_telas_altas_o_mapa_fica_no_alto_com_a_folga_de_1920_e_igual_em_toda_altura() -> void:
 	var de_1920 := _chao(await _montar(1920))
 	var primeiro := Rect2()
-	for altura in [1921, 2000, 2160, 2340, 2400, 2520, 2600]:
+	for altura in [1921, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 3000]:
 		var tela := await _montar(altura)
 		var chao := _chao(tela)
 		assert_almost_eq(chao.position.y, de_1920.position.y, 3.0, "topo em %d" % altura)
@@ -89,12 +89,19 @@ func test_nas_telas_altas_o_mapa_fica_no_alto_com_a_folga_de_1920_e_igual_em_tod
 		if primeiro.size == Vector2.ZERO:
 			primeiro = chao
 		# O topo é o mesmo em toda altura; a largura e a altura mudam um pouco (a perspectiva depende da
-		# altura da tela): até 5 px na largura e 30 px (2%) na altura.
+		# altura da tela): até 5 px na largura e 40 px (3%) na altura.
 		assert_almost_eq(chao.position.y, primeiro.position.y, 1.0, "topo igual ao de 1921 em %d" % altura)
 		assert_almost_eq(chao.size.x, primeiro.size.x, 5.0, "largura parecida com a de 1921 em %d" % altura)
-		assert_almost_eq(chao.size.y, primeiro.size.y, 30.0, "altura parecida com a de 1921 em %d" % altura)
+		assert_almost_eq(chao.size.y, primeiro.size.y, 40.0, "altura parecida com a de 1921 em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
 		assert_gte(chao.position.y, barra.end.y, "o mapa não entra na barra em %d" % altura)
+		# O mapa inteiro (todos os pontos de enquadramento, castelo incluído) cabe na tela. Se o ajuste da
+		# câmera ficasse sem candidato ele avisaria com `push_warning`, e o GUT falha o teste por isso.
+		var caixa := _caixa(tela)
+		assert_gte(caixa.position.y, barra.end.y, "topo de todos os pontos abaixo da barra em %d" % altura)
+		assert_lte(caixa.end.y, float(altura), "base de todos os pontos dentro da tela em %d" % altura)
+		assert_gte(caixa.position.x, 0.0, "lado esquerdo dentro da tela em %d" % altura)
+		assert_lte(caixa.end.x, 1080.0, "lado direito dentro da tela em %d" % altura)
 
 
 func test_o_painel_do_castelo_aberto_cobre_menos_do_mapa_nas_telas_altas() -> void:

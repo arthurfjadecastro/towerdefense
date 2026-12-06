@@ -27,8 +27,9 @@ const LIMIAR_DO_RAIO_PARALELO := 0.0001
 const MARGEM_DOS_LIMITES := 2.0
 ## Nas telas altas: a folga entre a área do mapa e o topo do chão numa tela de 1920 (medida).
 const FOLGA_DO_TOPO_NAS_TELAS_ALTAS := 44.0
-## Quanto a câmera anda em z para medir a inclinação da correção do topo.
+## Quanto a câmera anda em z para medir a inclinação da correção do topo, e quantas correções no máximo.
 const PASSO_DA_CORRECAO := 0.05
+const PASSOS_DA_CORRECAO := 8
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
 const FAIXA_DO_MAR := 3.0
@@ -127,31 +128,29 @@ func montar(fase: FichaFase) -> void:
 
 
 ## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
-## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado primeiro
-## na área de uma tela de 1920 e depois de novo numa área só do tamanho dele, com a folga de 1920 no
-## topo: encosta no alto e a sobra de tela fica embaixo. A câmera é sempre perspectiva.
+## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado na área de
+## uma tela de 1920 e depois a câmera anda em z até o topo do mapa ficar com a folga de 1920 abaixo da
+## barra: o mapa encosta no alto, do tamanho que o enquadramento deu, e a sobra de tela fica embaixo.
+## A câmera é sempre perspectiva. (Um segundo ajuste numa área menor falhava em telas muito altas: o
+## ajuste só procura posições perto do centro do mapa.)
 func enquadrar(area: Rect2, fim_maximo := INF) -> void:
 	var pontos := pontos_de_enquadramento()
 	if area.end.y <= fim_maximo:
 		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
 		return
-	var topo_da_area := area.position.y
-	area.size.y = fim_maximo - topo_da_area
+	var alvo := area.position.y + FOLGA_DO_TOPO_NAS_TELAS_ALTAS
+	area.size.y = fim_maximo - area.position.y
 	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
-	var vertical := _topo_e_base_na_tela(pontos)
-	# Uma área só do tamanho do mapa (com 2 px de folga) o põe no alto dela.
-	area.position.y = topo_da_area + FOLGA_DO_TOPO_NAS_TELAS_ALTAS
-	area.size.y = vertical.y - vertical.x + 2.0
-	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
-	# O ajuste escolhe entre posições quase iguais e deixa o topo alguns pixels fora do lugar: dois
-	# passos de Newton, andando a câmera em z, o põem no lugar (o mapa continua inteiro na área).
-	for _passo in 2:
+	# Newton em z (a inclinação vem de um passo pequeno): o topo é quase linear em z.
+	for _passo in PASSOS_DA_CORRECAO:
 		var antes := _topo_e_base_na_tela(pontos).x
+		if absf(alvo - antes) < 0.25:
+			break
 		camera.global_position.z += PASSO_DA_CORRECAO
 		var inclinacao := (_topo_e_base_na_tela(pontos).x - antes) / PASSO_DA_CORRECAO
 		camera.global_position.z -= PASSO_DA_CORRECAO
 		if absf(inclinacao) > 0.001:
-			camera.global_position.z += (area.position.y - antes) / inclinacao
+			camera.global_position.z += (alvo - antes) / inclinacao
 
 
 ## O y mais alto e o mais baixo, na tela, dos pontos de enquadramento (x é o topo, y a base).

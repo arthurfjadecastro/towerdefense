@@ -37,6 +37,8 @@ func test_todo_inimigo_da_pasta_de_dados_tem_plural_na_tabela() -> void:
 			continue
 		var ficha := load("res://dados/inimigos/" + nome_do_arquivo) as FichaUnidade
 		assert_not_null(ficha, nome_do_arquivo)
+		if ficha == null:
+			continue
 		achados += 1
 		assert_true(Textos.PLURAIS_DOS_INIMIGOS.has(ficha.nome), "plural de %s (%s)" % [ficha.nome, nome_do_arquivo])
 		assert_ne(Textos.PLURAIS_DOS_INIMIGOS.get(ficha.nome, ficha.nome), ficha.nome, "o plural de %s difere do singular" % ficha.nome)
