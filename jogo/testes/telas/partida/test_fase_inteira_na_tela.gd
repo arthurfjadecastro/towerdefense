@@ -1,0 +1,407 @@
+extends GutTest
+# A praia de Troia inteira jogada pela tela (R1, #118): a `TelaPartida` com a fase do catálogo, sem o
+# processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
+# nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
+# toques no mapa entregues pelo viewport, nunca pela partida. Não fixa quem ganha: fixa que a fase
+# chega ao resultado sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
+
+const CENA := preload("res://telas/partida/tela_partida.tscn")
+const Roteiro := preload("res://testes/apoio/roteiro.gd")
+## Um quadro de 0,2 s em 2x: 8 passos por quadro (o teto do relógio em 2x é 16).
+const DELTA := 0.2
+const LIMITE_DE_QUADROS := 4000
+## O roteiro olha o saldo e gasta a cada tantos quadros (25 quadros = 10 s de partida em 2x).
+const GASTAR_A_CADA := 25
+const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
+const ONDA_DA_TRAVESSIA := 5
+const TROPA_DA_TRAVESSIA := 2
+const FRENTE := 0.55
+const ATRAS := 0.7
+## Os arqueiros da travessia vão para mais perto do castelo na rota C, longe das outras tropas.
+const DESTINO_DA_TRAVESSIA := 0.8
+## Quem joga não toca num ponto do mapa coberto pela barra de ações: o roteiro anda pela rota, de
+## tanto em tanto, até achar um ponto livre, com esta folga em pixels.
+const PASSO_NA_ROTA := 0.02
+const FOLGA_DA_BARRA := 40.0
+const PONTOS_DE_TORRE := [1, 2, 3]
+const INFANTARIA := 0
+const ARQUEIRO := 1
+## Na pausa tática e no menu o jogo fica parado por estes quadros.
+const QUADROS_PARADO := 5
+
+var _vp: SubViewport
+
+
+## O que a partida jogada pela tela deixou para os testes conferirem.
+class Jogo:
+	var tela: TelaPartida
+	var quadros := 0
+	var nos_no_comeco := 0
+	var nos_no_fim := 0
+	var milissegundos := 0
+	## Ponto de torre que as tropas cobriram na tela -> passo em que isso foi visto pela primeira vez.
+	var torres_cobertas := {}
+
+
+static var _jogo: Jogo
+
+
+## A tela vive entre os testes do arquivo (a partida roda uma vez só) e sai no fim.
+func after_all() -> void:
+	_jogo = null
+	if is_instance_valid(_vp):
+		_vp.free()
+
+
+func _montar() -> TelaPartida:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	return tela
+
+
+func _apertar(tela: TelaPartida, nome: String) -> void:
+	var botao: Button = tela.get_node("%" + nome)
+	botao.pressed.emit()
+
+
+## Um clique de verdade, entregue pelo viewport (passa pela escolha de quem recebe o toque). Espera
+## um quadro antes, como o dedo: um painel que acabou de aparecer só se arruma no quadro seguinte.
+func _clicar(posicao: Vector2) -> void:
+	await wait_process_frames(1)
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = posicao
+		evento.global_position = posicao
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+
+
+func _ponto(tela: TelaPartida, rota: int, fracao: float) -> Vector2:
+	var r := tela.partida.mapa.rotas[rota]
+	return r.ponto_em(r.comprimento * fracao)
+
+
+## O ponto da rota em `fracao` ou, se a barra de ações o cobre na tela, o primeiro livre andando
+## pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
+func _ponto_livre(tela: TelaPartida, rota: int, fracao: float, sentido := -1) -> Vector2:
+	var barra := (tela.get_node("%BarraDeAcoes") as Control).get_global_rect().grow(FOLGA_DA_BARRA)
+	var f := fracao
+	while f > 0.0 and f < 1.0 and barra.has_point(tela.vista.na_tela(_ponto(tela, rota, f))):
+		f += sentido * PASSO_NA_ROTA
+	return _ponto(tela, rota, f)
+
+
+func _visivel(tela: TelaPartida, nome: String) -> bool:
+	return (tela.get_node("%" + nome) as CanvasItem).visible
+
+
+## Botão Bandeira e um toque no chão, no ponto do mapa.
+func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
+	_apertar(tela, "BotaoBandeira")
+	await _clicar(tela.vista.na_tela(ponto))
+	assert_false(tela._paineis.modo_bandeira, "o toque no chão encerra o modo bandeira")
+
+
+## Abre o painel do castelo pela barra de ações, toca nas cartas e confirma.
+func _treinar(tela: TelaPartida, cartas: Array) -> void:
+	_apertar(tela, "BotaoCastelo")
+	for carta: int in cartas:
+		_apertar(tela, "Carta%d" % carta)
+	_apertar(tela, "BotaoConfirmar")
+	_apertar(tela, "BotaoFecharCastelo")
+
+
+## Um ponto da tela que cai na torre (ou no ponto vazio) `indice` e em nenhuma área de toque de
+## tropa, que vem antes da torre no toque: o mais perto do chão da torre, numa grade de 10 px em volta
+## dela. `Vector2.INF` se as tropas cobrem a torre inteira.
+func _toque_na_torre(tela: TelaPartida, indice: int) -> Vector2:
+	var chao := tela.vista.na_tela(tela.partida.fase.pontos_de_torre[indice])
+	var construida := tela.partida.torres.no_ponto(indice) != null
+	var melhor := Vector2.INF
+	for dx in range(-80, 81, 10):
+		for dy in range(-240, 41, 10):
+			var ponto := chao + Vector2(dx, dy)
+			var na_torre := (tela.vista.torre_na_tela(ponto, tela.partida.torres.construidas) == indice if construida
+					else tela.vista.ponto_de_torre_em(tela.vista.no_mapa(ponto)) == indice)
+			if na_torre and tela._selecao._tropa_tocada(ponto) == 0 and ponto.distance_to(chao) < melhor.distance_to(chao):
+				melhor = ponto
+	return melhor
+
+
+## Toca no ponto de torre, compra no card (construir ou evoluir) e fecha o card.
+func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
+	var ponto := _toque_na_torre(tela, indice)
+	assert_ne(ponto, Vector2.INF, "dá para tocar na torre do ponto %d sem tocar numa tropa" % indice)
+	await _clicar(ponto)
+	assert_true(_visivel(tela, "CardDaTorre"), "o card do ponto %d abriu" % indice)
+	_apertar(tela, "BotaoComprarTorre")
+	_apertar(tela, "BotaoFecharCard")
+
+
+## Três torres; em cada rota 3 infantarias na frente e 2 arqueiros atrás; o reforço salvo no preset 1.
+func _montar_a_defesa(tela: TelaPartida) -> void:
+	_apertar(tela, "BotaoVelocidade")
+	# O painel só deixa pôr na montagem o que o saldo paga: o preset é salvo antes das compras.
+	_apertar(tela, "BotaoCastelo")
+	for carta: int in [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]:
+		_apertar(tela, "Carta%d" % carta)
+	_apertar(tela, "BotaoSalvarPreset")
+	_apertar(tela, "Preset0")
+	_apertar(tela, "BotaoLimpar")
+	_apertar(tela, "BotaoFecharCastelo")
+	assert_false(tela.partida.tropas.preset_vazio(0), "o preset 1 foi salvo pela tela")
+	for indice: int in PONTOS_DE_TORRE:
+		await _comprar_no_card(tela, indice)
+	for rota in 3:
+		await _por_a_bandeira(tela, _ponto_livre(tela, rota, FRENTE))
+		_treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
+		await _por_a_bandeira(tela, _ponto_livre(tela, rota, ATRAS))
+		_treinar(tela, [ARQUEIRO, ARQUEIRO])
+
+
+func _sinalizador(tela: TelaPartida) -> Button:
+	return tela.get_node("%Sinalizadores").get_child(0)
+
+
+## Evolui pelo card a torre de menor nível enquanto o Ouro dá, entre as que dá para tocar (as
+## tropas que ficam em volta podem cobrir uma torre inteira: o toque na tropa vem antes); reforça
+## pelo preset (ou por Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à
+## frente dela.
+func _gastar(tela: TelaPartida, j: Jogo) -> void:
+	var p := tela.partida
+	var evoluiu := true
+	while evoluiu:
+		evoluiu = false
+		var escolhida: Torre = null
+		for torre in p.torres.construidas:
+			if p.recusa_de_evoluir_torre(torre.ponto) != Recusa.NENHUMA:
+				continue
+			if _toque_na_torre(tela, torre.ponto) == Vector2.INF:
+				if not j.torres_cobertas.has(torre.ponto):
+					j.torres_cobertas[torre.ponto] = p.relogio.passo
+				continue
+			if escolhida == null or torre.nivel < escolhida.nivel:
+				escolhida = torre
+		if escolhida != null:
+			var nivel := escolhida.nivel
+			await _comprar_no_card(tela, escolhida.ponto)
+			assert_eq(escolhida.nivel, nivel + 1, "a torre do ponto %d evoluiu pelo card" % escolhida.ponto)
+			evoluiu = escolhida.nivel > nivel
+	if p.economia.comida < Composicao.custo_de(p.tropas.composicao_do_preset(0)):
+		return
+	var rota := _rota_mais_fraca(p)
+	var ponto := _ponto_livre(tela, rota, FRENTE)
+	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
+		await _por_a_bandeira(tela, ponto)
+	_apertar(tela, "BotaoCastelo")
+	if p.registro.compras_por_preset > p.registro.compras_por_repetir:
+		_apertar(tela, "BotaoRepetir")
+	else:
+		_apertar(tela, "Preset0")
+		_apertar(tela, "BotaoConfirmar")
+	_apertar(tela, "BotaoFecharCastelo")
+
+
+func _rota_mais_fraca(p: Partida) -> int:
+	var vivas: Array[int] = [0, 0, 0]
+	for tropa in p.tropas.em_campo:
+		if not tropa.ponto_de_defesa.esta_no_castelo():
+			vivas[tropa.ponto_de_defesa.rota] += tropa.unidades.size()
+	var menor := 0
+	for rota in 3:
+		if vivas[rota] < vivas[menor]:
+			menor = rota
+	return menor
+
+
+## A onda seguinte, se é das antecipadas, começa no primeiro quadro em que o sinalizador dela
+## aparece: pelo botão do painel da onda ou pelo toque duplo no sinalizador.
+func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
+	var p := tela.partida
+	var seguinte := p.ondas.iniciadas + 1
+	if not p.ondas.ja_comecou() or not ANTECIPADAS.has(seguinte) or tela.get_node("%Sinalizadores").get_child_count() == 0:
+		return
+	var antes := p.ondas.iniciadas
+	_sinalizador(tela).pressed.emit()
+	if ANTECIPADAS[seguinte] == &"toque_duplo":
+		_sinalizador(tela).pressed.emit()
+	else:
+		assert_true(_visivel(tela, "PainelDaOnda"), "um toque no sinalizador abre o painel da onda")
+		_apertar(tela, "BotaoDaOnda")
+	assert_eq(p.ondas.iniciadas, antes + 1, "a onda %d foi antecipada pela tela" % seguinte)
+
+
+## Toca na tropa para selecionar e no chão da rota C para mandá-la.
+func _mandar_os_arqueiros(tela: TelaPartida) -> void:
+	var tropa := tela.partida.tropas.por_id(TROPA_DA_TRAVESSIA)
+	assert_not_null(tropa, "a tropa da travessia está viva")
+	await _clicar(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	assert_eq(tela.tropa_selecionada, TROPA_DA_TRAVESSIA)
+	await _clicar(tela.vista.na_tela(_ponto_livre(tela, 2, DESTINO_DA_TRAVESSIA, 1)))
+	assert_eq(tropa.ponto_de_defesa.rota, 2, "a ordem pelo toque mandou a tropa para a rota C")
+	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
+
+
+func _parar_e_seguir(tela: TelaPartida, parar: String, seguir: String) -> void:
+	_apertar(tela, parar)
+	for _i in QUADROS_PARADO:
+		tela._process(DELTA)
+	_apertar(tela, seguir)
+
+
+static func _contar_nos(no: Node) -> int:
+	var total := 1
+	for filho in no.get_children():
+		total += _contar_nos(filho)
+	return total
+
+
+func _jogar() -> Jogo:
+	var inicio := Time.get_ticks_msec()
+	var j := Jogo.new()
+	var tela := await _montar()
+	j.tela = tela
+	j.nos_no_comeco = _contar_nos(tela)
+	await _montar_a_defesa(tela)
+	_sinalizador(tela).pressed.emit()
+	_apertar(tela, "BotaoDaOnda")
+	var pausou := false
+	var abriu_o_menu := false
+	var mandou := false
+	var deixou_aberto := false
+	while j.quadros < LIMITE_DE_QUADROS and not _visivel(tela, "TelaDeResultado"):
+		tela._process(DELTA)
+		j.quadros += 1
+		if not tela.partida.em_curso():
+			continue
+		_antecipar_se_for_a_hora(tela)
+		var iniciadas := tela.partida.ondas.iniciadas
+		if not deixou_aberto and j.quadros % GASTAR_A_CADA == 0:
+			await _gastar(tela, j)
+		if not pausou and iniciadas == 2:
+			pausou = true
+			_parar_e_seguir(tela, "BotaoPausaTatica", "BotaoPausaTatica")
+		if not abriu_o_menu and iniciadas == 4:
+			abriu_o_menu = true
+			_parar_e_seguir(tela, "BotaoMenu", "BotaoContinuar")
+		if not mandou and iniciadas == ONDA_DA_TRAVESSIA:
+			mandou = true
+			await _mandar_os_arqueiros(tela)
+		if not deixou_aberto and iniciadas == 10:
+			# O painel do castelo fica aberto até o fim: o resultado tem de fechá-lo.
+			deixou_aberto = true
+			_apertar(tela, "BotaoCastelo")
+	# Os sinalizadores trocados no último quadro saem da memória no quadro seguinte.
+	await wait_process_frames(2)
+	j.nos_no_fim = _contar_nos(tela)
+	j.milissegundos = Time.get_ticks_msec() - inicio
+	gut.p("fase pela tela: %s, %d quadros, %d ms, nós %d -> %d; torres cobertas pelas tropas (ponto: passo) %s" % [tela.partida.registro.valor_de("resultado"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_cobertas])
+	return j
+
+
+func _jogo_pronto() -> Jogo:
+	if _jogo == null:
+		_jogo = await _jogar()
+	return _jogo
+
+
+func test_a_fase_vai_ate_a_tela_de_resultado() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var tela := j.tela
+	assert_true(_visivel(tela, "TelaDeResultado"), "o resultado apareceu")
+	assert_lt(j.quadros, LIMITE_DE_QUADROS)
+	assert_false(tela.partida.em_curso())
+	assert_eq(tela.partida.ondas.iniciadas, 10, "as dez ondas começaram")
+
+
+func test_os_comandos_entraram_pela_tela() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var r := j.tela.partida.registro
+	assert_eq(r.torres_construidas, 3)
+	assert_gt(r.evolucoes_de_torre, 0)
+	assert_gt(r.compras_por_montagem, 0)
+	assert_gt(r.compras_por_preset, 0)
+	assert_gt(r.compras_por_repetir, 0)
+	assert_gt(r.movimentos_da_bandeira, 0)
+	assert_eq(r.ordens_de_movimento, 1)
+	assert_eq(r.antecipacoes, ANTECIPADAS.size())
+	assert_eq(r.antecipacoes_por_toque_duplo, 1)
+	var medidas := j.tela._leituras.medidas
+	assert_eq(medidas.pausas_taticas, 1)
+	assert_eq(medidas.pausas_de_menu, 1)
+	assert_gt(medidas.segundos_em_2x, 0.0)
+
+
+func test_nada_fica_aberto_atras_do_resultado() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var tela := j.tela
+	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "FaixaDoModo",
+			"FaixaDaSelecao", "PainelDoRegistro", "BarraDeAcoes", "MarcaDePausa"]:
+		assert_false(_visivel(tela, nome), "%s fechado atrás do resultado" % nome)
+	assert_eq(tela.get_node("%Sinalizadores").get_child_count(), 0, "nenhum sinalizador")
+	assert_false(tela._paineis.modo_bandeira)
+
+
+func test_os_desenhos_so_mostram_quem_existe() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var tela := j.tela
+	var p := tela.partida
+	var por_linha := { FichaUnidade.Linha.INFANTARIA: 0, FichaUnidade.Linha.ARQUEIRO: 0, FichaUnidade.Linha.CAVALARIA: 0 }
+	var feridos := 0
+	for inimigo in p.inimigos:
+		por_linha[inimigo.ficha.linha] += 1
+		if inimigo.vida < inimigo.ficha.vida:
+			feridos += 1
+	for linha: FichaUnidade.Linha in por_linha:
+		assert_eq(tela.desenho.pecas_visiveis(linha), por_linha[linha], "inimigos da linha %d" % linha)
+	var unidades := 0
+	var tropas := 0
+	for tropa in p.tropas.em_campo:
+		unidades += tropa.unidades.size()
+		tropas += 1
+		for unidade in tropa.unidades:
+			if unidade.vida < unidade.ficha.vida:
+				feridos += 1
+	assert_eq(tela.desenho_de_tropas.pecas_visiveis(), unidades, "unidades")
+	assert_eq(tela.desenho_de_tropas.numeros_visiveis().size(), tropas, "números das tropas")
+	assert_eq(tela.desenho_de_flechas.pecas_visiveis(), p.projeteis.em_voo.size(), "flechas")
+	assert_eq(tela._leituras.barras.barras().size(), feridos, "barras de vida")
+
+
+func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var tela := j.tela
+	_apertar(tela, "BotaoRegistro")
+	assert_true(_visivel(tela, "PainelDoRegistro"))
+	var texto: String = (tela.get_node("%TextoDoRegistro") as TextEdit).text
+	assert_true(texto.begins_with(tela.partida.registro.como_texto() + "\n\n"), "começa pelo registro da partida")
+	var medidas := tela._leituras.medidas
+	for linha in ["versão: %s" % Versao.atual(), "pausas táticas: 1", "pausas de menu: 1",
+			"tempo em 2x em segundos: %d" % roundi(medidas.segundos_em_2x)]:
+		assert_true(texto.contains("\n" + linha + "\n") or texto.ends_with("\n" + linha), linha)
+	assert_true(texto.contains("\ndata: "))
+	_apertar(tela, "BotaoFecharRegistro")
+
+
+func test_a_tela_nao_vaza_no() -> void:
+	var j: Jogo = await _jogo_pronto()
+	assert_lte(j.nos_no_fim, 2 * j.nos_no_comeco, "nós no fim (%d) até o dobro do começo (%d)" % [j.nos_no_fim, j.nos_no_comeco])
+
+
+
+## A tela não muda a partida por fora dos comandos (desenho, seção 1): o replay, só no núcleo, da
+## lista de comandos que a tela deu dá o mesmo registro.
+func test_o_replay_no_nucleo_dos_comandos_da_tela_da_o_mesmo_registro() -> void:
+	var j: Jogo = await _jogo_pronto()
+	var a := j.tela.partida
+	var b := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	Roteiro.repetir_comandos(self, b, a.comandos, LIMITE_DE_QUADROS * 8, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)))
+	assert_false(b.em_curso())
+	assert_eq(b.registro.como_texto(), a.registro.como_texto())
