@@ -13,7 +13,6 @@ const MOTIVO_DA_PAUSA := "Em pausa tática"
 
 var card: CardDaTorre
 var desenho_de_torres: DesenhoDeTorres
-var desenho_de_flechas: DesenhoDeFlechas
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -36,17 +35,13 @@ var _ponto := -1
 var _chave: Array[int] = []
 
 
-## Cria os desenhos e o card como filhos da `tela`, que é a dona dos nomes únicos.
+## Cria o desenho das torres e o card como filhos da `tela`, que é a dona dos nomes únicos.
 func _init(partida: Partida, vista: VistaDoMapa, tela: Control) -> void:
 	_partida = partida
 	_vista = vista
 	desenho_de_torres = DesenhoDeTorres.new()
 	desenho_de_torres.name = "DesenhoDeTorres"
 	tela.add_child(desenho_de_torres)
-	desenho_de_flechas = DesenhoDeFlechas.new()
-	desenho_de_flechas.name = "DesenhoDeFlechas"
-	tela.add_child(desenho_de_flechas)
-	desenho_de_flechas.montar(partida.mapa)
 	card = CardDaTorre.new()
 	tela.add_child(card)
 	card.montar(tela)
@@ -57,7 +52,7 @@ func _init(partida: Partida, vista: VistaDoMapa, tela: Control) -> void:
 ## Trata um toque do modo normal, já abaixo da barra do topo. Devolve verdadeiro quando caiu num
 ## ponto de torre: o card daquele ponto abre. Partida encerrada: nunca abre.
 func tocar(ponto_da_tela: Vector2) -> bool:
-	if _partida.estado != Partida.Estado.EM_CURSO:
+	if not _partida.em_curso():
 		return false
 	# O corpo da torre vem antes do chão: o alto dela aparece acima do ponto no chão.
 	var indice := _vista.torre_na_tela(ponto_da_tela, _partida.torres.construidas)
@@ -81,10 +76,9 @@ func fechar() -> void:
 ## Chamar a cada quadro, depois de a partida avançar. O Ouro muda, a torre evolui, a flecha anda.
 func atualizar() -> void:
 	desenho_de_torres.atualizar(_partida.torres.construidas)
-	desenho_de_flechas.atualizar(_partida.projeteis.em_voo, _partida.inimigos, _partida.tropas.em_campo)
 	if _ponto < 0:
 		return
-	if _partida.estado != Partida.Estado.EM_CURSO:
+	if not _partida.em_curso():
 		fechar()
 		return
 	_mostrar()

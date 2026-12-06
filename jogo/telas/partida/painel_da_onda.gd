@@ -26,20 +26,14 @@ func montar(dono: Node) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# Um pouco translúcido, para o castelo não sumir por trás do painel.
-	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	if fundo is StyleBoxFlat:
-		fundo.bg_color.a = FUNDO_ALFA
-	add_theme_stylebox_override("panel", fundo)
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, MARGEM)
-	add_child(margem)
+	PecasDePainel.fundo_translucido(self, FUNDO_ALFA)
+	var margem := PecasDePainel.margem(MARGEM, self)
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", 8)
 	margem.add_child(coluna)
 
-	_titulo = _rotulo("TituloDaOnda", TAMANHO_DO_TITULO, coluna, dono)
-	_texto = _rotulo("TextoDaOnda", TAMANHO_DO_TEXTO, coluna, dono)
+	_titulo = PecasDePainel.rotulo("TituloDaOnda", TAMANHO_DO_TITULO, coluna, dono)
+	_texto = PecasDePainel.rotulo("TextoDaOnda", TAMANHO_DO_TEXTO, coluna, dono)
 	_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	var linha := HBoxContainer.new()
@@ -55,34 +49,13 @@ func montar(dono: Node) -> void:
 	owner = dono
 
 
-func mostrar_onda(titulo: String, texto: String, rotulo_do_botao: String) -> void:
-	_atribuir(_titulo, titulo)
-	_atribuir(_texto, texto)
-	_atribuir(_botao, rotulo_do_botao)
-
-
-## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
-func _atribuir(no: Control, texto: String) -> void:
-	if no.text != texto:
-		no.text = texto
-
-
-func _rotulo(nome: String, tamanho: int, pai: Control, dono: Node) -> Label:
-	var rotulo := Label.new()
-	rotulo.name = nome
-	rotulo.unique_name_in_owner = true
-	rotulo.add_theme_font_size_override("font_size", tamanho)
-	pai.add_child(rotulo)
-	rotulo.owner = dono
-	return rotulo
+## `ligado` é falso quando a partida recusaria o pedido agora (pausa, fora da janela).
+func mostrar_onda(titulo: String, texto: String, rotulo_do_botao: String, ligado := true) -> void:
+	PecasDePainel.atribuir(_titulo, titulo)
+	PecasDePainel.atribuir(_texto, texto)
+	PecasDePainel.atribuir(_botao, rotulo_do_botao)
+	_botao.disabled = not ligado
 
 
 func _botao_de(nome: String, pai: Control, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.custom_minimum_size.y = ALTURA_DO_BOTAO
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_BOTAO)
-	pai.add_child(botao)
-	botao.owner = dono
-	return botao
+	return PecasDePainel.botao(nome, "", ALTURA_DO_BOTAO, TAMANHO_DO_BOTAO, pai, dono)

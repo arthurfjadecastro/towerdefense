@@ -66,19 +66,9 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visibility_changed.connect(_ao_mudar_a_visibilidade)
-	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	if fundo is StyleBoxFlat:
-		fundo.bg_color.a = FUNDO_ALFA
-		# A margem de dentro é a do MarginContainer.
-		fundo.content_margin_left = 0
-		fundo.content_margin_right = 0
-		fundo.content_margin_top = 0
-		fundo.content_margin_bottom = 0
-	add_theme_stylebox_override("panel", fundo)
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, MARGEM)
-	add_child(margem)
+	# A margem de dentro é a do MarginContainer.
+	PecasDePainel.fundo_translucido(self, FUNDO_ALFA, true)
+	var margem := PecasDePainel.margem(MARGEM, self)
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
@@ -260,11 +250,11 @@ func _atualizar_tudo() -> void:
 		_modo_salvar = false
 	for i in _botoes_das_cartas.size():
 		_botoes_das_cartas[i].disabled = not _composicao.cabe(_cartas[i], _saldo)
-	_atribuir(_texto_da_montagem, _texto_da_montagem_agora())
-	_atribuir(_botao_confirmar, _destino)
+	PecasDePainel.atribuir(_texto_da_montagem, _texto_da_montagem_agora())
+	PecasDePainel.atribuir(_botao_confirmar, _destino)
 	_botao_limpar.disabled = _composicao.quantidade() == 0
 	_botao_confirmar.disabled = not _pode_confirmar()
-	_atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
+	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
 	_botao_repetir.disabled = not _pode_repetir()
 	_botao_salvar.disabled = not _composicao.pode_confirmar()
 	_botao_salvar.modulate = COR_DO_MODO_SALVAR if _modo_salvar else Color.WHITE
@@ -279,14 +269,14 @@ func _atualizar_presets() -> void:
 		if not existe:
 			continue
 		if _modo_salvar:
-			_atribuir(botao, "Salvar em %s" % _nomes_dos_presets[i])
+			PecasDePainel.atribuir(botao, "Salvar em %s" % _nomes_dos_presets[i])
 			botao.disabled = false
 		elif _preset_vazio(i):
-			_atribuir(botao, "%s\n(vazio)" % _nomes_dos_presets[i])
+			PecasDePainel.atribuir(botao, "%s\n(vazio)" % _nomes_dos_presets[i])
 			botao.disabled = true
 		else:
 			var unidades: Array[FichaUnidade] = _composicoes_dos_presets[i]
-			_atribuir(botao, "%s (%d)" % [_nomes_dos_presets[i], Composicao.custo_de(unidades)])
+			PecasDePainel.atribuir(botao, "%s (%d)" % [_nomes_dos_presets[i], Composicao.custo_de(unidades)])
 			botao.disabled = not Composicao.cabe_no_saldo(unidades, _saldo)
 
 
@@ -366,21 +356,8 @@ func _rotulo_da_carta(nome: String, texto: String, tamanho: int, pai: Control) -
 	pai.add_child(rotulo)
 
 
-## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
-func _atribuir(no: Control, texto: String) -> void:
-	if no.text != texto:
-		no.text = texto
-
-
 func _botao(nome: String, texto: String, pai: Control, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = texto
-	botao.custom_minimum_size.y = ALTURA_DO_BOTAO
+	var botao := PecasDePainel.botao(nome, texto, ALTURA_DO_BOTAO, TAMANHO_DO_BOTAO, pai, dono)
 	botao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	botao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_BOTAO)
-	pai.add_child(botao)
-	botao.owner = dono
 	return botao

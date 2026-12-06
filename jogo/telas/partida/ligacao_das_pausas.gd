@@ -81,7 +81,7 @@ func atualizar() -> void:
 ## O botão Menu da barra do topo: pausa pelo menu, que cobre o mapa. Em pausa tática também vale
 ## (fechar o menu volta para ela, é o relógio que lembra).
 func abrir_o_menu() -> void:
-	if _partida.estado != Partida.Estado.EM_CURSO or _partida.relogio.pausa == Relogio.Pausa.MENU:
+	if not _partida.em_curso() or _partida.relogio.pausa == Relogio.Pausa.MENU:
 		return
 	_partida.relogio.pausar_menu()
 	menu.abrir()
@@ -134,7 +134,7 @@ func _ao_desistir() -> void:
 
 ## O mesmo botão pausa e continua. Só vale com a partida em curso e sem o menu por cima.
 func _ao_pedir_a_pausa() -> void:
-	if _partida.estado != Partida.Estado.EM_CURSO:
+	if not _partida.em_curso():
 		return
 	var relogio := _partida.relogio
 	if relogio.pausa == Relogio.Pausa.NENHUMA:

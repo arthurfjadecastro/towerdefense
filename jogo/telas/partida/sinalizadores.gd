@@ -33,8 +33,7 @@ func montar(partida: Partida, vista: VistaDoMapa, area_do_mapa: Callable) -> voi
 ## Devolve verdadeiro quando a próxima onda mudou (o resumo dela precisa ser refeito).
 func atualizar() -> bool:
 	var ondas := _partida.ondas
-	var em_curso := _partida.estado == Partida.Estado.EM_CURSO
-	var visivel := em_curso and ondas.ha_proxima() and ondas.sinalizador_a_vista(_partida.relogio.passo)
+	var visivel := _partida.em_curso() and ondas.ha_proxima() and ondas.sinalizador_a_vista(_partida.relogio.passo)
 	var onda_mudou := ondas.iniciadas != _iniciadas_vistas
 	if onda_mudou or visivel != a_vista:
 		_iniciadas_vistas = ondas.iniciadas

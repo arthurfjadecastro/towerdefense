@@ -9,8 +9,8 @@ signal voltar
 ## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
 enum Modo { NORMAL, BANDEIRA }
 
-const MARGEM_LATERAL := 40
-const MARGEM_DE_BAIXO := 96
+const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
+const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
 const FOLGA_DO_MAPA := 16
 ## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
@@ -27,9 +27,7 @@ var desenho_da_selecao: DesenhoDaSelecao
 var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
-var desenho_de_flechas: DesenhoDeFlechas:
-	get:
-		return _torres.desenho_de_flechas
+var desenho_de_flechas: DesenhoDeFlechas
 ## Id da tropa selecionada com o dedo, ou 0.
 var tropa_selecionada: int:
 	get:
@@ -39,7 +37,13 @@ var carga := 0
 ## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
 ## Definir antes de entrar na árvore.
 var caminho_dos_presets := ""
-var modo := Modo.NORMAL
+## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
+## o modo sem abrir nem fechar painel).
+var modo: Modo:
+	get:
+		return Modo.BANDEIRA if _paineis.modo_bandeira else Modo.NORMAL
+	set(valor):
+		_paineis.modo_bandeira = valor == Modo.BANDEIRA
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -53,6 +57,8 @@ var _castelo: LigacaoDoCastelo
 var _torres: LigacaoDasTorres
 var _pausas: LigacaoDasPausas
 var _selecao: SelecaoDeTropa
+var _paineis: DonoDosPaineis
+var _roteador: RoteadorDoToque
 var _cartas: Array[FichaUnidade] = []
 var _acoes: BarraDeAcoes
 var _faixa_do_modo: FaixaDoModo
@@ -107,6 +113,10 @@ func _ready() -> void:
 	desenho_da_selecao = DesenhoDaSelecao.new()
 	desenho_da_selecao.name = "DesenhoDaSelecao"
 	add_child(desenho_da_selecao)
+	desenho_de_flechas = DesenhoDeFlechas.new()
+	desenho_de_flechas.name = "DesenhoDeFlechas"
+	add_child(desenho_de_flechas)
+	desenho_de_flechas.montar(partida.mapa)
 
 	_montar_interface()
 	_enquadrar()
@@ -127,75 +137,26 @@ func _gui_input(evento: InputEvent) -> void:
 		tocar_no_mapa(clique.position)
 
 
-## O que acontece quando um toque chega ao mapa, conforme o modo.
+## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`.
 func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
-	match modo:
-		Modo.BANDEIRA:
-			# Acima do fim da barra do topo não é mapa (rótulos da barra caem aqui).
-			if ponto_da_tela.y < _barra.get_global_rect().end.y:
-				return
-			var ponto := vista.no_mapa(ponto_da_tela)
-			if ponto == Vector2.INF:
-				return
-			# A partida pode recusar (pausa): a tela não guarda estado próprio e sai do modo igual.
-			partida.mover_bandeira(ponto)
-			_definir_modo(Modo.NORMAL)
-		Modo.NORMAL:
-			if ponto_da_tela.y < _barra.get_global_rect().end.y:
-				return
-			# Tropa tocada, ponto de torre, ordem para a tropa selecionada, castelo, nada.
-			if (_selecao.tocar_na_tropa(ponto_da_tela) or _torres.tocar(ponto_da_tela)
-					or _selecao.ordenar(ponto_da_tela)):
-				return
-			# O alto do corpo do castelo aparece acima do chão dele: confere a tela e depois o chão.
-			if vista.castelo_na_tela(ponto_da_tela) or vista.e_o_castelo(vista.no_mapa(ponto_da_tela)):
-				_abrir_o_castelo()
-
-
-func _definir_modo(novo: Modo) -> void:
-	modo = novo
-	_faixa_do_modo.visible = novo == Modo.BANDEIRA
-	if novo == Modo.BANDEIRA:
-		_selecao.limpar()
-		_painel_da_onda.visible = false
-		_castelo.fechar()
-		_torres.fechar()
+	_roteador.tocar(ponto_da_tela)
 
 
 func _ao_pedir_a_bandeira() -> void:
-	if partida.estado == Partida.Estado.EM_CURSO and partida.relogio.aceita_comandos():
-		_definir_modo(Modo.BANDEIRA)
+	_paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA)
 
 
-## Abrir o painel sai do modo bandeira (o próximo toque fora dele não pode mover a bandeira)
-## e fecha o painel da onda.
 func _abrir_o_castelo() -> void:
-	if partida.estado != Partida.Estado.EM_CURSO or not partida.relogio.aceita_comandos():
-		return
-	_definir_modo(Modo.NORMAL)
-	_selecao.limpar()
-	_painel_da_onda.visible = false
-	_torres.fechar()
-	_castelo.abrir()
+	_paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
 
 
-## Na pausa tática só se olha (pedido #69): fecha o que dá ordem. O card da torre fica, só para olhar.
-func _ao_pausar_a_tatica() -> void:
-	_definir_modo(Modo.NORMAL)
-	_painel_da_onda.visible = false
-	_castelo.fechar()
-
-
-## O card da torre abre sozinho e fecha os outros painéis de baixo (nunca ficam dois abertos).
+## O card da torre abre sozinho, pelo toque no ponto: os outros painéis fecham.
 func _ao_abrir_o_card() -> void:
-	_painel_da_onda.visible = false
-	_castelo.fechar()
+	_paineis.abrir(DonoDosPaineis.PainelAberto.CARD_DA_TORRE)
 
 
-## Os painéis de baixo cobrem os botões da barra: ela fica escondida enquanto um está aberto.
-func _atualizar_a_barra_de_acoes() -> void:
-	_acoes.visible = (not _castelo.painel.visible and not _torres.card.visible
-			and partida.estado == Partida.Estado.EM_CURSO)
+func _ao_pausar_a_tatica() -> void:
+	_paineis.fechar_o_que_da_ordem()
 
 
 func _enter_tree() -> void:
@@ -215,7 +176,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _resultado.visible:
 		return
-	if _modo_de_carga != null and partida.estado == Partida.Estado.EM_CURSO:
+	if _modo_de_carga != null and partida.em_curso():
 		_modo_de_carga.completar(partida)
 	var antes := Time.get_ticks_usec()
 	var rodados := partida.avancar(delta)
@@ -226,11 +187,12 @@ func _process(delta: float) -> void:
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
+	desenho_de_flechas.atualizar(partida.projeteis.em_voo, partida.inimigos, partida.tropas.em_campo)
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
 	_pausas.atualizar()
-	if partida.estado != Partida.Estado.EM_CURSO:
+	if not partida.em_curso():
 		_mostrar_fim()
 		set_process(false)
 
@@ -259,38 +221,32 @@ func _atualizar_tropas_e_bandeira() -> void:
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
-	# Quem abre outro painel ou começa a onda sai do modo bandeira, sem mover.
-	_definir_modo(Modo.NORMAL)
 	if _sinalizadores.toque.tocar(rota, agora_ms):
-		_painel_da_onda.visible = false
+		# Quem começa a onda sai do modo bandeira, sem mover, e fecha o painel da onda.
+		_paineis.fechar(DonoDosPaineis.PainelAberto.BANDEIRA)
+		_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
 			_sinalizadores.toque.registrar_aceito(agora_ms)
 	else:
-		_castelo.fechar()
-		_torres.fechar()
-		_painel_da_onda.visible = true
+		_paineis.abrir(DonoDosPaineis.PainelAberto.ONDA)
 		_atualizar_painel()
 
 
-## Antes da primeira onda chama a primeira; depois, antecipa. A partida pode recusar
-## (pausa, fim de partida) e a tela não guarda estado próprio: o próximo quadro mostra o que vale.
+## A partida decide se começa a primeira onda ou antecipa a próxima, e pode recusar (pausa, fim de
+## partida): a tela não guarda estado próprio, o próximo quadro mostra o que vale.
 func _pedir_comando_de_onda(origem: StringName) -> StringName:
-	var recusa := Recusa.NENHUMA
-	if partida.ondas.ja_comecou():
-		recusa = partida.antecipar_onda(origem)
-	else:
-		recusa = partida.chamar_primeira_onda()
+	var recusa := partida.pedir_onda(origem)
 	_atualizar_proxima_onda()
 	return recusa
 
 
 func _ao_pedir_acao_do_painel() -> void:
-	_painel_da_onda.visible = false
+	_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 	_pedir_comando_de_onda(&"botao")
 
 
 func _ao_pedir_fechar_o_painel() -> void:
-	_painel_da_onda.visible = false
+	_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 
 
 ## Quando a próxima onda muda, guarda o resumo dela; a cada quadro só o que muda
@@ -302,13 +258,15 @@ func _atualizar_proxima_onda() -> void:
 		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
 		recomposicoes_do_resumo += 1
 	if not _sinalizadores.a_vista:
-		_painel_da_onda.visible = false
+		if _painel_da_onda.visible:
+			_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 	elif _painel_da_onda.visible:
 		_atualizar_painel()
 
 
 func _atualizar_painel() -> void:
-	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _resumo_da_proxima, _rotulo_do_botao_da_onda())
+	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _resumo_da_proxima, _rotulo_do_botao_da_onda(),
+			partida.recusa_de_pedir_onda() == Recusa.NENHUMA)
 
 
 func _rotulo_do_botao_da_onda() -> String:
@@ -326,12 +284,8 @@ func _mostrar_fim() -> void:
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
 			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO))
-	_acoes.visible = false
-	_castelo.fechar()
-	_torres.fechar()
-	_painel_da_onda.visible = false
+	_paineis.fechar()
 	_pausas.menu.fechar()
-	_definir_modo(Modo.NORMAL)
 
 
 ## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
@@ -398,38 +352,32 @@ func _montar_interface() -> void:
 	_acoes.castelo_pedido.connect(_abrir_o_castelo)
 
 	_painel_da_onda = PainelDaOnda.new()
-	_painel_da_onda.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_painel_da_onda.offset_left = MARGEM_LATERAL
-	_painel_da_onda.offset_right = -MARGEM_LATERAL
-	_painel_da_onda.offset_bottom = -MARGEM_DE_BAIXO
-	_painel_da_onda.offset_top = -MARGEM_DE_BAIXO
-	_painel_da_onda.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	PecasDePainel.ancorar_embaixo(_painel_da_onda)
 	add_child(_painel_da_onda)
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
 
 	var painel_do_castelo := PainelDoCastelo.new()
-	painel_do_castelo.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	painel_do_castelo.offset_left = MARGEM_LATERAL
-	painel_do_castelo.offset_right = -MARGEM_LATERAL
-	painel_do_castelo.offset_bottom = -MARGEM_DE_BAIXO
-	painel_do_castelo.offset_top = -MARGEM_DE_BAIXO
-	painel_do_castelo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	PecasDePainel.ancorar_embaixo(painel_do_castelo)
 	add_child(painel_do_castelo)
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo, caminho_dos_presets)
 	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
-	painel_do_castelo.visibility_changed.connect(_atualizar_a_barra_de_acoes)
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.aberto.connect(_ao_abrir_o_card)
-	_torres.card.visibility_changed.connect(_atualizar_a_barra_de_acoes)
 
 	_faixa_do_modo = FaixaDoModo.new()
 	add_child(_faixa_do_modo)
 	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
-	_faixa_do_modo.cancelar_pedido.connect(_definir_modo.bind(Modo.NORMAL))
+
+	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _faixa_do_modo, _acoes,
+			_selecao)
+	painel_do_castelo.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
+	_torres.card.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
+	_faixa_do_modo.cancelar_pedido.connect(_paineis.fechar.bind(DonoDosPaineis.PainelAberto.BANDEIRA))
+	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
 	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)

@@ -57,7 +57,7 @@ func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas
 ## Primeira prioridade do toque no modo normal, já abaixo da barra do topo: a tropa tocada
 ## seleciona (ou, se já estava, deseleciona). Devolve verdadeiro quando o toque foi numa tropa.
 func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
-	if _partida.estado != Partida.Estado.EM_CURSO:
+	if not _partida.em_curso():
 		return false
 	var tocada := _tropa_tocada(ponto_da_tela)
 	if tocada == 0:
@@ -66,17 +66,16 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 	return true
 
 
-## Com uma tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo. Devolve
-## verdadeiro quando a seleção usou o toque. Sem seleção, falso: o toque é de quem vier depois
-## (o castelo). Vem depois do ponto de torre, que não é caminhável.
-func ordenar(ponto_da_tela: Vector2) -> bool:
-	if _partida.estado != Partida.Estado.EM_CURSO or tropa == 0:
+## Com uma tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo: `destino` é o
+## ponto do mapa tocado (o portão, se o toque foi no castelo; `Vector2.INF` se foi fora do chão).
+## Devolve verdadeiro quando a seleção usou o toque. Sem seleção, falso: o toque é de quem vier
+## depois (o castelo). Vem depois do ponto de torre, que não é caminhável.
+func ordenar(destino: Vector2) -> bool:
+	if not _partida.em_curso() or tropa == 0:
 		return false
 	# Em pausa o toque só olha: a tela nem tenta a ordem e a seleção continua.
 	if not _partida.relogio.aceita_comandos():
 		return true
-	# O alto do corpo do castelo aparece acima do chão dele: o raio até o chão erraria.
-	var destino := _partida.mapa.portao if _vista.castelo_na_tela(ponto_da_tela) else _vista.no_mapa(ponto_da_tela)
 	if destino != Vector2.INF:
 		_mandar(destino)
 	return true
@@ -89,7 +88,7 @@ func limpar() -> void:
 
 ## Chamar a cada quadro, antes de desenhar as tropas.
 func atualizar() -> void:
-	var encerrada := _partida.estado != Partida.Estado.EM_CURSO
+	var encerrada := not _partida.em_curso()
 	var selecionada := _partida.tropas.por_id(tropa) if tropa != 0 else null
 	if encerrada or selecionada == null or selecionada.unidades.is_empty():
 		tropa = 0

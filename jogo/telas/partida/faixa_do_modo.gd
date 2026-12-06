@@ -5,8 +5,6 @@ extends PanelContainer
 
 signal cancelar_pedido
 
-const MARGEM_LATERAL := 40
-const MARGEM_DE_BAIXO := 96
 const MARGEM_INTERNA := 16
 const TAMANHO_DO_TEXTO := 32
 const ALTURA_DO_BOTAO := 120
@@ -20,16 +18,8 @@ func montar(dono: Node, texto: String) -> void:
 	unique_name_in_owner = true
 	owner = dono
 	visible = false
-	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	offset_left = MARGEM_LATERAL
-	offset_right = -MARGEM_LATERAL
-	offset_bottom = -MARGEM_DE_BAIXO
-	offset_top = -MARGEM_DE_BAIXO
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, MARGEM_INTERNA)
-	add_child(margem)
+	PecasDePainel.ancorar_embaixo(self)
+	var margem := PecasDePainel.margem(MARGEM_INTERNA, self)
 	var linha := HBoxContainer.new()
 	linha.add_theme_constant_override("separation", MARGEM_INTERNA)
 	margem.add_child(linha)

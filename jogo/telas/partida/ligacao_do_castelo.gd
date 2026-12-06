@@ -27,7 +27,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_pre
 
 ## Não abre com a partida encerrada. Devolve se abriu.
 func abrir() -> bool:
-	if _partida.estado != Partida.Estado.EM_CURSO:
+	if not _partida.em_curso():
 		return false
 	painel.visible = true
 	atualizar()
