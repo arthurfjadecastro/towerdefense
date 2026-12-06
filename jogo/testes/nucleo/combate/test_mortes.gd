@@ -116,10 +116,10 @@ func test_inimigos_antes_das_unidades() -> void:
 	assert_eq(recolhidos[1].tipo, Evento.Tipo.UNIDADE_MORREU)
 
 
-## Os índices do passo valem até as mortes: uma etapa chamada depois delas fora da ordem da
-## `Partida` (sem a troca de golpes no meio), com índices montados agora, vê os inimigos de agora.
-## A morre e sai; B entra no lugar dele, bloqueado à mão pela 1ª unidade, que anda até ele.
-func test_depois_das_mortes_a_etapa_seguinte_ve_os_inimigos_de_agora() -> void:
+## Depois das mortes, a unidade que fica com outro inimigo (B, que entra no lugar de A, bloqueado à
+## mão pela 1ª unidade) anda até ele, e não para o seu lugar no bloco. Quem monta os índices do
+## passo é a `Partida`; aqui eles são montados na hora (`_indices`).
+func test_depois_das_mortes_a_unidade_anda_ate_o_novo_alvo_e_nao_para_o_lugar() -> void:
 	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
 	tropas.colocar_no_lugar(tropa)
 	var a := _inimigo(1)
@@ -138,13 +138,10 @@ func test_depois_das_mortes_a_etapa_seguinte_ve_os_inimigos_de_agora() -> void:
 	assert_almost_eq(unidade.pos.distance_to(mapa.ponto_do(b)), antes - 0.05, 0.0001, "anda até B, não para o lugar dela")
 
 
-## Os índices do passo são montados de novo antes de cada decisão de bloqueios, a primeira etapa
-## de combate do passo: quem chama as etapas fora da ordem da `Partida` (sem golpes nem mortes
-## entre duas decisões) não usa índice velho. Uma tropa criada entre duas decisões, em rota 1,
-## s = 18, bloqueia à mão o inimigo em s = 0 (fora do alcance dela, como no revide): na decisão
-## seguinte o bloqueio continua. Com o índice da 1ª decisão, que não tem a unidade nova, o inimigo
-## seria solto como "bloqueador que não está em campo".
-func test_a_decisao_de_bloqueios_ve_a_unidade_criada_depois_da_anterior() -> void:
+## O bloqueio feito à mão por uma unidade de tropa criada entre duas decisões, em rota 1, s = 18,
+## sobre o inimigo em s = 0 (fora do alcance dela, como no revide), continua na decisão seguinte: a
+## guarda contra vínculo pendurado só solta quem tem bloqueador fora de campo, e ela está em campo.
+func test_bloqueio_de_unidade_criada_entre_duas_decisoes_continua_mesmo_fora_do_alcance() -> void:
 	var primeira := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(1, 10.0))
 	tropas.colocar_no_lugar(primeira)
 	var inimigo := _inimigo(1)
@@ -156,5 +153,5 @@ func test_a_decisao_de_bloqueios_ve_a_unidade_criada_depois_da_anterior() -> voi
 	inimigo.bloqueador = unidade.id
 	unidade.alvo = inimigo.id
 	combate.decidir_bloqueios(tropas, inimigos, _indices())
-	assert_eq(inimigo.bloqueador, unidade.id, "a unidade nova está nos índices")
+	assert_eq(inimigo.bloqueador, unidade.id, "a unidade nova está em campo: o bloqueio continua")
 	assert_eq(unidade.alvo, inimigo.id)
