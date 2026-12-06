@@ -511,3 +511,95 @@ func test_a_torre_atira_igual_no_inimigo_que_cruza_a_tropa_em_marcha() -> void:
 	assert_false(partida.inimigos.has(inimigo_com), "a torre o matou")
 	assert_eq(partida.registro.abates_por_fonte[Fonte.Tipo.TORRE], 1)
 	assert_eq(partida.registro.abates_por_fonte, p_sem.registro.abates_por_fonte)
+
+
+func test_a_tropa_que_fica_vazia_em_marcha_pelas_flechas_que_ja_voavam_sai_de_campo() -> void:
+	# Tropa de 1 infantaria de vida 10 em s = 10, no centro do bloco, (0,-15), e um arqueiro inimigo
+	# parado em s = 5, (0,-20), a 5 u: ele atira na 1. Ordem depois da 1 para s = 19: a unidade se
+	# afasta 0,05 por chamada e a flecha, faltando 4, 3,05, 2,1, 1,15 e 0,2 depois das chamadas 1 a 5,
+	# chega na 6 e a mata. A tropa fica vazia em marcha: sai de campo na 6 (`TROPA_ELIMINADA`), nunca
+	# chega, e a perda e o retorno (15% de 70, 11) entram como sempre.
+	var fraca := Fabrica.infantaria()
+	fraca.vida = 10.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [fraca])
+	var arqueiro := partida.criar_inimigo(_ficha_do_arqueiro_inimigo(0.0), 0)
+	arqueiro.s = 5.0
+	var eventos: Array[Evento] = []
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	assert_eq(partida.projeteis.em_voo.size(), 1)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	var retorno := partida.registro.comida_por_retorno
+	Ajuda.rodar_recolhendo(partida, 4, eventos)
+	assert_true(partida.tropas.em_campo.has(tropa), "na 5 ainda em campo")
+	Ajuda.rodar_recolhendo(partida, 1, eventos)
+	assert_false(partida.tropas.em_campo.has(tropa), "sai de campo na 6")
+	var eliminadas := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.TROPA_ELIMINADA)
+	assert_eq(eliminadas.map(func(e: Evento) -> int: return e.valor), [tropa.id], "TROPA_ELIMINADA dela")
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.UNIDADE_MORREU).size(), 1)
+	assert_eq(partida.registro.unidades_perdidas_por_linha, [1, 0, 0] as Array[int])
+	assert_eq(partida.registro.unidades_perdidas_por_linha_do_inimigo, [0, 1, 0] as Array[int])
+	assert_eq(partida.registro.comida_por_retorno - retorno, 11)
+	Ajuda.rodar_recolhendo(partida, 300, eventos)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.TROPA_CHEGOU).size(), 0, "nunca chega")
+
+
+func test_ordem_a_menos_de_um_passo_fica_um_passo_fora_do_combate() -> void:
+	# Tropa de 2 infantarias em s = 10 e o inimigo nascido em s = 0: bloqueado na 141, em s = 7,
+	# golpes na 181. Ordem depois da 181 para s = 10,02, (0;-14,98): 0,02 u, mais que a folga da
+	# chegada e menos que os 0,05 que ela anda num passo. Na 182 a decisão a vê em marcha: ele fica
+	# livre e anda para s = 7,05, e ela chega (`TROPA_CHEGOU` na 182). Na 183 ela está parada, ele a
+	# 2,97 u a pé do ponto: bloqueado de novo, não anda mais.
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	_ate_a_chamada(181)
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -14.98)), Recusa.NENHUMA)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.02, 0.0001)
+	assert_false(partida.tropas.esta_no_ponto(tropa))
+	assert_eq(_chegadas(partida, tropa.id, 182), [182] as Array[int], "chega na 182")
+	assert_eq(inimigo.bloqueador, 0, "livre na 182")
+	assert_almost_eq(inimigo.s, 7.05, 0.0001, "e anda na 182")
+	_fora_do_combate(tropa, "chamada 182")
+	_ate_a_chamada(183)
+	assert_true(tropa.unidades.map(func(u: Unidade) -> int: return u.id).has(inimigo.bloqueador), "bloqueado de novo na 183")
+	assert_almost_eq(inimigo.s, 7.05, 0.0001, "não anda na 183")
+	_ate_a_chamada(200)
+	assert_almost_eq(inimigo.s, 7.05, 0.0001)
+
+
+func test_o_inimigo_bloqueado_fora_do_caminho_por_unidade_dela_volta_a_rota_depois_da_ordem() -> void:
+	# A cena do revide de test_excedente_ataca.gd: duas infantarias de velocidade 0 postas à mão em
+	# (0,-21) e (0,8;-21), da tropa parada em s = 10, e o inimigo (vida 1000) nascido em s = 0. Na 21,
+	# em s = 1, (0,-24), ele toma a 1ª como presa e sai do caminho; encosta nela em (0,-22) na 60,
+	# quando ela revida e passa a bloqueá-lo, fora do caminho. Ordem depois da 60 para s = 19 (as
+	# unidades de velocidade 0 não saem do lugar, e a tropa não anda: fica em marcha). Na 61 ele
+	# fica livre e sem presa e volta em linha reta ao ponto do caminho, 2 u: chega lá na 100 e volta
+	# ao caminho; da 101 em diante segue a rota, 0,05 por passo, passando pelas unidades dela.
+	var parada := Fabrica.infantaria()
+	parada.velocidade = 0.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada, parada])
+	var primeira := tropa.unidades[0]
+	primeira.pos = Vector2(0, -21)
+	tropa.unidades[1].pos = Vector2(0.8, -21)
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 1000.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	_ate_a_chamada(60)
+	assert_eq(inimigo.bloqueador, primeira.id, "bloqueado fora do caminho pela 1ª")
+	assert_true(inimigo.fora_da_rota)
+	Ajuda.assert_vetor(self, inimigo.pos, Vector2(0, -22))
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
+	assert_eq(inimigo.bloqueador, 0, "a ordem o solta")
+	for n in range(61, 100):
+		_ate_a_chamada(n)
+		assert_eq(inimigo.bloqueador, 0, "chamada %d" % n)
+		assert_eq(inimigo.presa, 0, "chamada %d" % n)
+		assert_true(inimigo.fora_da_rota, "voltando (chamada %d)" % n)
+		Ajuda.assert_vetor(self, inimigo.pos, Vector2(0, -22 - 0.05 * (n - 60)))
+	_ate_a_chamada(100)
+	assert_false(inimigo.fora_da_rota, "de volta ao caminho na 100")
+	assert_almost_eq(inimigo.s, 1.0, 0.0001)
+	for n in range(101, 141):
+		_ate_a_chamada(n)
+		assert_almost_eq(inimigo.s, 1.0 + 0.05 * (n - 100), 0.0001, "segue a rota (chamada %d)" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
