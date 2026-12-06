@@ -28,6 +28,7 @@ var _linha_das_estrelas: HBoxContainer
 var _estrelas: Label
 var _quadrados: HBoxContainer
 var _resumo: Label
+var _painel_do_registro: PainelDoRegistro
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%TelaDeResultado` etc.) valerem nela.
@@ -86,6 +87,10 @@ func montar(dono: Node) -> void:
 	_resumo = _rotulo("ResumoDoResultado", TAMANHO_DO_RESUMO, coluna, dono)
 	_resumo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+	var botao_do_registro := PecasDePainel.botao("BotaoRegistro", "Registro da partida", ALTURA_DO_BOTAO,
+			TAMANHO_DO_BOTAO, coluna, dono)
+	botao_do_registro.custom_minimum_size.x = LARGURA_DO_BOTAO
+	botao_do_registro.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var botao := Button.new()
 	botao.name = "BotaoVoltarDoResultado"
 	botao.unique_name_in_owner = true
@@ -96,6 +101,16 @@ func montar(dono: Node) -> void:
 	botao.pressed.connect(voltar.emit)
 	coluna.add_child(botao)
 	botao.owner = dono
+
+	_painel_do_registro = PainelDoRegistro.new()
+	add_child(_painel_do_registro)
+	_painel_do_registro.montar(dono)
+	botao_do_registro.pressed.connect(_painel_do_registro.mostrar)
+
+
+## O texto do registro da partida, que o painel mostra (`Registro da partida`).
+func definir_o_registro(texto: String) -> void:
+	_painel_do_registro.definir_o_texto(texto)
 
 
 ## `onda`: a onda em que a partida parou (na vitória, é a última). `duracao_em_segundos`: tempo de

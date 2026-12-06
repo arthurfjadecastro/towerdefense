@@ -37,6 +37,8 @@ var carga := 0
 ## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
 ## Definir antes de entrar na árvore.
 var caminho_dos_presets := ""
+## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
+var caminho_do_registro := ""
 ## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
 ## o modo sem abrir nem fechar painel).
 var modo: Modo:
@@ -317,6 +319,7 @@ func _mostrar_fim() -> void:
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
 			floori(float(registro.passos) / Relogio.PASSOS_POR_SEGUNDO),
 			_leituras.avisos.vidas_perdidas_por_rota())
+	_resultado.definir_o_registro(_leituras.registrar_o_fim())
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
@@ -366,6 +369,7 @@ func _posicionar_as_acoes() -> void:
 
 func _montar_interface() -> void:
 	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, self)
+	_leituras.caminho_do_registro = caminho_do_registro
 	_barra = BarraDoTopo.new()
 	add_child(_barra)
 	_barra.montar(self, carga > 0)

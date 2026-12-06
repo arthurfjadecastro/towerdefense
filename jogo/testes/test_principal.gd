@@ -9,6 +9,7 @@ func test_abre_na_tela_inicial() -> void:
 func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
 	p.caminho_dos_presets = ""
+	p.caminho_do_registro = ""
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	assert_true(p.tela_atual is TelaPartida)
 	var tela: TelaPartida = p.tela_atual
@@ -82,3 +83,12 @@ func test_creditos_abre_em_breve_e_voltar_retorna() -> void:
 	assert_eq(p.tela_atual.get_node("%Titulo").text, "Créditos · Em breve")
 	p.tela_atual.get_node("%BotaoVoltar").pressed.emit()
 	assert_true(p.tela_atual is TelaInicial)
+
+
+func test_o_registro_vai_para_o_aparelho_e_a_partida_aberta_recebe_o_caminho() -> void:
+	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
+	assert_eq(p.caminho_do_registro, RegistroNaTela.CAMINHO_PADRAO)
+	p.caminho_dos_presets = ""
+	p.caminho_do_registro = "user://teste_principal_registro_que_nao_existe.txt"
+	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
+	assert_eq((p.tela_atual as TelaPartida).caminho_do_registro, "user://teste_principal_registro_que_nao_existe.txt")
