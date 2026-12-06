@@ -270,12 +270,15 @@ func test_torre_entre_tropas_em_fileira_tem_ponto_para_cada_uma_nas_quatro_altur
 				tropas.append(Fabrica.tropa_parada(tela.partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()]),
 						Posicao.na_rota(rota, tela.partida.mapa.rotas[rota].comprimento * 0.55)))
 		var centro := _centro_da_torre(tela, 2)
+		# As duas varreduras só querem saber se existe um ponto que serve: param no primeiro.
 		var cobertas := 0
 		for dx in range(-80, 81, 5):
 			for dy in range(-200, 81, 5):
-				var ponto := centro + Vector2(dx, dy)
-				if _torre_pega(tela, 2, ponto):
+				if _torre_pega(tela, 2, centro + Vector2(dx, dy)):
 					cobertas += 1
+					break
+			if cobertas > 0:
+				break
 		assert_gt(cobertas, 0, "a torre tem área na tela em %d" % altura)
 		var abre_o_card := false
 		for dx in range(-80, 81, 5):
@@ -283,7 +286,11 @@ func test_torre_entre_tropas_em_fileira_tem_ponto_para_cada_uma_nas_quatro_altur
 				tela._selecao.limpar()
 				_fechar_o_card(tela)
 				tela.tocar_no_mapa(centro + Vector2(dx, dy))
-				abre_o_card = abre_o_card or _card_aberto(tela)
+				if _card_aberto(tela):
+					abre_o_card = true
+					break
+			if abre_o_card:
+				break
 		assert_true(abre_o_card, "um ponto abre o card da torre em %d" % altura)
 		_fechar_o_card(tela)
 		for tropa in tropas:
