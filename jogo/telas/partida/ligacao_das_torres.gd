@@ -47,21 +47,38 @@ func _init(partida: Partida, vista: VistaDoMapa, tela: Control) -> void:
 	card.fechar.connect(fechar)
 
 
+## Consulta sem efeito: a que distância, na tela, do centro do que o toque pegaria (o corpo da torre,
+## se caiu nele; senão o ponto de torre no chão). `INF` se não pegaria nada. É com isto que o
+## roteador decide entre tropa e torre.
+func distancia_ate_a_torre_tocada(ponto_da_tela: Vector2) -> float:
+	var alvo := _alvo_do_toque(ponto_da_tela)
+	return INF if alvo.is_empty() else ponto_da_tela.distance_to(alvo["centro"])
+
+
 ## Trata um toque do modo normal, já abaixo da barra do topo. Devolve verdadeiro quando caiu num
 ## ponto de torre: o card daquele ponto abre. Partida encerrada: nunca abre.
 func tocar(ponto_da_tela: Vector2) -> bool:
-	if not _partida.em_curso():
+	var alvo := _alvo_do_toque(ponto_da_tela)
+	if alvo.is_empty():
 		return false
-	# O corpo da torre vem antes do chão: o alto dela aparece acima do ponto no chão.
-	var indice := _vista.torre_na_tela(ponto_da_tela, _partida.torres.construidas)
-	if indice < 0:
-		indice = _vista.ponto_de_torre_em(_vista.no_mapa(ponto_da_tela))
-	if indice < 0 or _partida.fase.torre == null:
-		return false
-	_ponto = indice
+	_ponto = alvo["ponto"]
 	_mostrar()
 	aberto.emit()
 	return true
+
+
+## O ponto de torre que o toque pegaria e o centro dele na tela, ou vazio se não pegaria nenhum.
+## O corpo da torre vem antes do chão: o alto dela aparece acima do ponto no chão.
+func _alvo_do_toque(ponto_da_tela: Vector2) -> Dictionary:
+	if not _partida.em_curso() or _partida.fase.torre == null:
+		return {}
+	var indice := _vista.torre_na_tela(ponto_da_tela, _partida.torres.construidas)
+	if indice >= 0:
+		return { "ponto": indice, "centro": _vista.centro_da_torre_na_tela(_partida.torres.no_ponto(indice)) }
+	indice = _vista.ponto_de_torre_em(_vista.no_mapa(ponto_da_tela))
+	if indice < 0:
+		return {}
+	return { "ponto": indice, "centro": _vista.na_tela(_partida.mapa.pontos_de_torre[indice]) }
 
 
 func fechar() -> void:

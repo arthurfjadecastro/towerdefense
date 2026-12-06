@@ -207,7 +207,7 @@ func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_e_nao_manda_a_t
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "o resto do mapa segue sendo ordem")
 
 
-func test_a_tropa_tocada_vem_antes_do_ponto_de_torre() -> void:
+func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> void:
 	var tela := await _montar()
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	tela.partida.comprar_preset(0)

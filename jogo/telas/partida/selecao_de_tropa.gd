@@ -41,8 +41,20 @@ func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas
 	_texto = texto
 
 
-## Primeira prioridade do toque no modo normal, já abaixo da barra do topo: a tropa tocada
-## seleciona (ou, se já estava, deseleciona). Devolve verdadeiro quando o toque foi numa tropa.
+## Consulta sem efeito: a que distância, na tela, do centro da tropa que este toque pegaria. `INF`
+## se não pegaria nenhuma (ou a partida acabou). É com isto que o roteador decide entre tropa e torre.
+func distancia_ate_a_tropa_tocada(ponto_da_tela: Vector2) -> float:
+	if not _partida.em_curso():
+		return INF
+	var tocada := _tropa_tocada(ponto_da_tela)
+	if tocada == 0:
+		return INF
+	var area := _tropas_na_tela.area_na_tela(_partida.tropas.por_id(tocada), _vista.camera)
+	return ponto_da_tela.distance_to(area.get_center())
+
+
+## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
+## o roteador ter decidido que a tropa venceu a torre. Devolve verdadeiro quando o toque foi numa tropa.
 func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 	if not _partida.em_curso():
 		return false

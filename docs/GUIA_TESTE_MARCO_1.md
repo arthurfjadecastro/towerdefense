@@ -103,7 +103,7 @@ Tocar de novo na tropa selecionada tira a seleção.
 1. Toque num dos círculos claros do mapa: são os pontos de torre.
 2. O card mostra o que a torre faz e o preço.
 3. Toque em **Construir (300 de Ouro)**.
-4. Para evoluir, toque na torre e depois em **Evoluir**.
+4. Para evoluir, toque na torre e depois em **Evoluir**. Com tropas paradas bem ao lado da torre, vale o que estiver mais perto do seu dedo: toque no meio da torre para abrir o card e no meio da tropa para selecioná-la.
 5. Toque em **Fechar** para sair do card.
 
 Se faltar Ouro, o card diz "Falta Ouro" e o botão fica apagado.
@@ -119,7 +119,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel do castelo estava aberto, ele fecha.
+1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se o painel da onda estava aberto, ou se você estava escolhendo onde pôr a bandeira, isso se fecha. Com o painel do castelo ou o card de uma torre aberto, o botão **Pausa** fica escondido: feche-os antes.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.
@@ -180,5 +180,4 @@ Para ler o registro:
 
 ## Coisas conhecidas
 
-- **Torre atrás das tropas:** com tropas paradas bem ao lado de uma torre, o toque escolhe a tropa, e não dá para abrir o card da torre. Tire as tropas de perto para tocar na torre.
 - **Muitos inimigos na mesma unidade:** eles ficam em volta dela, e um número como `x8` mostra quantos são.
