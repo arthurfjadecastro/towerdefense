@@ -16,8 +16,9 @@ const COR_CAVALARIA := Color(0.82, 0.2, 0.2)
 ## Tropas de id ímpar clareadas, de id par escurecidas: o mesmo tipo se distingue entre tropas.
 const CLAREAR_IMPAR := 0.18
 const ESCURECER_PAR := 0.12
-## O número fica esta folga acima do topo da unidade mais alta da tropa.
-const FOLGA_DO_NUMERO := 0.6
+## O número fica esta folga acima do topo da unidade mais alta da tropa, alta o bastante para não ficar
+## sob as barras de vida (T7).
+const FOLGA_DO_NUMERO := 2.4
 const TAMANHO_DA_FONTE := 48
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12

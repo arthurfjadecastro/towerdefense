@@ -149,6 +149,14 @@ func test_o_botao_registro_abre_o_painel_com_o_texto_so_de_leitura_e_fechar_esco
 	assert_false(painel.visible)
 
 
+func test_o_texto_so_de_leitura_e_claro_sobre_o_fundo_escuro() -> void:
+	var resultado := _resultado()
+	var campo: TextEdit = resultado.owner.get_node("%TextoDoRegistro")
+	var cor := campo.get_theme_color("font_readonly_color")
+	assert_gt(cor.get_luminance(), 0.7)
+	assert_eq(cor.a, 1.0, "o padrão do tema é meio transparente e fica cinza e apagado")
+
+
 func test_copiar_entrega_o_texto_ao_copiador_e_avisa() -> void:
 	var resultado := _resultado()
 	var painel: PainelDoRegistro = resultado.owner.get_node("%PainelDoRegistro")

@@ -77,7 +77,7 @@ func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 	_pos(tropa, [Vector2(0, -10), Vector2(3, -10), Vector2(0, -13)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 1.8, -11), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 3.6, -11), Vector3.ONE * 0.001)
 
 
 func test_duas_tropas_numeros_e_tons_diferentes() -> void:
@@ -111,7 +111,7 @@ func test_tropa_eliminada_leva_pecas_e_numero_e_a_outra_continua_certa() -> void
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["2"]))
 	assert_eq(desenho.posicao_da_peca(0), Vector3(5, 0.6, -10))
 	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_ARQUEIRO.darkened(0.12))
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(6, 1.8, -10), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(6, 3.6, -10), Vector3.ONE * 0.001)
 
 
 func test_de_150_para_3_unidades_so_3_pecas_visiveis() -> void:
@@ -163,7 +163,7 @@ func test_o_numero_da_cavalaria_fica_acima_da_caixa_mais_alta() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(2, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 2.1, -10), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 3.9, -10), Vector3.ONE * 0.001)
 
 
 func test_tropa_do_meio_eliminada_as_pecas_seguintes_sao_da_terceira() -> void:

@@ -35,6 +35,9 @@ const LUGARES_DO_2O_CIRCULO := 12
 ## Só entra no espalhamento quem está a até esta distância do primeiro do grupo: quem ainda anda até
 ## a presa continua no ponto real dele.
 const ALCANCE_DO_GRUPO := 2.0
+## As peças espalhadas são caixas de cor lisa e uma na frente da outra viram um borrão só: nos lugares
+## de ordem ímpar do grupo a peça fica mais escura, para dar para ver onde uma acaba e outra começa.
+const ESCURECER_NO_GRUPO := 0.3
 ## Quando o desvio da peça (faixa da rota, lugar no grupo) muda, ela vai do ponto antigo ao novo
 ## nesse tempo real, em vez de saltar.
 const TEMPO_DA_SUAVIZACAO := 0.2
@@ -47,6 +50,10 @@ var _pecas: Dictionary = {}
 var _usadas: Dictionary = {}
 ## Os 9 materiais (três linhas em três níveis), montados uma vez: por linha, [nível 1, nível 2, nível 3].
 var _materiais: Dictionary = {}
+## Os mesmos 9 materiais, mais escuros, dos lugares ímpares de um grupo.
+var _materiais_escuros: Dictionary = {}
+## O lugar no grupo do último inimigo medido em `_posicao_de` (-1: fora de grupo).
+var _ultimo_lugar := -1
 ## Quantas vezes a posição de uma peça foi gravada (só quando mudou; os testes conferem).
 var _posicoes_gravadas := 0
 ## Por id do inimigo: o desvio que ele tem agora, a suavização em curso e o ponto da peça.
@@ -77,6 +84,7 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 	_pecas.clear()
 	_usadas.clear()
 	_materiais.clear()
+	_materiais_escuros.clear()
 	_marcas.clear()
 	_mapa = mapa
 	_largura_da_rota = largura_da_rota
@@ -89,6 +97,9 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 		_usadas[linha] = 0
 		_materiais[linha] = [_novo_material(_cor_de(linha, 1)), _novo_material(_cor_de(linha, 2)),
 				_novo_material(_cor_de(linha, 3))]
+		_materiais_escuros[linha] = [_novo_material(_cor_de(linha, 1).darkened(ESCURECER_NO_GRUPO)),
+				_novo_material(_cor_de(linha, 2).darkened(ESCURECER_NO_GRUPO)),
+				_novo_material(_cor_de(linha, 3).darkened(ESCURECER_NO_GRUPO))]
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
@@ -107,7 +118,7 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_S
 		if peca.position != posicao:
 			peca.position = posicao
 			_posicoes_gravadas += 1
-		var material := _material_de(inimigo.ficha)
+		var material := _material_de(inimigo.ficha, _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1)
 		if peca.material_override != material:
 			peca.material_override = material
 		if not peca.visible:
@@ -165,8 +176,8 @@ func _peca(linha: FichaUnidade.Linha, indice: int) -> MeshInstance3D:
 
 
 ## Nível 1 ou menos é a primeira cor da tabela, 3 ou mais a terceira, o resto a do meio.
-func _material_de(ficha: FichaUnidade) -> StandardMaterial3D:
-	var por_nivel: Array = _materiais[ficha.linha]
+func _material_de(ficha: FichaUnidade, escuro: bool) -> StandardMaterial3D:
+	var por_nivel: Array = (_materiais_escuros if escuro else _materiais)[ficha.linha]
 	return por_nivel[0 if ficha.nivel <= 1 else (2 if ficha.nivel >= 3 else 1)]
 
 
@@ -180,6 +191,7 @@ func _novo_material(cor: Color) -> StandardMaterial3D:
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 	var ponto := _mapa.ponto_do(inimigo)
 	var desvio := Vector2.ZERO
+	_ultimo_lugar = -1
 	# Fora do caminho (decisão #64) ele está na posição real: sem faixa nem avanço pela rota.
 	if not inimigo.fora_da_rota:
 		# O bloqueado está parado (GDD §11): adiantá-lo faria a peça tremer para a frente e para trás.
@@ -189,7 +201,8 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 		var perpendicular := Vector2(-direcao.y, direcao.x)
 		desvio = perpendicular * ((inimigo.id % FAIXAS) - 2) * _largura_da_rota / DIVISOR_DA_FAIXA
 	else:
-		desvio = _lugar_no_grupo(inimigo, ponto)
+		_ultimo_lugar = _lugar_no_grupo(inimigo, ponto)
+		desvio = deslocamento_do_lugar(_ultimo_lugar)
 	ponto += _desvio_suavizado(inimigo.id, desvio, delta)
 	var altura: float = (TAMANHOS[inimigo.ficha.linha] as Vector3).y
 	var posicao := Vector3(ponto.x, altura / 2.0, ponto.y)
@@ -197,27 +210,28 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 	return posicao
 
 
-## O desvio de quem ataca a mesma unidade que outros fora do caminho: o lugar dele na ordem da lista.
-func _lugar_no_grupo(inimigo: Inimigo, ponto: Vector2) -> Vector2:
+## O lugar de quem ataca a mesma unidade que outros fora do caminho, na ordem da lista (0 = o ponto
+## real); -1 se ele não faz parte de um grupo.
+func _lugar_no_grupo(inimigo: Inimigo, ponto: Vector2) -> int:
 	var atacada := inimigo.presa if inimigo.presa != 0 else inimigo.bloqueador
 	if atacada == 0:
-		return Vector2.ZERO
+		return -1
 	if not _pontos_dos_grupos.has(atacada):
 		_pontos_dos_grupos[atacada] = ponto
 		_lugares_dos_grupos[atacada] = 1
-		return Vector2.ZERO
+		return 0
 	if ponto.distance_to(_pontos_dos_grupos[atacada]) > ALCANCE_DO_GRUPO:
-		return Vector2.ZERO
+		return -1
 	var lugar: int = _lugares_dos_grupos[atacada]
 	_lugares_dos_grupos[atacada] = lugar + 1
-	return deslocamento_do_lugar(lugar)
+	return lugar
 
 
 ## O desvio do lugar `lugar` do grupo (0 = o do próprio ponto); passando dos lugares dos dois círculos,
 ## os seguintes repetem os do segundo.
 static func deslocamento_do_lugar(lugar: int) -> Vector2:
 	if lugar <= 0:
-		return Vector2.ZERO
+		return Vector2.ZERO  # inclui o -1, de quem não está num grupo
 	if lugar <= LUGARES_DO_1O_CIRCULO:
 		return Vector2.from_angle(deg_to_rad(360.0 / LUGARES_DO_1O_CIRCULO * (lugar - 1))) * RAIO_DO_1O_CIRCULO
 	var indice := (lugar - 1 - LUGARES_DO_1O_CIRCULO) % LUGARES_DO_2O_CIRCULO

@@ -388,3 +388,23 @@ func test_sessenta_fora_do_caminho_nao_criam_no_nem_regravam_quando_assentados()
 		desenho.atualizar(lista, 0.0, 0.016)
 	assert_eq(desenho.get_child_count(), filhos, "nenhum nó novo por quadro")
 	assert_eq(desenho.posicoes_gravadas(), gravadas, "assentados: nada regravado")
+
+
+func _material_da_peca(indice: int) -> StandardMaterial3D:
+	return (desenho.get_children().filter(func(no): return no is MeshInstance3D)[indice] as MeshInstance3D).material_override
+
+
+func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem_um_borrao() -> void:
+	desenho.atualizar(_atacantes(4), 0.0)
+	var normal := _material_da_peca(0)
+	var escuro := _material_da_peca(1)
+	assert_ne(normal, escuro)
+	assert_eq(escuro.albedo_color, normal.albedo_color.darkened(DesenhoDeInimigos.ESCURECER_NO_GRUPO))
+	assert_same(_material_da_peca(2), normal, "lugar par: a cor normal")
+	assert_same(_material_da_peca(3), escuro, "lugar ímpar: a escura, a mesma de todos")
+
+
+func test_quem_nao_esta_num_grupo_fica_na_cor_normal() -> void:
+	var sozinho := _inimigo(1, 0, 10.0)
+	desenho.atualizar(_lista([sozinho]), 0.0)
+	assert_eq(_cor_da_peca(0), (DesenhoDeInimigos.CORES[INFANTARIA] as Color).lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1))

@@ -6,6 +6,8 @@ extends Control
 ## tela inteira e engole o toque.
 
 const FUNDO := Color(0.08, 0.08, 0.09)
+## O padrão do campo só de leitura é um cinza apagado sobre este fundo.
+const COR_DO_TEXTO := Color(0.92, 0.92, 0.92)
 const TAMANHO_DO_TITULO := 56
 const TAMANHO_DO_TEXTO := 30
 const TAMANHO_DO_BOTAO := 40
@@ -55,6 +57,7 @@ func montar(dono: Node) -> void:
 	_texto.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_texto.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	_texto.add_theme_color_override("font_readonly_color", COR_DO_TEXTO)
 	coluna.add_child(_texto)
 	_texto.owner = dono
 	_aviso = PecasDePainel.rotulo("AvisoDoRegistro", TAMANHO_DO_TEXTO, coluna, dono)

@@ -17,7 +17,10 @@ const Y_DO_MARCADOR := 0.085
 const Y_DA_LINHA := 0.09
 const LARGURA_DA_LINHA := 0.2
 const ALTURA_DO_TEXTO := 2.6
-const TAMANHO_DA_FONTE := 64
+const TAMANHO_DA_FONTE := 96
+## O texto do marcador é branco com contorno escuro: vermelho sobre o disco vermelho não se lia.
+const COR_DO_TEXTO := Color.WHITE
+const COR_DO_CONTORNO := Color(0.35, 0.05, 0.05)
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 14
 
@@ -57,7 +60,8 @@ func montar(fase: FichaFase) -> void:
 	_texto.font_size = TAMANHO_DA_FONTE
 	_texto.pixel_size = TAMANHO_DO_PIXEL
 	_texto.outline_size = CONTORNO
-	_texto.modulate = COR
+	_texto.modulate = COR_DO_TEXTO
+	_texto.outline_modulate = COR_DO_CONTORNO
 	_texto.position = Vector3(fase.portao.x, ALTURA_DO_TEXTO, fase.portao.y)
 	_texto.visible = false
 	add_child(_texto)
