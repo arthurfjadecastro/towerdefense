@@ -259,6 +259,7 @@ func test_o_registro_e_coerente() -> void:
 	assert_eq(_soma(r.vidas_perdidas_por_onda), fase.vidas - r.vidas_no_fim, "vidas perdidas por onda")
 	assert_eq(r.vidas_no_fim, p.vidas)
 	assert_eq(r.tropas_compradas, r.compras_por_montagem + r.compras_por_repetir + r.compras_por_preset)
+	assert_eq(r.composicao_das_compras.size(), r.tropas_compradas, "uma composição por compra")
 	assert_eq(r.inicio_das_ondas.size(), 10)
 	assert_eq(p.economia.comida, fase.comida_inicial + r.comida_por_tempo + r.comida_por_abate
 			+ r.comida_por_retorno + r.comida_por_antecipacao - r.comida_gasta_em_tropas, "conta da Comida")

@@ -29,6 +29,9 @@ var compras_por_repetir := 0
 var compras_por_preset := 0
 ## Infantaria, arqueiro e cavalaria, na ordem de `FichaUnidade.Linha`.
 var unidades_compradas_por_linha: Array[int] = [0, 0, 0]
+## A composição de cada compra, na ordem (o roteiro de teste pede, para a H-01): quantas de cada
+## linha, como `2I+1A` (I, A e C: infantaria, arqueiro e cavalaria).
+var composicao_das_compras: Array[String] = []
 var comida_gasta_em_tropas := 0
 ## Bandeira movida e tropas mandadas para outro ponto (GDD §5.2 e §5.3).
 var movimentos_da_bandeira := 0
@@ -125,8 +128,15 @@ func registrar_compra(unidades: Array[FichaUnidade], origem: StringName, custo: 
 			return
 	tropas_compradas += 1
 	comida_gasta_em_tropas += custo
+	var desta: Array[int] = [0, 0, 0]
 	for ficha in unidades:
 		unidades_compradas_por_linha[ficha.linha] += 1
+		desta[ficha.linha] += 1
+	var partes := PackedStringArray()
+	for linha in desta.size():
+		if desta[linha] > 0:
+			partes.append("%d%s" % [desta[linha], "IAC"[linha]])
+	composicao_das_compras.append("+".join(partes))
 
 
 ## Conta um inimigo que entrou na partida.
@@ -222,6 +232,7 @@ func linhas() -> Array:
 		["compras por repetir", str(compras_por_repetir)],
 		["compras por preset", str(compras_por_preset)],
 		["unidades compradas por linha", _lista_em_texto(unidades_compradas_por_linha)],
+		["composição de cada compra", ", ".join(composicao_das_compras)],
 		["comida gasta em tropas", str(comida_gasta_em_tropas)],
 		["movimentos da bandeira", str(movimentos_da_bandeira)],
 		["ordens de movimento", str(ordens_de_movimento)],
