@@ -80,7 +80,18 @@ func do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 func ponto_do(inimigo: Inimigo) -> Vector2:
 	if inimigo.fora_da_rota:
 		return inimigo.pos
-	return ponto_no_caminho(inimigo.rota, inimigo.s)
+	return ponto_no_caminho_do(inimigo)
+
+
+## O ponto do caminho no `s` do inimigo (fora do caminho, o de onde ele saiu). Medido de novo só
+## quando o `s` ou a rota mudaram desde a última medida, e guardado nele: assim quem muda o `s`
+## (o movimento, um teste) não precisa avisar ninguém.
+func ponto_no_caminho_do(inimigo: Inimigo) -> Vector2:
+	if inimigo.s != inimigo.s_do_ponto_guardado or inimigo.rota != inimigo.rota_do_ponto_guardado:
+		inimigo.ponto_guardado = ponto_no_caminho(inimigo.rota, inimigo.s)
+		inimigo.s_do_ponto_guardado = inimigo.s
+		inimigo.rota_do_ponto_guardado = inimigo.rota
+	return inimigo.ponto_guardado
 
 
 ## O ponto do caminho da rota (rota e travessia do castelo) à distância `s` da entrada. A tela usa
@@ -106,7 +117,7 @@ func direcao_no_caminho(rota: int, s: float) -> Vector2:
 func posicao_do(inimigo: Inimigo) -> Posicao:
 	if inimigo.s <= rotas[inimigo.rota].comprimento:
 		return Posicao.na_rota(inimigo.rota, inimigo.s)
-	return Posicao.no_castelo(ponto_no_caminho(inimigo.rota, inimigo.s))
+	return Posicao.no_castelo(ponto_no_caminho_do(inimigo))
 
 
 ## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no

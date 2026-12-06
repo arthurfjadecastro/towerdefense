@@ -38,7 +38,7 @@ func acompanhar(medidas: MedidasDoPasso) -> void:
 					continue
 				var id := ao_alcance_de[k]
 				ao_alcance_de.remove_at(k)
-				if parada and falta < grupos[i].falta:
+				if parada and falta < grupos[i].falta():
 					inimigo.passagens_encerradas.append(id)
 					_registro.registrar_passagem_sem_bloqueio(inimigo.onda)
 		# As tropas em cujo alcance ele entrou.

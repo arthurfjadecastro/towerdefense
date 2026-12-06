@@ -130,3 +130,21 @@ func test_cabe_no_saldo_exige_lista_valida_e_custo_dentro_do_saldo() -> void:
 	assert_false(Composicao.cabe_no_saldo(uma, 1000), "uma unidade não é tropa")
 	assert_false(Composicao.cabe_no_saldo(_lista_repetida(11), 100000), "mais que o máximo")
 	assert_false(Composicao.cabe_no_saldo(_lista_repetida(0), 1000))
+
+
+# N15 (#151): por que a carta não entra, para a tela separar "cheia" (desligada) de "sem saldo"
+# (vermelha), GDD §5.1.
+func test_motivo_de_nao_caber() -> void:
+	var duas := Fabrica.duas_infantarias()
+	assert_eq(Composicao.motivo_de_nao_caber(duas, Fabrica.infantaria(), 210), &"")
+	assert_eq(Composicao.motivo_de_nao_caber(duas, Fabrica.infantaria(), 209), &"sem_saldo")
+	assert_eq(Composicao.motivo_de_nao_caber(_lista_repetida(10), Fabrica.infantaria(), 100000), &"cheia")
+	assert_eq(Composicao.motivo_de_nao_caber(_lista_repetida(10), Fabrica.infantaria(), 0), &"cheia", "cheia vem antes do saldo")
+	assert_eq(Composicao.motivo_de_nao_caber(duas, null, 1000), &"ficha_invalida")
+	assert_eq(Composicao.motivo_de_nao_caber(duas, Fabrica.inimigo(), 1000), &"ficha_invalida")
+
+
+func test_cabe_e_nao_ter_motivo() -> void:
+	composicao.adicionar(Fabrica.infantaria())
+	for saldo in [0, 139, 140, 1000]:
+		assert_eq(composicao.cabe(Fabrica.infantaria(), saldo), Composicao.motivo_de_nao_caber(composicao.unidades, Fabrica.infantaria(), saldo) == &"")

@@ -311,3 +311,18 @@ func test_pausa_e_encerrada_vem_antes_da_janela() -> void:
 	partida.relogio.retomar()
 	partida.desistir()
 	assert_eq(partida.antecipar_onda(), Recusa.PARTIDA_ENCERRADA)
+
+
+## Os índices do passo são montados depois da etapa das ondas: o inimigo que entra pela onda num
+## passo já é visto pelo combate nesse mesmo passo. Tropa de duas infantarias parada na rota 0 em
+## s = 0,5: as duas ficam a √0,5 = 0,71 u da entrada (contato 1 u). O inimigo entra no passo 0, é
+## bloqueado pela primeira, a segunda o ajuda, e as duas batem (10 cada) no próprio passo 0.
+func test_o_inimigo_que_entra_pela_onda_e_golpeado_no_passo_em_que_entra() -> void:
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda([Fabrica.grupo(inimigo, 1, 0)])], 10.0))
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 0.5)
+	partida.chamar_primeira_onda()
+	partida.avancar_passo()
+	assert_eq(partida.inimigos.size(), 1, "entrou no passo 0")
+	var entrou := partida.inimigos[0]
+	assert_eq(entrou.bloqueador, tropa.unidades[0].id)
+	assert_eq(entrou.vida, 80.0, "golpeado no passo em que entrou")

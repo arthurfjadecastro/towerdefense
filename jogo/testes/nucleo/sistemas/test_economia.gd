@@ -189,3 +189,18 @@ func test_renda_da_partida_conta_a_partir_do_passo_da_primeira_onda() -> void:
 	assert_eq(e.comida, 102, "20 rodados")
 	e.renda_da_partida(4, 5, 2, 1)
 	assert_eq(e.comida, 102, "antes da onda")
+
+
+# N15 (#151): "dá para pagar" num lugar só; quem consulta antes de pagar usa o mesmo que o pagamento.
+func test_pode_pagar_ouro_e_o_que_pagar_ouro_aceita() -> void:
+	var e := Economia.new(0, 30)
+	for quantia in [-1, 0, 29, 30, 31]:
+		assert_eq(e.pode_pagar_ouro(quantia), quantia >= 0 and quantia <= 30, "quantia %d" % quantia)
+	assert_eq(e.ouro, 30, "consultar não paga")
+
+
+func test_pode_pagar_comida_e_o_que_pagar_comida_aceita() -> void:
+	var e := Economia.new(30, 0)
+	for quantia in [-1, 0, 29, 30, 31]:
+		assert_eq(e.pode_pagar_comida(quantia), quantia >= 0 and quantia <= 30, "quantia %d" % quantia)
+	assert_eq(e.comida, 30, "consultar não paga")

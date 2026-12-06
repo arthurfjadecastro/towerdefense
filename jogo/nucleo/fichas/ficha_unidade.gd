@@ -1,7 +1,7 @@
 class_name FichaUnidade
 extends Resource
 ## Contrato de dados de uma unidade, do jogador ou inimiga (GDD §17).
-## Só números e nomes: nenhuma regra mora aqui.
+## Só números e nomes, e leituras diretas deles: nenhuma regra mora aqui.
 
 enum Lado { JOGADOR, INIMIGO }
 enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
@@ -35,3 +35,9 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 @export var ouro_por_abate: int
 ## Só para inimigos: vidas que tira do castelo ao chegar (GDD §3.4). Tropa do jogador: 0.
 @export var vidas_que_tira: int
+
+
+## Quem não atira luta corpo a corpo e mede o alcance a pé (GDD §11.1, decisão #65). Não é o mesmo
+## que bloquear: isso é a capacidade `bloqueio` (GDD §5.6).
+func e_corpo_a_corpo() -> bool:
+	return not a_distancia

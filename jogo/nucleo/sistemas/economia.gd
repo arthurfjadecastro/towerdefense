@@ -81,17 +81,29 @@ func receber_retorno(de_comida: int) -> void:
 
 ## Falso, sem mudar nada, se não há saldo ou se a quantia é negativa.
 func pagar_comida(quantia: int) -> bool:
-	if quantia < 0 or quantia > comida:
+	if not pode_pagar_comida(quantia):
 		return false
 	comida -= quantia
 	return true
 
 
 func pagar_ouro(quantia: int) -> bool:
-	if quantia < 0 or quantia > ouro:
+	if not pode_pagar_ouro(quantia):
 		return false
 	ouro -= quantia
 	return true
+
+
+## O que `pagar_comida` aceita: quantia não negativa que o saldo cobre (a compra de tropas confere
+## por aqui antes de pagar).
+func pode_pagar_comida(quantia: int) -> bool:
+	return quantia >= 0 and quantia <= comida
+
+
+## O que `pagar_ouro` aceita: quantia não negativa que o saldo cobre. Quem confere antes de pagar
+## (as recusas das torres) usa isto, para a consulta e o pagamento não divergirem.
+func pode_pagar_ouro(quantia: int) -> bool:
+	return quantia >= 0 and quantia <= ouro
 
 
 ## Fração de uma quantia, arredondada para o inteiro mais próximo, meio para cima.

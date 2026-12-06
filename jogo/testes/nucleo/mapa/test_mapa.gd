@@ -391,3 +391,32 @@ func test_direcao_no_caminho_segue_a_rota_e_depois_a_travessia() -> void:
 	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 5.0), Vector2(0, 1))
 	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 12.0), Vector2(-1, 0))
 	Ajuda.assert_vetor(self, mapa.direcao_no_caminho(2, 33.0), Vector2(-1, 0))
+
+
+# N15 (#151): o ponto do caminho do inimigo é medido uma vez e guardado nele, até o `s` (ou a rota)
+# mudar; quem muda o `s` por fora (um teste, a tela no modo de carga) não precisa avisar ninguém.
+func test_ponto_no_caminho_do_inimigo_e_o_do_s_dele_mesmo_fora_do_caminho() -> void:
+	var inimigo := _inimigo_em(0, 5.0)
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho_do(inimigo), Vector2(0, -20))
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(3, -20)
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho_do(inimigo), Vector2(0, -20))
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(3, -20))
+
+
+func test_o_ponto_guardado_acompanha_o_s_e_a_rota() -> void:
+	var inimigo := _inimigo_em(0, 5.0)
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -20))
+	inimigo.s = 22.0
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -3))
+	inimigo.rota = 2
+	inimigo.s = 20.0
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(15, 0))
+	Ajuda.assert_vetor(self, mapa.ponto_no_caminho_do(inimigo), Vector2(15, 0))
+
+
+func test_o_ponto_guardado_acompanha_a_troca_so_de_rota() -> void:
+	var inimigo := _inimigo_em(0, 5.0)
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -20))
+	inimigo.rota = 1
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(-20, 0))

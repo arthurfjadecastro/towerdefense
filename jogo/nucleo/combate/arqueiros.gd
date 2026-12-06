@@ -22,7 +22,7 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ##   a posição atual, se anda (a luta no caminho, GDD §5.3). Menos quem a tropa soltou e de quem
 ##   recua (GDD §11.5).
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). `unidade_por_id`
-## é o índice do passo do `Combate`, só para consulta.
+## é o índice do passo, só para consulta.
 func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	_mirar_unidades(medidas, inimigos)
 	_mirar_quem_encostou(inimigos, unidade_por_id)
@@ -57,7 +57,7 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 
 ## Disparo do passo: cada arqueiro com mira lança uma flecha da posição dele contra ela, com o
 ## ataque da ficha, e a espera volta ao intervalo; primeiro os do jogador, depois os inimigos. A
-## mira se apaga: a do passo seguinte é decidida de novo. `indices` são os do passo do `Combate`.
+## mira se apaga: a do passo seguinte é decidida de novo.
 func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, indices: IndicesDoPasso) -> void:
 	for tropa in tropas.em_campo:
 		for unidade in tropa.unidades:
@@ -90,9 +90,8 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 ## bloqueador.
 func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
-		if not inimigo.ficha.a_distancia or inimigo.bloqueador != 0:
+		if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
 			continue
-		medidas.preparar_grupos()
 		inimigo.mira = _unidade_mais_proxima(medidas, inimigo.id, _mapa.ponto_do(inimigo), inimigo.ficha.raio)
 
 
@@ -104,32 +103,27 @@ static func _unidade_mais_proxima(medidas: MedidasDoPasso, id: int, ponto: Vecto
 	var escolhida: Unidade = null
 	var menor := INF
 	for grupo in medidas.grupos:
-		if grupo.centro.distance_to(ponto) - grupo.espalhamento > limite:
-			continue
 		if grupo.tropa.recua_de(id):
 			continue
-		for unidade in grupo.tropa.unidades:
-			if unidade.vida <= 0.0:
-				continue
-			var distancia := unidade.pos.distance_to(ponto)
-			if distancia > limite:
-				continue
-			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
-				escolhida = unidade
-				menor = distancia
+		var candidata := grupo.mais_proxima_no_raio(ponto, limite)
+		if candidata == null:
+			continue
+		var distancia := candidata.pos.distance_to(ponto)
+		if distancia < menor or (distancia == menor and candidata.id < escolhida.id):
+			escolhida = candidata
+			menor = distancia
 	return escolhida.id if escolhida != null else 0
 
 
 ## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id.
 func _mirar_quem_encostou(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
-	var contato := _fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE
 	for inimigo in inimigos:
 		if inimigo.presa == 0 or inimigo.bloqueador != 0:
 			continue
 		var presa: Unidade = unidade_por_id.get(inimigo.presa)
 		if presa == null or presa.mira != 0 or not _pronto(presa):
 			continue
-		if presa.pos.distance_to(_mapa.ponto_do(inimigo)) <= contato:
+		if MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
 			presa.mira = inimigo.id
 
 
@@ -148,4 +142,3 @@ static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVec
 		if not recua or not tropa.recua_de(ordenados[k].id):
 			return ordenados[k]
 	return null
-
