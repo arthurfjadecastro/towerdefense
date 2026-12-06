@@ -118,3 +118,34 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
 	assert_eq(tela.get_node("%BotaoConfirmar").text, "Enviar para a rota A")
+
+
+## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.
+func test_o_rotulo_do_botao_da_onda_muda_ao_antecipar_mesmo_no_mesmo_passo() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var grupos: Array[FichaGrupoDeOnda] = []
+	for rota in 3:
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos), Fabrica.onda(grupos)]
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(Fabrica.fase_com_ondas(ondas, 10.0))
+	vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	tela.partida.chamar_primeira_onda()
+	tela.partida.relogio.passo = tela.partida.ondas.inicio_da_primeira() + 3 * Relogio.PASSOS_POR_SEGUNDO
+	tela._process(0.0)
+	tela.tocar_sinalizador(0, 1000)
+	var botao: Button = tela.get_node("%BotaoDaOnda")
+	var antes := botao.text
+	var passo := tela.partida.relogio.passo
+	assert_eq(tela.partida.antecipar_onda(), Recusa.NENHUMA)
+	assert_eq(tela.partida.relogio.passo, passo, "o passo não andou")
+	tela.get_node("%PainelDaOnda").visible = true
+	tela._process(0.0)
+	var premio := tela.partida.premio_de_antecipar_agora()
+	var esperado := "Antecipar (+%d Comida, +%d Ouro)" % [premio.comida, premio.ouro]
+	assert_ne(esperado, antes, "o prêmio da onda seguinte é outro (pré-condição do teste)")
+	assert_eq(botao.text, esperado)

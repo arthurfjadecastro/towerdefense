@@ -71,6 +71,7 @@ var _rotulo_do_botao := ""
 var _passo_do_rotulo := -1
 var _recusa_do_rotulo: StringName = &"?"
 var _comecou_no_rotulo := false
+var _iniciadas_no_rotulo := -1
 ## Quantas vezes o rótulo do botão da onda foi refeito (os testes conferem).
 var rotulos_do_botao_refeitos := 0
 var _resumo_da_proxima := ""
@@ -287,11 +288,15 @@ func _rotulo_do_botao_da_onda() -> String:
 	var passo := partida.relogio.passo
 	var recusa := partida.recusa_de_pedir_onda()
 	var comecou := partida.ondas.ja_comecou()
-	if passo == _passo_do_rotulo and recusa == _recusa_do_rotulo and comecou == _comecou_no_rotulo:
+	# O prêmio é o da próxima onda: antecipar uma muda o rótulo mesmo no mesmo passo.
+	var iniciadas := partida.ondas.iniciadas
+	if (passo == _passo_do_rotulo and recusa == _recusa_do_rotulo and comecou == _comecou_no_rotulo
+			and iniciadas == _iniciadas_no_rotulo):
 		return _rotulo_do_botao
 	_passo_do_rotulo = passo
 	_recusa_do_rotulo = recusa
 	_comecou_no_rotulo = comecou
+	_iniciadas_no_rotulo = iniciadas
 	rotulos_do_botao_refeitos += 1
 	if not comecou:
 		_rotulo_do_botao = "Começar"
