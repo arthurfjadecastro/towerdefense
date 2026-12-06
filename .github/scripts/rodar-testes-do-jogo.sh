@@ -15,8 +15,11 @@ fi
 saida="$(mktemp)"
 trap 'rm -f "$saida"' EXIT
 
-"$GODOT" --headless --path jogo -s addons/gut/gut_cmdln.gd -gdir=res://testes -ginclude_subdirs -gexit 2>&1 | tee "$saida"
-codigo=${PIPESTATUS[0]}
+# A saída vai direto para o arquivo e só depois para o log: no Windows (Git Bash) o pipe para o `tee`
+# custa cerca de 12 ms por linha impressa, 26 s na suíte inteira (#170).
+"$GODOT" --headless --path jogo -s addons/gut/gut_cmdln.gd -gdir=res://testes -ginclude_subdirs -gexit > "$saida" 2>&1
+codigo=$?
+cat "$saida"
 
 if grep -q "SCRIPT ERROR" "$saida"; then
 	echo "::error::Algum script não carregou (veja as linhas com SCRIPT ERROR acima): os testes dele não rodaram."

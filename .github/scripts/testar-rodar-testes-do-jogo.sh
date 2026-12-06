@@ -40,6 +40,14 @@ roda "$tmp/quebrado.txt" 0
 if [ "$codigo" -ne 0 ]; then ok "arquivo de teste quebrado deixa vermelho"; else falha "arquivo de teste quebrado deixa vermelho"; fi
 if grep -q "não carregou" "$tmp/visto.txt"; then ok "explica que um script não carregou"; else falha "explica que um script não carregou"; fi
 
+roda "$tmp/falhou.txt" 3
+if [ "$codigo" -eq 3 ]; then ok "o código do Godot é o que o script devolve"; else falha "o código do Godot é o que o script devolve (saiu $codigo)"; fi
+if grep -q "Failing Tests" "$tmp/visto.txt"; then ok "com o Godot em erro a saída ainda é impressa"; else falha "com o Godot em erro a saída ainda é impressa"; fi
+
+roda "$tmp/quebrado.txt" 0
+if [ "$codigo" -eq 1 ]; then ok "SCRIPT ERROR com código 0 do Godot dá 1"; else falha "SCRIPT ERROR com código 0 do Godot dá 1 (saiu $codigo)"; fi
+if grep -q "SCRIPT ERROR: Parse Error" "$tmp/visto.txt"; then ok "com SCRIPT ERROR a saída também é impressa"; else falha "com SCRIPT ERROR a saída também é impressa"; fi
+
 GODOT="" bash "$script" > "$tmp/visto.txt" 2>&1
 if [ $? -ne 0 ]; then ok "sem GODOT definido, falha"; else falha "sem GODOT definido, falha"; fi
 
