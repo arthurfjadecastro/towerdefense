@@ -31,8 +31,10 @@ var _largura_da_rota := 1.0
 var _malhas: Dictionary = {}
 var _pecas: Dictionary = {}
 var _usadas: Dictionary = {}
-## Um material por cor, repartido entre as peças (são 9: três linhas em três níveis).
+## Os 9 materiais (três linhas em três níveis), montados uma vez: por linha, [nível 1, nível 2, nível 3].
 var _materiais: Dictionary = {}
+## Quantas vezes a posição de uma peça foi gravada (só quando mudou; os testes conferem).
+var _posicoes_gravadas := 0
 
 
 ## Montar de novo apaga o que a chamada anterior criou.
@@ -53,6 +55,8 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 		var pecas: Array[MeshInstance3D] = []
 		_pecas[linha] = pecas
 		_usadas[linha] = 0
+		_materiais[linha] = [_novo_material(_cor_de(linha, 1)), _novo_material(_cor_de(linha, 2)),
+				_novo_material(_cor_de(linha, 3))]
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
@@ -64,8 +68,11 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float) -> void:
 		var linha := inimigo.ficha.linha
 		var peca := _peca(linha, _usadas[linha])
 		_usadas[linha] += 1
-		peca.position = _posicao_de(inimigo, avanco_em_u)
-		var material := _material(_cor_de(inimigo.ficha))
+		var posicao := _posicao_de(inimigo, avanco_em_u)
+		if peca.position != posicao:
+			peca.position = posicao
+			_posicoes_gravadas += 1
+		var material := _material_de(inimigo.ficha)
 		if peca.material_override != material:
 			peca.material_override = material
 		if not peca.visible:
@@ -75,6 +82,11 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float) -> void:
 		for i in range(_usadas[linha], pecas.size()):
 			if pecas[i].visible:
 				pecas[i].visible = false
+
+
+## Quantas posições de peça foram gravadas desde o início: quem não se mexeu não conta.
+func posicoes_gravadas() -> int:
+	return _posicoes_gravadas
 
 
 func instancias_visiveis(linha: FichaUnidade.Linha) -> int:
@@ -108,13 +120,17 @@ func _peca(linha: FichaUnidade.Linha, indice: int) -> MeshInstance3D:
 	return pecas[indice]
 
 
-func _material(cor: Color) -> StandardMaterial3D:
-	if not _materiais.has(cor):
-		var material := StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = cor
-		_materiais[cor] = material
-	return _materiais[cor]
+## Nível 1 ou menos é a primeira cor da tabela, 3 ou mais a terceira, o resto a do meio.
+func _material_de(ficha: FichaUnidade) -> StandardMaterial3D:
+	var por_nivel: Array = _materiais[ficha.linha]
+	return por_nivel[0 if ficha.nivel <= 1 else (2 if ficha.nivel >= 3 else 1)]
+
+
+func _novo_material(cor: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = cor
+	return material
 
 
 func _posicao_de(inimigo: Inimigo, avanco_em_u: float) -> Vector3:
@@ -131,10 +147,10 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float) -> Vector3:
 	return Vector3(ponto.x, altura / 2.0, ponto.y)
 
 
-func _cor_de(ficha: FichaUnidade) -> Color:
-	var base: Color = CORES[ficha.linha]
-	if ficha.nivel <= 1:
+static func _cor_de(linha: FichaUnidade.Linha, nivel: int) -> Color:
+	var base: Color = CORES[linha]
+	if nivel <= 1:
 		return base.lightened(CLAREAR_NIVEL_1)
-	if ficha.nivel >= 3:
+	if nivel >= 3:
 		return base.darkened(ESCURECER_NIVEL_3)
 	return base

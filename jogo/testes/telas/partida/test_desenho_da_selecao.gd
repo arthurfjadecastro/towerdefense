@@ -68,3 +68,35 @@ func test_esconder_o_caminho_e_mostrar_outro_menor_reaproveita_as_pecas() -> voi
 func test_caminho_de_um_ponto_so_nao_aparece() -> void:
 	desenho.mostrar_caminho(PackedVector2Array([Vector2(1, 1)]))
 	assert_false(desenho.caminho_visivel())
+
+
+func test_o_mesmo_raio_e_centro_nao_regeram_a_malha_nem_movem_o_disco() -> void:
+	desenho.mostrar_raio(Vector2(3, -4), 7.0)
+	var malhas := desenho.regeracoes_do_raio()
+	var posicoes := desenho.reposicionamentos_do_raio()
+	for _i in 10:
+		desenho.mostrar_raio(Vector2(3, -4), 7.0)
+	assert_eq(desenho.regeracoes_do_raio(), malhas, "nada mudou: malha intacta")
+	assert_eq(desenho.reposicionamentos_do_raio(), posicoes, "nada mudou: disco parado")
+	assert_true(desenho.raio_visivel())
+
+
+func test_raio_novo_regera_so_a_malha_e_centro_novo_move_so_o_disco() -> void:
+	desenho.mostrar_raio(Vector2(3, -4), 7.0)
+	var malhas := desenho.regeracoes_do_raio()
+	var posicoes := desenho.reposicionamentos_do_raio()
+	desenho.mostrar_raio(Vector2(3, -4), 9.0)
+	assert_eq(desenho.regeracoes_do_raio(), malhas + 1)
+	assert_eq(desenho.reposicionamentos_do_raio(), posicoes)
+	assert_eq(desenho.raio_mostrado(), 9.0)
+	desenho.mostrar_raio(Vector2(5, 6), 9.0)
+	assert_eq(desenho.regeracoes_do_raio(), malhas + 1)
+	assert_eq(desenho.reposicionamentos_do_raio(), posicoes + 1)
+	assert_eq(desenho.centro_do_raio(), Vector2(5, 6))
+
+
+func test_esconder_e_mostrar_de_novo_o_mesmo_raio_volta_a_aparecer() -> void:
+	desenho.mostrar_raio(Vector2(3, -4), 7.0)
+	desenho.esconder_raio()
+	desenho.mostrar_raio(Vector2(3, -4), 7.0)
+	assert_true(desenho.raio_visivel())

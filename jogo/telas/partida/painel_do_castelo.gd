@@ -17,6 +17,8 @@ const TAMANHO_DO_TITULO := 32
 const TAMANHO_DO_TEXTO := 26
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
+## A linha dos atributos é a mais larga: com 26 cabe na carta de 325 px, com 28 quebraria em duas.
+const TAMANHO_DOS_ATRIBUTOS_DA_CARTA := 26
 const TAMANHO_DO_BOTAO := 28
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DA_CARTA := 176
@@ -27,13 +29,26 @@ const SEPARACAO := 6
 const FUNDO_ALFA := 0.9
 const PRESETS_NA_TELA := 3
 const AJUDA_DO_PRESET := "Monte e toque em Salvar preset"
-## GDD §5.1: a carta sem saldo fica vermelha.
+## GDD §5.1: a carta sem saldo fica vermelha; a carta de uma tropa cheia fica só desligada, no tom
+## normal apagado (cheia não é falta de saldo).
 const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
+const ESCURECER_A_CARTA_CHEIA := 0.35
+const OPACIDADE_DA_CARTA_CHEIA := 0.6
+## Uma linha curta com a função da unidade (GDD §5.5 e §13); texto da tela, não da ficha.
+const FUNCAO_DA_LINHA := {
+	FichaUnidade.Linha.INFANTARIA: "Linha de frente",
+	FichaUnidade.Linha.ARQUEIRO: "Dano à distância",
+	FichaUnidade.Linha.CAVALARIA: "Reação rápida",
+}
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 const COR_DO_MODO_SALVAR := Color(0.6, 1, 0.65)
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
+## Por carta: por que mais uma unidade não entra (vazio se entra) e os dois estilos de carta desligada.
+var _motivos_das_cartas: Array[StringName] = []
+var _estilos_sem_saldo: Array[StyleBox] = []
+var _estilos_cheios: Array[StyleBox] = []
 var _composicao := Composicao.new()
 var _saldo := 0
 var _tem_ultima := false
@@ -66,19 +81,9 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visibility_changed.connect(_ao_mudar_a_visibilidade)
-	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	if fundo is StyleBoxFlat:
-		fundo.bg_color.a = FUNDO_ALFA
-		# A margem de dentro é a do MarginContainer.
-		fundo.content_margin_left = 0
-		fundo.content_margin_right = 0
-		fundo.content_margin_top = 0
-		fundo.content_margin_bottom = 0
-	add_theme_stylebox_override("panel", fundo)
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, MARGEM)
-	add_child(margem)
+	# A margem de dentro é a do MarginContainer.
+	PecasDePainel.fundo_translucido(self, FUNDO_ALFA, true)
+	var margem := PecasDePainel.margem(MARGEM, self)
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
@@ -259,16 +264,44 @@ func _atualizar_tudo() -> void:
 	if _modo_salvar and not _composicao.pode_confirmar():
 		_modo_salvar = false
 	for i in _botoes_das_cartas.size():
-		_botoes_das_cartas[i].disabled = not _composicao.cabe(_cartas[i], _saldo)
-	_atribuir(_texto_da_montagem, _texto_da_montagem_agora())
-	_atribuir(_botao_confirmar, _destino)
+		_atualizar_a_carta(i)
+	PecasDePainel.atribuir(_texto_da_montagem, _texto_da_montagem_agora())
+	PecasDePainel.atribuir(_botao_confirmar, _destino)
 	_botao_limpar.disabled = _composicao.quantidade() == 0
 	_botao_confirmar.disabled = not _pode_confirmar()
-	_atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
+	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
 	_botao_repetir.disabled = not _pode_repetir()
 	_botao_salvar.disabled = not _composicao.pode_confirmar()
 	_botao_salvar.modulate = COR_DO_MODO_SALVAR if _modo_salvar else Color.WHITE
 	_atualizar_presets()
+
+
+## Liga ou desliga a carta pelo motivo do núcleo: sem saldo é vermelha, cheia só apagada.
+func _atualizar_a_carta(indice: int) -> void:
+	var carta := _botoes_das_cartas[indice]
+	var motivo := Composicao.motivo_de_nao_caber(_composicao.unidades, _cartas[indice], _saldo)
+	carta.disabled = motivo != &""
+	if motivo == _motivos_das_cartas[indice]:
+		return
+	_motivos_das_cartas[indice] = motivo
+	var sem_saldo := motivo == Composicao.SEM_SALDO
+	carta.add_theme_stylebox_override("disabled",
+			_estilos_sem_saldo[indice] if sem_saldo else _estilos_cheios[indice])
+	carta.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if motivo == Composicao.CHEIA else Color.WHITE
+
+
+## Só para os testes: a tela não usa. Por que mais uma unidade da carta `indice` não entra agora: vazio,
+## `Composicao.SEM_SALDO` ou `Composicao.CHEIA`.
+func motivo_da_carta(indice: int) -> StringName:
+	return _motivos_das_cartas[indice]
+
+
+## Só para os testes: a tela não usa. O fundo que a carta mostra agora (o do estilo desligado, se ela
+## está desligada). O teste lê a cor real do estilo, não a constante, para provar o que o olho vê.
+func cor_de_fundo_da_carta(indice: int) -> Color:
+	var carta := _botoes_das_cartas[indice]
+	var estilo := carta.get_theme_stylebox("disabled" if carta.disabled else "normal") as StyleBoxFlat
+	return estilo.bg_color
 
 
 func _atualizar_presets() -> void:
@@ -279,14 +312,14 @@ func _atualizar_presets() -> void:
 		if not existe:
 			continue
 		if _modo_salvar:
-			_atribuir(botao, "Salvar em %s" % _nomes_dos_presets[i])
+			PecasDePainel.atribuir(botao, "Salvar em %s" % _nomes_dos_presets[i])
 			botao.disabled = false
 		elif _preset_vazio(i):
-			_atribuir(botao, "%s\n(vazio)" % _nomes_dos_presets[i])
+			PecasDePainel.atribuir(botao, "%s\n(vazio)" % _nomes_dos_presets[i])
 			botao.disabled = true
 		else:
 			var unidades: Array[FichaUnidade] = _composicoes_dos_presets[i]
-			_atribuir(botao, "%s (%d)" % [_nomes_dos_presets[i], Composicao.custo_de(unidades)])
+			PecasDePainel.atribuir(botao, "%s (%d)" % [_nomes_dos_presets[i], Composicao.custo_de(unidades)])
 			botao.disabled = not Composicao.cabe_no_saldo(unidades, _saldo)
 
 
@@ -305,8 +338,10 @@ func _todos_os_presets_vazios() -> bool:
 
 
 func _texto_da_montagem_agora() -> String:
-	var primeira := "Tropa %d de %d · %d de Comida" % [_composicao.quantidade(),
-			Composicao.MAXIMO_DE_UNIDADES, _composicao.custo()]
+	# "Cheia" vem do núcleo (já calculada nas cartas) e o custo segue à vista: é a hora de enviar.
+	var cheia := " · cheia" if _motivos_das_cartas.has(Composicao.CHEIA) else ""
+	var primeira := "Tropa %d de %d%s · %d de Comida" % [_composicao.quantidade(),
+			Composicao.MAXIMO_DE_UNIDADES, cheia, _composicao.custo()]
 	if _composicao.quantidade() == 0:
 		if _todos_os_presets_vazios():
 			return primeira + "\n" + AJUDA_DO_PRESET
@@ -319,16 +354,20 @@ func _texto_da_montagem_agora() -> String:
 	return primeira + "\n" + ", ".join(partes)
 
 
+## A função e o custo; os atributos vão em outra linha, menor, para a carta não crescer.
 func _detalhe_da_carta(ficha: FichaUnidade) -> String:
-	return "%d de Comida\nVida %d · Ataque %d · Defesa %d" % [ficha.custo_comida,
-			roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa)]
+	return "%s\n%d de Comida" % [FUNCAO_DA_LINHA.get(ficha.linha, ""), ficha.custo_comida]
+
+
+func _atributos_da_carta(ficha: FichaUnidade) -> String:
+	return "Vida %d · Atq %d · Def %d" % [roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa)]
 
 
 ## A carta é um botão com o texto desenhado por dois rótulos (o nome é maior que o resto, e um
 ## botão só tem uma fonte). O `text` do botão guarda o texto inteiro, sem aparecer.
 func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	var ficha := _cartas[indice]
-	var carta := _botao("Carta%d" % indice, "%s\n%s" % [ficha.nome, _detalhe_da_carta(ficha)], pai, dono)
+	var carta := _botao("Carta%d" % indice, "%s\n%s\n%s" % [ficha.nome, _detalhe_da_carta(ficha), _atributos_da_carta(ficha)], pai, dono)
 	carta.custom_minimum_size.y = ALTURA_DA_CARTA
 	# O texto do botão não aparece e não pode mexer na altura: sem quebra, cortado e pequeno.
 	carta.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -340,8 +379,15 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	var vermelho: StyleBox = carta.get_theme_stylebox("disabled", "Button").duplicate()
 	if vermelho is StyleBoxFlat:
 		vermelho.bg_color = COR_DA_CARTA_SEM_SALDO
+	var normal: StyleBox = carta.get_theme_stylebox("normal", "Button").duplicate()
+	var apagado: StyleBox = normal.duplicate()
+	if apagado is StyleBoxFlat:
+		apagado.bg_color = apagado.bg_color.darkened(ESCURECER_A_CARTA_CHEIA)
 	carta.add_theme_stylebox_override("disabled", vermelho)
-	carta.add_theme_stylebox_override("normal", carta.get_theme_stylebox("normal", "Button").duplicate())
+	carta.add_theme_stylebox_override("normal", normal)
+	_estilos_sem_saldo.append(vermelho)
+	_estilos_cheios.append(apagado)
+	_motivos_das_cartas.append(&"?")
 	var coluna := VBoxContainer.new()
 	coluna.set_anchors_preset(Control.PRESET_FULL_RECT)
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -350,6 +396,7 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	carta.add_child(coluna)
 	_rotulo_da_carta("Nome", ficha.nome, TAMANHO_DO_NOME_DA_CARTA, coluna)
 	_rotulo_da_carta("Detalhe", _detalhe_da_carta(ficha), TAMANHO_DO_DETALHE_DA_CARTA, coluna)
+	_rotulo_da_carta("Atributos", _atributos_da_carta(ficha), TAMANHO_DOS_ATRIBUTOS_DA_CARTA, coluna)
 	carta.pressed.connect(_ao_tocar_na_carta.bind(indice))
 	return carta
 
@@ -366,21 +413,8 @@ func _rotulo_da_carta(nome: String, texto: String, tamanho: int, pai: Control) -
 	pai.add_child(rotulo)
 
 
-## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
-func _atribuir(no: Control, texto: String) -> void:
-	if no.text != texto:
-		no.text = texto
-
-
 func _botao(nome: String, texto: String, pai: Control, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = texto
-	botao.custom_minimum_size.y = ALTURA_DO_BOTAO
+	var botao := PecasDePainel.botao(nome, texto, ALTURA_DO_BOTAO, TAMANHO_DO_BOTAO, pai, dono)
 	botao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	botao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_BOTAO)
-	pai.add_child(botao)
-	botao.owner = dono
 	return botao

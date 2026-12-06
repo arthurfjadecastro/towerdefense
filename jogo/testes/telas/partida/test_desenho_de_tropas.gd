@@ -268,3 +268,31 @@ func test_destacar_pinta_de_amarelo_so_o_numero_da_tropa_escolhida() -> void:
 	desenho.destacar(0)
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.cor_do_numero(1), Color.WHITE)
+
+
+func test_quadro_parado_nao_grava_posicao_de_peca_nem_de_numero() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.arqueiro()]))
+	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
+	desenho.atualizar(partida.tropas.em_campo)
+	var antes := desenho.posicoes_gravadas()
+	for _i in 10:
+		desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.posicoes_gravadas(), antes, "nada mexeu: nenhuma posição gravada")
+	tropa.unidades[0].pos = Vector2(2, -10)
+	desenho.atualizar(partida.tropas.em_campo)
+	# A unidade andou: a peça dela e o número (no centro da tropa) mudaram de lugar.
+	assert_eq(desenho.posicoes_gravadas(), antes + 2)
+	assert_eq(desenho.posicao_da_peca(0), Vector3(2, 0.6, -10))
+
+
+func test_a_cor_vem_da_tabela_por_linha_e_paridade_e_nao_cria_material_no_quadro() -> void:
+	var primeira := _tropa(_fichas([Fabrica.infantaria()]))
+	var segunda := _tropa(_fichas([Fabrica.infantaria()]))
+	assert_ne(primeira.id % 2, segunda.id % 2)
+	desenho.atualizar(partida.tropas.em_campo)
+	var materiais_antes := [desenho.get_child(0).material_override, desenho.get_child(1).material_override]
+	for _i in 5:
+		desenho.atualizar(partida.tropas.em_campo)
+	assert_same(desenho.get_child(0).material_override, materiais_antes[0])
+	assert_same(desenho.get_child(1).material_override, materiais_antes[1])
+	assert_ne(desenho.get_child(0).material_override, desenho.get_child(1).material_override)

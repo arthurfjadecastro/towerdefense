@@ -376,49 +376,116 @@ func test_o_raio_vale_o_maior_entre_as_unidades_vivas() -> void:
 	assert_eq(tela.desenho_da_selecao.raio_mostrado(), 3.0)
 
 
-func test_o_texto_da_selecao_toma_o_lugar_do_texto_da_onda_sem_mudar_a_barra() -> void:
+func test_a_selecao_tem_faixa_propria_e_o_texto_da_onda_continua_visivel_e_igual() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	var barra: Control = tela.get_node("%BarraDoTopo")
 	var altura := barra.get_combined_minimum_size().y
 	var area := tela._area_do_mapa()
-	assert_true(tela.get_node("%Onda").visible)
-	assert_false(tela.get_node("%TextoDaSelecao").visible)
+	var onda: Label = tela.get_node("%Onda")
+	var faixa: Control = tela.get_node("%FaixaDaSelecao")
+	var texto_da_onda := onda.text
+	assert_true(onda.visible)
+	assert_false(faixa.visible)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela._process(0.05)
-	assert_false(tela.get_node("%Onda").visible)
-	assert_true(tela.get_node("%TextoDaSelecao").visible)
+	assert_true(onda.visible, "a linha da onda nunca é escondida")
+	assert_eq(onda.text, texto_da_onda, "e segue com o mesmo texto")
+	assert_true(faixa.visible)
+	assert_true(tela.get_node("%TextoDaSelecao").is_visible_in_tree())
+	assert_eq(tela.get_node("%TextoDaSelecao").text, "Tropa 1 · 2 Infantaria", "a faixa mostra a composição")
+	assert_false(barra.is_ancestor_of(tela.get_node("%TextoDaSelecao")), "o texto não está na barra")
 	assert_eq(barra.get_combined_minimum_size().y, altura)
 	assert_eq(tela._area_do_mapa(), area)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela._process(0.05)
-	assert_true(tela.get_node("%Onda").visible)
-	assert_false(tela.get_node("%TextoDaSelecao").visible)
+	assert_true(onda.visible)
+	assert_false(faixa.visible)
 	assert_eq(barra.get_combined_minimum_size().y, altura)
 
 
 ## O pior texto possível: tropa de 10 com as três linhas e um id de dois dígitos.
-func test_o_pior_texto_da_selecao_cabe_na_largura_da_barra() -> void:
+func test_o_pior_texto_da_selecao_cabe_na_largura_da_faixa() -> void:
 	var tela := await _montar()
 	var texto: Label = tela.get_node("%TextoDaSelecao")
 	texto.text = "Tropa 10 · 4 Infantaria, 4 Arqueiro, 2 Cavalaria"
+	tela.get_node("%FaixaDaSelecao").visible = true
+	texto.visible = true
+	await wait_process_frames(2)
+	assert_lte(_largura_do_texto(texto), texto.get_global_rect().size.x)
 	assert_lte(_largura_do_texto(texto), 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
 
 
-func test_o_texto_da_selecao_cabe_e_a_barra_nao_cruza_os_sinalizadores() -> void:
+## A faixa fica na área reservada de baixo: não cruza a barra do topo, a barra de ações nem os
+## sinalizadores, e a linha da onda e os sinalizadores não saem do lugar com ela.
+func test_a_faixa_da_selecao_nao_cruza_a_barra_de_acoes_nem_os_sinalizadores_e_nada_se_mexe() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
 		var tela := await _montar(altura)
 		var barra: Control = tela.get_node("%BarraDoTopo")
+		var faixa: Control = tela.get_node("%FaixaDaSelecao")
 		var texto: Label = tela.get_node("%TextoDaSelecao")
+		var onda: Label = tela.get_node("%Onda")
+		var antes_da_onda := onda.get_global_rect()
+		var antes_dos_sinalizadores: Array[Rect2] = []
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			antes_dos_sinalizadores.append(sinalizador.get_global_rect())
 		var tropa := _tropa_no_ponto(tela, 1)
 		tela.tocar_no_mapa(_centro(tela, tropa))
 		tela._process(0.05)
 		await wait_process_frames(1)
-		assert_true(barra.get_global_rect().encloses(texto.get_global_rect()), "o texto está na barra em %d" % altura)
-		assert_lte(_largura_do_texto(texto), 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL, "cabe na largura em %d" % altura)
+		assert_true(faixa.visible, "faixa visível em %d" % altura)
+		var rect := faixa.get_global_rect()
+		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
+		assert_lte(_largura_do_texto(texto), texto.get_global_rect().size.x, "o texto cabe em %d" % altura)
+		assert_false(rect.intersects(barra.get_global_rect()), "fora da barra do topo em %d" % altura)
+		assert_false(rect.intersects(tela.get_node("%BarraDeAcoes").get_global_rect()), "fora da barra de ações em %d" % altura)
+		assert_eq(onda.get_global_rect(), antes_da_onda, "a linha da onda não mexe em %d" % altura)
+		var i := 0
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
-			assert_false(barra.get_global_rect().intersects(sinalizador.get_global_rect()),
-					"%s fora da barra em %d" % [sinalizador.name, altura])
+			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+			assert_eq(sinalizador.get_global_rect(), antes_dos_sinalizadores[i], "%s não mexe em %d" % [sinalizador.name, altura])
+			i += 1
+
+
+## Regra [C]: com o painel do castelo, o card da torre ou o painel da onda aberto, a faixa some; ao
+## fechar, volta. A tropa continua selecionada com o card ou a onda abertos.
+func test_com_painel_de_baixo_aberto_a_faixa_da_selecao_some_e_volta_ao_fechar() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	var faixa: Control = tela.get_node("%FaixaDaSelecao")
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.05)
+	assert_true(faixa.visible)
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-10, -10)))
+	tela._process(0.05)
+	assert_true(tela.get_node("%CardDaTorre").visible)
+	assert_eq(tela.tropa_selecionada, tropa.id, "o card não tira a seleção")
+	assert_false(faixa.visible, "card aberto: sem faixa")
+	tela.get_node("%BotaoFecharCard").pressed.emit()
+	tela._process(0.05)
+	assert_true(faixa.visible, "card fechado: a faixa volta")
+	tela.tocar_sinalizador(0, 1000)
+	tela._process(0.05)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	assert_false(faixa.visible, "painel da onda aberto: sem faixa")
+	tela.get_node("%BotaoFecharOnda").pressed.emit()
+	tela._process(0.05)
+	assert_true(faixa.visible)
+	tela.get_node("%BotaoCastelo").pressed.emit()
+	tela._process(0.05)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
+	assert_false(faixa.visible, "painel do castelo aberto: sem faixa")
+
+
+func test_a_faixa_da_selecao_nao_engole_o_toque() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela._process(0.05)
+	var faixa: Control = tela.get_node("%FaixaDaSelecao")
+	assert_eq(faixa.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(tela.get_node("%TextoDaSelecao").mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
 func test_tropa_de_2_sozinha_e_selecionada_a_50_px_do_centro() -> void:

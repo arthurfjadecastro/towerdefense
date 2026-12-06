@@ -10,8 +10,8 @@ extends PanelContainer
 signal comprar
 signal fechar
 
-const MARGEM_LATERAL := 40
-const MARGEM_DE_BAIXO := 96
+const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
+const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
 const MARGEM := 24
 const SEPARACAO := 8
 const TAMANHO_DO_TITULO := 40
@@ -37,20 +37,9 @@ func montar(dono: Node = null) -> void:
 	unique_name_in_owner = true
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	offset_left = MARGEM_LATERAL
-	offset_right = -MARGEM_LATERAL
-	offset_bottom = -MARGEM_DE_BAIXO
-	offset_top = -MARGEM_DE_BAIXO
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var fundo: StyleBox = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	if fundo is StyleBoxFlat:
-		fundo.bg_color.a = FUNDO_ALFA
-	add_theme_stylebox_override("panel", fundo)
-	var margem := MarginContainer.new()
-	for lado in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		margem.add_theme_constant_override(lado, MARGEM)
-	add_child(margem)
+	PecasDePainel.ancorar_embaixo(self)
+	PecasDePainel.fundo_translucido(self, FUNDO_ALFA)
+	var margem := PecasDePainel.margem(MARGEM, self)
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
@@ -89,19 +78,13 @@ func montar(dono: Node = null) -> void:
 ## O verbo do botão é a primeira palavra do título.
 func mostrar(titulo: String, linhas: PackedStringArray, custo: int, pode_comprar: bool, motivo: String = "") -> void:
 	visible = true
-	_atribuir(_titulo, titulo)
-	_atribuir(_texto, "\n".join(linhas))
-	_atribuir(_motivo, "" if pode_comprar else motivo)
+	PecasDePainel.atribuir(_titulo, titulo)
+	PecasDePainel.atribuir(_texto, "\n".join(linhas))
+	PecasDePainel.atribuir(_motivo, "" if pode_comprar else motivo)
 	_comprar.visible = custo >= 0
 	if custo >= 0:
-		_atribuir(_comprar, "%s (%d de Ouro)" % [titulo.get_slice(" ", 0), custo])
+		PecasDePainel.atribuir(_comprar, "%s (%d de Ouro)" % [titulo.get_slice(" ", 0), custo])
 	_comprar.disabled = not pode_comprar
-
-
-## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
-func _atribuir(no: Control, texto: String) -> void:
-	if no.text != texto:
-		no.text = texto
 
 
 ## A altura exata de `quantas` linhas na fonte do rótulo.
@@ -113,21 +96,8 @@ func _altura_de_linhas(rotulo: Label, quantas: int) -> float:
 
 
 func _rotulo(nome: String, tamanho: int, pai: Control, dono: Node) -> Label:
-	var rotulo := Label.new()
-	rotulo.name = nome
-	rotulo.unique_name_in_owner = true
-	rotulo.add_theme_font_size_override("font_size", tamanho)
-	pai.add_child(rotulo)
-	rotulo.owner = dono
-	return rotulo
+	return PecasDePainel.rotulo(nome, tamanho, pai, dono)
 
 
 func _botao(nome: String, pai: Control, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.custom_minimum_size.y = ALTURA_DO_BOTAO
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_BOTAO)
-	pai.add_child(botao)
-	botao.owner = dono
-	return botao
+	return PecasDePainel.botao(nome, "", ALTURA_DO_BOTAO, TAMANHO_DO_BOTAO, pai, dono)

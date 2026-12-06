@@ -219,3 +219,33 @@ func test_inimigo_fora_da_rota_e_desenhado_na_posicao_real_sem_faixa_nem_avanco(
 	fora.pos = Vector2(2.5, -14)
 	desenho.atualizar(_lista([fora]), 0.5)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(2.5, 0.6, -14), Vector3.ONE * 0.0001)
+
+
+func test_quadro_parado_nao_grava_posicao_e_quem_andou_grava_uma_vez() -> void:
+	var parado := _inimigo(1, 0, 10.0)
+	var andando := _inimigo(2, 1, 12.0)
+	var lista := _lista([parado, andando])
+	desenho.atualizar(lista, 0.0)
+	var antes := desenho.posicoes_gravadas()
+	for _i in 10:
+		desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.posicoes_gravadas(), antes, "nada mexeu: nenhuma posição gravada")
+	andando.s = 13.0
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.posicoes_gravadas(), antes + 1, "só a peça que andou")
+
+
+func test_nivel_define_o_material_da_tabela_sem_criar_material_novo() -> void:
+	var lista := _lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 0), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 1),
+			_inimigo(3, 0, 12.0, INFANTARIA, 1.0, 2), _inimigo(4, 0, 13.0, INFANTARIA, 1.0, 3),
+			_inimigo(5, 0, 14.0, INFANTARIA, 1.0, 5)])
+	desenho.atualizar(lista, 0.0)
+	var base: Color = DesenhoDeInimigos.CORES[INFANTARIA]
+	var cores: Array[Color] = []
+	for i in 5:
+		cores.append(((desenho.get_child(i) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color)
+	assert_eq(cores[0], base.lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1), "nível 0")
+	assert_eq(cores[1], cores[0], "nível 1")
+	assert_eq(cores[2], base, "nível 2")
+	assert_eq(cores[3], base.darkened(DesenhoDeInimigos.ESCURECER_NIVEL_3), "nível 3")
+	assert_eq(cores[4], cores[3], "nível acima de 3")

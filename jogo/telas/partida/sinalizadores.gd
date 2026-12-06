@@ -18,6 +18,11 @@ var _area_do_mapa: Callable
 var _iniciadas_vistas := -1
 ## Verdadeiro enquanto os botões existem (o núcleo mostra o sinalizador e a partida está em curso).
 var a_vista := false
+## Quantas vezes os textos dos botões foram refeitos (só quando os segundos mudam; os testes conferem).
+var textos_refeitos := 0
+
+## Os segundos que o texto de baixo mostra (-1: `Iniciar`; -2: nada mostrado ainda).
+var _segundos_mostrados := -2
 
 
 ## `area_do_mapa` devolve o `Rect2` onde os botões podem ficar.
@@ -33,8 +38,7 @@ func montar(partida: Partida, vista: VistaDoMapa, area_do_mapa: Callable) -> voi
 ## Devolve verdadeiro quando a próxima onda mudou (o resumo dela precisa ser refeito).
 func atualizar() -> bool:
 	var ondas := _partida.ondas
-	var em_curso := _partida.estado == Partida.Estado.EM_CURSO
-	var visivel := em_curso and ondas.ha_proxima() and ondas.sinalizador_a_vista(_partida.relogio.passo)
+	var visivel := _partida.em_curso() and ondas.ha_proxima() and ondas.sinalizador_a_vista(_partida.relogio.passo)
 	var onda_mudou := ondas.iniciadas != _iniciadas_vistas
 	if onda_mudou or visivel != a_vista:
 		_iniciadas_vistas = ondas.iniciadas
@@ -71,6 +75,7 @@ func _refazer(proxima: FichaOnda) -> void:
 		botao.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
 		botao.pressed.connect(func() -> void: tocado.emit(rota, Time.get_ticks_msec()))
 		add_child(botao)
+	_segundos_mostrados = -2
 	_atualizar_textos()
 	for botao: Button in get_children():
 		botao.size = botao.get_combined_minimum_size()
@@ -79,10 +84,13 @@ func _refazer(proxima: FichaOnda) -> void:
 
 ## A letra da rota e, embaixo, `Iniciar` antes da primeira onda ou os segundos que faltam.
 func _atualizar_textos() -> void:
-	var embaixo := "Iniciar"
 	var passos := _partida.ondas.passos_para_a_proxima(_partida.relogio.passo)
-	if passos >= 0:
-		embaixo = str(ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO))
+	var segundos := -1 if passos < 0 else ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
+	if segundos == _segundos_mostrados:
+		return
+	_segundos_mostrados = segundos
+	textos_refeitos += 1
+	var embaixo := "Iniciar" if segundos < 0 else str(segundos)
 	for botao: Button in get_children():
 		var texto := "%s\n%s" % [ResumoDaOnda.nome_da_rota(botao.get_meta("rota")), embaixo]
 		if botao.text != texto:
