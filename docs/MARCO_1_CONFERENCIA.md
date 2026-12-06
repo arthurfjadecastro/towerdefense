@@ -94,7 +94,7 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 
 | Ponto | Situação | Prova |
 |---|---|---|
-| Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase jogada com toques no Chrome do PC (relatório da R1). O celular de verdade é o teste do Arthur e do John |
+| Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase inteira jogada só com toques no Chrome do PC, em tela de celular (540 × 960), até o resultado e o registro: vitória com 11 vidas, console sem erros, 64 quadros por segundo na onda 10 (relatório da R1). O celular de verdade é o teste do Arthur e do John |
 | Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1465 testes, código 0 |
 | O registro grava o que o roteiro de teste pede | Conferido, com um conserto na R1 | Seção 3. Faltava a composição de cada compra; entrou na R1 |
 | Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 34 histórias anteriores do marco estão abertas, em `testes-automaticos`, com os PRs da pilha abertos. Fecham com o merge, depois da homologação |
