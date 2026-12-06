@@ -20,6 +20,12 @@ var _caminho: Node3D
 var _faixas: Array[MeshInstance3D] = []
 var _material_do_caminho: StandardMaterial3D
 var _pontos := PackedVector2Array()
+## O último raio e centro gravados: a malha só é regerada quando o raio muda, o disco só se move
+## quando o centro muda (a seleção chama a cada quadro).
+var _raio_gravado := -1.0
+var _centro_gravado := Vector2.INF
+var _regeracoes := 0
+var _reposicionamentos := 0
 
 
 func _init() -> void:
@@ -40,14 +46,31 @@ func _init() -> void:
 
 
 func mostrar_raio(centro_no_mapa: Vector2, raio: float) -> void:
-	_malha_do_raio.top_radius = raio
-	_malha_do_raio.bottom_radius = raio
-	_raio.position = Vector3(centro_no_mapa.x, Y_DO_RAIO, centro_no_mapa.y)
-	_raio.visible = true
+	if raio != _raio_gravado:
+		_raio_gravado = raio
+		_malha_do_raio.top_radius = raio
+		_malha_do_raio.bottom_radius = raio
+		_regeracoes += 1
+	if centro_no_mapa != _centro_gravado:
+		_centro_gravado = centro_no_mapa
+		_raio.position = Vector3(centro_no_mapa.x, Y_DO_RAIO, centro_no_mapa.y)
+		_reposicionamentos += 1
+	if not _raio.visible:
+		_raio.visible = true
 
 
 func esconder_raio() -> void:
 	_raio.visible = false
+
+
+## Quantas vezes a malha do disco foi regerada (só quando o raio muda; os testes conferem).
+func regeracoes_do_raio() -> int:
+	return _regeracoes
+
+
+## Quantas vezes o disco foi movido (só quando o centro muda).
+func reposicionamentos_do_raio() -> int:
+	return _reposicionamentos
 
 
 func raio_visivel() -> bool:
