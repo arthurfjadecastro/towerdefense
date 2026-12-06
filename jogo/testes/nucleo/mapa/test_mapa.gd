@@ -413,3 +413,10 @@ func test_o_ponto_guardado_acompanha_o_s_e_a_rota() -> void:
 	inimigo.s = 20.0
 	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(15, 0))
 	Ajuda.assert_vetor(self, mapa.ponto_no_caminho_do(inimigo), Vector2(15, 0))
+
+
+func test_o_ponto_guardado_acompanha_a_troca_so_de_rota() -> void:
+	var inimigo := _inimigo_em(0, 5.0)
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -20))
+	inimigo.rota = 1
+	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(-20, 0))
