@@ -104,7 +104,11 @@ func _mostrar() -> void:
 	var ficha := _partida.fase.torre
 	var torre := _partida.torres.no_ponto(_ponto)
 	# O ligado e o motivo vêm da recusa do núcleo, que já junta pausa e partida encerrada.
-	var recusa := _partida.recusa_de_construir_torre(_ponto) if torre == null 			else _partida.recusa_de_evoluir_torre(_ponto)
+	var recusa: StringName
+	if torre == null:
+		recusa = _partida.recusa_de_construir_torre(_ponto)
+	else:
+		recusa = _partida.recusa_de_evoluir_torre(_ponto)
 	var ouro := _partida.economia.ouro
 	var nivel := -1 if torre == null else torre.nivel
 	if (_ponto == _ponto_visto and ouro == _ouro_visto and nivel == _nivel_visto
