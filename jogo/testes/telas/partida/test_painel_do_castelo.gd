@@ -62,8 +62,7 @@ func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> vo
 	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 200 · Atq 20 · Def 20")
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
 	assert_true(_no("BotaoConfirmar").disabled)
-	assert_eq(_no("BotaoConfirmar").text, "Confirmar
-A tropa espera no portão")
+	assert_eq(_no("BotaoConfirmar").text, "Confirmar\nA tropa espera no portão")
 	assert_true(_no("BotaoRepetir").disabled)
 	assert_eq(_no("BotaoRepetir").text, "Repetir")
 
@@ -74,8 +73,7 @@ func test_montagem_mostra_o_custo_acumulado_e_a_contagem_por_nome() -> void:
 	_tocar_carta(1)
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 3 de 10 · 190 de Comida\n2 Infantaria, 1 Arqueiro")
 	assert_false(_no("BotaoConfirmar").disabled)
-	assert_eq(_no("BotaoConfirmar").text, "Confirmar (190 de Comida)
-A tropa espera no portão")
+	assert_eq(_no("BotaoConfirmar").text, "Confirmar (190 de Comida)\nA tropa espera no portão")
 
 
 func test_com_uma_unidade_so_confirmar_fica_desligado() -> void:
@@ -463,8 +461,7 @@ func test_painel_limpo_refaz_o_destino_e_o_custo_do_preset_quando_mudam() -> voi
 	_painel.atualizar(1000, false, 0, "A tropa espera no portão")
 	_painel.atualizar(1000, false, 0, "A tropa espera no portão")
 	_painel.atualizar(1000, false, 0, "A tropa vai para a bandeira, na rota B")
-	assert_eq(_no("BotaoConfirmar").text, "Confirmar
-A tropa vai para a bandeira, na rota B")
+	assert_eq(_no("BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota B")
 	_painel.definir_presets(PackedStringArray(["Pequeno", "Grande"]),
 			[Fabrica.lista([_fichas[2], _fichas[2]]), Fabrica.lista([_fichas[0], _fichas[0], _fichas[0], _fichas[1], _fichas[1]])])
 	assert_eq(_no("Preset0").text, "Pequeno (220)")
@@ -732,3 +729,4 @@ func test_o_aviso_some_ao_limpar_ao_tocar_num_preset_e_ao_fechar_o_painel() -> v
 				_painel.visible = false
 				_painel.visible = true
 		assert_ne(_no("TextoDaMontagem").text, "aviso", "ação: " + acao)
+

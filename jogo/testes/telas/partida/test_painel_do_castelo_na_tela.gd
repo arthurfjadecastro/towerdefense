@@ -143,13 +143,11 @@ func test_repetir_compra_uma_tropa_igual() -> void:
 func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
 	var tela := await _montar()
 	_abrir(tela)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar
-A tropa espera no portão")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa espera no portão")
 	tela.partida.mover_bandeira(Vector2(-15, 0))
 	tela._process(0.05)
 	assert_eq(tela.partida.bandeira.rota, 1)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar
-A tropa vai para a bandeira, na rota B")
+	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota B")
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -548,3 +546,4 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 			assert_eq(tela.tropa_selecionada, tropas[i].id, contexto)
 			tela.tocar_no_mapa(tela.vista.na_tela(rotas[i]))
 			assert_eq(tropas[i].ponto_de_defesa.rota, i, contexto)
+
