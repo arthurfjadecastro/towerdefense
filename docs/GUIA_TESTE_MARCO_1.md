@@ -169,13 +169,13 @@ No fim do registro há três linhas que dizem se o jogo rodou liso no seu celula
 ```
 quadros por segundo em 1x: 58 (pior quadro 41 ms; 12 lentos de 20431)
 quadros por segundo em 2x: 55 (pior quadro 64 ms; 30 lentos de 5120)
-quadros descartados por volta ao jogo: 2
+travadas de mais de 1 segundo: 0
 ```
 
-- **Quadros por segundo** é quantas imagens o jogo desenha a cada segundo, na média da partida. Acima de 50, está liso. Abaixo de 30, está lento e dá para sentir. Entre os dois, dá para jogar, mas já não é liso. Há uma linha para o jogo em 1x e outra para o jogo em 2x. Pausa não entra na conta. Se você não usou o 2x, a linha dele diz `sem medida`.
+- **Quadros por segundo** é quantas imagens o jogo desenha a cada segundo, na média da partida. Acima de 50, está liso. Abaixo de 30, está lento e dá para sentir. Entre os dois, dá para jogar, mas já não é liso. Há uma linha para o jogo em 1x e outra para o jogo em 2x. Pausa não entra na conta, e a medida só começa quando a primeira onda começa (o tempo de preparação antes dela fica de fora). Se você não usou o 2x, a linha dele diz `sem medida`.
 - **Pior quadro** é a imagem que mais demorou, em milésimos de segundo (ms). Quanto menor, melhor. No exemplo, a pior demorou 41 ms: foi um pequeno engasgo.
 - **Lentos** são os quadros que demoraram demais (mais de 33 ms). O número depois de "de" é o total de quadros medidos. No exemplo, 12 de 20431: quase nenhum. Se os lentos forem muitos, o jogo estava engasgando.
-- **Quadros descartados por volta ao jogo** são as vezes em que você saiu da aba ou do aplicativo e voltou. Esses quadros não são culpa do jogo e ficam de fora da média. Um número pequeno é normal.
+- **Travadas de mais de 1 segundo:** o ideal é 0. Se aparecer algum número, o jogo congelou esse tanto de vezes; diga em que onda foi. Esses quadros ficam de fora da média e do pior quadro.
 
 Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em que onda sentiu travar, se sentiu.
 
