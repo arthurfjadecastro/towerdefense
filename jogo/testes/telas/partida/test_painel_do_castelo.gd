@@ -57,9 +57,9 @@ func _tocar_carta(indice: int, vezes := 1, saldo := 1000) -> void:
 
 func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> void:
 	_montar()
-	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 200 · Ataque 20 · Defesa 20")
-	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 200 · Ataque 20 · Defesa 20")
-	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 200 · Ataque 20 · Defesa 20")
+	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 200 · Atq 20 · Def 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 200 · Atq 20 · Def 20")
+	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 200 · Atq 20 · Def 20")
 	assert_eq(_no("TextoDaMontagem").text, "Tropa 0 de 10 · 0 de Comida\nToque nas cartas para montar")
 	assert_true(_no("BotaoConfirmar").disabled)
 	assert_eq(_no("BotaoConfirmar").text, "Enviar para o castelo")
@@ -465,3 +465,85 @@ func test_painel_limpo_refaz_o_destino_e_o_custo_do_preset_quando_mudam() -> voi
 	_painel.definir_presets(PackedStringArray(["Pequeno", "Grande"]),
 			[Fabrica.lista([_fichas[2], _fichas[2]]), Fabrica.lista([_fichas[0], _fichas[0], _fichas[0], _fichas[1], _fichas[1]])])
 	assert_eq(_no("Preset0").text, "Pequeno (220)")
+
+
+func _tropa_cheia() -> void:
+	_painel.atualizar(100000, false, 0, "Enviar para o castelo")
+	_tocar_carta(0, Composicao.MAXIMO_DE_UNIDADES, 100000)
+
+
+## Mais vermelho que verde e azul: o que o olho lê como "sem saldo".
+func _e_vermelho(cor: Color) -> bool:
+	return cor.r > cor.g + 0.15 and cor.r > cor.b + 0.15
+
+
+func test_carta_de_tropa_cheia_com_saldo_sobrando_fica_desligada_e_sem_vermelho() -> void:
+	_montar()
+	_tropa_cheia()
+	assert_eq(_no("TextoDaMontagem").text.split("\n")[0], "Tropa 10 de 10 · cheia")
+	for i in 3:
+		assert_true(_no("Carta%d" % i).disabled, "carta %d desligada" % i)
+		assert_eq(_painel.motivo_da_carta(i), Composicao.CHEIA)
+		assert_ne(_painel.cor_de_fundo_da_carta(i), PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+		assert_false(_e_vermelho(_painel.cor_de_fundo_da_carta(i)), "carta %d sem vermelho" % i)
+		assert_lt(_no("Carta%d" % i).modulate.a, 1.0, "apagada")
+
+
+func test_carta_sem_saldo_fica_desligada_e_vermelha() -> void:
+	_montar()
+	_painel.atualizar(100, false, 0, "Enviar para o castelo")
+	_tocar_carta(1, 1, 100)
+	# Saldo 100 e uma Arqueiro (50) montada: sobram 50, e a Infantaria (70) e a Cavalaria (110) não cabem.
+	assert_eq(_painel.motivo_da_carta(0), Composicao.SEM_SALDO)
+	assert_true(_no("Carta0").disabled)
+	assert_eq(_painel.cor_de_fundo_da_carta(0), PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	assert_eq(_no("Carta0").modulate, Color.WHITE)
+	assert_eq(_painel.motivo_da_carta(1), &"", "mais uma Arqueiro cabe: 50 + 50 = 100")
+	assert_false(_no("Carta1").disabled)
+	assert_eq(_painel.cor_de_fundo_da_carta(2), PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+
+
+func test_a_carta_volta_ao_normal_quando_a_tropa_deixa_de_estar_cheia() -> void:
+	_montar()
+	_tropa_cheia()
+	_no("BotaoLimpar").pressed.emit()
+	for i in 3:
+		assert_false(_no("Carta%d" % i).disabled)
+		assert_eq(_painel.motivo_da_carta(i), &"")
+		assert_eq(_no("Carta%d" % i).modulate, Color.WHITE)
+
+
+func test_cada_carta_mostra_a_funcao_da_unidade() -> void:
+	_montar()
+	var funcoes := ["Linha de frente", "Dano à distância", "Reação rápida"]
+	for i in 3:
+		var detalhe: Label = _no("Carta%d" % i).find_child("Detalhe", true, false)
+		assert_true(detalhe.text.begins_with(funcoes[i]), "carta %d: %s" % [i, detalhe.text])
+
+
+## A carta e o painel têm a mesma altura em todo estado, e os atributos cabem numa linha só.
+func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var painel_vazio := _painel.get_global_rect().size.y
+	var alturas: Array[float] = []
+	for estado in ["vazio", "cheia", "sem_saldo"]:
+		match estado:
+			"cheia":
+				_tropa_cheia()
+			"sem_saldo":
+				_no("BotaoLimpar").pressed.emit()
+				_painel.atualizar(100, false, 0, "Enviar para o castelo")
+				_tocar_carta(1, 1, 100)
+		await wait_process_frames(2)
+		assert_eq(_painel.get_global_rect().size.y, painel_vazio, "painel: " + estado)
+		for i in 3:
+			var carta: Control = _no("Carta%d" % i)
+			assert_eq(carta.get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA), "carta %d: %s" % [i, estado])
+			var soma := 0.0
+			for nome in ["Nome", "Detalhe", "Atributos"]:
+				soma += (carta.find_child(nome, true, false) as Label).get_minimum_size().y
+			assert_lte(soma, carta.get_global_rect().size.y, "o texto cabe na carta %d: %s" % [i, estado])
+			var atributos: Label = carta.find_child("Atributos", true, false)
+			assert_eq(atributos.get_line_count(), 1, "atributos numa linha só: carta %d" % i)
+			assert_eq((carta.find_child("Detalhe", true, false) as Label).get_line_count(), 2, "função e custo")
