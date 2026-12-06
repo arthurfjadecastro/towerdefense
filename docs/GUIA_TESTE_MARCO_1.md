@@ -162,7 +162,7 @@ Para ler o registro:
 - Formas simples no lugar da arte. Não há som.
 - As vidas aparecem como número, não como corações.
 - Os números de vida, ataque, custo, recompensa e das ondas são ponto de partida, para ajustar depois deste teste (tabela de status do PR #55; pedidos #74, #80 e #81).
-- O GDD desta pasta ainda não tem as decisões de dezembro; elas estão nos PRs #126, #127 e #134. O jogo já segue as decisões.
+- O GDD com todas as decisões está nos PRs #126, #127 e #134, que ainda esperam homologação. O jogo já segue as decisões.
 
 ## O que mudou por último e pode surpreender
 

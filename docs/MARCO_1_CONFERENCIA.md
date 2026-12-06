@@ -124,7 +124,7 @@ Nas listas por onda, a primeira posição é "fora de onda" e as seguintes são 
 
 ## 4. Fora do que foi pedido ou diferente do GDD
 
-O GDD desta pasta é a v0.10 sem as decisões de dezembro: elas estão nos PRs #126, #127 e #134, abertos para homologação. O jogo segue as decisões.
+O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD com todas as decisões está nos PRs #126, #127 e #134, empilhados nessa ordem, que ainda esperam homologação: o #134 traz, em commits próprios, também #128, #129, #135, #142, #143, #145, #146, #147, #148, #149 e #156. O jogo já segue as decisões.
 
 | O quê | GDD v0.10 | No jogo | Por quê |
 |---|---|---|---|
