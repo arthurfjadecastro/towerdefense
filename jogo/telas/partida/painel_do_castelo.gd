@@ -307,9 +307,11 @@ func _atualizar_o_confirmar() -> void:
 	var detalhe := _destino
 	if _composicao.quantidade() > 0:
 		acao = "Confirmar (%d de Comida)" % _composicao.custo()
-		if not pode:
-			detalhe = MOTIVO_DO_MINIMO % Composicao.MINIMO_DE_UNIDADES if not _composicao.pode_confirmar() \
-					else MOTIVO_DO_SALDO
+		# Só os dois motivos que o núcleo nomeia; outro motivo de estar desligado fica sem texto.
+		if not pode and _composicao.quantidade() < Composicao.MINIMO_DE_UNIDADES:
+			detalhe = MOTIVO_DO_MINIMO % Composicao.MINIMO_DE_UNIDADES
+		elif not pode and _composicao.custo() > _saldo:
+			detalhe = MOTIVO_DO_SALDO
 	PecasDePainel.atribuir(_botao_confirmar, acao + "\n" + detalhe)
 	PecasDePainel.atribuir(_acao_do_confirmar, acao)
 	PecasDePainel.atribuir(_destino_do_confirmar, detalhe)

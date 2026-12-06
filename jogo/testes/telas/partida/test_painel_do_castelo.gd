@@ -730,3 +730,12 @@ func test_o_aviso_some_ao_limpar_ao_tocar_num_preset_e_ao_fechar_o_painel() -> v
 				_painel.visible = true
 		assert_ne(_no("TextoDaMontagem").text, "aviso", "ação: " + acao)
 
+
+func test_desligado_por_motivo_que_a_tela_nao_conhece_mostra_o_destino_e_nao_um_motivo() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	# Uma montagem que o núcleo não aceita, com duas unidades e saldo de sobra: nem mínimo, nem saldo.
+	_painel.composicao().unidades[1] = Fabrica.inimigo()
+	_painel.atualizar(5000, false, 0, NO_PORTAO)
+	assert_true(_no("BotaoConfirmar").disabled)
+	assert_eq(_linha("Detalhe").text, NO_PORTAO)
