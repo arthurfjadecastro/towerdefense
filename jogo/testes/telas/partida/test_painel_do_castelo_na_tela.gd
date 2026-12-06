@@ -587,3 +587,57 @@ func test_repetir_recusado_nao_muda_o_aviso() -> void:
 	tela.get_node("%BotaoLimpar").pressed.emit()
 	tela.get_node("%BotaoRepetir").pressed.emit()
 	assert_ne(_texto_do_alto(tela), AVISO, "sem aviso antes, sem aviso depois")
+
+
+## Texto de botão sem corte: a largura e a altura que o texto pede, com a quebra de palavras, cabem
+## dentro do botão menos as margens do estilo.
+func _texto_do_botao_cabe(botao: Button, contexto: String) -> void:
+	var estilo := botao.get_theme_stylebox("normal")
+	var largura := botao.size.x - estilo.get_minimum_size().x
+	var fonte := botao.get_theme_font("font")
+	var tamanho := botao.get_theme_font_size("font_size")
+	var pedido := fonte.get_multiline_string_size(botao.text, HORIZONTAL_ALIGNMENT_CENTER, largura, tamanho)
+	assert_lte(pedido.x, largura, contexto + ": largura do texto")
+	assert_lte(pedido.y, botao.size.y - estilo.get_minimum_size().y, contexto + ": altura do texto")
+
+
+## Revisão da T13: Limpar e Repetir, com o Repetir no maior custo, seguem com 120 ou mais e sem corte.
+func test_limpar_e_repetir_cabem_nas_quatro_alturas_com_o_maior_custo() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 100000
+		var cavalarias: Array[FichaUnidade] = []
+		for _i in Composicao.MAXIMO_DE_UNIDADES:
+			cavalarias.append(Fabrica.cavalaria())
+		assert_eq(tela.partida.comprar_tropa(cavalarias), Recusa.NENHUMA)
+		_abrir(tela)
+		_carta(tela, 2, 2)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var contexto := "altura %d" % altura
+		var repetir: Button = tela.get_node("%BotaoRepetir")
+		var limpar: Button = tela.get_node("%BotaoLimpar")
+		assert_eq(repetir.text, "Repetir (1100)", contexto)
+		assert_false(repetir.disabled, contexto)
+		assert_false(limpar.disabled, contexto)
+		for botao in [repetir, limpar]:
+			assert_gte(botao.get_global_rect().size.x, 120.0, contexto + ": " + botao.name)
+			assert_gte(botao.get_global_rect().size.y, 120.0, contexto + ": " + botao.name)
+			_texto_do_botao_cabe(botao, contexto + ": " + botao.name)
+
+
+## Revisão da T13: o saldo muda por fora com o painel aberto e o botão acompanha no quadro seguinte.
+func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_confirmar_com_o_motivo() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	_carta(tela, 0, 2)
+	tela.partida.economia.comida = 139
+	tela._process(0.05)
+	var botao: Button = tela.get_node("%BotaoConfirmar")
+	assert_true(botao.disabled)
+	assert_eq(botao.text, "Confirmar (140 de Comida)\nFalta Comida")
+	tela.partida.economia.comida = 140
+	tela._process(0.05)
+	assert_false(botao.disabled)
+	assert_eq(botao.text, "Confirmar (140 de Comida)\nA tropa espera no portão")
+	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")
