@@ -12,9 +12,8 @@ enum Modo { NORMAL, BANDEIRA }
 const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
 const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
 const FOLGA_DO_MAPA := 16
-## Onde acaba a área em que o mapa é enquadrado: em telas mais altas que 1920 o mapa encosta no
-## alto e a sobra fica embaixo.
-const FIM_DO_ENQUADRAMENTO := 1920 - MARGEM_DE_BAIXO
+## Em telas mais altas que isto o mapa é enquadrado como numa de 1920 e a sobra fica embaixo.
+const ALTURA_DE_REFERENCIA := 1920.0
 ## Espaço que a faixa do modo ocupa embaixo da área do mapa; a barra de ações fica acima dele.
 const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 ## Medido: com 1077 de área a coluna única cruza um sinalizador; com 1557 cabe folgada.
@@ -352,7 +351,7 @@ func _enquadrar_no_fim_do_quadro() -> void:
 
 func _enquadrar() -> void:
 	enquadramentos += 1
-	vista.enquadrar(_area_do_mapa(), FIM_DO_ENQUADRAMENTO)
+	vista.enquadrar(_area_do_mapa(), ALTURA_DE_REFERENCIA)
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
 	if _acoes != null:

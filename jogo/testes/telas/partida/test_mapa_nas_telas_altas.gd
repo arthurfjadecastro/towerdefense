@@ -22,24 +22,12 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura: int) -> TelaPartida:
+func _montar(altura: int, fase: FichaFase = null) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(Catalogo.fase(&"praia_de_troia"))
-	_vp.add_child(tela)
-	tela.set_process(false)
-	await wait_process_frames(2)
-	return tela
-
-
-func _montar_de_teste(altura: int) -> TelaPartida:
-	_vp = SubViewport.new()
-	_vp.size = Vector2i(1080, altura)
-	add_child_autofree(_vp)
-	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase())
+	tela.configurar_fase(fase if fase != null else Catalogo.fase(&"praia_de_troia"))
 	_vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
@@ -74,11 +62,11 @@ func _clicar(posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-func _confere_caixa(caixa: Rect2, esperada: Rect2, nome: String) -> void:
-	assert_almost_eq(caixa.position.x, esperada.position.x, 0.5, "x0 " + nome)
-	assert_almost_eq(caixa.position.y, esperada.position.y, 0.5, "y0 " + nome)
-	assert_almost_eq(caixa.size.x, esperada.size.x, 0.5, "largura " + nome)
-	assert_almost_eq(caixa.size.y, esperada.size.y, 0.5, "altura " + nome)
+func _confere_caixa(caixa: Rect2, esperada: Rect2, nome: String, tolerancia := 0.5) -> void:
+	assert_almost_eq(caixa.position.x, esperada.position.x, tolerancia, "x0 " + nome)
+	assert_almost_eq(caixa.position.y, esperada.position.y, tolerancia, "y0 " + nome)
+	assert_almost_eq(caixa.size.x, esperada.size.x, tolerancia, "largura " + nome)
+	assert_almost_eq(caixa.size.y, esperada.size.y, tolerancia, "altura " + nome)
 
 
 func test_em_1920_e_em_1440_o_mapa_fica_onde_estava() -> void:
@@ -86,15 +74,14 @@ func test_em_1920_e_em_1440_o_mapa_fica_onde_estava() -> void:
 	_confere_caixa(_caixa(await _montar(1440)), CAIXA_EM_1440, "1440")
 
 
-func test_nas_telas_altas_o_mapa_tem_o_mesmo_tamanho_e_a_mesma_folga_do_topo_que_em_1920() -> void:
-	var de_referencia := await _montar(1920)
-	var folga: float = _chao(de_referencia).position.y - de_referencia.get_node("%BarraDoTopo").get_global_rect().end.y
-	for altura in [2340, 2520]:
+## De 1920 para cima a caixa do mapa na tela é a de 1920 (topo, largura e altura), sem degrau em 1921;
+## a sobra de tela fica toda embaixo.
+func test_de_1920_para_cima_a_caixa_do_mapa_e_a_de_1920() -> void:
+	for altura in [1921, 2000, 2160, 2340, 2400, 2520, 2600]:
 		var tela := await _montar(altura)
+		_confere_caixa(_caixa(tela), CAIXA_EM_1920, str(altura), 1.0)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_lte(_chao(tela).position.y - barra.end.y, folga + 1.0, "folga do topo em %d" % altura)
 		assert_gte(_chao(tela).position.y, barra.end.y, "o mapa não entra na barra em %d" % altura)
-		assert_lte(_caixa(tela).end.y, 1920.0, "o mapa cabe nos 1920 de cima em %d" % altura)
 
 
 func test_o_painel_do_castelo_aberto_cobre_menos_do_mapa_nas_telas_altas() -> void:
@@ -109,24 +96,26 @@ func test_o_painel_do_castelo_aberto_cobre_menos_do_mapa_nas_telas_altas() -> vo
 		assert_lt(coberto, COBERTO_ANTES[altura] - 100.0, "cobre bem menos que os %d px de antes em %d" % [COBERTO_ANTES[altura], altura])
 
 
+## Guarda: os toques usam a mesma câmera que o desenho (`na_tela` e `no_mapa`), então este teste não
+## prova a conta de novo; trava que castelo, torre, bandeira e tropa seguem tocáveis depois de o mapa subir.
 func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 	for altura in [2340, 2520]:
 		# O castelo abre o painel de treinar.
-		var tela := await _montar_de_teste(altura)
+		var tela := await _montar(altura, _fase())
 		tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.portao + Vector2(0, 3)))
 		assert_true(tela.get_node("%PainelDoCastelo").visible, "castelo em %d" % altura)
 		# Um ponto de torre abre o card.
-		var com_torre := await _montar_de_teste(altura)
+		var com_torre := await _montar(altura, _fase())
 		com_torre.tocar_no_mapa(com_torre.vista.na_tela(PONTO_DE_TORRE))
 		assert_true(com_torre.get_node("%CardDaTorre").visible, "ponto de torre em %d" % altura)
 		# A bandeira vai para o chão tocado, com clique de verdade.
-		var com_bandeira := await _montar_de_teste(altura)
+		var com_bandeira := await _montar(altura, _fase())
 		com_bandeira.get_node("%BotaoBandeira").pressed.emit()
 		await _clicar(com_bandeira.vista.na_tela(Vector2(2, -15)))
 		assert_eq(com_bandeira.partida.bandeira.rota, 0, "bandeira em %d" % altura)
 		assert_almost_eq(com_bandeira.partida.bandeira.s, 10.0, 0.5, "bandeira em %d" % altura)
 		# Uma tropa tocada fica selecionada.
-		var com_tropa := await _montar_de_teste(altura)
+		var com_tropa := await _montar(altura, _fase())
 		com_tropa.partida.tropas.mover_bandeira(Vector2(0, -15))
 		assert_eq(com_tropa.partida.comprar_preset(0), Recusa.NENHUMA)
 		var tropa: Tropa = com_tropa.partida.tropas.em_campo.back()
@@ -134,3 +123,12 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		com_tropa.partida.tropas.colocar_no_lugar(tropa)
 		com_tropa.tocar_no_mapa(com_tropa.desenho_de_tropas.area_na_tela(tropa, com_tropa.vista.camera).get_center())
 		assert_eq(com_tropa.tropa_selecionada, tropa.id, "tropa em %d" % altura)
+
+
+func test_o_toque_devolve_o_ponto_do_mapa_que_a_tela_mostra_nas_telas_altas() -> void:
+	for altura in [1921, 2340, 2520, 2600, 1920, 1440]:
+		var tela := await _montar(altura)
+		for ponto in [Vector2(0, 0), Vector2(-15, -20), Vector2(12, 25), Vector2(2, -15)]:
+			var volta := tela.vista.no_mapa(tela.vista.na_tela(ponto))
+			assert_almost_eq(volta.x, ponto.x, 0.01, "x de %s em %d" % [ponto, altura])
+			assert_almost_eq(volta.y, ponto.y, 0.01, "y de %s em %d" % [ponto, altura])
