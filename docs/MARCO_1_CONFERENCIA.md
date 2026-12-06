@@ -5,7 +5,7 @@
 | Issue | #118 (R1, última história do Marco 1, épico #57), #163 (T9, tocar na torre com tropas ao lado), #166 (T13, botão Confirmar claro e tropa no portão) e #168 (T10, acabamentos de tela) |
 | Data | 2026-12-06 |
 | Onde | Branch `marco-1/t10-acabamentos-de-tela`, no topo da pilha de PRs do marco (a T10 é a mais recente) |
-| Suíte | 1522 testes, todos passando, código 0, nenhum `SCRIPT ERROR` |
+| Suíte | 1523 testes, todos passando, código 0, nenhum `SCRIPT ERROR` |
 | Quem conferiu | O agente da R1 (e os da T9, da T13 e da T10, no que mudou), abrindo cada arquivo de teste citado e rodando a suíte inteira |
 
 **Papel deste arquivo:** liga cada item do Marco 1 (`docs/MVP_ESCOPO.md`, seção 3) à história e ao PR que o entregou, aos testes que o provam e às decisões que valem. As regras continuam no GDD e nas decisões; o escopo, no `MVP_ESCOPO.md`. Como testar está no `docs/GUIA_TESTE_MARCO_1.md`.
@@ -95,7 +95,7 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 | Ponto | Situação | Prova |
 |---|---|---|
 | Joga-se a fase inteira no celular, pelo link de teste, sem travar | Conferido no PC e na web do PC; **não conferido num celular** | No PC: `telas/partida/test_fase_inteira_na_tela.gd` joga a fase inteira pelos botões e toques até o resultado. Na web: a fase inteira jogada só com toques no Chrome do PC, em tela de celular (540 × 960), até o resultado e o registro: vitória com 11 vidas, console sem erros, 64 quadros por segundo na onda 10 (relatório da R1). O celular de verdade é o teste do Arthur e do John |
-| Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1522 testes, código 0 |
+| Todas as regras do marco têm teste automático passando | Conferido | Seção 1 e a suíte: 1523 testes, código 0 |
 | O registro grava o que o roteiro de teste pede | Conferido, com um conserto na R1 | Seção 3. Faltava a composição de cada compra; entrou na R1 |
 | Itens do marco fechados no GitHub com link para o commit ou PR | **Ainda não** | As 33 histórias anteriores do marco e o bug #60 estão abertos, em `testes-automaticos`, com os PRs da pilha abertos. A #163 (torre coberta, achada na R1 e consertada na T9) também está aberta. Fecham com o merge, depois da homologação |
 
@@ -148,7 +148,7 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 | Custo do núcleo com muitas tropas | **Nova, medida na R1.** Na partida roteirizada (21 tropas, 75 unidades), cada passo custa 0,47 ms em média e 1,3 ms no pior caso no PC; a decisão de bloqueios é 52% desse tempo e o passo das unidades, 24%. Na web do PC sobra folga (64 quadros por segundo na onda 10), mas num celular fraco, em 2x (até 16 passos por quadro), pode pesar. **Não medido num celular** |
 | Texto da seleção no singular | **Consertada na T10 (#168).** Toda contagem de unidades e de inimigos da tela passa por `telas/partida/textos.gd` (`1 Arqueiro`, `2 Arqueiros`, `0 Arqueiros`; inimigos de nome composto usam o plural pronto de uma tabela). Provas: `test_textos.gd`, `test_painel_do_castelo.gd`, `test_selecao_de_tropa.gd`, `test_resumo_da_onda.gd`. O registro da partida (texto do núcleo) e a linha de medição do modo de carga ficam como estavam |
 | Botão Castelo com o painel da onda aberto | **Consertada na T10 (#168).** Com o painel da onda aberto a barra de ações some, como com o painel do castelo e o card da torre (regra no `DonoDosPaineis`). Provas: `test_dono_dos_paineis.gd` |
-| Telas altas | **Consertada na T10 (#168).** Acima de 1920 de altura o mapa encosta logo abaixo da barra do topo e a sobra fica embaixo; o painel do castelo aberto cobre 4% do chão em 2340 e 0% em 2520 (antes, 24% e 13%). 1920 e 1440 não mudaram. Provas: `test_mapa_nas_telas_altas.gd` |
+| Telas altas | **Consertada na T10 (#168).** Acima de 1920 de altura o mapa tem a caixa de 1920 (mesmo topo, largura e altura, sem degrau em 1921) e a sobra fica toda embaixo; o painel do castelo aberto cobre 9% do chão em 2340 e 0% em 2520 (antes, 24% e 13%). 1920 e 1440 não mudaram. Provas: `test_mapa_nas_telas_altas.gd` |
 | Tempo da suíte | Com os dois testes de ponta a ponta da R1, a suíte inteira passou de 56 s para cerca de 84 s nas medidas da R1 (o revisor mediu 87 s) |
 | `Composicao.cabe_no_saldo` e `motivo_de_nao_caber` comparam custo e saldo por fora da `Economia` | Vale. Só diverge com custo negativo nos dados, que não existe |
 | A ordem para o lugar onde a tropa já está pode deixar de contar uma passagem em "passaram sem bloqueio" | Vale. Janela de um passo |
