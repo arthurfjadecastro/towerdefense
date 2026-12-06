@@ -119,6 +119,8 @@ func test_gravar_sobrescreve_e_falhar_devolve_falso_sem_erro() -> void:
 	assert_true(RegistroNaTela.gravar("dois", ARQUIVO))
 	assert_eq(FileAccess.get_file_as_string(ARQUIVO), "dois")
 	assert_false(RegistroNaTela.gravar("x", "user://pasta_que_nao_existe_t7/arquivo.txt"))
+	assert_false(RegistroNaTela.gravar("x", "user://"), "um diretório não abre para escrita")
+	assert_false(RegistroNaTela.gravar("x", ""), "caminho vazio")
 
 
 # O painel
@@ -191,11 +193,44 @@ func test_copiar_sem_copiador_valido_tambem_nao_quebra() -> void:
 	assert_eq(resultado.owner.get_node("%AvisoDoRegistro").text, PainelDoRegistro.AVISO_NAO_COPIOU)
 
 
-func test_o_copiador_padrao_roda_sem_erro_neste_aparelho() -> void:
+func test_cada_toque_em_copiar_chama_o_copiador_injetado_e_o_aviso_manda_selecionar_se_nao_colar() -> void:
+	# Nenhum teste toca a área de transferência de verdade: o copiador padrão só roda em produção.
 	var resultado := _resultado()
+	var painel: PainelDoRegistro = resultado.owner.get_node("%PainelDoRegistro")
+	var chamadas: Array[String] = []
+	painel.copiador = func(texto: String) -> bool:
+		chamadas.append(texto)
+		return true
 	resultado.owner.get_node("%BotaoCopiarRegistro").pressed.emit()
-	var aviso: String = resultado.owner.get_node("%AvisoDoRegistro").text
-	assert_true(aviso == PainelDoRegistro.AVISO_COPIADO or aviso == PainelDoRegistro.AVISO_NAO_COPIOU)
+	resultado.owner.get_node("%BotaoCopiarRegistro").pressed.emit()
+	assert_eq(chamadas.size(), 2)
+	assert_eq(resultado.owner.get_node("%AvisoDoRegistro").text, "Copiado. Se não colar, selecione o texto acima.")
+
+
+func test_o_aviso_depois_de_copiar_cabe_nas_quatro_larguras() -> void:
+	# O projeto estica a tela a partir de 1080 de largura; o título do painel pede uns 515 px, então
+	# abaixo de ~620 o painel inteiro (não só o aviso) já não cabe e isso não é um formato real.
+	for largura in [1080, 960, 840, 720]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(largura, 1920)
+		add_child_autofree(vp)
+		var raiz := Control.new()
+		raiz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		vp.add_child(raiz)
+		var resultado := TelaDeResultado.new()
+		raiz.add_child(resultado)
+		resultado.montar(raiz)
+		resultado.mostrar(false, 0, 10, 20, 3, 10, 5, 90)
+		resultado.definir_o_registro("x")
+		var painel: PainelDoRegistro = raiz.get_node("%PainelDoRegistro")
+		painel.copiador = func(_texto: String) -> bool: return true
+		raiz.get_node("%BotaoRegistro").pressed.emit()
+		raiz.get_node("%BotaoCopiarRegistro").pressed.emit()
+		await wait_process_frames(2)
+		var aviso: Label = raiz.get_node("%AvisoDoRegistro")
+		assert_eq(aviso.get_visible_line_count(), aviso.get_line_count(), "nenhuma linha cortada em %d" % largura)
+		assert_lte(aviso.get_line_count(), 2, "em %d" % largura)
+		assert_true(Rect2(0, 0, largura, 1920).encloses(aviso.get_global_rect()), "dentro da tela em %d" % largura)
 
 
 # Pela tela

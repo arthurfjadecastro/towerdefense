@@ -42,6 +42,6 @@ static func gravar(texto_do_registro: String, caminho: String) -> bool:
 	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
 	if arquivo == null:
 		return false
-	arquivo.store_string(texto_do_registro)
+	var gravou := arquivo.store_string(texto_do_registro) and arquivo.get_error() == OK
 	arquivo.close()
-	return true
+	return gravou

@@ -14,7 +14,7 @@ const TAMANHO_DO_BOTAO := 40
 const ALTURA_DO_BOTAO := 120
 const SEPARACAO := 24
 const MARGEM := 48
-const AVISO_COPIADO := "Copiado."
+const AVISO_COPIADO := "Copiado. Se não colar, selecione o texto acima."
 const AVISO_NAO_COPIOU := "Não deu para copiar: selecione o texto e copie."
 
 ## Quem copia e diz se conseguiu (recebe o texto, devolve verdadeiro ou falso); troca-se nos testes.
@@ -61,6 +61,7 @@ func montar(dono: Node) -> void:
 	coluna.add_child(_texto)
 	_texto.owner = dono
 	_aviso = PecasDePainel.rotulo("AvisoDoRegistro", TAMANHO_DO_TEXTO, coluna, dono)
+	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var botoes := HBoxContainer.new()
 	botoes.add_theme_constant_override("separation", SEPARACAO)
 	botoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
