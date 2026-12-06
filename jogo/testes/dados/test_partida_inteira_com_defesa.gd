@@ -27,6 +27,10 @@ class Jogada:
 	var passo_da_ordem := -1
 	var chegou := -1
 	var sem_andar := 0
+	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
+	## flecha que já estava no ar na hora da ordem (#156: em marcha ela não é atacada).
+	var vida_perdida_em_marcha := 0.0
+	var perdas_sem_flecha_da_ordem := 0
 	var milissegundos := 0
 
 
@@ -98,6 +102,7 @@ func _jogar(com_defesa: bool) -> Jogada:
 	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	j.partida = p
 	var travessia: Tropa = null
+	var flechas_da_ordem: Array[Projetil] = []
 	for n in LIMITE_DE_PASSOS:
 		if not p.em_curso():
 			break
@@ -115,12 +120,20 @@ func _jogar(com_defesa: bool) -> Jogada:
 			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % Roteiro.ONDA_DA_TRAVESSIA)
 			assert_eq(p.mover_tropa(Roteiro.TROPA_DA_TRAVESSIA, Roteiro.ponto_da_rota(p, 2, Roteiro.ATRAS)), Recusa.NENHUMA)
 			j.passo_da_ordem = n
+			flechas_da_ordem = _flechas_contra(p, travessia)
 		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
 		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
+		var vida_antes := _vida_de(travessia) if em_marcha else 0.0
+		var ainda_no_ar := flechas_da_ordem.filter(func(f: Projetil) -> bool: return p.projeteis.em_voo.has(f))
 		p.avancar_passo()
 		if em_marcha:
 			if p.mapa.ponto_de(travessia.posicao).is_equal_approx(antes):
 				j.sem_andar += 1
+			var perdida := vida_antes - _vida_de(travessia)
+			if perdida > 0.0:
+				j.vida_perdida_em_marcha += perdida
+				if ainda_no_ar.is_empty():
+					j.perdas_sem_flecha_da_ordem += 1
 			if p.tropas.esta_no_ponto(travessia):
 				j.chegou = p.relogio.passo
 		j.conferencia.depois_do_passo(p)
@@ -128,6 +141,23 @@ func _jogar(com_defesa: bool) -> Jogada:
 			j.resumos.append(Roteiro.resumo_do_estado(p))
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	return j
+
+
+## As flechas no ar contra unidades da tropa.
+static func _flechas_contra(p: Partida, tropa: Tropa) -> Array[Projetil]:
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	var flechas: Array[Projetil] = []
+	for flecha in p.projeteis.em_voo:
+		if flecha.lado_do_alvo == FichaUnidade.Lado.JOGADOR and ids.has(flecha.alvo):
+			flechas.append(flecha)
+	return flechas
+
+
+static func _vida_de(tropa: Tropa) -> float:
+	var total := 0.0
+	for unidade in tropa.unidades:
+		total += maxf(unidade.vida, 0.0)
+	return total
 
 
 func _jogada_com_defesa() -> Jogada:
@@ -173,6 +203,8 @@ func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
 	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
+	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha que já estava no ar na ordem")
+	gut.p("travessia: ordem no passo %d, chegada no %d, vida perdida na marcha %s" % [j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
 	var tropa := j.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
 	if tropa != null:
 		assert_eq(tropa.ponto_de_defesa.rota, 2)
