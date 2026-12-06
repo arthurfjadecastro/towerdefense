@@ -100,7 +100,7 @@ Se já estiver tudo ativo, pule.
 ### 3. O que você vai ver
 
 ```
-Olá, John · Sprint 1 · Marco 0
+Olá, John · Sprint 1 · Marco 1
 ESPERANDO VOCÊ
   D10 · 2D, 2,5D ou 3D?
     recomendação: A
