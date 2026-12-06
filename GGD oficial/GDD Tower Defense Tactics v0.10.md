@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143 e #145 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -192,7 +192,7 @@ Há uma única bandeira (o estandarte), definida no painel do castelo e visível
 - **Controle coletivo:** não há movimento individual enquanto a tropa tiver 2 ou mais unidades.
 - **Área de movimento:** a tropa pode ir a qualquer ponto das rotas e ao raio do castelo. Ficar perto de uma torre é vantagem, não regra.
 - **Ponto de defesa:** o lugar para onde o jogador mandou a tropa. Depois de cada combate, ela volta para lá.
-- **No caminho:** a ordem do jogador é inviolável. A tropa enviada vai até o destino sem parar, mesmo que haja inimigo no trajeto. O inimigo que ela não barrar não é bloqueado e segue para o castelo: cabe ao jogador escolher o lugar e o movimento da tropa. Chegando ao destino, ela ataca quem estiver dentro do raio.
+- **No caminho:** a ordem do jogador é inviolável. A tropa enviada vai até o destino sem parar, mesmo que haja inimigo no trajeto. O inimigo que ela não barrar não é bloqueado e segue para o castelo: cabe ao jogador escolher o lugar e o movimento da tropa. Enquanto anda, a tropa não ataca e não é atacada por ninguém; só a flecha que já estava no ar ainda acerta. As torres são exceção: continuam atirando nos inimigos enquanto a tropa passa. Chegando ao destino, ela ataca quem estiver dentro do raio.
 - **No MVP, a tropa anda em bloco único.** Formações e postura ficam para depois (seção 20).
 
 ### 5.4 Posição e identificação
@@ -356,7 +356,7 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 
 - Mover a tropa durante o combate é permitido. A ordem interrompe os ataques, solta os inimigos bloqueados, e a tropa toda segue para o novo destino.
 - O inimigo solto **ignora a tropa que está recuando** e segue para o castelo, a não ser que outra unidade entre no raio dele. O arqueiro inimigo também para de atirar na tropa que recua e segue a rota. Assim a retirada sempre funciona.
-- A tropa que recebeu a ordem não para no caminho por inimigo nenhum, nem os arqueiros dela por inimigo de outra rota. Ao chegar ao destino, ela volta a lutar com quem estiver dentro do raio, inclusive com os inimigos que tinha soltado.
+- A tropa que recebeu a ordem não para no caminho por inimigo nenhum, nem os arqueiros dela por inimigo de outra rota. Enquanto anda, ela está fora do combate: não bloqueia, não bate e não atira, e nenhum inimigo a ataca nem para por causa dela. Ao chegar ao destino, ela volta a lutar com quem estiver dentro do raio, inclusive com os inimigos que tinha soltado.
 - Sem lentidão, ataque de oportunidade, custo ou recarga na retirada.
 - **Intervalo de ataque:** é estado da unidade e continua contando durante o movimento e na troca de alvo. O ataque imediato só ocorre se o intervalo já tiver acabado, o que fecha a brecha da retirada gratuita.
 
