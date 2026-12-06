@@ -35,6 +35,8 @@ const LUGARES_DO_2O_CIRCULO := 12
 ## Só entra no espalhamento quem está a até esta distância do primeiro do grupo: quem ainda anda até
 ## a presa continua no ponto real dele.
 const ALCANCE_DO_GRUPO := 2.0
+## Só vira grupo de atacantes, para o contador, de tantos para cima.
+const MINIMO_PARA_CONTAR := 3
 ## As peças espalhadas são caixas de cor lisa e uma na frente da outra viram um borrão só: nos lugares
 ## de ordem ímpar do grupo a peça fica mais escura, para dar para ver onde uma acaba e outra começa.
 const ESCURECER_NO_GRUPO := 0.3
@@ -63,6 +65,10 @@ var _quadro := 0
 var _pontos_dos_grupos: Dictionary = {}
 var _lugares_dos_grupos: Dictionary = {}
 var _marcas_velhas: Array[int] = []
+## Os grupos de atacantes do último quadro com `MINIMO_PARA_CONTAR` ou mais: o ponto real do primeiro
+## (no mapa) e quantos entraram. Refeitos no lugar a cada `atualizar`.
+var _centros_dos_grupos := PackedVector2Array()
+var _quantos_dos_grupos := PackedInt32Array()
 
 
 ## O que o desenho sabe de cada inimigo de um quadro ao outro.
@@ -128,7 +134,30 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_S
 		for i in range(_usadas[linha], pecas.size()):
 			if pecas[i].visible:
 				pecas[i].visible = false
+	_centros_dos_grupos.clear()
+	_quantos_dos_grupos.clear()
+	for atacada in _pontos_dos_grupos:
+		if _lugares_dos_grupos[atacada] >= MINIMO_PARA_CONTAR:
+			_centros_dos_grupos.append(_pontos_dos_grupos[atacada])
+			_quantos_dos_grupos.append(_lugares_dos_grupos[atacada])
 	_esquecer_quem_saiu()
+
+
+## Os grupos de 3 ou mais atacando a mesma unidade, com a mesma conta do espalhamento: `centro`
+## (ponto do mapa do primeiro do grupo) e `quantos`. Para os testes; o desenho lê os vetores abaixo.
+func grupos_de_atacantes() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for i in _centros_dos_grupos.size():
+		lista.append({"centro": _centros_dos_grupos[i], "quantos": _quantos_dos_grupos[i]})
+	return lista
+
+
+func centros_dos_grupos() -> PackedVector2Array:
+	return _centros_dos_grupos
+
+
+func quantos_dos_grupos() -> PackedInt32Array:
+	return _quantos_dos_grupos
 
 
 ## Onde a peça do inimigo está, no mundo, no último `atualizar` (já com o lugar no grupo e a

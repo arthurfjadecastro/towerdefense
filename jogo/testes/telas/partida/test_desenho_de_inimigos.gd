@@ -408,3 +408,38 @@ func test_quem_nao_esta_num_grupo_fica_na_cor_normal() -> void:
 	var sozinho := _inimigo(1, 0, 10.0)
 	desenho.atualizar(_lista([sozinho]), 0.0)
 	assert_eq(_cor_da_peca(0), (DesenhoDeInimigos.CORES[INFANTARIA] as Color).lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1))
+
+
+# O contador de atacantes: a mesma contagem do espalhamento.
+
+func test_grupos_de_atacantes_so_conta_de_3_para_cima_com_o_centro_no_ponto_do_primeiro() -> void:
+	desenho.atualizar(_atacantes(2), 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0, "2 atacantes: sem grupo")
+	desenho.atualizar(_atacantes(3), 0.0)
+	var grupos := desenho.grupos_de_atacantes()
+	assert_eq(grupos.size(), 1)
+	assert_eq(grupos[0]["quantos"], 3)
+	assert_almost_eq(grupos[0]["centro"] as Vector2, Vector2(0, -15), Vector2.ONE * 0.0001)
+
+
+func test_um_que_morre_baixa_a_conta_no_quadro_seguinte_e_desfeito_o_grupo_ele_some() -> void:
+	var lista := _atacantes(10)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 10)
+	lista.remove_at(4)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 9)
+	desenho.atualizar(_lista([lista[0]]), 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0)
+
+
+func test_quem_anda_longe_do_grupo_nao_entra_na_conta_e_presas_diferentes_sao_grupos_diferentes() -> void:
+	var lista := _atacantes(3, 7)
+	lista[2].pos = Vector2(0, -25)
+	desenho.atualizar(lista, 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 0, "só 2 no grupo")
+	var duas_presas := _atacantes(3, 7) + _atacantes(3, 9, Vector2(5, -15))
+	for i in duas_presas.size():
+		duas_presas[i].id = i + 1
+	desenho.atualizar(duas_presas, 0.0)
+	assert_eq(desenho.grupos_de_atacantes().size(), 2)

@@ -16,6 +16,15 @@ const LARGURA_BASE_DA_TELA := 1080.0
 const COR_DO_FUNDO := Color(0, 0, 0, 0.6)
 const COR_DO_JOGADOR := Color(0.3, 0.85, 0.35)
 const COR_DO_INIMIGO := Color(0.9, 0.3, 0.25)
+## O `xN` dos atacantes da mesma unidade (3 ou mais), acima da borda de trás do grupo: do lado
+## oposto ao da unidade atacada, para não cobrir a barra dela nem o número da tropa.
+const TAMANHO_DO_CONTADOR := 30
+const COR_DO_CONTADOR := Color(1, 0.55, 0.5)
+const COR_DO_CONTORNO_DO_CONTADOR := Color(0.25, 0.05, 0.05)
+const CONTORNO_DO_CONTADOR := 6
+## Do topo das peças da borda de trás do grupo até o centro do texto, na base de 1080.
+const FOLGA_DO_CONTADOR := 22.0
+const LARGURA_DO_CONTADOR := 200.0
 
 ## Quantas vezes o desenho foi pedido e quantas vezes ele rodou (os testes conferem).
 var pedidos_de_redesenho := 0
@@ -27,6 +36,10 @@ var _do_jogador := PackedByteArray()
 var _novos_centros := PackedVector2Array()
 var _novas_fracoes := PackedFloat32Array()
 var _novos_do_jogador := PackedByteArray()
+var _centros_dos_contadores := PackedVector2Array()
+var _quantos_dos_contadores := PackedInt32Array()
+var _novos_centros_dos_contadores := PackedVector2Array()
+var _novos_quantos_dos_contadores := PackedInt32Array()
 
 
 func _init() -> void:
@@ -58,9 +71,23 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 			var altura: float = (DesenhoDeInimigos.TAMANHOS[inimigo.ficha.linha] as Vector3).y
 			_acrescentar(vista.camera.unproject_position(Vector3(ponto.x, altura, ponto.y)),
 					inimigo.vida / inimigo.ficha.vida, false, escala)
+	_novos_centros_dos_contadores.clear()
+	_novos_quantos_dos_contadores.clear()
+	if desenho != null:
+		var centros := desenho.centros_dos_grupos()
+		var quantos := desenho.quantos_dos_grupos()
+		for i in centros.size():
+			# A borda de trás do grupo: o 2º círculo, afastado da câmera, na altura das peças.
+			var tras := Vector3(centros[i].x, 1.2, centros[i].y - DesenhoDeInimigos.RAIO_DO_2O_CIRCULO)
+			_novos_centros_dos_contadores.append(vista.camera.unproject_position(tras) - Vector2(0, FOLGA_DO_CONTADOR * escala))
+			_novos_quantos_dos_contadores.append(quantos[i])
 	if (_novos_centros == _centros and _novas_fracoes == _fracoes
-			and _novos_do_jogador == _do_jogador):
+			and _novos_do_jogador == _do_jogador
+			and _novos_centros_dos_contadores == _centros_dos_contadores
+			and _novos_quantos_dos_contadores == _quantos_dos_contadores):
 		return
+	_centros_dos_contadores = _novos_centros_dos_contadores.duplicate()
+	_quantos_dos_contadores = _novos_quantos_dos_contadores.duplicate()
 	_centros = _novos_centros.duplicate()
 	_fracoes = _novas_fracoes.duplicate()
 	_do_jogador = _novos_do_jogador.duplicate()
@@ -76,6 +103,14 @@ func barras() -> Array[Dictionary]:
 	return lista
 
 
+## Para os testes: o centro e o texto de cada contador.
+func contadores() -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for i in _centros_dos_contadores.size():
+		lista.append({"centro": _centros_dos_contadores[i], "texto": "x%d" % _quantos_dos_contadores[i]})
+	return lista
+
+
 func _draw() -> void:
 	desenhos += 1
 	var escala := _escala()
@@ -85,6 +120,16 @@ func _draw() -> void:
 		draw_rect(Rect2(canto, tamanho), COR_DO_FUNDO)
 		var cor := COR_DO_JOGADOR if _do_jogador[i] == 1 else COR_DO_INIMIGO
 		draw_rect(Rect2(canto, Vector2(tamanho.x * _fracoes[i], tamanho.y)), cor)
+	var fonte := get_theme_default_font()
+	var tamanho_da_fonte := roundi(TAMANHO_DO_CONTADOR * escala)
+	var largura := LARGURA_DO_CONTADOR * escala
+	for i in _centros_dos_contadores.size():
+		var texto := "x%d" % _quantos_dos_contadores[i]
+		var linha_de_base := _centros_dos_contadores[i] + Vector2(-largura / 2.0,
+				(fonte.get_ascent(tamanho_da_fonte) - fonte.get_descent(tamanho_da_fonte)) / 2.0)
+		draw_string_outline(fonte, linha_de_base, texto, HORIZONTAL_ALIGNMENT_CENTER, largura, tamanho_da_fonte,
+				roundi(CONTORNO_DO_CONTADOR * escala), COR_DO_CONTORNO_DO_CONTADOR)
+		draw_string(fonte, linha_de_base, texto, HORIZONTAL_ALIGNMENT_CENTER, largura, tamanho_da_fonte, COR_DO_CONTADOR)
 
 
 func _acrescentar(topo_na_tela: Vector2, fracao: float, do_jogador: bool, escala: float) -> void:
