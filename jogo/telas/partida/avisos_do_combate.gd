@@ -174,6 +174,8 @@ func _vida_perdida(evento: Evento) -> void:
 		versao += 1
 	_falta_o_marcador = DURACAO_DO_MARCADOR
 	_vidas_do_marcador += evento.valor
+	# O número do marcador mudou: quem desenha precisa reler o texto.
+	versao += 1
 	if evento.rota >= 0 and evento.rota < _perdidas.size():
 		if _faltam_as_rotas[evento.rota] <= 0.0:
 			versao += 1

@@ -244,6 +244,17 @@ func test_o_marcador_o_texto_e_a_travessia_aparecem_e_somem_com_o_aviso() -> voi
 	assert_false(desenho.travessia_visivel(2))
 
 
+func test_o_texto_do_marcador_acompanha_uma_segunda_chegada_em_outro_quadro() -> void:
+	var desenho := _desenho_dos_avisos()
+	avisos.receber([_chegada(0)] as Array[Evento], partida)
+	desenho.atualizar(avisos, partida)
+	assert_eq(desenho.texto_do_marcador(), "-1")
+	avisos.avancar(0.5)
+	avisos.receber([_chegada(0)] as Array[Evento], partida)
+	desenho.atualizar(avisos, partida)
+	assert_eq(desenho.texto_do_marcador(), "-2", "o desenho relê o texto")
+
+
 func test_o_marcador_fica_no_portao_e_a_travessia_vai_do_fim_da_rota_ao_portao() -> void:
 	var desenho := _desenho_dos_avisos()
 	var marcador: MeshInstance3D = desenho.get_node("MarcadorDeVida")
