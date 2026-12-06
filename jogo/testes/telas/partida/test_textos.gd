@@ -27,8 +27,17 @@ func test_inimigo_usa_o_plural_da_tabela_e_cai_na_regra_do_s_se_nao_achar() -> v
 	assert_eq(Textos.contagem_de_inimigo(2, "Inimigo de teste"), "2 Inimigo de testes")
 
 
-func test_todo_inimigo_dos_dados_tem_plural_na_tabela() -> void:
-	for id in Catalogo.INIMIGOS:
-		var nome := Catalogo.unidade(id).nome
-		assert_true(Textos.PLURAIS_DOS_INIMIGOS.has(nome), "plural de %s" % nome)
-		assert_ne(Textos.PLURAIS_DOS_INIMIGOS[nome], nome, "o plural de %s difere do singular" % nome)
+func test_todo_inimigo_da_pasta_de_dados_tem_plural_na_tabela() -> void:
+	# Lista a pasta, não o `Catalogo`: um inimigo novo fora da lista do catálogo também tem de entrar.
+	# No export os arquivos aparecem como `.tres.remap`.
+	var achados := 0
+	for arquivo in DirAccess.get_files_at("res://dados/inimigos"):
+		var nome_do_arquivo := arquivo.trim_suffix(".remap")
+		if not nome_do_arquivo.ends_with(".tres"):
+			continue
+		var ficha := load("res://dados/inimigos/" + nome_do_arquivo) as FichaUnidade
+		assert_not_null(ficha, nome_do_arquivo)
+		achados += 1
+		assert_true(Textos.PLURAIS_DOS_INIMIGOS.has(ficha.nome), "plural de %s (%s)" % [ficha.nome, nome_do_arquivo])
+		assert_ne(Textos.PLURAIS_DOS_INIMIGOS.get(ficha.nome, ficha.nome), ficha.nome, "o plural de %s difere do singular" % ficha.nome)
+	assert_gte(achados, Catalogo.INIMIGOS.size(), "a pasta tem pelo menos os inimigos do catálogo")
