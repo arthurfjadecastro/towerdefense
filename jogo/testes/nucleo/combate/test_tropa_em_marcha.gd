@@ -463,3 +463,51 @@ func test_a_tropa_eliminada_sai_do_registro_do_bloqueio_de_quem_outra_tropa_bloq
 	_ate_a_chamada(222)
 	assert_false(partida.tropas.em_campo.has(a))
 	assert_eq(e.ao_alcance_de, [] as Array[int], "não sobra o id dela")
+
+
+## Torre no ponto 1, (10,-10), raio 12, e um inimigo de vida 100 nascido em s = 0; com `tropa`,
+## uma tropa de 2 infantarias em s = 19, criada depois dele, mandada para s = 1 (18 u, chega na 360).
+## O inimigo entra no raio da torre perto de s = 8,4 e cruza a tropa perto da 190, em s = 9,5,
+## dentro do raio.
+func _cena_da_torre(com_tropa: bool) -> Array:
+	var p := Partida.new(Fabrica.fase_de_teste())
+	assert_eq(p.construir_torre(1), Recusa.NENHUMA)
+	var inimigo := p.criar_inimigo(Fabrica.inimigo(), 0)
+	var tropa: Tropa = null
+	if com_tropa:
+		tropa = Fabrica.tropa_parada_na_rota_0(p, 19.0)
+		assert_eq(p.mover_tropa(tropa.id, Vector2(0, -24)), Recusa.NENHUMA)
+	return [p, inimigo, tropa]
+
+
+func test_a_torre_atira_igual_no_inimigo_que_cruza_a_tropa_em_marcha() -> void:
+	# Decisão #156 (opção A), nas palavras do John: "A torre é exceção: ela continua atacando
+	# enquanto a tropa está passando, mesmo que seja por outra tropa, só do jogador." A mesma cena
+	# com e sem a tropa, passo a passo: a trava e a mira da torre, as flechas, a vida do inimigo e o
+	# abate são os mesmos; a tropa não muda nada.
+	var sem: Array = _cena_da_torre(false)
+	var com: Array = _cena_da_torre(true)
+	partida = com[0]
+	var p_sem: Partida = sem[0]
+	var inimigo_sem: Inimigo = sem[1]
+	var inimigo_com: Inimigo = com[1]
+	var tropa: Tropa = com[2]
+	var torre_sem: Torre = p_sem.torres.no_ponto(1)
+	var torre_com: Torre = partida.torres.no_ponto(1)
+	var cruzou := false
+	for n in range(1, 361):
+		p_sem.avancar_passo()
+		partida.avancar_passo()
+		var contexto := "chamada %d" % n
+		assert_eq([torre_com.alvo, torre_com.na_mira, torre_com.espera], [torre_sem.alvo, torre_sem.na_mira, torre_sem.espera], contexto)
+		assert_eq(partida.projeteis.em_voo.size(), p_sem.projeteis.em_voo.size(), contexto)
+		assert_eq(partida.inimigos.has(inimigo_com), p_sem.inimigos.has(inimigo_sem), contexto)
+		if partida.inimigos.has(inimigo_com):
+			assert_eq([inimigo_com.s, inimigo_com.vida], [inimigo_sem.s, inimigo_sem.vida], contexto)
+			if tropa.unidades[0].pos.distance_to(partida.mapa.ponto_do(inimigo_com)) < 1.0 and torre_com.alvo == inimigo_com.id:
+				cruzou = true
+		_fora_do_combate(tropa, contexto)
+	assert_true(cruzou, "ele cruzou a tropa com a torre travada nele")
+	assert_false(partida.inimigos.has(inimigo_com), "a torre o matou")
+	assert_eq(partida.registro.abates_por_fonte[Fonte.Tipo.TORRE], 1)
+	assert_eq(partida.registro.abates_por_fonte, p_sem.registro.abates_por_fonte)
