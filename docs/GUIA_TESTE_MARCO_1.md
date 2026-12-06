@@ -15,7 +15,7 @@
 3. Na tela inicial, anote a versão escrita embaixo. Os dois precisam testar a mesma.
 4. Toque em **Jogar**.
 
-**Um pedido:** o jogo ainda não foi medido num celular de verdade. Se ficar lento ou travar, anote em que onda foi e se estava em 2x.
+**Um pedido:** o jogo ainda não foi medido num celular de verdade. Agora ele mede sozinho (veja "Como ler a medida de desempenho", abaixo), mas se ficar lento ou travar, anote também em que onda foi e se estava em 2x: o número diz quanto, a sua anotação diz onde.
 
 ## O que dá para fazer nesta versão
 
@@ -161,6 +161,23 @@ Para ler o registro:
 - "Por fonte" segue a ordem infantaria, arqueiro, cavalaria, torre.
 - "Composição de cada compra" usa I, A e C (infantaria, arqueiro, cavalaria). Exemplo: `2I+2A` são 2 infantarias e 2 arqueiros.
 - A duração e o começo das ondas vêm em passos; 20 passos são 1 segundo. Por exemplo, 15 909 passos são 13 min 15 s. A tela de resultado já mostra o tempo em minutos.
+
+### Como ler a medida de desempenho
+
+No fim do registro há três linhas que dizem se o jogo rodou liso no seu celular. Exemplo:
+
+```
+quadros por segundo em 1x: 58 (pior quadro 41 ms; 12 lentos de 20431)
+quadros por segundo em 2x: 55 (pior quadro 64 ms; 30 lentos de 5120)
+quadros descartados por volta ao jogo: 2
+```
+
+- **Quadros por segundo** é quantas imagens o jogo desenha a cada segundo, na média da partida. Acima de 50, está liso. Abaixo de 30, está lento e dá para sentir. Entre os dois, dá para jogar, mas já não é liso. Há uma linha para o jogo em 1x e outra para o jogo em 2x. Pausa não entra na conta. Se você não usou o 2x, a linha dele diz `sem medida`.
+- **Pior quadro** é a imagem que mais demorou, em milésimos de segundo (ms). Quanto menor, melhor. No exemplo, a pior demorou 41 ms: foi um pequeno engasgo.
+- **Lentos** são os quadros que demoraram demais (mais de 33 ms). O número depois de "de" é o total de quadros medidos. No exemplo, 12 de 20431: quase nenhum. Se os lentos forem muitos, o jogo estava engasgando.
+- **Quadros descartados por volta ao jogo** são as vezes em que você saiu da aba ou do aplicativo e voltou. Esses quadros não são culpa do jogo e ficam de fora da média. Um número pequeno é normal.
+
+Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em que onda sentiu travar, se sentiu.
 
 ## O que ainda é provisório
 
