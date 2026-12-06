@@ -621,3 +621,40 @@ func test_o_pior_texto_com_andando_cabe_na_faixa_sem_corte() -> void:
 	assert_lte(texto.get_global_rect().size.x, 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
 	assert_lte(faixa.get_global_rect().size.y, float(TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA), "cabe na área reservada")
 	assert_lte(faixa.get_global_rect().end.y, 1920.0)
+
+
+## O texto mais longo possível (tropa 10, 10 unidades das três linhas, andando) quebra em duas linhas e a
+## faixa fica no lugar certo já no primeiro quadro, sem cruzar a barra de ações nem os sinalizadores.
+func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_muda_do_1o_ao_2o_quadro() -> void:
+	for altura in [1920, 2340, 2520, 1440]:
+		var tela := await _montar(altura)
+		var fichas: Array = []
+		for i in 4:
+			fichas.append(Fabrica.infantaria())
+			fichas.append(Fabrica.arqueiro())
+		fichas.append(Fabrica.cavalaria())
+		fichas.append(Fabrica.cavalaria())
+		tela.partida.economia.comida = 100000
+		for i in 9:
+			_tropa_no_ponto(tela)
+		var tropa := Fabrica.tropa_parada(tela.partida, Fabrica.lista(fichas), Posicao.na_rota(0, 10.0))
+		assert_eq(tropa.id, 10, "ajuste o número de tropas de enchimento")
+		assert_eq(tela.partida.mover_tropa(tropa.id, Vector2(-15, 0)), Recusa.NENHUMA)
+		tela._selecao.tropa = tropa.id
+		tela._process(0.0)
+		await wait_process_frames(1)
+		var faixa: Control = tela.get_node("%FaixaDaSelecao")
+		var texto: Label = tela.get_node("%TextoDaSelecao")
+		assert_true(texto.text.ends_with("andando (não luta até chegar)"), texto.text)
+		assert_eq(texto.get_line_count(), 2, "duas linhas em %d" % altura)
+		var primeiro := faixa.get_global_rect()
+		var rect := primeiro
+		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
+		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "fora da barra do topo em %d" % altura)
+		assert_false(rect.intersects(tela.get_node("%BarraDeAcoes").get_global_rect()), "fora da barra de ações em %d" % altura)
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+		await wait_process_frames(1)
+		tela._process(0.0)
+		await wait_process_frames(1)
+		assert_eq(faixa.get_global_rect(), primeiro, "a altura não muda do 1º para o 2º quadro em %d" % altura)
