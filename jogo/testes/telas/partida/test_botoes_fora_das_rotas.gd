@@ -193,6 +193,8 @@ func test_a_faixa_da_selecao_e_a_do_modo_nao_cruzam_nenhum_botao() -> void:
 		await wait_process_frames(1)
 		var modo: Rect2 = tela.get_node("%FaixaDoModo").get_global_rect()
 		assert_true(tela.get_node("%FaixaDoModo").visible)
+		for nome in NOMES:
+			assert_true(_botao(tela, nome).is_visible_in_tree(), "%s continua visível no modo bandeira em %d" % [nome, altura])
 		for rect in _rects(tela):
 			assert_false(rect.intersects(modo), "faixa do modo em %d" % altura)
 		tela._paineis.fechar()
