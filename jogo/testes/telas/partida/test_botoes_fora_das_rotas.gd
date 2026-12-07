@@ -56,10 +56,10 @@ func _um_rect_cruza(poligono: PackedVector2Array, rects: Array[Rect2]) -> bool:
 	return false
 
 
-func _unidades(quantas: int) -> Array[FichaUnidade]:
+func _unidades(quantas: int, ficha: FichaUnidade = null) -> Array[FichaUnidade]:
 	var lista: Array[FichaUnidade] = []
 	for _i in quantas:
-		lista.append(Fabrica.infantaria())
+		lista.append(ficha if ficha != null else Fabrica.infantaria())
 	return lista
 
 
@@ -231,24 +231,28 @@ func test_o_tempo_fica_na_metade_esquerda_e_os_comandos_na_direita_um_grupo_em_c
 
 # --- As tropas paradas no fim das rotas e no portão ---
 
+## A cavalaria tem a maior caixa (1,0 x 1,4 contra 0,8 x 0,8 da infantaria): a tropa de 10 dela é a que
+## mais se espalha e a que mais perto chega dos botões.
 func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_fora_dos_botoes_e_o_toque_as_seleciona() -> void:
-	for altura in ALTURAS:
-		var tela := await _montar(altura)
-		var tropas: Array[Tropa] = []
-		for rota in tela.partida.mapa.rotas.size():
-			for falta in FALTAS_PARA_O_FIM:
-				var s := tela.partida.mapa.rotas[rota].comprimento - falta
-				tropas.append(Fabrica.tropa_parada(tela.partida, _unidades(10), Posicao.na_rota(rota, s)))
-		for _vaga in 3:
-			tropas.append(Fabrica.tropa_parada(tela.partida, _unidades(10), Posicao.no_castelo(tela.partida.mapa.portao)))
-		var rects := _rects(tela)
-		for tropa in tropas:
-			var area := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
-			for rect in rects:
-				assert_false(area.intersects(rect), "tropa %d cruza um botão em %d (%s e %s)" % [tropa.id, altura, area, rect])
-		for tropa in tropas:
-			tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
-			assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d em %d" % [tropa.id, altura])
+	for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
+		for altura in ALTURAS:
+			var tela := await _montar(altura)
+			var tropas: Array[Tropa] = []
+			for rota in tela.partida.mapa.rotas.size():
+				for falta in FALTAS_PARA_O_FIM:
+					var s := tela.partida.mapa.rotas[rota].comprimento - falta
+					tropas.append(Fabrica.tropa_parada(tela.partida, _unidades(10, ficha), Posicao.na_rota(rota, s)))
+			for _vaga in 3:
+				tropas.append(Fabrica.tropa_parada(tela.partida, _unidades(10, ficha), Posicao.no_castelo(tela.partida.mapa.portao)))
+			var rects := _rects(tela)
+			var linha: String = FichaUnidade.Linha.find_key(ficha.linha)
+			for tropa in tropas:
+				var area := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
+				for rect in rects:
+					assert_false(area.intersects(rect), "tropa %d (%s) cruza um botão em %d (%s e %s)" % [tropa.id, linha, altura, area, rect])
+			for tropa in tropas:
+				tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+				assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d (%s) em %d" % [tropa.id, linha, altura])
 
 
 # --- Com painel aberto os dois grupos somem ---
