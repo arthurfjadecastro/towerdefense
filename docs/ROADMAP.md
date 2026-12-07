@@ -88,16 +88,23 @@ Etapas de uma sprint, nesta ordem: **planejamento → execução → revisão �
 
 **Ponto de ouro:** Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1.
 
-**De onde ela vem:** do teste da Sprint 1. O jogo faz o que o GDD diz; jogando, o John e o Arthur pediram regras diferentes em três pontos. Regra nova não é correção: entra aqui, com as perguntas respondidas.
+**De onde ela vem:** do teste da Sprint 1. O jogo faz o que o GDD diz; jogando, o John e o Arthur pediram regras diferentes em três pontos. Regra nova não é correção: entra aqui.
 
-| # | História | Issue | Depende de |
+**Quando começa (#186, pedido do John):** só depois de duas coisas, nesta ordem:
+
+1. o GDD novo do John estar no repositório, em `GGD oficial/` (ele prevê trazer em 08/12);
+2. Arthur e John refinarem juntos as histórias abaixo, à luz do GDD novo, sem dúvida aberta.
+
+Até lá nenhuma história da Sprint 2 é desenvolvida. O John está de acordo com esta organização (#185).
+
+| # | História | Issue | O que já está decidido |
 |---|---|---|---|
-| 1 | Como produtores, queremos jogar a mesma versão do Marco 1 e registrar o veredito das hipóteses, para decidir se o núcleo segue | a registrar na abertura da sprint | Versão de corte do Marco 1; roteiro do teste (PR #56) |
-| 2 | Como gestores, queremos o Marco 1 homologado e na principal, para a pilha de PRs não ficar aberta | a registrar na abertura da sprint | Decisão do Arthur sobre como homologar a pilha |
-| 3 | Como gestores, queremos o GDD v0.11 juntado com as decisões de dezembro, para ter uma fonte só das regras | #125 | O John subir a v0.11 |
-| 4 | Como jogador, quero as tropas mandadas ao mesmo ponto em fila dentro da rota, para nenhuma ficar na área fora do caminho | #177 | Pedidos #171, #178 e #179 |
-| 5 | Como jogador, quero as tropas dentro da rota e a luta dividida em duelos, para enxergar quem luta com quem | #167 (duas histórias: os lugares e a repartição da luta; mostrar quem luta com quem) | Pedidos #172 e #173, mais três perguntas ainda por fazer; um protótipo para ver no celular antes de virar regra |
-| 6 | Antecipar a onda fora da janela de 15 segundos | pedido #181 | Só vira história se o John mudar a regra |
+| 1 | Como produtores, queremos jogar a mesma versão do Marco 1 e registrar o veredito das hipóteses, para decidir se o núcleo segue | a registrar no refinamento | Roteiro do teste (PR #56); a versão de corte é a do fim da Sprint 1 |
+| 2 | Como gestores, queremos o Marco 1 homologado e na principal, para a pilha de PRs não ficar aberta | a registrar no refinamento | Falta o Arthur decidir como homologar a pilha |
+| 3 | Como gestores, queremos o GDD novo juntado com as decisões de dezembro, para ter uma fonte só das regras | #125, #186 | O GDD novo do John é a versão seguinte; as decisões já escritas na v0.10 (PRs #126, #127, #134) são levadas para ele |
+| 4 | Como jogador, quero as tropas mandadas ao mesmo ponto em fila dentro da rota, para nenhuma ficar na área fora do caminho | #177 | #171: fila, uma atrás da outra; #178: o alcance é medido do ponto da fila, o mesmo para todas; #179: no portão fica lado a lado, como hoje |
+| 5 | Como jogador, quero enxergar quem luta com quem na batalha | #167 | #172 e #173: a repartição da luta fica **como hoje**, dos dois lados (quem sobra ataca o mais próximo; as unidades que sobram vão no inimigo mais avançado). O que sobra da #167 (lutar dentro da rota e mostrar quem luta com quem) é assunto do refinamento |
+| 6 | Como jogador, quero chamar a próxima onda assim que eliminar a atual, para não ficar esperando parado | a registrar no refinamento | #181: o sinalizador aparece nos últimos 15 s ou quando morre o último inimigo da onda, o que vier primeiro; os inimigos passam a entrar distribuídos ao longo do tempo da onda |
 
 Os números de desempenho do celular entram pela história 1: o registro da partida já mede (#169).
 
@@ -158,6 +165,7 @@ Quem decide o ajuste são vocês.
 
 | Data | Sprint | O que mudou | Por quê |
 |---|---|---|---|
+| 2026-12-07 | 1 | A Sprint 2 ganhou uma porta de entrada: só começa com o GDD novo do John no repositório e as histórias refinadas pelos dois. As histórias da Sprint 2 passam a trazer o que o John já decidiu | Respostas do John aos pedidos #171, #172, #173, #178, #179, #181 e #185, e a issue #186 |
 | 2026-12-06 | 1 | Sai o Marco 0: a preparação fica dentro da Sprint 1 do Marco 1. Cada marco passa a ter sprints de 1 a N, cada uma com um ponto de ouro. Entra a visão das sprints 1 a 6, as histórias previstas da Sprint 2 e a regra de onde colocar o que chega de novo | A Sprint 1 construiu o Marco 1 inteiro, e o teste dele trouxe pedidos de regra nova (fila, duelos, antecipação). Pedido do Arthur (#183) |
 | 2026-12-03 | 1 | Esteira publicada; Sprint 1 criada no GitHub; a história "decisões D1–D11" virou 11 pedidos de resposta; "Revisão crítica de gameplay" no backlog futuro (#34) | Publicação da esteira (#1) |
 | 2026-12-01 | 1 | Roadmap criado; MVP em 3 marcos + preparação | Propostas P0 e escopo v1.0 |
