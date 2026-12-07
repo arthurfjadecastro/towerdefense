@@ -42,6 +42,9 @@ const ALTURA_DO_PONTO_DE_TORRE := 0.3
 const ESPESSURA := 0.02
 ## Lados do polígono que representa um disco (junta da rota, ponto de torre) nas medidas da tela.
 const LADOS_DO_DISCO := 16
+## O polígono é circunscrito (o raio dos vértices é maior que o do disco): o erro das medidas fica
+## contra quem se afasta de uma rota ou de um ponto de torre, nunca a favor.
+const FATOR_DO_DISCO_CIRCUNSCRITO := 1.0 / cos(PI / LADOS_DO_DISCO)
 ## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
 ## O círculo do castelo fica um fio acima das rotas, que terminam na borda dele.
 const Y_DO_CHAO := -0.02
@@ -265,7 +268,7 @@ func area_do_ponto_de_torre_na_tela(indice: int) -> Rect2:
 	var centro := _fase.pontos_de_torre[indice]
 	for passo in LADOS_DO_DISCO:
 		var angulo := TAU * passo / LADOS_DO_DISCO
-		var ponto := na_tela(centro + Vector2(cos(angulo), sin(angulo)) * RAIO_DO_PONTO_DE_TORRE)
+		var ponto := na_tela(centro + Vector2(cos(angulo), sin(angulo)) * RAIO_DO_PONTO_DE_TORRE * FATOR_DO_DISCO_CIRCUNSCRITO)
 		area = Rect2(ponto, Vector2.ZERO) if passo == 0 else area.expand(ponto)
 	return area
 
@@ -286,7 +289,7 @@ func faixa_da_rota_na_tela(indice: int) -> Array[PackedVector2Array]:
 		var junta := PackedVector2Array()
 		for passo in LADOS_DO_DISCO:
 			var angulo := TAU * passo / LADOS_DO_DISCO
-			junta.append(na_tela(ponto + Vector2(cos(angulo), sin(angulo)) * meia))
+			junta.append(na_tela(ponto + Vector2(cos(angulo), sin(angulo)) * meia * FATOR_DO_DISCO_CIRCUNSCRITO))
 		faixa.append(junta)
 	return faixa
 

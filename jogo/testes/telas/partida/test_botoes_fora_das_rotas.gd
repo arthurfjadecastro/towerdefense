@@ -78,6 +78,12 @@ func test_a_faixa_da_rota_na_tela_tem_um_poligono_por_trecho_junta_e_travessia_c
 				"perto da borda ainda dentro")
 		assert_false(Geometry2D.is_point_in_polygon(tela.vista.na_tela(meio + lado * (fase.largura_da_rota / 2.0 + 0.3)), faixa[0]),
 				"logo depois da borda, fora")
+		# A junta é um disco: o polígono a envolve por fora (o erro nunca joga o botão para dentro da rota).
+		var junta := faixa[pontos.size()]
+		for passo in 16:
+			var angulo := TAU * (passo + 0.5) / 16.0
+			var na_borda := pontos[0] + Vector2(cos(angulo), sin(angulo)) * (fase.largura_da_rota / 2.0 - 0.01)
+			assert_true(Geometry2D.is_point_in_polygon(tela.vista.na_tela(na_borda), junta), "a borda da junta, direção %d, rota %d" % [passo, rota])
 		var travessia := faixa[pontos.size() - 1]
 		var da_travessia := (pontos[pontos.size() - 1] + fase.portao) / 2.0
 		assert_true(Geometry2D.is_point_in_polygon(tela.vista.na_tela(da_travessia), travessia), "o meio da travessia")
