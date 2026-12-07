@@ -11,6 +11,7 @@ const Painel := DonoDosPaineis.PainelAberto
 const ALTURAS := [1440, 1700, 1800, 1876, 1900, 1920, 2160, 2340, 2520, 3000]
 const NOMES := ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]
 const NIVEL_MAXIMO := 2
+const PASSO_DA_VARREDURA := 20
 ## Quanto falta, em unidades do mapa, para o fim da rota: o último trecho, onde a captura do Arthur mostrou as tropas atrás dos botões.
 const FALTAS_PARA_O_FIM: Array[float] = [3.0, 8.0, 13.0]
 
@@ -133,6 +134,34 @@ func test_nenhum_botao_cruza_o_castelo_os_pontos_de_torre_as_torres_os_sinalizad
 		for rect in rects:
 			for obstaculo in obstaculos:
 				assert_false(rect.intersects(obstaculo), "%s cruza %s em %d" % [rect, obstaculo, altura])
+
+
+## A regra vale em toda altura de 1440 a 3000, não só nas dez de cima (a folga do canto esquerdo é de
+## poucos pixels): varredura de `PASSO_DA_VARREDURA` em `PASSO_DA_VARREDURA` px, só com as conferências
+## leves.
+func test_em_toda_altura_de_1440_a_3000_os_botoes_ficam_fora_das_rotas_do_castelo_das_torres_e_dos_sinalizadores() -> void:
+	var falhas: Array[String] = []
+	for altura in range(1440, 3001, PASSO_DA_VARREDURA):
+		var tela := await _montar(altura)
+		var rects := _rects(tela)
+		for rect in rects:
+			if rect.size.x < 120.0 or rect.size.y < 120.0 or not Rect2(0, 0, 1080, altura).encloses(rect):
+				falhas.append("%d: %s fora da tela ou menor que 120" % [altura, rect])
+		for rota in tela.partida.mapa.rotas.size():
+			for poligono in tela.vista.faixa_da_rota_na_tela(rota):
+				if _um_rect_cruza(poligono, rects):
+					falhas.append("%d: rota %d" % [altura, rota])
+					break
+		var obstaculos: Array[Rect2] = [tela.vista.area_do_castelo_na_tela()]
+		for indice in tela.partida.mapa.pontos_de_torre.size():
+			obstaculos.append(tela.vista.area_do_ponto_de_torre_na_tela(indice))
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			obstaculos.append(sinalizador.get_global_rect())
+		for obstaculo in obstaculos:
+			for rect in rects:
+				if rect.intersects(obstaculo):
+					falhas.append("%d: %s cruza %s" % [altura, rect, obstaculo])
+	assert_eq(falhas, [] as Array[String], "alturas com botão onde não pode")
 
 
 func test_a_faixa_da_selecao_e_a_do_modo_nao_cruzam_nenhum_botao() -> void:
