@@ -164,6 +164,28 @@ func test_em_toda_altura_de_1440_a_3000_os_botoes_ficam_fora_das_rotas_do_castel
 	assert_eq(falhas, [] as Array[String], "alturas com botão onde não pode")
 
 
+## Depois da primeira onda o sinalizador da seguinte só aparece dentro da janela de antecipar (15 s antes
+## dela), e ele se põe sobre o começo da rota da onda: os botões também não o cruzam.
+func test_com_uma_onda_em_curso_e_o_sinalizador_da_seguinte_a_vista_os_botoes_nao_o_cruzam() -> void:
+	for altura in [1440, 1876, 2520]:
+		var tela := await _montar(altura)
+		var ondas := tela.partida.ondas
+		ondas.iniciar_proxima(0)
+		assert_true(ondas.ja_comecou(), "a primeira onda começou")
+		tela.partida.relogio.passo = ondas.passos_para_a_proxima(0) - 10
+		assert_true(ondas.sinalizador_a_vista(tela.partida.relogio.passo), "dentro da janela de antecipar em %d" % altura)
+		tela._process(0.0)
+		await wait_process_frames(1)
+		var sinalizadores: Array[Node] = tela.get_node("%Sinalizadores").get_children()
+		assert_gt(sinalizadores.size(), 0, "o sinalizador da segunda onda em %d" % altura)
+		var rects := _rects(tela)
+		for sinalizador: Button in sinalizadores:
+			assert_true(sinalizador.visible)
+			assert_false(sinalizador.text.contains("Iniciar"), "já é o da onda seguinte, com a contagem (%s)" % sinalizador.text)
+			for rect in rects:
+				assert_false(rect.intersects(sinalizador.get_global_rect()), "%s cruza %s em %d" % [sinalizador.name, rect, altura])
+
+
 func test_a_faixa_da_selecao_e_a_do_modo_nao_cruzam_nenhum_botao() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
