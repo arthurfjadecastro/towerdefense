@@ -287,11 +287,19 @@ func test_dez_quadros_parados_nao_mudam_a_posicao_nem_enquadram_de_novo() -> voi
 	assert_eq(tela.enquadramentos, enquadramentos, "nenhum enquadramento (e nenhuma conta de posição) à toa")
 
 
-func test_ao_mudar_o_tamanho_da_tela_os_grupos_vao_para_os_cantos_novos() -> void:
+## Cada mudança de altura refaz os dois grupos: nenhuma das três rotas é cruzada, os quatro botões
+## cabem na tela e ficam onde uma tela montada já com essa altura os poria.
+func test_ao_mudar_o_tamanho_da_tela_os_dois_grupos_vao_para_os_cantos_novos_na_ida_na_volta_e_na_subida() -> void:
 	var tela := await _montar(1920)
-	_vp.size = Vector2i(1080, 1700)
-	await wait_process_frames(3)
-	var rects := _rects(tela)
-	for poligono in tela.vista.faixa_da_rota_na_tela(2):
-		assert_false(_um_rect_cruza(poligono, rects), "depois de mudar para 1700")
-	assert_lte(rects[2].end.y, 1700.0 - 96.0 - TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA + 1.0, "acima da faixa de baixo")
+	var janela := _vp
+	for altura in [1700, 1900, 2340]:
+		janela.size = Vector2i(1080, altura)
+		await wait_process_frames(3)
+		var rects := _rects(tela)
+		for rota in tela.partida.mapa.rotas.size():
+			for poligono in tela.vista.faixa_da_rota_na_tela(rota):
+				assert_false(_um_rect_cruza(poligono, rects), "rota %d depois de mudar para %d" % [rota, altura])
+		for rect in rects:
+			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "%s dentro da tela em %d" % [rect, altura])
+		var nova := await _montar(altura)
+		assert_eq(rects, _rects(nova), "mesmo lugar que uma tela montada com %d" % altura)
