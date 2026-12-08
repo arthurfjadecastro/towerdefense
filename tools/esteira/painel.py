@@ -4,6 +4,7 @@ Só lê (nunca escreve no GitHub). `coletar` nunca lança: se o GitHub falhar,
 devolve um painel utilizável com `erro` preenchido.
 """
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -63,25 +64,38 @@ class Painel:
 
 LIMITE_ATIVIDADE = 80
 LIMITE_TABELA_NO_MENU = 8
+AGORA, SEM_SPRINT, FUTURO = 0, 1, 2  # grupos de ordem do que espera a pessoa
 
 
 @dataclass
 class Item:
-    """Uma linha do que espera a pessoa: os campos da tabela (Issue, Atividade, Onde fica)."""
+    """Uma linha do que espera a pessoa: os campos da tabela (Issue, Atividade, Onde fica).
+
+    A atividade é `verbo: título` mais um complemento que nunca é cortado (opções e recomendação
+    de um pedido). Alertas não têm número nem verbo: o texto deles fica no `titulo`.
+    """
     numero: int | None
     link: str
-    atividade: str
+    verbo: str
+    titulo: str
     onde: str
-    grupo: int = 0  # 0 agora, 1 sem sprint, 2 futuro
+    complemento: str = ''
+    grupo: int = AGORA
     chave: tuple = (-1, 0)  # alertas (-1) vêm antes; depois, prioridade e número
+
+    def _titulo(self) -> str:
+        return self.titulo.strip() or '(sem título)'
+
+    @property
+    def atividade(self) -> str:
+        return f'{self.verbo}: {self._titulo()}{self.complemento}'
 
     @property
     def texto(self) -> str:
-        """A linha em texto corrido: a atividade com o número logo depois do verbo."""
+        """A linha em texto corrido, com o número logo depois do verbo (alerta: só o texto)."""
         if self.numero is None:
-            return self.atividade
-        verbo, sep, resto = self.atividade.partition(': ')
-        return f'{verbo}: #{self.numero} {resto}' if sep else f'#{self.numero} {self.atividade}'
+            return self.titulo
+        return f'{self.verbo}: #{self.numero} {self._titulo()}{self.complemento}'
 
 
 def _celula(texto: str, limite: int | None = None) -> str:
@@ -92,6 +106,15 @@ def _celula(texto: str, limite: int | None = None) -> str:
     return texto
 
 
+def _atividade_da_celula(i: Item) -> str:
+    """A atividade para a tabela: só o título é cortado; o complemento sempre aparece inteiro."""
+    inicio = f'{_celula(i.verbo)}: '
+    complemento = _celula(i.complemento)
+    espaco = max(LIMITE_ATIVIDADE - len(inicio) - len(complemento) - (1 if complemento else 0), 10)
+    sep = ' ' if complemento else ''
+    return f'{inicio}{_celula(i._titulo(), espaco)}{sep}{complemento}'
+
+
 def tabela(itens: list[Item], limite: int | None = None) -> list[str]:
     """Tabela Markdown (Issue, Atividade, Onde fica) só com os itens que têm número."""
     numerados = [i for i in itens if i.numero is not None]
@@ -100,14 +123,10 @@ def tabela(itens: list[Item], limite: int | None = None) -> list[str]:
     linhas = ['| Issue | Atividade | Onde fica |', '|---|---|---|']
     for i in numerados[:limite]:
         ref = f'[#{i.numero}]({i.link})' if i.link else f'#{i.numero}'
-        linhas.append(f'| {ref} | {_celula(i.atividade, LIMITE_ATIVIDADE)} | {_celula(i.onde)} |')
+        linhas.append(f'| {ref} | {_atividade_da_celula(i)} | {_celula(i.onde)} |')
     if limite is not None and len(numerados) > limite:
         linhas.append(f'… e mais {len(numerados) - limite}: diga "pendências"')
     return linhas
-
-
-def _atividade(verbo: str, titulo: str | None) -> str:
-    return f"{verbo}: {(titulo or '').strip() or '(sem título)'}"
 
 
 def _labels(x: dict) -> set[str]:
@@ -252,21 +271,22 @@ def _etapa_de(issue: dict) -> str | None:
     return next((e for e in ETAPAS if e != 'futuro' and e in _labels(issue)), None)
 
 
-def _onde(quando: str, issue: dict | None, tipo: str | None, bloqueadas: list[int] = ()) -> str:
-    partes = [quando, _marco_de(issue or {}), tipo] + [f'bloqueada por #{n}' for n in bloqueadas]
+def _onde(quando: str, issue: dict | None, tipo: str | None, bloqueadas: Sequence[int] = ()) -> str:
+    bloqueio = f"bloqueada por {', '.join(f'#{n}' for n in bloqueadas)}" if bloqueadas else None
+    partes = [quando, _marco_de(issue or {}), tipo, bloqueio]
     return ' · '.join(x for x in partes if x)
 
 
 def onde_fica(p: Painel, issue: dict) -> tuple[str, int]:
-    """O "Onde fica" de uma issue (só de dados do painel) e o grupo de ordem: 0 agora, 1 sem sprint, 2 futuro."""
+    """O "Onde fica" de uma issue (só de dados do painel) e o grupo de ordem (AGORA, SEM_SPRINT, FUTURO)."""
     bloqueadas = bloqueios(p, issue)
     if 'futuro' in _labels(issue):
-        return _onde('Futuro', issue, None, bloqueadas), 2
+        return _onde('Futuro', issue, None, bloqueadas), FUTURO
     marco = (issue.get('milestone') or {}).get('title')
     na_sprint = issue.get('number') in {i.get('number') for i in p.issues_sprint}
     if na_sprint or (marco and marco == _titulo_da_sprint(p)):
-        return _onde('Agora', issue, _etapa_de(issue), bloqueadas), 0
-    return _onde(marco or 'Sem sprint', issue, _etapa_de(issue), bloqueadas), 1
+        return _onde('Agora', issue, _etapa_de(issue), bloqueadas), AGORA
+    return _onde(marco or 'Sem sprint', issue, _etapa_de(issue), bloqueadas), SEM_SPRINT
 
 
 def _onde_de_pr(tipo: str) -> str:
@@ -412,17 +432,26 @@ _ETAPAS_DO_AGENTE = frozenset({'pronto-para-agente', 'testes-automaticos', 'homo
                                'aprovado-arthur'})
 
 
-def _atribuidas(p: Painel, ja_listadas: set[int]) -> list[Item]:
-    """Issues abertas (da sprint ou não) atribuídas à pessoa e ainda não listadas por outra regra."""
+def _atribuida_a(p: Painel, issue: dict) -> bool:
     login = ARTHUR if p.pessoa == 'Arthur' else JOHN
-    lidos = {pd.numero for pd, _, _ in p.pedidos if _canonico(p.pessoa, pd.quem)}
-    vistas = set(ja_listadas) | lidos
+    return login in [a.get('login') for a in issue.get('assignees') or []]
+
+
+def _atribuidas(p: Painel, ja_listadas: set[int]) -> list[Item]:
+    """Issues abertas (da sprint ou não) atribuídas à pessoa e ainda não listadas por outra regra (Fazer).
+
+    Arthur: nenhum pedido vira Fazer e ficam de fora as etapas em que a issue espera o agente.
+    John: só os pedidos que ele lê saem (os outros, mesmo atribuídos a ele, continuam como Fazer).
+    """
+    if p.pessoa == 'Arthur':
+        pedidos = numeros_de_pedidos(p)
+    else:
+        pedidos = {pd.numero for pd, _, _ in p.pedidos if _canonico(p.pessoa, pd.quem)}
+    vistas = set(ja_listadas) | pedidos
     itens = []
     for i in p.issues_sprint + p.abertas:
         n = i.get('number')
-        if n is None or n in vistas or i.get('state', 'open') != 'open':
-            continue
-        if login not in [a.get('login') for a in i.get('assignees') or []]:
+        if n is None or n in vistas or i.get('state', 'open') != 'open' or not _atribuida_a(p, i):
             continue
         if p.pessoa == 'Arthur' and _labels(i) & _ETAPAS_DO_AGENTE:
             continue
@@ -449,37 +478,39 @@ def _itens_de_pedidos(p: Painel) -> list[Item]:
         link = issue.get('html_url', '')
         titulo = pedido.titulo or f'#{pedido.numero}'
         onde = _onde('Agora', issue, 'pedido de resposta', bloqueios(p, issue))
-        verbo = None
+        atividade = None  # (verbo, título, complemento)
         if est == 'em conflito' and p.pessoa in ('Arthur', 'John'):
-            verbo = _atividade('Resolver o conflito', titulo)
+            atividade = ('Resolver o conflito', titulo, '')
         elif est == 'pronto para registrar' and _canonico(p.pessoa, pedido.quem):
-            verbo = _atividade('Registrar', titulo)
+            atividade = ('Registrar', titulo, '')
         elif est == 'aguardando' and _ainda_nao_respondeu(p, pedido):
-            verbo = _atividade('Responder', _curto(titulo, 60)) + f" · opções: {', '.join(pedido.opcoes)}"
+            complemento = f" · opções: {', '.join(pedido.opcoes)}"
             if pedido.recomendacao:
-                verbo += f' · recomendação: {_recomendacao(pedido)}'
-        if verbo:
-            itens.append(Item(pedido.numero, link, verbo, onde))
+                complemento += f' · recomendação: {_recomendacao(pedido)}'
+            atividade = ('Responder', titulo, complemento)
+        if atividade:
+            verbo, titulo_do_item, complemento = atividade
+            itens.append(Item(pedido.numero, link, verbo, titulo_do_item, onde, complemento))
     return itens
 
 
 def esperando(p: Painel) -> list[Item]:
     itens = _esperando(p)
-    alertas = [Item(None, '', a, '') for a in alertas_de_problemas(p) + alertas_extras(p)]
+    alertas = [Item(None, '', '', a, '') for a in alertas_de_problemas(p) + alertas_extras(p)]
     if p.pessoa == 'Arthur':
-        alertas = [Item(None, '', a, '') for a in p.alertas] + alertas
+        alertas = [Item(None, '', '', a, '') for a in p.alertas] + alertas
     return _itens_de_pedidos(p) + alertas + sorted(itens, key=lambda x: (x.grupo, x.chave))
 
 
 def _item_de_issue(p: Painel, verbo: str, i: dict) -> Item:
     onde, grupo = onde_fica(p, i)
-    return Item(i['number'], i.get('html_url', ''), _atividade(verbo, i.get('title')), onde, grupo,
+    return Item(i['number'], i.get('html_url', ''), verbo, i.get('title') or '', onde, '', grupo,
                 chave_prioridade(i))
 
 
 def _item_de_pr(p: Painel, verbo: str, pr: dict, tipo: str) -> Item:
-    return Item(pr['number'], pr.get('html_url', ''), _atividade(verbo, pr.get('title')),
-                _onde_de_pr(tipo), 0, _chave_do_pr(p, pr))
+    return Item(pr['number'], pr.get('html_url', ''), verbo, pr.get('title') or '',
+                _onde_de_pr(tipo), '', AGORA, _chave_do_pr(p, pr))
 
 
 def _esperando(p: Painel) -> list[Item]:
@@ -501,12 +532,10 @@ def _esperando(p: Painel) -> list[Item]:
                 itens.append(_item_de_issue(p, 'Autorizar', i))
     elif p.pessoa == 'John':
         for i in abertas:
-            if i['number'] in _pedidos_lidos_do_john(p):
-                continue  # aparecem pelo estado do pedido (responder, registrar, conflito), não por atribuição
-            if JOHN in [a.get('login') for a in i.get('assignees', [])]:
-                itens.append(_item_de_issue(p, 'Fazer', i))
-            elif (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
-                  and _citado(i.get('_ultimo_comentario', ''), 'John')):
+            if i['number'] in _pedidos_lidos_do_john(p) or _atribuida_a(p, i):
+                continue  # pedidos aparecem pelo estado deles; atribuídas, em `_atribuidas` (Fazer)
+            if (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
+                    and _citado(i.get('_ultimo_comentario', ''), 'John')):
                 itens.append(_item_de_issue(p, 'Decidir', i))
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
@@ -568,8 +597,9 @@ def renderizar(p: Painel) -> str:
         if 'homologacao' in _labels(pr):
             linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
     itens = esperando(p)
-    if itens:
-        linhas.append(f'ESPERANDO VOCÊ     {len(itens)} itens')
+    numerados = [i for i in itens if i.numero is not None]
+    if numerados:
+        linhas.append(f'ESPERANDO VOCÊ     {len(numerados)} itens')
     total = len(p.issues_sprint)
     if total:
         fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')

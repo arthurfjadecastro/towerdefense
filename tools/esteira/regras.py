@@ -7,12 +7,10 @@ from typing import Literal
 ARTHUR = 'arthurfjadecastro'
 JOHN = 'Johnmaycon15'
 
-LABELS_ETAPA = frozenset({
-    'entrada', 'futuro', 'refinando', 'pronto-para-agente', 'em-andamento',
-    'testes-automaticos', 'homologacao', 'homologado', 'refazer'})
-LABELS_TIPO = frozenset({'ideia', 'bug', 'mudanca', 'definicao', 'hipotese', 'processo'})
 ETAPAS = ['entrada', 'refinando', 'pronto-para-agente', 'em-andamento',
           'testes-automaticos', 'homologacao', 'homologado', 'refazer', 'futuro']
+LABELS_ETAPA = frozenset(ETAPAS)
+LABELS_TIPO = frozenset({'ideia', 'bug', 'mudanca', 'definicao', 'hipotese', 'processo'})
 LABELS_MARCO = frozenset({'marco-1', 'marco-2', 'marco-3'})
 LABELS_SINAL = frozenset({'decisao', 'bloqueado', 'aprovado-arthur'})
 LABELS_NIVEL = frozenset({'epico', 'historia', 'tarefa'})
