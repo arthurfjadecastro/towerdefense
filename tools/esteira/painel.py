@@ -406,6 +406,30 @@ def _pedidos_lidos_do_john(p: Painel) -> set[int]:
     return {pd.numero for pd, _, _ in p.pedidos if _canonico('John', pd.quem)}
 
 
+# Etapas em que a issue do Arthur espera o agente ou a homologação, não uma ação dele
+_ETAPAS_DO_AGENTE = frozenset({'pronto-para-agente', 'testes-automaticos', 'homologacao', 'homologado',
+                               'aprovado-arthur'})
+
+
+def _atribuidas(p: Painel, ja_listadas: set[int]) -> list[Item]:
+    """Issues abertas (da sprint ou não) atribuídas à pessoa e ainda não listadas por outra regra."""
+    login = ARTHUR if p.pessoa == 'Arthur' else JOHN
+    lidos = {pd.numero for pd, _, _ in p.pedidos if _canonico(p.pessoa, pd.quem)}
+    vistas = set(ja_listadas) | lidos
+    itens = []
+    for i in p.issues_sprint + p.abertas:
+        n = i.get('number')
+        if n is None or n in vistas or i.get('state', 'open') != 'open':
+            continue
+        if login not in [a.get('login') for a in i.get('assignees') or []]:
+            continue
+        if p.pessoa == 'Arthur' and _labels(i) & _ETAPAS_DO_AGENTE:
+            continue
+        vistas.add(n)
+        itens.append(_item_de_issue(p, 'Fazer', i))
+    return itens
+
+
 def _recomendacao(pedido: Pedido) -> str:
     """As opções recomendadas no começo do texto ("A", "A ou B"); senão, o texto curto.
 
@@ -486,7 +510,7 @@ def _esperando(p: Painel) -> list[Item]:
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
                 itens.append(_item_de_pr(p, 'Ajustar o seu PR', pr, 'PR em ajuste'))
-    return itens
+    return itens + _atribuidas(p, {i.numero for i in itens if i.numero is not None})
 
 
 def _para_testar(p: Painel) -> bool:

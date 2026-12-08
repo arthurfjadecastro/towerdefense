@@ -930,3 +930,86 @@ class TestItensComCamposDaTabela(unittest.TestCase):
         alertas = [i for i in esperando(p) if i.numero is None]
         self.assertTrue(alertas)
         self.assertEqual(tabela(alertas), [])
+
+
+ARTHUR_LOGIN = 'arthurfjadecastro'
+JOHN_LOGIN = 'Johnmaycon15'
+
+
+class TestAtribuidas(unittest.TestCase):
+    def _fazer(self, pessoa, sprint=(), abertas=None, extra=None):
+        todas = list(sprint) if abertas is None else abertas
+        p = coleta(pessoa, issues=list(sprint), extra={ABERTAS: todas, **(extra or {})})
+        return [(i.numero, i.onde, i.grupo) for i in esperando(p) if i.atividade.startswith('Fazer')]
+
+    def test_arthur_ve_atribuidas_que_pedem_acao_dele(self):
+        for etapas in (['entrada'], ['refinando'], []):
+            with self.subTest(etapas=etapas):
+                i = issue(4, etapas, assignee=ARTHUR_LOGIN)
+                self.assertEqual([n for n, _, _ in self._fazer('Arthur', [i])], [4])
+
+    def test_arthur_com_futuro_vai_para_o_grupo_dois(self):
+        i = issue(4, ['futuro', 'entrada'], assignee=ARTHUR_LOGIN)
+        self.assertEqual(self._fazer('Arthur', abertas=[i]), [(4, 'Futuro', 2)])
+
+    def test_arthur_nao_ve_as_etapas_que_nao_sao_dele(self):
+        for etapa in ('pronto-para-agente', 'testes-automaticos', 'homologacao', 'homologado', 'aprovado-arthur'):
+            with self.subTest(etapa=etapa):
+                i = issue(4, [etapa], assignee=ARTHUR_LOGIN)
+                self.assertEqual(self._fazer('Arthur', [i]), [])
+
+    def test_arthur_em_andamento_e_visto(self):
+        i = issue(4, ['em-andamento'], assignee=ARTHUR_LOGIN)
+        self.assertEqual([n for n, _, _ in self._fazer('Arthur', [i])], [4])
+
+    def test_issue_fora_da_sprint_aparece(self):
+        i = issue(4, ['entrada'], assignee=ARTHUR_LOGIN)
+        self.assertEqual(self._fazer('Arthur', [], abertas=[i]), [(4, 'Sem sprint · entrada', 1)])
+
+    def test_issue_da_sprint_e_das_abertas_aparece_uma_vez(self):
+        i = issue(4, ['entrada'], assignee=ARTHUR_LOGIN)
+        self.assertEqual(len(self._fazer('Arthur', [i], abertas=[i])), 1)
+
+    def test_fechada_nao_aparece(self):
+        i = issue(4, ['entrada'], assignee=ARTHUR_LOGIN, state='closed')
+        self.assertEqual(self._fazer('Arthur', [], abertas=[i]), [])
+
+    def test_atribuida_a_outra_pessoa_nao_aparece(self):
+        i = issue(4, ['entrada'], assignee=JOHN_LOGIN)
+        self.assertEqual(self._fazer('Arthur', [i]), [])
+
+    def test_pedido_nao_vira_fazer(self):
+        p5 = pedido_issue(5)
+        p5['assignees'] = [{'login': ARTHUR_LOGIN}]
+        p = coleta('Arthur', issues=[p5], extra={DECISAO: [p5], ABERTAS: [p5], **coments(5)})
+        self.assertEqual([i.atividade for i in esperando(p) if i.numero is not None],
+                         ['Responder: D11 · Versão do Godot · opções: A, B · recomendação: A'])
+
+    def test_pronta_para_autorizar_e_atribuida_aparece_uma_vez(self):
+        corpo = '## Critérios de aceite\n- [ ] x\n'
+        i = issue(9, ['refinando', 'historia', 'P1', 'tam-M'], assignee=ARTHUR_LOGIN, corpo=corpo)
+        p = coleta('Arthur', issues=[i], extra={ABERTAS: [i], **subs(9)})
+        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 9], ['Autorizar: Issue 9'])
+
+    def test_decisao_citada_e_atribuida_aparece_uma_vez(self):
+        i = issue(5, ['decisao'], assignee=ARTHUR_LOGIN)
+        p = coleta('Arthur', issues=[i], extra={
+            ABERTAS: [i], ('GET', f'{R}/issues/5/comments?per_page=100'):
+            [{'body': '@arthurfjadecastro qual?', 'user': {'login': 'x'}}]})
+        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 5], ['Decidir: Issue 5'])
+
+    def test_john_ve_qualquer_etapa_na_sprint(self):
+        for etapa in ('pronto-para-agente', 'homologacao', 'entrada'):
+            with self.subTest(etapa=etapa):
+                i = issue(4, [etapa], assignee=JOHN_LOGIN)
+                self.assertEqual([n for n, _, _ in self._fazer('John', [i])], [4])
+
+    def test_john_ve_atribuidas_de_fora_da_sprint(self):
+        i = issue(4, ['pronto-para-agente'], assignee=JOHN_LOGIN)
+        self.assertEqual(self._fazer('John', [], abertas=[i]), [(4, 'Sem sprint · pronto-para-agente', 1)])
+
+    def test_sem_lista_de_abertas_nada_quebra(self):
+        i = issue(4, ['entrada'], assignee=ARTHUR_LOGIN)
+        p = coleta('Arthur', issues=[i])  # ABERTAS não respondida: o fake devolve vazio
+        self.assertEqual(p.abertas, [])
+        self.assertEqual([x.numero for x in esperando(p)], [4])
