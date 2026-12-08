@@ -149,6 +149,19 @@ class TestEmpacotar(unittest.TestCase):
             self.assertEqual(f.read(), medidas_1)
         self.assertNotIn(b'\r\n', medidas_1)
 
+    def test_folha_nova_ganha_import_de_arte_em_pixel_e_o_que_existe_fica(self):
+        caminho = self.zip_simples()
+        empacotar.empacotar_zip(caminho, self.saida)
+        with open(os.path.join(self.saida, 'troia_teste.png.import'), encoding='utf-8') as f:
+            texto = f.read()
+        for linha in ('compress/mode=0', 'mipmaps/generate=false', 'detect_3d/compress_to=0'):
+            self.assertIn(linha, texto)
+        with open(os.path.join(self.saida, 'troia_teste.png.import'), 'w', encoding='utf-8') as f:
+            f.write('do Godot')
+        empacotar.empacotar_zip(caminho, self.saida)
+        with open(os.path.join(self.saida, 'troia_teste.png.import'), encoding='utf-8') as f:
+            self.assertEqual(f.read(), 'do Godot')
+
     def test_nenhuma_folha_passa_de_2048_px(self):
         arquivos = {'Idle/rotations/south.png': quadro(300, 300, (255, 0, 0, 255), (100, 50, 200, 290))}
         for animacao in ('parado', 'andar', 'atacar'):

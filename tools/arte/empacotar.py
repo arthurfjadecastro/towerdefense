@@ -102,6 +102,29 @@ def _arrumar(linhas, celula):
     return posicoes, tamanhos
 
 
+_IMPORT_DE_PIXEL_ART = '''[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+compress/mode=0
+mipmaps/generate=false
+detect_3d/compress_to=0
+'''
+
+
+def _garantir_import(caminho_png):
+    """Arte em pixel no Godot: sem compressão com perda nem mipmaps, também quando a textura é usada
+    em 3D (o padrão do Godot a comprimiria). Só grava o `.import` se ele não existe: o Godot completa
+    o resto ao importar e o que ele grava não é sobrescrito."""
+    caminho = caminho_png + '.import'
+    if not os.path.exists(caminho):
+        with open(caminho, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(_IMPORT_DE_PIXEL_ART)
+
+
 def _nome_da_folha(nome, folha):
     return f'{nome}.png' if folha == 0 else f'{nome}_{folha + 1}.png'
 
@@ -149,7 +172,9 @@ def empacotar_zip(caminho_zip, pasta_saida):
     }
     os.makedirs(pasta_saida, exist_ok=True)
     for i, folha in enumerate(folhas):
-        folha.save(os.path.join(pasta_saida, _nome_da_folha(nome, i)), 'PNG', optimize=True)
+        caminho = os.path.join(pasta_saida, _nome_da_folha(nome, i))
+        folha.save(caminho, 'PNG', optimize=True)
+        _garantir_import(caminho)
     _apagar_folhas_velhas(pasta_saida, nome, len(folhas))
     with open(os.path.join(pasta_saida, nome + '.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(medidas, f, ensure_ascii=False, indent='\t')
@@ -173,7 +198,9 @@ def recortar_imagem(caminho_png, pasta_saida):
     if caixa is not None:
         imagem = imagem.crop(caixa)
     os.makedirs(pasta_saida, exist_ok=True)
-    imagem.save(os.path.join(pasta_saida, os.path.basename(caminho_png)), 'PNG', optimize=True)
+    caminho = os.path.join(pasta_saida, os.path.basename(caminho_png))
+    imagem.save(caminho, 'PNG', optimize=True)
+    _garantir_import(caminho)
 
 
 def empacotar_pasta(entrada, saida, saida_castelo):
