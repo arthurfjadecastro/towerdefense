@@ -145,6 +145,40 @@ class TestCli(unittest.TestCase):
             ab: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'): []}), repo=REPO))
         self.assertNotIn('História sem épico', menu)
 
+    def _pendencias_de(self, pessoa, extra=None):
+        gh = FakeGitHub(base(extra), repo=REPO)
+        with mock.patch.object(cli, 'ler_sprint', return_value={'Milestone no GitHub': 'Sprint 1'}):
+            return rodar(['pendencias', '--pessoa', pessoa], gh)[1]
+
+    def test_pendencias_alertas_em_bullets_antes_e_tabela_depois(self):
+        t = {'number': 5, 'title': 'Soltinha', 'state': 'open', 'html_url': 'https://x/5', 'assignees': [],
+             'user': {'login': 'arthurfjadecastro'}, 'labels': [{'name': n} for n in ('tarefa', 'P1', 'refinando')]}
+        h = {**t, 'number': 6, 'title': 'Minha', 'html_url': 'https://x/6',
+             'assignees': [{'login': 'arthurfjadecastro'}], 'labels': [{'name': 'entrada'}]}
+        out = self._pendencias_de('Arthur', {
+            ('GET', f'{R}/issues?state=open&per_page=100'): [t, h]})
+        linhas = out.splitlines()
+        cab = linhas.index('| Issue | Atividade | Onde fica |')
+        bullets = [i for i, l in enumerate(linhas) if l.startswith('- #5 Soltinha')]
+        self.assertTrue(bullets and bullets[0] < cab)
+        self.assertEqual(linhas[cab - 1], '')
+        self.assertEqual(linhas[cab + 1], '|---|---|---|')
+        self.assertEqual(linhas[cab + 2], '| [#6](https://x/6) | Fazer: Minha | Sem sprint · entrada |')
+        self.assertFalse(any(l.startswith('- ') and 'Fazer' in l for l in linhas))
+
+    def test_pendencias_sem_itens_nao_tem_tabela(self):
+        out = self._pendencias_de('Arthur')
+        self.assertIn('Nada esperando você agora.', out)
+        self.assertNotIn('| Issue', out)
+        self.assertNotIn('|---', out)
+
+    def test_pendencias_com_erro_do_github_nao_tem_tabela_vazia(self):
+        gh = FakeGitHub({('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
+                         GitHubIndisponivel('sem rede')}, repo=REPO)
+        _, out = rodar(['pendencias', '--pessoa', 'Arthur'], gh)
+        self.assertIn('GitHub indisponível', out)
+        self.assertNotIn('| Issue', out)
+
     def test_testar(self):
         codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
         self.assertEqual(codigo, 0)
@@ -189,8 +223,11 @@ class TestCli(unittest.TestCase):
             ('GET', f'{R}/issues/8/sub_issues?per_page=100'): [], **coments(5)}), repo=REPO)
         with mock.patch.object(cli, 'ler_sprint', return_value={'Milestone no GitHub': 'Sprint 1'}):
             _, out = rodar(['pendencias', '--pessoa', 'John'], gh)
-        self.assertTrue(out.splitlines()[1].startswith('- D11 · Versão do Godot · responda: A, B'))
-        self.assertIn('#8 Montar tropa', out)
+        linhas = out.splitlines()
+        cab = linhas.index('| Issue | Atividade | Onde fica |')
+        self.assertTrue(linhas[cab + 2].startswith('| [#5]('))
+        self.assertIn('| Responder: D11 · Versão do Godot · opções: A, B', linhas[cab + 2])
+        self.assertIn('Montar tropa', out)
         self.assertIn('bloqueada por #5', out)
 
     def test_sem_pessoa_ou_invalida(self):

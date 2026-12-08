@@ -20,7 +20,7 @@ from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, esperando, ler_sprint,
                                   pedidos_para_responder,
-                                  renderizar)
+                                  renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
@@ -71,7 +71,10 @@ def _pendencias(p) -> str:
         linhas.append('Validação incompleta (GitHub lento): os alertas de estrutura ficaram de fora.')
     itens = esperando(p)
     if itens:
-        linhas += [f'- {i.texto}' + (f' → {i.link}' if i.link else '') for i in itens]
+        linhas += [f'- {i.texto}' for i in itens if i.numero is None]
+        quadro = tabela(itens)
+        if quadro:
+            linhas += [''] + quadro
     elif not p.erro:
         linhas.append('Nada esperando você agora.')
     leves = [a for a in alertas_de_problemas(p, com_leves=True) if a not in alertas_de_problemas(p)]

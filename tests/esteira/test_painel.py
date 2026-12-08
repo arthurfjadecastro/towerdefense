@@ -460,7 +460,7 @@ class TestPedidosNoPainel(unittest.TestCase):
         txt = renderizar(p)
         self.assertNotIn('P0 aberto sem responsável', txt)
         self.assertTrue(txt.splitlines()[[l.startswith('ESPERANDO') for l in txt.splitlines()].index(True)]
-                        .startswith('ESPERANDO VOCÊ     1 itens: D11'))
+                        == 'ESPERANDO VOCÊ     1 itens')
 
     def test_quem_ja_respondeu_nao_ve_a_linha(self):
         p = self._coleta('Arthur', [pedido_issue(5)], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
@@ -512,9 +512,7 @@ class TestPedidosNoPainel(unittest.TestCase):
         linhas = renderizar(p).splitlines()
         esp = [l for l in linhas if l.startswith('ESPERANDO')]
         self.assertEqual(len(esp), 1)
-        self.assertIn('8 itens', esp[0])
-        self.assertIn('…', esp[0])
-        self.assertLess(len(esp[0]), 400)
+        self.assertEqual(esp[0], 'ESPERANDO VOCÊ     8 itens')
         self.assertEqual(len(montar_menu(p)), len(montar_menu(coleta('John'))))
 
     def test_pedido_parado_gera_alerta(self):
@@ -1013,3 +1011,59 @@ class TestAtribuidas(unittest.TestCase):
         p = coleta('Arthur', issues=[i])  # ABERTAS não respondida: o fake devolve vazio
         self.assertEqual(p.abertas, [])
         self.assertEqual([x.numero for x in esperando(p)], [4])
+
+
+class TestTabelaNoPainel(unittest.TestCase):
+    def _pedidos(self, n):
+        pedidos = [pedido_issue(k, titulo=f'D{k} · Pergunta {k}') for k in range(10, 10 + n)]
+        cs = {}
+        for i in pedidos:
+            cs.update(coments(i['number']))
+        p = coleta('John', extra={DECISAO: pedidos, ABERTAS: pedidos, **cs})
+        p.hoje = date(2026, 12, 2)  # sem pedidos parados
+        return p
+
+    def test_tabela_entra_antes_do_menu(self):
+        linhas = renderizar(self._pedidos(2)).splitlines()
+        cab = linhas.index('| Issue | Atividade | Onde fica |')
+        menu = linhas.index('1. ' + montar_menu(self._pedidos(2))[0])
+        self.assertLess(cab, menu)
+        self.assertEqual(linhas[menu - 1], '')
+        self.assertEqual(linhas[cab - 1], '')
+        self.assertEqual(len([l for l in linhas if l.startswith('| [#')]), 2)
+
+    def test_no_maximo_oito_linhas_e_aviso_de_mais(self):
+        linhas = renderizar(self._pedidos(11)).splitlines()
+        self.assertEqual(len([l for l in linhas if l.startswith('| [#')]), 8)
+        self.assertIn('… e mais 3: diga "pendências"', linhas)
+        self.assertIn('ESPERANDO VOCÊ     11 itens', linhas)
+
+    def test_com_oito_nao_avisa_de_mais(self):
+        self.assertNotIn('e mais', renderizar(self._pedidos(8)))
+
+    def test_sem_itens_nao_tem_tabela(self):
+        txt = renderizar(coleta('John'))
+        self.assertNotIn('| Issue', txt)
+        self.assertNotIn('ESPERANDO', txt)
+        linhas = txt.splitlines()
+        self.assertEqual(linhas[linhas.index('1. Testar') - 1] if '1. Testar' in linhas else '', '')
+
+    def test_so_alertas_sem_tabela(self):
+        p = coleta(issues=[aberta(5, ['tarefa', 'P1', 'refinando'])],
+                   extra={ABERTAS: [aberta(5, ['tarefa', 'P1', 'refinando'])]})
+        txt = renderizar(p)
+        self.assertNotIn('| Issue', txt)
+        self.assertIn('ALERTA', txt)
+
+    def test_github_fora_nao_deixa_cabecalho_solto(self):
+        class Fora(FakeGitHub):
+            def _chamar(self, *a, **k):
+                raise GitHubIndisponivel('sem rede')
+        txt = renderizar(coletar(Fora(), 'Arthur', False, {}))
+        self.assertNotIn('| Issue', txt)
+        self.assertNotIn('|---', txt)
+
+    def test_menu_numerado_comeca_em_1_depois_de_linha_em_branco(self):
+        linhas = renderizar(self._pedidos(3)).splitlines()
+        primeira = next(i for i, l in enumerate(linhas) if l.startswith('1. '))
+        self.assertEqual(linhas[primeira - 1], '')

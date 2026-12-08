@@ -62,6 +62,7 @@ class Painel:
 
 
 LIMITE_ATIVIDADE = 80
+LIMITE_TABELA_NO_MENU = 8
 
 
 @dataclass
@@ -568,8 +569,7 @@ def renderizar(p: Painel) -> str:
             linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
     itens = esperando(p)
     if itens:
-        resumo = '; '.join(i.texto for i in itens[:3]) + ('…' if len(itens) > 3 else '')
-        linhas.append(f'ESPERANDO VOCÊ     {len(itens)} itens: {resumo}')
+        linhas.append(f'ESPERANDO VOCÊ     {len(itens)} itens')
     total = len(p.issues_sprint)
     if total:
         fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')
@@ -583,5 +583,8 @@ def renderizar(p: Painel) -> str:
     for a in p.alertas + alertas_de_problemas(p) + alertas_extras(p):
         linhas.append(f'ALERTA             {a}')
     linhas.append('')
+    quadro = tabela(itens, LIMITE_TABELA_NO_MENU)
+    if quadro:
+        linhas += quadro + ['']
     linhas += [f'{n}. {o}' for n, o in enumerate(montar_menu(p), 1)]
     return '\n'.join(linhas)
