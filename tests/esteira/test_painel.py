@@ -1514,8 +1514,9 @@ class TestPaginacao(unittest.TestCase):
         p, _ = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')})
         self.assertIsNone(p.erro)
         self.assertEqual(len(p.abertas), 100)
-        self.assertEqual(p.faltou, [ISSUES_ABERTAS])
-        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas', renderizar(p))
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues',
+                      renderizar(p))
 
 
 class TestIssuesDaSprintLentas(unittest.TestCase):
@@ -1617,6 +1618,61 @@ class TestAjustesFinais(unittest.TestCase):
         p = coletar(gh, 'Arthur', False, SPRINT_1)
         paginas = [c for c in _caminhos(gh) if c.startswith(ABERTAS[1] + '&page=')]
         self.assertEqual(paginas, [pagina(ABERTAS[1], n)[1] for n in range(2, TETO_DE_PAGINAS + 1)])
+        self.assertEqual(len(p.abertas), 100)  # as páginas repetem as mesmas 100 issues: entram uma vez
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues',
+                      renderizar(p))
+
+
+# ---------- #194, revisão dirigida: estrutura só com a lista inteira; sem repetidos entre páginas ----------
+class TestRevisaoDirigida(unittest.TestCase):
+    TAREFA_SOLTA = ['tarefa', 'P1', 'refinando']  # sem pai: daria "Tarefa sem história-pai"
+
+    def test_pagina_2_lenta_nao_valida_a_estrutura(self):
+        soltas = [aberta(n, self.TAREFA_SOLTA) for n in range(1000, 1100)]
+        gh = FakeGitHub(respostas(extra={ABERTAS: soltas,
+                                         pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.problemas, [])
+        self.assertEqual(alertas_de_problemas(p, com_leves=True), [])
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        txt = renderizar(p)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues', txt)
+        self.assertNotIn('Tarefa sem história-pai', txt)
+
+    def test_teto_de_paginas_nao_valida_a_estrutura(self):
+        class SempreCheia(FakeGitHub):
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.startswith(ABERTAS[1]):
+                    self.chamadas.append((metodo, caminho, dados))
+                    numero = int(caminho.split('&page=')[1]) if '&page=' in caminho else 1
+                    base_ = 100 * numero  # números novos a cada página
+                    return [aberta(n, TestRevisaoDirigida.TAREFA_SOLTA) for n in range(base_, base_ + 100)]
+                return super()._chamar(metodo, caminho, dados)
+        p = coletar(SempreCheia(respostas()), 'Arthur', False, SPRINT_1)
         self.assertEqual(len(p.abertas), 100 * TETO_DE_PAGINAS)
-        self.assertEqual(p.faltou, [ISSUES_ABERTAS])
-        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas', renderizar(p))
+        self.assertEqual(p.problemas, [])
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertNotIn('Tarefa sem história-pai', renderizar(p))
+
+    def test_lista_inteira_continua_validada(self):
+        soltas = [aberta(n, self.TAREFA_SOLTA) for n in range(1000, 1100)]
+        p = coletar(FakeGitHub(respostas(extra={ABERTAS: soltas, pagina(ABERTAS[1], 2): [aberta(7, ['entrada'])]})),
+                    'Arthur', False, SPRINT_1)
+        self.assertEqual(p.faltou, [])
+        self.assertEqual(len(p.problemas), 100)
+
+    def test_mesma_issue_na_pagina_1_e_na_2_aparece_uma_vez(self):
+        pagina_1 = _issues(100)
+        p = coletar(FakeGitHub(respostas(extra={ABERTAS: pagina_1, pagina(ABERTAS[1], 2): [pagina_1[-1], aberta(7)]})),
+                    'Arthur', False, SPRINT_1)
+        numeros = [i['number'] for i in p.abertas]
+        self.assertEqual(len(numeros), 101)
+        self.assertEqual(numeros.count(pagina_1[-1]['number']), 1)
+
+    def test_sem_repetidos_vale_para_as_outras_listas(self):
+        prs = [pr(n) for n in range(1000, 1100)]
+        caminho = f'{R}/pulls?state=open&per_page=100'
+        p = coletar(FakeGitHub(respostas(extra={('GET', caminho): prs, pagina(caminho, 2): [prs[0], pr(7)]})),
+                    'Arthur', False, SPRINT_1)
+        self.assertEqual(sorted(x['number'] for x in p.prs), [7] + list(range(1000, 1100)))

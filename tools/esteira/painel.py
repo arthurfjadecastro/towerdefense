@@ -180,7 +180,6 @@ class _Lista:
 class _DaEtapa1(NamedTuple):
     decisoes: list | None  # issues `decisao` abertas (None: não vieram)
     etiquetas: dict[str, list] | None  # etiqueta restrita -> itens abertos com ela (None: não vieram)
-    abertas: bool  # a lista de issues abertas veio (ao menos a primeira página)
 
 
 def _anotar_falta(p: Painel, nome: str) -> None:
@@ -208,7 +207,9 @@ def _coletar(gh, base: str, p: Painel) -> None:
         avisos_pedidos = _pedidos(gh, base, p, etapa_1.decisoes)
         _origens(gh, base, p)
         avisos_prs = _homologacoes(gh, base, p)
-        if etapa_1.abertas:
+        if ISSUES_ABERTAS in p.faltou:  # lista pela metade daria "sem pai" falsos: não valida
+            _anotar_falta(p, ESTRUTURA)
+        else:
             _validar(gh, base, p)
         if etapa_1.etiquetas is not None:
             alertas_etiquetas = _alertas_de_labels(gh, base, p, etapa_1.etiquetas)
@@ -257,7 +258,6 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
         p.abertas = _sem_prs(listas['abertas'].itens)
     else:
         _anotar_falta(p, ISSUES_ABERTAS)
-        _anotar_falta(p, ESTRUTURA)
     if 'decisao' in vieram:
         listas['decisao'] = _Lista(caminhos['decisao'], vieram['decisao'] or [], PEDIDOS)
     else:
@@ -274,16 +274,20 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     except GitHubLento:
         _anotar_falta(p, ISSUES_DA_SPRINT)
 
+    _paginar(gh, p, listas)
+    return _DaEtapa1(decisoes=listas['decisao'].itens if 'decisao' in listas else None,
+                     etiquetas=({label: listas[label].itens for label in restritos}
+                                if all(label in listas for label in restritos) else None))
+
+
+def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
+    """Busca as páginas seguintes das listas que vieram cheias e atualiza o painel com elas
+    (`p.prs` é a própria lista de PRs, que cresce no lugar)."""
     _paginas_seguintes(gh, p, list(listas.values()))
-    p.prs = listas['prs'].itens
     if 'abertas' in listas:
         p.abertas = _sem_prs(listas['abertas'].itens)
     if 'sprint' in listas:
         p.issues_sprint = _sem_prs(listas['sprint'].itens)
-    return _DaEtapa1(decisoes=listas['decisao'].itens if 'decisao' in listas else None,
-                     etiquetas=({label: listas[label].itens for label in restritos}
-                                if all(label in listas for label in restritos) else None),
-                     abertas='abertas' in listas)
 
 
 def _derruba_a_coleta(falha: Exception | None, vieram: dict) -> bool:
@@ -327,8 +331,9 @@ def _paginas_seguintes(gh, p: Painel, listas: list[_Lista]) -> None:
                 _anotar_falta(p, lista.falta)
                 continue
             pagina = vieram[i] or []
-            lista.itens.extend(pagina)
-            if len(pagina) >= POR_PAGINA:
+            vistos = {item['number'] for item in lista.itens if 'number' in item}
+            lista.itens.extend(item for item in pagina if item.get('number') not in vistos)  # sem repetidos
+            if len(pagina) >= POR_PAGINA:  # cheia pela página que veio, com ou sem repetidos
                 seguintes.append(lista)
         pendentes = seguintes
     for lista in pendentes:  # a página do teto veio cheia: proteção contra lista sem fim
