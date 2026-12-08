@@ -176,7 +176,7 @@ func test_a_flecha_em_inimigo_aponta_para_a_peca_desenhada_dele() -> void:
 		inimigo.fora_da_rota = true
 		inimigo.pos = Vector2(0, -15)
 		inimigo.presa = 7
-	desenho_de_inimigos.atualizar(partida.inimigos, 0.0)
+	desenho_de_inimigos.atualizar(partida.inimigos, 0.0, 0.0)
 	var desenhado := desenho_de_inimigos.ponto_desenhado(b.id)
 	var flecha := _flecha_para(b, Vector2(-8, -15))
 	desenho.atualizar(partida.projeteis.em_voo, desenho_de_inimigos)

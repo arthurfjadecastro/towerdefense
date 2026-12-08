@@ -145,8 +145,9 @@ func receber_eventos(eventos: Array[Evento]) -> void:
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
 ## já andou desde o último passo. `delta` é o tempo real do quadro, que conta a suavização do desvio.
-## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`).
-func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_SUAVIZACAO, agora := 0.0) -> void:
+## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão: o
+## mesmo `agora` em dois quadros congela as animações, e isso tem de ser de propósito (a pausa).
+func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta := TEMPO_DA_SUAVIZACAO) -> void:
 	for linha in _usadas:
 		_usadas[linha] = 0
 	_quadro += 1

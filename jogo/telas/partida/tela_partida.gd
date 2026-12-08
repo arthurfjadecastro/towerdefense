@@ -206,8 +206,8 @@ func _process(delta: float) -> void:
 	desenho.receber_eventos(eventos)
 	desenho_de_tropas.receber_eventos(eventos)
 	desenho.atualizar(partida.inimigos,
-			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta,
-			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base,
+			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), delta)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)

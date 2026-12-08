@@ -70,18 +70,18 @@ func _morte(id_do_inimigo: int) -> Array[Evento]:
 
 
 func test_sem_inimigos_nada_visivel() -> void:
-	desenho.atualizar(_lista([]), 0.0)
+	desenho.atualizar(_lista([]), 0.0, 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
 
 
 func test_conta_por_linha() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 1, 1.0, CAVALARIA)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 1, 1.0, CAVALARIA)]), 0.0, 0.0)
 	assert_eq(_visiveis(), [2, 0, 1])
 
 
 func test_lista_vazia_de_novo_esconde_tudo() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 1, 1.0, ARQUEIRO)]), 0.0)
-	desenho.atualizar(_lista([]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 1, 1.0, ARQUEIRO)]), 0.0, 0.0)
+	desenho.atualizar(_lista([]), 0.0, 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
 	assert_eq(_total_desenhado(), 0, "nenhuma peça sobrando visível")
 
@@ -90,19 +90,19 @@ func test_centenas_de_inimigos_e_depois_poucos() -> void:
 	var muitos: Array = []
 	for k in 150:
 		muitos.append(_inimigo(k + 1, k % 3, 1.0))
-	desenho.atualizar(_lista(muitos), 0.0)
+	desenho.atualizar(_lista(muitos), 0.0, 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 150)
 	assert_eq(_desenhadas(INFANTARIA), 150)
-	desenho.atualizar(_lista(muitos.slice(0, 3)), 0.0)
+	desenho.atualizar(_lista(muitos.slice(0, 3)), 0.0, 0.0)
 	assert_eq(desenho.instancias_visiveis(INFANTARIA), 3)
 	assert_eq(_desenhadas(INFANTARIA), 3, "as 147 peças que sobraram ficam escondidas")
 	assert_eq(_total_desenhado(), 3)
-	desenho.atualizar(_lista(muitos), 0.0)
+	desenho.atualizar(_lista(muitos), 0.0, 0.0)
 	assert_eq(_desenhadas(INFANTARIA), 150)
 
 
 func test_posicao_na_rota_com_a_base_no_chao() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.0, 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(p, Vector3(0, 0, -20), Vector3.ONE * 0.0001)
 
@@ -110,31 +110,31 @@ func test_posicao_na_rota_com_a_base_no_chao() -> void:
 ## Antes: a caixa da cavalaria subia até a metade da altura dela (0,75). Agora: os pés no chão e a
 ## folha da cavalaria da Grécia.
 func test_a_cavalaria_tambem_pisa_o_chao_com_a_folha_dela() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(CAVALARIA, 0).y, 0.0, 0.0001)
 	assert_same(_sprite(CAVALARIA, 0).texture,
 			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
 
 
 func test_avanco_em_u_e_multiplicado_pela_velocidade_da_ficha() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5)
+	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.5), Vector3.ONE * 0.0001)
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5)
+	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.0), Vector3.ONE * 0.0001)
 
 
 func test_deslocamento_lateral_na_perpendicular_e_dentro_da_rota() -> void:
-	desenho.atualizar(_lista([_inimigo(4, 0, 5.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(4, 0, 5.0)]), 0.0, 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(absf(p.x), fase.largura_da_rota / 3.0, 0.0001)
 	assert_almost_eq(p.z, -20.0, 0.0001)
 	for id in range(1, 11):
-		desenho.atualizar(_lista([_inimigo(id, 0, 5.0)]), 0.0)
+		desenho.atualizar(_lista([_inimigo(id, 0, 5.0)]), 0.0, 0.0)
 		assert_lte(absf(desenho.posicao_da_instancia(INFANTARIA, 0).x), fase.largura_da_rota / 2.0)
 
 
 func test_deslocamento_lateral_numa_rota_horizontal_vai_no_eixo_z() -> void:
-	desenho.atualizar(_lista([_inimigo(4, 1, 5.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(4, 1, 5.0)]), 0.0, 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(p.x, -20.0, 0.0001)
 	assert_almost_eq(absf(p.z), fase.largura_da_rota / 3.0, 0.0001)
@@ -143,34 +143,34 @@ func test_deslocamento_lateral_numa_rota_horizontal_vai_no_eixo_z() -> void:
 func test_no_portao_o_avanco_nao_passa_do_portao() -> void:
 	# Mudou na N12 (#83): o inimigo cruza o círculo até o portão; antes parava em z = -5, no fim da rota.
 	var mapa := Mapa.new(fase)
-	desenho.atualizar(_lista([_inimigo(2, 0, mapa.comprimento_ate_o_portao(0))]), 3.0)
+	desenho.atualizar(_lista([_inimigo(2, 0, mapa.comprimento_ate_o_portao(0))]), 3.0, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, 0.0, 0.0001)
 
 
 func test_inimigo_alem_do_fim_da_rota_e_desenhado_no_ponto_da_travessia() -> void:
 	# s = 22 na rota 0: 2 u depois do fim (0,-5), em (0,-3). O id 2 fica na faixa do meio (x = 0).
-	desenho.atualizar(_lista([_inimigo(2, 0, 22.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(2, 0, 22.0)]), 0.0, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -3.0), Vector3.ONE * 0.0001)
 
 
 func test_o_avanco_que_cruza_o_fim_da_rota_continua_na_travessia() -> void:
 	# Rota 0 termina em (0,-5), a 20 u. Em s = 19,9 com avanço de 0,3 u (velocidade 1): s = 20,2, 0,2 u
 	# depois do fim, em (0,-4,8): nem preso no fim (z = -5) nem pulando para o portão (z = 0).
-	desenho.atualizar(_lista([_inimigo(2, 0, 19.9)]), 0.3)
+	desenho.atualizar(_lista([_inimigo(2, 0, 19.9)]), 0.3, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -4.8), Vector3.ONE * 0.0001)
 
 
 func test_a_travessia_tambem_avanca_entre_dois_passos_e_desloca_na_perpendicular() -> void:
 	# Rota 2 em s = 32 (3 u dentro do círculo, em (3,0)), andando para -x; avanço de 0,5 u a
 	# velocidade 1 leva a (2,5;0). O id 4 (faixa 4 − 2 = 2) desloca 2 × 2 / 6 u no eixo z.
-	desenho.atualizar(_lista([_inimigo(4, 2, 32.0)]), 0.5)
+	desenho.atualizar(_lista([_inimigo(4, 2, 32.0)]), 0.5, 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
 	assert_almost_eq(p.x, 2.5, 0.0001)
 	assert_almost_eq(absf(p.z), fase.largura_da_rota / 3.0, 0.0001)
 
 
 func test_ordem_das_instancias_segue_a_ordem_da_lista() -> void:
-	desenho.atualizar(_lista([_inimigo(2, 0, 5.0), _inimigo(2, 0, 8.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(2, 0, 5.0), _inimigo(2, 0, 8.0)]), 0.0, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, -20.0, 0.0001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, -17.0, 0.0001)
 
@@ -183,7 +183,7 @@ func _cor_da_peca(indice: int, linha := INFANTARIA) -> Color:
 ## sprite; o nível 1 é a arte, o 2 mais escuro, o 3 mais ainda.
 func test_tinta_da_infantaria_por_nivel() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
-			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
+			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0, 0.0)
 	assert_eq(_cor_da_peca(0), Color.WHITE)
 	assert_eq(_cor_da_peca(1), Color.WHITE.darkened(0.25))
 	assert_eq(_cor_da_peca(2), Color.WHITE.darkened(0.25).darkened(0.3))
@@ -191,7 +191,7 @@ func test_tinta_da_infantaria_por_nivel() -> void:
 
 ## Antes: a cor base do arqueiro e da cavalaria. Agora: cada linha usa a folha da Grécia dela.
 func test_arqueiro_e_cavalaria_usam_as_folhas_da_grecia_deles() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0, 0.0)
 	assert_same(_sprite(ARQUEIRO, 0).texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, ARQUEIRO).texturas[0])
 	assert_same(_sprite(CAVALARIA, 0).texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
 	assert_not_same(_sprite(ARQUEIRO, 0).texture, _sprite(CAVALARIA, 0).texture)
@@ -200,30 +200,30 @@ func test_arqueiro_e_cavalaria_usam_as_folhas_da_grecia_deles() -> void:
 ## Antes: peças da mesma cor dividiam o material. Agora: peças da mesma linha dividem a folha, e o
 ## nível muda só a tinta.
 func test_pecas_da_mesma_linha_dividem_a_folha() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0, 0.0)
 	assert_same(_sprite(INFANTARIA, 0).texture, _sprite(INFANTARIA, 1).texture)
 	assert_same(_sprite(INFANTARIA, 0).texture, _sprite(INFANTARIA, 2).texture)
 	assert_ne(_cor_da_peca(0), _cor_da_peca(2))
 
 
 func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0)]), 0.0, 0.0)
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 	await wait_process_frames(1)
 	assert_eq(_total_desenhado(), 0, "nenhuma peça velha visível")
 	assert_eq(desenho.get_child_count(), 0)
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.0)
 	assert_eq(_total_desenhado(), 1)
 
 
 ## Antes: o material da caixa visível não era reatribuído. Agora: a folha, a tinta e a região do
 ## sprite visível só mudam quando precisam.
 func test_peca_ja_visivel_nao_tem_folha_nem_regiao_regravadas() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.2, 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.0, 0.2)
 	var peca := _sprite(INFANTARIA, 0)
 	var textura := peca.texture
 	var regioes := desenho.regioes_gravadas()
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.2, 0.05)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.05, 0.2)
 	assert_same(peca.texture, textura)
 	assert_eq(desenho.regioes_gravadas(), regioes, "mesmo quadro da animação")
 	assert_true(peca.visible)
@@ -233,7 +233,7 @@ func test_inimigo_bloqueado_nao_e_adiantado_e_o_livre_e() -> void:
 	var bloqueado := _inimigo(1, 0, 10.0, INFANTARIA, 2.0)
 	bloqueado.bloqueador = 7
 	var livre := _inimigo(2, 0, 10.0, INFANTARIA, 2.0)
-	desenho.atualizar(_lista([bloqueado, livre]), 0.5)
+	desenho.atualizar(_lista([bloqueado, livre]), 0.5, 0.0)
 	var rota := Mapa.new(fase).rotas[0]
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).z, rota.ponto_em(10.0).y, 0.001)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 1).z, rota.ponto_em(11.0).y, 0.001)
@@ -245,7 +245,7 @@ func test_inimigo_fora_da_rota_e_desenhado_na_posicao_real_sem_faixa_nem_avanco(
 	var fora := _inimigo(3, 0, 10.0)
 	fora.fora_da_rota = true
 	fora.pos = Vector2(2.5, -14)
-	desenho.atualizar(_lista([fora]), 0.5)
+	desenho.atualizar(_lista([fora]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(2.5, 0, -14), Vector3.ONE * 0.0001)
 
 
@@ -253,13 +253,13 @@ func test_quadro_parado_nao_grava_posicao_e_quem_andou_grava_uma_vez() -> void:
 	var parado := _inimigo(1, 0, 10.0)
 	var andando := _inimigo(2, 1, 12.0)
 	var lista := _lista([parado, andando])
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	var antes := desenho.posicoes_gravadas()
 	for _i in 10:
-		desenho.atualizar(lista, 0.0)
+		desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.posicoes_gravadas(), antes, "nada mexeu: nenhuma posição gravada")
 	andando.s = 13.0
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.posicoes_gravadas(), antes + 1, "só a peça que andou")
 
 
@@ -269,7 +269,7 @@ func test_nivel_define_a_tinta_e_fora_de_1_a_3_vale_o_mais_perto() -> void:
 	var lista := _lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 0), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 1),
 			_inimigo(3, 0, 12.0, INFANTARIA, 1.0, 2), _inimigo(4, 0, 13.0, INFANTARIA, 1.0, 3),
 			_inimigo(5, 0, 14.0, INFANTARIA, 1.0, 5)])
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	var cores: Array[Color] = []
 	for i in 5:
 		cores.append(_cor_da_peca(i))
@@ -285,7 +285,7 @@ func test_sem_a_folha_da_linha_o_inimigo_e_a_caixa_de_antes() -> void:
 	desenho.folhas = FolhasDasUnidades.vazias()
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 	var base: Color = DesenhoDeInimigos.CORES[INFANTARIA]
-	desenho.atualizar(_lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 3)]), 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 3)]), 0.0, 0.0)
 	var caixa := desenho.peca_da_instancia(INFANTARIA, 0) as MeshInstance3D
 	assert_not_null(caixa)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).y, 0.6, 0.0001)
@@ -296,9 +296,9 @@ func test_sem_a_folha_da_linha_o_inimigo_e_a_caixa_de_antes() -> void:
 
 func test_o_inimigo_anda_de_frente_para_a_camera_e_golpeia_virado_para_a_unidade() -> void:
 	var inimigo := _inimigo(1, 0, 5.0)
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.0)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.2)
 	inimigo.s = 5.1
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.05)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.05, 0.2)
 	var animacao := desenho.animacao_do_inimigo(1)
 	assert_eq(animacao.estado, E.ANDAR)
 	assert_eq(animacao.direcao, DirecaoDaArte.SUL, "a rota 0 desce a tela")
@@ -311,7 +311,7 @@ func test_o_inimigo_anda_de_frente_para_a_camera_e_golpeia_virado_para_a_unidade
 	desenho.desenho_de_tropas = tropas
 	inimigo.bloqueador = tropa.unidades[0].id
 	inimigo.espera = 20
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.1)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.1, 0.2)
 	assert_eq(animacao.estado, E.ATACAR)
 	assert_eq(animacao.direcao, DirecaoDaArte.OESTE)
 	assert_eq(_sprite(INFANTARIA, 0).region_rect,
@@ -321,22 +321,22 @@ func test_o_inimigo_anda_de_frente_para_a_camera_e_golpeia_virado_para_a_unidade
 func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
 	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
 	var chega := _inimigo(2, 1, 5.0)
-	desenho.atualizar(_lista([morre, chega]), 0.0, 0.2, 0.0)
+	desenho.atualizar(_lista([morre, chega]), 0.0, 0.0, 0.2)
 	var ponto := desenho.ponto_desenhado(1)
 	desenho.receber_eventos(_morte(1))
-	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1)
+	desenho.atualizar(_lista([]), 0.0, 0.1, 0.2)
 	assert_eq(_total_desenhado(), 1, "só o corpo")
 	assert_eq(desenho.corpos_visiveis(), 1)
 	assert_eq(desenho.corpo(0).position, ponto)
 	assert_eq(desenho.corpo(0).modulate, DesenhoDeInimigos.modulado_de(3, false))
-	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO)
+	desenho.atualizar(_lista([]), 0.0, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO, 0.2)
 	assert_eq(_total_desenhado(), 0)
 
 
 func test_montar_de_novo_esquece_os_corpos() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 5.0)]), 0.0, 0.2, 0.0)
+	desenho.atualizar(_lista([_inimigo(1, 0, 5.0)]), 0.0, 0.0, 0.2)
 	desenho.receber_eventos(_morte(1))
-	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1)
+	desenho.atualizar(_lista([]), 0.0, 0.1, 0.2)
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 	desenho.atualizar(_lista([]), 0.0, 0.2, 0.2)
 	await wait_process_frames(1)
@@ -366,7 +366,7 @@ func _ponto_da_peca(indice: int) -> Vector2:
 
 func test_oito_atacando_a_mesma_presa_vao_para_oito_pontos_separados_e_perto_do_ponto_real() -> void:
 	var real := Vector2(0, -15)
-	desenho.atualizar(_atacantes(8), 0.0)
+	desenho.atualizar(_atacantes(8), 0.0, 0.0)
 	for i in 8:
 		assert_lte(_ponto_da_peca(i).distance_to(real), 1.8001, "peça %d perto do ponto real" % i)
 		for j in range(i + 1, 8):
@@ -375,7 +375,7 @@ func test_oito_atacando_a_mesma_presa_vao_para_oito_pontos_separados_e_perto_do_
 
 func test_o_lugar_de_cada_um_e_o_da_ordem_dos_ids() -> void:
 	var real := Vector2(0, -15)
-	desenho.atualizar(_atacantes(8), 0.0)
+	desenho.atualizar(_atacantes(8), 0.0, 0.0)
 	assert_almost_eq(_ponto_da_peca(0), real, Vector2.ONE * 0.0001)
 	for i in range(1, 6 + 1):
 		assert_almost_eq(_ponto_da_peca(i).distance_to(real), 0.9, 0.0001, "1º círculo")
@@ -398,14 +398,14 @@ func test_presas_diferentes_nao_se_espalham_entre_si() -> void:
 	outro.pos = Vector2(0, -15)
 	outro.presa = 9
 	lista.append(outro)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_almost_eq(_ponto_da_peca(2), Vector2(0, -15), Vector2.ONE * 0.0001, "primeiro da presa 9")
 
 
 func test_quem_ainda_anda_ate_a_presa_longe_do_grupo_fica_no_ponto_real() -> void:
 	var lista := _atacantes(2, 7)
 	lista[1].pos = Vector2(0, -22)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_almost_eq(_ponto_da_peca(1), Vector2(0, -22), Vector2.ONE * 0.0001)
 
 
@@ -413,24 +413,24 @@ func test_o_bloqueado_fora_do_caminho_tambem_conta_como_atacando_o_bloqueador() 
 	var lista := _atacantes(2, 0)
 	lista[0].bloqueador = 7
 	lista[1].bloqueador = 7
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_gt(_ponto_da_peca(1).distance_to(_ponto_da_peca(0)), 0.5)
 
 
 func test_tirando_um_do_meio_os_outros_vao_para_os_lugares_novos_sem_teleporte() -> void:
 	var lista := _atacantes(8)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	var antes: Array[Vector2] = []
 	for i in 8:
 		antes.append(_ponto_da_peca(i))
 	lista.remove_at(3)
-	desenho.atualizar(lista, 0.0, 0.05)
+	desenho.atualizar(lista, 0.0, 0.0, 0.05)
 	for i in 7:
 		var destino := Vector2(0, -15) + DesenhoDeInimigos.deslocamento_do_lugar(i)
 		var origem := antes[i if i < 3 else i + 1]
 		var caminho := origem.distance_to(destino)
 		assert_lte(origem.distance_to(_ponto_da_peca(i)), caminho * 0.25 + 0.0001, "peça %d andou no máximo um quarto" % i)
-	desenho.atualizar(lista, 0.0, 0.2)
+	desenho.atualizar(lista, 0.0, 0.0, 0.2)
 	for i in 7:
 		assert_almost_eq(_ponto_da_peca(i), Vector2(0, -15) + DesenhoDeInimigos.deslocamento_do_lugar(i), Vector2.ONE * 0.0001)
 
@@ -438,26 +438,26 @@ func test_tirando_um_do_meio_os_outros_vao_para_os_lugares_novos_sem_teleporte()
 func test_sair_do_caminho_nao_da_salto_de_lado_e_voltar_tambem_nao() -> void:
 	# O id 4 anda na faixa mais afastada (2 × 2/6 = 0,67 u para o lado); fora do caminho não há faixa.
 	var inimigo := _inimigo(4, 0, 10.0)
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.5)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.5)
 	var no_caminho := _ponto_da_peca(0)
 	inimigo.fora_da_rota = true
 	inimigo.pos = Vector2(0, -15)
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.016)
 	assert_lt(_ponto_da_peca(0).distance_to(no_caminho), 0.3, "ao sair")
 	for _i in 30:
-		desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+		desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.016)
 	assert_almost_eq(_ponto_da_peca(0), Vector2(0, -15), Vector2.ONE * 0.0001, "assentou no ponto real")
 	inimigo.fora_da_rota = false
-	desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.016)
 	assert_lt(_ponto_da_peca(0).distance_to(Vector2(0, -15)), 0.3, "ao voltar")
 	for _i in 30:
-		desenho.atualizar(_lista([inimigo]), 0.0, 0.016)
+		desenho.atualizar(_lista([inimigo]), 0.0, 0.0, 0.016)
 	assert_almost_eq(_ponto_da_peca(0), no_caminho, Vector2.ONE * 0.0001, "voltou à faixa")
 
 
 func test_o_ponto_desenhado_e_o_ponto_da_peca() -> void:
 	var lista := _atacantes(3)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	for i in 3:
 		assert_eq(desenho.ponto_desenhado(lista[i].id), desenho.posicao_da_instancia(INFANTARIA, i))
 	assert_eq(desenho.ponto_desenhado(99), Vector3.INF, "desconhecido")
@@ -465,27 +465,27 @@ func test_o_ponto_desenhado_e_o_ponto_da_peca() -> void:
 
 func test_o_ponto_desenhado_de_quem_saiu_da_lista_e_esquecido() -> void:
 	var lista := _atacantes(3)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	lista.remove_at(2)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.ponto_desenhado(3), Vector3.INF)
 	assert_ne(desenho.ponto_desenhado(2), Vector3.INF)
 
 
 func test_sessenta_fora_do_caminho_nao_criam_no_nem_regravam_quando_assentados() -> void:
 	var lista := _atacantes(60)
-	desenho.atualizar(lista, 0.0, 1.0)
+	desenho.atualizar(lista, 0.0, 0.0, 1.0)
 	var filhos := desenho.get_child_count()
 	var gravadas := desenho.posicoes_gravadas()
 	for _i in 10:
-		desenho.atualizar(lista, 0.0, 0.016)
+		desenho.atualizar(lista, 0.0, 0.0, 0.016)
 	assert_eq(desenho.get_child_count(), filhos, "nenhum nó novo por quadro")
 	assert_eq(desenho.posicoes_gravadas(), gravadas, "assentados: nada regravado")
 
 
 ## Antes: o material escuro da tabela. Agora: a tinta do sprite, escurecida com a mesma constante.
 func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem_um_borrao() -> void:
-	desenho.atualizar(_atacantes(4), 0.0)
+	desenho.atualizar(_atacantes(4), 0.0, 0.0)
 	var normal := _cor_da_peca(0)
 	var escuro := _cor_da_peca(1)
 	assert_ne(normal, escuro)
@@ -496,16 +496,16 @@ func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem
 
 func test_quem_nao_esta_num_grupo_fica_na_cor_normal() -> void:
 	var sozinho := _inimigo(1, 0, 10.0)
-	desenho.atualizar(_lista([sozinho]), 0.0)
+	desenho.atualizar(_lista([sozinho]), 0.0, 0.0)
 	assert_eq(_cor_da_peca(0), DesenhoDeInimigos.modulado_de(1, false))
 
 
 # O contador de atacantes: a mesma contagem do espalhamento.
 
 func test_grupos_de_atacantes_so_conta_de_3_para_cima_com_o_centro_no_ponto_do_primeiro() -> void:
-	desenho.atualizar(_atacantes(2), 0.0)
+	desenho.atualizar(_atacantes(2), 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes().size(), 0, "2 atacantes: sem grupo")
-	desenho.atualizar(_atacantes(3), 0.0)
+	desenho.atualizar(_atacantes(3), 0.0, 0.0)
 	var grupos := desenho.grupos_de_atacantes()
 	assert_eq(grupos.size(), 1)
 	assert_eq(grupos[0]["quantos"], 3)
@@ -514,22 +514,22 @@ func test_grupos_de_atacantes_so_conta_de_3_para_cima_com_o_centro_no_ponto_do_p
 
 func test_um_que_morre_baixa_a_conta_no_quadro_seguinte_e_desfeito_o_grupo_ele_some() -> void:
 	var lista := _atacantes(10)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 10)
 	lista.remove_at(4)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes()[0]["quantos"], 9)
-	desenho.atualizar(_lista([lista[0]]), 0.0)
+	desenho.atualizar(_lista([lista[0]]), 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes().size(), 0)
 
 
 func test_quem_anda_longe_do_grupo_nao_entra_na_conta_e_presas_diferentes_sao_grupos_diferentes() -> void:
 	var lista := _atacantes(3, 7)
 	lista[2].pos = Vector2(0, -25)
-	desenho.atualizar(lista, 0.0)
+	desenho.atualizar(lista, 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes().size(), 0, "só 2 no grupo")
 	var duas_presas := _atacantes(3, 7) + _atacantes(3, 9, Vector2(5, -15))
 	for i in duas_presas.size():
 		duas_presas[i].id = i + 1
-	desenho.atualizar(duas_presas, 0.0)
+	desenho.atualizar(duas_presas, 0.0, 0.0)
 	assert_eq(desenho.grupos_de_atacantes().size(), 2)

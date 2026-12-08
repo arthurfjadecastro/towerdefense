@@ -242,7 +242,7 @@ func test_desempenho_com_300_inimigos() -> void:
 	var inicio := Time.get_ticks_msec()
 	for _i in 200:
 		tela.partida.avancar_passo()
-		tela.desenho.atualizar(tela.partida.inimigos, 0.5)
+		tela.desenho.atualizar(tela.partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(tela.partida.relogio))
 	var gasto := Time.get_ticks_msec() - inicio
 	assert_lt(gasto, 3000, "200 passos com 300 inimigos levaram %d ms" % gasto)
 

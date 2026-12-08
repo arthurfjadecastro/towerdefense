@@ -193,7 +193,7 @@ func test_com_o_desenho_a_barra_do_inimigo_segue_a_peca_desenhada_e_nao_o_ponto_
 		inimigo.pos = Vector2(0, -15)
 		inimigo.presa = 7
 		inimigo.vida = 25.0
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	var unidades: Array[Unidade] = []
 	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho)
 	var peca := desenho.ponto_desenhado(segundo.id)
@@ -239,7 +239,7 @@ func _desenho_com_atacantes(quantos: int) -> DesenhoDeInimigos:
 		inimigo.fora_da_rota = true
 		inimigo.pos = Vector2(0, -15)
 		inimigo.presa = 7
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	return desenho
 
 
@@ -283,11 +283,11 @@ func test_um_morre_o_contador_vira_x9_e_desfeito_o_grupo_some() -> void:
 	var desenho := _desenho_com_atacantes(10)
 	_atualizar_com(desenho)
 	partida.inimigos.remove_at(3)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.contadores()[0]["texto"], "x9")
 	partida.inimigos.resize(1)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.contadores().size(), 0)
 
@@ -298,12 +298,12 @@ func test_dez_quadros_parados_com_contador_nao_pedem_redesenho() -> void:
 	var antes := barras.pedidos_de_redesenho
 	assert_gt(antes, 0)
 	for _i in 10:
-		desenho.atualizar(partida.inimigos, 0.0, 0.016)
+		desenho.atualizar(partida.inimigos, 0.0, 0.0, 0.016)
 		_atualizar_com(desenho)
 	assert_eq(barras.pedidos_de_redesenho, antes)
 	assert_eq(barras.get_child_count(), 0, "nenhum nó")
 	partida.inimigos.remove_at(2)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.pedidos_de_redesenho, antes + 1, "o número mudou: um pedido")
 

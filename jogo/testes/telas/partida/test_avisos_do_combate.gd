@@ -97,7 +97,7 @@ func test_com_o_desenho_a_linha_vai_ate_a_peca_desenhada_do_atirador() -> void:
 	var tropa := _tropa()
 	var atirador := _atirador()
 	atirador.id = 4
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	avisos.receber(_flechada(tropa, atirador.id), partida)
 	var desenhado := desenho.ponto_desenhado(atirador.id)
 	var linhas := avisos.linhas(partida, desenho)
@@ -191,14 +191,14 @@ func test_a_versao_so_sobe_quando_um_aviso_nasce_ou_some() -> void:
 func test_o_numero_da_tropa_sob_flechas_fica_vermelho_com_o_texto_e_volta_ao_normal() -> void:
 	var tropa := _tropa()
 	var desenho: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
-	desenho.atualizar(partida.tropas.em_campo)
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
 	desenho.marcar_sob_flechas([tropa.id] as Array[int])
-	desenho.atualizar(partida.tropas.em_campo)
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1 Flechas!"]))
 	assert_eq(desenho.cor_do_numero(0), Color(1, 0.3, 0.25))
 	desenho.marcar_sob_flechas([] as Array[int])
-	desenho.atualizar(partida.tropas.em_campo)
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
 	assert_eq(desenho.cor_do_numero(0), Color.WHITE)
 
@@ -208,7 +208,7 @@ func test_sob_flechas_vale_mais_que_o_destaque_da_selecao() -> void:
 	var desenho: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
 	desenho.destacar(tropa.id)
 	desenho.marcar_sob_flechas([tropa.id] as Array[int])
-	desenho.atualizar(partida.tropas.em_campo)
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.cor_do_numero(0), Color(1, 0.3, 0.25))
 
 

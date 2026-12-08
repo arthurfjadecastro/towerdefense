@@ -84,8 +84,9 @@ func receber_eventos(eventos: Array[Evento]) -> void:
 	_animacoes.receber_mortes(_mortes)
 
 
-## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`).
-func atualizar(tropas: Array[Tropa], agora := 0.0) -> void:
+## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão (ver
+## `DesenhoDeInimigos.atualizar`).
+func atualizar(tropas: Array[Tropa], agora: float) -> void:
 	_sprites_usados = 0
 	_caixas_usadas = 0
 	_numeros_usados = 0
