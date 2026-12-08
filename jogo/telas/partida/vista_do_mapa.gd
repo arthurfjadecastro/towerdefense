@@ -373,11 +373,7 @@ func _montar_castelo(fase: FichaFase) -> void:
 		var muralha := Sprite3D.new()
 		muralha.name = "Castelo"
 		muralha.texture = textura
-		muralha.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		muralha.shaded = false
-		muralha.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		muralha.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		muralha.centered = false
+		PecaDeArte.configurar(muralha)
 		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
 		muralha.pixel_size = CASTELO.x / textura.get_width()
 		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)

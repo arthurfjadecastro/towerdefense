@@ -11,18 +11,23 @@ extends RefCounted
 
 static func nova(do_corpo: bool) -> Sprite3D:
 	var peca := Sprite3D.new()
-	peca.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	peca.shaded = false
-	peca.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	configurar(peca)
 	peca.region_enabled = true
-	peca.centered = false
 	if do_corpo:
 		peca.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		peca.transparent = true
-	else:
-		peca.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	peca.visible = false
 	return peca
+
+
+## O jeito de desenhar arte em pixel no mundo, também o do castelo: virado para a câmera, sem luz,
+## pixels nítidos, transparente cortado por descarte e o nó no ponto de baixo (sem centralizar).
+static func configurar(sprite: Sprite3D) -> void:
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.shaded = false
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.centered = false
 
 
 ## Põe na `peca` o quadro de `animacao` em `agora`. Só grava o que mudou; devolve se a região mudou.
