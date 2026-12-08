@@ -461,7 +461,7 @@ class TestPedidosNoPainel(unittest.TestCase):
         txt = renderizar(p)
         self.assertNotIn('P0 aberto sem responsável', txt)
         self.assertTrue(txt.splitlines()[[l.startswith('ESPERANDO') for l in txt.splitlines()].index(True)]
-                        == 'ESPERANDO VOCÊ     1 itens')
+                        == 'ESPERANDO VOCÊ     1 item')
 
     def test_quem_ja_respondeu_nao_ve_a_linha(self):
         p = self._coleta('Arthur', [pedido_issue(5)], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
@@ -948,14 +948,11 @@ class TestAtribuidas(unittest.TestCase):
         self.assertEqual(self._fazer('Arthur', abertas=[i]), [(4, 'Futuro', FUTURO)])
 
     def test_arthur_nao_ve_as_etapas_que_nao_sao_dele(self):
-        for etapa in ('pronto-para-agente', 'testes-automaticos', 'homologacao', 'homologado', 'aprovado-arthur'):
+        for etapa in ('pronto-para-agente', 'em-andamento', 'testes-automaticos', 'homologacao', 'homologado',
+                      'aprovado-arthur'):
             with self.subTest(etapa=etapa):
                 i = issue(4, [etapa], assignee=ARTHUR)
                 self.assertEqual(self._fazer('Arthur', [i]), [])
-
-    def test_arthur_em_andamento_e_visto(self):
-        i = issue(4, ['em-andamento'], assignee=ARTHUR)
-        self.assertEqual([n for n, _, _ in self._fazer('Arthur', [i])], [4])
 
     def test_issue_fora_da_sprint_aparece(self):
         i = issue(4, ['entrada'], assignee=ARTHUR)
@@ -1122,3 +1119,11 @@ class TestConsertosDaRevisao(unittest.TestCase):
         self.assertIn('ESPERANDO VOCÊ     9 itens', linhas)
         self.assertEqual(len([l for l in linhas if l.startswith('| [#')]), 8)
         self.assertIn('… e mais 1: diga "pendências"', linhas)
+
+
+class TestSingularNoMenu(unittest.TestCase):
+    def test_um_item_no_singular_e_varios_no_plural(self):
+        um = TestTabelaNoPainel()._pedidos(1)
+        dois = TestTabelaNoPainel()._pedidos(2)
+        self.assertIn('ESPERANDO VOCÊ     1 item', renderizar(um).splitlines())
+        self.assertIn('ESPERANDO VOCÊ     2 itens', renderizar(dois).splitlines())

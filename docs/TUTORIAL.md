@@ -220,9 +220,9 @@ Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Hom
 
 Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem sprint · entrada`, `Futuro`, `Agora · PR em homologação`.
 
-A ordem é: o que é de agora, depois o sem sprint, depois o futuro; dentro de cada grupo, por prioridade (P0 a P3). As issues atribuídas a você também entram, dentro ou fora da sprint, como `Fazer`. Para o Arthur, só as que pedem ação dele (fora das etapas `pronto-para-agente`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur`).
+A ordem é: o que é de agora, depois o sem sprint, depois o futuro; dentro de cada grupo, por prioridade (P0 a P3). As issues atribuídas a você também entram, dentro ou fora da sprint, como `Fazer`. Para o Arthur, só as que pedem ação dele (fora das etapas `pronto-para-agente`, `em-andamento`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur`).
 
-No menu do `oi`, a linha `ESPERANDO VOCÊ     N itens` conta só as linhas da tabela, e a tabela mostra no máximo 8; se houver mais, aparece `… e mais N: diga "pendências"`. O comando `pendencias` mostra todas, sem limite. Alertas (sem número) não entram na tabela: no menu saem nas linhas `ALERTA`, e nas pendências, como itens antes da tabela.
+No menu do `oi`, a linha `ESPERANDO VOCÊ     N itens` (ou `1 item`) conta só as linhas da tabela, e a tabela mostra no máximo 8; se houver mais, aparece `… e mais N: diga "pendências"`. O comando `pendencias` mostra todas, sem limite. Alertas (sem número) não entram na tabela: no menu saem nas linhas `ALERTA`, e nas pendências, como itens antes da tabela.
 
 ## Etiquetas
 

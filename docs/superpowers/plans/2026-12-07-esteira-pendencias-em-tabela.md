@@ -74,7 +74,7 @@ Exemplos: `Agora · Marco 1 · refinando`, `Futuro`, `Sem sprint · entrada`, `A
 Hoje só o John vê `Atribuída a você`, e só para issues da sprint. Passa a valer para os dois, olhando as issues da sprint **e** `p.abertas` (todas as abertas), sem repetir número já listado por outra regra e sem os pedidos:
 
 - John: como hoje, qualquer etapa.
-- Arthur (`arthurfjadecastro`): só as que pedem ação dele, isto é, fora das etapas `pronto-para-agente`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur` (nessas, o que espera por ele já aparece como PR para homologar ou o trabalho é do agente).
+- Arthur (`arthurfjadecastro`): só as que pedem ação dele, isto é, fora das etapas `pronto-para-agente`, `em-andamento`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur` (nessas, o que espera por ele já aparece como PR para homologar ou o trabalho é do agente).
 
 Com o GitHub lento (`p.abertas` vazio), a regra usa só o que há: não avisa nem inventa.
 

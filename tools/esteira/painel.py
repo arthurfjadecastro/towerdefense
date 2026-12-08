@@ -428,8 +428,8 @@ def _pedidos_lidos_do_john(p: Painel) -> set[int]:
 
 
 # Etapas em que a issue do Arthur espera o agente ou a homologação, não uma ação dele
-_ETAPAS_DO_AGENTE = frozenset({'pronto-para-agente', 'testes-automaticos', 'homologacao', 'homologado',
-                               'aprovado-arthur'})
+_ETAPAS_DO_AGENTE = frozenset({'pronto-para-agente', 'em-andamento', 'testes-automaticos', 'homologacao',
+                               'homologado', 'aprovado-arthur'})
 
 
 def _atribuida_a(p: Painel, issue: dict) -> bool:
@@ -599,7 +599,7 @@ def renderizar(p: Painel) -> str:
     itens = esperando(p)
     numerados = [i for i in itens if i.numero is not None]
     if numerados:
-        linhas.append(f'ESPERANDO VOCÊ     {len(numerados)} itens')
+        linhas.append(f"ESPERANDO VOCÊ     {len(numerados)} {'item' if len(numerados) == 1 else 'itens'}")
     total = len(p.issues_sprint)
     if total:
         fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')
