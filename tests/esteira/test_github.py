@@ -1,9 +1,13 @@
 import json
 import sys
+import threading
 import time
 import unittest
+from unittest import mock
 
-from esteira.github import GitHub, GitHubIndisponivel, GitHubLento, executar_gh, repo_do_remoto
+import esteira.github as github_mod
+from esteira.github import (CODIGO_LENTO, LENTO, GitHub, GitHubIndisponivel, GitHubLento, executar_gh,
+                            repo_do_remoto)
 from tests.esteira.fake_github import FakeGitHub
 
 
@@ -123,7 +127,140 @@ class TestTempo(unittest.TestCase):
             gh.get('x')
 
 
+class TestGetVarios(unittest.TestCase):
+    """#194: vários caminhos de uma vez, no máximo CHAMADAS_EM_PARALELO ao mesmo tempo.
+
+    Sem `sleep`: a ordem entre as threads é forçada com eventos e barreiras."""
+
+    def _gh(self, responder, **kw):
+        self.chamadas, self.limites = [], []
+        trava = threading.Lock()
+
+        def executar(args, entrada, limite):
+            with trava:
+                self.chamadas.append(args[4])
+                self.limites.append(limite)
+            return responder(args[4])
+        return GitHub('a/b', executar, **kw)
+
+    def test_ordem_das_respostas_e_a_dos_caminhos(self):
+        b_terminou = threading.Event()
+
+        def responder(c):
+            if c == 'a':  # 'a' só termina depois de 'b': a resposta continua na ordem dos caminhos
+                self.assertTrue(b_terminou.wait(10))
+            if c == 'b':
+                b_terminou.set()
+            return 0, json.dumps({'c': c})
+        gh = self._gh(responder)
+        self.assertEqual(gh.get_varios(['a', 'b', 'c']), [{'c': 'a'}, {'c': 'b'}, {'c': 'c'}])
+
+    def test_404_no_meio_vira_none(self):
+        gh = self._gh(lambda c: (1, 'gh: Not Found (HTTP 404)') if c == 'b' else (0, f'"{c}"'))
+        self.assertEqual(gh.get_varios(['a', 'b', 'c']), ['a', None, 'c'])
+
+    def test_lista_vazia_nao_chama(self):
+        gh = self._gh(lambda c: (0, '{}'))
+        self.assertEqual(gh.get_varios([]), [])
+        self.assertEqual(self.chamadas, [])
+
+    def test_um_caminho_so_chama_direto_sem_pool(self):
+        gh = self._gh(lambda c: (0, '[1]'))
+        with mock.patch.object(github_mod, 'ThreadPoolExecutor', side_effect=AssertionError('pool')):
+            self.assertEqual(gh.get_varios(['a']), [[1]])
+        self.assertEqual(self.chamadas, ['a'])
+
+    def test_varios_caminhos_usam_o_pool(self):
+        gh = self._gh(lambda c: (0, '[1]'))
+        with mock.patch.object(github_mod, 'ThreadPoolExecutor', side_effect=AssertionError('pool')):
+            with self.assertRaises(AssertionError):
+                gh.get_varios(['a', 'b'])
+
+    def test_excecao_no_meio_e_levantada_e_as_ja_comecadas_terminam(self):
+        b_falhou, terminou = threading.Event(), []
+
+        def responder(c):
+            if c == 'a':
+                self.assertTrue(b_falhou.wait(10))  # 'a' já tinha começado quando 'b' falhou
+                terminou.append('a')
+                return 0, '"a"'
+            b_falhou.set()
+            return 1, 'gh: HTTP 500'
+        gh = self._gh(responder)
+        with self.assertRaises(GitHubIndisponivel) as e:
+            gh.get_varios(['a', 'b'])
+        self.assertIn('HTTP 500', str(e.exception))
+        self.assertEqual(terminou, ['a'])
+
+    def test_a_primeira_excecao_na_ordem_dos_caminhos(self):
+        b_falhou = threading.Event()
+
+        def responder(c):
+            if c == 'a':
+                self.assertTrue(b_falhou.wait(10))  # 'b' falha primeiro no tempo
+                return 1, 'erro de a'
+            b_falhou.set()
+            return 1, 'erro de b'
+        gh = self._gh(responder)
+        with self.assertRaises(GitHubIndisponivel) as e:
+            gh.get_varios(['a', 'b'])
+        self.assertEqual(str(e.exception), 'erro de a')
+
+    def test_as_que_nao_comecaram_nao_sao_feitas(self):
+        # com uma chamada por vez, a ordem é fixa: depois da falha de 'b', 'c' e 'd' não são chamados
+        gh = self._gh(lambda c: (CODIGO_LENTO, LENTO) if c == 'b' else (0, '{}'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            with self.assertRaises(GitHubLento):
+                gh.get_varios(['a', 'b', 'c', 'd'])
+        self.assertEqual(self.chamadas, ['a', 'b'])
+
+    def test_prazo_acabado_levanta_lento_sem_chamar(self):
+        agora = [0.0]
+        gh = self._gh(lambda c: (0, '{}'), timeout=10, prazo=5, relogio=lambda: agora[0])
+        agora[0] = 6.0
+        with self.assertRaises(GitHubLento):
+            gh.get_varios(['a', 'b', 'c'])
+        self.assertEqual(self.chamadas, [])
+
+    def test_cada_chamada_do_lote_respeita_o_que_resta_do_prazo(self):
+        agora = [0.0]
+        gh = self._gh(lambda c: (0, '{}'), timeout=10, prazo=25, relogio=lambda: agora[0])
+        agora[0] = 21.0
+        gh.get_varios(['a', 'b', 'c'])
+        self.assertEqual(self.limites, [4.0, 4.0, 4.0])
+
+    def test_nunca_mais_que_o_limite_ao_mesmo_tempo(self):
+        n = github_mod.CHAMADAS_EM_PARALELO
+        self.assertEqual(n, 6)
+        trava, em_curso, maximo = threading.Lock(), [0], [0]
+        barreira = threading.Barrier(n, timeout=10)  # só passa quando n chamadas estão em curso
+
+        def responder(c):
+            with trava:
+                em_curso[0] += 1
+                maximo[0] = max(maximo[0], em_curso[0])
+            barreira.wait()
+            with trava:
+                em_curso[0] -= 1
+            return 0, f'"{c}"'
+        gh = self._gh(responder)
+        caminhos = [f'p{i}' for i in range(2 * n)]
+        self.assertEqual(gh.get_varios(caminhos), caminhos)
+        self.assertEqual(maximo[0], n)
+
+
 class TestFakeGitHub(unittest.TestCase):
+    def test_get_varios_em_serie_e_registrado(self):
+        f = FakeGitHub({('GET', 'a'): [1], ('GET', 'c'): [3]})
+        self.assertEqual(f.get_varios(['a', 'b', 'c']), [[1], None, [3]])
+        self.assertEqual(f.chamadas, [('GET', 'a', None), ('GET', 'b', None), ('GET', 'c', None)])
+
+    def test_get_varios_para_na_excecao(self):
+        f = FakeGitHub({('GET', 'b'): GitHubLento('lento')})
+        with self.assertRaises(GitHubLento):
+            f.get_varios(['a', 'b', 'c'])
+        self.assertEqual([c[1] for c in f.chamadas], ['a', 'b'])
+
     def test_registra_chamadas_e_responde(self):
         f = FakeGitHub({('GET', 'a'): [1]})
         self.assertEqual(f.get('a'), [1])

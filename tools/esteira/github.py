@@ -2,11 +2,14 @@
 import json
 import re
 import subprocess
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
 LENTO = 'GitHub lento; tente de novo'
 CODIGO_LENTO = 124  # como o `timeout` do coreutils
+CHAMADAS_EM_PARALELO = 6
 
 
 class GitHubIndisponivel(Exception):
@@ -74,6 +77,37 @@ class GitHub:
 
     def get(self, caminho: str) -> Any:
         return self._chamar('GET', caminho)
+
+    def get_varios(self, caminhos: list[str]) -> list[Any]:
+        """Vários GETs de uma vez, no máximo `CHAMADAS_EM_PARALELO` ao mesmo tempo.
+
+        As respostas vêm na ordem dos caminhos (404 vira None, como no `get`). Se uma chamada
+        falha, as já começadas terminam, as outras não são feitas, e a primeira falha na ordem
+        dos caminhos é levantada. O prazo é o mesmo do cliente: cada chamada usa o que resta dele.
+        """
+        caminhos = list(caminhos)
+        if len(caminhos) <= 1:
+            return [self.get(c) for c in caminhos]
+        self._limite()  # prazo acabado: GitHubLento antes de abrir o pool
+        respostas: list[Any] = [None] * len(caminhos)
+        erros: list[BaseException | None] = [None] * len(caminhos)
+        parar = threading.Event()
+
+        def buscar(i: int) -> None:
+            if parar.is_set():
+                return
+            try:
+                respostas[i] = self.get(caminhos[i])
+            except Exception as erro:
+                erros[i] = erro
+                parar.set()
+
+        with ThreadPoolExecutor(max_workers=min(CHAMADAS_EM_PARALELO, len(caminhos))) as pool:
+            list(pool.map(buscar, range(len(caminhos))))
+        erro = next((e for e in erros if e is not None), None)
+        if erro is not None:
+            raise erro
+        return respostas
 
     def post(self, caminho: str, dados: dict) -> Any:
         return self._chamar('POST', caminho, dados)

@@ -20,6 +20,10 @@ class FakeGitHub:
     def get(self, caminho: str) -> Any:
         return self._chamar('GET', caminho)
 
+    def get_varios(self, caminhos: list[str]) -> list[Any]:
+        """Em série, na ordem; cada chamada registrada como no `get` (para na primeira exceção)."""
+        return [self.get(c) for c in caminhos]
+
     def post(self, caminho: str, dados: dict) -> Any:
         return self._chamar('POST', caminho, dados)
 
