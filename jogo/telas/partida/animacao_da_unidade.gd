@@ -32,6 +32,10 @@ const TEMPO_PARA_PARAR := 0.15
 ## Unidades de ids seguidos começam o laço tantos quadros adiante uma da outra, para a tropa não
 ## marchar em uníssono.
 const DESVIO_POR_ID := 3
+## E trocam de quadro em instantes diferentes: cada uma ganha uma fração de quadro a partir do id
+## (múltiplos da razão áurea, que se espalham por igual), para as regiões não serem regravadas todas
+## no mesmo quadro da tela.
+const FRACAO_POR_ID := 0.618034
 ## Folga na conta do quadro, para 0,2 s não virar 1,999 quadro.
 const FOLGA := 0.0001
 
@@ -115,7 +119,8 @@ func quadro(agora: float) -> int:
 		return 0
 	var quantos := arte.quadros(estado, direcao)
 	if estado == Estado.PARADO or estado == Estado.ANDAR:
-		return posmod(floori(agora * QUADROS_POR_SEGUNDO + FOLGA) + id * DESVIO_POR_ID, quantos)
+		var desvio := id * DESVIO_POR_ID + fposmod(id * FRACAO_POR_ID, 1.0)
+		return posmod(floori(agora * QUADROS_POR_SEGUNDO + desvio + FOLGA), quantos)
 	return clampi(floori((agora - _inicio) * QUADROS_POR_SEGUNDO + FOLGA), 0, quantos - 1)
 
 

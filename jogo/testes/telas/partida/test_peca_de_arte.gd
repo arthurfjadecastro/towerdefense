@@ -56,8 +56,9 @@ func test_pintar_poe_a_folha_a_regiao_do_quadro_e_os_pes_no_ponto() -> void:
 
 func test_pintar_so_grava_a_regiao_quando_o_quadro_muda() -> void:
 	var peca: Sprite3D = autofree(PecaDeArte.nova(false))
-	var animacao := AnimacaoDaUnidade.new(1, arte, 0.0, Vector2.ZERO, 0, 100.0)
-	assert_true(PecaDeArte.pintar(peca, arte, animacao, 0.0, 0.1), "primeira vez")
-	assert_false(PecaDeArte.pintar(peca, arte, animacao, 0.05, 0.1), "mesmo quadro")
-	animacao.observar(0.1, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
-	assert_true(PecaDeArte.pintar(peca, arte, animacao, 0.1, 0.1), "quadro seguinte")
+	# A unidade de id 1 troca de quadro em 0,038 s + 0,1 s × k (`AnimacaoDaUnidade.FRACAO_POR_ID`).
+	var animacao := AnimacaoDaUnidade.new(1, arte, 0.04, Vector2.ZERO, 0, 100.0)
+	assert_true(PecaDeArte.pintar(peca, arte, animacao, 0.04, 0.1), "primeira vez")
+	assert_false(PecaDeArte.pintar(peca, arte, animacao, 0.09, 0.1), "mesmo quadro")
+	animacao.observar(0.14, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
+	assert_true(PecaDeArte.pintar(peca, arte, animacao, 0.14, 0.1), "quadro seguinte")

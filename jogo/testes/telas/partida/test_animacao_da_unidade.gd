@@ -200,6 +200,29 @@ func test_unidades_diferentes_comecam_o_laco_em_quadros_diferentes() -> void:
 	assert_ne(quadros[1], quadros[2])
 
 
+## Cada unidade troca de quadro num instante seu: com dez em laço, nunca trocam muitas no mesmo quadro
+## da tela (o custo de regravar a região fica espalhado).
+func test_unidades_em_laco_trocam_de_quadro_em_instantes_diferentes() -> void:
+	var lista: Array[AnimacaoDaUnidade] = []
+	for id in range(1, 11):
+		lista.append(AnimacaoDaUnidade.new(id, arte, 0.0, Vector2.ZERO, 0, 100.0))
+	var antes: Array[int] = []
+	for a in lista:
+		antes.append(a.quadro(0.0))
+	var mais_de_uma_vez := 0
+	for passo in range(1, 1001):
+		var agora := passo * 0.001
+		var trocaram := 0
+		for i in lista.size():
+			var quadro := lista[i].quadro(agora)
+			if quadro != antes[i]:
+				trocaram += 1
+				antes[i] = quadro
+		if trocaram > 1:
+			mais_de_uma_vez += 1
+	assert_eq(mais_de_uma_vez, 0, "instantes de 1 ms em que mais de uma unidade trocou de quadro")
+
+
 func test_sem_arte_o_quadro_e_sempre_o_zero() -> void:
 	var a := AnimacaoDaUnidade.new(3, null, 0.0, Vector2.ZERO, 0, 100.0)
 	a.observar(0.5, Vector2(1, 0), Vector2.ZERO, 0, 100.0)

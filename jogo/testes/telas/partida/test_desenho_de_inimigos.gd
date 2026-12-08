@@ -227,11 +227,12 @@ func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
 ## Antes: o material da caixa visível não era reatribuído. Agora: a folha, a tinta e a região do
 ## sprite visível só mudam quando precisam.
 func test_peca_ja_visivel_nao_tem_folha_nem_regiao_regravadas() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.0, 0.2)
+	# O inimigo de id 1 troca de quadro em 0,038 s + 0,1 s × k (`AnimacaoDaUnidade.FRACAO_POR_ID`).
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.04, 0.2)
 	var peca := _sprite(INFANTARIA, 0)
 	var textura := peca.texture
 	var regioes := desenho.regioes_gravadas()
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.05, 0.2)
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.09, 0.2)
 	assert_same(peca.texture, textura)
 	assert_eq(desenho.regioes_gravadas(), regioes, "mesmo quadro da animação")
 	assert_true(peca.visible)
