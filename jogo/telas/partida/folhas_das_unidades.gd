@@ -22,7 +22,8 @@ const ALTURA_VISIVEL_DE_RESERVA := 46.0
 static var _padrao: FolhasDasUnidades
 
 var _pasta: String
-## Por nome (`troia_infantaria`): a arte, ou nulo quando não há; só entra depois de procurada.
+## Por lado e, dentro dele, por linha: a arte, ou nulo quando não há; só entra depois de procurada.
+## Duas chaves em vez do nome montado: `arte` é chamada por unidade a cada quadro, sem criar texto.
 var _artes: Dictionary = {}
 var _procurar := true
 
@@ -46,14 +47,20 @@ static func vazias() -> FolhasDasUnidades:
 
 
 func arte(lado: String, linha: FichaUnidade.Linha) -> ArteDaUnidade:
-	var nome := "%s_%s" % [lado, NOMES_DAS_LINHAS[linha]]
-	if not _artes.has(nome):
-		_artes[nome] = carregar(_pasta, nome) if _procurar else null
-	return _artes[nome]
+	var do_lado := _do_lado(lado)
+	if not do_lado.has(linha):
+		do_lado[linha] = carregar(_pasta, "%s_%s" % [lado, NOMES_DAS_LINHAS[linha]]) if _procurar else null
+	return do_lado[linha]
 
 
 func definir(lado: String, linha: FichaUnidade.Linha, a_arte: ArteDaUnidade) -> void:
-	_artes["%s_%s" % [lado, NOMES_DAS_LINHAS[linha]]] = a_arte
+	_do_lado(lado)[linha] = a_arte
+
+
+func _do_lado(lado: String) -> Dictionary:
+	if not _artes.has(lado):
+		_artes[lado] = {}
+	return _artes[lado]
 
 
 func tamanho_do_pixel_da_arte() -> float:
