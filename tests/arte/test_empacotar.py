@@ -124,6 +124,27 @@ class TestEmpacotar(unittest.TestCase):
         # Os pés contam a rotação já centralizada: base da caixa visível na linha 8, mais 1.
         self.assertEqual(medidas['pes'], [5, 8])
 
+    def test_direcoes_da_mesma_animacao_com_quadros_de_tamanhos_diferentes_ficam_no_mesmo_ponto(self):
+        # Nos ZIPs finais o `atacar` da cavalaria vem 76 × 76 numa direção e 84 × 84 noutra: o personagem
+        # está no centro de cada quadro, então centralizar na célula maior deixa os pés no mesmo lugar.
+        caminho = os.path.join(self.entrada, 'grecia_teste.zip')
+        montar_zip(caminho, {
+            'Idle/rotations/south.png': quadro(10, 10, (255, 0, 0, 255), (4, 2, 6, 8)),
+            'Idle/animations/atacar/west/frame_000.png': quadro(6, 6, (0, 255, 0, 255), (2, 0, 4, 4)),
+            'Idle/animations/atacar/south-west/frame_000.png': quadro(10, 10, (0, 0, 255, 255), (4, 2, 6, 6)),
+        })
+        empacotar.empacotar_zip(caminho, self.saida)
+        medidas = self.ler_medidas('grecia_teste')
+        self.assertEqual(medidas['celula'], [10, 10])
+        folha = self.abrir_folha('grecia_teste')
+        oeste = medidas['animacoes']['atacar']['west']
+        sudoeste = medidas['animacoes']['atacar']['south-west']
+        # O 6 × 6 entra 2 px para dentro: a figura dele cai nas mesmas linhas (2 a 5) da do 10 × 10.
+        for linha_da_celula in range(10):
+            pinta_oeste = folha.getpixel((oeste['x'] + 4, oeste['y'] + linha_da_celula))[3] > 0
+            pinta_sudoeste = folha.getpixel((sudoeste['x'] + 4, sudoeste['y'] + linha_da_celula))[3] > 0
+            self.assertEqual(pinta_oeste, pinta_sudoeste, f'linha {linha_da_celula} da célula')
+
     def test_animacao_que_falta_e_avisada_e_nao_quebra(self):
         avisos = empacotar.empacotar_zip(self.zip_simples(), self.saida)
         texto = '\n'.join(avisos)
