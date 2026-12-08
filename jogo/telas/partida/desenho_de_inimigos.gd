@@ -265,7 +265,7 @@ func corpo(indice: int) -> Sprite3D:
 
 
 func animacao_do_inimigo(id: int) -> AnimacaoDaUnidade:
-	return _animacoes.da(id)
+	return _animacoes.animacao_de(id)
 
 
 ## Quantas vezes a região (o quadro da folha) de uma peça foi gravada.

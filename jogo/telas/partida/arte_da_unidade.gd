@@ -8,8 +8,6 @@ extends RefCounted
 ## direção; sem ele, a pose parada da direção (`rotacao`); sem ela, `parado` e depois `rotacao` do sul;
 ## por fim, a primeira linha que houver. A troca é resolvida uma vez, aqui, numa tabela.
 
-## Os nomes das animações no `.json`, na ordem de `AnimacaoDaUnidade.Estado`.
-const NOMES_DOS_ESTADOS := ["parado", "andar", "atacar", "defender", "morrer"]
 
 var celula := Vector2i.ZERO
 var pes := Vector2.ZERO
@@ -37,13 +35,14 @@ func _init(medidas: Dictionary, as_texturas: Array[Texture2D] = []) -> void:
 	var reserva := _primeira_linha(animacoes)
 	if reserva.is_empty():
 		return
-	var quantas := NOMES_DOS_ESTADOS.size() * DirecaoDaArte.NOMES.size()
+	var quantas := AnimacaoDaUnidade.Estado.size() * DirecaoDaArte.NOMES.size()
 	_folha.resize(quantas)
 	_canto.resize(quantas)
 	_quadros.resize(quantas)
-	for estado in NOMES_DOS_ESTADOS.size():
+	for estado: int in AnimacaoDaUnidade.Estado.values():
 		for direcao in DirecaoDaArte.NOMES.size():
-			var linha := _linha_resolvida(animacoes, NOMES_DOS_ESTADOS[estado], DirecaoDaArte.NOMES[direcao])
+			var linha := _linha_resolvida(animacoes, AnimacaoDaUnidade.NOMES_DAS_ANIMACOES[estado],
+					DirecaoDaArte.NOMES[direcao])
 			if linha.is_empty():
 				linha = reserva
 			var i := estado * DirecaoDaArte.NOMES.size() + direcao
@@ -102,7 +101,7 @@ static func _linha(animacoes: Dictionary, animacao: String, direcao: String) -> 
 
 ## A primeira linha na ordem do empacotador, para quando nada da direção nem do sul existe.
 static func _primeira_linha(animacoes: Dictionary) -> Dictionary:
-	for animacao in ["rotacao"] + NOMES_DOS_ESTADOS:
+	for animacao in ["rotacao"] + AnimacaoDaUnidade.NOMES_DAS_ANIMACOES.values():
 		for direcao in DirecaoDaArte.NOMES:
 			var linha := _linha(animacoes, animacao, direcao)
 			if not linha.is_empty():

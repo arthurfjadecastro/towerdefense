@@ -13,6 +13,14 @@ extends RefCounted
 ## O tempo é o de jogo (`tempo_de_jogo`): para na pausa e dobra em 2x.
 
 enum Estado { PARADO, ANDAR, ATACAR, DEFENDER, MORRER }
+## O nome da pasta da animação de cada estado, o mesmo no `.json` das folhas.
+const NOMES_DAS_ANIMACOES := {
+	Estado.PARADO: "parado",
+	Estado.ANDAR: "andar",
+	Estado.ATACAR: "atacar",
+	Estado.DEFENDER: "defender",
+	Estado.MORRER: "morrer",
+}
 
 const QUADROS_POR_SEGUNDO := 10.0
 ## Quanto tempo o corpo fica no chão, em segundos de jogo; no último `TEMPO_DO_APAGAR` ele apaga.

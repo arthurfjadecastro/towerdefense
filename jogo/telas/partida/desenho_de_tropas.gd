@@ -188,12 +188,12 @@ func cor_do_corpo(indice: int) -> Color:
 
 ## A animação da unidade viva `id`, ou nula.
 func animacao_da_unidade(id: int) -> AnimacaoDaUnidade:
-	return _animacoes.da(id)
+	return _animacoes.animacao_de(id)
 
 
 ## Onde a unidade `id` foi vista no último `atualizar` (no mapa), ou `Vector2.INF`.
 func ponto_da_unidade(id: int) -> Vector2:
-	var animacao := _animacoes.da(id)
+	var animacao := _animacoes.animacao_de(id)
 	return Vector2.INF if animacao == null else animacao.pos_vista
 
 

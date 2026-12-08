@@ -60,7 +60,7 @@ func terminar_quadro(agora: float) -> void:
 
 
 ## A animação de quem está na lista, ou nula.
-func da(id: int) -> AnimacaoDaUnidade:
+func animacao_de(id: int) -> AnimacaoDaUnidade:
 	return _vivas.get(id)
 
 
@@ -69,7 +69,7 @@ func corpos() -> Array[AnimacaoDaUnidade]:
 	return _corpos
 
 
-func vivas() -> int:
+func quantas_vivas() -> int:
 	return _vivas.size()
 
 

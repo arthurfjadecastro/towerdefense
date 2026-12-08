@@ -28,26 +28,26 @@ func test_observar_de_novo_devolve_a_mesma_animacao() -> void:
 	var segunda := animacoes.observar(4, null, 0.1, Vector2(1, 0), Vector2.ZERO, 0, 100.0)
 	assert_same(primeira, segunda)
 	assert_eq(segunda.estado, E.ANDAR)
-	assert_same(animacoes.da(4), segunda)
+	assert_same(animacoes.animacao_de(4), segunda)
 
 
 func test_quem_morre_vira_corpo_com_o_ultimo_ponto() -> void:
 	_quadro(0.0, [1, 2])
-	animacoes.da(2).ponto = Vector3(2, 0, 5)
+	animacoes.animacao_de(2).ponto = Vector3(2, 0, 5)
 	_quadro(0.1, [1], [2])
 	var corpos := animacoes.corpos()
 	assert_eq(corpos.size(), 1)
 	assert_eq(corpos[0].id, 2)
 	assert_eq(corpos[0].estado, E.MORRER)
 	assert_eq(corpos[0].ponto, Vector3(2, 0, 5))
-	assert_null(animacoes.da(2))
+	assert_null(animacoes.animacao_de(2))
 
 
 func test_quem_some_sem_aviso_de_morte_nao_deixa_corpo() -> void:
 	_quadro(0.0, [1, 2])
 	_quadro(0.1, [1])
 	assert_eq(animacoes.corpos().size(), 0)
-	assert_null(animacoes.da(2))
+	assert_null(animacoes.animacao_de(2))
 
 
 func test_aviso_de_morte_vale_so_no_quadro_em_que_chega() -> void:
@@ -70,7 +70,7 @@ func test_tropa_inteira_morre_no_mesmo_quadro() -> void:
 	_quadro(0.0, [1, 2, 3])
 	_quadro(0.1, [], [1, 2, 3])
 	assert_eq(animacoes.corpos().size(), 3)
-	assert_eq(animacoes.vivas(), 0)
+	assert_eq(animacoes.quantas_vivas(), 0)
 	_quadro(0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO, [])
 	assert_eq(animacoes.corpos().size(), 0)
 
@@ -88,4 +88,4 @@ func test_limpar_esquece_vivas_e_corpos() -> void:
 	_quadro(0.1, [1], [2])
 	animacoes.limpar()
 	assert_eq(animacoes.corpos().size(), 0)
-	assert_eq(animacoes.vivas(), 0)
+	assert_eq(animacoes.quantas_vivas(), 0)
