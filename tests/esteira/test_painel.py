@@ -363,17 +363,17 @@ class TestPrioridadeEValidacao(unittest.TestCase):
         h = aberta(4, ['historia', 'P1', 'refinando'])
         p = coleta(extra={ABERTAS: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'):
                           GitHubLento('GitHub lento; tente de novo')})
-        self.assertFalse(p.validacao_completa)
+        self.assertEqual(p.faltou, ['estrutura das issues'])
         self.assertEqual(p.problemas, [])
         self.assertIsNone(p.erro)
         txt = renderizar(p)
-        self.assertIn('Validação incompleta (GitHub lento)', txt)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora estrutura das issues', txt)
         self.assertIn('Ajuda', txt)
 
     def test_validacao_completa_por_padrao(self):
         p = coleta()
-        self.assertTrue(p.validacao_completa)
-        self.assertNotIn('Validação incompleta', renderizar(p))
+        self.assertEqual(p.faltou, [])
+        self.assertNotIn('Coleta incompleta', renderizar(p))
 
 
 class TestLerSprint(unittest.TestCase):
@@ -568,12 +568,12 @@ class TestPedidosFixRound1(unittest.TestCase):
                  ('GET', f'{R}/issues/5/comments?per_page=100'): GitHubLento('GitHub lento; tente de novo')}
         p = coleta('Arthur', issues=[p5], extra=extra)
         self.assertIsNone(p.erro)
-        self.assertFalse(p.validacao_completa)
+        self.assertEqual(p.faltou, ['pedidos de resposta'])
         self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
         textos = [i.texto for i in esperando(p)]
         self.assertFalse(any('Decidir' in t or 'P0 aberto' in t for t in textos))
         txt = renderizar(p)
-        self.assertIn('Validação incompleta', txt)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta', txt)
         self.assertNotIn('P0 aberto sem responsável', txt)
 
     def test_quem_responde_em_minusculas(self):
@@ -676,7 +676,7 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
 
     def test_lista_de_abertas_lenta_nao_oferece(self):
         p = self._p(GitHubLento('lento'))
-        self.assertFalse(p.validacao_completa)
+        self.assertIn('estrutura das issues', p.faltou)
         self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
 
     def test_erro_no_github_nao_oferece(self):
@@ -1278,3 +1278,103 @@ class TestColetaEmDuasEtapas(unittest.TestCase):
                 self.assertNotIn(7, p.homologacoes)
                 self.assertEqual(_caminhos(gh).count(f'{R}/issues/7/comments?per_page=100'), 2)
                 self.assertEqual(p.alertas, alerta)
+
+
+class PrazoAcabaEm(FakeGitHub):
+    """O prazo acaba na primeira chamada que contém `marca`: ela e todas as seguintes ficam lentas."""
+
+    def __init__(self, marca, *a, **kw):
+        super().__init__(*a, **kw)
+        self.marca, self.acabou = marca, False
+
+    def _chamar(self, metodo, caminho, dados=None):
+        self.acabou = self.acabou or self.marca in caminho
+        if self.acabou:
+            self.chamadas.append((metodo, caminho, dados))
+            raise GitHubLento('GitHub lento; tente de novo')
+        return super()._chamar(metodo, caminho, dados)
+
+
+TODOS_OS_LOTES = ['pedidos de resposta', 'origem dos PRs', 'homologações dos PRs', 'estrutura das issues',
+                  'alertas de etiquetas']
+
+
+class TestOAvisoDizOQueFaltou(unittest.TestCase):
+    def _coleta(self, marca, pessoa='Arthur'):
+        gh = PrazoAcabaEm(marca, cenario_coleta.respostas_do_cenario(), repo=REPO)
+        p = coletar(gh, pessoa, False, dict(cenario_coleta.SPRINT))
+        p.hoje = cenario_coleta.HOJE
+        return p
+
+    def test_prazo_acabando_em_cada_lote(self):
+        for k, marca in enumerate(('/issues/5/comments', '/commits', '/issues/20/comments', '/sub_issues',
+                                   '/events')):
+            with self.subTest(lote=TODOS_OS_LOTES[k]):
+                p = self._coleta(marca)
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, TODOS_OS_LOTES[k:])
+                self.assertEqual(len(p.abertas), 12)
+                self.assertEqual(p.ultimo_build['conclusion'], 'failure')
+                txt = renderizar(p)
+                self.assertIn('ALERTA             Coleta incompleta (GitHub lento): ficou de fora '
+                              + ', '.join(TODOS_OS_LOTES[k:]), txt)
+                self.assertNotIn('Validação incompleta', txt)
+                if k >= 1:  # os lotes anteriores continuam preenchidos
+                    self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
+                    self.assertIn('Pedido parado: #6', txt)
+                    self.assertIn('Responder: D6', _pendencias(p))
+                if k >= 2:
+                    self.assertEqual([pr.get('_origem') for pr in p.prs], ['john', 'john', 'agente', 'arthur', 'arthur'])
+                if k >= 3:
+                    self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #22', p.alertas)
+                if k >= 4:
+                    self.assertIn('#30 Soltinha do John: Tarefa sem história-pai', txt)
+
+    def test_prazo_de_verdade_acabando_no_lote_de_commits(self):
+        from tools.esteira.github import GitHub
+        respostas_ = cenario_coleta.respostas_do_cenario()
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 1  # cada chamada demora 1 s
+            r = respostas_.get(('GET', args[4]))
+            return 0, json.dumps(r)
+        # Etapa 1 (9) + sprint (1) + pedidos (3) = 13 s; o prazo acaba no meio dos commits
+        gh = GitHub(REPO, executar, timeout=10, prazo=14.5, relogio=lambda: agora[0])
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, dict(cenario_coleta.SPRINT))
+        p.hoje = cenario_coleta.HOJE
+        self.assertIsNone(p.erro)
+        self.assertEqual(p.faltou, TODOS_OS_LOTES[1:])
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
+        self.assertEqual(len(p.abertas), 12)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora origem dos PRs, homologações dos PRs, '
+                      'estrutura das issues, alertas de etiquetas', renderizar(p))
+
+    def test_sem_falta_nenhum_aviso(self):
+        p = self._coleta('nada-com-isso')
+        self.assertEqual(p.faltou, [])
+        for txt in (renderizar(p), _pendencias(p)):
+            self.assertNotIn('incompleta', txt)
+
+    def test_indisponivel_que_nao_e_lentidao_continua_como_erro(self):
+        r = cenario_coleta.respostas_do_cenario()
+        r[('GET', f'{R}/pulls/22/commits?per_page=100')] = GitHubIndisponivel('gh: HTTP 500')
+        p = coletar(FakeGitHub(r, repo=REPO), 'Arthur', False, dict(cenario_coleta.SPRINT))
+        self.assertEqual(p.erro, 'gh: HTTP 500')
+        self.assertEqual(p.faltou, [])
+        txt = renderizar(p)
+        self.assertIn('ALERTA             GitHub indisponível (gh: HTTP 500); mostrando só o que está salvo aqui', txt)
+        self.assertNotIn('Coleta incompleta', txt)
+
+    def test_lista_de_decisoes_lenta_na_etapa_1(self):
+        r = cenario_coleta.respostas_do_cenario()
+        r[DECISAO] = GitHubLento('GitHub lento; tente de novo')  # o FakeGitHub, em série, para aí o lote
+        p = coletar(FakeGitHub(r, repo=REPO), 'Arthur', False, dict(cenario_coleta.SPRINT))
+        self.assertIsNone(p.erro)
+        # na ordem de importância, não na ordem em que foram anotados (abertas e etiquetas vêm antes)
+        self.assertEqual(p.faltou, ['pedidos de resposta', 'estrutura das issues', 'alertas de etiquetas'])
+        self.assertEqual(p.ultimo_build['conclusion'], 'failure')
+        self.assertEqual((len(p.issues_sprint), len(p.prs), p.abertas, p.pedidos), (6, 5, [], []))
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta, estrutura das issues, '
+                      'alertas de etiquetas', renderizar(p))

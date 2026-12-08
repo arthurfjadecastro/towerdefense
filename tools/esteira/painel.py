@@ -61,10 +61,6 @@ class Painel:
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
 
-    @property
-    def validacao_completa(self) -> bool:
-        return not self.faltou
-
 
 LIMITE_ATIVIDADE = 80
 LIMITE_TABELA_NO_MENU = 8
@@ -462,8 +458,15 @@ def alertas_de_problemas(p: Painel, com_leves: bool = False) -> list[str]:
 
 
 def _abertas_conhecidas(p: Painel) -> bool:
-    """A lista de issues abertas veio inteira (sem erro nem prazo estourado)."""
-    return p.validacao_completa and not p.erro
+    """A lista de issues abertas veio inteira (sem erro nem prazo estourado em nenhum lote)."""
+    return not p.faltou and not p.erro
+
+
+def aviso_de_coleta(p: Painel) -> str | None:
+    """O aviso de coleta incompleta, com o que ficou de fora porque o prazo acabou (#194)."""
+    if not p.faltou:
+        return None
+    return f"Coleta incompleta (GitHub lento): ficou de fora {', '.join(p.faltou)}"
 
 
 def bloqueios(p: Painel, issue: dict) -> list[int]:
@@ -702,8 +705,8 @@ def renderizar(p: Painel) -> str:
     if p0:
         titulos = '; '.join(_curto(i.get('title', '')) for i in p0)
         linhas.append(f'P0 ABERTOS  {len(p0)}: {titulos}')
-    if not p.validacao_completa:
-        linhas.append('ALERTA             Validação incompleta (GitHub lento)')
+    if aviso_de_coleta(p):
+        linhas.append(f'ALERTA             {aviso_de_coleta(p)}')
     if p.link_dia:
         linhas.append(f'NOVO PARA TESTAR   {p.link_dia}')
     for pr in p.prs:

@@ -18,8 +18,8 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
-from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, esperando, ler_sprint,
-                                  pedidos_para_responder,
+from tools.esteira.painel import (alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
+                                  ler_sprint, pedidos_para_responder,
                                   renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
@@ -67,8 +67,8 @@ def _aviso_erro(p) -> list[str]:
 
 def _pendencias(p) -> str:
     linhas = ['O que está com você'] + _aviso_erro(p)
-    if not p.validacao_completa:
-        linhas.append('Validação incompleta (GitHub lento): os alertas de estrutura ficaram de fora.')
+    if aviso_de_coleta(p):
+        linhas.append(f'{aviso_de_coleta(p)}.')
     itens = esperando(p)
     if itens:
         linhas += [f'- {i.texto}' for i in itens if i.numero is None]
