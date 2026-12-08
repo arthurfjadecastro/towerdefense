@@ -10,6 +10,7 @@ class FakeGitHub:
         self.respostas = respostas or {}
         self.chamadas: list[tuple[str, str, dict | None]] = []
         self.lotes: list[list[str]] = []  # os caminhos de cada `get_varios` com alguma chamada
+        self.limites: dict[str, float | None] = {}  # caminho -> limite pedido na última chamada a ele
 
     def _chamar(self, metodo: str, caminho: str, dados: dict | None = None) -> Any:
         self.chamadas.append((metodo, caminho, dados))
@@ -18,10 +19,11 @@ class FakeGitHub:
             raise resposta
         return resposta
 
-    def get(self, caminho: str) -> Any:
+    def get(self, caminho: str, limite: float | None = None) -> Any:
+        self.limites[caminho] = limite
         return self._chamar('GET', caminho)
 
-    def get_varios(self, caminhos: list[str]) -> list[Any]:
+    def get_varios(self, caminhos: list[str], limite: float | None = None) -> list[Any]:
         """Em série, na ordem; cada chamada registrada como no `get`. Na primeira exceção, para
         e a levanta com `parcial` ({índice: resposta}), como o cliente de verdade."""
         if caminhos:
@@ -29,7 +31,7 @@ class FakeGitHub:
         respostas: list[Any] = []
         for c in caminhos:
             try:
-                respostas.append(self.get(c))
+                respostas.append(self.get(c, limite))
             except Exception as erro:
                 erro.parcial = dict(enumerate(respostas))
                 raise

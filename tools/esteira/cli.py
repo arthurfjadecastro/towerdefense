@@ -31,7 +31,8 @@ ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
 PESSOAS = {'arthur': 'Arthur', 'john': 'John'}
 SEM_PESSOA = 'Pessoa não informada: pergunte Arthur ou John'
 VEREDITOS = ('homologo', 'ressalvas', 'nao')
-# Leitura (menu, briefing): cada chamada até 10 s e a coleta toda até 40 s; nunca trava a sessão.
+# Leitura (menu, briefing): cada chamada até 10 s (as de lista do painel, até LIMITE_DE_LISTA em
+# tools/esteira/painel.py) e a coleta toda até 40 s; nunca trava a sessão.
 LIMITE_LEITURA, PRAZO_LEITURA = 10, 40
 RESULTADOS = ('sim', 'nao', 'parcial')
 

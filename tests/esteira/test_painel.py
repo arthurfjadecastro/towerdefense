@@ -1579,3 +1579,44 @@ class TestMuitosPRsComPrazoCurto(unittest.TestCase):
         self.assertIn('Responder: D11 · Versão do Godot', txt)
         self.assertIn('Fazer: Minha tarefa', txt)
         self.assertNotIn('GitHub indisponível', txt)
+
+
+# ---------- #194, ajustes finais: limite das listas e teto de páginas ----------
+from tools.esteira.painel import LIMITE_DE_LISTA, TETO_DE_PAGINAS  # noqa: E402
+
+
+class TestAjustesFinais(unittest.TestCase):
+    def test_listas_usam_o_limite_de_lista_e_itens_o_normal(self):
+        self.assertEqual(LIMITE_DE_LISTA, 25)
+        prs = [pr(7, ['homologacao'])]
+        h = aberta(4, ['historia', 'P1', 'tam-M', 'refinando'])
+        gh = FakeGitHub(respostas(prs=prs, issues=[issue(3)], extra={
+            ABERTAS: [h] + _issues(99), pagina(ABERTAS[1], 2): [], **com_label('refazer', [h]),
+            **eventos(4, ('refazer', ARTHUR)), DECISAO: [pedido_issue(5)], **coments(5), **subs(4)}))
+        coletar(gh, 'Arthur', False, SPRINT_1)
+        listas = ETAPA_1 + [SPRINT_PAG, pagina(ABERTAS[1], 2)[1]]
+        self.assertEqual({c: gh.limites[c] for c in listas}, {c: LIMITE_DE_LISTA for c in listas})
+        itens = [c for c in gh.limites if c not in listas]
+        self.assertEqual(sorted(re.sub(r'\d+', 'N', c.split('?')[0].replace(R + '/', '')) for c in itens),
+                         ['issues/N/comments', 'issues/N/comments', 'issues/N/events', 'issues/N/sub_issues',
+                          'pulls/N/commits'])
+        self.assertEqual({gh.limites[c] for c in itens}, {None})
+
+    def test_lista_que_sempre_vem_cheia_para_no_teto(self):
+        self.assertEqual(TETO_DE_PAGINAS, 20)
+
+        class SempreCheia(FakeGitHub):
+            """Página sempre cheia; depois da 30ª, vazia, só para o teste não travar se faltar o teto."""
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.startswith(ABERTAS[1]):
+                    self.chamadas.append((metodo, caminho, dados))
+                    numero = int(caminho.split('&page=')[1]) if '&page=' in caminho else 1
+                    return [{'number': n, 'state': 'open', 'labels': []} for n in range(100)] if numero <= 30 else []
+                return super()._chamar(metodo, caminho, dados)
+        gh = SempreCheia(respostas())
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        paginas = [c for c in _caminhos(gh) if c.startswith(ABERTAS[1] + '&page=')]
+        self.assertEqual(paginas, [pagina(ABERTAS[1], n)[1] for n in range(2, TETO_DE_PAGINAS + 1)])
+        self.assertEqual(len(p.abertas), 100 * TETO_DE_PAGINAS)
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas', renderizar(p))

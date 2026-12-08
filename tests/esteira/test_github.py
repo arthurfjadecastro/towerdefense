@@ -326,3 +326,43 @@ class TestFakeGitHub(unittest.TestCase):
         f = FakeGitHub({('GET', 'a'): GitHubIndisponivel('fora')})
         with self.assertRaises(GitHubIndisponivel):
             f.get('a')
+
+
+class TestLimiteDeLista(unittest.TestCase):
+    """#194: as chamadas de lista podem ter um limite por chamada próprio, sempre dentro do prazo."""
+
+    def _gh(self, prazo=None):
+        self.agora, self.limites = 0.0, []
+
+        def executar(args, entrada, limite):
+            self.limites.append((args[4], limite))
+            return 0, '[]'
+        return GitHub('a/b', executar, timeout=10, prazo=prazo, relogio=lambda: self.agora)
+
+    def test_lista_usa_o_limite_de_lista(self):
+        gh = self._gh()
+        gh.get('lista', limite=25)
+        gh.get_varios(['l1', 'l2'], limite=25)
+        self.assertEqual(sorted(self.limites), [('l1', 25), ('l2', 25), ('lista', 25)])
+
+    def test_chamada_por_item_usa_o_limite_normal(self):
+        gh = self._gh()
+        gh.get('item')
+        gh.get_varios(['i1', 'i2'])
+        self.assertEqual(sorted(self.limites), [('i1', 10), ('i2', 10), ('item', 10)])
+
+    def test_com_pouco_prazo_vale_o_que_resta(self):
+        gh = self._gh(prazo=40)
+        self.agora = 30.0
+        gh.get('lista', limite=25)
+        self.agora = 38.0
+        gh.get_varios(['l1', 'l2'], limite=25)
+        gh.get('item')
+        self.assertEqual(sorted(self.limites), [('item', 2.0), ('l1', 2.0), ('l2', 2.0), ('lista', 10.0)])
+
+    def test_fake_guarda_o_limite_de_cada_chamada(self):
+        f = FakeGitHub()
+        f.get('a', limite=25)
+        f.get_varios(['b', 'c'], limite=25)
+        f.get('d')
+        self.assertEqual(getattr(f, 'limites', None), {'a': 25, 'b': 25, 'c': 25, 'd': None})

@@ -160,6 +160,8 @@ O_QUE_PODE_FALTAR = (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS, ORI
                      ALERTAS_DE_ETIQUETAS)
 LOTES_DA_ETAPA_2 = (PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS)  # na ordem em que rodam
 POR_PAGINA = 100  # as listas pedem 100 itens por página; página cheia: pode haver a seguinte
+TETO_DE_PAGINAS = 20  # no máximo 20 páginas por lista: passando disso, fica o que veio e o aviso diz
+LIMITE_DE_LISTA = 25  # segundos por chamada de lista (a de PRs tem ~1 MB); itens usam o do cliente
 # Só nos PRs com estas etiquetas (ou do John) a homologação importa: só deles se leem os comentários
 ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
 # As listas sem as quais o painel não se monta: lentas, viram `p.erro`, como antes do #194
@@ -168,12 +170,11 @@ _ESSENCIAIS = ('runs', 'pages', 'marcos', 'prs')
 
 @dataclass
 class _Lista:
-    """Uma lista paginada: o caminho da primeira página, os itens que já vieram, quantas páginas
-    vieram e o nome do que fica de fora se a página seguinte não vier."""
+    """Uma lista paginada: o caminho da primeira página, os itens que já vieram e o nome do que
+    fica de fora se a página seguinte não vier."""
     caminho: str
     itens: list
     falta: str
-    paginas: int = 1
 
 
 class _DaEtapa1(NamedTuple):
@@ -233,7 +234,7 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
                 **{label: f'{base}/issues?labels={label}&state=open&per_page=100' for label in restritos}}
     nomes = list(caminhos)
     try:
-        vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values())))), None
+        vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA))), None
     except GitHubIndisponivel as e:
         vieram, falha = {nomes[i]: r for i, r in getattr(e, 'parcial', {}).items()}, e
     if 'runs' in vieram:
@@ -302,20 +303,22 @@ def _issues_da_sprint(gh, base: str, p: Painel, marcos) -> _Lista | None:
     if not marco:
         return None
     caminho = f"{base}/issues?milestone={marco['number']}&state=all&per_page=100"
-    sprint = _Lista(caminho, gh.get(caminho) or [], ISSUES_DA_SPRINT)
+    sprint = _Lista(caminho, gh.get(caminho, LIMITE_DE_LISTA) or [], ISSUES_DA_SPRINT)
     p.issues_sprint = _sem_prs(sprint.itens)
     return sprint
 
 
 def _paginas_seguintes(gh, p: Painel, listas: list[_Lista]) -> None:
-    """Enquanto a última página de uma lista vier cheia (POR_PAGINA itens), busca a seguinte; as
-    páginas da vez, de todas as listas, vão num lote. Se o GitHub ficar lento, fica o que já veio
-    e o aviso diz o que faltou."""
+    """Enquanto a última página de uma lista vier cheia (POR_PAGINA itens), busca a seguinte, até
+    TETO_DE_PAGINAS; as páginas da vez, de todas as listas, vão num lote. Se o GitHub ficar lento
+    ou o teto chegar, fica o que já veio e o aviso diz o que faltou."""
     pendentes = [lista for lista in listas if len(lista.itens) >= POR_PAGINA]
-    while pendentes:
-        caminhos = [f'{lista.caminho}&page={lista.paginas + 1}' for lista in pendentes]
+    for numero in range(2, TETO_DE_PAGINAS + 1):  # um `for`: termina por construção
+        if not pendentes:
+            return
+        caminhos = [f'{lista.caminho}&page={numero}' for lista in pendentes]
         try:
-            vieram = dict(enumerate(gh.get_varios(caminhos)))
+            vieram = dict(enumerate(gh.get_varios(caminhos, LIMITE_DE_LISTA)))
         except GitHubLento as e:
             vieram = dict(getattr(e, 'parcial', {}))
         seguintes = []
@@ -325,10 +328,11 @@ def _paginas_seguintes(gh, p: Painel, listas: list[_Lista]) -> None:
                 continue
             pagina = vieram[i] or []
             lista.itens.extend(pagina)
-            lista.paginas += 1
             if len(pagina) >= POR_PAGINA:
                 seguintes.append(lista)
         pendentes = seguintes
+    for lista in pendentes:  # a página do teto veio cheia: proteção contra lista sem fim
+        _anotar_falta(p, lista.falta)
 
 
 def _avisos(avisos: list[str], numero: int) -> list[str]:
