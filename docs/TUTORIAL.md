@@ -101,14 +101,19 @@ Se já estiver tudo ativo, pule.
 
 ```
 Olá, John · Sprint 1 · Marco 0
-ESPERANDO VOCÊ
-  D10 · 2D, 2,5D ou 3D?
-    recomendação: A
-  D11 · Versão do Godot
-    recomendação: A
+ESPERANDO VOCÊ     2 itens
+
+| Issue | Atividade | Onde fica |
+|---|---|---|
+| [#4](https://github.com/.../issues/4) | Responder: D10 · 2D, 2,5D ou 3D? · opções: A, B, C · recomendação: A | Agora · pedido de resposta |
+| [#5](https://github.com/.../issues/5) | Responder: D11 · Versão do Godot · opções: A, B · recomendação: A | Agora · pedido de resposta |
+
+1. Testar
+2. O que está comigo
+...
 ```
 
-Esses são os pedidos que só você pode responder (a tela real mostra também o dia da sprint e as letras das opções). Os números e os nomes mudam de dia para dia. Cada item em "ESPERANDO VOCÊ" é um **pedido de resposta**: uma pergunta que você e o Arthur decidem.
+O que espera você vem numa tabela de três colunas: **Issue** (o número, com o link), **Atividade** (o que você faz, começando pelo verbo: Responder, Homologar, Decidir, Autorizar, Fazer...) e **Onde fica** (quando, o marco e o que é: `Agora · Marco 1 · refinando`, `Sem sprint · entrada`, `Futuro`, `Agora · PR em homologação`; se depender de algo aberto, "bloqueada por #n"). A tela real mostra também o dia da sprint, no máximo 8 linhas (se houver mais, "… e mais N: diga pendências") e o menu numerado. Os números e os nomes mudam de dia para dia. Esses exemplos são pedidos de resposta: perguntas que você e o Arthur decidem. Também aparecem aqui as issues atribuídas a você, os PRs para homologar e o que precisa de ajuste.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -130,7 +135,7 @@ Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisã
 | Diga | O que acontece |
 |---|---|
 | `menu` ou `oi` | Mostra o seu dia e as opções |
-| `pendências` | Lista o que espera por você, com links |
+| `pendências` | Lista o que espera por você numa tabela (Issue, Atividade, Onde fica), com links |
 | `tive uma ideia` (ou `novo`) | Registra a ideia como issue. Não entra na sprint sozinha |
 | `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
 | `responder a D10` | Responde a um pedido |
@@ -171,7 +176,7 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `menu` | oi, bom dia, e aí, menu, o que tem pra hoje | Todos | Mostra o dia e as opções numeradas | Não |
 | `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo da sprint | Não |
 | `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Pergunta o essencial e cria a issue | Cria issue |
-| `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, com links | Não |
+| `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, numa tabela (Issue, Atividade, Onde fica), com links | Não |
 | `progresso` | progresso, como estamos na sprint, em que pé estamos, barras | Todos | Barras e percentuais: histórias entregues, homologação, decisões, PRs com testes verdes e a sprint; mais o que falta | Não |
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
 | `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
