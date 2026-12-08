@@ -314,11 +314,21 @@ def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:
     return avisos_r3
 
 
+def _pode_ter_filhos(issue: dict) -> bool:
+    """A lista REST traz `sub_issues_summary.total`: com zero, não há o que buscar. Sem o campo
+    (resposta antiga ou GitHub de teste), busca como antes."""
+    resumo = issue.get('sub_issues_summary')
+    if not isinstance(resumo, dict) or not isinstance(resumo.get('total'), int):
+        return True
+    return resumo['total'] > 0
+
+
 def _validar(gh, base: str, p: Painel) -> None:
-    """Lote 4: mapa de pais (sub-issues dos épicos e histórias abertos) e problemas de estrutura.
+    """Lote 4: mapa de pais (sub-issues dos épicos e histórias abertos que têm sub-issues, ou que não
+    dizem quantas têm) e problemas de estrutura.
 
     Se o prazo acabar, a validação fica de fora (sem problemas) e o painel avisa."""
-    pais_abertos = [i for i in p.abertas if nivel_de(i) in ('epico', 'historia')]
+    pais_abertos = [i for i in p.abertas if nivel_de(i) in ('epico', 'historia') and _pode_ter_filhos(i)]
     cs = _lote(gh, [f"{base}/issues/{i['number']}/sub_issues?per_page=100" for i in pais_abertos], p, ESTRUTURA)
     if cs is None:
         p.problemas = []

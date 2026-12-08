@@ -51,7 +51,7 @@ O que cada pessoa vê não muda, salvo: some o "GitHub lento" no caso normal, e 
 1. comentários dos pedidos de resposta e das issues `decisao` da sprint;
 2. commits dos PRs cujo autor (`user.login`) **não** é o John (para esses a origem já é `john` sem chamada);
 3. comentários dos PRs **que precisam**: os que têm etiqueta `homologacao`, `homologado`, `aprovado-arthur` ou `refazer`, e os de origem `john`. Os outros ficam com lista de homologações vazia;
-4. `sub_issues` dos épicos e histórias abertos (validação de estrutura);
+4. `sub_issues` dos épicos e histórias abertos (validação de estrutura), só dos que têm `sub_issues_summary.total` maior que zero na lista de issues abertas (sem o campo, busca como antes);
 5. `events` dos itens com etiqueta restrita (e os comentários que `_alertas_de_labels` ainda precise).
 
 ### Quando o prazo acaba mesmo assim

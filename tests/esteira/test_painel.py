@@ -1378,3 +1378,48 @@ class TestOAvisoDizOQueFaltou(unittest.TestCase):
         self.assertEqual((len(p.issues_sprint), len(p.prs), p.abertas, p.pedidos), (6, 5, [], []))
         self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta, estrutura das issues, '
                       'alertas de etiquetas', renderizar(p))
+
+
+def _com_resumo(i, total):
+    """A issue como a lista REST a traz: com `sub_issues_summary.total` (None: sem o campo)."""
+    if total is not None:
+        i = {**i, 'sub_issues_summary': {'total': total, 'completed': 0, 'percent_completed': 0}}
+    return i
+
+
+class TestCorteDasSubIssues(unittest.TestCase):
+    """#194: só pede `sub_issues` do épico ou história que tem sub-issues (ou que não diz)."""
+
+    def _coleta(self, totais):
+        epico = _com_resumo(aberta(31, ['epico', 'P1', 'refinando']), totais[0])
+        historia = _com_resumo(aberta(10, ['historia', 'P1', 'tam-M', 'refinando']), totais[1])
+        vazia = _com_resumo(aberta(32, ['historia', 'P2', 'tam-P', 'refinando']), totais[2])
+        tarefa = aberta(40, ['tarefa', 'P1', 'refinando'])
+        gh = FakeGitHub(respostas(extra={ABERTAS: [epico, historia, vazia, tarefa], **subs(31, 10), **subs(10, 40),
+                                         **subs(32)}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        return p, [c for c in _caminhos(gh) if '/sub_issues' in c]
+
+    def test_total_zero_nao_chama(self):
+        _, chamadas = self._coleta((1, 1, 0))
+        self.assertNotIn(f'{R}/issues/32/sub_issues?per_page=100', chamadas)
+        self.assertEqual(len(chamadas), 2)
+
+    def test_total_maior_que_zero_chama(self):
+        _, chamadas = self._coleta((1, 1, 0))
+        self.assertEqual(chamadas, [f'{R}/issues/31/sub_issues?per_page=100', f'{R}/issues/10/sub_issues?per_page=100'])
+
+    def test_sem_o_campo_chama_como_antes(self):
+        _, chamadas = self._coleta((None, None, None))
+        self.assertEqual(len(chamadas), 3)
+        _, chamadas = self._coleta((1, None, 0))
+        self.assertEqual(chamadas, [f'{R}/issues/31/sub_issues?per_page=100', f'{R}/issues/10/sub_issues?per_page=100'])
+
+    def test_mapa_de_pais_e_problemas_iguais_nos_tres_casos(self):
+        resultados = []
+        for totais in ((None, None, None), (1, 1, 0), (1, None, 0)):
+            p, _ = self._coleta(totais)
+            resultados.append((p.pais, [(q.numero, q.texto) for q in p.problemas], p.faltou))
+        self.assertEqual(resultados[0][0], {10: 31, 40: 10})
+        self.assertEqual(resultados[1], resultados[0])
+        self.assertEqual(resultados[2], resultados[0])
