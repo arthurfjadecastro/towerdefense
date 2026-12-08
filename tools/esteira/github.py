@@ -1,12 +1,21 @@
-"""Cliente GitHub só-REST sobre a CLI `gh` (GraphQL é bloqueado na nuvem)."""
+"""Cliente GitHub só-REST sobre a CLI `gh` (GraphQL é bloqueado na nuvem).
+
+Sem GraphQL, não dá para trazer tudo numa consulta só: a coleta do painel faz uma chamada por item
+(commits e comentários de cada PR, sub-issues de cada épico). Por isso há a busca em lote
+(`get_varios`), com no máximo `CHAMADAS_EM_PARALELO` chamadas ao mesmo tempo: o bastante para o
+"oi" responder em segundos, pouco para não esbarrar nos limites do GitHub (#194).
+"""
 import json
 import re
 import subprocess
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
 LENTO = 'GitHub lento; tente de novo'
 CODIGO_LENTO = 124  # como o `timeout` do coreutils
+CHAMADAS_EM_PARALELO = 6
 
 
 class GitHubIndisponivel(Exception):
@@ -44,21 +53,24 @@ class GitHub:
         self._relogio = relogio
         self._fim = None if prazo is None else relogio() + prazo
 
-    def _limite(self) -> float:
+    def _limite(self, limite: float | None = None) -> float:
+        """O limite desta chamada (`limite`, ou o `timeout` do cliente), nunca além do que resta do prazo."""
+        limite = self.timeout if limite is None else limite
         if self._fim is None:
-            return self.timeout
+            return limite
         restante = self._fim - self._relogio()
         if restante <= 0:
             raise GitHubLento(LENTO)
-        return min(self.timeout, restante)
+        return min(limite, restante)
 
-    def _chamar(self, metodo: str, caminho: str, dados: dict | None = None) -> Any:
+    def _chamar(self, metodo: str, caminho: str, dados: dict | None = None,
+                limite: float | None = None) -> Any:
         args = ['gh', 'api', '-X', metodo, caminho]
         entrada = None
         if dados is not None:
             args += ['--input', '-']
             entrada = json.dumps(dados)
-        codigo, saida = self._executar(args, entrada, self._limite())
+        codigo, saida = self._executar(args, entrada, self._limite(limite))
         if codigo == CODIGO_LENTO:
             raise GitHubLento(LENTO)
         if codigo != 0:
@@ -72,8 +84,44 @@ class GitHub:
         except ValueError as erro:
             raise GitHubIndisponivel(f'resposta inválida do GitHub: {erro}')
 
-    def get(self, caminho: str) -> Any:
-        return self._chamar('GET', caminho)
+    def get(self, caminho: str, limite: float | None = None) -> Any:
+        """`limite`: limite desta chamada, no lugar do `timeout` do cliente (as listas grandes usam um maior)."""
+        return self._chamar('GET', caminho, limite=limite)
+
+    def get_varios(self, caminhos: list[str], limite: float | None = None) -> list[Any]:
+        """Vários GETs de uma vez, no máximo `CHAMADAS_EM_PARALELO` ao mesmo tempo.
+
+        As respostas vêm na ordem dos caminhos (404 vira None, como no `get`). Se uma chamada
+        falha, as já começadas terminam, as outras não são feitas, e a primeira falha na ordem
+        dos caminhos é levantada (um erro que não é lentidão vence a lentidão, para não se esconder
+        atrás dela), levando em `parcial` as respostas que chegaram ({índice: resposta}).
+        O prazo é o mesmo do cliente: cada chamada usa o que resta dele. `limite`: como no `get`.
+        """
+        caminhos = list(caminhos)
+        respostas: dict[int, Any] = {}
+        erros: dict[int, Exception] = {}
+        parar = threading.Event()
+
+        def buscar(i: int) -> None:
+            if parar.is_set():
+                return
+            try:
+                respostas[i] = self.get(caminhos[i], limite)
+            except Exception as erro:
+                erros[i] = erro
+                parar.set()
+
+        if len(caminhos) == 1:
+            buscar(0)  # um só: direto, sem pool
+        elif caminhos:
+            with ThreadPoolExecutor(max_workers=min(CHAMADAS_EM_PARALELO, len(caminhos))) as pool:
+                list(pool.map(buscar, range(len(caminhos))))
+        if erros:  # a primeira na ordem; um erro que não é lentidão vence a lentidão
+            nao_lentos = [i for i in sorted(erros) if not isinstance(erros[i], GitHubLento)]
+            erro = erros[nao_lentos[0] if nao_lentos else min(erros)]
+            erro.parcial = dict(sorted(respostas.items()))
+            raise erro
+        return [respostas[i] for i in range(len(caminhos))]
 
     def post(self, caminho: str, dados: dict) -> Any:
         return self._chamar('POST', caminho, dados)

@@ -2,14 +2,15 @@ import json
 import tempfile
 import unittest
 from datetime import date
+from unittest import mock
 from pathlib import Path
 
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import MARCADOR
 from tools.esteira.regras import ARTHUR, JOHN
-from tools.esteira.painel import (AGORA, FUTURO, SEM_SPRINT, Item, alertas_de_problemas, coletar, esperando, ler_sprint, montar_menu,
-                                  onde_fica, renderizar, tabela)
+from tools.esteira.painel import (AGORA, FUTURO, LOTES_DA_ETAPA_2, SEM_SPRINT, Item, alertas_de_problemas, coletar,
+                                  esperando, ler_sprint, montar_menu, onde_fica, renderizar, tabela)
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -264,7 +265,9 @@ class TestPrazo(unittest.TestCase):
             return 0, respostas_json.get(args[4].replace(R + '/', ''), '[]')
 
         gh = GitHub(REPO, executar, timeout=10, prazo=40, relogio=lambda: agora[0])
-        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        # #194: a Etapa 1 é um lote; com uma chamada por vez, a ordem (e o relógio falso) é fixa
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
         self.assertEqual(p.erro, 'GitHub lento; tente de novo')
         self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
         self.assertEqual(p.link_dia, 'https://site')
@@ -360,17 +363,17 @@ class TestPrioridadeEValidacao(unittest.TestCase):
         h = aberta(4, ['historia', 'P1', 'refinando'])
         p = coleta(extra={ABERTAS: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'):
                           GitHubLento('GitHub lento; tente de novo')})
-        self.assertFalse(p.validacao_completa)
+        self.assertEqual(p.faltou, ['estrutura das issues'])
         self.assertEqual(p.problemas, [])
         self.assertIsNone(p.erro)
         txt = renderizar(p)
-        self.assertIn('Validação incompleta (GitHub lento)', txt)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora estrutura das issues', txt)
         self.assertIn('Ajuda', txt)
 
-    def test_validacao_completa_por_padrao(self):
+    def test_coleta_completa_por_padrao(self):
         p = coleta()
-        self.assertTrue(p.validacao_completa)
-        self.assertNotIn('Validação incompleta', renderizar(p))
+        self.assertEqual(p.faltou, [])
+        self.assertNotIn('Coleta incompleta', renderizar(p))
 
 
 class TestLerSprint(unittest.TestCase):
@@ -565,12 +568,12 @@ class TestPedidosFixRound1(unittest.TestCase):
                  ('GET', f'{R}/issues/5/comments?per_page=100'): GitHubLento('GitHub lento; tente de novo')}
         p = coleta('Arthur', issues=[p5], extra=extra)
         self.assertIsNone(p.erro)
-        self.assertFalse(p.validacao_completa)
+        self.assertEqual(p.faltou, ['pedidos de resposta'])
         self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
         textos = [i.texto for i in esperando(p)]
         self.assertFalse(any('Decidir' in t or 'P0 aberto' in t for t in textos))
         txt = renderizar(p)
-        self.assertIn('Validação incompleta', txt)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta', txt)
         self.assertNotIn('P0 aberto sem responsável', txt)
 
     def test_quem_responde_em_minusculas(self):
@@ -673,7 +676,7 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
 
     def test_lista_de_abertas_lenta_nao_oferece(self):
         p = self._p(GitHubLento('lento'))
-        self.assertFalse(p.validacao_completa)
+        self.assertIn('estrutura das issues', p.faltou)
         self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
 
     def test_erro_no_github_nao_oferece(self):
@@ -1127,3 +1130,549 @@ class TestSingularNoMenu(unittest.TestCase):
         dois = TestTabelaNoPainel()._pedidos(2)
         self.assertIn('ESPERANDO VOCÊ     1 item', renderizar(um).splitlines())
         self.assertIn('ESPERANDO VOCÊ     2 itens', renderizar(dois).splitlines())
+
+
+# ---------- #194: coleta em duas etapas, com lotes e menos chamadas ----------
+import re  # noqa: E402
+
+from tests.esteira import cenario_coleta  # noqa: E402
+from tools.esteira.cli import _pendencias  # noqa: E402
+
+RUNS = f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'
+ETAPA_1 = [RUNS, f'{R}/pages', f'{R}/milestones', f'{R}/pulls?state=open&per_page=100', DECISAO[1], ABERTAS[1],
+           f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100',
+           f'{R}/issues?labels=pronto-para-agente&state=open&per_page=100',
+           f'{R}/issues?labels=refazer&state=open&per_page=100']
+SPRINT_1 = {'Milestone no GitHub': 'Sprint 1'}
+
+
+def _caminhos(gh):
+    return [c for _, c, _ in gh.chamadas]
+
+
+def _de_pr(caminho):
+    return re.search(r'/(pulls/\d+/commits|issues/(1\d\d)/comments)', caminho) is not None
+
+
+class TestFotografiaDaSaida(unittest.TestCase):
+    def test_cenario_rico_da_a_saida_da_fotografia(self):
+        esperado = (Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
+        obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, FakeGitHub)
+        self.assertEqual(obtido, esperado)
+
+    def test_regravar_grava_a_saida_atual_com_lf(self):
+        self.assertTrue(hasattr(cenario_coleta, 'regravar'), 'falta cenario_coleta.regravar')
+        destino = Path(tempfile.mkdtemp()) / 'fotografia.txt'
+        with mock.patch.object(cenario_coleta, 'FOTOGRAFIA', destino):
+            cenario_coleta.regravar()
+        self.assertEqual(destino.read_bytes().decode('utf-8'),
+                         cenario_coleta.saidas(coletar, renderizar, _pendencias, FakeGitHub))
+        self.assertNotIn(b'\r\n', destino.read_bytes())
+
+
+class TestColetaEmDuasEtapas(unittest.TestCase):
+    def test_etapa_1_e_um_lote_so_e_as_issues_da_sprint_vem_logo_depois(self):
+        gh = FakeGitHub(respostas())
+        coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(gh.lotes[:1], [ETAPA_1])
+        self.assertEqual(_caminhos(gh), ETAPA_1 + [f'{R}/issues?milestone=1&state=all&per_page=100'])
+
+    def test_cinquenta_prs_dois_em_homologacao_nenhum_do_john(self):
+        prs = [pr(n, ['homologacao'] if n in (110, 120) else []) for n in range(100, 150)]
+        extra = {DECISAO: [pedido_issue(5)], ABERTAS: [], **coments(5)}
+        for n in range(100, 150):
+            extra[('GET', f'{R}/pulls/{n}/commits?per_page=100')] = [commit('Arthur')]
+        gh = FakeGitHub(respostas(prs=prs, extra=extra))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        comentarios_de_pr = [c for c in caminhos if re.search(r'/issues/1\d\d/comments', c)]
+        self.assertEqual(comentarios_de_pr, [f'{R}/issues/110/comments?per_page=100',
+                                             f'{R}/issues/120/comments?per_page=100'])
+        self.assertEqual(len([c for c in caminhos if '/commits' in c]), 50)
+        self.assertEqual(len(caminhos), 9 + 1 + 1 + 50 + 2)
+        primeira_de_pr = next(i for i, c in enumerate(caminhos) if _de_pr(c))
+        for antes in (DECISAO[1], ABERTAS[1], f'{R}/issues/5/comments?per_page=100'):
+            self.assertLess(caminhos.index(antes), primeira_de_pr)
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertEqual(p.homologacoes[100], [])
+        self.assertIsNone(p.erro)
+
+    def test_lotes_da_etapa_2_na_ordem_de_importancia(self):
+        gh = FakeGitHub(cenario_coleta.respostas_do_cenario(), repo=REPO)
+        coletar(gh, 'Arthur', False, dict(cenario_coleta.SPRINT))
+        tipos = [sorted({re.sub(r'\d+', 'N', c.split('?')[0].replace(R + '/', '')) for c in lote})
+                 for lote in gh.lotes[1:]]
+        self.assertEqual(tipos, [['issues/N/comments'],  # pedidos e decisões da sprint
+                                 ['pulls/N/commits'],
+                                 ['issues/N/comments'],  # homologações dos PRs
+                                 ['issues/N/sub_issues'],
+                                 ['issues/N/events']])
+        self.assertEqual(gh.lotes[1], [f'{R}/issues/{n}/comments?per_page=100' for n in (5, 6, 11)])
+        self.assertEqual(gh.lotes[2], [f'{R}/pulls/{n}/commits?per_page=100' for n in (21, 22, 23, 24)])
+        self.assertEqual(gh.lotes[3], [f'{R}/issues/{n}/comments?per_page=100' for n in (20, 21, 22, 24)])
+
+    def test_pr_aberto_pela_conta_do_john_sem_chamada_de_commits(self):
+        pr7 = {**pr(7), 'user': {'login': JOHN}}
+        gh = FakeGitHub(respostas(prs=[pr7], extra={('GET', f'{R}/issues/7/comments?per_page=100'): [
+            comentario_hom('Arthur', ARTHUR)]}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        self.assertNotIn(f'{R}/pulls/7/commits?per_page=100', caminhos)
+        self.assertIn(f'{R}/issues/7/comments?per_page=100', caminhos)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        self.assertEqual(len(p.homologacoes[7]), 1)
+
+    def test_pr_do_john_so_pela_marca_no_commit(self):
+        gh = FakeGitHub(respostas(prs=[{**pr(7), 'user': {'login': ARTHUR}}], extra={
+            ('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Claude', 'Torre\n\nFeito-por: John')],
+            ('GET', f'{R}/issues/7/comments?per_page=100'): []}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        self.assertLess(caminhos.index(f'{R}/pulls/7/commits?per_page=100'),
+                        caminhos.index(f'{R}/issues/7/comments?per_page=100'))
+        self.assertIn('Revisar PR do John', montar_menu(p))
+
+    def test_pr_sem_etiqueta_de_homologacao_fica_sem_chamada_de_comentarios(self):
+        for etiqueta in ('homologacao', 'homologado', 'aprovado-arthur', 'refazer'):
+            with self.subTest(etiqueta=etiqueta):
+                gh = FakeGitHub(respostas(prs=[pr(7, [etiqueta]), pr(8)], extra={
+                    ('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Arthur')],
+                    ('GET', f'{R}/pulls/8/commits?per_page=100'): [commit('Arthur')]}))
+                p = coletar(gh, 'Arthur', False, SPRINT_1)
+                caminhos = _caminhos(gh)
+                self.assertIn(f'{R}/issues/7/comments?per_page=100', caminhos)
+                self.assertNotIn(f'{R}/issues/8/comments?per_page=100', caminhos)
+                self.assertEqual(p.homologacoes[8], [])
+
+    def test_abertas_preenchidas_mesmo_com_o_lote_de_sub_issues_lento(self):
+        h = aberta(4, ['historia', 'P1', 'refinando'])
+        p = coleta(extra={ABERTAS: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'):
+                          GitHubLento('GitHub lento; tente de novo')})
+        self.assertEqual([i['number'] for i in p.abertas], [4])
+        self.assertEqual(p.problemas, [])
+        self.assertIsNone(p.erro)
+
+    def test_lista_de_prs_lenta_vira_erro_e_mostra_o_que_ja_tem(self):
+        d = issue(9, ['refinando'])
+        gh = FakeGitHub(respostas(issues=[d], run={'conclusion': 'failure'}, pages={'html_url': 'https://site'},
+                                  extra={('GET', f'{R}/pulls?state=open&per_page=100'): GitHubLento('GitHub lento; tente de novo')}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.erro, 'GitHub lento; tente de novo')
+        self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
+        self.assertEqual(p.link_dia, 'https://site')
+        self.assertEqual([i['number'] for i in p.issues_sprint], [9])
+        self.assertEqual(p.prs, [])
+
+    def test_refazer_busca_os_comentarios_que_o_lote_de_homologacoes_nao_trouxe(self):
+        class LentoNaPrimeira(FakeGitHub):
+            """Os comentários do #7 ficam lentos só na primeira vez (lote das homologações)."""
+            def __init__(self, *a, **kw):
+                super().__init__(*a, **kw)
+                self._vistos: set[str] = set()
+
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.endswith('/issues/7/comments?per_page=100') and caminho not in self._vistos:
+                    self._vistos.add(caminho)
+                    self.chamadas.append((metodo, caminho, dados))
+                    raise GitHubLento('GitHub lento; tente de novo')
+                return super()._chamar(metodo, caminho, dados)
+        pr7 = pr(7, ['refazer'])
+        for comentarios, alerta in (([comentario_hom('John', JOHN, veredito='nao')], []),
+                                    ([], ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])):
+            with self.subTest(comentarios=bool(comentarios)):
+                gh = LentoNaPrimeira(respostas(prs=[pr7], extra={
+                    **PR_JOHN, **com_label('refazer', [pr7]), **eventos(7, ('refazer', JOHN)),
+                    ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios}))
+                p = coletar(gh, 'Arthur', False, SPRINT_1)
+                self.assertEqual(p.faltou, ['homologações dos PRs'])
+                self.assertNotIn(7, p.homologacoes)
+                self.assertEqual(_caminhos(gh).count(f'{R}/issues/7/comments?per_page=100'), 2)
+                self.assertEqual(p.alertas, alerta)
+
+
+class PrazoAcabaEm(FakeGitHub):
+    """O prazo acaba na primeira chamada que contém `marca`: ela e todas as seguintes ficam lentas."""
+
+    def __init__(self, marca, *a, **kw):
+        super().__init__(*a, **kw)
+        self.marca, self.acabou = marca, False
+
+    def _chamar(self, metodo, caminho, dados=None):
+        self.acabou = self.acabou or self.marca in caminho
+        if self.acabou:
+            self.chamadas.append((metodo, caminho, dados))
+            raise GitHubLento('GitHub lento; tente de novo')
+        return super()._chamar(metodo, caminho, dados)
+
+
+
+
+class TestOAvisoDizOQueFaltou(unittest.TestCase):
+    def _coleta(self, marca, pessoa='Arthur'):
+        gh = PrazoAcabaEm(marca, cenario_coleta.respostas_do_cenario(), repo=REPO)
+        p = coletar(gh, pessoa, False, dict(cenario_coleta.SPRINT))
+        p.hoje = cenario_coleta.HOJE
+        return p
+
+    def test_prazo_acabando_em_cada_lote(self):
+        for k, marca in enumerate(('/issues/5/comments', '/commits', '/issues/20/comments', '/sub_issues',
+                                   '/events')):
+            with self.subTest(lote=LOTES_DA_ETAPA_2[k]):
+                p = self._coleta(marca)
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[k:]))
+                self.assertEqual(len(p.abertas), 12)
+                self.assertEqual(p.ultimo_build['conclusion'], 'failure')
+                txt = renderizar(p)
+                self.assertIn('ALERTA             Coleta incompleta (GitHub lento): ficou de fora '
+                              + ', '.join(LOTES_DA_ETAPA_2[k:]), txt)
+                self.assertNotIn('Validação incompleta', txt)
+                if k >= 1:  # os lotes anteriores continuam preenchidos
+                    self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
+                    self.assertIn('Pedido parado: #6', txt)
+                    self.assertIn('Responder: D6', _pendencias(p))
+                if k >= 2:
+                    self.assertEqual([pr.get('_origem') for pr in p.prs], ['john', 'john', 'agente', 'arthur', 'arthur'])
+                if k >= 3:
+                    self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe no #22', p.alertas)
+                if k >= 4:
+                    self.assertIn('#30 Soltinha do John: Tarefa sem história-pai', txt)
+
+    def test_prazo_de_verdade_acabando_no_lote_de_commits(self):
+        from tools.esteira.github import GitHub
+        respostas_ = cenario_coleta.respostas_do_cenario()
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 1  # cada chamada demora 1 s
+            r = respostas_.get(('GET', args[4]))
+            return 0, json.dumps(r)
+        # Etapa 1 (9) + sprint (1) + pedidos (3) = 13 s; o prazo acaba no meio dos commits
+        gh = GitHub(REPO, executar, timeout=10, prazo=14.5, relogio=lambda: agora[0])
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, dict(cenario_coleta.SPRINT))
+        p.hoje = cenario_coleta.HOJE
+        self.assertIsNone(p.erro)
+        self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[1:]))
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
+        self.assertEqual(len(p.abertas), 12)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora origem dos PRs, homologações dos PRs, '
+                      'estrutura das issues, alertas de etiquetas', renderizar(p))
+
+    def test_sem_falta_nenhum_aviso(self):
+        p = self._coleta('nada-com-isso')
+        self.assertEqual(p.faltou, [])
+        for txt in (renderizar(p), _pendencias(p)):
+            self.assertNotIn('incompleta', txt)
+
+    def test_indisponivel_que_nao_e_lentidao_continua_como_erro(self):
+        r = cenario_coleta.respostas_do_cenario()
+        r[('GET', f'{R}/pulls/22/commits?per_page=100')] = GitHubIndisponivel('gh: HTTP 500')
+        p = coletar(FakeGitHub(r, repo=REPO), 'Arthur', False, dict(cenario_coleta.SPRINT))
+        self.assertEqual(p.erro, 'gh: HTTP 500')
+        self.assertEqual(p.faltou, [])
+        txt = renderizar(p)
+        self.assertIn('ALERTA             GitHub indisponível (gh: HTTP 500); mostrando só o que está salvo aqui', txt)
+        self.assertNotIn('Coleta incompleta', txt)
+
+    def test_lista_de_decisoes_lenta_na_etapa_1(self):
+        r = cenario_coleta.respostas_do_cenario()
+        r[DECISAO] = GitHubLento('GitHub lento; tente de novo')  # o FakeGitHub, em série, para aí o lote
+        p = coletar(FakeGitHub(r, repo=REPO), 'Arthur', False, dict(cenario_coleta.SPRINT))
+        self.assertIsNone(p.erro)
+        # na ordem de importância, não na ordem em que foram anotados (abertas e etiquetas vêm antes)
+        self.assertEqual(p.faltou, ['pedidos de resposta', 'issues abertas', 'estrutura das issues',
+                                    'alertas de etiquetas'])
+        self.assertEqual(p.ultimo_build['conclusion'], 'failure')
+        self.assertEqual((len(p.issues_sprint), len(p.prs), p.abertas, p.pedidos), (6, 5, [], []))
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta, issues abertas, '
+                      'estrutura das issues, alertas de etiquetas', renderizar(p))
+
+
+def _com_resumo(i, total):
+    """A issue como a lista REST a traz: com `sub_issues_summary.total` (None: sem o campo)."""
+    if total is not None:
+        i = {**i, 'sub_issues_summary': {'total': total, 'completed': 0, 'percent_completed': 0}}
+    return i
+
+
+class TestCorteDasSubIssues(unittest.TestCase):
+    """#194: só pede `sub_issues` do épico ou história que tem sub-issues (ou que não diz)."""
+
+    def _coleta(self, totais):
+        epico = _com_resumo(aberta(31, ['epico', 'P1', 'refinando']), totais[0])
+        historia = _com_resumo(aberta(10, ['historia', 'P1', 'tam-M', 'refinando']), totais[1])
+        vazia = _com_resumo(aberta(32, ['historia', 'P2', 'tam-P', 'refinando']), totais[2])
+        tarefa = aberta(40, ['tarefa', 'P1', 'refinando'])
+        gh = FakeGitHub(respostas(extra={ABERTAS: [epico, historia, vazia, tarefa], **subs(31, 10), **subs(10, 40),
+                                         **subs(32)}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        return p, [c for c in _caminhos(gh) if '/sub_issues' in c]
+
+    def test_total_zero_nao_chama(self):
+        _, chamadas = self._coleta((1, 1, 0))
+        self.assertNotIn(f'{R}/issues/32/sub_issues?per_page=100', chamadas)
+        self.assertEqual(len(chamadas), 2)
+
+    def test_total_maior_que_zero_chama(self):
+        _, chamadas = self._coleta((1, 1, 0))
+        self.assertEqual(chamadas, [f'{R}/issues/31/sub_issues?per_page=100', f'{R}/issues/10/sub_issues?per_page=100'])
+
+    def test_sem_o_campo_chama_como_antes(self):
+        _, chamadas = self._coleta((None, None, None))
+        self.assertEqual(len(chamadas), 3)
+        _, chamadas = self._coleta((1, None, 0))
+        self.assertEqual(chamadas, [f'{R}/issues/31/sub_issues?per_page=100', f'{R}/issues/10/sub_issues?per_page=100'])
+
+    def test_mapa_de_pais_e_problemas_iguais_nos_tres_casos(self):
+        resultados = []
+        for totais in ((None, None, None), (1, 1, 0), (1, None, 0)):
+            p, _ = self._coleta(totais)
+            resultados.append((p.pais, [(q.numero, q.texto) for q in p.problemas], p.faltou))
+        self.assertEqual(resultados[0][0], {10: 31, 40: 10})
+        self.assertEqual(resultados[1], resultados[0])
+        self.assertEqual(resultados[2], resultados[0])
+
+
+# ---------- #194, rodada de consertos: paginação e issues da sprint lentas ----------
+from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DA_SPRINT,  # noqa: E402
+                                  O_QUE_PODE_FALTAR, PEDIDOS, PRS_ABERTOS, ALERTAS_DE_ETIQUETAS)
+
+SPRINT_PAG = f'{R}/issues?milestone=1&state=all&per_page=100'
+
+
+def pagina(caminho, n):
+    return ('GET', f'{caminho}&page={n}')
+
+
+def _issues(n, inicio=1000):
+    return [aberta(k) for k in range(inicio, inicio + n)]
+
+
+class TestPaginacao(unittest.TestCase):
+    def _coleta(self, extra, pessoa='Arthur', issues=()):
+        gh = FakeGitHub(respostas(issues=issues, extra=extra))
+        return coletar(gh, pessoa, False, SPRINT_1), _caminhos(gh)
+
+    def test_lista_com_100_itens_busca_a_pagina_2(self):
+        p, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): [aberta(7)]})
+        self.assertIn(pagina(ABERTAS[1], 2)[1], cs)
+        self.assertNotIn(pagina(ABERTAS[1], 3)[1], cs)
+        self.assertEqual(len(p.abertas), 101)
+        self.assertEqual(p.faltou, [])
+
+    def test_lista_com_99_itens_nao_busca(self):
+        p, cs = self._coleta({ABERTAS: _issues(99)})
+        self.assertFalse([c for c in cs if '&page=' in c])
+        self.assertEqual(len(p.abertas), 99)
+
+    def test_pagina_2_vazia_para_e_cheia_segue(self):
+        _, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): []})
+        self.assertEqual([c for c in cs if '&page=' in c], [pagina(ABERTAS[1], 2)[1]])
+        p, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): _issues(100, 2000),
+                              pagina(ABERTAS[1], 3): _issues(1, 3000)})
+        self.assertEqual([c for c in cs if '&page=' in c], [pagina(ABERTAS[1], k)[1] for k in (2, 3)])
+        self.assertEqual(len(p.abertas), 201)
+
+    def test_todas_as_listas_de_100_sao_paginadas(self):
+        prs = f'{R}/pulls?state=open&per_page=100'
+        casos = {
+            'PRs': ({('GET', prs): [pr(n) for n in range(1000, 1100)], pagina(prs, 2): [pr(7)]},
+                    lambda p: len(p.prs) == 101),
+            'sprint': ({('GET', SPRINT_PAG): _issues(100), pagina(SPRINT_PAG, 2): [issue(7)]},
+                       lambda p: len(p.issues_sprint) == 101),
+            'decisao': ({DECISAO: _issues(100), pagina(DECISAO[1], 2): [pedido_issue(5)], **coments(5)},
+                        lambda p: [x.numero for x, _, _ in p.pedidos] == [5]),
+            'etiqueta': ({**com_label('aprovado-arthur', _issues(100)),
+                          pagina(f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100', 2): [issue(9)],
+                          **eventos(9, ('aprovado-arthur', JOHN))},
+                         lambda p: 'Label aprovado-arthur no #9 foi colocado por Johnmaycon15 e será ignorado'
+                         in p.alertas),
+        }
+        for nome, (extra, confere) in casos.items():
+            with self.subTest(lista=nome):
+                p, cs = self._coleta(extra)
+                self.assertEqual(len([c for c in cs if c.endswith('&page=2')]), 1)
+                self.assertTrue(confere(p))
+                self.assertEqual(p.faltou, [])
+
+    def test_issue_so_da_pagina_2_entra_nas_abertas_no_mapa_de_pais_e_nas_atribuidas(self):
+        pagina_1 = _issues(55) + [{**pr(n), 'pull_request': {}} for n in range(2000, 2045)]
+        epico = _com_resumo(aberta(57, ['epico', 'P1', 'refinando']), 1)
+        historia = _com_resumo(aberta(58, ['historia', 'P1', 'tam-M', 'refinando']), 0)
+        minha = aberta(59, ['entrada'], assignee=ARTHUR, titulo='Só na página 2')
+        p, cs = self._coleta({ABERTAS: pagina_1, pagina(ABERTAS[1], 2): [epico, historia, minha], **subs(57, 58)})
+        self.assertEqual(len(p.abertas), 58)
+        self.assertEqual(p.pais, {58: 57})
+        self.assertIn('Fazer: #59 Só na página 2', [i.texto for i in esperando(p)])
+        # o corte das sub_issues vale para quem veio da página 2
+        self.assertIn(f'{R}/issues/57/sub_issues?per_page=100', cs)
+        self.assertNotIn(f'{R}/issues/58/sub_issues?per_page=100', cs)
+
+    def test_pagina_seguinte_lenta_fica_o_que_ja_veio(self):
+        p, _ = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')})
+        self.assertIsNone(p.erro)
+        self.assertEqual(len(p.abertas), 100)
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues',
+                      renderizar(p))
+
+
+class TestIssuesDaSprintLentas(unittest.TestCase):
+    def test_lenta_entra_no_que_faltou_e_o_resto_segue(self):
+        p5 = pedido_issue(5)
+        gh = FakeGitHub(respostas(prs=[pr(7, ['homologacao'])], extra={
+            ('GET', SPRINT_PAG): GitHubLento('GitHub lento; tente de novo'), DECISAO: [p5], ABERTAS: [p5],
+            **coments(5)}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertIsNone(p.erro)
+        self.assertEqual(p.faltou, [ISSUES_DA_SPRINT])
+        self.assertEqual(p.issues_sprint, [])
+        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual([x['number'] for x in p.abertas], [5])
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues da sprint', renderizar(p))
+
+    def test_erro_que_nao_e_lentidao_guarda_prs_e_abertas(self):
+        gh = FakeGitHub(respostas(prs=[pr(7)], extra={
+            ('GET', SPRINT_PAG): GitHubIndisponivel('gh: HTTP 500'), ABERTAS: [aberta(4)]}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.erro, 'gh: HTTP 500')
+        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual([x['number'] for x in p.abertas], [4])
+
+    def test_os_nomes_do_que_pode_faltar(self):
+        self.assertEqual(O_QUE_PODE_FALTAR, (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS) + LOTES_DA_ETAPA_2[1:])
+        self.assertEqual((ESTRUTURA, ALERTAS_DE_ETIQUETAS), LOTES_DA_ETAPA_2[3:])
+
+
+class TestMuitosPRsComPrazoCurto(unittest.TestCase):
+    """Critério da #194: com 50 PRs abertos e prazo curto, pedidos e issues abertas chegam e o aviso
+    diz o que ficou de fora."""
+
+    def test_cinquenta_prs_e_prazo_curto(self):
+        from tools.esteira.github import GitHub
+        p5 = pedido_issue(5)
+        abertas = [p5, aberta(8, ['tarefa', 'P1', 'refinando'], assignee=ARTHUR, titulo='Minha tarefa'),
+                   aberta(9, ['epico', 'P1', 'refinando'])]
+        prs = [pr(n, ['homologacao'] if n in (110, 120) else []) for n in range(100, 150)]
+        # todos os lotes têm o que buscar: commits, homologações (2), sub-issues (#9) e eventos (#120)
+        dados = respostas(prs=prs, extra={DECISAO: [p5], ABERTAS: abertas, **coments(5),
+                                          **com_label('aprovado-arthur', [prs[20]])})
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 1  # cada chamada demora 1 s
+            return 0, json.dumps(dados.get(('GET', args[4])))
+        # 9 listas + issues da sprint + comentários do pedido = 11 s; o prazo acaba nos commits dos 50 PRs
+        gh = GitHub(REPO, executar, timeout=10, prazo=20, relogio=lambda: agora[0])
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, SPRINT_1)
+        p.hoje = date(2026, 12, 2)
+        self.assertIsNone(p.erro)
+        self.assertEqual(len(p.prs), 50)
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertEqual([i['number'] for i in p.abertas], [5, 8, 9])
+        self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[1:]))
+        txt = renderizar(p)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora ' + ', '.join(LOTES_DA_ETAPA_2[1:]), txt)
+        self.assertIn('Responder: D11 · Versão do Godot', txt)
+        self.assertIn('Fazer: Minha tarefa', txt)
+        self.assertNotIn('GitHub indisponível', txt)
+
+
+# ---------- #194, ajustes finais: limite das listas e teto de páginas ----------
+from tools.esteira.painel import LIMITE_DE_LISTA, TETO_DE_PAGINAS  # noqa: E402
+
+
+class TestAjustesFinais(unittest.TestCase):
+    def test_listas_usam_o_limite_de_lista_e_itens_o_normal(self):
+        self.assertEqual(LIMITE_DE_LISTA, 25)
+        prs = [pr(7, ['homologacao'])]
+        h = aberta(4, ['historia', 'P1', 'tam-M', 'refinando'])
+        gh = FakeGitHub(respostas(prs=prs, issues=[issue(3)], extra={
+            ABERTAS: [h] + _issues(99), pagina(ABERTAS[1], 2): [], **com_label('refazer', [h]),
+            **eventos(4, ('refazer', ARTHUR)), DECISAO: [pedido_issue(5)], **coments(5), **subs(4)}))
+        coletar(gh, 'Arthur', False, SPRINT_1)
+        listas = ETAPA_1 + [SPRINT_PAG, pagina(ABERTAS[1], 2)[1]]
+        self.assertEqual({c: gh.limites[c] for c in listas}, {c: LIMITE_DE_LISTA for c in listas})
+        itens = [c for c in gh.limites if c not in listas]
+        self.assertEqual(sorted(re.sub(r'\d+', 'N', c.split('?')[0].replace(R + '/', '')) for c in itens),
+                         ['issues/N/comments', 'issues/N/comments', 'issues/N/events', 'issues/N/sub_issues',
+                          'pulls/N/commits'])
+        self.assertEqual({gh.limites[c] for c in itens}, {None})
+
+    def test_lista_que_sempre_vem_cheia_para_no_teto(self):
+        self.assertEqual(TETO_DE_PAGINAS, 20)
+
+        class SempreCheia(FakeGitHub):
+            """Página sempre cheia; depois da 30ª, vazia, só para o teste não travar se faltar o teto."""
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.startswith(ABERTAS[1]):
+                    self.chamadas.append((metodo, caminho, dados))
+                    numero = int(caminho.split('&page=')[1]) if '&page=' in caminho else 1
+                    return [{'number': n, 'state': 'open', 'labels': []} for n in range(100)] if numero <= 30 else []
+                return super()._chamar(metodo, caminho, dados)
+        gh = SempreCheia(respostas())
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        paginas = [c for c in _caminhos(gh) if c.startswith(ABERTAS[1] + '&page=')]
+        self.assertEqual(paginas, [pagina(ABERTAS[1], n)[1] for n in range(2, TETO_DE_PAGINAS + 1)])
+        self.assertEqual(len(p.abertas), 100)  # as páginas repetem as mesmas 100 issues: entram uma vez
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues',
+                      renderizar(p))
+
+
+# ---------- #194, revisão dirigida: estrutura só com a lista inteira; sem repetidos entre páginas ----------
+class TestRevisaoDirigida(unittest.TestCase):
+    TAREFA_SOLTA = ['tarefa', 'P1', 'refinando']  # sem pai: daria "Tarefa sem história-pai"
+
+    def test_pagina_2_lenta_nao_valida_a_estrutura(self):
+        soltas = [aberta(n, self.TAREFA_SOLTA) for n in range(1000, 1100)]
+        gh = FakeGitHub(respostas(extra={ABERTAS: soltas,
+                                         pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.problemas, [])
+        self.assertEqual(alertas_de_problemas(p, com_leves=True), [])
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        txt = renderizar(p)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas, estrutura das issues', txt)
+        self.assertNotIn('Tarefa sem história-pai', txt)
+
+    def test_teto_de_paginas_nao_valida_a_estrutura(self):
+        class SempreCheia(FakeGitHub):
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.startswith(ABERTAS[1]):
+                    self.chamadas.append((metodo, caminho, dados))
+                    numero = int(caminho.split('&page=')[1]) if '&page=' in caminho else 1
+                    base_ = 100 * numero  # números novos a cada página
+                    return [aberta(n, TestRevisaoDirigida.TAREFA_SOLTA) for n in range(base_, base_ + 100)]
+                return super()._chamar(metodo, caminho, dados)
+        p = coletar(SempreCheia(respostas()), 'Arthur', False, SPRINT_1)
+        self.assertEqual(len(p.abertas), 100 * TETO_DE_PAGINAS)
+        self.assertEqual(p.problemas, [])
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS, ESTRUTURA])
+        self.assertNotIn('Tarefa sem história-pai', renderizar(p))
+
+    def test_lista_inteira_continua_validada(self):
+        soltas = [aberta(n, self.TAREFA_SOLTA) for n in range(1000, 1100)]
+        p = coletar(FakeGitHub(respostas(extra={ABERTAS: soltas, pagina(ABERTAS[1], 2): [aberta(7, ['entrada'])]})),
+                    'Arthur', False, SPRINT_1)
+        self.assertEqual(p.faltou, [])
+        self.assertEqual(len(p.problemas), 100)
+
+    def test_mesma_issue_na_pagina_1_e_na_2_aparece_uma_vez(self):
+        pagina_1 = _issues(100)
+        p = coletar(FakeGitHub(respostas(extra={ABERTAS: pagina_1, pagina(ABERTAS[1], 2): [pagina_1[-1], aberta(7)]})),
+                    'Arthur', False, SPRINT_1)
+        numeros = [i['number'] for i in p.abertas]
+        self.assertEqual(len(numeros), 101)
+        self.assertEqual(numeros.count(pagina_1[-1]['number']), 1)
+
+    def test_sem_repetidos_vale_para_as_outras_listas(self):
+        prs = [pr(n) for n in range(1000, 1100)]
+        caminho = f'{R}/pulls?state=open&per_page=100'
+        p = coletar(FakeGitHub(respostas(extra={('GET', caminho): prs, pagina(caminho, 2): [prs[0], pr(7)]})),
+                    'Arthur', False, SPRINT_1)
+        self.assertEqual(sorted(x['number'] for x in p.prs), [7] + list(range(1000, 1100)))

@@ -179,6 +179,23 @@ class TestCli(unittest.TestCase):
         self.assertIn('GitHub indisponível', out)
         self.assertNotIn('| Issue', out)
 
+    def test_pendencias_e_painel_dizem_o_que_ficou_de_fora(self):
+        """#194: o aviso de coleta incompleta diz o que faltou, nos dois comandos."""
+        from tests.esteira import cenario_coleta
+        from tests.esteira.test_painel import PrazoAcabaEm
+        saidas = {}
+        for comando in ('pendencias', 'painel'):
+            gh = PrazoAcabaEm('/sub_issues', cenario_coleta.respostas_do_cenario(), repo=REPO)
+            with mock.patch.object(cli, 'ler_sprint', return_value=dict(cenario_coleta.SPRINT)):
+                saidas[comando] = rodar([comando, '--pessoa', 'Arthur'], gh)[1].splitlines()
+        self.assertEqual(saidas['pendencias'][:2], [
+            'O que está com você',
+            'Coleta incompleta (GitHub lento): ficou de fora estrutura das issues, alertas de etiquetas.'])
+        self.assertIn('ALERTA             Coleta incompleta (GitHub lento): ficou de fora estrutura das issues, '
+                      'alertas de etiquetas', saidas['painel'])
+        for linhas in saidas.values():
+            self.assertFalse([l for l in linhas if 'Validação incompleta' in l])
+
     def test_testar(self):
         codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
         self.assertEqual(codigo, 0)
