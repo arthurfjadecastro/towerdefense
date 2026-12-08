@@ -306,3 +306,11 @@ func test_dez_quadros_parados_com_contador_nao_pedem_redesenho() -> void:
 	desenho.atualizar(partida.inimigos, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.pedidos_de_redesenho, antes + 1, "o número mudou: um pedido")
+
+
+## Com a arte (#197) a unidade desenhada passa do topo da caixa: na tela de 1080, a cabeça da
+## infantaria fica uns 22 px acima do topo da caixa e a da cavalaria uns 25. A barra e o contador
+## sobem com ela (antes 14 e 22 px); o número da tropa fica acima da barra (`DesenhoDeTropas`).
+func test_a_barra_e_o_contador_ficam_acima_da_cabeca_do_sprite() -> void:
+	assert_eq(BarrasDeVida.FOLGA_ACIMA, 32.0)
+	assert_eq(BarrasDeVida.FOLGA_DO_CONTADOR, 40.0)

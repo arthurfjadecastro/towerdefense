@@ -212,14 +212,14 @@ func test_so_a_linha_sem_folha_fica_caixa() -> void:
 	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0.75, -10))
 
 
-## O número fica 2,4 u acima do topo da unidade mais alta (acima das barras de vida): infantaria e
-## arqueiro 1,2 + 2,4 = 3,6.
+## O número fica 3,8 u acima do topo da caixa da unidade mais alta (acima das barras de vida, que
+## subiram para ficar acima da cabeça do sprite, #197; antes 2,4): infantaria e arqueiro 1,2 + 3,8 = 5.
 func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(3, -10), Vector2(0, -13)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 3.6, -11), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 5.0, -11), Vector3.ONE * 0.001)
 
 
 func test_unidade_tirada_da_tropa_some_no_proximo_quadro() -> void:
@@ -243,7 +243,7 @@ func test_tropa_eliminada_leva_pecas_e_numero_e_a_outra_continua_certa() -> void
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["2"]))
 	assert_eq(desenho.posicao_da_peca(0), Vector3(5, 0, -10))
 	assert_same(desenho.textura_da_peca(0), _textura(FichaUnidade.Linha.ARQUEIRO))
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(6, 3.6, -10), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(6, 5.0, -10), Vector3.ONE * 0.001)
 
 
 func test_de_150_para_3_unidades_so_3_pecas_visiveis() -> void:
@@ -289,12 +289,12 @@ func test_o_numero_e_um_label_virado_para_a_camera_sem_teste_de_profundidade() -
 	assert_eq(rotulo.outline_size, 12)
 
 
-## Cavalaria tem 1,5 de altura: o número sobe para 1,5 + 2,4 = 3,9 e não cai dentro da caixa.
+## Cavalaria tem 1,5 de altura: o número sobe para 1,5 + 3,8 = 5,3.
 func test_o_numero_da_cavalaria_fica_acima_da_caixa_mais_alta() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(2, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 3.9, -10), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 5.3, -10), Vector3.ONE * 0.001)
 
 
 func test_tropa_do_meio_eliminada_as_pecas_seguintes_sao_da_terceira() -> void:

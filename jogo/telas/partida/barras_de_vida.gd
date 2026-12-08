@@ -10,8 +10,9 @@ extends Control
 ## Medidas na base de 1080 de largura; crescem e encolhem com a largura da tela.
 const LARGURA := 44.0
 const ALTURA := 8.0
-## O centro da barra fica esta folga acima do topo da peça na tela.
-const FOLGA_ACIMA := 14.0
+## O centro da barra fica esta folga acima do topo da caixa da unidade na tela: com a arte (#197) a
+## cabeça do sprite passa do topo da caixa, e a barra fica acima dela.
+const FOLGA_ACIMA := 32.0
 const LARGURA_BASE_DA_TELA := 1080.0
 const COR_DO_FUNDO := Color(0, 0, 0, 0.6)
 const COR_DO_JOGADOR := Color(0.3, 0.85, 0.35)
@@ -23,7 +24,7 @@ const COR_DO_CONTADOR := Color(1, 0.55, 0.5)
 const COR_DO_CONTORNO_DO_CONTADOR := Color(0.25, 0.05, 0.05)
 const CONTORNO_DO_CONTADOR := 6
 ## Do topo das peças da borda de trás do grupo até o centro do texto, na base de 1080.
-const FOLGA_DO_CONTADOR := 22.0
+const FOLGA_DO_CONTADOR := 40.0
 const LARGURA_DO_CONTADOR := 200.0
 
 ## Quantas vezes o desenho foi pedido e quantas vezes ele rodou (os testes conferem).
