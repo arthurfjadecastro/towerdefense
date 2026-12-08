@@ -179,13 +179,15 @@ class TestGetVarios(unittest.TestCase):
                 gh.get_varios(['a', 'b'])
 
     def test_excecao_no_meio_e_levantada_e_as_ja_comecadas_terminam(self):
-        b_falhou, terminou = threading.Event(), []
+        a_comecou, b_falhou, terminou = threading.Event(), threading.Event(), []
 
         def responder(c):
             if c == 'a':
+                a_comecou.set()
                 self.assertTrue(b_falhou.wait(10))  # 'a' já tinha começado quando 'b' falhou
                 terminou.append('a')
                 return 0, '"a"'
+            self.assertTrue(a_comecou.wait(10))  # 'b' só falha depois de 'a' começar
             b_falhou.set()
             return 1, 'gh: HTTP 500'
         gh = self._gh(responder)
@@ -195,18 +197,41 @@ class TestGetVarios(unittest.TestCase):
         self.assertEqual(terminou, ['a'])
 
     def test_a_primeira_excecao_na_ordem_dos_caminhos(self):
-        b_falhou = threading.Event()
+        a_comecou, b_falhou = threading.Event(), threading.Event()
 
         def responder(c):
             if c == 'a':
+                a_comecou.set()
                 self.assertTrue(b_falhou.wait(10))  # 'b' falha primeiro no tempo
                 return 1, 'erro de a'
+            self.assertTrue(a_comecou.wait(10))  # mas só depois de 'a' começar
             b_falhou.set()
             return 1, 'erro de b'
         gh = self._gh(responder)
         with self.assertRaises(GitHubIndisponivel) as e:
             gh.get_varios(['a', 'b'])
         self.assertEqual(str(e.exception), 'erro de a')
+
+    def _dois_ao_mesmo_tempo(self, respostas):
+        """Os dois caminhos começam juntos (barreira) e respondem `respostas[caminho]`."""
+        juntos = threading.Barrier(2, timeout=10)
+
+        def responder(c):
+            juntos.wait()
+            return respostas[c]
+        return self._gh(responder)
+
+    def test_erro_que_nao_e_lentidao_vence_a_lentidao(self):
+        gh = self._dois_ao_mesmo_tempo({'a': (CODIGO_LENTO, LENTO), 'b': (1, 'gh: HTTP 500')})
+        with self.assertRaises(GitHubIndisponivel) as e:
+            gh.get_varios(['a', 'b'])
+        self.assertNotIsInstance(e.exception, GitHubLento)
+        self.assertEqual(str(e.exception), 'gh: HTTP 500')
+
+    def test_so_lentidao_levanta_lento(self):
+        gh = self._dois_ao_mesmo_tempo({'a': (CODIGO_LENTO, LENTO), 'b': (CODIGO_LENTO, LENTO)})
+        with self.assertRaises(GitHubLento):
+            gh.get_varios(['a', 'b'])
 
     def test_as_que_nao_comecaram_nao_sao_feitas(self):
         # com uma chamada por vez, a ordem é fixa: depois da falha de 'b', 'c' e 'd' não são chamados

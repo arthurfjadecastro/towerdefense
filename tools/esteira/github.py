@@ -89,7 +89,8 @@ class GitHub:
 
         As respostas vêm na ordem dos caminhos (404 vira None, como no `get`). Se uma chamada
         falha, as já começadas terminam, as outras não são feitas, e a primeira falha na ordem
-        dos caminhos é levantada, levando em `parcial` as respostas que chegaram ({índice: resposta}).
+        dos caminhos é levantada (um erro que não é lentidão vence a lentidão, para não se esconder
+        atrás dela), levando em `parcial` as respostas que chegaram ({índice: resposta}).
         O prazo é o mesmo do cliente: cada chamada usa o que resta dele.
         """
         caminhos = list(caminhos)
@@ -111,8 +112,9 @@ class GitHub:
         elif caminhos:
             with ThreadPoolExecutor(max_workers=min(CHAMADAS_EM_PARALELO, len(caminhos))) as pool:
                 list(pool.map(buscar, range(len(caminhos))))
-        if erros:
-            erro = erros[min(erros)]
+        if erros:  # a primeira na ordem; um erro que não é lentidão vence a lentidão
+            nao_lentos = [i for i in sorted(erros) if not isinstance(erros[i], GitHubLento)]
+            erro = erros[nao_lentos[0] if nao_lentos else min(erros)]
             erro.parcial = dict(sorted(respostas.items()))
             raise erro
         return [respostas[i] for i in range(len(caminhos))]
