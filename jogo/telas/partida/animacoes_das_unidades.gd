@@ -7,6 +7,10 @@ extends RefCounted
 ## `observar` cada unidade da lista e `terminar_quadro`. Quem não foi observado saiu: com aviso de
 ## morte vira corpo; sem ele (o inimigo que chegou ao castelo) some na hora.
 
+## Para onde a unidade nova olha antes de andar ou golpear: as tropas do jogador para o norte (para o
+## mar, de onde vem o inimigo), os inimigos para o sul.
+var direcao_inicial := DirecaoDaArte.SUL
+
 ## Por id (chave inteira, na ordem de criação): a animação de quem está na lista.
 var _vivas: Dictionary = {}
 var _corpos: Array[AnimacaoDaUnidade] = []
@@ -31,7 +35,7 @@ func observar(id: int, arte: ArteDaUnidade, agora: float, pos: Vector2, para_o_a
 		vida: float) -> AnimacaoDaUnidade:
 	var animacao: AnimacaoDaUnidade = _vivas.get(id)
 	if animacao == null:
-		animacao = AnimacaoDaUnidade.new(id, arte, agora, pos, espera, vida)
+		animacao = AnimacaoDaUnidade.new(id, arte, agora, pos, espera, vida, direcao_inicial)
 		_vivas[id] = animacao
 	else:
 		animacao.observar(agora, pos, para_o_alvo, espera, vida)

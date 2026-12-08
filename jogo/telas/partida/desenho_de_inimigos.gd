@@ -99,7 +99,7 @@ class Marca:
 
 
 func _init() -> void:
-	_lado = AnimacaoDoLado.new(self, Evento.Tipo.INIMIGO_MORREU)
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.INIMIGO_MORREU, DirecaoDaArte.SUL)
 
 
 ## Montar de novo apaga o que a chamada anterior criou.

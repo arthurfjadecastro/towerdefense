@@ -19,9 +19,11 @@ var _corpos_usados := 0
 
 
 ## `tipo_da_morte`: o evento que diz quem morreu deste lado (`UNIDADE_MORREU` ou `INIMIGO_MORREU`).
-func _init(pai: Node3D, tipo_da_morte: Evento.Tipo) -> void:
+## `direcao_inicial`: para onde a unidade nova olha (`AnimacoesDasUnidades.direcao_inicial`).
+func _init(pai: Node3D, tipo_da_morte: Evento.Tipo, direcao_inicial: int) -> void:
 	_pai = pai
 	_tipo_da_morte = tipo_da_morte
+	animacoes.direcao_inicial = direcao_inicial
 
 
 ## Os eventos do quadro: quem morreu vira corpo no próximo `terminar_quadro`.

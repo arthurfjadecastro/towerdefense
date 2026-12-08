@@ -54,7 +54,7 @@ var _posicoes_gravadas := 0
 
 
 func _init() -> void:
-	_lado = AnimacaoDoLado.new(self, Evento.Tipo.UNIDADE_MORREU)
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.UNIDADE_MORREU, DirecaoDaArte.NORTE)
 	for linha in TAMANHOS:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]

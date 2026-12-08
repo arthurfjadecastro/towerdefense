@@ -55,8 +55,10 @@ var _espera := 0
 var _vida := 0.0
 
 
-func _init(o_id: int, a_arte: ArteDaUnidade, agora: float, pos: Vector2, espera: int, vida: float) -> void:
+func _init(o_id: int, a_arte: ArteDaUnidade, agora: float, pos: Vector2, espera: int, vida: float,
+		direcao_inicial := DirecaoDaArte.SUL) -> void:
 	id = o_id
+	direcao = direcao_inicial
 	arte = a_arte
 	_agora = agora
 	pos_vista = pos

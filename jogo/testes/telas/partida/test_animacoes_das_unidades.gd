@@ -20,6 +20,12 @@ func _quadro(agora: float, ids: Array, mortos: Array[int] = []) -> void:
 	animacoes.terminar_quadro(agora)
 
 
+func test_a_animacao_nova_nasce_na_direcao_inicial_do_lado() -> void:
+	animacoes.direcao_inicial = DirecaoDaArte.NORTE
+	animacoes.comecar_quadro()
+	assert_eq(animacoes.observar(4, null, 0.0, Vector2.ZERO, Vector2.ZERO, 0, 100.0).direcao, DirecaoDaArte.NORTE)
+
+
 func test_observar_de_novo_devolve_a_mesma_animacao() -> void:
 	animacoes.comecar_quadro()
 	var primeira := animacoes.observar(4, null, 0.0, Vector2.ZERO, Vector2.ZERO, 0, 100.0)

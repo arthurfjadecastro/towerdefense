@@ -60,6 +60,16 @@ func _morte(id_da_unidade: int) -> Array[Evento]:
 	return [evento] as Array[Evento]
 
 
+## Parada, a unidade olha para o norte, para o mar, de onde vem o inimigo (de costas para a câmera).
+func test_a_unidade_nasce_virada_para_o_norte() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	desenho.atualizar(partida.tropas.em_campo, 0.5)
+	var animacao := desenho.animacao_da_unidade(tropa.unidades[0].id)
+	assert_eq(animacao.estado, E.PARADO)
+	assert_eq(animacao.direcao, DirecaoDaArte.NORTE)
+
+
 func test_sem_tropas_nao_ha_peca_nem_numero() -> void:
 	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.pecas_visiveis(), 0)
@@ -143,7 +153,7 @@ func test_quem_morre_vira_corpo_e_some_depois_de_tempo_do_corpo() -> void:
 	assert_eq(desenho.pecas_visiveis(), 1)
 	assert_eq(desenho.corpos_visiveis(), 1)
 	assert_eq(desenho.posicao_do_corpo(0), Vector3(3, 0, -10))
-	assert_eq(desenho.regiao_do_corpo(0), _arte(FichaUnidade.Linha.INFANTARIA).regiao(E.MORRER, DirecaoDaArte.SUL, 0))
+	assert_eq(desenho.regiao_do_corpo(0), _arte(FichaUnidade.Linha.INFANTARIA).regiao(E.MORRER, DirecaoDaArte.NORTE, 0))
 	desenho.atualizar(partida.tropas.em_campo, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO - 0.25)
 	assert_almost_eq(desenho.cor_do_corpo(0).a, 0.5, 0.001, "apagando")
 	desenho.atualizar(partida.tropas.em_campo, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO)

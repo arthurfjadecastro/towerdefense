@@ -69,6 +69,14 @@ func _morte(id_do_inimigo: int) -> Array[Evento]:
 	return [evento] as Array[Evento]
 
 
+func test_o_inimigo_nasce_virado_para_o_sul() -> void:
+	var inimigo := _inimigo(1, 0, 5.0)
+	inimigo.bloqueador = 9
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.5)
+	assert_eq(desenho.animacao_do_inimigo(1).direcao, DirecaoDaArte.SUL)
+
+
 func test_sem_inimigos_nada_visivel() -> void:
 	desenho.atualizar(_lista([]), 0.0, 0.0)
 	assert_eq(_visiveis(), [0, 0, 0])
