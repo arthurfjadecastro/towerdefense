@@ -65,12 +65,8 @@ var _malhas: Dictionary = {}
 var _artes: Dictionary = {}
 var _pecas: Dictionary = {}
 var _usadas: Dictionary = {}
-var _corpos: Array[Sprite3D] = []
-var _corpos_usados := 0
-var _animacoes := AnimacoesDasUnidades.new()
-var _mortes: Array[int] = []
+var _lado: AnimacaoDoLado
 var _tamanho_do_pixel := 0.0
-var _regioes_gravadas := 0
 ## Os 9 materiais (três linhas em três níveis), montados uma vez: por linha, [nível 1, nível 2, nível 3].
 var _materiais: Dictionary = {}
 ## Os mesmos 9 materiais, mais escuros, dos lugares ímpares de um grupo.
@@ -102,6 +98,10 @@ class Marca:
 	var posicao := Vector3.ZERO
 
 
+func _init() -> void:
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.INIMIGO_MORREU)
+
+
 ## Montar de novo apaga o que a chamada anterior criou.
 func montar(mapa: Mapa, largura_da_rota: float) -> void:
 	for filho in get_children():
@@ -111,8 +111,7 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 	_artes.clear()
 	_pecas.clear()
 	_usadas.clear()
-	_corpos.clear()
-	_animacoes.limpar()
+	_lado.limpar()
 	_materiais.clear()
 	_materiais_escuros.clear()
 	_marcas.clear()
@@ -136,11 +135,7 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 
 ## Os eventos do quadro: quem morreu (`INIMIGO_MORREU`) vira corpo no próximo `atualizar`.
 func receber_eventos(eventos: Array[Evento]) -> void:
-	_mortes.clear()
-	for evento in eventos:
-		if evento.tipo == Evento.Tipo.INIMIGO_MORREU:
-			_mortes.append(evento.inimigo)
-	_animacoes.receber_mortes(_mortes)
+	_lado.receber_eventos(eventos)
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
@@ -153,7 +148,7 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 	_quadro += 1
 	_pontos_dos_grupos.clear()
 	_lugares_dos_grupos.clear()
-	_animacoes.comecar_quadro()
+	_lado.comecar_quadro()
 	for inimigo in inimigos:
 		var linha := inimigo.ficha.linha
 		var peca := _peca(linha, _usadas[linha])
@@ -164,17 +159,10 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 			_posicoes_gravadas += 1
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
 		var arte: ArteDaUnidade = _artes[linha]
-		var animacao := _animacoes.observar(inimigo.id, arte, agora, Vector2(posicao.x, posicao.z),
-				_para_o_alvo(inimigo, posicao), inimigo.espera, inimigo.vida)
-		animacao.ponto = posicao
+		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, _para_o_alvo(inimigo, posicao),
+				inimigo.espera, inimigo.vida, modulado_de(inimigo.ficha.nivel, escuro))
 		if arte != null:
-			var sprite := peca as Sprite3D
-			if PecaDeArte.pintar(sprite, arte, animacao, agora, _tamanho_do_pixel):
-				_regioes_gravadas += 1
-			var cor := modulado_de(inimigo.ficha.nivel, escuro)
-			animacao.cor = cor
-			if sprite.modulate != cor:
-				sprite.modulate = cor
+			_lado.pintar(peca as Sprite3D, animacao, agora, _tamanho_do_pixel)
 		else:
 			var caixa := peca as MeshInstance3D
 			var material := _material_de(inimigo.ficha, escuro)
@@ -187,8 +175,7 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		for i in range(_usadas[linha], pecas.size()):
 			if pecas[i].visible:
 				pecas[i].visible = false
-	_animacoes.terminar_quadro(agora)
-	_desenhar_corpos(agora)
+	_lado.terminar_quadro(agora, _tamanho_do_pixel)
 	_centros_dos_grupos.clear()
 	_quantos_dos_grupos.clear()
 	for atacada in _pontos_dos_grupos:
@@ -254,24 +241,20 @@ func peca_da_instancia(linha: FichaUnidade.Linha, indice: int) -> Node3D:
 
 
 func corpos_visiveis() -> int:
-	var total := 0
-	for corpo in _corpos:
-		if corpo.visible:
-			total += 1
-	return total
+	return _lado.corpos_visiveis()
 
 
 func corpo(indice: int) -> Sprite3D:
-	return _corpos[indice]
+	return _lado.corpo(indice)
 
 
 func animacao_do_inimigo(id: int) -> AnimacaoDaUnidade:
-	return _animacoes.animacao_de(id)
+	return _lado.animacoes.animacao_de(id)
 
 
 ## Quantas vezes a região (o quadro da folha) de uma peça foi gravada.
 func regioes_gravadas() -> int:
-	return _regioes_gravadas
+	return _lado.regioes_gravadas
 
 
 ## A tinta do sprite do nível (ver `CLAREAR_NIVEL_1`); `escuro` nos lugares ímpares de um grupo.
@@ -314,30 +297,6 @@ func _para_o_alvo(inimigo: Inimigo, posicao: Vector3) -> Vector2:
 	if ponto == Vector2.INF:
 		return Vector2.ZERO
 	return ponto - Vector2(posicao.x, posicao.z)
-
-
-func _desenhar_corpos(agora: float) -> void:
-	_corpos_usados = 0
-	for animacao in _animacoes.corpos():
-		if animacao.arte == null:
-			continue
-		while _corpos.size() <= _corpos_usados:
-			var novo := PecaDeArte.nova(true)
-			add_child(novo)
-			_corpos.append(novo)
-		var peca := _corpos[_corpos_usados]
-		_corpos_usados += 1
-		PecaDeArte.pintar(peca, animacao.arte, animacao, agora, _tamanho_do_pixel)
-		if peca.position != animacao.ponto:
-			peca.position = animacao.ponto
-		var cor := Color(animacao.cor, animacao.cor.a * animacao.transparencia(agora))
-		if peca.modulate != cor:
-			peca.modulate = cor
-		if not peca.visible:
-			peca.visible = true
-	for i in range(_corpos_usados, _corpos.size()):
-		if _corpos[i].visible:
-			_corpos[i].visible = false
 
 
 ## Nível 1 ou menos é a primeira cor da tabela, 3 ou mais a terceira, o resto a do meio.

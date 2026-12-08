@@ -40,24 +40,21 @@ var _malhas: Dictionary = {}
 var _materiais: Dictionary = {}
 var _sprites: Array[Sprite3D] = []
 var _caixas: Array[MeshInstance3D] = []
-var _corpos: Array[Sprite3D] = []
 ## As peças desenhadas neste quadro, na ordem das tropas e das unidades (sprites e caixas juntos).
 var _desenhadas: Array[Node3D] = []
 var _sprites_usados := 0
 var _caixas_usadas := 0
-var _corpos_usados := 0
 var _numeros: Array[Label3D] = []
 var _destacada := 0
 var _sob_flechas: Array[int] = []
 var _numeros_usados := 0
-var _animacoes := AnimacoesDasUnidades.new()
-var _mortes: Array[int] = []
+var _lado: AnimacaoDoLado
 ## Quantas posições de peça foram gravadas (só quando mudaram; os testes conferem).
 var _posicoes_gravadas := 0
-var _regioes_gravadas := 0
 
 
 func _init() -> void:
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.UNIDADE_MORREU)
 	for linha in TAMANHOS:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
@@ -72,16 +69,12 @@ func posicoes_gravadas() -> int:
 
 ## Quantas vezes a região (o quadro da folha) de uma peça foi gravada.
 func regioes_gravadas() -> int:
-	return _regioes_gravadas
+	return _lado.regioes_gravadas
 
 
 ## Os eventos do quadro: quem morreu (`UNIDADE_MORREU`) vira corpo no próximo `atualizar`.
 func receber_eventos(eventos: Array[Evento]) -> void:
-	_mortes.clear()
-	for evento in eventos:
-		if evento.tipo == Evento.Tipo.UNIDADE_MORREU:
-			_mortes.append(evento.valor)
-	_animacoes.receber_mortes(_mortes)
+	_lado.receber_eventos(eventos)
 
 
 ## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão (ver
@@ -91,7 +84,7 @@ func atualizar(tropas: Array[Tropa], agora: float) -> void:
 	_caixas_usadas = 0
 	_numeros_usados = 0
 	_desenhadas.clear()
-	_animacoes.comecar_quadro()
+	_lado.comecar_quadro()
 	var tamanho_do_pixel := folhas.tamanho_do_pixel_da_arte()
 	for tropa in tropas:
 		if tropa.unidades.is_empty():
@@ -104,11 +97,9 @@ func atualizar(tropas: Array[Tropa], agora: float) -> void:
 			_desenhar_unidade(unidade, agora, tamanho_do_pixel)
 		var centro := soma / tropa.unidades.size()
 		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, centro.y))
-	_animacoes.terminar_quadro(agora)
-	_desenhar_corpos(agora, tamanho_do_pixel)
+	_lado.terminar_quadro(agora, tamanho_do_pixel)
 	_esconder_a_partir(_sprites, _sprites_usados)
 	_esconder_a_partir(_caixas, _caixas_usadas)
-	_esconder_a_partir(_corpos, _corpos_usados)
 	for i in range(_numeros_usados, _numeros.size()):
 		if _numeros[i].visible:
 			_numeros[i].visible = false
@@ -150,7 +141,7 @@ func pecas_visiveis() -> int:
 
 
 func corpos_visiveis() -> int:
-	return _contar_visiveis(_corpos)
+	return _lado.corpos_visiveis()
 
 
 ## Na ordem: tropas na ordem de criação, unidades na ordem da tropa. Sprite: o ponto dos pés, no chão;
@@ -176,25 +167,25 @@ func regiao_da_peca(indice: int) -> Rect2:
 
 
 func posicao_do_corpo(indice: int) -> Vector3:
-	return _corpos[indice].position
+	return _lado.corpo(indice).position
 
 
 func regiao_do_corpo(indice: int) -> Rect2:
-	return _corpos[indice].region_rect
+	return _lado.corpo(indice).region_rect
 
 
 func cor_do_corpo(indice: int) -> Color:
-	return _corpos[indice].modulate
+	return _lado.corpo(indice).modulate
 
 
 ## A animação da unidade viva `id`, ou nula.
 func animacao_da_unidade(id: int) -> AnimacaoDaUnidade:
-	return _animacoes.animacao_de(id)
+	return _lado.animacoes.animacao_de(id)
 
 
 ## Onde a unidade `id` foi vista no último `atualizar` (no mapa), ou `Vector2.INF`.
 func ponto_da_unidade(id: int) -> Vector2:
-	var animacao := _animacoes.animacao_de(id)
+	var animacao := _lado.animacoes.animacao_de(id)
 	return Vector2.INF if animacao == null else animacao.pos_vista
 
 
@@ -218,28 +209,24 @@ func posicao_do_numero(indice: int) -> Vector3:
 func _desenhar_unidade(unidade: Unidade, agora: float, tamanho_do_pixel: float) -> void:
 	var linha := unidade.ficha.linha
 	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, linha)
-	var animacao := _animacoes.observar(unidade.id, arte, agora, unidade.pos, _para_o_alvo(unidade),
-			unidade.espera, unidade.vida)
 	var peca: Node3D
-	var posicao: Vector3
+	var posicao := Vector3(unidade.pos.x, 0.0, unidade.pos.y)
 	if arte != null:
-		var sprite := _peca_da_lista(_sprites, _sprites_usados, false)
+		peca = _peca_da_lista(_sprites, _sprites_usados)
 		_sprites_usados += 1
-		if PecaDeArte.pintar(sprite, arte, animacao, agora, tamanho_do_pixel):
-			_regioes_gravadas += 1
-		peca = sprite
-		posicao = Vector3(unidade.pos.x, 0.0, unidade.pos.y)
 	else:
-		var caixa := _caixa(_caixas_usadas, linha)
+		peca = _caixa(_caixas_usadas, linha)
 		_caixas_usadas += 1
-		peca = caixa
-		posicao = Vector3(unidade.pos.x, (TAMANHOS[linha] as Vector3).y / 2.0, unidade.pos.y)
+		posicao.y = (TAMANHOS[linha] as Vector3).y / 2.0
+	var animacao := _lado.observar(unidade.id, arte, agora, posicao, _para_o_alvo(unidade), unidade.espera,
+			unidade.vida)
+	if arte != null:
+		_lado.pintar(peca as Sprite3D, animacao, agora, tamanho_do_pixel)
 	if peca.position != posicao:
 		peca.position = posicao
 		_posicoes_gravadas += 1
 	if not peca.visible:
 		peca.visible = true
-	animacao.ponto = posicao
 	_desenhadas.append(peca)
 
 
@@ -249,27 +236,7 @@ func _para_o_alvo(unidade: Unidade) -> Vector2:
 	var alvo := unidade.alvo if unidade.alvo != 0 else unidade.mira
 	if alvo == 0 or desenho_de_inimigos == null:
 		return Vector2.ZERO
-	var ponto := desenho_de_inimigos.ponto_desenhado(alvo)
-	if ponto == Vector3.INF:
-		return Vector2.ZERO
-	return Vector2(ponto.x, ponto.z) - unidade.pos
-
-
-func _desenhar_corpos(agora: float, tamanho_do_pixel: float) -> void:
-	_corpos_usados = 0
-	for corpo in _animacoes.corpos():
-		if corpo.arte == null:
-			continue
-		var peca := _peca_da_lista(_corpos, _corpos_usados, true)
-		_corpos_usados += 1
-		PecaDeArte.pintar(peca, corpo.arte, corpo, agora, tamanho_do_pixel)
-		if peca.position != corpo.ponto:
-			peca.position = corpo.ponto
-		var cor := Color(corpo.cor, corpo.transparencia(agora))
-		if peca.modulate != cor:
-			peca.modulate = cor
-		if not peca.visible:
-			peca.visible = true
+	return AnimacaoDoLado.para_o_ponto(unidade.pos, desenho_de_inimigos.ponto_desenhado(alvo))
 
 
 func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
@@ -292,9 +259,9 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 
 
 ## A peça `indice` da lista; cria quando ainda não existe. As peças nunca são destruídas.
-func _peca_da_lista(lista: Array[Sprite3D], indice: int, do_corpo: bool) -> Sprite3D:
+func _peca_da_lista(lista: Array[Sprite3D], indice: int) -> Sprite3D:
 	while lista.size() <= indice:
-		var nova := PecaDeArte.nova(do_corpo)
+		var nova := PecaDeArte.nova(false)
 		add_child(nova)
 		lista.append(nova)
 	return lista[indice]
