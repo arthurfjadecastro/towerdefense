@@ -17,10 +17,16 @@ const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
 const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
 ## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
 const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
+## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem as
+## tropas e fica a bandeira) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
-## O castelo é meio transparente: o portão (onde nascem as tropas e fica a bandeira) cai
-## atrás dele, vendo-se da câmera, e sem isso ninguém veria as tropas saindo.
 const ALFA_DO_CASTELO := 0.45
+## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
+## da largura da caixa `CASTELO`. A base fica na frente do corpo do castelo (do lado da câmera), não
+## na linha do portão: lá o alto da muralha cobriria, na tela, uns 7 u de chão além do portão, onde as
+## tropas saem e lutam. Daqui o alto chega, na tela, até a linha do portão.
+const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
+const RECUO_DA_MURALHA := 7.0
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -61,6 +67,8 @@ const Y_DO_MARCO_DO_PORTAO := 0.07
 const Y_DO_PONTO_DE_TORRE := 0.15
 
 var camera: Camera3D
+## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
+var arte_do_castelo := ARTE_DO_CASTELO
 
 var _fase: FichaFase
 ## Um material por peça de cada rota, na ordem das rotas da fase.
@@ -111,10 +119,7 @@ func montar(fase: FichaFase) -> void:
 	_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
 			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
 
-	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
-	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
-	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
+	_montar_castelo(fase)
 
 	var torres := Node3D.new()
 	torres.name = "PontosDeTorre"
@@ -358,6 +363,30 @@ func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indic
 
 func _altura_da_travessia(indice: int, destacada: bool) -> float:
 	return Y_DA_TRAVESSIA + indice * DEGRAU_DA_TRAVESSIA + (ELEVACAO_DA_TRAVESSIA_DESTACADA if destacada else 0.0)
+
+
+## O corpo do castelo: a arte, se existe; senão a caixa translúcida. O toque e o enquadramento usam
+## a caixa `CASTELO` nos dois casos.
+func _montar_castelo(fase: FichaFase) -> void:
+	if ResourceLoader.exists(arte_do_castelo):
+		var textura := load(arte_do_castelo) as Texture2D
+		var muralha := Sprite3D.new()
+		muralha.name = "Castelo"
+		muralha.texture = textura
+		muralha.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		muralha.shaded = false
+		muralha.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		muralha.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		muralha.centered = false
+		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
+		muralha.pixel_size = CASTELO.x / textura.get_width()
+		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+		add_child(muralha)
+		return
+	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
+	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
+	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
 
 
 func _caixa(pai: Node3D, nome: String, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:
