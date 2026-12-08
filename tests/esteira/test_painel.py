@@ -1046,7 +1046,9 @@ class TestTabelaNoPainel(unittest.TestCase):
         self.assertNotIn('| Issue', txt)
         self.assertNotIn('ESPERANDO', txt)
         linhas = txt.splitlines()
-        self.assertEqual(linhas[linhas.index('1. Testar') - 1] if '1. Testar' in linhas else '', '')
+        primeira = next(i for i, l in enumerate(linhas) if l.startswith('1. '))
+        self.assertEqual(linhas[primeira - 1], '')
+        self.assertNotEqual(linhas[primeira - 2], '')  # uma linha em branco só, sem tabela vazia
 
     def test_so_alertas_sem_tabela(self):
         p = coleta(issues=[aberta(5, ['tarefa', 'P1', 'refinando'])],
@@ -1067,3 +1069,11 @@ class TestTabelaNoPainel(unittest.TestCase):
         linhas = renderizar(self._pedidos(3)).splitlines()
         primeira = next(i for i, l in enumerate(linhas) if l.startswith('1. '))
         self.assertEqual(linhas[primeira - 1], '')
+
+
+class TestOrdemDosItens(unittest.TestCase):
+    def test_agora_antes_de_sem_sprint_e_de_futuro_e_prioridade_dentro_do_grupo(self):
+        na_sprint = [issue(1, ['P3', 'entrada'], assignee=JOHN_LOGIN), issue(2, ['P1', 'entrada'], assignee=JOHN_LOGIN)]
+        fora = [issue(3, ['P0', 'entrada'], assignee=JOHN_LOGIN), issue(4, ['P0', 'futuro'], assignee=JOHN_LOGIN)]
+        p = coleta('John', issues=na_sprint, extra={ABERTAS: na_sprint + fora})
+        self.assertEqual([(i.numero, i.grupo) for i in esperando(p)], [(2, 0), (1, 0), (3, 1), (4, 2)])
