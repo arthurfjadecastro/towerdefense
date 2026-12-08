@@ -21,8 +21,16 @@ class FakeGitHub:
         return self._chamar('GET', caminho)
 
     def get_varios(self, caminhos: list[str]) -> list[Any]:
-        """Em série, na ordem; cada chamada registrada como no `get` (para na primeira exceção)."""
-        return [self.get(c) for c in caminhos]
+        """Em série, na ordem; cada chamada registrada como no `get`. Na primeira exceção, para
+        e a levanta com `parcial` ({índice: resposta}), como o cliente de verdade."""
+        respostas: list[Any] = []
+        for c in caminhos:
+            try:
+                respostas.append(self.get(c))
+            except Exception as erro:
+                erro.parcial = dict(enumerate(respostas))
+                raise
+        return respostas
 
     def post(self, caminho: str, dados: dict) -> Any:
         return self._chamar('POST', caminho, dados)

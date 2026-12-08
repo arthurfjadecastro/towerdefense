@@ -5,6 +5,8 @@ import time
 import unittest
 from unittest import mock
 
+from concurrent.futures import ThreadPoolExecutor
+
 import esteira.github as github_mod
 from esteira.github import (CODIGO_LENTO, LENTO, GitHub, GitHubIndisponivel, GitHubLento, executar_gh,
                             repo_do_remoto)
@@ -248,6 +250,27 @@ class TestGetVarios(unittest.TestCase):
         self.assertEqual(gh.get_varios(caminhos), caminhos)
         self.assertEqual(maximo[0], n)
 
+    def test_o_pool_nunca_tem_mais_que_o_limite(self):
+        tamanhos = []
+
+        class Espiao(ThreadPoolExecutor):
+            def __init__(self, max_workers=None, **kw):
+                tamanhos.append(max_workers)
+                super().__init__(max_workers, **kw)
+        gh = self._gh(lambda c: (0, '{}'))
+        with mock.patch.object(github_mod, 'ThreadPoolExecutor', Espiao):
+            gh.get_varios([f'p{i}' for i in range(20)])
+            gh.get_varios(['a', 'b', 'c'])
+        self.assertEqual(tamanhos, [6, 3])
+
+    def test_a_falha_leva_o_que_ja_tinha_chegado(self):
+        gh = self._gh(lambda c: (1, 'gh: HTTP 500') if c == 'c' else
+                      (1, 'HTTP 404') if c == 'b' else (0, f'"{c}"'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            with self.assertRaises(GitHubIndisponivel) as e:
+                gh.get_varios(['a', 'b', 'c', 'd'])
+        self.assertEqual(getattr(e.exception, 'parcial', None), {0: 'a', 1: None})
+
 
 class TestFakeGitHub(unittest.TestCase):
     def test_get_varios_em_serie_e_registrado(self):
@@ -257,9 +280,10 @@ class TestFakeGitHub(unittest.TestCase):
 
     def test_get_varios_para_na_excecao(self):
         f = FakeGitHub({('GET', 'b'): GitHubLento('lento')})
-        with self.assertRaises(GitHubLento):
+        with self.assertRaises(GitHubLento) as e:
             f.get_varios(['a', 'b', 'c'])
         self.assertEqual([c[1] for c in f.chamadas], ['a', 'b'])
+        self.assertEqual(getattr(e.exception, 'parcial', None), {0: None})
 
     def test_registra_chamadas_e_responde(self):
         f = FakeGitHub({('GET', 'a'): [1]})

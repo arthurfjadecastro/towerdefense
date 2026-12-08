@@ -83,14 +83,12 @@ class GitHub:
 
         As respostas vêm na ordem dos caminhos (404 vira None, como no `get`). Se uma chamada
         falha, as já começadas terminam, as outras não são feitas, e a primeira falha na ordem
-        dos caminhos é levantada. O prazo é o mesmo do cliente: cada chamada usa o que resta dele.
+        dos caminhos é levantada, levando em `parcial` as respostas que chegaram ({índice: resposta}).
+        O prazo é o mesmo do cliente: cada chamada usa o que resta dele.
         """
         caminhos = list(caminhos)
-        if len(caminhos) <= 1:
-            return [self.get(c) for c in caminhos]
-        self._limite()  # prazo acabado: GitHubLento antes de abrir o pool
-        respostas: list[Any] = [None] * len(caminhos)
-        erros: list[BaseException | None] = [None] * len(caminhos)
+        respostas: dict[int, Any] = {}
+        erros: dict[int, Exception] = {}
         parar = threading.Event()
 
         def buscar(i: int) -> None:
@@ -102,12 +100,16 @@ class GitHub:
                 erros[i] = erro
                 parar.set()
 
-        with ThreadPoolExecutor(max_workers=min(CHAMADAS_EM_PARALELO, len(caminhos))) as pool:
-            list(pool.map(buscar, range(len(caminhos))))
-        erro = next((e for e in erros if e is not None), None)
-        if erro is not None:
+        if len(caminhos) == 1:
+            buscar(0)  # um só: direto, sem pool
+        elif caminhos:
+            with ThreadPoolExecutor(max_workers=min(CHAMADAS_EM_PARALELO, len(caminhos))) as pool:
+                list(pool.map(buscar, range(len(caminhos))))
+        if erros:
+            erro = erros[min(erros)]
+            erro.parcial = dict(sorted(respostas.items()))
             raise erro
-        return respostas
+        return [respostas[i] for i in range(len(caminhos))]
 
     def post(self, caminho: str, dados: dict) -> Any:
         return self._chamar('POST', caminho, dados)
