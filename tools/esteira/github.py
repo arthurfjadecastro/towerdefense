@@ -1,4 +1,10 @@
-"""Cliente GitHub só-REST sobre a CLI `gh` (GraphQL é bloqueado na nuvem)."""
+"""Cliente GitHub só-REST sobre a CLI `gh` (GraphQL é bloqueado na nuvem).
+
+Sem GraphQL, não dá para trazer tudo numa consulta só: a coleta do painel faz uma chamada por item
+(commits e comentários de cada PR, sub-issues de cada épico). Por isso há a busca em lote
+(`get_varios`), com no máximo `CHAMADAS_EM_PARALELO` chamadas ao mesmo tempo: o bastante para o
+"oi" responder em segundos, pouco para não esbarrar nos limites do GitHub (#194).
+"""
 import json
 import re
 import subprocess
