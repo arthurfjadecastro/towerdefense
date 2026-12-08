@@ -1535,3 +1535,38 @@ class TestIssuesDaSprintLentas(unittest.TestCase):
     def test_os_nomes_do_que_pode_faltar(self):
         self.assertEqual(O_QUE_PODE_FALTAR, (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS) + LOTES_DA_ETAPA_2[1:])
         self.assertEqual((ESTRUTURA, ALERTAS_DE_ETIQUETAS), LOTES_DA_ETAPA_2[3:])
+
+
+class TestMuitosPRsComPrazoCurto(unittest.TestCase):
+    """Critério da #194: com 50 PRs abertos e prazo curto, pedidos e issues abertas chegam e o aviso
+    diz o que ficou de fora."""
+
+    def test_cinquenta_prs_e_prazo_curto(self):
+        from tools.esteira.github import GitHub
+        p5 = pedido_issue(5)
+        abertas = [p5, aberta(8, ['tarefa', 'P1', 'refinando'], assignee=ARTHUR, titulo='Minha tarefa'),
+                   aberta(9, ['epico', 'P1', 'refinando'])]
+        prs = [pr(n, ['homologacao'] if n in (110, 120) else []) for n in range(100, 150)]
+        # todos os lotes têm o que buscar: commits, homologações (2), sub-issues (#9) e eventos (#120)
+        dados = respostas(prs=prs, extra={DECISAO: [p5], ABERTAS: abertas, **coments(5),
+                                          **com_label('aprovado-arthur', [prs[20]])})
+        agora = [0.0]
+
+        def executar(args, entrada, limite):
+            agora[0] += 1  # cada chamada demora 1 s
+            return 0, json.dumps(dados.get(('GET', args[4])))
+        # 9 listas + issues da sprint + comentários do pedido = 11 s; o prazo acaba nos commits dos 50 PRs
+        gh = GitHub(REPO, executar, timeout=10, prazo=20, relogio=lambda: agora[0])
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, SPRINT_1)
+        p.hoje = date(2026, 12, 2)
+        self.assertIsNone(p.erro)
+        self.assertEqual(len(p.prs), 50)
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertEqual([i['number'] for i in p.abertas], [5, 8, 9])
+        self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[1:]))
+        txt = renderizar(p)
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora ' + ', '.join(LOTES_DA_ETAPA_2[1:]), txt)
+        self.assertIn('Responder: D11 · Versão do Godot', txt)
+        self.assertIn('Fazer: Minha tarefa', txt)
+        self.assertNotIn('GitHub indisponível', txt)
