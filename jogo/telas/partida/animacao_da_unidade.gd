@@ -1,0 +1,134 @@
+class_name AnimacaoDaUnidade
+extends RefCounted
+## O estado, a direção e o quadro da animação de uma unidade, dos dois lados (#197). Só tela: decide
+## a cada quadro a partir do que a tela já lê do núcleo (posição desenhada, para onde está o alvo,
+## `espera` e `vida`), sem mudar nada na partida. Prioridade, da maior para a menor:
+## 1. `morrer`: quem chama `morrer` (a unidade saiu da lista por morte). Uma vez, fica no último
+##    quadro e acaba em `TEMPO_DO_CORPO`, apagando no fim.
+## 2. `atacar`: uma vez, quando ela golpeia ou atira. A regra marca o golpe pondo o intervalo na
+##    `espera`; a tela vê a espera subir. Virado para o alvo.
+## 3. `defender`: uma vez, quando a `vida` cai, se não está no meio de um `atacar`.
+## 4. `andar`: em laço, enquanto a posição muda. Virado para onde vai.
+## 5. `parado`: em laço, no resto do tempo; virado para o alvo, se tem.
+## O tempo é o de jogo (`tempo_de_jogo`): para na pausa e dobra em 2x.
+
+enum Estado { PARADO, ANDAR, ATACAR, DEFENDER, MORRER }
+
+const QUADROS_POR_SEGUNDO := 10.0
+## Quanto tempo o corpo fica no chão, em segundos de jogo; no último `TEMPO_DO_APAGAR` ele apaga.
+const TEMPO_DO_CORPO := 1.5
+const TEMPO_DO_APAGAR := 0.5
+## As tropas só mudam de posição de passo em passo (20 por segundo) e a tela desenha mais quadros que
+## isso: parada por menos que este tempo de jogo, a unidade ainda está andando.
+const TEMPO_PARA_PARAR := 0.15
+## Unidades de ids seguidos começam o laço tantos quadros adiante uma da outra, para a tropa não
+## marchar em uníssono.
+const DESVIO_POR_ID := 3
+## Folga na conta do quadro, para 0,2 s não virar 1,999 quadro.
+const FOLGA := 0.0001
+
+var id: int
+var arte: ArteDaUnidade
+var estado := Estado.PARADO
+var direcao := DirecaoDaArte.SUL
+## Onde a unidade foi desenhada e com que cor no último quadro: o corpo é desenhado ali.
+var ponto := Vector3.ZERO
+var cor := Color.WHITE
+## O quadro da tela em que foi observada pela última vez (quem guarda é `AnimacoesDasUnidades`).
+var vista_no_quadro := 0
+
+## Quando começou o `atacar`, o `defender` ou o `morrer`.
+var _inicio := 0.0
+var _agora := 0.0
+var _pos := Vector2.ZERO
+var _ultimo_movimento := -INF
+var _espera := 0
+var _vida := 0.0
+
+
+func _init(o_id: int, a_arte: ArteDaUnidade, agora: float, pos: Vector2, espera: int, vida: float) -> void:
+	id = o_id
+	arte = a_arte
+	_agora = agora
+	_pos = pos
+	_espera = espera
+	_vida = vida
+
+
+## O tempo de jogo para as animações, em segundos: os passos rodados mais o que já correu do próximo.
+## Não anda na pausa (o relógio não consome) e anda o dobro em 2x.
+static func tempo_de_jogo(relogio: Relogio) -> float:
+	return relogio.passo * Relogio.DURACAO_DO_PASSO + relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO
+
+
+## O que a tela viu da unidade neste quadro. `para_o_alvo`: do ponto dela ao do alvo (zero sem alvo).
+func observar(agora: float, pos: Vector2, para_o_alvo: Vector2, espera: int, vida: float) -> void:
+	if estado == Estado.MORRER:
+		return
+	# Tempo parado (pausa): nada muda, nem o que ela viu, para não ver de uma vez o que andou depois.
+	if agora <= _agora:
+		return
+	_agora = agora
+	var golpe := espera > _espera
+	var dano := vida < _vida
+	var movimento := pos - _pos
+	_espera = espera
+	_vida = vida
+	_pos = pos
+	if movimento.length_squared() > DirecaoDaArte.COMPRIMENTO_MINIMO * DirecaoDaArte.COMPRIMENTO_MINIMO:
+		_ultimo_movimento = agora
+	if golpe:
+		_comecar(Estado.ATACAR, agora)
+		direcao = DirecaoDaArte.de(para_o_alvo, direcao)
+		return
+	if dano and not _tocando(Estado.ATACAR, agora) and not _tocando(Estado.DEFENDER, agora):
+		_comecar(Estado.DEFENDER, agora)
+		return
+	if _tocando(Estado.ATACAR, agora) or _tocando(Estado.DEFENDER, agora):
+		return
+	if agora - _ultimo_movimento <= TEMPO_PARA_PARAR:
+		estado = Estado.ANDAR
+		direcao = DirecaoDaArte.de(movimento, direcao)
+	else:
+		estado = Estado.PARADO
+		direcao = DirecaoDaArte.de(para_o_alvo, direcao)
+
+
+func morrer(agora: float) -> void:
+	_comecar(Estado.MORRER, agora)
+
+
+## O quadro da linha (estado, direção) em `agora`, sempre dentro dela.
+func quadro(agora: float) -> int:
+	if arte == null:
+		return 0
+	var quantos := arte.quadros(estado, direcao)
+	if estado == Estado.PARADO or estado == Estado.ANDAR:
+		return posmod(floori(agora * QUADROS_POR_SEGUNDO + FOLGA) + id * DESVIO_POR_ID, quantos)
+	return clampi(floori((agora - _inicio) * QUADROS_POR_SEGUNDO + FOLGA), 0, quantos - 1)
+
+
+## O corpo já ficou o tempo dele no chão.
+func acabou(agora: float) -> bool:
+	return estado == Estado.MORRER and agora - _inicio >= TEMPO_DO_CORPO - FOLGA
+
+
+## 1 até o corpo começar a apagar; dali cai até 0 em `TEMPO_DO_APAGAR`.
+func transparencia(agora: float) -> float:
+	if estado != Estado.MORRER:
+		return 1.0
+	var falta := TEMPO_DO_CORPO - (agora - _inicio)
+	return clampf(falta / TEMPO_DO_APAGAR, 0.0, 1.0)
+
+
+func _comecar(novo: Estado, agora: float) -> void:
+	estado = novo
+	_inicio = agora
+
+
+## O `atacar` ou o `defender` em curso ainda não passou do último quadro.
+func _tocando(qual: Estado, agora: float) -> bool:
+	if estado != qual:
+		return false
+	var quantos := 1 if arte == null else arte.quadros(estado, direcao)
+	return (agora - _inicio) * QUADROS_POR_SEGUNDO + FOLGA < quantos
