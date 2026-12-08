@@ -1373,11 +1373,12 @@ class TestOAvisoDizOQueFaltou(unittest.TestCase):
         p = coletar(FakeGitHub(r, repo=REPO), 'Arthur', False, dict(cenario_coleta.SPRINT))
         self.assertIsNone(p.erro)
         # na ordem de importância, não na ordem em que foram anotados (abertas e etiquetas vêm antes)
-        self.assertEqual(p.faltou, ['pedidos de resposta', 'estrutura das issues', 'alertas de etiquetas'])
+        self.assertEqual(p.faltou, ['pedidos de resposta', 'issues abertas', 'estrutura das issues',
+                                    'alertas de etiquetas'])
         self.assertEqual(p.ultimo_build['conclusion'], 'failure')
         self.assertEqual((len(p.issues_sprint), len(p.prs), p.abertas, p.pedidos), (6, 5, [], []))
-        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta, estrutura das issues, '
-                      'alertas de etiquetas', renderizar(p))
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora pedidos de resposta, issues abertas, '
+                      'estrutura das issues, alertas de etiquetas', renderizar(p))
 
 
 def _com_resumo(i, total):
@@ -1423,3 +1424,114 @@ class TestCorteDasSubIssues(unittest.TestCase):
         self.assertEqual(resultados[0][0], {10: 31, 40: 10})
         self.assertEqual(resultados[1], resultados[0])
         self.assertEqual(resultados[2], resultados[0])
+
+
+# ---------- #194, rodada de consertos: paginação e issues da sprint lentas ----------
+from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DA_SPRINT, LOTES_DA_ETAPA_2,  # noqa: E402
+                                  O_QUE_PODE_FALTAR, PEDIDOS, PRS_ABERTOS, ALERTAS_DE_ETIQUETAS)
+
+SPRINT_PAG = f'{R}/issues?milestone=1&state=all&per_page=100'
+
+
+def pagina(caminho, n):
+    return ('GET', f'{caminho}&page={n}')
+
+
+def _issues(n, inicio=1000):
+    return [aberta(k) for k in range(inicio, inicio + n)]
+
+
+class TestPaginacao(unittest.TestCase):
+    def _coleta(self, extra, pessoa='Arthur', issues=()):
+        gh = FakeGitHub(respostas(issues=issues, extra=extra))
+        return coletar(gh, pessoa, False, SPRINT_1), _caminhos(gh)
+
+    def test_lista_com_100_itens_busca_a_pagina_2(self):
+        p, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): [aberta(7)]})
+        self.assertIn(pagina(ABERTAS[1], 2)[1], cs)
+        self.assertNotIn(pagina(ABERTAS[1], 3)[1], cs)
+        self.assertEqual(len(p.abertas), 101)
+        self.assertEqual(p.faltou, [])
+
+    def test_lista_com_99_itens_nao_busca(self):
+        p, cs = self._coleta({ABERTAS: _issues(99)})
+        self.assertFalse([c for c in cs if '&page=' in c])
+        self.assertEqual(len(p.abertas), 99)
+
+    def test_pagina_2_vazia_para_e_cheia_segue(self):
+        _, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): []})
+        self.assertEqual([c for c in cs if '&page=' in c], [pagina(ABERTAS[1], 2)[1]])
+        p, cs = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): _issues(100, 2000),
+                              pagina(ABERTAS[1], 3): _issues(1, 3000)})
+        self.assertEqual([c for c in cs if '&page=' in c], [pagina(ABERTAS[1], k)[1] for k in (2, 3)])
+        self.assertEqual(len(p.abertas), 201)
+
+    def test_todas_as_listas_de_100_sao_paginadas(self):
+        prs = f'{R}/pulls?state=open&per_page=100'
+        casos = {
+            'PRs': ({('GET', prs): [pr(n) for n in range(1000, 1100)], pagina(prs, 2): [pr(7)]},
+                    lambda p: len(p.prs) == 101),
+            'sprint': ({('GET', SPRINT_PAG): _issues(100), pagina(SPRINT_PAG, 2): [issue(7)]},
+                       lambda p: len(p.issues_sprint) == 101),
+            'decisao': ({DECISAO: _issues(100), pagina(DECISAO[1], 2): [pedido_issue(5)], **coments(5)},
+                        lambda p: [x.numero for x, _, _ in p.pedidos] == [5]),
+            'etiqueta': ({**com_label('aprovado-arthur', _issues(100)),
+                          pagina(f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100', 2): [issue(9)],
+                          **eventos(9, ('aprovado-arthur', JOHN))},
+                         lambda p: 'Label aprovado-arthur no #9 foi colocado por Johnmaycon15 e será ignorado'
+                         in p.alertas),
+        }
+        for nome, (extra, confere) in casos.items():
+            with self.subTest(lista=nome):
+                p, cs = self._coleta(extra)
+                self.assertEqual(len([c for c in cs if c.endswith('&page=2')]), 1)
+                self.assertTrue(confere(p))
+                self.assertEqual(p.faltou, [])
+
+    def test_issue_so_da_pagina_2_entra_nas_abertas_no_mapa_de_pais_e_nas_atribuidas(self):
+        pagina_1 = _issues(55) + [{**pr(n), 'pull_request': {}} for n in range(2000, 2045)]
+        epico = _com_resumo(aberta(57, ['epico', 'P1', 'refinando']), 1)
+        historia = _com_resumo(aberta(58, ['historia', 'P1', 'tam-M', 'refinando']), 0)
+        minha = aberta(59, ['entrada'], assignee=ARTHUR, titulo='Só na página 2')
+        p, cs = self._coleta({ABERTAS: pagina_1, pagina(ABERTAS[1], 2): [epico, historia, minha], **subs(57, 58)})
+        self.assertEqual(len(p.abertas), 58)
+        self.assertEqual(p.pais, {58: 57})
+        self.assertIn('Fazer: #59 Só na página 2', [i.texto for i in esperando(p)])
+        # o corte das sub_issues vale para quem veio da página 2
+        self.assertIn(f'{R}/issues/57/sub_issues?per_page=100', cs)
+        self.assertNotIn(f'{R}/issues/58/sub_issues?per_page=100', cs)
+
+    def test_pagina_seguinte_lenta_fica_o_que_ja_veio(self):
+        p, _ = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')})
+        self.assertIsNone(p.erro)
+        self.assertEqual(len(p.abertas), 100)
+        self.assertEqual(p.faltou, [ISSUES_ABERTAS])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues abertas', renderizar(p))
+
+
+class TestIssuesDaSprintLentas(unittest.TestCase):
+    def test_lenta_entra_no_que_faltou_e_o_resto_segue(self):
+        p5 = pedido_issue(5)
+        gh = FakeGitHub(respostas(prs=[pr(7, ['homologacao'])], extra={
+            ('GET', SPRINT_PAG): GitHubLento('GitHub lento; tente de novo'), DECISAO: [p5], ABERTAS: [p5],
+            **coments(5)}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertIsNone(p.erro)
+        self.assertEqual(p.faltou, [ISSUES_DA_SPRINT])
+        self.assertEqual(p.issues_sprint, [])
+        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual([x['number'] for x in p.abertas], [5])
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertIn('Coleta incompleta (GitHub lento): ficou de fora issues da sprint', renderizar(p))
+
+    def test_erro_que_nao_e_lentidao_guarda_prs_e_abertas(self):
+        gh = FakeGitHub(respostas(prs=[pr(7)], extra={
+            ('GET', SPRINT_PAG): GitHubIndisponivel('gh: HTTP 500'), ABERTAS: [aberta(4)]}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.erro, 'gh: HTTP 500')
+        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual([x['number'] for x in p.abertas], [4])
+
+    def test_os_nomes_do_que_pode_faltar(self):
+        self.assertEqual(O_QUE_PODE_FALTAR, (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS) + LOTES_DA_ETAPA_2[1:])
+        self.assertEqual((ESTRUTURA, ALERTAS_DE_ETIQUETAS), LOTES_DA_ETAPA_2[3:])
