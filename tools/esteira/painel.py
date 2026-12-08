@@ -159,7 +159,6 @@ ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS = (
 O_QUE_PODE_FALTAR = (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS, ORIGEM, HOMOLOGACOES, ESTRUTURA,
                      ALERTAS_DE_ETIQUETAS)
 LOTES_DA_ETAPA_2 = (PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS)  # na ordem em que rodam
-_ORDEM_DO_QUE_FALTA = O_QUE_PODE_FALTAR
 POR_PAGINA = 100  # as listas pedem 100 itens por página; página cheia: pode haver a seguinte
 # Só nos PRs com estas etiquetas (ou do John) a homologação importa: só deles se leem os comentários
 ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
@@ -186,7 +185,7 @@ class _DaEtapa1(NamedTuple):
 def _anotar_falta(p: Painel, nome: str) -> None:
     if nome not in p.faltou:
         p.faltou.append(nome)
-        p.faltou.sort(key=_ORDEM_DO_QUE_FALTA.index)
+        p.faltou.sort(key=O_QUE_PODE_FALTAR.index)
 
 
 def _lote(gh, caminhos: list[str], p: Painel, falta: str) -> list | None:
@@ -808,8 +807,9 @@ def renderizar(p: Painel) -> str:
     if p0:
         titulos = '; '.join(_curto(i.get('title', '')) for i in p0)
         linhas.append(f'P0 ABERTOS  {len(p0)}: {titulos}')
-    if aviso_de_coleta(p):
-        linhas.append(f'ALERTA             {aviso_de_coleta(p)}')
+    aviso = aviso_de_coleta(p)
+    if aviso:
+        linhas.append(f'ALERTA             {aviso}')
     if p.link_dia:
         linhas.append(f'NOVO PARA TESTAR   {p.link_dia}')
     for pr in p.prs:

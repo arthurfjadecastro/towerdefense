@@ -47,6 +47,8 @@ O que cada pessoa vê não muda, salvo: some o "GitHub lento" no caso normal, e 
 
 **Etapa 1, chamadas únicas, num lote só de `get_varios`** (ordem): último build e link do dia; milestones; PRs abertos; issues `decisao` abertas; **todas as issues abertas** (`p.abertas` fica preenchido aqui, não mais no fim); as listas por etiqueta restrita. Só fica em série o que depende de resposta anterior: as issues da sprint, que dependem do milestone, vêm logo depois do lote. Se o lote falhar por lentidão, vale o comportamento de hoje: falha no build, no link, nos milestones ou nos PRs vira `p.erro` (aparece o que já veio: build, link e andamento da sprint); falha só nas issues `decisao`, nas issues abertas ou nas listas por etiqueta deixa de fora a parte delas (`pedidos de resposta`, `estrutura das issues`, `alertas de etiquetas`), como hoje acontece com os pedidos e a validação (as listas por etiqueta, antes, viravam `p.erro`).
 
+**Paginação:** toda lista com `per_page=100` (issues abertas, PRs abertos, issues da sprint, issues `decisao`, listas por etiqueta) segue para a página seguinte (`&page=N`) enquanto a última vier cheia; a primeira página vai no lote da Etapa 1 e as seguintes depois, num lote por rodada. Página seguinte lenta, ou issues da sprint lentas: fica o que já veio e o aviso diz o que faltou (`issues abertas`, `PRs abertos`, `issues da sprint`, `pedidos de resposta`, `alertas de etiquetas`).
+
 **Etapa 2, lotes** (ordem de importância):
 1. comentários dos pedidos de resposta e das issues `decisao` da sprint;
 2. commits dos PRs cujo autor (`user.login`) **não** é o John (para esses a origem já é `john` sem chamada);

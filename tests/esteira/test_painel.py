@@ -9,8 +9,8 @@ from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import MARCADOR
 from tools.esteira.regras import ARTHUR, JOHN
-from tools.esteira.painel import (AGORA, FUTURO, SEM_SPRINT, Item, alertas_de_problemas, coletar, esperando, ler_sprint, montar_menu,
-                                  onde_fica, renderizar, tabela)
+from tools.esteira.painel import (AGORA, FUTURO, LOTES_DA_ETAPA_2, SEM_SPRINT, Item, alertas_de_problemas, coletar,
+                                  esperando, ler_sprint, montar_menu, onde_fica, renderizar, tabela)
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -370,7 +370,7 @@ class TestPrioridadeEValidacao(unittest.TestCase):
         self.assertIn('Coleta incompleta (GitHub lento): ficou de fora estrutura das issues', txt)
         self.assertIn('Ajuda', txt)
 
-    def test_validacao_completa_por_padrao(self):
+    def test_coleta_completa_por_padrao(self):
         p = coleta()
         self.assertEqual(p.faltou, [])
         self.assertNotIn('Coleta incompleta', renderizar(p))
@@ -1134,7 +1134,6 @@ class TestSingularNoMenu(unittest.TestCase):
 
 # ---------- #194: coleta em duas etapas, com lotes e menos chamadas ----------
 import re  # noqa: E402
-from pathlib import Path as _Path  # noqa: E402
 
 from tests.esteira import cenario_coleta  # noqa: E402
 from tools.esteira.cli import _pendencias  # noqa: E402
@@ -1155,11 +1154,20 @@ def _de_pr(caminho):
     return re.search(r'/(pulls/\d+/commits|issues/(1\d\d)/comments)', caminho) is not None
 
 
-class TestSaidaIgualADeAntes(unittest.TestCase):
-    def test_cenario_rico_da_a_mesma_saida_da_coleta_antiga(self):
-        esperado = (_Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
+class TestFotografiaDaSaida(unittest.TestCase):
+    def test_cenario_rico_da_a_saida_da_fotografia(self):
+        esperado = (Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
         obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, FakeGitHub)
         self.assertEqual(obtido, esperado)
+
+    def test_regravar_grava_a_saida_atual_com_lf(self):
+        self.assertTrue(hasattr(cenario_coleta, 'regravar'), 'falta cenario_coleta.regravar')
+        destino = Path(tempfile.mkdtemp()) / 'fotografia.txt'
+        with mock.patch.object(cenario_coleta, 'FOTOGRAFIA', destino):
+            cenario_coleta.regravar()
+        self.assertEqual(destino.read_bytes().decode('utf-8'),
+                         cenario_coleta.saidas(coletar, renderizar, _pendencias, FakeGitHub))
+        self.assertNotIn(b'\r\n', destino.read_bytes())
 
 
 class TestColetaEmDuasEtapas(unittest.TestCase):
@@ -1259,6 +1267,10 @@ class TestColetaEmDuasEtapas(unittest.TestCase):
     def test_refazer_busca_os_comentarios_que_o_lote_de_homologacoes_nao_trouxe(self):
         class LentoNaPrimeira(FakeGitHub):
             """Os comentários do #7 ficam lentos só na primeira vez (lote das homologações)."""
+            def __init__(self, *a, **kw):
+                super().__init__(*a, **kw)
+                self._vistos: set[str] = set()
+
             def _chamar(self, metodo, caminho, dados=None):
                 if caminho.endswith('/issues/7/comments?per_page=100') and caminho not in self._vistos:
                     self._vistos.add(caminho)
@@ -1272,7 +1284,6 @@ class TestColetaEmDuasEtapas(unittest.TestCase):
                 gh = LentoNaPrimeira(respostas(prs=[pr7], extra={
                     **PR_JOHN, **com_label('refazer', [pr7]), **eventos(7, ('refazer', JOHN)),
                     ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios}))
-                gh._vistos = set()
                 p = coletar(gh, 'Arthur', False, SPRINT_1)
                 self.assertEqual(p.faltou, ['homologações dos PRs'])
                 self.assertNotIn(7, p.homologacoes)
@@ -1295,8 +1306,6 @@ class PrazoAcabaEm(FakeGitHub):
         return super()._chamar(metodo, caminho, dados)
 
 
-TODOS_OS_LOTES = ['pedidos de resposta', 'origem dos PRs', 'homologações dos PRs', 'estrutura das issues',
-                  'alertas de etiquetas']
 
 
 class TestOAvisoDizOQueFaltou(unittest.TestCase):
@@ -1309,15 +1318,15 @@ class TestOAvisoDizOQueFaltou(unittest.TestCase):
     def test_prazo_acabando_em_cada_lote(self):
         for k, marca in enumerate(('/issues/5/comments', '/commits', '/issues/20/comments', '/sub_issues',
                                    '/events')):
-            with self.subTest(lote=TODOS_OS_LOTES[k]):
+            with self.subTest(lote=LOTES_DA_ETAPA_2[k]):
                 p = self._coleta(marca)
                 self.assertIsNone(p.erro)
-                self.assertEqual(p.faltou, TODOS_OS_LOTES[k:])
+                self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[k:]))
                 self.assertEqual(len(p.abertas), 12)
                 self.assertEqual(p.ultimo_build['conclusion'], 'failure')
                 txt = renderizar(p)
                 self.assertIn('ALERTA             Coleta incompleta (GitHub lento): ficou de fora '
-                              + ', '.join(TODOS_OS_LOTES[k:]), txt)
+                              + ', '.join(LOTES_DA_ETAPA_2[k:]), txt)
                 self.assertNotIn('Validação incompleta', txt)
                 if k >= 1:  # os lotes anteriores continuam preenchidos
                     self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
@@ -1345,7 +1354,7 @@ class TestOAvisoDizOQueFaltou(unittest.TestCase):
             p = coletar(gh, 'Arthur', False, dict(cenario_coleta.SPRINT))
         p.hoje = cenario_coleta.HOJE
         self.assertIsNone(p.erro)
-        self.assertEqual(p.faltou, TODOS_OS_LOTES[1:])
+        self.assertEqual(p.faltou, list(LOTES_DA_ETAPA_2[1:]))
         self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
         self.assertEqual(len(p.abertas), 12)
         self.assertIn('Coleta incompleta (GitHub lento): ficou de fora origem dos PRs, homologações dos PRs, '
@@ -1427,7 +1436,7 @@ class TestCorteDasSubIssues(unittest.TestCase):
 
 
 # ---------- #194, rodada de consertos: paginação e issues da sprint lentas ----------
-from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DA_SPRINT, LOTES_DA_ETAPA_2,  # noqa: E402
+from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DA_SPRINT,  # noqa: E402
                                   O_QUE_PODE_FALTAR, PEDIDOS, PRS_ABERTOS, ALERTAS_DE_ETIQUETAS)
 
 SPRINT_PAG = f'{R}/issues?milestone=1&state=all&per_page=100'

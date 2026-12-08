@@ -67,8 +67,9 @@ def _aviso_erro(p) -> list[str]:
 
 def _pendencias(p) -> str:
     linhas = ['O que está com você'] + _aviso_erro(p)
-    if aviso_de_coleta(p):
-        linhas.append(f'{aviso_de_coleta(p)}.')
+    aviso = aviso_de_coleta(p)
+    if aviso:
+        linhas.append(f'{aviso}.')
     itens = esperando(p)
     if itens:
         linhas += [f'- {i.texto}' for i in itens if i.numero is None]

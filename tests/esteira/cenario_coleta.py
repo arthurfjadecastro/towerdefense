@@ -1,11 +1,13 @@
 """Cenário rico da coleta do painel (#194): pedidos, PRs do John (pelo autor e pela marca),
 homologação, etiquetas restritas, comentário de fora da equipe, estrutura e dependências.
 
-A saída dos comandos com este cenário foi gravada com a coleta antiga (antes do #194) em
-`saida_cenario_coleta.txt`: a coleta nova tem de dar a mesma saída.
+`saida_cenario_coleta.txt` é a fotografia da saída do `painel` e do `pendencias` com este cenário
+(gravada pela primeira vez com a coleta de antes do #194): o teste exige que a saída continue igual.
+Para regravar, quando a mudança na saída for de propósito: `python -m tests.esteira.cenario_coleta`.
 """
 import json
 from datetime import date
+from pathlib import Path
 
 from tools.esteira.homologacao import MARCADOR
 from tools.esteira.pedidos import MARCADOR_RESPOSTA
@@ -133,3 +135,19 @@ def saidas(coletar, renderizar, pendencias, FakeGitHub) -> str:
         p.hoje = HOJE
         blocos += [f'===== painel {pessoa}', renderizar(p), f'===== pendencias {pessoa}', pendencias(p)]
     return '\n'.join(blocos) + '\n'
+
+
+FOTOGRAFIA = Path(__file__).with_name('saida_cenario_coleta.txt')
+
+
+def regravar() -> None:
+    """Grava a saída atual do cenário como a nova fotografia (fim de linha LF)."""
+    from tests.esteira.fake_github import FakeGitHub
+    from tools.esteira.cli import _pendencias
+    from tools.esteira.painel import coletar, renderizar
+    FOTOGRAFIA.write_text(saidas(coletar, renderizar, _pendencias, FakeGitHub), encoding='utf-8', newline='\n')
+
+
+if __name__ == '__main__':
+    regravar()
+    print(f'Regravado: {FOTOGRAFIA}')
