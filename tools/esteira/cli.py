@@ -20,18 +20,16 @@ from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, esperando, ler_sprint,
                                   pedidos_para_responder,
-                                  renderizar)
+                                  renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
-from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import ETAPAS, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
 PESSOAS = {'arthur': 'Arthur', 'john': 'John'}
 SEM_PESSOA = 'Pessoa não informada: pergunte Arthur ou John'
-ETAPAS = ['entrada', 'refinando', 'pronto-para-agente', 'em-andamento',
-          'testes-automaticos', 'homologacao', 'homologado', 'refazer', 'futuro']
 VEREDITOS = ('homologo', 'ressalvas', 'nao')
 # Leitura (menu, briefing): cada chamada até 10 s e a coleta toda até 40 s; nunca trava a sessão.
 LIMITE_LEITURA, PRAZO_LEITURA = 10, 40
@@ -73,7 +71,10 @@ def _pendencias(p) -> str:
         linhas.append('Validação incompleta (GitHub lento): os alertas de estrutura ficaram de fora.')
     itens = esperando(p)
     if itens:
-        linhas += [f'- {i.texto}' + (f' → {i.link}' if i.link else '') for i in itens]
+        linhas += [f'- {i.texto}' for i in itens if i.numero is None]
+        quadro = tabela(itens)
+        if quadro:
+            linhas += [''] + quadro
     elif not p.erro:
         linhas.append('Nada esperando você agora.')
     leves = [a for a in alertas_de_problemas(p, com_leves=True) if a not in alertas_de_problemas(p)]
