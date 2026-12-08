@@ -113,7 +113,7 @@ ESPERANDO VOCÊ     2 itens
 ...
 ```
 
-O que espera você vem numa tabela de três colunas: **Issue** (o número, com o link), **Atividade** (o que você faz, começando pelo verbo: Responder, Homologar, Decidir, Autorizar, Fazer...) e **Onde fica** (quando, o marco e o que é: `Agora · Marco 1 · refinando`, `Sem sprint · entrada`, `Futuro`, `Agora · PR em homologação`; se depender de algo aberto, "bloqueada por #n"). A tela real mostra também o dia da sprint, no máximo 8 linhas (se houver mais, "… e mais N: diga pendências") e o menu numerado. Os números e os nomes mudam de dia para dia. Esses exemplos são pedidos de resposta: perguntas que você e o Arthur decidem. Também aparecem aqui as issues atribuídas a você, os PRs para homologar e o que precisa de ajuste.
+O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -203,6 +203,26 @@ Comandos que só leem (`menu`, `briefing`, `pendencias`, `progresso`, `testar`, 
 Regra de ouro das ideias: o `novo` **nunca** coloca nada direto na sprint. A issue entra como `entrada` (ou `futuro`, se for para depois).
 
 ---
+
+<a id="tabela-do-que-espera-voce"></a>
+
+## A tabela do que espera você
+
+O `oi` e o comando `pendencias` mostram o que espera a pessoa numa tabela pronta, montada pela esteira (o Claude mostra como veio):
+
+| Coluna | O que é |
+|---|---|
+| Issue | O número, com o link para a issue, o PR ou o pedido |
+| Atividade | O que a pessoa faz, começando pelo verbo, e o título. Nos pedidos, termina com as opções e a recomendação, que nunca são cortadas; o título é cortado com `…` para a célula caber em 80 caracteres |
+| Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (a sprint atual, PRs e pedidos), o nome da sprint ou `Sem sprint`, `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
+
+Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Autorizar, Fazer (issues).
+
+Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem sprint · entrada`, `Futuro`, `Agora · PR em homologação`.
+
+A ordem é: o que é de agora, depois o sem sprint, depois o futuro; dentro de cada grupo, por prioridade (P0 a P3). As issues atribuídas a você também entram, dentro ou fora da sprint, como `Fazer`. Para o Arthur, só as que pedem ação dele (fora das etapas `pronto-para-agente`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur`).
+
+No menu do `oi`, a linha `ESPERANDO VOCÊ     N itens` conta só as linhas da tabela, e a tabela mostra no máximo 8; se houver mais, aparece `… e mais N: diga "pendências"`. O comando `pendencias` mostra todas, sem limite. Alertas (sem número) não entram na tabela: no menu saem nas linhas `ALERTA`, e nas pendências, como itens antes da tabela.
 
 ## Etiquetas
 

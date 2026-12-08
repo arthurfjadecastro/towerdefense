@@ -65,7 +65,7 @@ Partes separadas por ` · `, na ordem:
    - PR para homologar → `PR em homologação`; PR do John → `PR do John`; PR com `refazer` → `PR em ajuste`;
    - pedido → `pedido de resposta`;
    - issue → a etapa dela (`entrada`, `refinando`, `pronto-para-agente`, …), se tiver.
-4. `bloqueada por #n` para cada dependência aberta (`bloqueios(p, issue)`).
+4. `bloqueada por #5, #6`, numa parte só, com as dependências abertas (`bloqueios(p, issue)`).
 
 Exemplos: `Agora · Marco 1 · refinando`, `Futuro`, `Sem sprint · entrada`, `Agora · PR em homologação`.
 
