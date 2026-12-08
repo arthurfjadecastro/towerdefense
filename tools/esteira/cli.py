@@ -24,14 +24,12 @@ from tools.esteira.painel import (alertas_de_problemas, bloqueios, coletar, espe
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
-from tools.esteira.regras import Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import ETAPAS, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
 PESSOAS = {'arthur': 'Arthur', 'john': 'John'}
 SEM_PESSOA = 'Pessoa não informada: pergunte Arthur ou John'
-ETAPAS = ['entrada', 'refinando', 'pronto-para-agente', 'em-andamento',
-          'testes-automaticos', 'homologacao', 'homologado', 'refazer', 'futuro']
 VEREDITOS = ('homologo', 'ressalvas', 'nao')
 # Leitura (menu, briefing): cada chamada até 10 s e a coleta toda até 40 s; nunca trava a sessão.
 LIMITE_LEITURA, PRAZO_LEITURA = 10, 40

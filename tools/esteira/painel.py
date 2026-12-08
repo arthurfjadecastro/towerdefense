@@ -11,7 +11,7 @@ from pathlib import Path
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
-from tools.esteira.regras import (ARTHUR, JOHN, LABELS_RESTRITOS, POSITIVOS,
+from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_RESTRITOS, POSITIVOS,
                                   Homologacao, Problema, chave_prioridade, issues_citadas,
                                   label_valido, nivel_de, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
@@ -61,15 +61,61 @@ class Painel:
     hoje: date | None = None  # para os testes; None = hoje de verdade
 
 
+LIMITE_ATIVIDADE = 80
+
+
 @dataclass
 class Item:
-    texto: str
+    """Uma linha do que espera a pessoa: os campos da tabela (Issue, Atividade, Onde fica)."""
+    numero: int | None
     link: str
+    atividade: str
+    onde: str
+    grupo: int = 0  # 0 agora, 1 sem sprint, 2 futuro
     chave: tuple = (-1, 0)  # alertas (-1) vêm antes; depois, prioridade e número
+
+    @property
+    def texto(self) -> str:
+        """A linha em texto corrido: a atividade com o número logo depois do verbo."""
+        if self.numero is None:
+            return self.atividade
+        verbo, sep, resto = self.atividade.partition(': ')
+        return f'{verbo}: #{self.numero} {resto}' if sep else f'#{self.numero} {self.atividade}'
+
+
+def _celula(texto: str, limite: int | None = None) -> str:
+    """Texto seguro para uma célula de tabela: sem `|`, sem quebra de linha, com corte opcional."""
+    texto = ' '.join(texto.replace('|', '/').split())
+    if limite and len(texto) > limite:
+        texto = texto[:limite - 1].rstrip() + '…'
+    return texto
+
+
+def tabela(itens: list[Item], limite: int | None = None) -> list[str]:
+    """Tabela Markdown (Issue, Atividade, Onde fica) só com os itens que têm número."""
+    numerados = [i for i in itens if i.numero is not None]
+    if not numerados:
+        return []
+    linhas = ['| Issue | Atividade | Onde fica |', '|---|---|---|']
+    for i in numerados[:limite]:
+        ref = f'[#{i.numero}]({i.link})' if i.link else f'#{i.numero}'
+        linhas.append(f'| {ref} | {_celula(i.atividade, LIMITE_ATIVIDADE)} | {_celula(i.onde)} |')
+    if limite is not None and len(numerados) > limite:
+        linhas.append(f'… e mais {len(numerados) - limite}: diga "pendências"')
+    return linhas
+
+
+def _atividade(verbo: str, titulo: str | None) -> str:
+    return f"{verbo}: {(titulo or '').strip() or '(sem título)'}"
 
 
 def _labels(x: dict) -> set[str]:
     return {l.get('name', '') for l in x.get('labels', [])}
+
+
+def _titulo_da_sprint(p: Painel) -> str | None:
+    return p.sprint.get('Milestone no GitHub') or (
+        f"Sprint {p.sprint['Sprint']}" if p.sprint.get('Sprint') else None)
 
 
 def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
@@ -91,8 +137,7 @@ def _coletar(gh, base: str, p: Painel) -> None:
     pages = gh.get(f'{base}/pages')
     p.link_dia = (pages or {}).get('html_url')
 
-    titulo = p.sprint.get('Milestone no GitHub') or (
-        f"Sprint {p.sprint['Sprint']}" if p.sprint.get('Sprint') else None)
+    titulo = _titulo_da_sprint(p)
     marcos = gh.get(f'{base}/milestones') or []
     marco = next((m for m in marcos if m.get('title') == titulo), None)
     if marco:
@@ -195,6 +240,36 @@ def _alertas_de_labels(gh, base: str, p: Painel) -> None:
                 via_nao = any(h.veredito == 'nao' and h.autor_login == quem for h in hs)
             if not label_valido(label, quem, via_veredito_nao=via_nao):
                 p.alertas.append(f'Label {label} no #{n} foi colocado por {quem} e será ignorado')
+
+
+def _marco_de(issue: dict) -> str | None:
+    marcos = sorted(l[len('marco-'):] for l in _labels(issue) if re.fullmatch(r'marco-\d+', l))
+    return f'Marco {marcos[0]}' if marcos else None
+
+
+def _etapa_de(issue: dict) -> str | None:
+    return next((e for e in ETAPAS if e != 'futuro' and e in _labels(issue)), None)
+
+
+def _onde(quando: str, issue: dict | None, tipo: str | None, bloqueadas: list[int] = ()) -> str:
+    partes = [quando, _marco_de(issue or {}), tipo] + [f'bloqueada por #{n}' for n in bloqueadas]
+    return ' · '.join(x for x in partes if x)
+
+
+def onde_fica(p: Painel, issue: dict) -> tuple[str, int]:
+    """O "Onde fica" de uma issue (só de dados do painel) e o grupo de ordem: 0 agora, 1 sem sprint, 2 futuro."""
+    bloqueadas = bloqueios(p, issue)
+    if 'futuro' in _labels(issue):
+        return _onde('Futuro', issue, None, bloqueadas), 2
+    marco = (issue.get('milestone') or {}).get('title')
+    na_sprint = issue.get('number') in {i.get('number') for i in p.issues_sprint}
+    if na_sprint or (marco and marco == _titulo_da_sprint(p)):
+        return _onde('Agora', issue, _etapa_de(issue), bloqueadas), 0
+    return _onde(marco or 'Sem sprint', issue, _etapa_de(issue), bloqueadas), 1
+
+
+def _onde_de_pr(tipo: str) -> str:
+    return f'Agora · {tipo}'
 
 
 def _citado(texto: str, pessoa: str) -> bool:
@@ -345,26 +420,41 @@ def _recomendacao(pedido: Pedido) -> str:
 def _itens_de_pedidos(p: Painel) -> list[Item]:
     itens = []
     for pedido, est, _ in sorted(p.pedidos, key=lambda t: t[0].numero):
-        link = (p.pedido_dados.get(pedido.numero, {}).get('issue') or {}).get('html_url', '')
+        issue = p.pedido_dados.get(pedido.numero, {}).get('issue') or {}
+        link = issue.get('html_url', '')
         titulo = pedido.titulo or f'#{pedido.numero}'
+        onde = _onde('Agora', issue, 'pedido de resposta', bloqueios(p, issue))
+        verbo = None
         if est == 'em conflito' and p.pessoa in ('Arthur', 'John'):
-            itens.append(Item(f'Em conflito: #{pedido.numero} {titulo}', link))
+            verbo = _atividade('Resolver o conflito', titulo)
         elif est == 'pronto para registrar' and _canonico(p.pessoa, pedido.quem):
-            itens.append(Item(f'Pronto para registrar: #{pedido.numero} {titulo}', link))
+            verbo = _atividade('Registrar', titulo)
         elif est == 'aguardando' and _ainda_nao_respondeu(p, pedido):
-            texto = f"{_curto(titulo, 60)} · responda: {', '.join(pedido.opcoes)}"
+            verbo = _atividade('Responder', _curto(titulo, 60)) + f" · opções: {', '.join(pedido.opcoes)}"
             if pedido.recomendacao:
-                texto += f' · recomendação: {_recomendacao(pedido)}'
-            itens.append(Item(texto, link))
+                verbo += f' · recomendação: {_recomendacao(pedido)}'
+        if verbo:
+            itens.append(Item(pedido.numero, link, verbo, onde))
     return itens
 
 
 def esperando(p: Painel) -> list[Item]:
     itens = _esperando(p)
-    alertas = [Item(a, '', (-1, 0)) for a in alertas_de_problemas(p) + alertas_extras(p)]
+    alertas = [Item(None, '', a, '') for a in alertas_de_problemas(p) + alertas_extras(p)]
     if p.pessoa == 'Arthur':
-        alertas = [Item(a, '', (-1, 0)) for a in p.alertas] + alertas
-    return _itens_de_pedidos(p) + alertas + sorted(itens, key=lambda x: x.chave)
+        alertas = [Item(None, '', a, '') for a in p.alertas] + alertas
+    return _itens_de_pedidos(p) + alertas + sorted(itens, key=lambda x: (x.grupo, x.chave))
+
+
+def _item_de_issue(p: Painel, verbo: str, i: dict) -> Item:
+    onde, grupo = onde_fica(p, i)
+    return Item(i['number'], i.get('html_url', ''), _atividade(verbo, i.get('title')), onde, grupo,
+                chave_prioridade(i))
+
+
+def _item_de_pr(p: Painel, verbo: str, pr: dict, tipo: str) -> Item:
+    return Item(pr['number'], pr.get('html_url', ''), _atividade(verbo, pr.get('title')),
+                _onde_de_pr(tipo), 0, _chave_do_pr(p, pr))
 
 
 def _esperando(p: Painel) -> list[Item]:
@@ -372,37 +462,30 @@ def _esperando(p: Painel) -> list[Item]:
     abertas = [i for i in p.issues_sprint if i.get('state') == 'open']
     if p.pessoa == 'Arthur':
         for pr in _prs_do_john_esperando(p):
-            itens.append(Item(f"PR do John para revisar: #{pr['number']} {pr.get('title', '')}",
-                              pr.get('html_url', ''), _chave_do_pr(p, pr)))
+            itens.append(_item_de_pr(p, 'Revisar o PR do John', pr, 'PR do John'))
         for pr in p.prs:
             if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john':
-                itens.append(Item(f"Para homologar: #{pr['number']} {pr.get('title', '')}",
-                                  pr.get('html_url', ''), _chave_do_pr(p, pr)))
+                itens.append(_item_de_pr(p, 'Homologar', pr, 'PR em homologação'))
         for i in abertas:
             if i['number'] in numeros_de_pedidos(p):
                 continue
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
-                itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', ''), chave_prioridade(i)))
+                itens.append(_item_de_issue(p, 'Decidir', i))
             if ('refinando' in _labels(i) and nivel_de(i) in ('historia', None)
                     and _tem_criterios(i.get('body') or '') and not bloqueios(p, i)):
-                itens.append(Item(f"Pronta para autorizar: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', ''), chave_prioridade(i)))
+                itens.append(_item_de_issue(p, 'Autorizar', i))
     elif p.pessoa == 'John':
         for i in abertas:
             if i['number'] in _pedidos_lidos_do_john(p):
                 continue  # aparecem pelo estado do pedido (responder, registrar, conflito), não por atribuição
             if JOHN in [a.get('login') for a in i.get('assignees', [])]:
-                itens.append(Item(f"Atribuída a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', ''), chave_prioridade(i)))
+                itens.append(_item_de_issue(p, 'Fazer', i))
             elif (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
                   and _citado(i.get('_ultimo_comentario', ''), 'John')):
-                itens.append(Item(f"Decisão pedida a você: #{i['number']} {i.get('title', '')}",
-                                  i.get('html_url', ''), chave_prioridade(i)))
+                itens.append(_item_de_issue(p, 'Decidir', i))
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
-                itens.append(Item(f"Seu PR precisa de ajustes: #{pr['number']} {pr.get('title', '')}",
-                                  pr.get('html_url', ''), _chave_do_pr(p, pr)))
+                itens.append(_item_de_pr(p, 'Ajustar o seu PR', pr, 'PR em ajuste'))
     return itens
 
 

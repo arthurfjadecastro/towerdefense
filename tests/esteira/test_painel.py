@@ -7,7 +7,8 @@ from pathlib import Path
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import MARCADOR
-from tools.esteira.painel import alertas_de_problemas, coletar, esperando, ler_sprint, montar_menu, renderizar
+from tools.esteira.painel import (Item, alertas_de_problemas, coletar, esperando, ler_sprint, montar_menu,
+                                  onde_fica, renderizar, tabela)
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -204,8 +205,8 @@ class TestEsperando(unittest.TestCase):
                            issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
                            issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo)])
         textos = [x.texto for x in esperando(p)]
-        self.assertEqual([t for t in textos if 'Pronta para autorizar' in t],
-                         ['Pronta para autorizar: #9 Issue 9'])
+        self.assertEqual([t for t in textos if 'Autorizar' in t],
+                         ['Autorizar: #9 Issue 9'])
 
     def test_arthur_issue_refinando_com_criterios(self):
         corpo = '## Critérios de aceite\n- [ ] funciona\n'
@@ -293,7 +294,7 @@ class TestPrioridadeEValidacao(unittest.TestCase):
                  issue(4, ['P1', 'tarefa'], assignee='Johnmaycon15'),
                  issue(1, ['historia'], assignee='Johnmaycon15')]
         p = coleta('John', issues=itens)
-        self.assertEqual([i.texto.split()[3] for i in esperando(p)], ['#3', '#4', '#2', '#5', '#1'])
+        self.assertEqual([i.texto.split()[1] for i in esperando(p)], ['#3', '#4', '#2', '#5', '#1'])
 
     def test_pr_herda_prioridade_da_historia(self):
         p0 = issue(20, ['historia', 'P0'])
@@ -454,7 +455,7 @@ class TestPedidosNoPainel(unittest.TestCase):
         p5 = pedido_issue(5)
         p = self._coleta('John', [p5], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
         itens = esperando(p)
-        self.assertEqual(itens[0].texto, 'D11 · Versão do Godot · responda: A, B · recomendação: A')
+        self.assertEqual(itens[0].texto, 'Responder: #5 D11 · Versão do Godot · opções: A, B · recomendação: A')
         self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
         txt = renderizar(p)
         self.assertNotIn('P0 aberto sem responsável', txt)
@@ -463,16 +464,16 @@ class TestPedidosNoPainel(unittest.TestCase):
 
     def test_quem_ja_respondeu_nao_ve_a_linha(self):
         p = self._coleta('Arthur', [pedido_issue(5)], coments(5, com_resposta('Arthur', 'arthurfjadecastro')))
-        self.assertEqual([i.texto for i in esperando(p) if 'responda' in i.texto], [])
+        self.assertEqual([i.texto for i in esperando(p) if i.texto.startswith('Responder')], [])
 
     def test_pronto_e_conflito(self):
         pronto = self._coleta('Arthur', [pedido_issue(5)], coments(
             5, com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')))
-        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Registrar: #5'))
         conflito = lambda pessoa: self._coleta(pessoa, [pedido_issue(5)], coments(
             5, com_resposta('Arthur', 'arthurfjadecastro', 'A'), com_resposta('John', 'Johnmaycon15', 'B')))
         for pessoa in ('Arthur', 'John'):
-            self.assertTrue(esperando(conflito(pessoa))[0].texto.startswith('Em conflito: #5'))
+            self.assertTrue(esperando(conflito(pessoa))[0].texto.startswith('Resolver o conflito: #5'))
 
     def test_pronto_so_para_quem_esta_na_lista(self):
         p = self._coleta('John', [pedido_issue(5, quem=('Arthur',))],
@@ -486,7 +487,7 @@ class TestPedidosNoPainel(unittest.TestCase):
                          issues=[velha])
         textos = [i.texto for i in esperando(p)]
         self.assertEqual(p.pedidos, [])
-        self.assertEqual(sum('#6' in t and 'Decisão pedida' in t for t in textos), 1)
+        self.assertEqual(sum('#6' in t and 'Decidir' in t for t in textos), 1)
         self.assertIn('#6 D3 · antiga: P0 aberto sem responsável', ' '.join(textos))
 
     def test_pedido_na_sprint_nao_duplica_a_heuristica_antiga(self):
@@ -494,7 +495,7 @@ class TestPedidosNoPainel(unittest.TestCase):
         p = self._coleta('Arthur', [p5], coments(5, {'body': '@arthurfjadecastro?', 'user': {'login': 'x'}}),
                          issues=[p5])
         textos = [i.texto for i in esperando(p)]
-        self.assertFalse(any('Decisão pedida' in t for t in textos))
+        self.assertFalse(any('Decidir' in t for t in textos))
         self.assertEqual(len(textos), 1)
 
     def test_p0_sem_responsavel_continua_para_historia_e_nao_estruturado(self):
@@ -541,11 +542,11 @@ class TestDependencias(unittest.TestCase):
 
     def test_historia_bloqueada_nao_e_oferecida_para_autorizar(self):
         p, _ = self._p()
-        self.assertFalse(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+        self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
     def test_sem_dependencia_aberta_e_oferecida(self):
         p, _ = self._p(aberto_dep=False)
-        self.assertTrue(any('Pronta para autorizar' in i.texto for i in esperando(p)))
+        self.assertTrue(any('Autorizar' in i.texto for i in esperando(p)))
 
     def test_historia_autorizada_com_dependencia_aberta_alerta(self):
         p, _ = self._p(labels=('historia', 'P1', 'tam-P', 'pronto-para-agente'))
@@ -568,7 +569,7 @@ class TestPedidosFixRound1(unittest.TestCase):
         self.assertFalse(p.validacao_completa)
         self.assertFalse([q for q in p.problemas if q.texto.startswith('P0 aberto')])
         textos = [i.texto for i in esperando(p)]
-        self.assertFalse(any('Decisão pedida' in t or 'P0 aberto' in t for t in textos))
+        self.assertFalse(any('Decidir' in t or 'P0 aberto' in t for t in textos))
         txt = renderizar(p)
         self.assertIn('Validação incompleta', txt)
         self.assertNotIn('P0 aberto sem responsável', txt)
@@ -577,7 +578,7 @@ class TestPedidosFixRound1(unittest.TestCase):
         base_ = lambda pessoa, cs: coleta(pessoa, extra={
             DECISAO: [pedido_issue(5, quem=('arthur', 'john'))], ABERTAS: [], **coments(5, *cs)})
         pronto = base_('Arthur', [com_resposta('Arthur', 'arthurfjadecastro'), com_resposta('John', 'Johnmaycon15')])
-        self.assertTrue(esperando(pronto)[0].texto.startswith('Pronto para registrar: #5'))
+        self.assertTrue(esperando(pronto)[0].texto.startswith('Registrar: #5'))
         parado = base_('Arthur', [])
         parado.hoje = _date(2026, 12, 10)
         self.assertTrue(any(i.texto.startswith('Pedido parado') for i in esperando(parado)))
@@ -669,7 +670,7 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
 
     def test_controle_com_dependencia_fechada_oferece(self):
         p = self._p([])
-        self.assertTrue(any('Pronta para autorizar: #9' in i.texto for i in esperando(p)))
+        self.assertTrue(any('Autorizar: #9' in i.texto for i in esperando(p)))
 
     def test_lista_de_abertas_lenta_nao_oferece(self):
         p = self._p(GitHubLento('lento'))
@@ -698,7 +699,7 @@ class TestCorrecoesPosPublicacao(unittest.TestCase):
         p5['assignees'] = [{'login': 'Johnmaycon15'}]
         p = self._coleta('John', [p5], coments(5), issues=[p5])
         textos = [i.texto for i in esperando(p)]
-        self.assertEqual(textos, ['D11 · Versão do Godot · responda: A, B · recomendação: A'])
+        self.assertEqual(textos, ['Responder: #5 D11 · Versão do Godot · opções: A, B · recomendação: A'])
 
     def test_35_pedido_respondido_e_atribuido_some_do_john(self):
         p5 = pedido_issue(5)
@@ -748,14 +749,14 @@ class TestCorrecoesPosPublicacaoRevisao(unittest.TestCase):
         p5 = pedido_issue(5, quem=('Arthur',))
         p5['assignees'] = [{'login': 'Johnmaycon15'}]
         p = self._coleta('John', [p5], coments(5), issues=[p5])
-        self.assertEqual([i.texto for i in esperando(p)], ['Atribuída a você: #5 D11 · Versão do Godot'])
+        self.assertEqual([i.texto for i in esperando(p)], ['Fazer: #5 D11 · Versão do Godot'])
 
     def test_pedido_nao_lido_github_lento_continua_visivel_ao_john(self):
         p5 = pedido_issue(5)
         p5['assignees'] = [{'login': 'Johnmaycon15'}]
         gh = FakeGitHub(respostas(issues=[p5], extra={DECISAO: GitHubLento('lento'), ABERTAS: [p5]}))
         p = coletar(gh, 'John', False, {'Milestone no GitHub': 'Sprint 1'})
-        self.assertIn('Atribuída a você: #5 D11 · Versão do Godot', [i.texto for i in esperando(p)])
+        self.assertIn('Fazer: #5 D11 · Versão do Godot', [i.texto for i in esperando(p)])
 
     def _rec(self, rec):
         p = self._coleta('John', [pedido_issue(5, rec=rec)], coments(5))
@@ -790,3 +791,142 @@ class TestRitmoLimites(unittest.TestCase):
         p = coleta(issues=itens, sprint={'Milestone no GitHub': 'Sprint 1', 'Sprint': '1',
                                           '_dia': dia, '_total': dias})
         return next(l for l in renderizar(p).splitlines() if l.startswith('ANDAMENTO'))
+
+
+class TestTabela(unittest.TestCase):
+    def test_formato_da_linha(self):
+        i = Item(53, 'https://x/pull/53', 'Homologar: Briefing (#19)', 'Agora · PR em homologação')
+        self.assertEqual(tabela([i]), [
+            '| Issue | Atividade | Onde fica |',
+            '|---|---|---|',
+            '| [#53](https://x/pull/53) | Homologar: Briefing (#19) | Agora · PR em homologação |'])
+
+    def test_barra_e_quebra_de_linha_nao_quebram_a_tabela(self):
+        i = Item(1, 'u', 'Fazer: a | b\nc\r\nd', 'Agora')
+        linha = tabela([i])[2]
+        self.assertEqual(linha, '| [#1](u) | Fazer: a / b c d | Agora |')
+        self.assertEqual(linha.count('|'), 4)
+
+    def test_atividade_longa_e_cortada_em_80(self):
+        linha = tabela([Item(1, 'u', 'Fazer: ' + 'x' * 200, 'Agora')])[2]
+        atividade = linha.split(' | ')[1]
+        self.assertEqual(len(atividade), 80)
+        self.assertTrue(atividade.endswith('…'))
+        curta = tabela([Item(1, 'u', 'y' * 80, 'Agora')])[2]
+        self.assertNotIn('…', curta)
+
+    def test_item_sem_numero_fica_de_fora(self):
+        alerta = Item(None, '', 'Build quebrado', '')
+        self.assertEqual(tabela([alerta]), [])
+        linhas = tabela([alerta, Item(2, 'u', 'Fazer: x', 'Agora')])
+        self.assertEqual(len(linhas), 3)
+        self.assertNotIn('Build', '\n'.join(linhas))
+
+    def test_sem_link_mostra_so_o_numero(self):
+        self.assertIn('| #2 |', tabela([Item(2, '', 'Fazer: x', 'Agora')])[2])
+
+    def test_limite_corta_e_avisa(self):
+        itens = [Item(n, 'u', f'Fazer: {n}', 'Agora') for n in range(1, 12)]
+        linhas = tabela(itens, limite=8)
+        self.assertEqual(len(linhas), 2 + 8 + 1)
+        self.assertEqual(linhas[-1], '… e mais 3: diga "pendências"')
+        self.assertEqual(len(tabela(itens[:8], limite=8)), 2 + 8)
+
+    def test_texto_leva_o_numero_depois_do_verbo(self):
+        self.assertEqual(Item(7, 'u', 'Homologar: Algo', 'Agora').texto, 'Homologar: #7 Algo')
+        self.assertEqual(Item(None, '', 'Aviso', '').texto, 'Aviso')
+
+
+class TestOndeFica(unittest.TestCase):
+    def _onde(self, issue_, sprint_issues=(), **kw):
+        p = coleta(issues=list(sprint_issues), **kw)
+        return onde_fica(p, issue_)
+
+    def test_futuro(self):
+        self.assertEqual(self._onde(issue(1, ['futuro'])), ('Futuro', 2))
+
+    def test_futuro_com_marco(self):
+        self.assertEqual(self._onde(issue(1, ['futuro', 'marco-2'])), ('Futuro · Marco 2', 2))
+
+    def test_sprint_atual_por_pertencer_a_ela(self):
+        i = issue(1, ['refinando', 'marco-1'])
+        self.assertEqual(self._onde(i, [i]), ('Agora · Marco 1 · refinando', 0))
+
+    def test_sprint_atual_pelo_milestone(self):
+        i = {**issue(1, ['entrada']), 'milestone': {'title': 'Sprint 1'}}
+        self.assertEqual(self._onde(i), ('Agora · entrada', 0))
+
+    def test_outro_milestone(self):
+        i = {**issue(1, ['entrada']), 'milestone': {'title': 'Sprint 2'}}
+        self.assertEqual(self._onde(i), ('Sprint 2 · entrada', 1))
+
+    def test_sem_milestone_e_sem_etapa(self):
+        self.assertEqual(self._onde(issue(1)), ('Sem sprint', 1))
+
+    def test_sem_milestone_com_etapa(self):
+        self.assertEqual(self._onde(issue(1, ['entrada'])), ('Sem sprint · entrada', 1))
+
+    def test_bloqueio(self):
+        i = issue(1, ['refinando'], corpo='Depende de: #5, #6')
+        p = coleta(issues=[i], extra={ABERTAS: [i, aberta(5), aberta(6)]})
+        self.assertEqual(onde_fica(p, i), ('Agora · refinando · bloqueada por #5 · bloqueada por #6', 0))
+
+
+class TestItensComCamposDaTabela(unittest.TestCase):
+    def _campos(self, p):
+        return [(i.numero, i.atividade, i.onde, i.grupo) for i in esperando(p) if i.numero is not None]
+
+    def test_pr_do_john_para_revisar(self):
+        p = coleta(prs=[pr(7, titulo='Torre')], extra=PR_JOHN)
+        self.assertEqual(self._campos(p), [(7, 'Revisar o PR do John: Torre', 'Agora · PR do John', 0)])
+        self.assertEqual(esperando(p)[0].link, 'https://x/pull/7')
+
+    def test_pr_para_homologar(self):
+        extra = {('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
+                 ('GET', f'{R}/issues/9/comments?per_page=100'): []}
+        p = coleta(prs=[pr(9, ['homologacao'], titulo='Briefing')], extra=extra)
+        self.assertEqual(self._campos(p), [(9, 'Homologar: Briefing', 'Agora · PR em homologação', 0)])
+
+    def test_decisao_antiga(self):
+        p = coleta(issues=[issue(5, ['decisao', 'marco-1'])],
+                   extra={('GET', f'{R}/issues/5/comments?per_page=100'):
+                          [{'body': '@arthurfjadecastro qual?', 'user': {'login': 'x'}}]})
+        self.assertEqual(self._campos(p), [(5, 'Decidir: Issue 5', 'Agora · Marco 1', 0)])
+
+    def test_pronta_para_autorizar_traz_o_onde_da_issue(self):
+        corpo = '## Critérios de aceite\n- [ ] x\n'
+        p = coleta(issues=[issue(9, ['refinando', 'historia', 'P1', 'tam-M', 'marco-1'], corpo=corpo)])
+        self.assertEqual(self._campos(p), [(9, 'Autorizar: Issue 9', 'Agora · Marco 1 · refinando', 0)])
+
+    def test_pr_do_john_com_ajustes(self):
+        p = coleta('John', prs=[pr(7, ['refazer'], titulo='Torre')], extra=PR_JOHN)
+        self.assertEqual(self._campos(p), [(7, 'Ajustar o seu PR: Torre', 'Agora · PR em ajuste', 0)])
+
+    def test_pedidos(self):
+        pedidos = [pedido_issue(5), pedido_issue(6, titulo='D12 · Outra')]
+        cs = {**coments(5), **coments(6, com_resposta('Arthur', 'arthurfjadecastro'),
+                                      com_resposta('John', 'Johnmaycon15'))}
+        extra = {DECISAO: pedidos, ABERTAS: pedidos, **cs}
+        p = coleta('Arthur', extra=extra)
+        self.assertEqual(self._campos(p), [
+            (5, 'Responder: D11 · Versão do Godot · opções: A, B · recomendação: A', 'Agora · pedido de resposta', 0),
+            (6, 'Registrar: D12 · Outra', 'Agora · pedido de resposta', 0)])
+
+    def test_pedido_em_conflito(self):
+        extra = {DECISAO: [pedido_issue(5)], ABERTAS: [pedido_issue(5)],
+                 **coments(5, com_resposta('Arthur', 'arthurfjadecastro', 'A'),
+                           com_resposta('John', 'Johnmaycon15', 'B'))}
+        p = coleta('John', extra=extra)
+        self.assertEqual(self._campos(p), [(5, 'Resolver o conflito: D11 · Versão do Godot',
+                                            'Agora · pedido de resposta', 0)])
+
+    def test_titulo_vazio_nao_deixa_atividade_vazia(self):
+        i = {**issue(2, assignee='Johnmaycon15'), 'title': ''}
+        p = coleta('John', issues=[i])
+        self.assertEqual(esperando(p)[0].atividade, 'Fazer: (sem título)')
+
+    def test_alerta_nao_tem_numero(self):
+        p = coleta(issues=[aberta(5, ['tarefa', 'P1', 'refinando'])], extra={ABERTAS: [aberta(5, ['tarefa', 'P1', 'refinando'])]})
+        alertas = [i for i in esperando(p) if i.numero is None]
+        self.assertTrue(alertas)
+        self.assertEqual(tabela(alertas), [])
