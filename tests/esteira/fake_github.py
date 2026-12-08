@@ -2,13 +2,14 @@ from typing import Any
 
 
 class FakeGitHub:
-    """Dublê de `GitHub`: respostas por (método, caminho); registra as chamadas."""
+    """Dublê de `GitHub`: respostas por (método, caminho); registra as chamadas e os lotes."""
 
     def __init__(self, respostas: dict[tuple[str, str], Any] | None = None,
                  repo: str = 'arthurfjadecastro/towerdefense'):
         self.repo = repo
         self.respostas = respostas or {}
         self.chamadas: list[tuple[str, str, dict | None]] = []
+        self.lotes: list[list[str]] = []  # os caminhos de cada `get_varios` com alguma chamada
 
     def _chamar(self, metodo: str, caminho: str, dados: dict | None = None) -> Any:
         self.chamadas.append((metodo, caminho, dados))
@@ -23,6 +24,8 @@ class FakeGitHub:
     def get_varios(self, caminhos: list[str]) -> list[Any]:
         """Em série, na ordem; cada chamada registrada como no `get`. Na primeira exceção, para
         e a levanta com `parcial` ({índice: resposta}), como o cliente de verdade."""
+        if caminhos:
+            self.lotes.append(list(caminhos))
         respostas: list[Any] = []
         for c in caminhos:
             try:

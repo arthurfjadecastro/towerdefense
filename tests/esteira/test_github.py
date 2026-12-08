@@ -277,6 +277,9 @@ class TestFakeGitHub(unittest.TestCase):
         f = FakeGitHub({('GET', 'a'): [1], ('GET', 'c'): [3]})
         self.assertEqual(f.get_varios(['a', 'b', 'c']), [[1], None, [3]])
         self.assertEqual(f.chamadas, [('GET', 'a', None), ('GET', 'b', None), ('GET', 'c', None)])
+        f.get_varios([])
+        f.get_varios(['d'])
+        self.assertEqual(f.lotes, [['a', 'b', 'c'], ['d']])
 
     def test_get_varios_para_na_excecao(self):
         f = FakeGitHub({('GET', 'b'): GitHubLento('lento')})

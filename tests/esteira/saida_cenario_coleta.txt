@@ -1,0 +1,123 @@
+===== painel Arthur
+Olá, Arthur · Sprint 1, dia 3 de 7 · Marco 1
+P0 ABERTOS  2: Issue 13; Corrigir tiro
+NOVO PARA TESTAR   https://site
+NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
+ESPERANDO VOCÊ     7 itens
+ANDAMENTO          1 de 6 · no ritmo
+ALERTA             build quebrado
+ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
+ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6
+ALERTA             Label aprovado-arthur no #24 foi colocado por Johnmaycon15 e será ignorado
+ALERTA             #12 Issue 12: Tarefa sem história-pai
+ALERTA             #13 Issue 13: P0 aberto sem responsável
+ALERTA             #30 Soltinha do John: Tarefa sem história-pai
+ALERTA             #33 Corrigir tiro: Tarefa sem história-pai
+ALERTA             Pedido parado: #6 D6 · Só do Arthur: sem resposta nova há 12 dias
+ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+
+| Issue | Atividade | Onde fica |
+|---|---|---|
+| [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · refinando |
+| [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
+| [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#20](https://x/pull/20) | Revisar o PR do John: Torre do John | Agora · PR do John |
+| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem sprint · entrada |
+
+1. Ver o que quebrou
+2. Revisar PR do John
+3. Testar
+4. O que está comigo
+5. Andamento completo
+6. Como estamos na sprint (barras de progresso)
+7. Adicionar algo novo
+8. Gestão (riscos, decisões, roadmap, sprint)
+9. Ver o que o PC está fazendo
+10. Ajuda
+===== pendencias Arthur
+O que está com você
+- Ignorei 1 comentário(s) de conta fora da equipe no #22
+- Ignorei 1 comentário(s) de conta fora da equipe no #6
+- Label aprovado-arthur no #24 foi colocado por Johnmaycon15 e será ignorado
+- #12 Issue 12: Tarefa sem história-pai
+- #13 Issue 13: P0 aberto sem responsável
+- #30 Soltinha do John: Tarefa sem história-pai
+- #33 Corrigir tiro: Tarefa sem história-pai
+- Pedido parado: #6 D6 · Só do Arthur: sem resposta nova há 12 dias
+- #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+
+| Issue | Atividade | Onde fica |
+|---|---|---|
+| [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · refinando |
+| [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
+| [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#20](https://x/pull/20) | Revisar o PR do John: Torre do John | Agora · PR do John |
+| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem sprint · entrada |
+
+Avisos leves:
+- #13 Issue 13: História sem épico
+- #32 Issue 32: História sem épico
+- #35 Issue 35: História sem épico
+
+Issues abertas da sprint, por etapa:
+- [refinando] #13 Issue 13 · sem responsável · https://x/issues/13
+- [refinando] #10 Issue 10 · sem responsável · bloqueada por #11 · https://x/issues/10
+- [em-andamento] #12 Issue 12 · Johnmaycon15 · https://x/issues/12
+- [sem etapa] #5 D5 · Cor da torre · sem responsável · https://x/issues/5
+- [sem etapa] #11 D3 · antiga · sem responsável · https://x/issues/11
+===== painel John
+Olá, John · Sprint 1, dia 3 de 7 · Marco 1
+P0 ABERTOS  2: Issue 13; Corrigir tiro
+NOVO PARA TESTAR   https://site
+NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
+ESPERANDO VOCÊ     4 itens
+ANDAMENTO          1 de 6 · no ritmo
+ALERTA             build quebrado
+ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
+ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6
+ALERTA             Label aprovado-arthur no #24 foi colocado por Johnmaycon15 e será ignorado
+ALERTA             #12 Issue 12: Tarefa sem história-pai
+ALERTA             #13 Issue 13: P0 aberto sem responsável
+ALERTA             #30 Soltinha do John: Tarefa sem história-pai
+ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+
+| Issue | Atividade | Onde fica |
+|---|---|---|
+| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#21](https://x/pull/21) | Ajustar o seu PR: Mapa pela nuvem | Agora · PR em ajuste |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · em-andamento |
+
+1. Ver o que quebrou
+2. Testar
+3. Ver o que espera o Arthur
+4. O que está comigo
+5. Andamento completo
+6. Como estamos na sprint (barras de progresso)
+7. Adicionar algo novo
+8. Gestão (riscos, decisões, roadmap, sprint)
+9. Ajuda
+===== pendencias John
+O que está com você
+- #12 Issue 12: Tarefa sem história-pai
+- #13 Issue 13: P0 aberto sem responsável
+- #30 Soltinha do John: Tarefa sem história-pai
+- #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+
+| Issue | Atividade | Onde fica |
+|---|---|---|
+| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#21](https://x/pull/21) | Ajustar o seu PR: Mapa pela nuvem | Agora · PR em ajuste |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · em-andamento |
+
+Issues abertas da sprint, por etapa:
+- [refinando] #13 Issue 13 · sem responsável · https://x/issues/13
+- [refinando] #10 Issue 10 · sem responsável · bloqueada por #11 · https://x/issues/10
+- [em-andamento] #12 Issue 12 · Johnmaycon15 · https://x/issues/12
+- [sem etapa] #5 D5 · Cor da torre · sem responsável · https://x/issues/5
+- [sem etapa] #11 D3 · antiga · sem responsável · https://x/issues/11

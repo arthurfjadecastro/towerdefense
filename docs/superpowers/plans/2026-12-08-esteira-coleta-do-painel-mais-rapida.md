@@ -45,7 +45,7 @@ O que cada pessoa vê não muda, salvo: some o "GitHub lento" no caso normal, e 
 
 ### A coleta em duas etapas
 
-**Etapa 1, chamadas únicas** (ordem): último build e link do dia; milestones e issues da sprint; PRs abertos; issues `decisao` abertas; **todas as issues abertas** (`p.abertas` fica preenchido aqui, não mais no fim); as listas por etiqueta restrita.
+**Etapa 1, chamadas únicas, num lote só de `get_varios`** (ordem): último build e link do dia; milestones; PRs abertos; issues `decisao` abertas; **todas as issues abertas** (`p.abertas` fica preenchido aqui, não mais no fim); as listas por etiqueta restrita. Só fica em série o que depende de resposta anterior: as issues da sprint, que dependem do milestone, vêm logo depois do lote. Se o lote falhar por lentidão, vale o comportamento de hoje: falha no build, no link, nos milestones ou nos PRs vira `p.erro` (aparece o que já veio: build, link e andamento da sprint); falha só nas issues `decisao`, nas issues abertas ou nas listas por etiqueta deixa de fora a parte delas (`pedidos de resposta`, `estrutura das issues`, `alertas de etiquetas`), como hoje acontece com os pedidos e a validação (as listas por etiqueta, antes, viravam `p.erro`).
 
 **Etapa 2, lotes** (ordem de importância):
 1. comentários dos pedidos de resposta e das issues `decisao` da sprint;

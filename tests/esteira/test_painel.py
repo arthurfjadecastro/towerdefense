@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from datetime import date
+from unittest import mock
 from pathlib import Path
 
 from tests.esteira.fake_github import FakeGitHub
@@ -264,7 +265,9 @@ class TestPrazo(unittest.TestCase):
             return 0, respostas_json.get(args[4].replace(R + '/', ''), '[]')
 
         gh = GitHub(REPO, executar, timeout=10, prazo=40, relogio=lambda: agora[0])
-        p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
+        # #194: a Etapa 1 é um lote; com uma chamada por vez, a ordem (e o relógio falso) é fixa
+        with mock.patch('tools.esteira.github.CHAMADAS_EM_PARALELO', 1):
+            p = coletar(gh, 'Arthur', False, {'Milestone no GitHub': 'Sprint 1'})
         self.assertEqual(p.erro, 'GitHub lento; tente de novo')
         self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
         self.assertEqual(p.link_dia, 'https://site')
@@ -1127,3 +1130,151 @@ class TestSingularNoMenu(unittest.TestCase):
         dois = TestTabelaNoPainel()._pedidos(2)
         self.assertIn('ESPERANDO VOCÊ     1 item', renderizar(um).splitlines())
         self.assertIn('ESPERANDO VOCÊ     2 itens', renderizar(dois).splitlines())
+
+
+# ---------- #194: coleta em duas etapas, com lotes e menos chamadas ----------
+import re  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+from tests.esteira import cenario_coleta  # noqa: E402
+from tools.esteira.cli import _pendencias  # noqa: E402
+
+RUNS = f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'
+ETAPA_1 = [RUNS, f'{R}/pages', f'{R}/milestones', f'{R}/pulls?state=open&per_page=100', DECISAO[1], ABERTAS[1],
+           f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100',
+           f'{R}/issues?labels=pronto-para-agente&state=open&per_page=100',
+           f'{R}/issues?labels=refazer&state=open&per_page=100']
+SPRINT_1 = {'Milestone no GitHub': 'Sprint 1'}
+
+
+def _caminhos(gh):
+    return [c for _, c, _ in gh.chamadas]
+
+
+def _de_pr(caminho):
+    return re.search(r'/(pulls/\d+/commits|issues/(1\d\d)/comments)', caminho) is not None
+
+
+class TestSaidaIgualADeAntes(unittest.TestCase):
+    def test_cenario_rico_da_a_mesma_saida_da_coleta_antiga(self):
+        esperado = (_Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
+        obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, FakeGitHub)
+        self.assertEqual(obtido, esperado)
+
+
+class TestColetaEmDuasEtapas(unittest.TestCase):
+    def test_etapa_1_e_um_lote_so_e_as_issues_da_sprint_vem_logo_depois(self):
+        gh = FakeGitHub(respostas())
+        coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(gh.lotes[:1], [ETAPA_1])
+        self.assertEqual(_caminhos(gh), ETAPA_1 + [f'{R}/issues?milestone=1&state=all&per_page=100'])
+
+    def test_cinquenta_prs_dois_em_homologacao_nenhum_do_john(self):
+        prs = [pr(n, ['homologacao'] if n in (110, 120) else []) for n in range(100, 150)]
+        extra = {DECISAO: [pedido_issue(5)], ABERTAS: [], **coments(5)}
+        for n in range(100, 150):
+            extra[('GET', f'{R}/pulls/{n}/commits?per_page=100')] = [commit('Arthur')]
+        gh = FakeGitHub(respostas(prs=prs, extra=extra))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        comentarios_de_pr = [c for c in caminhos if re.search(r'/issues/1\d\d/comments', c)]
+        self.assertEqual(comentarios_de_pr, [f'{R}/issues/110/comments?per_page=100',
+                                             f'{R}/issues/120/comments?per_page=100'])
+        self.assertEqual(len([c for c in caminhos if '/commits' in c]), 50)
+        self.assertEqual(len(caminhos), 9 + 1 + 1 + 50 + 2)
+        primeira_de_pr = next(i for i, c in enumerate(caminhos) if _de_pr(c))
+        for antes in (DECISAO[1], ABERTAS[1], f'{R}/issues/5/comments?per_page=100'):
+            self.assertLess(caminhos.index(antes), primeira_de_pr)
+        self.assertEqual([x.numero for x, _, _ in p.pedidos], [5])
+        self.assertEqual(p.homologacoes[100], [])
+        self.assertIsNone(p.erro)
+
+    def test_lotes_da_etapa_2_na_ordem_de_importancia(self):
+        gh = FakeGitHub(cenario_coleta.respostas_do_cenario(), repo=REPO)
+        coletar(gh, 'Arthur', False, dict(cenario_coleta.SPRINT))
+        tipos = [sorted({re.sub(r'\d+', 'N', c.split('?')[0].replace(R + '/', '')) for c in lote})
+                 for lote in gh.lotes[1:]]
+        self.assertEqual(tipos, [['issues/N/comments'],  # pedidos e decisões da sprint
+                                 ['pulls/N/commits'],
+                                 ['issues/N/comments'],  # homologações dos PRs
+                                 ['issues/N/sub_issues'],
+                                 ['issues/N/events']])
+        self.assertEqual(gh.lotes[1], [f'{R}/issues/{n}/comments?per_page=100' for n in (5, 6, 11)])
+        self.assertEqual(gh.lotes[2], [f'{R}/pulls/{n}/commits?per_page=100' for n in (21, 22, 23, 24)])
+        self.assertEqual(gh.lotes[3], [f'{R}/issues/{n}/comments?per_page=100' for n in (20, 21, 22, 24)])
+
+    def test_pr_aberto_pela_conta_do_john_sem_chamada_de_commits(self):
+        pr7 = {**pr(7), 'user': {'login': JOHN}}
+        gh = FakeGitHub(respostas(prs=[pr7], extra={('GET', f'{R}/issues/7/comments?per_page=100'): [
+            comentario_hom('Arthur', ARTHUR)]}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        self.assertNotIn(f'{R}/pulls/7/commits?per_page=100', caminhos)
+        self.assertIn(f'{R}/issues/7/comments?per_page=100', caminhos)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        self.assertEqual(len(p.homologacoes[7]), 1)
+
+    def test_pr_do_john_so_pela_marca_no_commit(self):
+        gh = FakeGitHub(respostas(prs=[{**pr(7), 'user': {'login': ARTHUR}}], extra={
+            ('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Claude', 'Torre\n\nFeito-por: John')],
+            ('GET', f'{R}/issues/7/comments?per_page=100'): []}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        caminhos = _caminhos(gh)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        self.assertLess(caminhos.index(f'{R}/pulls/7/commits?per_page=100'),
+                        caminhos.index(f'{R}/issues/7/comments?per_page=100'))
+        self.assertIn('Revisar PR do John', montar_menu(p))
+
+    def test_pr_sem_etiqueta_de_homologacao_fica_sem_chamada_de_comentarios(self):
+        for etiqueta in ('homologacao', 'homologado', 'aprovado-arthur', 'refazer'):
+            with self.subTest(etiqueta=etiqueta):
+                gh = FakeGitHub(respostas(prs=[pr(7, [etiqueta]), pr(8)], extra={
+                    ('GET', f'{R}/pulls/7/commits?per_page=100'): [commit('Arthur')],
+                    ('GET', f'{R}/pulls/8/commits?per_page=100'): [commit('Arthur')]}))
+                p = coletar(gh, 'Arthur', False, SPRINT_1)
+                caminhos = _caminhos(gh)
+                self.assertIn(f'{R}/issues/7/comments?per_page=100', caminhos)
+                self.assertNotIn(f'{R}/issues/8/comments?per_page=100', caminhos)
+                self.assertEqual(p.homologacoes[8], [])
+
+    def test_abertas_preenchidas_mesmo_com_o_lote_de_sub_issues_lento(self):
+        h = aberta(4, ['historia', 'P1', 'refinando'])
+        p = coleta(extra={ABERTAS: [h], ('GET', f'{R}/issues/4/sub_issues?per_page=100'):
+                          GitHubLento('GitHub lento; tente de novo')})
+        self.assertEqual([i['number'] for i in p.abertas], [4])
+        self.assertEqual(p.problemas, [])
+        self.assertIsNone(p.erro)
+
+    def test_lista_de_prs_lenta_vira_erro_e_mostra_o_que_ja_tem(self):
+        d = issue(9, ['refinando'])
+        gh = FakeGitHub(respostas(issues=[d], run={'conclusion': 'failure'}, pages={'html_url': 'https://site'},
+                                  extra={('GET', f'{R}/pulls?state=open&per_page=100'): GitHubLento('GitHub lento; tente de novo')}))
+        p = coletar(gh, 'Arthur', False, SPRINT_1)
+        self.assertEqual(p.erro, 'GitHub lento; tente de novo')
+        self.assertEqual(p.ultimo_build, {'conclusion': 'failure'})
+        self.assertEqual(p.link_dia, 'https://site')
+        self.assertEqual([i['number'] for i in p.issues_sprint], [9])
+        self.assertEqual(p.prs, [])
+
+    def test_refazer_busca_os_comentarios_que_o_lote_de_homologacoes_nao_trouxe(self):
+        class LentoNaPrimeira(FakeGitHub):
+            """Os comentários do #7 ficam lentos só na primeira vez (lote das homologações)."""
+            def _chamar(self, metodo, caminho, dados=None):
+                if caminho.endswith('/issues/7/comments?per_page=100') and caminho not in self._vistos:
+                    self._vistos.add(caminho)
+                    self.chamadas.append((metodo, caminho, dados))
+                    raise GitHubLento('GitHub lento; tente de novo')
+                return super()._chamar(metodo, caminho, dados)
+        pr7 = pr(7, ['refazer'])
+        for comentarios, alerta in (([comentario_hom('John', JOHN, veredito='nao')], []),
+                                    ([], ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])):
+            with self.subTest(comentarios=bool(comentarios)):
+                gh = LentoNaPrimeira(respostas(prs=[pr7], extra={
+                    **PR_JOHN, **com_label('refazer', [pr7]), **eventos(7, ('refazer', JOHN)),
+                    ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios}))
+                gh._vistos = set()
+                p = coletar(gh, 'Arthur', False, SPRINT_1)
+                self.assertEqual(p.faltou, ['homologações dos PRs'])
+                self.assertNotIn(7, p.homologacoes)
+                self.assertEqual(_caminhos(gh).count(f'{R}/issues/7/comments?per_page=100'), 2)
+                self.assertEqual(p.alertas, alerta)

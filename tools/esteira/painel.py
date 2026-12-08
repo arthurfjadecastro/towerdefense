@@ -56,10 +56,14 @@ class Painel:
     abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
-    validacao_completa: bool = True
+    faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
+
+    @property
+    def validacao_completa(self) -> bool:
+        return not self.faltou
 
 
 LIMITE_ATIVIDADE = 80
@@ -150,43 +154,98 @@ def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
     return p
 
 
-def _coletar(gh, base: str, p: Painel) -> None:
-    runs = gh.get(f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main') or {}
-    lista = runs.get('workflow_runs') or []
-    p.ultimo_build = lista[0] if lista else None
-    pages = gh.get(f'{base}/pages')
-    p.link_dia = (pages or {}).get('html_url')
+# O que pode ficar de fora quando o prazo acaba (#194), na ordem de importância dos lotes
+PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS = (
+    'pedidos de resposta', 'origem dos PRs', 'homologações dos PRs', 'estrutura das issues',
+    'alertas de etiquetas')
+_ORDEM_DO_QUE_FALTA = (PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS)
+# Só nos PRs com estas etiquetas (ou do John) a homologação importa: só deles se leem os comentários
+ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
+# Posições das listas no lote da Etapa 1 (as etiquetas restritas vêm depois, em ordem alfabética)
+_RUNS, _PAGES, _MARCOS, _PRS, _DECISAO, _ABERTAS, _ETIQUETAS = range(7)
 
+
+def _faltou(p: Painel, nome: str) -> None:
+    if nome not in p.faltou:
+        p.faltou.append(nome)
+        p.faltou.sort(key=_ORDEM_DO_QUE_FALTA.index)
+
+
+def _lote(gh, caminhos: list[str], p: Painel, falta: str) -> list | None:
+    """Um lote da Etapa 2. Se o prazo acabar, anota o que ficou de fora e devolve None."""
+    try:
+        return gh.get_varios(caminhos)
+    except GitHubLento:
+        _faltou(p, falta)
+        return None
+
+
+def _coletar(gh, base: str, p: Painel) -> None:
+    """Etapa 1: as listas, num lote só (as issues da sprint dependem do milestone e vêm logo depois).
+    Etapa 2: os lotes por item, do mais importante para o menos (#194)."""
+    restritos = sorted(LABELS_RESTRITOS)
+    listas = [f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main', f'{base}/pages',
+              f'{base}/milestones', f'{base}/pulls?state=open&per_page=100',
+              f'{base}/issues?labels=decisao&state=open&per_page=100', f'{base}/issues?state=open&per_page=100',
+              *(f'{base}/issues?labels={label}&state=open&per_page=100' for label in restritos)]
+    try:
+        r, falha = dict(enumerate(gh.get_varios(listas))), None
+    except GitHubIndisponivel as e:
+        r, falha = dict(getattr(e, 'parcial', {})), e
+    if _RUNS in r:
+        lista = (r[_RUNS] or {}).get('workflow_runs') or []
+        p.ultimo_build = lista[0] if lista else None
+    if _PAGES in r:
+        p.link_dia = (r[_PAGES] or {}).get('html_url')
+    if falha is not None and (not isinstance(falha, GitHubLento)
+                              or any(i not in r for i in (_RUNS, _PAGES, _MARCOS, _PRS))):
+        if _MARCOS in r:  # como antes: o que já veio aparece, inclusive o andamento da sprint
+            try:
+                _issues_da_sprint(gh, base, p, r[_MARCOS])
+            except GitHubIndisponivel:
+                pass
+        raise falha
+    _issues_da_sprint(gh, base, p, r[_MARCOS])
+    p.prs = r[_PRS] or []
+    if _ABERTAS in r:
+        p.abertas = [i for i in r[_ABERTAS] or [] if 'pull_request' not in i]
+    else:
+        _faltou(p, ESTRUTURA)
+    etiquetas = None
+    if all(_ETIQUETAS + k in r for k in range(len(restritos))):
+        etiquetas = {label: r[_ETIQUETAS + k] or [] for k, label in enumerate(restritos)}
+    else:
+        _faltou(p, ALERTAS_DE_ETIQUETAS)
+    if _DECISAO not in r:
+        _faltou(p, PEDIDOS)
+
+    avisos_prs: dict[int, list[str]] = {}
+    avisos_pedidos: list[str] = []
+    alertas_etiquetas: list[str] = []
+    try:
+        avisos_pedidos = _pedidos(gh, base, p, r.get(_DECISAO))
+        _origens(gh, base, p)
+        avisos_prs = _homologacoes(gh, base, p)
+        if _ABERTAS in r:
+            _validar(gh, base, p)
+        if etiquetas is not None:
+            alertas_etiquetas = _alertas_de_labels(gh, base, p, restritos, etiquetas)
+    finally:  # a ordem dos alertas é a de antes: PRs, pedidos, etiquetas
+        p.alertas += [a for pr in p.prs for a in avisos_prs.get(pr['number'], [])]
+        p.alertas += avisos_pedidos + alertas_etiquetas
+
+
+def _issues_da_sprint(gh, base: str, p: Painel, marcos) -> None:
     titulo = _titulo_da_sprint(p)
-    marcos = gh.get(f'{base}/milestones') or []
-    marco = next((m for m in marcos if m.get('title') == titulo), None)
+    marco = next((m for m in marcos or [] if m.get('title') == titulo), None)
     if marco:
         itens = gh.get(f"{base}/issues?milestone={marco['number']}&state=all&per_page=100") or []
         p.issues_sprint = [i for i in itens if 'pull_request' not in i]
 
-    p.prs = gh.get(f'{base}/pulls?state=open&per_page=100') or []
-    for pr in p.prs:
-        n = pr['number']
-        pr['_origem'] = origem_do_pr(gh.get(f'{base}/pulls/{n}/commits?per_page=100') or [],
-                                     autor_pr=(pr.get('user') or {}).get('login'))
-        avisos: list[str] = []
-        p.homologacoes[n] = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [], avisos)
-        _avisar(p, avisos, n)
 
-    _pedidos(gh, base, p)
-    for i in p.issues_sprint:
-        if (i.get('state') == 'open' and 'decisao' in _labels(i)
-                and i['number'] not in numeros_de_pedidos(p)):
-            cs = gh.get(f"{base}/issues/{i['number']}/comments?per_page=100") or []
-            i['_ultimo_comentario'] = (cs[-1].get('body') or '') if cs else ''
-
-    _alertas_de_labels(gh, base, p)
-    _validar(gh, base, p)
-
-
-def _avisar(p: Painel, avisos: list[str], numero: int) -> None:
+def _avisos(avisos: list[str], numero: int) -> list[str]:
     """Comentários de conta fora da equipe (R3) viram alerta, com o número do item."""
-    p.alertas += [f'{a.rstrip(".")} no #{numero}' for a in avisos]
+    return [f'{a.rstrip(".")} no #{numero}' for a in avisos]
 
 
 def numeros_de_pedidos(p: Painel) -> set[int]:
@@ -195,71 +254,125 @@ def numeros_de_pedidos(p: Painel) -> set[int]:
             if 'number' in i and 'decisao' in _labels(i) and ler_pedido(i) is not None}
 
 
-def _pedidos(gh, base: str, p: Painel) -> None:
-    """Issues `decisao` abertas com as seções do pedido: lê as respostas e calcula o estado.
+def _pedidos(gh, base: str, p: Painel, decisoes: list | None) -> list[str]:
+    """Lote 1: comentários dos pedidos de resposta (estado de cada um) e das issues `decisao` da sprint
+    que não são pedidos (último comentário, para a heurística antiga). Devolve os avisos R3."""
+    pedidos = []
+    for i in decisoes or []:
+        pedido = None if 'pull_request' in i else ler_pedido(i)
+        if pedido is not None:
+            pedidos.append((i, pedido))
+    ja_pedidos = numeros_de_pedidos(p)
+    antigas = [i for i in p.issues_sprint if i.get('state') == 'open' and 'decisao' in _labels(i)
+               and i['number'] not in ja_pedidos]
+    cs = _lote(gh, [f"{base}/issues/{pedido.numero}/comments?per_page=100" for _, pedido in pedidos]
+               + [f"{base}/issues/{i['number']}/comments?per_page=100" for i in antigas], p, PEDIDOS)
+    if cs is None:
+        return []
+    avisos_r3: list[str] = []
+    for (i, pedido), comentarios in zip(pedidos, cs):
+        avisos: list[str] = []
+        respostas = ler_respostas(comentarios or [], avisos)
+        avisos_r3 += _avisos(avisos, pedido.numero)
+        est, opcao, _ = estado(pedido, respostas, fechado=False, registrado=False)
+        p.pedidos.append((pedido, est, opcao))
+        p.pedido_dados[pedido.numero] = {'issue': i, 'respostas': respostas}
+    for i, comentarios in zip(antigas, cs[len(pedidos):]):
+        comentarios = comentarios or []
+        i['_ultimo_comentario'] = (comentarios[-1].get('body') or '') if comentarios else ''
+    return avisos_r3
 
-    As sem seções ficam de fora (seguem a heurística antiga). Se o prazo acabar, o painel avisa.
-    """
-    try:
-        for i in gh.get(f'{base}/issues?labels=decisao&state=open&per_page=100') or []:
-            if 'pull_request' in i:
-                continue
-            pedido = ler_pedido(i)
-            if pedido is None:
-                continue
-            cs = gh.get(f"{base}/issues/{i['number']}/comments?per_page=100") or []
-            avisos: list[str] = []
-            respostas = ler_respostas(cs, avisos)
-            _avisar(p, avisos, pedido.numero)
-            est, opcao, _ = estado(pedido, respostas, fechado=False, registrado=False)
-            p.pedidos.append((pedido, est, opcao))
-            p.pedido_dados[pedido.numero] = {'issue': i, 'respostas': respostas}
-    except GitHubLento:
-        p.validacao_completa = False
+
+def _autor(pr: dict) -> str | None:
+    return (pr.get('user') or {}).get('login')
+
+
+def _origens(gh, base: str, p: Painel) -> None:
+    """Lote 2: commits só dos PRs que não foram abertos pelo John (os dele já são do John)."""
+    outros = []
+    for pr in p.prs:
+        if _autor(pr) == JOHN:
+            pr['_origem'] = origem_do_pr([], autor_pr=JOHN)
+        else:
+            outros.append(pr)
+    cs = _lote(gh, [f"{base}/pulls/{pr['number']}/commits?per_page=100" for pr in outros], p, ORIGEM)
+    for pr, commits in zip(outros, cs or []):
+        pr['_origem'] = origem_do_pr(commits or [], autor_pr=_autor(pr))
+
+
+def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:
+    """Lote 3: comentários só dos PRs em que a homologação importa (etiqueta de homologação ou do
+    John); os outros ficam com lista vazia. Devolve os avisos R3 de cada PR."""
+    precisam = []
+    for pr in p.prs:
+        if _labels(pr) & ETIQUETAS_DE_HOMOLOGACAO or pr.get('_origem') == 'john':
+            precisam.append(pr)
+        else:
+            p.homologacoes[pr['number']] = []
+    cs = _lote(gh, [f"{base}/issues/{pr['number']}/comments?per_page=100" for pr in precisam], p, HOMOLOGACOES)
+    avisos_r3: dict[int, list[str]] = {}
+    for pr, comentarios in zip(precisam, cs or []):
+        avisos: list[str] = []
+        p.homologacoes[pr['number']] = ler_homologacoes(comentarios or [], avisos)
+        avisos_r3[pr['number']] = _avisos(avisos, pr['number'])
+    return avisos_r3
 
 
 def _validar(gh, base: str, p: Painel) -> None:
-    """Issues abertas (com ou sem milestone), mapa de pais e problemas de estrutura.
+    """Lote 4: mapa de pais (sub-issues dos épicos e histórias abertos) e problemas de estrutura.
 
-    Se o prazo de leitura acabar no meio, a validação é pulada e o painel avisa.
-    """
-    try:
-        itens = gh.get(f'{base}/issues?state=open&per_page=100') or []
-        p.abertas = [i for i in itens if 'pull_request' not in i]
-        pais: dict[int, int | None] = {}
-        for i in p.abertas:
-            if nivel_de(i) in ('epico', 'historia'):
-                for filho in gh.get(f"{base}/issues/{i['number']}/sub_issues?per_page=100") or []:
-                    pais[filho['number']] = i['number']
-        p.pais = pais
-        p.problemas = problemas_estruturais(p.abertas, pais, isentos_p0=numeros_de_pedidos(p))
-    except GitHubLento:
-        p.validacao_completa = False
+    Se o prazo acabar, a validação fica de fora (sem problemas) e o painel avisa."""
+    pais_abertos = [i for i in p.abertas if nivel_de(i) in ('epico', 'historia')]
+    cs = _lote(gh, [f"{base}/issues/{i['number']}/sub_issues?per_page=100" for i in pais_abertos], p, ESTRUTURA)
+    if cs is None:
         p.problemas = []
+        return
+    pais: dict[int, int | None] = {}
+    for i, filhos in zip(pais_abertos, cs):
+        for filho in filhos or []:
+            pais[filho['number']] = i['number']
+    p.pais = pais
+    p.problemas = problemas_estruturais(p.abertas, pais, isentos_p0=numeros_de_pedidos(p))
 
 
-def _alertas_de_labels(gh, base: str, p: Painel) -> None:
-    """Labels restritos em qualquer item aberto (da sprint ou não): quem colocou por último?"""
-    eventos: dict[int, list] = {}
-    for label in sorted(LABELS_RESTRITOS):
-        for x in gh.get(f'{base}/issues?labels={label}&state=open&per_page=100') or []:
-            n = x['number']
-            if n not in eventos:
-                eventos[n] = gh.get(f'{base}/issues/{n}/events?per_page=100') or []
-            marcados = [e for e in eventos[n] if e.get('event') == 'labeled'
-                        and (e.get('label') or {}).get('name') == label]
-            if not marcados:
-                continue
-            quem = (marcados[-1].get('actor') or {}).get('login') or '?'
-            via_nao = False
-            if label == 'refazer' and quem != ARTHUR:
-                # `refazer` legítimo: veio de um "não homologo" registrado pela mesma conta
-                hs = p.homologacoes.get(n)
-                if hs is None:
-                    hs = ler_homologacoes(gh.get(f'{base}/issues/{n}/comments?per_page=100') or [])
-                via_nao = any(h.veredito == 'nao' and h.autor_login == quem for h in hs)
-            if not label_valido(label, quem, via_veredito_nao=via_nao):
-                p.alertas.append(f'Label {label} no #{n} foi colocado por {quem} e será ignorado')
+def _alertas_de_labels(gh, base: str, p: Painel, restritos: list[str], listas: dict[str, list]) -> list[str]:
+    """Lote 5: labels restritos em qualquer item aberto (da sprint ou não): quem colocou por último?
+
+    Os eventos de cada item num lote; depois, num lote só, os comentários que o `refazer` ainda
+    precise (os PRs cujos comentários não vieram no lote 3)."""
+    itens = [(label, x['number']) for label in restritos for x in listas[label]]
+    numeros = list(dict.fromkeys(n for _, n in itens))
+    evs = _lote(gh, [f'{base}/issues/{n}/events?per_page=100' for n in numeros], p, ALERTAS_DE_ETIQUETAS)
+    if evs is None:
+        return []
+    eventos = {n: e or [] for n, e in zip(numeros, evs)}
+    quem: dict[tuple[str, int], str] = {}
+    for label, n in itens:
+        marcados = [e for e in eventos[n] if e.get('event') == 'labeled'
+                    and (e.get('label') or {}).get('name') == label]
+        if marcados:
+            quem[(label, n)] = (marcados[-1].get('actor') or {}).get('login') or '?'
+    sem_comentarios = list(dict.fromkeys(n for (label, n), q in quem.items()
+                                         if label == 'refazer' and q != ARTHUR and p.homologacoes.get(n) is None))
+    cs = _lote(gh, [f'{base}/issues/{n}/comments?per_page=100' for n in sem_comentarios], p, ALERTAS_DE_ETIQUETAS)
+    if cs is None:
+        return []
+    lidas = {n: ler_homologacoes(c or []) for n, c in zip(sem_comentarios, cs)}
+    alertas = []
+    for label, n in itens:
+        if (label, n) not in quem:
+            continue
+        q = quem[(label, n)]
+        via_nao = False
+        if label == 'refazer' and q != ARTHUR:
+            # `refazer` legítimo: veio de um "não homologo" registrado pela mesma conta
+            hs = p.homologacoes.get(n)
+            if hs is None:
+                hs = lidas[n]
+            via_nao = any(h.veredito == 'nao' and h.autor_login == q for h in hs)
+        if not label_valido(label, q, via_veredito_nao=via_nao):
+            alertas.append(f'Label {label} no #{n} foi colocado por {q} e será ignorado')
+    return alertas
 
 
 def _marco_de(issue: dict) -> str | None:
