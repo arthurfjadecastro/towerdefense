@@ -1,0 +1,80 @@
+extends GutTest
+## Quem carrega as folhas de sprites das unidades (#197): o `.json` de medidas e as texturas que o
+## empacotador gravou. Aqui numa pasta de teste em `user://`, com folhas pequenas feitas no teste.
+
+const PASTA := "user://teste_folhas_das_unidades/"
+
+
+func before_each() -> void:
+	DirAccess.make_dir_recursive_absolute(PASTA)
+
+
+func after_each() -> void:
+	for arquivo in DirAccess.get_files_at(PASTA):
+		DirAccess.remove_absolute(PASTA + arquivo)
+
+
+func _gravar(nome: String, medidas: Variant, largura := 20, altura := 10) -> void:
+	var arquivo := FileAccess.open(PASTA + nome + ".json", FileAccess.WRITE)
+	arquivo.store_string(medidas if medidas is String else JSON.stringify(medidas))
+	arquivo.close()
+	Image.create(largura, altura, false, Image.FORMAT_RGBA8).save_png(PASTA + nome + ".png")
+
+
+## As medidas de `nome`, com a folha `<nome>.png` que `_gravar` grava.
+func _medidas(nome: String, altura_visivel := 46) -> Dictionary:
+	return {"celula": [10, 10], "pes": [5, 9], "altura_visivel": altura_visivel, "folhas": [nome + ".png"],
+			"animacoes": {"parado": {"south": {"folha": 0, "x": 0, "y": 0, "quadros": 2}}}}
+
+
+func test_carrega_medidas_e_texturas() -> void:
+	_gravar("troia_infantaria", _medidas("troia_infantaria"))
+	var arte := FolhasDasUnidades.carregar(PASTA, "troia_infantaria")
+	assert_not_null(arte)
+	assert_true(arte.valida())
+	assert_eq(arte.celula, Vector2i(10, 10))
+	assert_eq(arte.texturas.size(), 1)
+	assert_eq(arte.textura(AnimacaoDaUnidade.Estado.PARADO, DirecaoDaArte.SUL).get_size(), Vector2(20, 10))
+
+
+func test_sem_arquivo_nao_ha_arte_e_nao_quebra() -> void:
+	assert_null(FolhasDasUnidades.carregar(PASTA, "grecia_cavalaria"))
+
+
+func test_medidas_quebradas_ou_sem_folha_nao_valem() -> void:
+	_gravar("troia_arqueiro", "{ isto não é json")
+	assert_null(FolhasDasUnidades.carregar(PASTA, "troia_arqueiro"))
+	var sem_folha := _medidas("troia_cavalaria")
+	sem_folha["folhas"] = ["nao_existe.png"]
+	_gravar("troia_cavalaria", sem_folha)
+	assert_null(FolhasDasUnidades.carregar(PASTA, "troia_cavalaria"))
+
+
+func test_arte_por_lado_e_linha_e_guardada() -> void:
+	_gravar("grecia_arqueiro", _medidas("grecia_arqueiro"))
+	var folhas := FolhasDasUnidades.new(PASTA)
+	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.ARQUEIRO)
+	assert_not_null(arte)
+	assert_same(folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.ARQUEIRO), arte)
+	assert_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.ARQUEIRO))
+
+
+func test_um_tamanho_de_pixel_so_com_a_infantaria_de_troia_na_altura_combinada() -> void:
+	_gravar("troia_infantaria", _medidas("troia_infantaria", 40))
+	var folhas := FolhasDasUnidades.new(PASTA)
+	assert_almost_eq(folhas.tamanho_do_pixel_da_arte(), FolhasDasUnidades.ALTURA_DA_INFANTARIA / 40.0, 0.00001)
+	assert_eq(FolhasDasUnidades.ALTURA_DA_INFANTARIA, 1.8)
+
+
+func test_sem_a_infantaria_de_troia_o_tamanho_de_pixel_e_o_de_reserva() -> void:
+	var folhas := FolhasDasUnidades.new(PASTA)
+	assert_almost_eq(folhas.tamanho_do_pixel_da_arte(), FolhasDasUnidades.ALTURA_DA_INFANTARIA
+			/ FolhasDasUnidades.ALTURA_VISIVEL_DE_RESERVA, 0.00001)
+
+
+func test_folhas_feitas_a_mao_para_os_testes_de_desenho() -> void:
+	var folhas := FolhasDasUnidades.vazias()
+	assert_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))
+	var arte := ArteDaUnidade.new(_medidas("troia_infantaria"))
+	folhas.definir(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA, arte)
+	assert_same(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA), arte)

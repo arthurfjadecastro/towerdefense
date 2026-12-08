@@ -1,6 +1,8 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ArteDeTeste := preload("res://testes/apoio/arte_de_teste.gd")
+const E := AnimacaoDaUnidade.Estado
 
 const INFANTARIA := FichaUnidade.Linha.INFANTARIA
 const ARQUEIRO := FichaUnidade.Linha.ARQUEIRO
@@ -8,11 +10,16 @@ const CAVALARIA := FichaUnidade.Linha.CAVALARIA
 
 var fase: FichaFase
 var desenho: DesenhoDeInimigos
+var folhas: FolhasDasUnidades
 
 
+## Com arte (#197): folhas feitas à mão (`arte_de_teste.gd`), não a arte do repositório. As peças são
+## sprites com os pés no chão (y 0); antes eram caixas com o centro na metade da altura (y 0,6).
 func before_each() -> void:
 	fase = Fabrica.fase_de_teste()
 	desenho = add_child_autofree(DesenhoDeInimigos.new())
+	folhas = ArteDeTeste.folhas()
+	desenho.folhas = folhas
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 
 
@@ -38,7 +45,7 @@ func _visiveis() -> Array[int]:
 	return [desenho.instancias_visiveis(INFANTARIA), desenho.instancias_visiveis(ARQUEIRO), desenho.instancias_visiveis(CAVALARIA)]
 
 
-## Conta as peças que o motor desenharia: filhos MeshInstance3D com `visible` ligado.
+## Conta as peças que o motor desenharia: filhos `Node3D` (sprite ou caixa) com `visible` ligado.
 func _desenhadas(linha: FichaUnidade.Linha) -> int:
 	return desenho.pecas_visiveis(linha)
 
@@ -46,9 +53,20 @@ func _desenhadas(linha: FichaUnidade.Linha) -> int:
 func _total_desenhado() -> int:
 	var total := 0
 	for filho in desenho.get_children():
-		if filho is MeshInstance3D and filho.visible:
+		if filho is Node3D and filho.visible:
 			total += 1
 	return total
+
+
+func _sprite(linha: FichaUnidade.Linha, indice: int) -> Sprite3D:
+	return desenho.peca_da_instancia(linha, indice) as Sprite3D
+
+
+func _morte(id_do_inimigo: int) -> Array[Evento]:
+	var evento := Evento.new()
+	evento.tipo = Evento.Tipo.INIMIGO_MORREU
+	evento.inimigo = id_do_inimigo
+	return [evento] as Array[Evento]
 
 
 func test_sem_inimigos_nada_visivel() -> void:
@@ -86,19 +104,23 @@ func test_centenas_de_inimigos_e_depois_poucos() -> void:
 func test_posicao_na_rota_com_a_base_no_chao() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.0)
 	var p := desenho.posicao_da_instancia(INFANTARIA, 0)
-	assert_almost_eq(p, Vector3(0, 0.6, -20), Vector3.ONE * 0.0001)
+	assert_almost_eq(p, Vector3(0, 0, -20), Vector3.ONE * 0.0001)
 
 
-func test_altura_da_instancia_e_metade_da_caixa_de_cada_linha() -> void:
+## Antes: a caixa da cavalaria subia até a metade da altura dela (0,75). Agora: os pés no chão e a
+## folha da cavalaria da Grécia.
+func test_a_cavalaria_tambem_pisa_o_chao_com_a_folha_dela() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0)
-	assert_almost_eq(desenho.posicao_da_instancia(CAVALARIA, 0).y, 0.75, 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(CAVALARIA, 0).y, 0.0, 0.0001)
+	assert_same(_sprite(CAVALARIA, 0).texture,
+			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
 
 
 func test_avanco_em_u_e_multiplicado_pela_velocidade_da_ficha() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -19.5), Vector3.ONE * 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.5), Vector3.ONE * 0.0001)
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -19.0), Vector3.ONE * 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.0), Vector3.ONE * 0.0001)
 
 
 func test_deslocamento_lateral_na_perpendicular_e_dentro_da_rota() -> void:
@@ -128,14 +150,14 @@ func test_no_portao_o_avanco_nao_passa_do_portao() -> void:
 func test_inimigo_alem_do_fim_da_rota_e_desenhado_no_ponto_da_travessia() -> void:
 	# s = 22 na rota 0: 2 u depois do fim (0,-5), em (0,-3). O id 2 fica na faixa do meio (x = 0).
 	desenho.atualizar(_lista([_inimigo(2, 0, 22.0)]), 0.0)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -3.0), Vector3.ONE * 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -3.0), Vector3.ONE * 0.0001)
 
 
 func test_o_avanco_que_cruza_o_fim_da_rota_continua_na_travessia() -> void:
 	# Rota 0 termina em (0,-5), a 20 u. Em s = 19,9 com avanço de 0,3 u (velocidade 1): s = 20,2, 0,2 u
 	# depois do fim, em (0,-4,8): nem preso no fim (z = -5) nem pulando para o portão (z = 0).
 	desenho.atualizar(_lista([_inimigo(2, 0, 19.9)]), 0.3)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0.6, -4.8), Vector3.ONE * 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -4.8), Vector3.ONE * 0.0001)
 
 
 func test_a_travessia_tambem_avanca_entre_dois_passos_e_desloca_na_perpendicular() -> void:
@@ -154,32 +176,34 @@ func test_ordem_das_instancias_segue_a_ordem_da_lista() -> void:
 
 
 func _cor_da_peca(indice: int, linha := INFANTARIA) -> Color:
-	var peca := desenho.get_child(indice) as MeshInstance3D
-	return (peca.material_override as StandardMaterial3D).albedo_color
+	return _sprite(linha, indice).modulate
 
 
-func test_cor_da_infantaria_por_nivel() -> void:
-	var base := Color(0.55, 0.2, 0.15)
+## Antes: a cor da caixa da infantaria, clareada no nível 1 e escurecida no 3. Agora: a tinta do
+## sprite; o nível 1 é a arte, o 2 mais escuro, o 3 mais ainda.
+func test_tinta_da_infantaria_por_nivel() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
 			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
-	assert_eq(_cor_da_peca(0), base.lightened(0.25))
-	assert_eq(_cor_da_peca(1), base)
-	assert_eq(_cor_da_peca(2), base.darkened(0.3))
+	assert_eq(_cor_da_peca(0), Color.WHITE)
+	assert_eq(_cor_da_peca(1), Color.WHITE.darkened(0.25))
+	assert_eq(_cor_da_peca(2), Color.WHITE.darkened(0.25).darkened(0.3))
 
 
-func test_cor_base_do_arqueiro_e_da_cavalaria() -> void:
+## Antes: a cor base do arqueiro e da cavalaria. Agora: cada linha usa a folha da Grécia dela.
+func test_arqueiro_e_cavalaria_usam_as_folhas_da_grecia_deles() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0)
-	assert_eq(_cor_da_peca(0), Color(0.45, 0.2, 0.5))
-	assert_eq(_cor_da_peca(1), Color(0.3, 0.2, 0.15))
+	assert_same(_sprite(ARQUEIRO, 0).texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, ARQUEIRO).texturas[0])
+	assert_same(_sprite(CAVALARIA, 0).texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
+	assert_not_same(_sprite(ARQUEIRO, 0).texture, _sprite(CAVALARIA, 0).texture)
 
 
-func test_pecas_da_mesma_cor_dividem_o_material() -> void:
+## Antes: peças da mesma cor dividiam o material. Agora: peças da mesma linha dividem a folha, e o
+## nível muda só a tinta.
+func test_pecas_da_mesma_linha_dividem_a_folha() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0)
-	var a := (desenho.get_child(0) as MeshInstance3D).material_override
-	var b := (desenho.get_child(1) as MeshInstance3D).material_override
-	var c := (desenho.get_child(2) as MeshInstance3D).material_override
-	assert_same(a, b)
-	assert_not_same(a, c)
+	assert_same(_sprite(INFANTARIA, 0).texture, _sprite(INFANTARIA, 1).texture)
+	assert_same(_sprite(INFANTARIA, 0).texture, _sprite(INFANTARIA, 2).texture)
+	assert_ne(_cor_da_peca(0), _cor_da_peca(2))
 
 
 func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
@@ -192,12 +216,16 @@ func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
 	assert_eq(_total_desenhado(), 1)
 
 
-func test_peca_ja_visivel_e_com_o_material_certo_nao_e_reatribuida() -> void:
-	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0)
-	var peca := desenho.get_child(0) as MeshInstance3D
-	var material := peca.material_override
-	desenho.atualizar(_lista([_inimigo(1, 0, 2.0)]), 0.0)
-	assert_same(peca.material_override, material)
+## Antes: o material da caixa visível não era reatribuído. Agora: a folha, a tinta e a região do
+## sprite visível só mudam quando precisam.
+func test_peca_ja_visivel_nao_tem_folha_nem_regiao_regravadas() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.2, 0.0)
+	var peca := _sprite(INFANTARIA, 0)
+	var textura := peca.texture
+	var regioes := desenho.regioes_gravadas()
+	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.2, 0.05)
+	assert_same(peca.texture, textura)
+	assert_eq(desenho.regioes_gravadas(), regioes, "mesmo quadro da animação")
 	assert_true(peca.visible)
 
 
@@ -218,7 +246,7 @@ func test_inimigo_fora_da_rota_e_desenhado_na_posicao_real_sem_faixa_nem_avanco(
 	fora.fora_da_rota = true
 	fora.pos = Vector2(2.5, -14)
 	desenho.atualizar(_lista([fora]), 0.5)
-	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(2.5, 0.6, -14), Vector3.ONE * 0.0001)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(2.5, 0, -14), Vector3.ONE * 0.0001)
 
 
 func test_quadro_parado_nao_grava_posicao_e_quem_andou_grava_uma_vez() -> void:
@@ -235,20 +263,85 @@ func test_quadro_parado_nao_grava_posicao_e_quem_andou_grava_uma_vez() -> void:
 	assert_eq(desenho.posicoes_gravadas(), antes + 1, "só a peça que andou")
 
 
-func test_nivel_define_o_material_da_tabela_sem_criar_material_novo() -> void:
+## Antes: o nível escolhia o material da tabela. Agora: o nível escolhe a tinta, com as mesmas
+## constantes, e nível fora de 1 a 3 fica no mais perto.
+func test_nivel_define_a_tinta_e_fora_de_1_a_3_vale_o_mais_perto() -> void:
 	var lista := _lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 0), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 1),
 			_inimigo(3, 0, 12.0, INFANTARIA, 1.0, 2), _inimigo(4, 0, 13.0, INFANTARIA, 1.0, 3),
 			_inimigo(5, 0, 14.0, INFANTARIA, 1.0, 5)])
 	desenho.atualizar(lista, 0.0)
-	var base: Color = DesenhoDeInimigos.CORES[INFANTARIA]
 	var cores: Array[Color] = []
 	for i in 5:
-		cores.append(((desenho.get_child(i) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color)
-	assert_eq(cores[0], base.lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1), "nível 0")
+		cores.append(_cor_da_peca(i))
+	assert_eq(cores[0], Color.WHITE, "nível 0")
 	assert_eq(cores[1], cores[0], "nível 1")
-	assert_eq(cores[2], base, "nível 2")
-	assert_eq(cores[3], base.darkened(DesenhoDeInimigos.ESCURECER_NIVEL_3), "nível 3")
+	assert_eq(cores[2], Color.WHITE.darkened(DesenhoDeInimigos.CLAREAR_NIVEL_1), "nível 2")
+	assert_eq(cores[3], cores[2].darkened(DesenhoDeInimigos.ESCURECER_NIVEL_3), "nível 3")
 	assert_eq(cores[4], cores[3], "nível acima de 3")
+
+
+## Sem a folha da linha, a caixa de antes, com a cor da tabela por nível.
+func test_sem_a_folha_da_linha_o_inimigo_e_a_caixa_de_antes() -> void:
+	desenho.folhas = FolhasDasUnidades.vazias()
+	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
+	var base: Color = DesenhoDeInimigos.CORES[INFANTARIA]
+	desenho.atualizar(_lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 3)]), 0.0)
+	var caixa := desenho.peca_da_instancia(INFANTARIA, 0) as MeshInstance3D
+	assert_not_null(caixa)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0).y, 0.6, 0.0001)
+	assert_eq((caixa.material_override as StandardMaterial3D).albedo_color, base.lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1))
+	var outra := desenho.peca_da_instancia(INFANTARIA, 1) as MeshInstance3D
+	assert_eq((outra.material_override as StandardMaterial3D).albedo_color, base.darkened(DesenhoDeInimigos.ESCURECER_NIVEL_3))
+
+
+func test_o_inimigo_anda_de_frente_para_a_camera_e_golpeia_virado_para_a_unidade() -> void:
+	var inimigo := _inimigo(1, 0, 5.0)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.0)
+	inimigo.s = 5.1
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.05)
+	var animacao := desenho.animacao_do_inimigo(1)
+	assert_eq(animacao.estado, E.ANDAR)
+	assert_eq(animacao.direcao, DirecaoDaArte.SUL, "a rota 0 desce a tela")
+	var partida := Partida.new(fase)
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	tropa.unidades[0].pos = Vector2(-3, -19.9)
+	var tropas := add_child_autofree(DesenhoDeTropas.new()) as DesenhoDeTropas
+	tropas.folhas = folhas
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	desenho.desenho_de_tropas = tropas
+	inimigo.bloqueador = tropa.unidades[0].id
+	inimigo.espera = 20
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.2, 0.1)
+	assert_eq(animacao.estado, E.ATACAR)
+	assert_eq(animacao.direcao, DirecaoDaArte.OESTE)
+	assert_eq(_sprite(INFANTARIA, 0).region_rect,
+			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, INFANTARIA).regiao(E.ATACAR, DirecaoDaArte.OESTE, 0))
+
+
+func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
+	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
+	var chega := _inimigo(2, 1, 5.0)
+	desenho.atualizar(_lista([morre, chega]), 0.0, 0.2, 0.0)
+	var ponto := desenho.ponto_desenhado(1)
+	desenho.receber_eventos(_morte(1))
+	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1)
+	assert_eq(_total_desenhado(), 1, "só o corpo")
+	assert_eq(desenho.corpos_visiveis(), 1)
+	assert_eq(desenho.corpo(0).position, ponto)
+	assert_eq(desenho.corpo(0).modulate, DesenhoDeInimigos.modulado_de(3, false))
+	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO)
+	assert_eq(_total_desenhado(), 0)
+
+
+func test_montar_de_novo_esquece_os_corpos() -> void:
+	desenho.atualizar(_lista([_inimigo(1, 0, 5.0)]), 0.0, 0.2, 0.0)
+	desenho.receber_eventos(_morte(1))
+	desenho.atualizar(_lista([]), 0.0, 0.2, 0.1)
+	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
+	desenho.atualizar(_lista([]), 0.0, 0.2, 0.2)
+	await wait_process_frames(1)
+	assert_eq(desenho.corpos_visiveis(), 0)
+	assert_eq(desenho.get_child_count(), 0)
 
 
 # T7 (#117): quem ataca a mesma unidade é espalhado para dar para contar; sair do caminho e voltar
@@ -390,24 +483,21 @@ func test_sessenta_fora_do_caminho_nao_criam_no_nem_regravam_quando_assentados()
 	assert_eq(desenho.posicoes_gravadas(), gravadas, "assentados: nada regravado")
 
 
-func _material_da_peca(indice: int) -> StandardMaterial3D:
-	return (desenho.get_children().filter(func(no): return no is MeshInstance3D)[indice] as MeshInstance3D).material_override
-
-
+## Antes: o material escuro da tabela. Agora: a tinta do sprite, escurecida com a mesma constante.
 func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem_um_borrao() -> void:
 	desenho.atualizar(_atacantes(4), 0.0)
-	var normal := _material_da_peca(0)
-	var escuro := _material_da_peca(1)
+	var normal := _cor_da_peca(0)
+	var escuro := _cor_da_peca(1)
 	assert_ne(normal, escuro)
-	assert_eq(escuro.albedo_color, normal.albedo_color.darkened(DesenhoDeInimigos.ESCURECER_NO_GRUPO))
-	assert_same(_material_da_peca(2), normal, "lugar par: a cor normal")
-	assert_same(_material_da_peca(3), escuro, "lugar ímpar: a escura, a mesma de todos")
+	assert_eq(escuro, normal.darkened(DesenhoDeInimigos.ESCURECER_NO_GRUPO))
+	assert_eq(_cor_da_peca(2), normal, "lugar par: a cor normal")
+	assert_eq(_cor_da_peca(3), escuro, "lugar ímpar: a escura, a mesma de todos")
 
 
 func test_quem_nao_esta_num_grupo_fica_na_cor_normal() -> void:
 	var sozinho := _inimigo(1, 0, 10.0)
 	desenho.atualizar(_lista([sozinho]), 0.0)
-	assert_eq(_cor_da_peca(0), (DesenhoDeInimigos.CORES[INFANTARIA] as Color).lightened(DesenhoDeInimigos.CLAREAR_NIVEL_1))
+	assert_eq(_cor_da_peca(0), DesenhoDeInimigos.modulado_de(1, false))
 
 
 # O contador de atacantes: a mesma contagem do espalhamento.

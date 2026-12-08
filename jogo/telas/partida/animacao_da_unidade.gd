@@ -36,11 +36,12 @@ var ponto := Vector3.ZERO
 var cor := Color.WHITE
 ## O quadro da tela em que foi observada pela última vez (quem guarda é `AnimacoesDasUnidades`).
 var vista_no_quadro := 0
+## A posição no mapa da última observação em que o tempo andou.
+var pos_vista := Vector2.ZERO
 
 ## Quando começou o `atacar`, o `defender` ou o `morrer`.
 var _inicio := 0.0
 var _agora := 0.0
-var _pos := Vector2.ZERO
 var _ultimo_movimento := -INF
 var _espera := 0
 var _vida := 0.0
@@ -50,7 +51,7 @@ func _init(o_id: int, a_arte: ArteDaUnidade, agora: float, pos: Vector2, espera:
 	id = o_id
 	arte = a_arte
 	_agora = agora
-	_pos = pos
+	pos_vista = pos
 	_espera = espera
 	_vida = vida
 
@@ -71,10 +72,10 @@ func observar(agora: float, pos: Vector2, para_o_alvo: Vector2, espera: int, vid
 	_agora = agora
 	var golpe := espera > _espera
 	var dano := vida < _vida
-	var movimento := pos - _pos
+	var movimento := pos - pos_vista
 	_espera = espera
 	_vida = vida
-	_pos = pos
+	pos_vista = pos
 	if movimento.length_squared() > DirecaoDaArte.COMPRIMENTO_MINIMO * DirecaoDaArte.COMPRIMENTO_MINIMO:
 		_ultimo_movimento = agora
 	if golpe:

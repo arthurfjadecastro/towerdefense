@@ -1,14 +1,19 @@
 class_name DesenhoDeInimigos
 extends Node3D
-## Mostra os inimigos: uma caixa por inimigo, reaproveitada entre quadros. Provisório no
-## visual, definitivo na estrutura. Não guarda estado de partida: a cada `atualizar`
-## reposiciona tudo, então não há peça velha sobrando.
+## Mostra os inimigos: uma peça por inimigo, reaproveitada entre quadros. Não guarda estado de
+## partida: a cada `atualizar` reposiciona tudo, então não há peça velha sobrando.
+##
+## A peça é o sprite animado da folha da Grécia da linha (#197; `PecaDeArte`, `AnimacaoDaUnidade`),
+## com os pés no ponto do inimigo no chão; sem a folha da linha, a caixa de antes. O nível continua
+## distinguível pela tinta (`modulate`): nível 1 é a arte como veio, o 2 mais escuro, o 3 mais ainda.
+## Quem morre (`INIMIGO_MORREU`) fica no chão como corpo por `AnimacaoDaUnidade.TEMPO_DO_CORPO`;
+## quem chega ao castelo some na hora.
 ##
 ## Por que não MultiMesh: no export web (WebGL), as instâncias de um MultiMesh alteradas
 ## depois do primeiro desenho saíam erradas na tela (testado em 2026-12-04). Com dezenas
 ## de unidades, uma peça por inimigo é leve o bastante e usa o mesmo caminho do cenário.
 
-## Tamanho desenhado (largura, altura, profundidade), constante da tela (H-04 aberta).
+## Tamanho (largura, altura, profundidade) para as barras de vida e para a caixa da linha sem folha.
 const TAMANHOS := {
 	FichaUnidade.Linha.INFANTARIA: Vector3(0.8, 1.2, 0.8),
 	FichaUnidade.Linha.ARQUEIRO: Vector3(0.6, 1.2, 0.6),
@@ -19,6 +24,9 @@ const CORES := {
 	FichaUnidade.Linha.ARQUEIRO: Color(0.45, 0.2, 0.5),
 	FichaUnidade.Linha.CAVALARIA: Color(0.3, 0.2, 0.15),
 }
+## A tinta do nível, nos dois desenhos: a caixa (a cor da linha) é clareada no nível 1 e escurecida
+## no 3. O sprite não clareia além da arte: o nível 1 é a arte, o 2 é a arte escurecida em
+## `CLAREAR_NIVEL_1` e o 3 é o 2 escurecido em `ESCURECER_NIVEL_3`.
 const CLAREAR_NIVEL_1 := 0.25
 const ESCURECER_NIVEL_3 := 0.3
 ## O deslocamento lateral usa 5 faixas por inimigo (id % 5) dentro de 1/3 da largura da rota.
@@ -37,19 +45,32 @@ const LUGARES_DO_2O_CIRCULO := 12
 const ALCANCE_DO_GRUPO := 2.0
 ## Só vira grupo de atacantes, para o contador, de tantos para cima.
 const MINIMO_PARA_CONTAR := 3
-## As peças espalhadas são caixas de cor lisa e uma na frente da outra viram um borrão só: nos lugares
-## de ordem ímpar do grupo a peça fica mais escura, para dar para ver onde uma acaba e outra começa.
+## As peças espalhadas, uma na frente da outra, viram um borrão só: nos lugares de ordem ímpar do
+## grupo a peça fica mais escura, para dar para ver onde uma acaba e outra começa.
 const ESCURECER_NO_GRUPO := 0.3
 ## Quando o desvio da peça (faixa da rota, lugar no grupo) muda, ela vai do ponto antigo ao novo
 ## nesse tempo real, em vez de saltar.
 const TEMPO_DA_SUAVIZACAO := 0.2
 
+## De onde vêm as folhas (os testes põem as suas antes de `montar`).
+var folhas := FolhasDasUnidades.padrao()
+## O desenho das tropas, para virar o inimigo que golpeia para a unidade (opcional).
+var desenho_de_tropas: DesenhoDeTropas
+
 var _mapa: Mapa
 var _largura_da_rota := 1.0
-## Por linha (FichaUnidade.Linha): a malha da caixa, as peças já criadas e quantas estão em uso.
+## Por linha (FichaUnidade.Linha): a malha da caixa, a arte (nula: caixa), as peças já criadas e
+## quantas estão em uso.
 var _malhas: Dictionary = {}
+var _artes: Dictionary = {}
 var _pecas: Dictionary = {}
 var _usadas: Dictionary = {}
+var _corpos: Array[Sprite3D] = []
+var _corpos_usados := 0
+var _animacoes := AnimacoesDasUnidades.new()
+var _mortes: Array[int] = []
+var _tamanho_do_pixel := 0.0
+var _regioes_gravadas := 0
 ## Os 9 materiais (três linhas em três níveis), montados uma vez: por linha, [nível 1, nível 2, nível 3].
 var _materiais: Dictionary = {}
 ## Os mesmos 9 materiais, mais escuros, dos lugares ímpares de um grupo.
@@ -87,18 +108,23 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 		remove_child(filho)
 		filho.queue_free()
 	_malhas.clear()
+	_artes.clear()
 	_pecas.clear()
 	_usadas.clear()
+	_corpos.clear()
+	_animacoes.limpar()
 	_materiais.clear()
 	_materiais_escuros.clear()
 	_marcas.clear()
 	_mapa = mapa
 	_largura_da_rota = largura_da_rota
+	_tamanho_do_pixel = folhas.tamanho_do_pixel_da_arte()
 	for linha in TAMANHOS:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
 		_malhas[linha] = caixa
-		var pecas: Array[MeshInstance3D] = []
+		_artes[linha] = folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, linha)
+		var pecas: Array[Node3D] = []
 		_pecas[linha] = pecas
 		_usadas[linha] = 0
 		_materiais[linha] = [_novo_material(_cor_de(linha, 1)), _novo_material(_cor_de(linha, 2)),
@@ -108,14 +134,25 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 				_novo_material(_cor_de(linha, 3).darkened(ESCURECER_NO_GRUPO))]
 
 
+## Os eventos do quadro: quem morreu (`INIMIGO_MORREU`) vira corpo no próximo `atualizar`.
+func receber_eventos(eventos: Array[Evento]) -> void:
+	_mortes.clear()
+	for evento in eventos:
+		if evento.tipo == Evento.Tipo.INIMIGO_MORREU:
+			_mortes.append(evento.inimigo)
+	_animacoes.receber_mortes(_mortes)
+
+
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
 ## já andou desde o último passo. `delta` é o tempo real do quadro, que conta a suavização do desvio.
-func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_SUAVIZACAO) -> void:
+## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`).
+func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_SUAVIZACAO, agora := 0.0) -> void:
 	for linha in _usadas:
 		_usadas[linha] = 0
 	_quadro += 1
 	_pontos_dos_grupos.clear()
 	_lugares_dos_grupos.clear()
+	_animacoes.comecar_quadro()
 	for inimigo in inimigos:
 		var linha := inimigo.ficha.linha
 		var peca := _peca(linha, _usadas[linha])
@@ -124,16 +161,33 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, delta := TEMPO_DA_S
 		if peca.position != posicao:
 			peca.position = posicao
 			_posicoes_gravadas += 1
-		var material := _material_de(inimigo.ficha, _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1)
-		if peca.material_override != material:
-			peca.material_override = material
+		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
+		var arte: ArteDaUnidade = _artes[linha]
+		var animacao := _animacoes.observar(inimigo.id, arte, agora, Vector2(posicao.x, posicao.z),
+				_para_o_alvo(inimigo, posicao), inimigo.espera, inimigo.vida)
+		animacao.ponto = posicao
+		if arte != null:
+			var sprite := peca as Sprite3D
+			if PecaDeArte.pintar(sprite, arte, animacao, agora, _tamanho_do_pixel):
+				_regioes_gravadas += 1
+			var cor := modulado_de(inimigo.ficha.nivel, escuro)
+			animacao.cor = cor
+			if sprite.modulate != cor:
+				sprite.modulate = cor
+		else:
+			var caixa := peca as MeshInstance3D
+			var material := _material_de(inimigo.ficha, escuro)
+			if caixa.material_override != material:
+				caixa.material_override = material
 		if not peca.visible:
 			peca.visible = true
 	for linha in _pecas:
-		var pecas: Array[MeshInstance3D] = _pecas[linha]
+		var pecas: Array[Node3D] = _pecas[linha]
 		for i in range(_usadas[linha], pecas.size()):
 			if pecas[i].visible:
 				pecas[i].visible = false
+	_animacoes.terminar_quadro(agora)
+	_desenhar_corpos(agora)
 	_centros_dos_grupos.clear()
 	_quantos_dos_grupos.clear()
 	for atacada in _pontos_dos_grupos:
@@ -177,31 +231,112 @@ func instancias_visiveis(linha: FichaUnidade.Linha) -> int:
 	return _usadas[linha]
 
 
-## Quantas peças da linha estão de fato visíveis (lê `visible` de cada uma).
+## Quantas peças da linha estão de fato visíveis (lê `visible` de cada uma; corpos à parte).
 func pecas_visiveis(linha: FichaUnidade.Linha) -> int:
 	var total := 0
-	for peca: MeshInstance3D in _pecas[linha]:
+	for peca: Node3D in _pecas[linha]:
 		if peca.visible:
 			total += 1
 	return total
 
 
+## Sprite: o ponto dos pés, no chão; caixa: o centro dela.
 func posicao_da_instancia(linha: FichaUnidade.Linha, indice: int) -> Vector3:
-	var pecas: Array[MeshInstance3D] = _pecas[linha]
+	var pecas: Array[Node3D] = _pecas[linha]
 	return pecas[indice].position
 
 
-## A peça de índice `indice` da linha; cria quando ainda não existe. As peças nunca são
-## destruídas: as que sobram ficam escondidas.
-func _peca(linha: FichaUnidade.Linha, indice: int) -> MeshInstance3D:
-	var pecas: Array[MeshInstance3D] = _pecas[linha]
+## A peça de índice `indice` da linha (o `Sprite3D` ou a caixa).
+func peca_da_instancia(linha: FichaUnidade.Linha, indice: int) -> Node3D:
+	var pecas: Array[Node3D] = _pecas[linha]
+	return pecas[indice]
+
+
+func corpos_visiveis() -> int:
+	var total := 0
+	for corpo in _corpos:
+		if corpo.visible:
+			total += 1
+	return total
+
+
+func corpo(indice: int) -> Sprite3D:
+	return _corpos[indice]
+
+
+func animacao_do_inimigo(id: int) -> AnimacaoDaUnidade:
+	return _animacoes.da(id)
+
+
+## Quantas vezes a região (o quadro da folha) de uma peça foi gravada.
+func regioes_gravadas() -> int:
+	return _regioes_gravadas
+
+
+## A tinta do sprite do nível (ver `CLAREAR_NIVEL_1`); `escuro` nos lugares ímpares de um grupo.
+static func modulado_de(nivel: int, escuro: bool) -> Color:
+	var cor := Color.WHITE
+	if nivel >= 2:
+		cor = cor.darkened(CLAREAR_NIVEL_1)
+	if nivel >= 3:
+		cor = cor.darkened(ESCURECER_NIVEL_3)
+	return cor.darkened(ESCURECER_NO_GRUPO) if escuro else cor
+
+
+## A peça de índice `indice` da linha; cria quando ainda não existe: sprite se a linha tem arte,
+## caixa se não. As peças nunca são destruídas: as que sobram ficam escondidas.
+func _peca(linha: FichaUnidade.Linha, indice: int) -> Node3D:
+	var pecas: Array[Node3D] = _pecas[linha]
 	while pecas.size() <= indice:
-		var nova := MeshInstance3D.new()
-		nova.mesh = _malhas[linha]
+		var nova: Node3D
+		if _artes[linha] != null:
+			nova = PecaDeArte.nova(false)
+		else:
+			var caixa := MeshInstance3D.new()
+			caixa.mesh = _malhas[linha]
+			nova = caixa
 		nova.visible = false
 		add_child(nova)
 		pecas.append(nova)
 	return pecas[indice]
+
+
+## Do ponto desenhado do inimigo ao da unidade que ele ataca (presa ou bloqueador) ou em que mira;
+## zero sem alvo ou sem o desenho das tropas.
+func _para_o_alvo(inimigo: Inimigo, posicao: Vector3) -> Vector2:
+	var alvo := inimigo.presa
+	if alvo == 0:
+		alvo = inimigo.mira if inimigo.mira != 0 else inimigo.bloqueador
+	if alvo == 0 or desenho_de_tropas == null:
+		return Vector2.ZERO
+	var ponto := desenho_de_tropas.ponto_da_unidade(alvo)
+	if ponto == Vector2.INF:
+		return Vector2.ZERO
+	return ponto - Vector2(posicao.x, posicao.z)
+
+
+func _desenhar_corpos(agora: float) -> void:
+	_corpos_usados = 0
+	for animacao in _animacoes.corpos():
+		if animacao.arte == null:
+			continue
+		while _corpos.size() <= _corpos_usados:
+			var novo := PecaDeArte.nova(true)
+			add_child(novo)
+			_corpos.append(novo)
+		var peca := _corpos[_corpos_usados]
+		_corpos_usados += 1
+		PecaDeArte.pintar(peca, animacao.arte, animacao, agora, _tamanho_do_pixel)
+		if peca.position != animacao.ponto:
+			peca.position = animacao.ponto
+		var cor := Color(animacao.cor, animacao.cor.a * animacao.transparencia(agora))
+		if peca.modulate != cor:
+			peca.modulate = cor
+		if not peca.visible:
+			peca.visible = true
+	for i in range(_corpos_usados, _corpos.size()):
+		if _corpos[i].visible:
+			_corpos[i].visible = false
 
 
 ## Nível 1 ou menos é a primeira cor da tabela, 3 ou mais a terceira, o resto a do meio.
@@ -236,8 +371,10 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 		_ultimo_lugar = _lugar_no_grupo(inimigo, ponto)
 		desvio = deslocamento_do_lugar(_ultimo_lugar)
 	ponto += _desvio_suavizado(inimigo.id, desvio, delta)
-	var altura: float = (TAMANHOS[inimigo.ficha.linha] as Vector3).y
-	var posicao := Vector3(ponto.x, altura / 2.0, ponto.y)
+	var altura := 0.0
+	if _artes[inimigo.ficha.linha] == null:
+		altura = (TAMANHOS[inimigo.ficha.linha] as Vector3).y / 2.0
+	var posicao := Vector3(ponto.x, altura, ponto.y)
 	(_marcas[inimigo.id] as Marca).posicao = posicao
 	return posicao
 

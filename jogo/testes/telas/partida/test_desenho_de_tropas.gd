@@ -1,26 +1,34 @@
 extends GutTest
+## O desenho das tropas do jogador. Com arte (#197) cada unidade é um sprite da folha da linha dela
+## (lado de Troia), com os pés no ponto dela no chão; sem a folha da linha, a caixa de antes. Os
+## testes usam folhas feitas à mão (`arte_de_teste.gd`), não a arte do repositório.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ArteDeTeste := preload("res://testes/apoio/arte_de_teste.gd")
+const E := AnimacaoDaUnidade.Estado
 
 var fase: FichaFase
 var partida: Partida
 var desenho: DesenhoDeTropas
+var folhas: FolhasDasUnidades
 
 
 func before_each() -> void:
 	fase = Fabrica.fase_de_teste()
 	partida = Partida.new(fase)
 	desenho = add_child_autofree(DesenhoDeTropas.new())
+	folhas = ArteDeTeste.folhas()
+	desenho.folhas = folhas
 
 
 func _tropa(fichas: Array[FichaUnidade]) -> Tropa:
 	return Fabrica.tropa_parada(partida, fichas, Posicao.na_rota(0, 10.0))
 
 
-func _pecas() -> Array[MeshInstance3D]:
-	var pecas: Array[MeshInstance3D] = []
+func _sprites() -> Array[Sprite3D]:
+	var pecas: Array[Sprite3D] = []
 	for filho in desenho.get_children():
-		if filho is MeshInstance3D:
+		if filho is Sprite3D:
 			pecas.append(filho)
 	return pecas
 
@@ -37,38 +45,171 @@ func _pos(tropa: Tropa, posicoes: Array) -> void:
 		tropa.unidades[i].pos = posicoes[i]
 
 
+func _arte(linha: FichaUnidade.Linha) -> ArteDaUnidade:
+	return folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, linha)
+
+
+func _textura(linha: FichaUnidade.Linha) -> Texture2D:
+	return _arte(linha).texturas[0]
+
+
+func _morte(id_da_unidade: int) -> Array[Evento]:
+	var evento := Evento.new()
+	evento.tipo = Evento.Tipo.UNIDADE_MORREU
+	evento.valor = id_da_unidade
+	return [evento] as Array[Evento]
+
+
 func test_sem_tropas_nao_ha_peca_nem_numero() -> void:
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 0)
 	assert_eq(desenho.numeros_visiveis().size(), 0)
 
 
-func test_uma_peca_por_unidade_na_posicao_com_a_altura_certa() -> void:
+## Antes: a caixa com o centro na metade da altura (y 0,6). Agora: o sprite com os pés no chão.
+func test_uma_peca_por_unidade_com_os_pes_no_ponto_dela() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(1, -10), Vector2(3, -10), Vector2(2, -12)])
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 3)
-	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0.6, -10))
-	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0.6, -10))
-	assert_eq(desenho.posicao_da_peca(2), Vector3(2, 0.6, -12))
+	assert_eq(_sprites().size(), 3)
+	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0, -10))
+	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0, -10))
+	assert_eq(desenho.posicao_da_peca(2), Vector3(2, 0, -12))
 
 
-func test_cavalaria_tem_a_altura_dela() -> void:
-	var tropa := _tropa(_fichas([Fabrica.cavalaria(), Fabrica.cavalaria()]))
-	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
-	desenho.atualizar(partida.tropas.em_campo)
-	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0.75, -10))
-
-
-func test_cor_do_tipo_no_tom_da_tropa_1() -> void:
+## Antes: a cavalaria tinha a caixa mais alta (y 0,75). Agora: ela usa a folha dela.
+func test_cada_linha_usa_a_folha_de_troia_dela() -> void:
 	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	desenho.atualizar(partida.tropas.em_campo)
-	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA.lightened(0.18))
-	assert_eq(desenho.cor_da_peca(2), DesenhoDeTropas.COR_ARQUEIRO.lightened(0.18))
-	assert_eq(desenho.cor_da_peca(3), DesenhoDeTropas.COR_CAVALARIA.lightened(0.18))
-	assert_eq(DesenhoDeTropas.COR_INFANTARIA, Color(0.92, 0.56, 0.14))
-	assert_eq(DesenhoDeTropas.COR_ARQUEIRO, Color(0.22, 0.62, 0.3))
-	assert_eq(DesenhoDeTropas.COR_CAVALARIA, Color(0.82, 0.2, 0.2))
+	assert_same(desenho.textura_da_peca(0), _textura(FichaUnidade.Linha.INFANTARIA))
+	assert_same(desenho.textura_da_peca(1), _textura(FichaUnidade.Linha.INFANTARIA))
+	assert_same(desenho.textura_da_peca(2), _textura(FichaUnidade.Linha.ARQUEIRO))
+	assert_same(desenho.textura_da_peca(3), _textura(FichaUnidade.Linha.CAVALARIA))
+
+
+## Antes: a cor da caixa por linha, clareada nas tropas de id ímpar. Agora: a arte sem tinta; quem
+## distingue a tropa é o número.
+func test_a_arte_vai_sem_tinta_nas_duas_tropas() -> void:
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1", "2"]))
+	assert_eq(desenho.cor_da_peca(0), Color.WHITE)
+	assert_eq(desenho.cor_da_peca(2), Color.WHITE)
+
+
+func test_a_regiao_e_a_do_quadro_da_animacao() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria()]))
+	_pos(tropa, [Vector2(0, -10)])
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	_pos(tropa, [Vector2(0, -10.1)])
+	desenho.atualizar(partida.tropas.em_campo, 0.05)
+	var animacao := desenho.animacao_da_unidade(tropa.unidades[0].id)
+	assert_eq(animacao.estado, E.ANDAR)
+	assert_eq(animacao.direcao, DirecaoDaArte.NORTE, "sobe a tela: de costas")
+	assert_eq(desenho.regiao_da_peca(0), _arte(FichaUnidade.Linha.INFANTARIA).regiao(E.ANDAR, DirecaoDaArte.NORTE,
+			animacao.quadro(0.05)))
+
+
+func test_o_golpe_vira_a_unidade_para_o_inimigo_desenhado() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria()]))
+	_pos(tropa, [Vector2(0, -10)])
+	var inimigos := add_child_autofree(DesenhoDeInimigos.new()) as DesenhoDeInimigos
+	inimigos.folhas = folhas
+	inimigos.montar(partida.mapa, fase.largura_da_rota)
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(3, -10)
+	inimigos.atualizar(partida.inimigos, 0.0)
+	desenho.desenho_de_inimigos = inimigos
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	tropa.unidades[0].alvo = inimigo.id
+	tropa.unidades[0].espera = 20
+	desenho.atualizar(partida.tropas.em_campo, 0.05)
+	var animacao := desenho.animacao_da_unidade(tropa.unidades[0].id)
+	assert_eq(animacao.estado, E.ATACAR)
+	assert_eq(animacao.direcao, DirecaoDaArte.LESTE)
+
+
+func test_quem_morre_vira_corpo_e_some_depois_de_tempo_do_corpo() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var morta := tropa.unidades[1]
+	tropa.unidades.remove_at(1)
+	desenho.receber_eventos(_morte(morta.id))
+	desenho.atualizar(partida.tropas.em_campo, 0.1)
+	assert_eq(desenho.pecas_visiveis(), 1)
+	assert_eq(desenho.corpos_visiveis(), 1)
+	assert_eq(desenho.posicao_do_corpo(0), Vector3(3, 0, -10))
+	assert_eq(desenho.regiao_do_corpo(0), _arte(FichaUnidade.Linha.INFANTARIA).regiao(E.MORRER, DirecaoDaArte.SUL, 0))
+	desenho.atualizar(partida.tropas.em_campo, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO - 0.25)
+	assert_almost_eq(desenho.cor_do_corpo(0).a, 0.5, 0.001, "apagando")
+	desenho.atualizar(partida.tropas.em_campo, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO)
+	assert_eq(desenho.corpos_visiveis(), 0)
+
+
+func test_tropa_inteira_morta_no_mesmo_quadro_deixa_os_corpos_e_nenhuma_peca_sobra() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.arqueiro()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var eventos := _morte(tropa.unidades[0].id)
+	eventos.append_array(_morte(tropa.unidades[1].id))
+	partida.tropas.em_campo.erase(tropa)
+	desenho.receber_eventos(eventos)
+	desenho.atualizar(partida.tropas.em_campo, 0.1)
+	assert_eq(desenho.pecas_visiveis(), 0)
+	assert_eq(desenho.numeros_visiveis().size(), 0)
+	assert_eq(desenho.corpos_visiveis(), 2)
+	desenho.atualizar(partida.tropas.em_campo, 0.1 + AnimacaoDaUnidade.TEMPO_DO_CORPO)
+	assert_eq(desenho.corpos_visiveis(), 0)
+	for peca in _sprites():
+		assert_false(peca.visible, "nenhuma peça órfã")
+
+
+func test_com_o_tempo_parado_o_corpo_fica_no_mesmo_quadro() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var morta := tropa.unidades[1]
+	tropa.unidades.remove_at(1)
+	desenho.receber_eventos(_morte(morta.id))
+	desenho.atualizar(partida.tropas.em_campo, 0.1)
+	desenho.atualizar(partida.tropas.em_campo, 0.3)
+	var regiao := desenho.regiao_do_corpo(0)
+	for _i in 100:
+		desenho.atualizar(partida.tropas.em_campo, 0.3)
+	assert_eq(desenho.corpos_visiveis(), 1)
+	assert_eq(desenho.regiao_do_corpo(0), regiao)
+
+
+func test_sem_a_folha_da_linha_a_unidade_e_a_caixa_de_antes_e_nao_deixa_corpo() -> void:
+	desenho.folhas = FolhasDasUnidades.vazias()
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
+	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	assert_eq(desenho.pecas_visiveis(), 2)
+	assert_eq(_sprites().size(), 0)
+	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0.6, -10))
+	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0.75, -10))
+	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA)
+	var morta := tropa.unidades[1]
+	tropa.unidades.remove_at(1)
+	desenho.receber_eventos(_morte(morta.id))
+	desenho.atualizar(partida.tropas.em_campo, 0.1)
+	assert_eq(desenho.pecas_visiveis(), 1)
+	assert_eq(desenho.corpos_visiveis(), 0)
+
+
+func test_so_a_linha_sem_folha_fica_caixa() -> void:
+	desenho.folhas = FolhasDasUnidades.vazias()
+	desenho.folhas.definir(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA, ArteDeTeste.arte())
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.cavalaria()]))
+	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])
+	desenho.atualizar(partida.tropas.em_campo)
+	assert_eq(desenho.pecas_visiveis(), 2)
+	assert_eq(_sprites().size(), 1)
+	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0, -10))
+	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0.75, -10))
 
 
 ## O número fica 2,4 u acima do topo da unidade mais alta (acima das barras de vida): infantaria e
@@ -79,16 +220,6 @@ func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
 	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 3.6, -11), Vector3.ONE * 0.001)
-
-
-func test_duas_tropas_numeros_e_tons_diferentes() -> void:
-	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
-	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
-	desenho.atualizar(partida.tropas.em_campo)
-	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1", "2"]))
-	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA.lightened(0.18))
-	assert_eq(desenho.cor_da_peca(2), DesenhoDeTropas.COR_INFANTARIA.darkened(0.12))
-	assert_ne(desenho.cor_da_peca(0), desenho.cor_da_peca(2))
 
 
 func test_unidade_tirada_da_tropa_some_no_proximo_quadro() -> void:
@@ -110,8 +241,8 @@ func test_tropa_eliminada_leva_pecas_e_numero_e_a_outra_continua_certa() -> void
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 2)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["2"]))
-	assert_eq(desenho.posicao_da_peca(0), Vector3(5, 0.6, -10))
-	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_ARQUEIRO.darkened(0.12))
+	assert_eq(desenho.posicao_da_peca(0), Vector3(5, 0, -10))
+	assert_same(desenho.textura_da_peca(0), _textura(FichaUnidade.Linha.ARQUEIRO))
 	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(6, 3.6, -10), Vector3.ONE * 0.001)
 
 
@@ -136,14 +267,13 @@ func test_de_150_para_3_unidades_so_3_pecas_visiveis() -> void:
 	assert_eq(desenho.numeros_visiveis().size(), 1)
 
 
-func test_pecas_da_mesma_cor_usam_o_mesmo_material() -> void:
+## Antes: caixas da mesma cor dividiam o material. Agora: sprites da mesma linha dividem a folha.
+func test_pecas_da_mesma_linha_usam_a_mesma_folha() -> void:
 	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	desenho.atualizar(partida.tropas.em_campo)
-	var a := (desenho.get_child(0) as MeshInstance3D).material_override
-	var b := (desenho.get_child(1) as MeshInstance3D).material_override
-	var c := (desenho.get_child(2) as MeshInstance3D).material_override
-	assert_same(a, b)
-	assert_not_same(a, c)
+	var pecas := _sprites()
+	assert_same(pecas[0].texture, pecas[1].texture)
+	assert_not_same(pecas[0].texture, pecas[2].texture)
 
 
 func test_o_numero_e_um_label_virado_para_a_camera_sem_teste_de_profundidade() -> void:
@@ -174,17 +304,15 @@ func test_tropa_do_meio_eliminada_as_pecas_seguintes_sao_da_terceira() -> void:
 	_pos(primeira, [Vector2(0, -10), Vector2(1, -10)])
 	_pos(terceira, [Vector2(8, -10), Vector2(9, -10)])
 	desenho.atualizar(partida.tropas.em_campo)
-	var malha_da_infantaria := _pecas()[2].mesh
-	assert_ne(_pecas()[4].mesh, malha_da_infantaria)
+	assert_same(_sprites()[4].texture, _textura(FichaUnidade.Linha.CAVALARIA))
 	partida.tropas.em_campo.erase(segunda)
 	desenho.atualizar(partida.tropas.em_campo)
 	assert_eq(desenho.pecas_visiveis(), 4)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1", "3"]))
-	assert_eq(desenho.posicao_da_peca(2), Vector3(8, 0.75, -10))
-	assert_eq(desenho.cor_da_peca(2), DesenhoDeTropas.COR_CAVALARIA.lightened(0.18))
-	var peca_da_terceira := _pecas()[2]
-	assert_eq((peca_da_terceira.mesh as BoxMesh).size, Vector3(1.0, 1.5, 1.4))
-	assert_false(_pecas()[4].visible)
+	assert_eq(desenho.posicao_da_peca(2), Vector3(8, 0, -10))
+	assert_same(desenho.textura_da_peca(2), _textura(FichaUnidade.Linha.CAVALARIA))
+	assert_same(_sprites()[2].texture, _textura(FichaUnidade.Linha.CAVALARIA))
+	assert_false(_sprites()[4].visible)
 
 
 ## A vista enquadrada num SubViewport de 1080 x 1920, como na tela.
@@ -283,17 +411,19 @@ func test_quadro_parado_nao_grava_posicao_de_peca_nem_de_numero() -> void:
 	desenho.atualizar(partida.tropas.em_campo)
 	# A unidade andou: a peça dela e o número (no centro da tropa) mudaram de lugar.
 	assert_eq(desenho.posicoes_gravadas(), antes + 2)
-	assert_eq(desenho.posicao_da_peca(0), Vector3(2, 0.6, -10))
+	assert_eq(desenho.posicao_da_peca(0), Vector3(2, 0, -10))
 
 
-func test_a_cor_vem_da_tabela_por_linha_e_paridade_e_nao_cria_material_no_quadro() -> void:
-	var primeira := _tropa(_fichas([Fabrica.infantaria()]))
-	var segunda := _tropa(_fichas([Fabrica.infantaria()]))
-	assert_ne(primeira.id % 2, segunda.id % 2)
-	desenho.atualizar(partida.tropas.em_campo)
-	var materiais_antes := [desenho.get_child(0).material_override, desenho.get_child(1).material_override]
-	for _i in 5:
-		desenho.atualizar(partida.tropas.em_campo)
-	assert_same(desenho.get_child(0).material_override, materiais_antes[0])
-	assert_same(desenho.get_child(1).material_override, materiais_antes[1])
-	assert_ne(desenho.get_child(0).material_override, desenho.get_child(1).material_override)
+## Antes: o material vinha da tabela e não era criado no quadro. Agora: a folha é a mesma de quadro em
+## quadro e a região só é gravada quando o quadro da animação muda.
+func test_a_folha_nao_e_trocada_e_a_regiao_so_e_gravada_quando_o_quadro_muda() -> void:
+	_tropa(_fichas([Fabrica.infantaria()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var textura := _sprites()[0].texture
+	var antes := desenho.regioes_gravadas()
+	for i in 5:
+		desenho.atualizar(partida.tropas.em_campo, 0.01 * (i + 1))
+	assert_same(_sprites()[0].texture, textura)
+	assert_eq(desenho.regioes_gravadas(), antes, "mesmo quadro da animação")
+	desenho.atualizar(partida.tropas.em_campo, 0.11)
+	assert_eq(desenho.regioes_gravadas(), antes + 1)

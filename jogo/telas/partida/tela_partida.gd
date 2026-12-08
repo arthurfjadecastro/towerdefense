@@ -121,6 +121,9 @@ func _ready() -> void:
 	desenho_de_tropas = DesenhoDeTropas.new()
 	desenho_de_tropas.name = "DesenhoDeTropas"
 	add_child(desenho_de_tropas)
+	# Cada lado vira para a peça do alvo desenhada pelo outro (#197).
+	desenho.desenho_de_tropas = desenho_de_tropas
+	desenho_de_tropas.desenho_de_inimigos = desenho
 	desenho_da_bandeira = DesenhoDaBandeira.new()
 	desenho_da_bandeira.name = "DesenhoDaBandeira"
 	add_child(desenho_da_bandeira)
@@ -198,9 +201,13 @@ func _process(delta: float) -> void:
 		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	else:
 		partida.avancar(delta)
-	_leituras.receber(partida.recolher_eventos(), delta)
+	var eventos := partida.recolher_eventos()
+	_leituras.receber(eventos, delta)
+	desenho.receber_eventos(eventos)
+	desenho_de_tropas.receber_eventos(eventos)
 	desenho.atualizar(partida.inimigos,
-			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta)
+			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta,
+			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
@@ -232,7 +239,7 @@ func _atualizar_tropas_e_bandeira() -> void:
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
-	desenho_de_tropas.atualizar(partida.tropas.em_campo)
+	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
 
