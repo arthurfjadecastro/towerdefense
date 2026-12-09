@@ -36,13 +36,31 @@ func test_comeca_parada_de_frente() -> void:
 	assert_eq(a.direcao, SUL)
 
 
-func test_parado_e_em_laco_a_10_quadros_por_segundo() -> void:
+## O `parado` é pose fixa: o primeiro quadro da linha, sempre, para qualquer id. A arte gerada
+## redesenha o corpo inteiro a cada quadro, e em laço as pernas pareciam correr no lugar.
+func test_parado_e_pose_fixa_no_primeiro_quadro_para_qualquer_id() -> void:
+	for id in [1, 2, 3, 7, 12]:
+		var a := _nova(id)
+		for passo in 61:
+			var agora := passo * 0.05
+			a.observar(agora, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
+			assert_eq(a.estado, E.PARADO)
+			assert_eq(a.quadro(agora), 0, "id %d em %.2f s" % [id, agora])
+			if a.quadro(agora) != 0:
+				break
+
+
+## Voltando a andar, o `andar` troca de quadro a 10 por segundo, como antes.
+func test_parado_que_volta_a_andar_troca_de_quadro_no_andar() -> void:
 	var a := _nova(12)
-	var primeiro := a.quadro(0.0)
-	a.observar(0.1, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
-	assert_eq(a.quadro(0.1), (primeiro + 1) % 4)
-	a.observar(0.4, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
-	assert_eq(a.quadro(0.4), primeiro, "volta ao primeiro depois dos 4 quadros")
+	a.observar(1.0, Vector2.ZERO, Vector2.ZERO, 0, 100.0)
+	a.observar(1.05, Vector2(0, -0.1), Vector2.ZERO, 0, 100.0)
+	assert_eq(a.estado, E.ANDAR)
+	var primeiro := a.quadro(1.05)
+	a.observar(1.15, Vector2(0, -0.2), Vector2.ZERO, 0, 100.0)
+	assert_eq(a.quadro(1.15), (primeiro + 1) % 6)
+	a.observar(1.65, Vector2(0, -0.7), Vector2.ZERO, 0, 100.0)
+	assert_eq(a.quadro(1.65), primeiro, "volta ao primeiro depois dos 6 quadros")
 
 
 func test_anda_enquanto_a_posicao_muda_virado_para_onde_vai() -> void:
@@ -206,10 +224,17 @@ func test_tempo_parado_congela_estado_e_quadro() -> void:
 	assert_eq(a.quadro(0.05), quadro)
 
 
+## Uma unidade da lista, já andando (o `andar` é o laço).
+func _andando(id: int) -> AnimacaoDaUnidade:
+	var a := AnimacaoDaUnidade.new(id, arte, 0.0, Vector2.ZERO, 0, 100.0)
+	a.observar(0.001, Vector2(0, -0.1), Vector2.ZERO, 0, 100.0)
+	return a
+
+
 func test_unidades_diferentes_comecam_o_laco_em_quadros_diferentes() -> void:
 	var quadros: Array[int] = []
 	for id in [1, 2, 3]:
-		quadros.append(AnimacaoDaUnidade.new(id, arte, 0.0, Vector2.ZERO, 0, 100.0).quadro(0.0))
+		quadros.append(_andando(id).quadro(0.0))
 	assert_ne(quadros[0], quadros[1])
 	assert_ne(quadros[1], quadros[2])
 
@@ -219,7 +244,7 @@ func test_unidades_diferentes_comecam_o_laco_em_quadros_diferentes() -> void:
 func test_unidades_em_laco_trocam_de_quadro_em_instantes_diferentes() -> void:
 	var lista: Array[AnimacaoDaUnidade] = []
 	for id in range(1, 11):
-		lista.append(AnimacaoDaUnidade.new(id, arte, 0.0, Vector2.ZERO, 0, 100.0))
+		lista.append(_andando(id))
 	var antes: Array[int] = []
 	for a in lista:
 		antes.append(a.quadro(0.0))

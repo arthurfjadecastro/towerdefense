@@ -471,13 +471,35 @@ func test_quadro_parado_nao_grava_posicao_de_peca_nem_de_numero() -> void:
 ## A folha é a mesma de quadro em quadro e a região só é gravada quando o quadro da animação muda.
 func test_a_folha_nao_e_trocada_e_a_regiao_so_e_gravada_quando_o_quadro_muda() -> void:
 	# A unidade de id 1 troca de quadro em 0,038 s + 0,1 s × k (`AnimacaoDaUnidade.FRACAO_POR_ID`).
-	_tropa(_fichas([Fabrica.infantaria()]))
+	# Ela anda (`andar` em laço) um pouco a cada quadro da tela.
+	var tropa := _tropa(_fichas([Fabrica.infantaria()]))
+	var inicio := tropa.unidades[0].pos
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	_pos(tropa, [inicio + Vector2(0, -0.01)])
 	desenho.atualizar(partida.tropas.em_campo, 0.04)
+	assert_eq(desenho.animacao_da_unidade(tropa.unidades[0].id).estado, E.ANDAR)
 	var textura := _sprites()[0].texture
 	var antes := desenho.regioes_gravadas()
 	for i in 5:
+		_pos(tropa, [inicio + Vector2(0, -0.01 * (i + 2))])
 		desenho.atualizar(partida.tropas.em_campo, 0.04 + 0.01 * (i + 1))
 	assert_same(_sprites()[0].texture, textura)
 	assert_eq(desenho.regioes_gravadas(), antes, "mesmo quadro da animação")
+	_pos(tropa, [inicio + Vector2(0, -0.07)])
 	desenho.atualizar(partida.tropas.em_campo, 0.14)
 	assert_eq(desenho.regioes_gravadas(), antes + 1)
+
+
+## Parada na mesma direção, a unidade mostra a pose fixa (o primeiro quadro do `parado`) e a região
+## não é regravada, quadro após quadro, por segundos de jogo.
+func test_parada_a_regiao_e_o_primeiro_quadro_e_nao_e_regravada() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var antes := desenho.regioes_gravadas()
+	for quadro in range(1, 181):
+		desenho.atualizar(partida.tropas.em_campo, quadro / 60.0)
+	assert_eq(desenho.regioes_gravadas(), antes, "nenhuma região regravada em 3 s parada")
+	for i in tropa.unidades.size():
+		var linha := tropa.unidades[i].ficha.linha
+		assert_eq(desenho.animacao_da_unidade(tropa.unidades[i].id).estado, E.PARADO)
+		assert_eq(desenho.regiao_da_peca(i), _arte(linha).regiao(E.PARADO, DirecaoDaArte.NORTE, 0))

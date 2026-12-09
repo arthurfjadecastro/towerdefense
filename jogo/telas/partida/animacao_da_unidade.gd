@@ -9,7 +9,9 @@ extends RefCounted
 ##    `espera`; a tela vê a espera subir. Virado para o alvo.
 ## 3. `defender`: uma vez, quando a `vida` cai, se não está no meio de um `atacar`.
 ## 4. `andar`: em laço, enquanto a posição muda. Virado para onde vai.
-## 5. `parado`: em laço, no resto do tempo; virado para o alvo, se tem.
+## 5. `parado`: no resto do tempo, pose fixa (o primeiro quadro da linha); virado para o alvo, se tem.
+##    A arte gerada redesenha o corpo inteiro a cada quadro do `parado`, e em laço as pernas pareciam
+##    correr no lugar.
 ## O tempo é o de jogo (`tempo_de_jogo`): para na pausa e dobra em 2x.
 
 enum Estado { PARADO, ANDAR, ATACAR, DEFENDER, MORRER }
@@ -29,8 +31,8 @@ const TEMPO_DO_APAGAR := 0.5
 ## As tropas só mudam de posição de passo em passo (20 por segundo) e a tela desenha mais quadros que
 ## isso: parada por menos que este tempo de jogo, a unidade ainda está andando.
 const TEMPO_PARA_PARAR := 0.15
-## Unidades de ids seguidos começam o laço tantos quadros adiante uma da outra, para a tropa não
-## marchar em uníssono.
+## No `andar`, unidades de ids seguidos começam o laço tantos quadros adiante uma da outra, para a
+## tropa não marchar em uníssono.
 const DESVIO_POR_ID := 3
 ## E trocam de quadro em instantes diferentes: cada uma ganha uma fração de quadro a partir do id
 ## (múltiplos da razão áurea, que se espalham por igual), para as regiões não serem regravadas todas
@@ -137,8 +139,10 @@ func morrer(agora: float) -> void:
 func quadro(agora: float) -> int:
 	if arte == null:
 		return 0
+	if estado == Estado.PARADO:
+		return 0
 	var quantos := arte.quadros(estado, direcao)
-	if estado == Estado.PARADO or estado == Estado.ANDAR:
+	if estado == Estado.ANDAR:
 		var desvio := id * DESVIO_POR_ID + fposmod(id * FRACAO_POR_ID, 1.0)
 		return posmod(floori(agora * QUADROS_POR_SEGUNDO + desvio + FOLGA), quantos)
 	return clampi(floori((agora - _inicio) * QUADROS_POR_SEGUNDO + FOLGA), 0, quantos - 1)
