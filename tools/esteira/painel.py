@@ -243,8 +243,7 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     if 'pages' in vieram:
         p.link_dia = (vieram['pages'] or {}).get('html_url')
     if _derruba_a_coleta(falha, vieram):  # o que já veio aparece, inclusive o andamento do marco
-        if 'prs' in vieram:
-            p.prs = vieram['prs'] or []
+        # Os PRs não: sem a origem (Etapa 2), um PR do John pareceria do agente ("Homologar").
         if 'abertas' in vieram:
             p.abertas = _sem_prs(vieram['abertas'] or [])
         if 'marco' in vieram:
@@ -574,6 +573,11 @@ def _abertas_conhecidas(p: Painel) -> bool:
     return not p.faltou and not p.erro
 
 
+def _lista_de_abertas_completa(p: Painel) -> bool:
+    """Só a lista de issues abertas veio inteira (outra parte da coleta pode ter ficado de fora)."""
+    return not p.erro and ISSUES_ABERTAS not in p.faltou
+
+
 def aviso_de_coleta(p: Painel) -> str | None:
     """O aviso de coleta incompleta, com o que ficou de fora porque o prazo acabou (#194)."""
     if not p.faltou:
@@ -776,7 +780,10 @@ def _para_testar(p: Painel) -> bool:
 
 
 def _marco_pode_fechar(p: Painel) -> bool:
-    """O marco atual tem issues e nenhuma está aberta (aberta com `futuro` não conta)."""
+    """O marco atual tem issues e nenhuma está aberta (aberta com `futuro` não conta). Só com a
+    lista do marco completa: pela metade, uma issue aberta pode ter ficado de fora."""
+    if p.erro or ISSUES_DO_MARCO in p.faltou:
+        return False
     return bool(p.issues_marco) and not any(
         i.get('state') == 'open' and 'futuro' not in _labels(i) for i in p.issues_marco)
 
@@ -815,15 +822,25 @@ def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
     return [(e, contagem[e]) for e in [*ETAPAS, 'sem etapa'] if e in contagem]
 
 
+def _autorizadas_da_fila(p: Painel) -> list[dict]:
+    """As issues abertas autorizadas (`pronto-para-agente`), sem `epico`, `decisao` nem `bloqueado`."""
+    return [i for i in p.abertas
+            if 'pull_request' not in i and i.get('state', 'open') == 'open'
+            and 'pronto-para-agente' in _labels(i)
+            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}]
+
+
 def proxima_da_fila(p: Painel) -> dict | None:
     """A próxima atividade: a issue aberta autorizada (`pronto-para-agente`), sem `epico`, `decisao`,
     `bloqueado` nem dependência aberta, de maior prioridade; no empate, a de menor número (#211)."""
-    candidatas = [i for i in p.abertas
-                  if 'pull_request' not in i and i.get('state', 'open') == 'open'
-                  and 'pronto-para-agente' in _labels(i)
-                  and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
-                  and not bloqueios(p, i)]
+    candidatas = [i for i in _autorizadas_da_fila(p) if not bloqueios(p, i)]
     return min(candidatas, key=chave_prioridade, default=None)
+
+
+def _proxima_confiavel(p: Painel) -> bool:
+    """A próxima da fila só sai com as dependências conferidas. Se faltou parte da coleta, `bloqueios`
+    conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
+    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _autorizadas_da_fila(p))
 
 
 def _curto(titulo: str, limite: int = 40) -> str:
@@ -854,14 +871,15 @@ def renderizar(p: Painel) -> str:
     numerados = [i for i in itens if i.numero is not None]
     if numerados:
         linhas.append(f"ESPERANDO VOCÊ     {len(numerados)} {'item' if len(numerados) == 1 else 'itens'}")
-    if _abertas_conhecidas(p):  # sem a lista de abertas, nem a fila nem a próxima são confiáveis
+    if _lista_de_abertas_completa(p):  # sem a lista de abertas, nem a fila nem a próxima são confiáveis
         fila = fila_por_etapa(p)
         if fila:
             linhas.append('FILA               ' + ' · '.join(f'{etapa} {n}' for etapa, n in fila))
-        proxima = proxima_da_fila(p)
-        texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
-                 else 'nenhuma atividade autorizada')
-        linhas.append(f'PRÓXIMA DA FILA    {texto}')
+        if _proxima_confiavel(p):
+            proxima = proxima_da_fila(p)
+            texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
+                     else 'nenhuma atividade autorizada')
+            linhas.append(f'PRÓXIMA DA FILA    {texto}')
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
     if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
         fechadas = sum(1 for i in historias if i.get('state') == 'closed')

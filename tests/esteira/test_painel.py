@@ -98,6 +98,22 @@ class TestMenu(unittest.TestCase):
         self.assertNotIn('Fechar o marco', montar_menu(coleta(issues=[])))
         self.assertNotIn('Fechar o marco', montar_menu(coleta(marco={})))
 
+    def test_fechar_o_marco_so_com_a_lista_do_marco_completa(self):
+        """100 fechadas na página 1: a página seguinte pode ter issue aberta. Sem ela, nada de fechar."""
+        fechadas = [issue(n, ['historia', 'marco-1'], state='closed') for n in range(1, 101)]
+        seguinte = ('GET', f'{MARCO_PAG}&page=2')
+        casos = {'pagina seguinte lenta': (FakeGitHub, {seguinte: GitHubLento('GitHub lento; tente de novo')}),
+                 'coleta caida': (FakeGitHub, {seguinte: GitHubIndisponivel('gh: HTTP 500')}),
+                 'coleta caida na etapa 1': (TodasNoLote, {DECISAO: GitHubIndisponivel('gh: HTTP 500')})}
+        for nome, (classe, extra) in casos.items():
+            with self.subTest(caso=nome):
+                p = coletar(classe(respostas(issues=fechadas, extra=extra)), 'Arthur', False, dict(MARCO_1))
+                self.assertTrue(p.erro or ISSUES_DO_MARCO in p.faltou)
+                self.assertNotIn('Fechar o marco', montar_menu(p))
+        # controle: a página seguinte veio (vazia) e a lista está completa
+        p = coletar(FakeGitHub(respostas(issues=fechadas, extra={seguinte: []})), 'Arthur', False, dict(MARCO_1))
+        self.assertIn('Fechar o marco', montar_menu(p))
+
     def test_aberta_com_futuro_nao_impede_fechar_o_marco(self):
         itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['marco-1', 'futuro'])]
         self.assertIn('Fechar o marco', montar_menu(coleta(issues=itens)))
@@ -853,10 +869,49 @@ class TestFilaPorEtapa(unittest.TestCase):
 
     def test_linhas_vem_depois_de_esperando_e_antes_de_andamento(self):
         itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['historia', 'marco-1'])]
-        linhas = self._texto([issue(3, ['refinando'])], issues=itens).splitlines()
+        para_autorizar = issue(3, ['historia', 'refinando', 'P1'], corpo='## Critérios de aceite\n- [ ] x\n')
+        linhas = self._texto([para_autorizar, issue(4, ['pronto-para-agente', 'P2'])], issues=itens).splitlines()
+        self.assertIn('Autorizar: #3 Issue 3', [i.texto for i in esperando(coleta(
+            extra={ABERTAS: [para_autorizar]}))])
         inicio = lambda prefixo: next(n for n, l in enumerate(linhas) if l.startswith(prefixo))
-        self.assertEqual(inicio('PRÓXIMA DA FILA'), inicio('FILA ') + 1)
-        self.assertEqual(inicio('ANDAMENTO'), inicio('PRÓXIMA DA FILA') + 1)
+        ordem = [inicio(x) for x in ('ESPERANDO VOCÊ', 'FILA ', 'PRÓXIMA DA FILA', 'ANDAMENTO')]
+        self.assertEqual(ordem, list(range(ordem[0], ordem[0] + 4)), '\n'.join(linhas))
+        self.assertEqual(linhas[ordem[0]], 'ESPERANDO VOCÊ     1 item')
+
+    def _com_falta(self, abertas, extra):
+        """Coleta em que as abertas vêm inteiras e outra parte fica de fora."""
+        return coletar(FakeGitHub(respostas(extra={ABERTAS: abertas, **extra})), 'Arthur', False, dict(MARCO_1))
+
+    PRS_LENTOS = {('GET', f'{R}/pulls?state=open&per_page=100'): [pr(n) for n in range(1000, 1100)],
+                  ('GET', f'{R}/pulls?state=open&per_page=100&page=2'): GitHubLento('lento')}
+    MARCO_LENTO = {('GET', MARCO_PAG): [issue(n, ['tarefa', 'marco-1'], state='closed') for n in range(1, 101)],
+                   ('GET', f'{MARCO_PAG}&page=2'): GitHubLento('lento')}
+
+    def test_fila_e_proxima_aparecem_quando_so_outra_parte_faltou(self):
+        abertas = [issue(3, ['entrada']), issue(40, ['pronto-para-agente', 'P0'])]
+        for nome, extra, falta in (('PRs abertos', self.PRS_LENTOS, PRS_ABERTOS),
+                                   ('issues do marco', self.MARCO_LENTO, ISSUES_DO_MARCO)):
+            with self.subTest(faltou=nome):
+                p = self._com_falta(abertas, extra)
+                self.assertEqual(p.faltou, [falta])
+                texto = renderizar(p)
+                self.assertIn('FILA               entrada 1 · pronto-para-agente 1', texto)
+                self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', texto)
+                p = self._com_falta([issue(3, ['entrada'])], extra)
+                self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
+
+    def test_proxima_some_se_a_dependencia_nao_deu_para_conferir(self):
+        """Com outra parte faltando, a dependência conta como aberta (falha fechado): a #40 pode ser
+        a próxima de verdade, então a linha não aponta outra no lugar dela. A FILA continua."""
+        abertas = [issue(40, ['pronto-para-agente', 'P0'], corpo='Depende de: #99'),
+                   issue(41, ['pronto-para-agente', 'P3'])]
+        for nome, extra in (('PRs abertos', self.PRS_LENTOS), ('issues do marco', self.MARCO_LENTO)):
+            with self.subTest(faltou=nome):
+                texto = renderizar(self._com_falta(abertas, extra))
+                self.assertIn('FILA               pronto-para-agente 2', texto)
+                self.assertNotIn('PRÓXIMA DA FILA', texto)
+        # controle: com a coleta inteira, a #99 está fechada e a #40 é a próxima
+        self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', renderizar(self._com_falta(abertas, {})))
 
     def test_coleta_incompleta_esconde_as_duas_linhas(self):
         gh = TodasNoLote(respostas(extra={ABERTAS: GitHubLento('lento')}))
@@ -1741,14 +1796,21 @@ class TestIssuesDoMarcoLentas(unittest.TestCase):
         self.assertNotIn('marcos', _ESSENCIAIS)
         self.assertEqual(ISSUES_DO_MARCO, 'issues do marco')
 
-    def test_erro_que_nao_e_lentidao_guarda_prs_e_abertas(self):
+    def test_erro_que_nao_e_lentidao_guarda_as_abertas_e_nao_os_prs(self):
         gh = FakeGitHub(respostas(prs=[pr(7)], extra={
             ('GET', MARCO_PAG): GitHubIndisponivel('gh: HTTP 500'), ABERTAS: [aberta(4)]}))
         p = coletar(gh, 'Arthur', False, dict(MARCO_1))
         self.assertEqual(p.erro, 'gh: HTTP 500')
-        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual(p.prs, [])  # sem a origem, um PR do John pareceria do agente
         self.assertEqual([x['number'] for x in p.abertas], [4])
         self.assertEqual(p.issues_marco, [])
+
+    def test_coleta_caida_nao_mostra_pr_do_john_como_homologar(self):
+        gh = TodasNoLote(respostas(prs=[pr(7, ['homologacao'])], extra={
+            **PR_JOHN, DECISAO: GitHubIndisponivel('gh: HTTP 500'), ABERTAS: [aberta(4)]}))
+        p = coletar(gh, 'Arthur', False, dict(MARCO_1))
+        self.assertEqual(p.erro, 'gh: HTTP 500')
+        self.assertFalse([i for i in esperando(p) if i.numero == 7])
 
     def test_erro_que_nao_e_lentidao_guarda_as_issues_do_marco_que_vieram(self):
         h = issue(9, ['historia', 'marco-1'], state='closed')
@@ -1757,7 +1819,7 @@ class TestIssuesDoMarcoLentas(unittest.TestCase):
         p = coletar(gh, 'Arthur', False, dict(MARCO_1))
         self.assertEqual(p.erro, 'gh: HTTP 500')
         self.assertEqual([x['number'] for x in p.issues_marco], [9, 10])
-        self.assertEqual([x['number'] for x in p.prs], [7])
+        self.assertEqual(p.prs, [])
         self.assertEqual([x['number'] for x in p.abertas], [4])
         self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1', renderizar(p).splitlines())
 
