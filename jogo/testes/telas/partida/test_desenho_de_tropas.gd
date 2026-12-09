@@ -161,6 +161,32 @@ func test_o_golpe_avanca_so_o_sprite() -> void:
 	assert_eq(desenho.posicao_do_numero(0), numero)
 
 
+## O arqueiro que atira de longe não tem `alvo`, e a `mira` dele nasce e se apaga dentro do passo: a
+## tela vira o arqueiro pela flecha que ele acabou de lançar. Pelo núcleo de verdade: um arqueiro
+## parado e um inimigo parado a nordeste dele, ao alcance, sem bloqueio.
+func test_o_arqueiro_que_atira_de_longe_vira_para_onde_atirou() -> void:
+	var tropa := _tropa(_fichas([Fabrica.arqueiro()]))
+	var arqueiro := tropa.unidades[0]
+	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.fora_da_rota = true
+	inimigo.pos = Vector2(2.0, -17.2)
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var animacao := desenho.animacao_da_unidade(arqueiro.id)
+	for _i in 40:
+		partida.avancar_passo()
+		var eventos := partida.recolher_eventos()
+		desenho.receber_eventos(eventos)
+		desenho.receber_flechas(partida.projeteis.em_voo)
+		desenho.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		if animacao.estado == E.ATACAR:
+			break
+	assert_eq(animacao.estado, E.ATACAR, "o arqueiro atirou")
+	assert_eq(arqueiro.alvo, 0, "atirou de longe, sem bloquear")
+	var esperada := DirecaoDaArte.de(inimigo.pos - arqueiro.pos, -1)
+	assert_ne(esperada, DirecaoDaArte.NORTE, "o teste não vale se o alvo está para onde ele já olhava")
+	assert_eq(animacao.direcao, esperada)
+
+
 func test_quem_morre_vira_corpo_e_some_depois_de_tempo_do_corpo() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
 	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])

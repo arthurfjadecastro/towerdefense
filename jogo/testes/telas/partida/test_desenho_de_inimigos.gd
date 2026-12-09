@@ -343,6 +343,42 @@ func test_o_golpe_avanca_so_o_sprite() -> void:
 	assert_eq(desenho.ponto_desenhado(1), ponto)
 
 
+## O arqueiro inimigo que atira não tem bloqueador nem presa, e a `mira` dele nasce e se apaga dentro
+## do passo: a tela vira o arqueiro pela flecha que ele lançou (a flecha guarda o atirador). Pelo
+## núcleo de verdade: um arqueiro grego parado a nordeste de uma tropa parada, ao alcance.
+func test_o_arqueiro_inimigo_vira_para_onde_atirou() -> void:
+	var partida := Partida.new(fase)
+	desenho.montar(partida.mapa, fase.largura_da_rota)
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	var ficha := Fabrica.inimigo(0.0)
+	ficha.linha = ARQUEIRO
+	ficha.a_distancia = true
+	ficha.bloqueio = 0
+	ficha.raio = 7.0
+	ficha.velocidade_do_projetil = 20.0
+	var arqueiro := partida.criar_inimigo(ficha, 0)
+	arqueiro.fora_da_rota = true
+	arqueiro.pos = tropa.unidades[0].pos + Vector2(4, -4)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
+	var animacao := desenho.animacao_do_inimigo(arqueiro.id)
+	for _i in 40:
+		partida.avancar_passo()
+		desenho.receber_eventos(partida.recolher_eventos())
+		desenho.receber_flechas(partida.projeteis.em_voo)
+		desenho.atualizar(partida.inimigos, 0.0, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		if animacao.estado == E.ATACAR:
+			break
+	assert_eq(animacao.estado, E.ATACAR, "o arqueiro atirou")
+	assert_eq(arqueiro.bloqueador, 0)
+	assert_eq(arqueiro.presa, 0)
+	var flechas := partida.projeteis.em_voo.filter(func(p: Projetil) -> bool: return p.atirador == arqueiro.id)
+	assert_eq(flechas.size(), 1)
+	var alvo: Unidade = tropa.unidades[0] if flechas[0].alvo == tropa.unidades[0].id else tropa.unidades[1]
+	var esperada := DirecaoDaArte.de(alvo.pos - arqueiro.pos, -1)
+	assert_ne(esperada, DirecaoDaArte.SUL, "o teste não vale se o alvo está para onde ele já olhava")
+	assert_eq(animacao.direcao, esperada)
+
+
 func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
 	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
 	var chega := _inimigo(2, 1, 5.0)

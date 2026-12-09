@@ -54,7 +54,7 @@ var _posicoes_gravadas := 0
 
 
 func _init() -> void:
-	_lado = AnimacaoDoLado.new(self, Evento.Tipo.UNIDADE_MORREU, DirecaoDaArte.NORTE)
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.UNIDADE_MORREU, DirecaoDaArte.NORTE, FichaUnidade.Lado.INIMIGO)
 	for linha in TAMANHOS:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
@@ -75,6 +75,12 @@ func regioes_gravadas() -> int:
 ## Os eventos do quadro: quem morreu (`UNIDADE_MORREU`) vira corpo no próximo `atualizar`.
 func receber_eventos(eventos: Array[Evento]) -> void:
 	_lado.receber_eventos(eventos)
+
+
+## As flechas em voo depois dos passos do quadro (`partida.projeteis.em_voo`): o arqueiro que atirou
+## de longe vira para onde atirou (ver `AnimacaoDoLado`).
+func receber_flechas(em_voo: Array[Projetil]) -> void:
+	_lado.receber_flechas(em_voo)
 
 
 ## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão (ver
@@ -218,8 +224,10 @@ func _desenhar_unidade(unidade: Unidade, agora: float, tamanho_do_pixel: float) 
 		peca = _caixa(_caixas_usadas, linha)
 		_caixas_usadas += 1
 		posicao.y = (TAMANHOS[linha] as Vector3).y / 2.0
-	var animacao := _lado.observar(unidade.id, arte, agora, posicao, _para_o_alvo(unidade), unidade.espera,
-			unidade.vida)
+	var para_o_alvo := _para_o_alvo(unidade)
+	var animacao := _lado.observar(unidade.id, arte, agora, posicao, para_o_alvo, unidade.espera, unidade.vida)
+	if para_o_alvo == Vector2.ZERO and unidade.ficha.a_distancia:
+		_lado.virar_quem_atirou(animacao, agora)
 	if arte != null:
 		if _lado.pintar(peca as Sprite3D, animacao, agora, tamanho_do_pixel):
 			_posicoes_gravadas += 1

@@ -99,7 +99,7 @@ class Marca:
 
 
 func _init() -> void:
-	_lado = AnimacaoDoLado.new(self, Evento.Tipo.INIMIGO_MORREU, DirecaoDaArte.SUL)
+	_lado = AnimacaoDoLado.new(self, Evento.Tipo.INIMIGO_MORREU, DirecaoDaArte.SUL, FichaUnidade.Lado.JOGADOR)
 
 
 ## Montar de novo apaga o que a chamada anterior criou.
@@ -133,9 +133,23 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 				_novo_material(_cor_de(linha, 3).darkened(ESCURECER_NO_GRUPO))]
 
 
-## Os eventos do quadro: quem morreu (`INIMIGO_MORREU`) vira corpo no próximo `atualizar`.
+## Os eventos do quadro: quem morreu (`INIMIGO_MORREU`) vira corpo no próximo `atualizar`; a flecha de
+## arqueiro inimigo que chegou (`UNIDADE_ATINGIDA_DE_LONGE`) diz para onde ele atirou.
 func receber_eventos(eventos: Array[Evento]) -> void:
 	_lado.receber_eventos(eventos)
+	if desenho_de_tropas == null:
+		return
+	for evento in eventos:
+		if evento.tipo == Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE and evento.inimigo != 0:
+			var ponto := desenho_de_tropas.ponto_da_unidade(evento.valor)
+			if ponto != Vector2.INF:
+				_lado.acrescentar_tiro(evento.inimigo, Vector2.INF, ponto)
+
+
+## As flechas em voo depois dos passos do quadro (`partida.projeteis.em_voo`): o arqueiro que atirou
+## de longe vira para onde atirou (ver `AnimacaoDoLado`).
+func receber_flechas(em_voo: Array[Projetil]) -> void:
+	_lado.receber_flechas(em_voo)
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
@@ -156,8 +170,11 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		var posicao := _posicao_de(inimigo, avanco_em_u, delta)
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
 		var arte: ArteDaUnidade = _artes[linha]
-		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, _para_o_alvo(inimigo, posicao),
-				inimigo.espera, inimigo.vida, modulado_de(inimigo.ficha.nivel, escuro))
+		var para_o_alvo := _para_o_alvo(inimigo, posicao)
+		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, para_o_alvo, inimigo.espera, inimigo.vida,
+				modulado_de(inimigo.ficha.nivel, escuro))
+		if para_o_alvo == Vector2.ZERO and inimigo.ficha.a_distancia:
+			_lado.virar_quem_atirou(animacao, agora)
 		if arte != null:
 			if _lado.pintar(peca as Sprite3D, animacao, agora, _tamanho_do_pixel):
 				_posicoes_gravadas += 1

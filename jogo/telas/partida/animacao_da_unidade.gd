@@ -115,6 +115,20 @@ func observar(agora: float, pos: Vector2, para_o_alvo: Vector2, espera: int, vid
 		direcao = DirecaoDaArte.de(para_o_alvo, direcao)
 
 
+## Começou um `atacar` na observação de `agora`.
+func golpeou_em(agora: float) -> bool:
+	return estado == Estado.ATACAR and _inicio == agora
+
+
+## Vira o golpe em curso para `rumo` (do ponto da unidade ao alvo); zero não muda nada. Para quem
+## atira de longe, cujo alvo a tela só conhece pela flecha.
+func virar_o_golpe_para(rumo: Vector2) -> void:
+	if rumo == Vector2.ZERO:
+		return
+	direcao = DirecaoDaArte.de(rumo, direcao)
+	_rumo_do_golpe = rumo.normalized()
+
+
 func morrer(agora: float) -> void:
 	_comecar(Estado.MORRER, agora)
 
