@@ -51,6 +51,9 @@ const ESCURECER_NO_GRUPO := 0.3
 ## Quando o desvio da peça (faixa da rota, lugar no grupo) muda, ela vai do ponto antigo ao novo
 ## nesse tempo real, em vez de saltar.
 const TEMPO_DA_SUAVIZACAO := 0.2
+## Folga, em segundos de jogo, na conta de quem andou no último passo: o tempo de jogo é uma soma de
+## frações e não pode fazer quem anda parecer parado.
+const FOLGA_DO_PASSO := 0.0001
 
 ## De onde vêm as folhas (os testes põem as suas antes de `montar`).
 var folhas := FolhasDasUnidades.padrao()
@@ -96,6 +99,9 @@ class Marca:
 	var andamento := 1.0
 	var visto := 0
 	var posicao := Vector3.ZERO
+	## O `s` do último quadro e o tempo de jogo do quadro em que ele mudou.
+	var s := NAN
+	var s_mudou_em := 0.0
 
 
 func _init() -> void:
@@ -153,7 +159,8 @@ func receber_flechas(em_voo: Array[Projetil]) -> void:
 
 
 ## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
-## já andou desde o último passo. `delta` é o tempo real do quadro, que conta a suavização do desvio.
+## já andou desde o último passo; só é somado a quem andou no último passo (`_andou_no_ultimo_passo`).
+## `delta` é o tempo real do quadro, que conta a suavização do desvio.
 ## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão: o
 ## mesmo `agora` em dois quadros congela as animações, e isso tem de ser de propósito (a pausa).
 func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta := TEMPO_DA_SUAVIZACAO) -> void:
@@ -167,7 +174,7 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		var linha := inimigo.ficha.linha
 		var peca := _peca(linha, _usadas[linha])
 		_usadas[linha] += 1
-		var posicao := _posicao_de(inimigo, avanco_em_u, delta)
+		var posicao := _posicao_de(inimigo, avanco_em_u, agora, delta)
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
 		var arte: ArteDaUnidade = _artes[linha]
 		var para_o_alvo := _para_o_alvo(inimigo, posicao)
@@ -333,14 +340,20 @@ func _novo_material(cor: Color) -> StandardMaterial3D:
 ## O primeiro da lista com aquela unidade como alvo define o ponto do grupo (`_pontos_dos_grupos`).
 ## Enquanto ele não chega à unidade, quem vem depois e está a mais de `ALCANCE_DO_GRUPO` dele não é
 ## espalhado: fica no ponto real.
-func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
+func _posicao_de(inimigo: Inimigo, avanco_em_u: float, agora: float, delta: float) -> Vector3:
+	var marca: Marca = _marcas.get(inimigo.id)
+	if marca == null:
+		marca = Marca.new()
+		_marcas[inimigo.id] = marca
 	var ponto := _mapa.ponto_do(inimigo)
 	var desvio := Vector2.ZERO
 	_ultimo_lugar = -1
 	# Fora do caminho (decisão #64) ele está na posição real: sem faixa nem avanço pela rota.
 	if not inimigo.fora_da_rota:
-		# O bloqueado está parado (GDD §11): adiantá-lo faria a peça tremer para a frente e para trás.
-		var avanco := 0.0 if inimigo.bloqueador != 0 else avanco_em_u * inimigo.ficha.velocidade
+		# Quem está parado na rota (o bloqueado, GDD §11; o arqueiro com a mira numa unidade, §11.4)
+		# não é adiantado: a peça iria para a frente e voltaria a cada passo, e a animação o veria andar.
+		var andou := inimigo.bloqueador == 0 and _andou_no_ultimo_passo(marca, inimigo.s, agora)
+		var avanco := avanco_em_u * inimigo.ficha.velocidade if andou else 0.0
 		ponto = _mapa.ponto_no_caminho(inimigo.rota, inimigo.s + avanco)
 		var direcao := _mapa.direcao_no_caminho(inimigo.rota, inimigo.s)
 		var perpendicular := Vector2(-direcao.y, direcao.x)
@@ -348,13 +361,23 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, delta: float) -> Vector3:
 	else:
 		_ultimo_lugar = _lugar_no_grupo(inimigo, ponto)
 		desvio = deslocamento_do_lugar(_ultimo_lugar)
-	ponto += _desvio_suavizado(inimigo.id, desvio, delta)
+	ponto += _desvio_suavizado(marca, desvio, delta)
 	var altura := 0.0
 	if _artes[inimigo.ficha.linha] == null:
 		altura = (TAMANHOS[inimigo.ficha.linha] as Vector3).y / 2.0
 	var posicao := Vector3(ponto.x, altura, ponto.y)
-	(_marcas[inimigo.id] as Marca).posicao = posicao
+	marca.posicao = posicao
 	return posicao
+
+
+## Andou pela rota no último passo: o `s` mudou há menos de um passo de jogo. Quem anda muda o `s` a
+## cada passo, e o quadro que vê a mudança vem antes do passo seguinte. A tela não tem outro jeito de
+## saber do arqueiro que parou para atirar: a `mira` dele se apaga no disparo, dentro do passo.
+func _andou_no_ultimo_passo(marca: Marca, s: float, agora: float) -> bool:
+	if s != marca.s:
+		marca.s = s
+		marca.s_mudou_em = agora
+	return agora - marca.s_mudou_em < Relogio.DURACAO_DO_PASSO + FOLGA_DO_PASSO
 
 
 ## O lugar de quem ataca a mesma unidade que outros fora do caminho, na ordem da lista (0 = o ponto
@@ -387,12 +410,9 @@ static func deslocamento_do_lugar(lugar: int) -> Vector2:
 
 ## O desvio que a peça mostra: o alvo mais o que falta do caminho desde o desvio antigo, que diminui
 ## até zero em `TEMPO_DA_SUAVIZACAO` de tempo real. Peça nova nasce já no alvo.
-func _desvio_suavizado(id: int, alvo: Vector2, delta: float) -> Vector2:
-	var marca: Marca = _marcas.get(id)
-	if marca == null:
-		marca = Marca.new()
+func _desvio_suavizado(marca: Marca, alvo: Vector2, delta: float) -> Vector2:
+	if marca.visto == 0:
 		marca.alvo = alvo
-		_marcas[id] = marca
 	marca.visto = _quadro
 	marca.andamento = minf(1.0, marca.andamento + maxf(delta, 0.0) / TEMPO_DA_SUAVIZACAO)
 	if alvo != marca.alvo:

@@ -374,6 +374,84 @@ func test_o_arqueiro_inimigo_vira_para_onde_atirou() -> void:
 	assert_eq(animacao.direcao, esperada)
 
 
+## A partida de `fase` rodada como a tela roda (`TelaPartida._process`), `quadros` quadros de 1/60 s:
+## o núcleo avança pelo relógio e o desenho é atualizado com a fração do passo. Devolve, por quadro, o
+## estado da animação e o ponto desenhado do inimigo `id`, e o `s` dele.
+func _rodar_como_a_tela(partida: Partida, id: int, quadros: int) -> Array[Dictionary]:
+	var vistos: Array[Dictionary] = []
+	var inimigo: Inimigo = partida.inimigos.filter(func(i: Inimigo) -> bool: return i.id == id)[0]
+	for _q in quadros:
+		partida.avancar(1.0 / 60.0)
+		desenho.receber_eventos(partida.recolher_eventos())
+		desenho.receber_flechas(partida.projeteis.em_voo)
+		desenho.atualizar(partida.inimigos,
+				partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * fase.velocidade_base,
+				AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), 1.0 / 60.0)
+		var animacao := desenho.animacao_do_inimigo(id)
+		vistos.append({"estado": animacao.estado, "ponto": desenho.ponto_desenhado(id), "s": inimigo.s,
+				"bloqueador": inimigo.bloqueador})
+	return vistos
+
+
+## O arqueiro grego na rota com uma unidade ao alcance não anda (GDD §11.4): a mira dele segura o `s`.
+## Mas a mira some no disparo, e a tela, sem vê-la, o adiantava pela fração do passo: o desenho ia
+## para a frente e voltava a cada passo (0,02 u por quadro, medido a 60 quadros por segundo) e a
+## animação o via andando, com as pernas correndo no lugar entre um tiro e outro. Pelo núcleo de
+## verdade, a 60 quadros por segundo, como a tela: ele anda pela rota até ter a tropa ao alcance e
+## para. No passo em que para, a tela ainda não sabe (o desenho pode ir um passo adiante e voltar uma
+## vez, e a animação fica em `andar` por `TEMPO_PARA_PARAR`); depois disso, nada anda.
+func test_o_arqueiro_inimigo_parado_atirando_na_rota_nao_treme_nem_anda() -> void:
+	var partida := Partida.new(fase)
+	desenho.montar(partida.mapa, fase.largura_da_rota)
+	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	var ficha := Fabrica.inimigo(1.0)
+	ficha.linha = ARQUEIRO
+	ficha.a_distancia = true
+	ficha.bloqueio = 0
+	ficha.raio = 7.0
+	ficha.velocidade_do_projetil = 20.0
+	var arqueiro := partida.criar_inimigo(ficha, 0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
+	var vistos := _rodar_como_a_tela(partida, arqueiro.id, 420)
+	var parou := vistos.size() - 1
+	while parou > 0 and vistos[parou - 1]["s"] == vistos[-1]["s"]:
+		parou -= 1
+	assert_gt(vistos[-1]["s"], 0.0, "andou pela rota antes de parar")
+	assert_lt(parou, 240, "o teste só vale se ele ficou parado no núcleo por 3 s ou mais")
+	assert_eq(vistos[-1]["bloqueador"], 0, "livre na rota, sem bloqueador")
+	# Um passo são 3 quadros; um passo mais `TEMPO_PARA_PARAR` cabem em 12.
+	var depois := vistos.slice(parou + 12)
+	var estados := depois.map(func(v: Dictionary) -> int: return v["estado"])
+	assert_has(estados, E.ATACAR, "ele atirou")
+	assert_does_not_have(estados, E.ANDAR, "parado no núcleo, não fica em `andar`")
+	assert_has(estados.slice(estados.rfind(E.ATACAR) + 1), E.PARADO, "entre um tiro e outro, `parado`")
+	var pontos := vistos.slice(parou + 3).map(func(v: Dictionary) -> Vector3: return v["ponto"])
+	for i in range(1, pontos.size()):
+		assert_eq(pontos[i], pontos[0], "o desenho não vai e volta (quadro %d depois de parar)" % i)
+		if pontos[i] != pontos[0]:
+			break
+
+
+## E quem anda de verdade, mesmo devagar, continua adiantado entre dois passos e em `andar`, virado
+## para onde vai.
+func test_quem_anda_devagar_na_rota_continua_adiantado_e_andando() -> void:
+	var partida := Partida.new(fase)
+	desenho.montar(partida.mapa, fase.largura_da_rota)
+	var lento := partida.criar_inimigo(Fabrica.inimigo(0.25), 0)
+	lento.s = 2.0
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
+	var vistos := _rodar_como_a_tela(partida, lento.id, 60)
+	assert_gt(lento.s, 2.0, "andou no núcleo")
+	for i in range(1, vistos.size()):
+		var antes: Vector3 = vistos[i - 1]["ponto"]
+		var agora: Vector3 = vistos[i]["ponto"]
+		assert_gt(agora.z, antes.z, "a rota 0 desce a tela: o desenho só vai para a frente (quadro %d)" % i)
+		assert_eq(vistos[i]["estado"], E.ANDAR, "em `andar` (quadro %d)" % i)
+		if agora.z <= antes.z or vistos[i]["estado"] != E.ANDAR:
+			break
+	assert_eq(desenho.animacao_do_inimigo(lento.id).direcao, DirecaoDaArte.SUL)
+
+
 ## Uma flecha do arqueiro inimigo `atirador`, saindo de `de` para `para`.
 func _flecha(id: int, atirador: int, de: Vector2, para: Vector2) -> Array[Projetil]:
 	var flecha := Projetil.new()
