@@ -145,7 +145,8 @@ class TestCalcular(unittest.TestCase):
 
     def test_unico_aviso_e_bug_sem_relacionada(self):
         self.assertEqual(len(self.m.avisos), 1)  # só o #24, sem "Relacionada:"
-        self.assertIn('1 bug(s)', self.m.avisos[0])
+        self.assertEqual(self.m.avisos[0], '1 bug(s) abertos desde o começo do marco sem a linha '
+                                           '"Relacionada: #n": não entraram na conta.')
 
 
 def issue_do_marco(n, dia, estado='closed'):

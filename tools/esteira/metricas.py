@@ -111,9 +111,9 @@ def _homologacao_primeira(gh, base: str, prs: list[dict]) -> float | None:
     return de_primeira / len(prs)
 
 
-def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_marco: list[dict],
+def _bugs_escapados(gh, base: str, janela: _Janela, issues_do_marco: list[dict],
                     avisos: list[str]) -> int:
-    conhecidas = {i['number']: i for i in historias_do_marco}
+    conhecidas = {i['number']: i for i in issues_do_marco}
     bugs = _todas(gh, f'{base}/issues?state=all&since={janela.inicio_txt}&labels=bug&per_page=100', 'bugs', avisos)
     sem_ligacao = 0
     escapados = 0
@@ -134,7 +134,8 @@ def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_marco: list[dic
                 and (fechou is None or fechou <= nasceu)):
             escapados += 1
     if sem_ligacao:
-        avisos.append(f'{sem_ligacao} bug(s) do marco sem a linha "Relacionada: #n": não entraram na conta.')
+        avisos.append(f'{sem_ligacao} bug(s) abertos desde o começo do marco sem a linha "Relacionada: #n": '
+                      'não entraram na conta.')
     return escapados
 
 
