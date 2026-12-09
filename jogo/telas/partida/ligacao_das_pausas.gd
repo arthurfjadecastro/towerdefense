@@ -63,8 +63,8 @@ func _init(partida: Partida, barra: BarraDoTopo, acoes: BarraDeAcoes, torres: Li
 	menu.montar(tela)
 	menu.continuar.connect(_ao_continuar)
 	menu.desistir.connect(_ao_desistir)
-	barra.botao_pausa.pressed.connect(_ao_pedir_a_pausa)
-	barra.botao_velocidade.pressed.connect(_ao_pedir_a_velocidade)
+	barra.pausa_pedida.connect(_ao_pedir_a_pausa)
+	barra.velocidade_pedida.connect(_ao_pedir_a_velocidade)
 
 
 ## Põe a marca com o alto em `topo` (o fim da barra do topo). A tela chama ao enquadrar, inclusive
@@ -80,8 +80,7 @@ func atualizar() -> void:
 	var tatica := relogio.pausa == Relogio.Pausa.TATICA
 	marca.visible = tatica
 	_barra.definir_textos_do_tempo("Continuar" if tatica else "Pausa", relogio.velocidade)
-	# Com a partida encerrada o resultado cobre a tela: Pausa e velocidade saem, como a barra de ações.
-	_barra.grupo_do_tempo.visible = _partida.em_curso()
+	_barra.mostrar_o_tempo(_partida.em_curso())
 	_acoes.desligar_as_ordens(not relogio.aceita_comandos())
 	_torres.atualizar_o_card()
 	var entrou := tatica and _pausa_anterior == Relogio.Pausa.NENHUMA

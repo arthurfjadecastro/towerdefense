@@ -16,10 +16,13 @@ const FOLGA_DO_MAPA := 16
 ## Nas telas mais altas que esta o mapa é enquadrado como nela, preso embaixo, e a sobra fica no
 ## alto, coberta pelo mar (#199).
 const ALTURA_DE_REFERENCIA := 1920
-## Espaço que a faixa do modo ocupa acima da margem de baixo (ela tem 184); os botões de ação ficam
-## acima dele. Era 200; 8 px mais baixo (#199) para `Bandeira` sair de cima da tropa parada no fim da
-## rota da direita nas telas de 1780 a 1820.
-const ALTURA_RESERVADA_PARA_A_FAIXA := 192
+## Quanto os botões de ação ficam acima da faixa do modo. Pouco: junto com o vão pequeno entre eles
+## (`BarraDeAcoes.SEPARACAO`), deixa o alto de `Bandeira` abaixo da tropa parada no fim da rota da
+## direita, que nas telas de 1780 a 1820 desce perto do grupo.
+const FOLGA_ACIMA_DA_FAIXA := 8
+## Espaço acima da margem de baixo que fica para a faixa do modo (a mais alta das faixas de baixo); os
+## botões de ação ficam acima dele.
+const ALTURA_RESERVADA_PARA_A_FAIXA := FaixaDoModo.ALTURA + FOLGA_ACIMA_DA_FAIXA
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida

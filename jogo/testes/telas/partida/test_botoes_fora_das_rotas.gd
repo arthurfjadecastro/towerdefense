@@ -10,6 +10,9 @@ const Painel := DonoDosPaineis.PainelAberto
 ## As alturas do Review Focus: as de celular com as barras do navegador (1700 a 1900, 1876 é a do
 ## Arthur) e as que a história #168 já cobria.
 const ALTURAS := [1440, 1700, 1800, 1876, 1900, 1920, 2160, 2340, 2520, 3000]
+## Para as tropas paradas: as alturas de cima e as de 1780 a 1820, onde a tropa no fim da rota da
+## direita desce mais perto de `Bandeira` (#199).
+const ALTURAS_DAS_TROPAS := [1440, 1700, 1780, 1800, 1820, 1876, 1900, 1920, 2160, 2340, 2520, 3000]
 const NOMES := ["BotaoBandeira", "BotaoCastelo"]
 const NIVEL_MAXIMO := 2
 const PASSO_DA_VARREDURA := 20
@@ -196,6 +199,7 @@ func test_a_faixa_da_selecao_e_a_do_modo_nao_cruzam_nenhum_botao() -> void:
 		await wait_process_frames(1)
 		var modo: Rect2 = tela.get_node("%FaixaDoModo").get_global_rect()
 		assert_true(tela.get_node("%FaixaDoModo").visible)
+		assert_eq(modo.size.y, float(FaixaDoModo.ALTURA), "a faixa tem a altura que a tela reserva para ela em %d" % altura)
 		for nome in NOMES:
 			assert_true(_botao(tela, nome).is_visible_in_tree(), "%s continua visível no modo bandeira em %d" % [nome, altura])
 		for rect in _rects(tela):
@@ -221,12 +225,7 @@ func test_cada_botao_tem_120_por_120_ou_mais_e_esta_inteiro_na_tela() -> void:
 			assert_gte(rect.size.x, 120.0, "%s largo em %d" % [nome, altura])
 			assert_gte(rect.size.y, 120.0, "%s alto em %d" % [nome, altura])
 			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "%s dentro da tela em %d (%s)" % [nome, altura, rect])
-
-
-func test_bandeira_e_castelo_cabem_sem_cortar() -> void:
-	var tela := await _montar(1920)
-	for nome in NOMES:
-		assert_lte(_botao(tela, nome).get_minimum_size().x, float(BarraDeAcoes.LARGURA), "%s cabe sem alargar o botão" % nome)
+			assert_lte(_botao(tela, nome).get_minimum_size().x, rect.size.x, "o texto de %s cabe sem cortar em %d" % [nome, altura])
 
 
 func test_os_comandos_ficam_na_metade_direita_um_em_cima_do_outro() -> void:
@@ -246,7 +245,7 @@ func test_os_comandos_ficam_na_metade_direita_um_em_cima_do_outro() -> void:
 ## mais se espalha e a que mais perto chega dos botões.
 func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_fora_dos_botoes_e_o_toque_as_seleciona() -> void:
 	for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
-		for altura in ALTURAS:
+		for altura in ALTURAS_DAS_TROPAS:
 			var tela := await _montar(altura)
 			var tropas: Array[Tropa] = []
 			for rota in tela.partida.mapa.rotas.size():

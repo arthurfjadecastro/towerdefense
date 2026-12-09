@@ -123,7 +123,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**, no alto, à direita da onda. O jogo para, o botão vira **Continuar** e aparece, logo abaixo da barra do alto, a faixa "Pausa tática: olhe o mapa, sem dar ordens". Se você estava escolhendo onde pôr a bandeira, isso se fecha. O botão funciona também com o painel da onda, o painel do castelo ou o card de uma torre aberto.
+1. Toque em **Pausa**, no alto, à direita da onda. O jogo para, o botão vira **Continuar** e aparece a faixa "Pausa tática: olhe o mapa, sem dar ordens". Se você estava escolhendo onde pôr a bandeira, isso se fecha. O botão funciona também com o painel da onda, o painel do castelo ou o card de uma torre aberto.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.

@@ -9,6 +9,11 @@ const MARGEM_INTERNA := 16
 const TAMANHO_DO_TEXTO := 32
 const ALTURA_DO_BOTAO := 120
 const LARGURA_DO_BOTAO := 240
+## A margem do fundo do tema, de cada lado, por fora da margem de dentro.
+const MARGEM_DO_FUNDO := 16
+## A altura da faixa na tela (o botão e as duas margens, em cima e embaixo): a tela reserva este
+## espaço acima da margem de baixo para os botões de ação não a cruzarem.
+const ALTURA := ALTURA_DO_BOTAO + 2 * (MARGEM_INTERNA + MARGEM_DO_FUNDO)
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%FaixaDoModo` etc.) valerem nela.

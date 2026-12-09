@@ -8,15 +8,10 @@ extends Control
 signal bandeira_pedida
 signal castelo_pedido
 
-const ALTURA := 120
-## Estreita o bastante para não tocar nas rotas; os dois iguais, para o grupo não mudar de largura.
-const LARGURA := 180
-const TAMANHO_DO_TEXTO := 30
-## Menor que os 16 de antes (#199): com o mapa preso embaixo, a tropa parada no fim da rota da direita
-## invadiria até 16 px do alto de `Bandeira` nas telas de 1780 a 1820.
+## O vão entre `Bandeira` e `Castelo`. Pequeno para o alto de `Bandeira` ficar abaixo da tropa parada
+## no fim da rota da direita, que nas telas de 1780 a 1820 desce perto do grupo; a outra metade da conta
+## é `TelaPartida.FOLGA_ACIMA_DA_FAIXA`, que segura o grupo acima da faixa do modo.
 const SEPARACAO := 8
-## O tema põe 32 px de cada lado do texto; aqui `Bandeira` não caberia em 180.
-const MARGEM_DO_TEXTO := 12
 
 var _grupo_dos_comandos: VBoxContainer
 var _bandeira: Button
@@ -37,9 +32,9 @@ func montar(dono: Node) -> void:
 	_grupo_dos_comandos.add_theme_constant_override("separation", SEPARACAO)
 	add_child(_grupo_dos_comandos)
 	_grupo_dos_comandos.owner = dono
-	_bandeira = _botao("BotaoBandeira", "Bandeira", dono)
+	_bandeira = PecasDePainel.botao_de_comando("BotaoBandeira", "Bandeira", _grupo_dos_comandos, dono)
 	_bandeira.pressed.connect(bandeira_pedida.emit)
-	_castelo = _botao("BotaoCastelo", "Castelo", dono)
+	_castelo = PecasDePainel.botao_de_comando("BotaoCastelo", "Castelo", _grupo_dos_comandos, dono)
 	_castelo.pressed.connect(castelo_pedido.emit)
 
 
@@ -61,15 +56,3 @@ func desligar_as_ordens(desligar: bool) -> void:
 	_bandeira.disabled = desligar
 	_castelo.disabled = desligar
 
-
-func _botao(nome: String, texto: String, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = texto
-	botao.custom_minimum_size = Vector2(LARGURA, ALTURA)
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
-	_grupo_dos_comandos.add_child(botao)
-	botao.owner = dono
-	PecasDePainel.estreitar_a_margem_do_texto(botao, MARGEM_DO_TEXTO)
-	return botao

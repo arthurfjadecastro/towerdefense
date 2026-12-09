@@ -7,6 +7,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
+const ChaoNaTela := preload("res://testes/apoio/chao_na_tela.gd")
 const PONTO_DE_TORRE := Vector2(-10, -10)
 ## A altura de tela que os limites do mapa ocupavam em 1920 antes do #199 (de 311 a 1773).
 const ALTURA_DO_MAPA_EM_1920_ANTES := 1461.965
@@ -26,12 +27,13 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura: int, fase: FichaFase = null) -> TelaPartida:
+func _montar(altura: int, fase: FichaFase = null, carga := 0) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
 	tela.configurar_fase(fase if fase != null else Catalogo.fase(&"praia_de_troia"))
+	tela.carga = carga
 	_vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
@@ -80,7 +82,7 @@ func _pontos_das_bordas(tela: TelaPartida, altura: int) -> Array[Vector2]:
 func _falhas_do_enquadramento(tela: TelaPartida, altura: int) -> Array[String]:
 	var falhas: Array[String] = []
 	for ponto in _pontos_das_bordas(tela, altura):
-		if not tela.vista.tem_chao_em(ponto):
+		if not ChaoNaTela.tem_chao_em(tela.vista, ponto):
 			falhas.append("%d: fundo vazio em %s" % [altura, ponto])
 	var area := Rect2(0, _fim_da_barra(tela), 1080, altura - _fim_da_barra(tela))
 	for p in tela.vista.pontos_de_enquadramento():
@@ -101,16 +103,15 @@ func test_de_1440_a_3000_nao_ha_fundo_vazio_e_o_mapa_inteiro_fica_abaixo_da_barr
 	for altura in range(1440, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura)
 		falhas.append_array(_falhas_do_enquadramento(tela, altura))
-		_vp.queue_free()
 	assert_eq(falhas, [] as Array[String], "alturas com fundo vazio ou mapa fora da área")
 
 
 func test_a_conferencia_do_chao_ve_o_fundo_vazio_longe_do_desenho() -> void:
 	var tela := await _montar(1920)
-	assert_false(tela.vista.tem_chao_em(Vector2(540, -100000)), "acima do horizonte")
+	assert_false(ChaoNaTela.tem_chao_em(tela.vista, Vector2(540, -100000)), "acima do horizonte")
 	var longe := tela.vista.na_tela(Vector2(5000, 0))
-	assert_false(tela.vista.tem_chao_em(longe), "chão muito além do desenho")
-	assert_true(tela.vista.tem_chao_em(tela.vista.na_tela(Vector2(0, 0))), "o meio do mapa")
+	assert_false(ChaoNaTela.tem_chao_em(tela.vista, longe), "chão muito além do desenho")
+	assert_true(ChaoNaTela.tem_chao_em(tela.vista, tela.vista.na_tela(Vector2(0, 0))), "o meio do mapa")
 
 
 # --- O mapa maior e preso embaixo ---
@@ -148,6 +149,17 @@ func test_nas_telas_altas_o_mapa_fica_preso_embaixo_com_a_largura_de_1920_e_a_so
 		altura_anterior = altura
 
 
+## A folga de baixo das telas altas vem do enquadramento na altura de referência com a barra que existe
+## agora: no modo de carga a barra ganha a linha das medidas e a base do mapa não salta de 1920 para 1921.
+func test_com_a_barra_mais_alta_do_modo_de_carga_a_base_do_mapa_nao_salta_de_1920_para_1921() -> void:
+	var tela_de_1920 := await _montar(1920, null, 20)
+	var tela_de_1921 := await _montar(1921, null, 20)
+	assert_gt(_fim_da_barra(tela_de_1920), _fim_da_barra(await _montar(1920)), "a barra do modo de carga é mais alta")
+	var folga_de_1920 := 1920.0 - _limites(tela_de_1920).end.y
+	var folga_de_1921 := 1921.0 - _limites(tela_de_1921).end.y
+	assert_almost_eq(folga_de_1921, folga_de_1920, 1.0, "a base fica no mesmo lugar em relação à borda de baixo")
+
+
 ## Mudar o tamanho da janela no meio da partida (girar, a barra do navegador) refaz o enquadramento:
 ## sem fundo vazio, o mapa na área e, na volta, o mesmo lugar de uma tela montada com aquela altura.
 func test_ao_mudar_o_tamanho_da_janela_as_propriedades_continuam_valendo() -> void:
@@ -170,7 +182,7 @@ func test_ao_mudar_o_tamanho_da_janela_as_propriedades_continuam_valendo() -> vo
 ## O chão desenhado além dos limites é só desenho: o toque nele não vira ponto do mapa (não move a
 ## bandeira, não manda a tropa, não abre o castelo nem o card).
 func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> void:
-	for caso in [[1440, "lado"], [3000, "alto"]]:
+	for caso in [[1440, "lado"], [3000, "alto"], [1920, "baixo"]]:
 		var altura: int = caso[0]
 		var tela := await _montar(altura)
 		# Um passo além da folga que o toque aceita em volta dos limites.
@@ -178,10 +190,15 @@ func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> v
 		var ponto: Vector2
 		if caso[1] == "lado":
 			ponto = tela.vista.na_tela(Vector2(limites.position.x, limites.get_center().y))
-		else:
+		elif caso[1] == "alto":
 			ponto = Vector2(540, _fim_da_barra(tela) + 20)
+		else:
+			# Nas alturas do jogo a tela mostra no máximo uns 2 u de areia abaixo dos limites (dentro da
+			# folga do toque); para ver a areia de baixo, o mapa é enquadrado num pedaço do alto da tela.
+			tela.vista.enquadrar(Rect2(0, 400, 1080, 900))
+			ponto = tela.vista.na_tela(Vector2(limites.get_center().x, limites.end.y))
 		assert_true(Rect2(0, 0, 1080, altura).has_point(ponto), "o ponto %s está na tela em %d" % [ponto, altura])
-		assert_true(tela.vista.tem_chao_em(ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
+		assert_true(ChaoNaTela.tem_chao_em(tela.vista, ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
 		assert_false(tela.vista.toca_o_chao(ponto), "mas não é chão do mapa em %d" % altura)
 		# Modo bandeira: não move e o modo continua.
 		tela.get_node("%BotaoBandeira").pressed.emit()

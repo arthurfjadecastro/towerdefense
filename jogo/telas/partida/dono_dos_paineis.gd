@@ -1,8 +1,9 @@
 class_name DonoDosPaineis
 extends RefCounted
 ## Quem decide qual painel está aberto (GDD §13): castelo, card da torre, painel da onda e o modo
-## bandeira nunca ficam abertos juntos. Abrir um fecha os outros por aqui, e a barra de ações,
-## que os painéis de baixo cobrem, aparece ou some junto. Um painel novo entra em `PainelAberto`
+## bandeira nunca ficam abertos juntos. Abrir um fecha os outros por aqui, e a barra de ações
+## (Bandeira e Castelo), que os painéis de baixo cobrem, aparece ou some junto. Pausa e velocidade
+## ficam na barra do topo e não somem com painel nenhum. Um painel novo entra em `PainelAberto`
 ## e nas duas funções privadas, em nenhum outro lugar.
 ##
 ## O que está aberto é lido dos próprios painéis (que também se fecham sozinhos, pelo botão
@@ -71,8 +72,9 @@ func abrir(qual: PainelAberto) -> bool:
 	return true
 
 
-## Sem argumento fecha todos; com `qual`, só aquele. A barra de ações volta pela visibilidade do
-## castelo e do card; aqui só se confere o fim da partida, que a esconde com tudo fechado.
+## Sem argumento fecha todos; com `qual`, só aquele. A barra de ações (Bandeira e Castelo) volta pela
+## visibilidade do castelo e do card; aqui só se confere o fim da partida, que a esconde com tudo
+## fechado.
 func fechar(qual: PainelAberto = PainelAberto.NENHUM) -> void:
 	if qual == PainelAberto.NENHUM:
 		for cada in PAINEIS:
@@ -88,8 +90,8 @@ func fechar_o_que_da_ordem() -> void:
 		_fechar_um(cada)
 
 
-## Os painéis de baixo (castelo, card da torre e onda) cobrem os botões da barra: ela fica escondida
-## enquanto um está aberto. O modo bandeira não tem painel e a deixa à vista.
+## Os painéis de baixo (castelo, card da torre e onda) cobrem Bandeira e Castelo: a barra de ações
+## fica escondida enquanto um está aberto. O modo bandeira não tem painel e a deixa à vista.
 func atualizar_a_barra_de_acoes() -> void:
 	_acoes.visible = (not _esta_aberto(PainelAberto.CASTELO) and not _esta_aberto(PainelAberto.CARD_DA_TORRE)
 			and not _esta_aberto(PainelAberto.ONDA) and _partida.em_curso())

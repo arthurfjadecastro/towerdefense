@@ -337,10 +337,15 @@ func test_a_barra_de_acoes_fica_so_com_bandeira_e_castelo_fora_do_portao_e_dos_p
 				assert_false(_botao(tela, nome).get_global_rect().has_point(alvo), "%s cobre %s em %d" % [nome, alvo, altura])
 
 
-## Os textos que a linha da onda mostra (`BarraDoTopo._texto_da_onda`): o convite antes da primeira
-## onda, a contagem com a próxima a caminho e a contagem sem próxima. Com números grandes, o pior caso.
+## Os textos que a linha da onda mostra, montados pela própria `BarraDoTopo.texto_da_onda`: o convite
+## antes da primeira onda; onda 10 de 10 com 120 s; o maior que a praia produz (a penúltima onda, com a
+## espera inteira pela última); a última, sem próxima. Nenhum precisa de terceira linha.
 func test_todo_texto_da_linha_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> void:
-	var textos := ["Toque no sinalizador para começar", "Onda 99 de 99 · próxima em 999 s", "Onda 99 de 99", ""]
+	var praia := Catalogo.fase(&"praia_de_troia")
+	var total := praia.ondas.size()
+	var textos := [BarraDoTopo.texto_da_onda(false, 0, total, -1), BarraDoTopo.texto_da_onda(true, 10, 10, 120),
+			BarraDoTopo.texto_da_onda(true, total - 1, total, ceili(praia.espera_entre_ondas)),
+			BarraDoTopo.texto_da_onda(true, total, total, -1)]
 	for altura in [1440, 1920]:
 		var tela := await _montar(altura)
 		var onda: Label = tela.get_node("%Onda")
@@ -351,6 +356,7 @@ func test_todo_texto_da_linha_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> voi
 		for texto in textos:
 			onda.text = texto
 			await wait_process_frames(2)
+			assert_lte(onda.get_line_count(), 2, "no máximo duas linhas: '%s' em %d" % [texto, altura])
 			assert_eq(onda.get_visible_line_count(), onda.get_line_count(), "nenhuma linha escondida: '%s' em %d" % [texto, altura])
 			assert_lte(onda.get_minimum_size().y, onda.size.y + 0.5, "cabe na altura: '%s' em %d" % [texto, altura])
 			assert_eq(onda.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "sem reticências")

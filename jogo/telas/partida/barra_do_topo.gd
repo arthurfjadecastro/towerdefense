@@ -4,17 +4,16 @@ extends MarginContainer
 ## onda e, à direita dele, Pausa e velocidade (#199); no modo de carga, as medidas. Só mostra: quem a
 ## abastece é a tela, a cada quadro, e quem liga Pausa e velocidade é a `LigacaoDasPausas`.
 
+## Os toques em Pausa e na velocidade (#199).
+signal pausa_pedida
+signal velocidade_pedida
+
 const MARGEM_DO_RECORTE := 72
 const MARGEM_LATERAL := 40
 const ALTURA_DO_BOTAO := 120
 const LARGURA_DO_MENU := 200
 const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
-## Pausa e velocidade (#199): largos o bastante para `Continuar`, com a margem do texto menor que a do
-## tema (32 px de cada lado não deixariam `Continuar` caber em 180).
-const LARGURA_DO_TEMPO := 180
-const TAMANHO_DO_TEXTO_DO_TEMPO := 30
-const MARGEM_DO_TEXTO_DO_TEMPO := 12
 const SEPARACAO := 16
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
@@ -24,10 +23,6 @@ var botao_menu: Button
 ## linhas se não couber ao lado de Pausa e velocidade.
 var onda: Label
 var medidas: Label
-## Pausa e velocidade, lado a lado, à direita da linha da onda; a `LigacaoDasPausas` os liga.
-var grupo_do_tempo: HBoxContainer
-var botao_pausa: Button
-var botao_velocidade: Button
 
 ## Quantas vezes cada texto foi refeito (só quando o número mudou; os testes conferem).
 var refeitos := 0
@@ -35,6 +30,11 @@ var refeitos := 0
 var textos_do_tempo_refeitos := 0
 var _velocidade_mostrada := 1
 
+## Pausa e velocidade, lado a lado, à direita da linha da onda; quem os liga é a `LigacaoDasPausas`,
+## pelos sinais.
+var _grupo_do_tempo: HBoxContainer
+var _pausa: Button
+var _velocidade: Button
 var _vidas: Label
 var _vidas_em_vermelho := false
 var _comida: Label
@@ -100,15 +100,17 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	linha_da_onda.add_child(onda)
 	onda.owner = dono
 
-	grupo_do_tempo = HBoxContainer.new()
-	grupo_do_tempo.name = "GrupoDoTempo"
-	grupo_do_tempo.unique_name_in_owner = true
-	grupo_do_tempo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	grupo_do_tempo.add_theme_constant_override("separation", SEPARACAO)
-	linha_da_onda.add_child(grupo_do_tempo)
-	grupo_do_tempo.owner = dono
-	botao_pausa = _botao_do_tempo("BotaoPausaTatica", "Pausa", dono)
-	botao_velocidade = _botao_do_tempo("BotaoVelocidade", "1x", dono)
+	_grupo_do_tempo = HBoxContainer.new()
+	_grupo_do_tempo.name = "GrupoDoTempo"
+	_grupo_do_tempo.unique_name_in_owner = true
+	_grupo_do_tempo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grupo_do_tempo.add_theme_constant_override("separation", SEPARACAO)
+	linha_da_onda.add_child(_grupo_do_tempo)
+	_grupo_do_tempo.owner = dono
+	_pausa = PecasDePainel.botao_de_comando("BotaoPausaTatica", "Pausa", _grupo_do_tempo, dono)
+	_pausa.pressed.connect(pausa_pedida.emit)
+	_velocidade = PecasDePainel.botao_de_comando("BotaoVelocidade", "1x", _grupo_do_tempo, dono)
+	_velocidade.pressed.connect(velocidade_pedida.emit)
 
 	medidas = Label.new()
 	medidas.name = "Medidas"
@@ -122,12 +124,17 @@ func montar(dono: Node, com_medidas: bool) -> void:
 
 ## O texto do botão de pausa (`Pausa` ou `Continuar`) e o da velocidade atual (`1x` ou `2x`).
 func definir_textos_do_tempo(da_pausa: String, velocidade: int) -> void:
-	if da_pausa == botao_pausa.text and velocidade == _velocidade_mostrada:
+	if da_pausa == _pausa.text and velocidade == _velocidade_mostrada:
 		return
 	textos_do_tempo_refeitos += 1
 	_velocidade_mostrada = velocidade
-	botao_pausa.text = da_pausa
-	botao_velocidade.text = "%dx" % velocidade
+	_pausa.text = da_pausa
+	_velocidade.text = "%dx" % velocidade
+
+
+## Pausa e velocidade à vista ou não (com a partida encerrada saem, como a barra de ações).
+func mostrar_o_tempo(visivel: bool) -> void:
+	_grupo_do_tempo.visible = visivel
 
 
 ## Pinta o texto das vidas de vermelho ou o devolve à cor normal; só mexe no tema quando muda.
@@ -168,33 +175,19 @@ func atualizar(partida: Partida) -> void:
 		_onda_comecou = comecou
 		_onda_iniciadas = iniciadas
 		_onda_segundos = segundos
-		onda.text = _texto_da_onda(partida)
+		onda.text = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos)
 		refeitos += 1
 
 
-## Antes da primeira onda convida a tocar no sinalizador; com próxima a caminho mostra a contagem.
-func _texto_da_onda(partida: Partida) -> String:
-	var ondas := partida.ondas
-	if not ondas.ja_comecou():
-		return "Toque no sinalizador para começar" if ondas.total() > 0 else ""
-	var texto := "Onda %d de %d" % [ondas.iniciadas, ondas.total()]
-	if ondas.ha_proxima():
-		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
-		texto += " · próxima em %d s" % ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
+## O texto da linha da onda. Antes da primeira onda convida a tocar no sinalizador; depois, a onda
+## e, com próxima a caminho (`segundos` >= 0), quanto falta para ela.
+static func texto_da_onda(comecou: bool, iniciadas: int, total: int, segundos: int) -> String:
+	if not comecou:
+		return "Toque no sinalizador para começar" if total > 0 else ""
+	var texto := "Onda %d de %d" % [iniciadas, total]
+	if segundos >= 0:
+		texto += " · próxima em %d s" % segundos
 	return texto
-
-
-func _botao_do_tempo(nome: String, texto: String, dono: Node) -> Button:
-	var botao := Button.new()
-	botao.name = nome
-	botao.unique_name_in_owner = true
-	botao.text = texto
-	botao.custom_minimum_size = Vector2(LARGURA_DO_TEMPO, ALTURA_DO_BOTAO)
-	botao.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DO_TEMPO)
-	grupo_do_tempo.add_child(botao)
-	botao.owner = dono
-	PecasDePainel.estreitar_a_margem_do_texto(botao, MARGEM_DO_TEXTO_DO_TEMPO)
-	return botao
 
 
 func _texto(nome: String, linha: HBoxContainer, dono: Node) -> Label:
