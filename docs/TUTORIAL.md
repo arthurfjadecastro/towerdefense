@@ -137,7 +137,7 @@ ANDAMENTO          12 de 20 histórias do Marco 1
 ...
 ```
 
-`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima atividade autorizada. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima atividade autorizada. Só conta a autorização do Arthur: `pronto-para-agente` posto por outra conta é ignorado. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 

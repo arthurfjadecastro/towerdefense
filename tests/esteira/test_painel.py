@@ -900,6 +900,32 @@ class TestFilaPorEtapa(unittest.TestCase):
                 p = self._com_falta([issue(3, ['entrada'])], extra)
                 self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
 
+    AUTORIZADAS = [issue(40, ['pronto-para-agente', 'P0']), issue(41, ['pronto-para-agente', 'P1'])]
+
+    def _autorizadas_por(self, abertas, eventos_extra):
+        extra = {ABERTAS: abertas, **com_label('pronto-para-agente', abertas), **eventos_extra}
+        return coletar(FakeGitHub(respostas(extra=extra)), 'Arthur', False, dict(MARCO_1))
+
+    def test_autorizacao_do_john_nao_conta_na_proxima(self):
+        p = self._autorizadas_por(self.AUTORIZADAS, {**eventos(40, ('pronto-para-agente', JOHN)),
+                                                     **eventos(41, ('pronto-para-agente', ARTHUR))})
+        self.assertEqual(p.faltou, [])
+        texto = renderizar(p)
+        self.assertIn('PRÓXIMA DA FILA    #41 Issue 41', texto)
+        self.assertIn('Label pronto-para-agente no #40 foi colocado por Johnmaycon15 e será ignorado', texto)
+
+    def test_so_a_autorizacao_do_john_e_nenhuma_atividade_autorizada(self):
+        p = self._autorizadas_por(self.AUTORIZADAS[:1], eventos(40, ('pronto-para-agente', JOHN)))
+        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
+
+    def test_sem_os_alertas_de_etiquetas_a_proxima_some_e_a_fila_fica(self):
+        lento = {('GET', f'{R}/issues/41/events?per_page=100'): GitHubLento('lento')}
+        p = self._autorizadas_por(self.AUTORIZADAS[1:], lento)
+        self.assertEqual(p.faltou, [ALERTAS_DE_ETIQUETAS])
+        texto = renderizar(p)
+        self.assertIn('FILA               pronto-para-agente 1', texto)
+        self.assertNotIn('PRÓXIMA DA FILA', texto)
+
     def test_proxima_some_se_a_dependencia_nao_deu_para_conferir(self):
         """Com outra parte faltando, a dependência conta como aberta (falha fechado): a #40 pode ser
         a próxima de verdade, então a linha não aponta outra no lugar dela. A FILA continua."""

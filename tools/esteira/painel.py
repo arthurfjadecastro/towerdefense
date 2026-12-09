@@ -47,6 +47,7 @@ class Painel:
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
     faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
+    autorizacoes_ignoradas: set[int] = field(default_factory=set)  # `pronto-para-agente` de outra conta
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
@@ -478,6 +479,8 @@ def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> 
             via_nao = any(h.veredito == 'nao' and h.autor_login == q for h in hs)
         if not label_valido(label, q, via_veredito_nao=via_nao):
             alertas.append(f'Label {label} no #{n} foi colocado por {q} e será ignorado')
+            if label == 'pronto-para-agente':  # a mesma decisão do alerta tira a issue da fila
+                p.autorizacoes_ignoradas.add(n)
     return alertas
 
 
@@ -823,11 +826,13 @@ def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
 
 
 def _autorizadas_da_fila(p: Painel) -> list[dict]:
-    """As issues abertas autorizadas (`pronto-para-agente`), sem `epico`, `decisao` nem `bloqueado`."""
+    """As issues abertas autorizadas (`pronto-para-agente` posto pelo Arthur), sem `epico`, `decisao`
+    nem `bloqueado`. Autorização ignorada (posta por outra conta, como diz o alerta) não conta."""
     return [i for i in p.abertas
             if 'pull_request' not in i and i.get('state', 'open') == 'open'
             and 'pronto-para-agente' in _labels(i)
-            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}]
+            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
+            and i.get('number') not in p.autorizacoes_ignoradas]
 
 
 def proxima_da_fila(p: Painel) -> dict | None:
@@ -838,8 +843,11 @@ def proxima_da_fila(p: Painel) -> dict | None:
 
 
 def _proxima_confiavel(p: Painel) -> bool:
-    """A próxima da fila só sai com as dependências conferidas. Se faltou parte da coleta, `bloqueios`
-    conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
+    """A próxima da fila só sai com quem autorizou e as dependências conferidos. Sem os alertas de
+    etiquetas, não dá para saber quem pôs `pronto-para-agente`: não sai. Se faltou outra parte da
+    coleta, `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
+    if p.erro or ALERTAS_DE_ETIQUETAS in p.faltou:
+        return False
     return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _autorizadas_da_fila(p))
 
 
