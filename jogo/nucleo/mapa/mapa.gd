@@ -1,10 +1,13 @@
 class_name Mapa
 extends RefCounted
-## Mapa lógico da fase (GDD §10 e §11.1). As rotas só se ligam pelo círculo do castelo,
+## Mapa lógico da fase (GDD §10 e §11.1). As rotas só se ligam pela área do castelo,
 ## então não há busca em grafo: toda distância a pé é conta fechada. A travessia do
 ## castelo é uma linha reta entre os dois pontos.
+## A área do castelo (#201) é o círculo de `raio_do_castelo` em volta de `centro_do_castelo`,
+## cortado pelos `limites`: com o centro na borda de baixo do mapa, uma meia-lua. É convexa, então
+## a reta entre dois pontos dela não sai dela.
 
-## Tolerância para o fim da rota estar "na borda" do círculo, em u.
+## Tolerância para o fim da rota estar "na borda" do círculo do castelo, em u.
 const TOLERANCIA_DA_BORDA := 0.05
 ## Dois fins de rota mais perto que isto se confundem, em u.
 const DISTANCIA_MINIMA_ENTRE_FINS := 0.5
@@ -19,7 +22,11 @@ const FOLGA_DO_ALCANCE := 0.0001
 
 var rotas: Array[Rota] = []
 var portao: Vector2
+## Sem valor na ficha, o portão.
+var centro_do_castelo: Vector2
 var raio_do_castelo: float
+## A área do mapa, com as bordas: fora dela não há castelo.
+var limites: Rect2
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
@@ -31,7 +38,9 @@ func _init(ficha: FichaFase) -> void:
 	for pontos in ficha.rotas:
 		rotas.append(Rota.new(pontos))
 	portao = ficha.portao
+	centro_do_castelo = ficha.centro_do_castelo if ficha.tem_centro_do_castelo else ficha.portao
 	raio_do_castelo = ficha.raio_do_castelo
+	limites = ficha.limites
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
 	for rota in rotas:
@@ -223,11 +232,29 @@ func _acrescentar(pontos: PackedVector2Array, ponto: Vector2) -> void:
 		pontos.append(ponto)
 
 
-## Onde um toque no mapa cai. Dentro do círculo é o próprio ponto, no castelo. Fora, é o
-## ponto válido mais perto entre a borda do círculo e as rotas; em empate, a rota.
+## Se `p` está na área do castelo: a até um raio do centro e dentro dos limites, bordas incluídas.
+func dentro_do_castelo(p: Vector2) -> bool:
+	return p.distance_to(centro_do_castelo) <= raio_do_castelo and _nos_limites(p)
+
+
+func _nos_limites(p: Vector2) -> bool:
+	return p.x >= limites.position.x and p.x <= limites.end.x 			and p.y >= limites.position.y and p.y <= limites.end.y
+
+
+## O ponto da borda da área do castelo para `p`, que está fora dela: projetado a partir do
+## centro até o arco (se está fora do raio) e trazido para dentro dos limites. Com o centro nos
+## limites, trazer para dentro não afasta do centro, então o ponto continua no castelo.
+func _borda_do_castelo(p: Vector2) -> Vector2:
+	var borda := p
+	if p.distance_to(centro_do_castelo) > raio_do_castelo:
+		borda = centro_do_castelo + (p - centro_do_castelo).normalized() * raio_do_castelo
+	return Vector2(clampf(borda.x, limites.position.x, limites.end.x), clampf(borda.y, limites.position.y, limites.end.y))
+
+
+## Onde um toque no mapa cai. Dentro do castelo é o próprio ponto, no castelo. Fora, é o
+## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota.
 func posicao_mais_proxima(p: Vector2) -> Posicao:
-	var ate_o_portao := p.distance_to(portao)
-	if ate_o_portao <= raio_do_castelo:
+	if dentro_do_castelo(p):
 		return Posicao.no_castelo(p)
 	var melhor_rota := -1
 	var melhor_s := 0.0
@@ -239,10 +266,14 @@ func posicao_mais_proxima(p: Vector2) -> Posicao:
 			melhor_distancia = distancia
 			melhor_rota = i
 			melhor_s = s
-	var distancia_da_borda := ate_o_portao - raio_do_castelo
+	var borda := _borda_do_castelo(p)
+	var distancia_da_borda := p.distance_to(borda)
+	if _nos_limites(p):
+		# Só o arco: a conta direta, sem o arredondamento de medir até o ponto projetado.
+		distancia_da_borda = p.distance_to(centro_do_castelo) - raio_do_castelo
 	if melhor_rota >= 0 and melhor_distancia <= distancia_da_borda:
 		return Posicao.na_rota(melhor_rota, melhor_s)
-	return Posicao.no_castelo(portao + (p - portao).normalized() * raio_do_castelo)
+	return Posicao.no_castelo(borda)
 
 
 ## Uma mensagem por problema; vazio quando o mapa está certo.
@@ -256,7 +287,7 @@ func problemas() -> PackedStringArray:
 			msgs.append("A rota %d tem menos de 2 pontos." % i)
 			continue
 		completas.append(i)
-		var fora := absf(rotas[i].fim().distance_to(portao) - raio_do_castelo)
+		var fora := absf(rotas[i].fim().distance_to(centro_do_castelo) - raio_do_castelo)
 		if fora > TOLERANCIA_DA_BORDA:
 			msgs.append("O fim da rota %d não está na borda do círculo do castelo." % i)
 	for k in completas.size():
@@ -267,6 +298,10 @@ func problemas() -> PackedStringArray:
 				msgs.append("Os fins da rota %d e da rota %d estão a menos de %s u um do outro." % [i, j, DISTANCIA_MINIMA_ENTRE_FINS])
 	if raio_do_castelo <= 0.0:
 		msgs.append("O raio do castelo precisa ser maior que zero.")
+	elif not dentro_do_castelo(portao):
+		msgs.append("O portão não está dentro da área do castelo.")
+	if not _nos_limites(centro_do_castelo):
+		msgs.append("O centro do castelo está fora dos limites do mapa.")
 	if _velocidade_base <= 0.0:
 		msgs.append("A velocidade base precisa ser maior que zero.")
 	return msgs

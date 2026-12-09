@@ -27,11 +27,22 @@ func test_mapa_sem_problemas() -> void:
 	assert_eq(mapa.problemas(), PackedStringArray())
 
 
-func test_todo_fim_de_rota_fica_a_um_raio_do_portao_e_a_travessia_soma_ao_caminho() -> void:
-	# N12 (#130, decisão #83): o inimigo cruza o círculo do fim da rota até o portão (7 u).
+func test_todo_fim_de_rota_fica_no_arco_da_meia_lua() -> void:
+	# #201: as rotas terminam onde cruzam o arco de raio 20 em volta do centro (0, 36).
+	var fins := [Vector2(-8.8244, 18.052), Vector2(0, 16), Vector2(8.3105, 17.8084)]
 	for i in mapa.rotas.size():
-		assert_almost_eq(mapa.rotas[i].fim().distance_to(ficha.portao), ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "fim da rota %d" % i)
-		assert_almost_eq(mapa.comprimento_ate_o_portao(i), mapa.rotas[i].comprimento + ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "caminho da rota %d" % i)
+		assert_almost_eq(mapa.rotas[i].fim().distance_to(ficha.centro_do_castelo), ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "fim da rota %d" % i)
+		assert_almost_eq(mapa.rotas[i].fim().distance_to(fins[i]), 0.0, 0.001, "fim da rota %d em %s" % [i, fins[i]])
+
+
+func test_o_caminho_do_inimigo_e_a_rota_mais_a_reta_ate_o_portao() -> void:
+	# N12 (#130, decisão #83): o inimigo cruza o castelo do fim da rota até o portão, em reta. Com a
+	# meia-lua (#201), a travessia passa de 7 u para estas.
+	var travessias := [12.5673, 11.0, 12.3916]
+	for i in mapa.rotas.size():
+		var reta := mapa.rotas[i].fim().distance_to(ficha.portao)
+		assert_almost_eq(reta, travessias[i], 0.001, "travessia da rota %d" % i)
+		assert_almost_eq(mapa.comprimento_ate_o_portao(i), mapa.rotas[i].comprimento + reta, 0.0001, "caminho da rota %d" % i)
 
 
 func test_fins_de_rota_espacados() -> void:
@@ -45,7 +56,8 @@ func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
 	var folga := ficha.largura_da_rota / 2.0 + 1.0
 	for p in ficha.pontos_de_torre:
 		assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
-		assert_gt(p.distance_to(ficha.portao), ficha.raio_do_castelo, "%s fora do castelo" % p)
+		assert_false(mapa.dentro_do_castelo(p), "%s fora do castelo" % p)
+		assert_gt(p.distance_to(ficha.centro_do_castelo), ficha.raio_do_castelo, "%s fora do raio" % p)
 		for i in mapa.rotas.size():
 			var r := mapa.rotas[i]
 			var perto := p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
@@ -60,8 +72,11 @@ func test_pontos_das_rotas_dentro_dos_limites() -> void:
 
 func test_numeros_da_fase() -> void:
 	assert_almost_eq(ficha.velocidade_base, 1.2, 0.001)
-	assert_almost_eq(ficha.raio_do_castelo, 7.0, 0.001)
+	assert_almost_eq(ficha.raio_do_castelo, 20.0, 0.001)
+	assert_true(ficha.tem_centro_do_castelo)
+	assert_eq(ficha.centro_do_castelo, Vector2(0, 36))
 	assert_eq(ficha.portao, Vector2(0, 27))
+	assert_true(mapa.dentro_do_castelo(ficha.portao), "o portão fica no castelo")
 	assert_almost_eq(ficha.largura_da_rota, 5.0, 0.001)
 
 
@@ -69,6 +84,13 @@ func test_infantaria_atravessa_cada_rota_em_40_a_55_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
 		assert_between(tempo, 40.0, 55.0, "tempo da rota %d" % i)
+
+
+func test_infantaria_chega_ao_portao_em_40_a_55_s() -> void:
+	# Rota mais a travessia do castelo (#201: a meia-lua não pode tirar o tempo da faixa).
+	for i in mapa.rotas.size():
+		var tempo := mapa.comprimento_ate_o_portao(i) / ficha.velocidade_base
+		assert_between(tempo, 40.0, 55.0, "tempo até o portão da rota %d" % i)
 
 
 func test_vidas_e_estrelas_do_gdd() -> void:

@@ -8,6 +8,15 @@ extends Resource
 @export var rotas: Array[PackedVector2Array]
 @export var portao: Vector2
 @export var raio_do_castelo: float
+## Centro da área do castelo (#201): a área é o círculo de `raio_do_castelo` em volta dele, cortado
+## pelos `limites`. Sem valor, vale o portão (dados antigos e a fábrica de teste). Dar um valor
+## marca `tem_centro_do_castelo`, que vai gravado no .tres: assim até o centro (0, 0), que o Godot
+## não grava por ser o padrão, continua informado ao carregar.
+@export var centro_do_castelo: Vector2:
+	set(valor):
+		centro_do_castelo = valor
+		tem_centro_do_castelo = true
+@export var tem_centro_do_castelo := false
 @export var pontos_de_torre: PackedVector2Array
 ## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
 ## ponto aceita construção.

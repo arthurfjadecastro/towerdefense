@@ -420,3 +420,148 @@ func test_o_ponto_guardado_acompanha_a_troca_so_de_rota() -> void:
 	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -20))
 	inimigo.rota = 1
 	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(-20, 0))
+
+
+# #201: a área do castelo tem centro próprio. É o círculo de raio em volta do centro, cortado pelos
+# limites do mapa. O mapa de teste é a meia-lua da praia em miniatura: limites de -20 a 20 em x e de
+# 0 a 40 em y, centro (0, 40) na borda de baixo, raio 20, portão (0, 31) e três rotas que terminam no
+# arco.
+func _fase_em_meia_lua() -> FichaFase:
+	var f := Fabrica.fase_de_teste()
+	f.limites = Rect2(-20, 0, 40, 40)
+	f.portao = Vector2(0, 31)
+	f.centro_do_castelo = Vector2(0, 40)
+	f.raio_do_castelo = 20.0
+	f.rotas = [
+		PackedVector2Array([Vector2(-20, 5), Vector2(-12, 24)]),
+		PackedVector2Array([Vector2(0, 0), Vector2(0, 20)]),
+		PackedVector2Array([Vector2(20, 5), Vector2(12, 24)]),
+	]
+	return f
+
+
+func _limites_contem(limites: Rect2, p: Vector2) -> bool:
+	return p.x >= limites.position.x and p.x <= limites.end.x and p.y >= limites.position.y and p.y <= limites.end.y
+
+
+func test_meia_lua_o_mapa_guarda_centro_e_limites() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_eq(meia_lua.centro_do_castelo, Vector2(0, 40))
+	assert_eq(meia_lua.portao, Vector2(0, 31))
+	assert_eq(meia_lua.limites, Rect2(-20, 0, 40, 40))
+
+
+func test_meia_lua_dentro_do_castelo() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_true(meia_lua.dentro_do_castelo(Vector2(0, 31)), "o portão")
+	assert_true(meia_lua.dentro_do_castelo(Vector2(19, 39)), "um canto da meia-lua")
+	assert_true(meia_lua.dentro_do_castelo(Vector2(0, 20)), "na borda do arco")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(0, 19.9)), "logo fora do arco")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(0, 41)), "dentro do raio, fora dos limites")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(-20.5, 39)), "dentro do raio, fora da lateral")
+
+
+func test_sem_centro_o_castelo_e_o_circulo_em_volta_do_portao() -> void:
+	assert_eq(mapa.centro_do_castelo, mapa.portao)
+	assert_true(mapa.dentro_do_castelo(Vector2(0, 5)), "na borda")
+	assert_true(mapa.dentro_do_castelo(Vector2(-3, -4)), "na borda")
+	assert_false(mapa.dentro_do_castelo(Vector2(0, 5.1)), "logo fora")
+
+
+func test_sem_centro_o_centro_acompanha_o_portao() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.portao = Vector2(3, 4)
+	assert_false(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).centro_do_castelo, Vector2(3, 4))
+
+
+func test_centro_informado_em_zero_continua_informado() -> void:
+	# O (0, 0) é o valor padrão do campo: dar o valor é que diz que ele foi informado.
+	var f := Fabrica.fase_de_teste()
+	f.portao = Vector2(0, -2)
+	f.centro_do_castelo = Vector2.ZERO
+	assert_true(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).centro_do_castelo, Vector2.ZERO)
+
+
+func test_meia_lua_toque_dentro_e_o_proprio_ponto() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for ponto in [Vector2(0, 31), Vector2(19, 39), Vector2(-10, 35), Vector2(0, 40)]:
+		var p := meia_lua.posicao_mais_proxima(ponto)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % ponto)
+		Ajuda.assert_vetor(self, p.ponto, ponto)
+
+
+func test_meia_lua_toque_fora_longe_das_rotas_vai_para_o_arco() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	var toque := Vector2(19.5, 25)
+	var p := meia_lua.posicao_mais_proxima(toque)
+	assert_true(p.esta_no_castelo())
+	assert_almost_eq(p.ponto.distance_to(Vector2(0, 40)), 20.0, 0.001, "no arco")
+	Ajuda.assert_vetor(self, p.ponto, Vector2(0, 40) + (toque - Vector2(0, 40)).normalized() * 20.0)
+	assert_true(_limites_contem(meia_lua.limites, p.ponto), "dentro dos limites")
+	assert_true(meia_lua.dentro_do_castelo(p.ponto))
+
+
+func test_meia_lua_toque_fora_mais_perto_da_rota_vai_para_a_rota() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	_assert_na_rota(meia_lua.posicao_mais_proxima(Vector2(1, 8)), 1, 8.0)
+
+
+func test_meia_lua_toque_abaixo_dos_limites_nunca_sai_deles() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for toque in [Vector2(0, 41), Vector2(5, 45), Vector2(25, 50), Vector2(-19, 60), Vector2(-30, 40)]:
+		var p := meia_lua.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % toque)
+		assert_lte(p.ponto.y, 40.0, "%s não passa de y = 40" % toque)
+		assert_true(_limites_contem(meia_lua.limites, p.ponto), "%s dentro dos limites: %s" % [toque, p.ponto])
+		assert_true(meia_lua.dentro_do_castelo(p.ponto), "%s cai dentro do castelo: %s" % [toque, p.ponto])
+	Ajuda.assert_vetor(self, meia_lua.posicao_mais_proxima(Vector2(5, 45)).ponto, Vector2(5, 40))
+
+
+func test_meia_lua_caminho_do_inimigo_e_a_rota_mais_a_reta_ate_o_portao() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_almost_eq(meia_lua.comprimento_ate_o_portao(1), 20.0 + 11.0, 0.0001)
+	Ajuda.assert_vetor(self, meia_lua.ponto_no_caminho(1, 31.0), Vector2(0, 31))
+
+
+func test_meia_lua_sem_problemas() -> void:
+	assert_eq(Mapa.new(_fase_em_meia_lua()).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_fim_de_rota_fora_do_arco() -> void:
+	var f := _fase_em_meia_lua()
+	f.rotas[1] = PackedVector2Array([Vector2(0, 0), Vector2(0, 19.9)])
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1)
+	assert_string_contains(msgs[0], "rota 1")
+
+
+func test_meia_lua_fim_de_rota_dentro_da_tolerancia_nao_e_problema() -> void:
+	var f := _fase_em_meia_lua()
+	f.rotas[1] = PackedVector2Array([Vector2(0, 0), Vector2(0, 20.04)])
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_portao_fora_do_castelo() -> void:
+	for portao in [Vector2(0, 10), Vector2(0, 41)]:
+		var f := _fase_em_meia_lua()
+		f.portao = portao
+		var msgs := Mapa.new(f).problemas()
+		assert_eq(msgs.size(), 1, "portão em %s" % portao)
+		if msgs.size() == 1:
+			assert_string_contains(msgs[0], "portão")
+
+
+func test_sem_centro_nao_acusa_nada_novo() -> void:
+	var f := Fabrica.fase_de_teste()
+	assert_false(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_centro_fora_dos_limites() -> void:
+	# Na borda vale (é a meia-lua); fora, o encaixe na borda do castelo deixaria de valer.
+	var f := _fase_em_meia_lua()
+	f.centro_do_castelo = Vector2(0, 40.5)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(Array(msgs).filter(func(m: String) -> bool: return m.contains("centro")).size(), 1, str(msgs))

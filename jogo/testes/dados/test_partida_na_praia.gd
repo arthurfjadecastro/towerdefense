@@ -68,11 +68,17 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# ponto. Os 2 primeiros da onda já tinham passado por elas andando: levam flechas depois da
 	# chegada, saem do alcance das duas sem bloqueio (4 passagens, uma por par) e tiram 2 vidas. 18
 	# vidas e 8 abates, 4 deles dos arqueiros; 4 atacaram sem bloqueio.
-	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.abates, 8)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 0, 0")
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica a
+	# bandeira, subiu 2 u no mapa: a tropa chega mais tarde e mais acima. 16 vidas e 6 abates, 2 deles
+	# da infantaria e 4 dos arqueiros; 1 atacou sem bloqueio; nenhuma unidade perdida. Antes eram 18
+	# vidas, 8 abates ("4, 4, 0, 0") e 4 que atacaram sem bloqueio. Com a bandeira no mesmo ponto do
+	# mapa de antes, os números de antes voltam iguais: a diferença vem do ponto, não da regra.
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.abates, 6)
+	assert_eq(a.registro.valor_de("abates por fonte"), "2, 4, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 1")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -112,12 +118,19 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# na onda 1; chega à bandeira no passo 569 e luta parada. Voltam os números da N9b: derrota no
 	# passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica a
+	# bandeira, subiu 2 u no mapa. Derrota no passo 3772, com os mesmos 16 abates (10 dos arqueiros)
+	# e só 1 unidade perdida, uma infantaria, para os arqueiros inimigos: a tropa sobrevive, mas os
+	# inimigos das outras rotas tiram as vidas mais cedo.
+	# Antes: derrota no passo 4496, abates "5, 11, 0, 0", perdas "3, 3, 0", "2, 4, 0". Com a bandeira
+	# no mesmo ponto do mapa de antes, os números de antes voltam iguais: a diferença vem do ponto.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 4496)
+	assert_eq(a.registro.passos, 3772)
 	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("abates por fonte"), "5, 11, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "6, 10, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 1, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
@@ -167,11 +180,16 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# lutavam e seguiam. Agora cruzam os 10 inimigos da onda 1 sem lutar e chegam no passo 995, com a
 	# onda já abaixo delas: os 10 chegam ao castelo pela rota do centro. A onda 2 vem pelas rotas 0 e
 	# 2, fora do alcance delas: nenhum abate, derrota no passo 2703.
-	assert_eq(a[2], 995, "e chega no passo 995")
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. Um quarto da rota fica 1 u
+	# mais acima: a caminhada tem 1 u a mais e a chegada passa do passo 995 para o 1011. As rotas 0 e
+	# 2 ficaram 0,45 s e 0,61 s mais curtas até o portão: derrota no passo 2694 em vez de 2703 (com a
+	# bandeira no mesmo ponto do mapa de antes, chega no 995 e perde no mesmo 2694).
+	assert_eq(a[2], 1011, "e chega no passo 1011")
 	assert_eq(pa.registro.abates, 0)
 	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 2703)
+	assert_eq(pa.registro.passos, 2694)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

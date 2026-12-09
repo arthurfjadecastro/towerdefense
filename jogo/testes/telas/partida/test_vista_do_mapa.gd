@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 
 const AREA := Rect2(0, 200, 1080, 1600)
 
@@ -350,6 +351,27 @@ func test_area_de_movimento_e_o_circulo_e_a_rota_com_folga_de_1_u() -> void:
 		Vector2(-5.6, 1.9): true, # 1,99 u do fim da rota, fora do círculo
 	}
 	for ponto: Vector2 in casos:
+		assert_eq(vista.esta_na_area_de_movimento(ponto, mapa), casos[ponto], "%s" % ponto)
+
+
+## #201: a parte do castelo da área de movimento é a do núcleo (`Mapa.dentro_do_castelo`): na praia,
+## a meia-lua de raio 20 em volta de (0, 36), cortada pelos limites, e não um círculo em volta do
+## portão.
+func test_area_de_movimento_no_castelo_e_a_do_nucleo() -> void:
+	var vista := _montar()
+	var fase := MapaDaPraia.aplicar(Fabrica.fase_de_teste())
+	vista.montar(fase)
+	var mapa := Mapa.new(fase)
+	var casos := {
+		Vector2(0, 27): true, # o portão
+		Vector2(19, 35): true, # um canto da meia-lua, a 20,6 u do portão
+		Vector2(-19, 35): true, # o outro canto
+		Vector2(0, 16): true, # o topo do arco
+		Vector2(12, 19.5): false, # logo fora do arco (20,4 u do centro), longe das rotas
+		Vector2(0, 37): false, # a 10 u do portão, abaixo dos limites
+	}
+	for ponto: Vector2 in casos:
+		assert_eq(mapa.dentro_do_castelo(ponto), casos[ponto], "%s no núcleo" % ponto)
 		assert_eq(vista.esta_na_area_de_movimento(ponto, mapa), casos[ponto], "%s" % ponto)
 
 
