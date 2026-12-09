@@ -803,6 +803,29 @@ def montar_menu(p: Painel) -> list[str]:
     return menu
 
 
+def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
+    """Quantas issues abertas há em cada etapa, na ordem de `ETAPAS` (só as que têm issue); as sem
+    etapa vão no fim. A issue conta na primeira etapa de `ETAPAS` que tiver (#211)."""
+    contagem: dict[str, int] = {}
+    for i in p.abertas:
+        if 'pull_request' in i or i.get('state', 'open') != 'open':
+            continue
+        etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
+        contagem[etapa] = contagem.get(etapa, 0) + 1
+    return [(e, contagem[e]) for e in [*ETAPAS, 'sem etapa'] if e in contagem]
+
+
+def proxima_da_fila(p: Painel) -> dict | None:
+    """A próxima atividade: a issue aberta autorizada (`pronto-para-agente`), sem `epico`, `decisao`,
+    `bloqueado` nem dependência aberta, de maior prioridade; no empate, a de menor número (#211)."""
+    candidatas = [i for i in p.abertas
+                  if 'pull_request' not in i and i.get('state', 'open') == 'open'
+                  and 'pronto-para-agente' in _labels(i)
+                  and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
+                  and not bloqueios(p, i)]
+    return min(candidatas, key=chave_prioridade, default=None)
+
+
 def _curto(titulo: str, limite: int = 40) -> str:
     return titulo if len(titulo) <= limite else titulo[:limite - 1].rstrip() + '…'
 
@@ -831,6 +854,14 @@ def renderizar(p: Painel) -> str:
     numerados = [i for i in itens if i.numero is not None]
     if numerados:
         linhas.append(f"ESPERANDO VOCÊ     {len(numerados)} {'item' if len(numerados) == 1 else 'itens'}")
+    if _abertas_conhecidas(p):  # sem a lista de abertas, nem a fila nem a próxima são confiáveis
+        fila = fila_por_etapa(p)
+        if fila:
+            linhas.append('FILA               ' + ' · '.join(f'{etapa} {n}' for etapa, n in fila))
+        proxima = proxima_da_fila(p)
+        texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
+                 else 'nenhuma atividade autorizada')
+        linhas.append(f'PRÓXIMA DA FILA    {texto}')
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
     if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
         fechadas = sum(1 for i in historias if i.get('state') == 'closed')

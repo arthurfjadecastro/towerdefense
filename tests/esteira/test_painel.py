@@ -10,7 +10,8 @@ from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import MARCADOR
 from tools.esteira.regras import ARTHUR, JOHN
 from tools.esteira.painel import (AGORA, FUTURO, LOTES_DA_ETAPA_2, SEM_MARCO, Item, alertas_de_problemas, coletar,
-                                  esperando, ler_marco, montar_menu, onde_fica, renderizar, tabela)
+                                  esperando, fila_por_etapa, ler_marco, montar_menu, onde_fica, proxima_da_fila, renderizar,
+                                  tabela)
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -771,6 +772,104 @@ class TestAndamentoDoMarco(unittest.TestCase):
         p = coleta(issues=itens)
         self.assertEqual([i['number'] for i in p.issues_marco], [1, 2])
         self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1', renderizar(p).splitlines())
+
+
+class TestFilaPorEtapa(unittest.TestCase):
+    """#211: `FILA` conta as abertas por etapa; `PRÓXIMA DA FILA` é a autorizada de maior prioridade."""
+
+    def _painel(self, abertas):
+        from tools.esteira.painel import Painel
+        return Painel(pessoa='Arthur', local=False, marco=dict(MARCO_1), abertas=abertas)
+
+    def test_fila_conta_as_abertas_por_etapa_na_ordem_das_etapas(self):
+        p = self._painel([issue(1, ['futuro']), issue(2, ['refinando']), issue(3, ['entrada']),
+                          issue(4, ['homologacao']), issue(5, ['entrada']), issue(6, ['bug']),
+                          issue(7, ['homologacao', 'futuro'])])
+        self.assertEqual(fila_por_etapa(p), [('entrada', 2), ('refinando', 1), ('homologacao', 2),
+                                             ('futuro', 1), ('sem etapa', 1)])
+
+    def test_fila_sem_abertas_e_vazia(self):
+        self.assertEqual(fila_por_etapa(self._painel([])), [])
+
+    def test_proxima_da_fila_e_a_autorizada_de_maior_prioridade(self):
+        p = self._painel([issue(30, ['pronto-para-agente', 'P1']), issue(40, ['pronto-para-agente', 'P0'])])
+        self.assertEqual(proxima_da_fila(p)['number'], 40)
+
+    def test_proxima_da_fila_no_empate_e_a_de_menor_numero(self):
+        p = self._painel([issue(30, ['pronto-para-agente', 'P1']), issue(12, ['pronto-para-agente', 'P1'])])
+        self.assertEqual(proxima_da_fila(p)['number'], 12)
+
+    def test_proxima_da_fila_pula_a_bloqueada_e_a_que_depende_de_aberta(self):
+        p = self._painel([issue(1, ['pronto-para-agente', 'P0', 'bloqueado']),
+                          issue(2, ['pronto-para-agente', 'P0'], corpo='Depende de: #50'),
+                          issue(50, ['refinando']),
+                          issue(3, ['pronto-para-agente', 'P3'], corpo='Depende de: #99')])  # #99 fechada
+        self.assertEqual(proxima_da_fila(p)['number'], 3)
+
+    def test_proxima_da_fila_sem_prioridade_vem_depois_da_p3(self):
+        p = self._painel([issue(1, ['pronto-para-agente']), issue(9, ['pronto-para-agente', 'P3'])])
+        self.assertEqual(proxima_da_fila(p)['number'], 9)
+
+    def test_proxima_da_fila_sem_autorizada_e_none(self):
+        p = self._painel([issue(1, ['refinando', 'P0']), issue(2, ['entrada'])])
+        self.assertIsNone(proxima_da_fila(p))
+        self.assertIsNone(proxima_da_fila(self._painel([])))
+
+    def test_proxima_da_fila_nao_e_epico_nem_pedido_de_resposta(self):
+        p = self._painel([issue(1, ['pronto-para-agente', 'P0', 'epico']),
+                          issue(2, ['pronto-para-agente', 'P0', 'decisao']),
+                          issue(5, ['pronto-para-agente', 'P2'])])
+        self.assertEqual(proxima_da_fila(p)['number'], 5)
+
+    def test_proxima_da_fila_com_a_coleta_falha_fechado(self):
+        p = self._painel([issue(1, ['pronto-para-agente', 'P0'], corpo='Depende de: #4')])
+        p.erro = 'sem rede'
+        self.assertIsNone(proxima_da_fila(p))
+
+    def test_proxima_da_fila_nao_e_pr(self):
+        p = self._painel([{**issue(1, ['pronto-para-agente', 'P0']), 'pull_request': {}}])
+        self.assertIsNone(proxima_da_fila(p))
+        gh = respostas(extra={ABERTAS: [{**issue(1, ['pronto-para-agente', 'P0']), 'pull_request': {}},
+                                        issue(2, ['pronto-para-agente', 'P3'])]})
+        q = coletar(FakeGitHub(gh), 'Arthur', False, dict(MARCO_1))
+        self.assertEqual(proxima_da_fila(q)['number'], 2)
+
+    def _texto(self, abertas, **kw):
+        return renderizar(coleta(extra={ABERTAS: abertas}, **kw))
+
+    def test_painel_mostra_a_fila_e_a_proxima(self):
+        texto = self._texto([issue(1, ['entrada']), issue(2, ['entrada']), issue(3, ['refinando']),
+                             issue(40, ['pronto-para-agente', 'P0'])])
+        self.assertIn('FILA               entrada 2 · refinando 1 · pronto-para-agente 1', texto)
+        self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', texto)
+
+    def test_painel_corta_o_titulo_da_proxima(self):
+        longa = {**issue(40, ['pronto-para-agente']), 'title': 'T' * 60}
+        self.assertIn(f"PRÓXIMA DA FILA    #40 {'T' * 39}…", self._texto([longa]))
+
+    def test_painel_sem_autorizada_diz_nenhuma_atividade_autorizada(self):
+        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([issue(1, ['entrada'])]))
+        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([]))
+
+    def test_linhas_vem_depois_de_esperando_e_antes_de_andamento(self):
+        itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['historia', 'marco-1'])]
+        linhas = self._texto([issue(3, ['refinando'])], issues=itens).splitlines()
+        inicio = lambda prefixo: next(n for n, l in enumerate(linhas) if l.startswith(prefixo))
+        self.assertEqual(inicio('PRÓXIMA DA FILA'), inicio('FILA ') + 1)
+        self.assertEqual(inicio('ANDAMENTO'), inicio('PRÓXIMA DA FILA') + 1)
+
+    def test_coleta_incompleta_esconde_as_duas_linhas(self):
+        gh = TodasNoLote(respostas(extra={ABERTAS: GitHubLento('lento')}))
+        p = coletar(gh, 'Arthur', False, dict(MARCO_1))
+        self.assertIn('issues abertas', p.faltou)
+        texto = renderizar(p)
+        self.assertNotIn('FILA ', texto)
+        self.assertNotIn('PRÓXIMA DA FILA', texto)
+
+    def test_erro_na_coleta_esconde_as_duas_linhas(self):
+        p = coleta(extra={ABERTAS: [issue(1, ['entrada'])]})
+        p.erro = 'sem rede'
+        self.assertNotIn('FILA ', renderizar(p))
 
 
 class TestCabecalhoDoMarco(unittest.TestCase):

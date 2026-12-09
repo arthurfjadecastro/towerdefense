@@ -4,6 +4,8 @@ P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
 ESPERANDO VOCÊ     7 itens
+FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
+PRÓXIMA DA FILA    nenhuma atividade autorizada
 ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
@@ -75,6 +77,8 @@ P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
 ESPERANDO VOCÊ     4 itens
+FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
+PRÓXIMA DA FILA    nenhuma atividade autorizada
 ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
