@@ -14,6 +14,8 @@ from tools.esteira.regras import (ARTHUR, data_iso, issues_citadas, nivel_de, ta
 PESOS = {'tam-P': 1, 'tam-M': 2, 'tam-G': 3}
 _RELACIONADA = re.compile(r'^\s*Relacionada:\s*#(\d+)', re.I | re.M)
 _FALHAS = ('failure', 'timed_out', 'cancelled')
+POR_PAGINA = 100
+TETO_DE_PAGINAS = 20  # no máximo 20 páginas por lista: passando disso, fica o que veio e um aviso diz
 
 
 @dataclass
@@ -56,9 +58,23 @@ def _lista(gh, caminho: str) -> list:
     return gh.get(caminho) or []
 
 
-def _prs_mesclados(gh, base: str, janela: _Janela, numeros: set[int]) -> list[dict]:
+def _todas(gh, caminho: str, nome: str, avisos: list[str]) -> list:
+    """Todas as páginas de uma lista (`&page=N` a partir da 2ª). Para quando a página vem com menos de
+    100 itens; no teto de páginas fica o que veio e entra um aviso de lista incompleta."""
+    itens: list = []
+    for numero in range(1, TETO_DE_PAGINAS + 1):
+        pagina = _lista(gh, caminho if numero == 1 else f'{caminho}&page={numero}')
+        itens += pagina
+        if len(pagina) < POR_PAGINA:
+            return itens
+    avisos.append(f'A lista de {nome} ficou incompleta (passou de {TETO_DE_PAGINAS} páginas): '
+                  'os números podem estar menores que o real.')
+    return itens
+
+
+def _prs_mesclados(gh, base: str, janela: _Janela, numeros: set[int], avisos: list[str]) -> list[dict]:
     """PRs mesclados na janela que citam (Closes/Fixes/Resolves) alguma issue do marco."""
-    return [p for p in _lista(gh, f'{base}/pulls?state=all&per_page=100')
+    return [p for p in _todas(gh, f'{base}/pulls?state=all&per_page=100', 'PRs', avisos)
             if janela.contem(data_iso(p.get('merged_at'))) and numeros & set(issues_citadas(p.get('body')))]
 
 
@@ -104,7 +120,7 @@ def _homologacao_primeira(gh, base: str, prs: list[dict]) -> float | None:
 def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_marco: list[dict],
                     avisos: list[str]) -> int:
     conhecidas = {i['number']: i for i in historias_do_marco}
-    bugs = _lista(gh, f'{base}/issues?state=all&since={janela.inicio_txt}&labels=bug&per_page=100')
+    bugs = _todas(gh, f'{base}/issues?state=all&since={janela.inicio_txt}&labels=bug&per_page=100', 'bugs', avisos)
     sem_ligacao = 0
     escapados = 0
     for b in bugs:
@@ -116,7 +132,9 @@ def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_marco: list[dic
             sem_ligacao += 1
             continue
         n = int(achado.group(1))
-        alvo = conhecidas.get(n) or gh.get(f'{base}/issues/{n}') or {}
+        alvo = conhecidas.get(n)
+        if alvo is None:  # aponta para issue de fora do marco: não conta e não avisa
+            continue
         fechou = data_iso(alvo.get('closed_at'))
         if (nivel_de(alvo) == 'historia' and alvo.get('state') == 'closed'
                 and (fechou is None or fechou <= nasceu)):
@@ -157,8 +175,8 @@ def calcular(gh, marco: str) -> Metricas:
     m = Metricas(marco)
     base = f'repos/{gh.repo}'
     try:
-        issues = [i for i in _lista(gh, f'{base}/issues?labels={marco}&state=all&per_page=100')
-                  if 'pull_request' not in i]
+        issues = [i for i in _todas(gh, f'{base}/issues?labels={marco}&state=all&per_page=100',
+                                    'issues do marco', m.avisos) if 'pull_request' not in i]
         if not issues:
             m.avisos.append(f'Não achei issue com a etiqueta "{marco}".')
             return m
@@ -170,7 +188,7 @@ def calcular(gh, marco: str) -> Metricas:
     _tentar(m, 'a velocidade', ('historias_fechadas', 'pontos'), lambda: _velocidade(historias))
     _tentar(m, 'os bugs escapados', ('bugs_escapados',), lambda: _bugs_escapados(gh, base, janela, issues, m.avisos))
     try:
-        prs = _prs_mesclados(gh, base, janela, {i['number'] for i in issues})
+        prs = _prs_mesclados(gh, base, janela, {i['number'] for i in issues}, m.avisos)
     except Exception as e:
         m.avisos.append(f'Não consegui ler os PRs ({type(e).__name__}: {e}).')
         return m

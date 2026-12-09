@@ -1,9 +1,10 @@
 import io
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 
 from tests.esteira.fake_github import FakeGitHub
-from tools.esteira import cli
+from tools.esteira import cli, metricas
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.metricas import Metricas, calcular, formatar, nome_do_marco
 
@@ -130,15 +131,89 @@ class TestCalcular(unittest.TestCase):
         self.assertAlmostEqual(self.m.homologacao_primeira, 0.8)
 
     def test_bugs_escapados(self):
-        self.assertEqual(self.m.bugs_escapados, 2)  # #20 e #27
+        self.assertEqual(self.m.bugs_escapados, 1)  # só #20: o #27 aponta para história de fora do marco
 
     def test_build_verde(self):
         # 100 verde; 101 falhou em b1; 102 verde (lint não conta); 106 falhou em d2; 107 sem dado
         self.assertAlmostEqual(self.m.build_verde, 0.5)
 
+    def test_bug_de_historia_de_fora_do_marco_nao_conta_nem_busca_a_issue(self):
+        gh = FakeGitHub(dados_marco())
+        m = calcular(gh, 'marco-1')
+        self.assertEqual(m.bugs_escapados, 1)
+        self.assertNotIn(f'{R}/issues/30', [c[1] for c in gh.chamadas])
+
     def test_unico_aviso_e_bug_sem_relacionada(self):
         self.assertEqual(len(self.m.avisos), 1)  # só o #24, sem "Relacionada:"
         self.assertIn('1 bug(s)', self.m.avisos[0])
+
+
+def issue_do_marco(n, dia, estado='closed'):
+    return {'number': n, 'state': estado, 'labels': lab('historia', 'tam-P', 'marco-1'),
+            'created_at': f'2026-{dia}T10:00:00Z', 'closed_at': '2026-12-20T10:00:00Z'}
+
+
+def _com_paginas(r, caminho, itens):
+    """Páginas de 100 itens: a primeira no caminho puro, as seguintes com &page=N."""
+    for i in range(0, max(len(itens), 1), 100):
+        chave = caminho if i == 0 else f'{caminho}&page={i // 100 + 1}'
+        r[('GET', chave)] = itens[i:i + 100]
+
+
+class TestPaginacao(unittest.TestCase):
+    def marco_grande(self):
+        # 150 issues: as 100 mais novas na página 1; as 50 mais antigas (a #1 de 2026-09-01) na 2
+        novas = [issue_do_marco(1000 + k, '11-15') for k in range(100)]
+        antigas = [issue_do_marco(1 + k, '09-01' if k == 0 else '09-02') for k in range(50)]
+        r = {('GET', f'{R}/pulls?state=all&per_page=100'): [],
+             ('GET', f'{R}/issues?state=all&since=2026-09-01T10:00:00Z&labels=bug&per_page=100'): []}
+        _com_paginas(r, f'{R}/issues?labels=marco-1&state=all&per_page=100', novas + antigas)
+        return r
+
+    def test_janela_e_historias_vem_de_todas_as_paginas(self):
+        gh = FakeGitHub(self.marco_grande())
+        m = calcular(gh, 'marco-1')
+        self.assertEqual(m.historias_fechadas, 150)
+        self.assertIn(f'{R}/issues?state=all&since=2026-09-01T10:00:00Z&labels=bug&per_page=100',
+                      [c[1] for c in gh.chamadas])
+
+    def test_pr_antigo_na_segunda_pagina_de_pulls_entra(self):
+        r = self.marco_grande()
+        recentes = [pr(500 + k, '2026-12-01T10:00:00Z', 'sem issue') for k in range(100)]
+        _com_paginas(r, f'{R}/pulls?state=all&per_page=100', recentes + [pr(7, '2026-09-10T10:00:00Z', 'Closes #1')])
+        r[('GET', f'{R}/issues/7/events?per_page=100')] = []
+        r[('GET', f'{R}/pulls/7/commits?per_page=100')] = commits('z1')
+        r[('GET', f'{R}/commits/z1/check-runs')] = checks(('testes', 'success'))
+        m = calcular(FakeGitHub(r), 'marco-1')
+        self.assertEqual(m.homologacao_primeira, 1.0)   # só o PR #7 cita issue do marco
+        self.assertEqual(m.build_verde, 1.0)
+
+    def test_bugs_tambem_sao_paginados(self):
+        r = self.marco_grande()
+        bug_url = f'{R}/issues?state=all&since=2026-09-01T10:00:00Z&labels=bug&per_page=100'
+        enchimento = [{'number': 2000 + k, 'created_at': '2026-11-02T10:00:00Z', 'labels': lab('bug'),
+                       'body': 'Relacionada: #999'} for k in range(100)]
+        r[('GET', bug_url)] = enchimento
+        r[('GET', f'{bug_url}&page=2')] = [{'number': 3000, 'created_at': '2026-12-25T10:00:00Z',
+                                            'labels': lab('bug'), 'body': 'Relacionada: #1'}]
+        m = calcular(FakeGitHub(r), 'marco-1')
+        self.assertEqual(m.bugs_escapados, 1)
+
+    def test_teto_de_paginas_avisa_lista_incompleta(self):
+        r = {('GET', f'{R}/pulls?state=all&per_page=100'): [],
+             ('GET', f'{R}/issues?state=all&since=2026-11-15T10:00:00Z&labels=bug&per_page=100'): []}
+        _com_paginas(r, f'{R}/issues?labels=marco-1&state=all&per_page=100',
+                     [issue_do_marco(1 + k, '11-15') for k in range(300)])
+        with mock.patch.object(metricas, 'TETO_DE_PAGINAS', 2):
+            m = calcular(FakeGitHub(r), 'marco-1')
+        self.assertEqual(m.historias_fechadas, 200)
+        self.assertTrue([a for a in m.avisos if 'incompleta' in a and 'issues do marco' in a], m.avisos)
+
+    def test_lista_curta_nao_gera_aviso_nem_pede_pagina_extra(self):
+        gh = FakeGitHub(dados_marco())
+        m = calcular(gh, 'marco-1')
+        self.assertFalse([a for a in m.avisos if 'incompleta' in a])
+        self.assertFalse([c for _, c, _ in gh.chamadas if '&page=' in c])
 
 
 class TestSemDados(unittest.TestCase):
@@ -215,7 +290,7 @@ class TestSemDados(unittest.TestCase):
         self.assertIsNone(m.fluxo_mediano_horas)
         self.assertIsNone(m.homologacao_primeira)
         self.assertIsNone(m.build_verde)
-        self.assertEqual(m.bugs_escapados, 2)
+        self.assertEqual(m.bugs_escapados, 1)
         self.assertTrue(m.avisos)
 
     def test_erro_inesperado_nao_levanta(self):
