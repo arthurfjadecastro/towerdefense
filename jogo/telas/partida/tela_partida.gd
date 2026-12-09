@@ -20,6 +20,9 @@ const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
+## As folhas de sprites das unidades, carregadas todas ao montar (os testes trocam antes de entrar na
+## árvore).
+var folhas := FolhasDasUnidades.padrao()
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
@@ -114,13 +117,19 @@ func _ready() -> void:
 	vista.name = "Vista"
 	add_child(vista)
 	vista.montar(_fase)
+	folhas.carregar_todas()
 	desenho = DesenhoDeInimigos.new()
 	desenho.name = "Desenho"
+	desenho.folhas = folhas
 	add_child(desenho)
 	desenho.montar(partida.mapa, _fase.largura_da_rota)
 	desenho_de_tropas = DesenhoDeTropas.new()
 	desenho_de_tropas.name = "DesenhoDeTropas"
+	desenho_de_tropas.folhas = folhas
 	add_child(desenho_de_tropas)
+	# Cada lado vira para a peça do alvo desenhada pelo outro (#197).
+	desenho.desenho_de_tropas = desenho_de_tropas
+	desenho_de_tropas.desenho_de_inimigos = desenho
 	desenho_da_bandeira = DesenhoDaBandeira.new()
 	desenho_da_bandeira.name = "DesenhoDaBandeira"
 	add_child(desenho_da_bandeira)
@@ -131,6 +140,10 @@ func _ready() -> void:
 	desenho_de_flechas.name = "DesenhoDeFlechas"
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
+	var aquecimento := AquecimentoDosMateriais.new()
+	aquecimento.name = "AquecimentoDosMateriais"
+	add_child(aquecimento)
+	aquecimento.montar(folhas, Vector3(_fase.portao.x, 0, _fase.portao.y))
 
 	_montar_interface()
 	_enquadrar()
@@ -198,9 +211,15 @@ func _process(delta: float) -> void:
 		_barra.medidas.text = _modo_de_carga.medir(partida, Time.get_ticks_usec() - antes, rodados)
 	else:
 		partida.avancar(delta)
-	_leituras.receber(partida.recolher_eventos(), delta)
+	var eventos := partida.recolher_eventos()
+	_leituras.receber(eventos, delta)
+	desenho.receber_eventos(eventos)
+	desenho_de_tropas.receber_eventos(eventos)
+	desenho.receber_flechas(partida.projeteis.em_voo)
+	desenho_de_tropas.receber_flechas(partida.projeteis.em_voo)
 	desenho.atualizar(partida.inimigos,
-			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base, delta)
+			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base,
+			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), delta)
 	_atualizar_tropas_e_bandeira()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
@@ -232,7 +251,7 @@ func _atualizar_tropas_e_bandeira() -> void:
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
-	desenho_de_tropas.atualizar(partida.tropas.em_campo)
+	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
 

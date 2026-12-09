@@ -65,7 +65,8 @@ func atualizar() -> void:
 	_unidades.clear()
 	for tropa in _partida.tropas.em_campo:
 		_unidades.append_array(tropa.unidades)
-	barras.atualizar(_unidades, _partida.inimigos, _vista, _partida.mapa, _desenho_de_inimigos)
+	barras.atualizar(_unidades, _partida.inimigos, _vista, _partida.mapa, _desenho_de_inimigos,
+			_desenho_de_tropas)
 	desenho_dos_avisos.atualizar(avisos, _partida, _desenho_de_inimigos)
 
 

@@ -240,8 +240,44 @@ func test_acima_do_horizonte_nao_toca_o_chao() -> void:
 	assert_eq(vista.no_mapa(ceu), Vector2.INF)
 
 
-func test_o_castelo_e_translucido_para_deixar_ver_o_portao() -> void:
+## O castelo é a arte da muralha de Troia: um sprite virado para a câmera, com 14 u de largura,
+## centrado no portão e com a base no chão.
+func test_o_castelo_e_a_arte_da_muralha_com_a_largura_da_caixa() -> void:
 	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	assert_not_null(castelo)
+	assert_not_null(castelo.texture)
+	assert_eq(castelo.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+	assert_false(castelo.shaded)
+	assert_eq(castelo.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST)
+	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), VistaDoMapa.CASTELO.x, 0.001)
+	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, 0))
+	assert_false(castelo.centered)
+	assert_eq(castelo.position.x, fase.portao.x)
+	assert_eq(castelo.position.y, 0.0)
+
+
+## A muralha fica na frente do corpo do castelo (do lado da câmera), baixa o bastante para o alto
+## dela não passar, na tela, da linha do portão: quem luta no portão continua à vista.
+func test_o_alto_da_muralha_nao_cobre_quem_luta_no_portao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	var altura := castelo.pixel_size * castelo.texture.get_height()
+	var alto := castelo.position + vista.camera.global_transform.basis.y * altura
+	var portao := vista.na_tela(fase.portao)
+	assert_gte(vista.camera.unproject_position(alto).y, portao.y - 1.0, "o alto da muralha fica abaixo do portão")
+	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.CASTELO.z, "dentro do corpo do castelo")
+
+
+func test_sem_a_arte_o_castelo_e_a_caixa_translucida_de_antes() -> void:
+	var vista := _montar()
+	vista.arte_do_castelo = "res://arte/castelo/nao_existe.png"
 	vista.montar(Fabrica.fase_de_teste())
 	var material := (vista.get_node("Castelo") as MeshInstance3D).mesh.material as StandardMaterial3D
 	assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)

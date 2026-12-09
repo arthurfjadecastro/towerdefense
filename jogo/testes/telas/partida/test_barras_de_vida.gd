@@ -193,7 +193,7 @@ func test_com_o_desenho_a_barra_do_inimigo_segue_a_peca_desenhada_e_nao_o_ponto_
 		inimigo.pos = Vector2(0, -15)
 		inimigo.presa = 7
 		inimigo.vida = 25.0
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	var unidades: Array[Unidade] = []
 	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho)
 	var peca := desenho.ponto_desenhado(segundo.id)
@@ -239,7 +239,7 @@ func _desenho_com_atacantes(quantos: int) -> DesenhoDeInimigos:
 		inimigo.fora_da_rota = true
 		inimigo.pos = Vector2(0, -15)
 		inimigo.presa = 7
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	return desenho
 
 
@@ -279,15 +279,60 @@ func test_o_contador_fica_acima_da_borda_de_tras_do_grupo_e_longe_da_barra_da_un
 	assert_false(texto.intersects(barra), "o contador não cobre a barra da unidade")
 
 
+## O contador nunca cobre o número de uma tropa: se as duas caixas se cruzam na tela, o contador sobe
+## até ficar acima do número (com uma folga), na mesma vertical.
+func test_o_contador_sobe_para_nao_cobrir_o_numero_da_tropa() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var padrao := barras.area_do_contador(0)
+	# Uma tropa onde o número dela, projetado pela câmera, cai em cima do contador.
+	var melhor_z := 0.0
+	var menor := INF
+	for k in 600:
+		var z := -30.0 + k * 0.05
+		var y := vista.camera.unproject_position(Vector3(0, 1.2 + DesenhoDeTropas.FOLGA_DO_NUMERO, z)).y
+		if absf(y - padrao.get_center().y) < menor:
+			menor = absf(y - padrao.get_center().y)
+			melhor_z = z
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	tropa.unidades[0].pos = Vector2(-0.5, melhor_z)
+	tropa.unidades[1].pos = Vector2(0.5, melhor_z)
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	var numero: Rect2 = tropas.areas_dos_numeros(vista.camera)[0]
+	assert_true(numero.intersects(padrao), "o teste só vale se o número cai em cima do contador")
+	var unidades: Array[Unidade] = []
+	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho, tropas)
+	var area := barras.area_do_contador(0)
+	assert_false(area.intersects(numero), "%s e %s" % [area, numero])
+	assert_lt(area.end.y, numero.position.y, "acima do número")
+	assert_almost_eq(area.get_center().x, padrao.get_center().x, 0.01, "na mesma vertical")
+
+
+func test_longe_de_qualquer_numero_o_contador_fica_no_lugar_dele() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var padrao := barras.area_do_contador(0)
+	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(2, 5.0))
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	assert_false(tropas.areas_dos_numeros(vista.camera)[0].intersects(padrao))
+	var unidades: Array[Unidade] = []
+	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho, tropas)
+	assert_eq(barras.area_do_contador(0), padrao)
+
+
 func test_um_morre_o_contador_vira_x9_e_desfeito_o_grupo_some() -> void:
 	var desenho := _desenho_com_atacantes(10)
 	_atualizar_com(desenho)
 	partida.inimigos.remove_at(3)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.contadores()[0]["texto"], "x9")
 	partida.inimigos.resize(1)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.contadores().size(), 0)
 
@@ -298,11 +343,58 @@ func test_dez_quadros_parados_com_contador_nao_pedem_redesenho() -> void:
 	var antes := barras.pedidos_de_redesenho
 	assert_gt(antes, 0)
 	for _i in 10:
-		desenho.atualizar(partida.inimigos, 0.0, 0.016)
+		desenho.atualizar(partida.inimigos, 0.0, 0.0, 0.016)
 		_atualizar_com(desenho)
 	assert_eq(barras.pedidos_de_redesenho, antes)
 	assert_eq(barras.get_child_count(), 0, "nenhum nó")
 	partida.inimigos.remove_at(2)
-	desenho.atualizar(partida.inimigos, 0.0)
+	desenho.atualizar(partida.inimigos, 0.0, 0.0)
 	_atualizar_com(desenho)
 	assert_eq(barras.pedidos_de_redesenho, antes + 1, "o número mudou: um pedido")
+
+
+## Onde fica, na tela, o alto da cabeça de um sprite de `altura` (unidades de mapa, de frente para a
+## câmera) com os pés em `pes`.
+func _cabeca(pes: Vector2, altura: float) -> Vector2:
+	return vista.camera.unproject_position(Vector3(pes.x, 0, pes.y) + vista.camera.global_transform.basis.y * altura)
+
+
+func _altura_da_arte(lado: String, linha: FichaUnidade.Linha) -> float:
+	var folhas := FolhasDasUnidades.padrao()
+	var arte := folhas.arte(lado, linha)
+	return -1.0 if arte == null else arte.altura_visivel * folhas.tamanho_do_pixel_da_arte()
+
+
+## A barra fica inteira acima da cabeça do sprite (a infantaria, a de altura combinada, e a cavalaria,
+## a mais alta), e o número da tropa fica acima da barra.
+func test_a_barra_fica_acima_da_cabeca_do_sprite_e_o_numero_acima_da_barra() -> void:
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.cavalaria()]),
+			Posicao.na_rota(0, 10.0))
+	for unidade in tropa.unidades:
+		unidade.vida = 50.0
+	_atualizar()
+	var lista := barras.barras()
+	var meia_altura := BarrasDeVida.ALTURA / 2.0
+	var cabeca_da_infantaria := _cabeca(tropa.unidades[0].pos, FolhasDasUnidades.ALTURA_DA_INFANTARIA)
+	assert_lt((lista[0]["centro"] as Vector2).y + meia_altura, cabeca_da_infantaria.y, "infantaria")
+	var altura_da_cavalaria := _altura_da_arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.CAVALARIA)
+	if altura_da_cavalaria > 0.0:
+		assert_lt((lista[1]["centro"] as Vector2).y + meia_altura, _cabeca(tropa.unidades[1].pos, altura_da_cavalaria).y,
+				"cavalaria")
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	var numero: Rect2 = tropas.areas_dos_numeros(vista.camera)[0]
+	for barra in lista:
+		assert_lt(numero.end.y, (barra["centro"] as Vector2).y - meia_altura, "o número acima da barra")
+
+
+## O contador fica acima das cabeças da borda de trás do grupo.
+func test_o_contador_fica_acima_das_cabecas_da_borda_de_tras() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var altura := _altura_da_arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.INFANTARIA)
+	if altura < 0.0:
+		altura = FolhasDasUnidades.ALTURA_DA_INFANTARIA
+	var cabeca := _cabeca(Vector2(0, -15 - DesenhoDeInimigos.RAIO_DO_2O_CIRCULO), altura)
+	assert_lt(barras.area_do_contador(0).end.y, cabeca.y)

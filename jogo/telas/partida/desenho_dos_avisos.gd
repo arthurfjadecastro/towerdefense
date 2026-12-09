@@ -77,7 +77,7 @@ func montar(fase: FichaFase) -> void:
 		_travessias.append(peca)
 	_malha_da_linha = BoxMesh.new()
 	_malha_da_linha.size = Vector3(LARGURA_DA_LINHA, ESPESSURA, 1.0)
-	_material_da_linha = _material(COR)
+	_material_da_linha = material_sem_luz(COR)
 
 
 ## O marcador, o texto e as travessias só mudam quando um aviso nasce ou some; as linhas seguem a
@@ -156,14 +156,16 @@ func _peca(nome: String, malha: PrimitiveMesh, cor: Color, posicao: Vector3) -> 
 	var no := MeshInstance3D.new()
 	no.name = nome
 	no.mesh = malha
-	no.material_override = _material(cor)
+	no.material_override = material_sem_luz(cor)
 	no.position = posicao
 	no.visible = false
 	add_child(no)
 	return no
 
 
-func _material(cor: Color) -> StandardMaterial3D:
+## O material dos avisos: sem luz e, com alfa abaixo de 1, transparente. O `AquecimentoDosMateriais`
+## usa o mesmo, para compilar o shader da travessia antes da luta.
+static func material_sem_luz(cor: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = cor
