@@ -374,6 +374,40 @@ func test_o_arqueiro_inimigo_vira_para_onde_atirou() -> void:
 	assert_eq(animacao.direcao, esperada)
 
 
+## Uma flecha do arqueiro inimigo `atirador`, saindo de `de` para `para`.
+func _flecha(id: int, atirador: int, de: Vector2, para: Vector2) -> Array[Projetil]:
+	var flecha := Projetil.new()
+	flecha.id = id
+	flecha.lado_do_alvo = FichaUnidade.Lado.JOGADOR
+	flecha.atirador = atirador
+	flecha.fonte = Fonte.Tipo.ARQUEIRO
+	flecha.pos = de
+	flecha.ponto_do_alvo = para
+	return [flecha] as Array[Projetil]
+
+
+## Um arqueiro grego parado, sem alvo que a tela leia, que golpeia em `agora` 0,05.
+func _arqueiro_que_golpeia() -> Inimigo:
+	var arqueiro := _inimigo(1, 0, 5.0, ARQUEIRO)
+	arqueiro.ficha.a_distancia = true
+	desenho.atualizar(_lista([arqueiro]), 0.0, 0.0)
+	arqueiro.espera = 20
+	return arqueiro
+
+
+## As flechas da partida anterior não escondem as da nova, cujos ids recomeçam do 1.
+func test_montar_de_novo_esquece_as_flechas_da_partida_anterior() -> void:
+	desenho.receber_flechas(_flecha(50, 7, Vector2.ZERO, Vector2(0, -10)))
+	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
+	var arqueiro := _arqueiro_que_golpeia()
+	var ponto := desenho.ponto_desenhado(1)
+	var de := Vector2(ponto.x, ponto.z)
+	desenho.receber_flechas(_flecha(1, arqueiro.id, de, de + Vector2(10, 0)))
+	desenho.atualizar(_lista([arqueiro]), 0.0, 0.05)
+	assert_eq(desenho.animacao_do_inimigo(1).estado, E.ATACAR)
+	assert_eq(desenho.animacao_do_inimigo(1).direcao, DirecaoDaArte.LESTE)
+
+
 func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
 	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
 	var chega := _inimigo(2, 1, 5.0)

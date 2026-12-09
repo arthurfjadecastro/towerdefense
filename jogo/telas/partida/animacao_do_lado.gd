@@ -162,9 +162,11 @@ func corpo(indice: int) -> Sprite3D:
 	return _corpos[indice]
 
 
-## Esquece animações e corpos; as peças de corpo são do nó do desenho, que as apaga ao remontar.
+## Esquece animações, flechas vistas e corpos; as peças de corpo são do nó do desenho, que as apaga ao
+## remontar. Os ids das flechas recomeçam na partida nova.
 func limpar() -> void:
 	animacoes.limpar()
+	_ultima_flecha = 0
 	_atiradores.clear()
 	_tiros_de.clear()
 	_tiros_para.clear()
