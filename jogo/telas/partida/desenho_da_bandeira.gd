@@ -19,11 +19,21 @@ const RAIO_DO_DISCO := 1.2
 const ESPESSURA_DO_DISCO := 0.02
 ## Por cima do marco do portão (`VistaDoMapa.Y_DO_MARCO_DO_PORTAO`), onde a bandeira começa.
 const Y_DO_DISCO := 0.09
-## Em u, ao longo dos eixos da câmera. O pano começa 3,2 u acima do pé: o número da tropa parada ali
-## termina uns 74 px acima do pé (cerca de 2,8 u na escala do portão).
+## Os tamanhos são em u, ao longo dos eixos da câmera; na praia, no portão, 1 u vale 26 px na tela (de
+## 26,1 em 1920 a 26,4 em 3000), e as contas abaixo usam essa escala.
+## O mastro é só um traço (5 px): quem pega o toque é o pano.
 const LARGURA_DO_MASTRO := 0.2
-const ALTURA_DO_MASTRO := 5.7
+## O pano: 2,5 u de altura (65 px) para sobrarem pelo menos os 60 px pedidos fora da área de toque da
+## tropa parada em cima; 3,4 u de largura (89 px), que com a folga de 16 px de cada lado do `AlvoDoToque`
+## dá os 120 px de lado mínimo do toque sem precisar crescer.
 const PANO := Vector2(3.4, 2.5)
+## Onde o pano começa, acima do pé: 3,2 u (83 px). O número de uma tropa de 10 parada no portão termina
+## de 70 a 74 px acima do pé (cavalaria, a mais alta), e o pano fica uns 9 px acima dele.
+const ALTURA_DO_PANO_ACIMA_DO_PE := 3.2
+const ALTURA_DO_MASTRO := ALTURA_DO_PANO_ACIMA_DO_PE + PANO.y
+## O pano cobre o fim da rota do meio, logo acima do portão: semitransparente, para os inimigos que
+## chegam ali continuarem à vista atrás dele. O mastro e o disco ficam opacos.
+const ALFA_DO_PANO := 0.7
 
 var disco: MeshInstance3D
 var mastro: MeshInstance3D
@@ -49,6 +59,8 @@ func _init() -> void:
 	var material_do_pano := _material(true)
 	# O pano é o alvo do toque: fica sempre à vista, como o número das tropas, mesmo com um inimigo atrás.
 	material_do_pano.no_depth_test = true
+	material_do_pano.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material_do_pano.albedo_color.a = ALFA_DO_PANO
 	pano = _peca("Pano", _quadro(PANO, Vector3(LARGURA_DO_MASTRO / 2.0 + PANO.x / 2.0, ALTURA_DO_MASTRO - PANO.y / 2.0, 0)),
 			material_do_pano)
 
@@ -68,7 +80,8 @@ func realcar(ligado: bool) -> void:
 	_realcada = ligado
 	disco.scale = Vector3(FATOR_DO_REALCE, 1.0, FATOR_DO_REALCE) if ligado else Vector3.ONE
 	for material in _materiais:
-		material.albedo_color = COR_REALCADA if ligado else COR
+		# Só a cor muda: o alfa de cada peça (o do pano) fica.
+		material.albedo_color = Color(COR_REALCADA if ligado else COR, material.albedo_color.a)
 
 
 func realcada() -> bool:
@@ -86,6 +99,11 @@ func posicoes_gravadas() -> int:
 
 func posicao() -> Vector3:
 	return position
+
+
+## Onde a bandeira da `partida` está no mapa: o ponto que o desenho, o toque e os testes usam.
+static func ponto_da_bandeira(partida: Partida) -> Vector2:
+	return partida.mapa.ponto_de(partida.bandeira)
 
 
 ## O retângulo, na tela, do pano da bandeira em `ponto_do_mapa`, visto por `camera`. É a área do toque

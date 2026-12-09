@@ -517,9 +517,15 @@ func test_com_a_partida_encerrada_o_toque_na_tropa_nao_seleciona() -> void:
 # T7 (#117): a tropa em marcha mostra o raio onde ela vai defender e o texto diz que ela anda.
 
 const TEXTO_ANDANDO := "andando (não luta até chegar)"
-## A altura que a tela reservava embaixo para a faixa do modo, antes do #200 (184 + 8): a faixa da seleção
-## com o pior texto, em duas linhas, continua cabendo nela.
-const ALTURA_MAXIMA_DA_FAIXA := 192.0
+
+
+## A altura da faixa com duas linhas de texto, medida das peças reais: duas linhas do rótulo (com o
+## espaço entre elas), as margens de dentro da faixa e as do fundo dela. O texto nunca pede mais que
+## duas linhas, então a faixa não passa disso.
+func _altura_de_duas_linhas(faixa: Control, texto: Label) -> float:
+	var linhas := 2.0 * texto.get_line_height() + texto.get_theme_constant("line_spacing")
+	var margens := 2.0 * FaixaDaSelecao.MARGEM_INTERNA + faixa.get_theme_stylebox("panel").get_minimum_size().y
+	return linhas + margens + texto.get_theme_stylebox("normal").get_minimum_size().y
 
 
 ## Seleciona a tropa, manda para o canto da rota 1 e a seleciona de novo, já em marcha.
@@ -630,7 +636,7 @@ func test_o_pior_texto_com_andando_cabe_na_faixa_sem_corte() -> void:
 	assert_true(cabe_em_uma_linha or texto.get_line_count() >= 2, "o que não cabe numa linha quebra, não é cortado")
 	assert_eq(texto.get_visible_line_count(), texto.get_line_count(), "nenhuma linha cortada")
 	assert_lte(texto.get_global_rect().size.x, 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
-	assert_lte(faixa.get_global_rect().size.y, ALTURA_MAXIMA_DA_FAIXA, "não cresce além de duas linhas")
+	assert_lte(faixa.get_global_rect().size.y, _altura_de_duas_linhas(faixa, texto) + 0.5, "não cresce além de duas linhas")
 	assert_lte(faixa.get_global_rect().end.y, 1920.0)
 
 

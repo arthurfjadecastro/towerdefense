@@ -1,6 +1,6 @@
 class_name PecasDePainel
 extends RefCounted
-## O que os painéis da partida (castelo, onda, card da torre, faixas) repetiam: rótulo, botão,
+## O que os painéis da partida (castelo, onda, card da torre, faixa da seleção) repetiam: rótulo, botão,
 ## margem, fundo translúcido e a âncora de baixo. Só funções estáticas.
 
 ## Os painéis de baixo ficam a esta distância das laterais e da base (o mapa passa por baixo deles e

@@ -5,11 +5,17 @@
 ## é ordem para ela.
 
 
-## Um ponto do corpo do castelo perto da base, na frente: longe das tropas paradas no portão e da
-## bandeira, que ficam no alto da caixa do corpo na tela.
+## Onde, de baixo para cima, o toque cai na caixa do corpo do castelo: a um décimo da altura dela. É a
+## frente da muralha, na porta do desenho (na praia em 1920, 23 px acima da base da caixa, em y 1789),
+## bem abaixo da área de toque das tropas paradas no portão (que termina em y 1701) e da bandeira, que
+## ficam no alto da caixa; e ainda dentro dela, com folga para o arredondamento.
+const FRACAO_DA_ALTURA_DO_CASTELO := 0.1
+
+
+## Um ponto do corpo do castelo perto da base, na frente, no meio.
 static func ponto_do_castelo(tela: TelaPartida) -> Vector2:
 	var corpo := tela.vista.area_do_castelo_na_tela()
-	return Vector2(corpo.get_center().x, corpo.end.y - corpo.size.y * 0.1)
+	return Vector2(corpo.get_center().x, corpo.end.y - corpo.size.y * FRACAO_DA_ALTURA_DO_CASTELO)
 
 
 static func tocar_no_castelo(tela: TelaPartida) -> void:
@@ -26,5 +32,4 @@ static func tocar_na_bandeira(tela: TelaPartida) -> void:
 
 
 static func area_do_pano(tela: TelaPartida) -> Rect2:
-	return DesenhoDaBandeira.area_do_pano_na_tela(tela.partida.mapa.ponto_de(tela.partida.bandeira),
-			tela.vista.camera)
+	return DesenhoDaBandeira.area_do_pano_na_tela(DesenhoDaBandeira.ponto_da_bandeira(tela.partida), tela.vista.camera)

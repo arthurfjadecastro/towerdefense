@@ -290,22 +290,20 @@ func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 	return no_mapa(ponto_da_tela) != Vector2.INF
 
 
-## Onde uma tropa selecionada pode ser mandada (#200): dentro do círculo do castelo (a mesma conta do
-## `Mapa.posicao_mais_proxima`, que ali vale o próprio ponto) ou a até meia largura da rota mais
-## `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota (a linha dos pontos da rota na ficha, a mesma
-## que o núcleo segue). Tudo lido da ficha da fase. `ponto_do_mapa` vem de `no_mapa` (`Vector2.INF`
-## fora do chão: falso).
-func esta_na_area_de_movimento(ponto_do_mapa: Vector2) -> bool:
+## Onde uma tropa selecionada pode ser mandada (#200), pelas regras do `mapa` da partida: dentro do
+## círculo do castelo (a mesma conta do `Mapa.posicao_mais_proxima`, que ali vale o próprio ponto) ou a
+## até meia largura da rota mais `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota do núcleo (o ponto
+## de `Rota.s_mais_proximo`). A largura da rota é a da ficha, a mesma que a vista desenha.
+## `ponto_do_mapa` vem de `no_mapa` (`Vector2.INF` fora do chão: falso).
+func esta_na_area_de_movimento(ponto_do_mapa: Vector2, mapa: Mapa) -> bool:
 	if ponto_do_mapa == Vector2.INF:
 		return false
-	if ponto_do_mapa.distance_to(_fase.portao) <= _fase.raio_do_castelo:
+	if ponto_do_mapa.distance_to(mapa.portao) <= mapa.raio_do_castelo:
 		return true
 	var alcance := _fase.largura_da_rota / 2.0 + FOLGA_DA_AREA_DE_MOVIMENTO
-	for pontos in _fase.rotas:
-		for i in range(pontos.size() - 1):
-			var mais_perto := Geometry2D.get_closest_point_to_segment(ponto_do_mapa, pontos[i], pontos[i + 1])
-			if ponto_do_mapa.distance_to(mais_perto) <= alcance:
-				return true
+	for rota in mapa.rotas:
+		if ponto_do_mapa.distance_to(rota.ponto_em(rota.s_mais_proximo(ponto_do_mapa))) <= alcance:
+			return true
 	return false
 
 
@@ -329,19 +327,9 @@ func area_do_castelo_na_tela() -> Rect2:
 	return retangulo
 
 
-## O retângulo, na tela, do texto da etiqueta `Castelo`, com a mesma conta do número das tropas
-## (`DesenhoDeTropas.areas_dos_numeros`): o texto com a fonte e o contorno, centrado no ponto da
-## etiqueta deslocado para cima, ao longo dos eixos da câmera (ela fica virada para a câmera).
+## O retângulo, na tela, do texto da etiqueta `Castelo` (a mesma conta dos números das tropas).
 func area_da_etiqueta_do_castelo_na_tela() -> Rect2:
-	var etiqueta := etiqueta_do_castelo
-	var tamanho := ThemeDB.fallback_font.get_string_size(etiqueta.text, HORIZONTAL_ALIGNMENT_LEFT, -1, etiqueta.font_size)
-	tamanho = (tamanho + Vector2.ONE * etiqueta.outline_size) * etiqueta.pixel_size
-	var direita := camera.global_basis.x
-	var cima := camera.global_basis.y
-	var centro := etiqueta.global_position + direita * etiqueta.offset.x * etiqueta.pixel_size 			+ cima * etiqueta.offset.y * etiqueta.pixel_size
-	var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
-	var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
-	return Rect2(a, Vector2.ZERO).expand(b)
+	return DesenhoDeTropas.area_do_rotulo_na_tela(etiqueta_do_castelo, camera)
 
 
 ## O retângulo, na tela, que envolve o disco do ponto de torre `indice` no chão.

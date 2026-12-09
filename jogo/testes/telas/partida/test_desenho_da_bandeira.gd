@@ -30,7 +30,7 @@ func test_a_bandeira_e_um_disco_um_mastro_e_um_pano_amarelos() -> void:
 	assert_eq(desenho.get_child_count(), 3)
 	for peca: MeshInstance3D in [desenho.disco, desenho.mastro, desenho.pano]:
 		assert_true(desenho.is_ancestor_of(peca))
-		assert_eq((peca.material_override as StandardMaterial3D).albedo_color, DesenhoDaBandeira.COR)
+		assert_eq(_cor_sem_alfa(peca), DesenhoDaBandeira.COR, peca.name)
 	for peca: MeshInstance3D in [desenho.mastro, desenho.pano]:
 		assert_eq((peca.material_override as StandardMaterial3D).billboard_mode, BaseMaterial3D.BILLBOARD_ENABLED)
 		assert_eq(peca.position, Vector3.ZERO, "a peça fica no pé do mastro; o desenho vem na malha")
@@ -47,12 +47,12 @@ func test_realcar_aumenta_o_disco_clareia_a_bandeira_e_desfazer_volta() -> void:
 	assert_true(desenho.realcada())
 	assert_almost_eq(desenho.raio_do_disco(), DesenhoDaBandeira.RAIO_DO_DISCO * DesenhoDaBandeira.FATOR_DO_REALCE, 0.0001)
 	for peca: MeshInstance3D in [desenho.disco, desenho.mastro, desenho.pano]:
-		assert_eq((peca.material_override as StandardMaterial3D).albedo_color, DesenhoDaBandeira.COR_REALCADA, peca.name)
+		assert_eq(_cor_sem_alfa(peca), DesenhoDaBandeira.COR_REALCADA, peca.name)
 	desenho.realcar(false)
 	assert_false(desenho.realcada())
 	assert_almost_eq(desenho.raio_do_disco(), DesenhoDaBandeira.RAIO_DO_DISCO, 0.0001)
 	for peca: MeshInstance3D in [desenho.disco, desenho.mastro, desenho.pano]:
-		assert_eq((peca.material_override as StandardMaterial3D).albedo_color, DesenhoDaBandeira.COR, peca.name)
+		assert_eq(_cor_sem_alfa(peca), DesenhoDaBandeira.COR, peca.name)
 
 
 ## O pano na tela é o retângulo que o desenho ocupa: o canto de baixo à esquerda dele fica ao lado do
@@ -101,3 +101,23 @@ func test_so_grava_a_posicao_quando_a_bandeira_se_move() -> void:
 	desenho.atualizar(Vector2(5, -6))
 	assert_eq(desenho.posicoes_gravadas(), antes + 1)
 	assert_eq(desenho.posicao(), Vector3(5, 0, -6))
+
+
+func _cor_sem_alfa(peca: MeshInstance3D) -> Color:
+	var cor := (peca.material_override as StandardMaterial3D).albedo_color
+	return Color(cor.r, cor.g, cor.b)
+
+
+## O pano cobre o fim da rota do meio, logo acima do portão: semitransparente, para o que está atrás
+## (inimigos chegando ao portão) continuar à vista. Um material só, sem uniforme por instância. O alfa
+## fica no realce também; o mastro e o disco seguem opacos.
+func test_o_pano_e_semitransparente_com_e_sem_realce() -> void:
+	var desenho: DesenhoDaBandeira = add_child_autofree(DesenhoDaBandeira.new())
+	for realce in [false, true, false]:
+		desenho.realcar(realce)
+		var material := desenho.pano.material_override as StandardMaterial3D
+		assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "realce %s" % realce)
+		assert_almost_eq(material.albedo_color.a, DesenhoDaBandeira.ALFA_DO_PANO, 0.001, "realce %s" % realce)
+		assert_lt(material.albedo_color.a, 1.0)
+		for peca: MeshInstance3D in [desenho.disco, desenho.mastro]:
+			assert_eq((peca.material_override as StandardMaterial3D).albedo_color.a, 1.0, peca.name)

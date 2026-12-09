@@ -10,10 +10,12 @@ extends RefCounted
 ##    (abre o card, que tira a seleção) ou a bandeira (entra no modo bandeira, que tira a seleção e
 ##    fecha os painéis). Se o dedo cai na área de mais de um, ganha quem tem o centro mais perto dele
 ##    (o da bandeira é o centro do pano); empate, a tropa, e depois a bandeira (a tropa parada ao lado
-##    de uma torre tem área de toque que a cobre, T9 #163). Com tropa selecionada a bandeira não é
-##    alvo: o toque em cima dela é ordem (ela está no raio do castelo ou na rota);
-## 4. com tropa selecionada, o corpo do castelo e a área de movimento (o raio do castelo e a rota
-##    com folga) são ordem para ela; o resto fecha a seleção, e o toque acaba aí;
+##    de uma torre tem área de toque que a cobre, T9 #163). Com tropa selecionada a bandeira fica fora
+##    desta disputa: o toque nela é ordem (passo 4);
+## 4. com tropa selecionada: a área de toque da bandeira é ordem para o ponto da bandeira e o corpo
+##    do castelo, para o portão (o chão debaixo do pano ou da muralha fica longe do alvo que o jogador
+##    vê); a área de movimento (o raio do castelo e a rota com folga) é ordem para o ponto tocado; o
+##    resto fecha a seleção, e o toque acaba aí;
 ## 5. o corpo do castelo, só a caixa dele na tela (abre o painel de treinar);
 ## 6. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).
 
@@ -48,13 +50,15 @@ func tocar(ponto_da_tela: Vector2) -> void:
 	# As consultas não têm efeito: quem age é só um, uma vez.
 	var da_tropa := _selecao.distancia_ate_a_tropa_tocada(ponto_da_tela)
 	var da_torre := _torres.distancia_ate_a_torre_tocada(ponto_da_tela)
-	var da_bandeira := INF if _selecao.tem_selecao() else distancia_ate_a_bandeira_tocada(ponto_da_tela)
-	if da_tropa < INF and _nao_perde(da_tropa, da_torre) and _nao_perde(da_tropa, da_bandeira):
+	var com_selecao := _selecao.tem_selecao()
+	var da_bandeira := distancia_ate_a_bandeira_tocada(ponto_da_tela)
+	var bandeira_na_disputa := INF if com_selecao else da_bandeira
+	if da_tropa < INF and _nao_perde(da_tropa, da_torre) and _nao_perde(da_tropa, bandeira_na_disputa):
 		_selecao.tocar_na_tropa(ponto_da_tela)
 		if _selecao.tropa != 0:
 			_paineis.fechar()
 		return
-	if da_bandeira < INF and _nao_perde(da_bandeira, da_torre):
+	if bandeira_na_disputa < INF and _nao_perde(bandeira_na_disputa, da_torre):
 		# Em pausa ou com a partida encerrada o modo não liga e nada muda: a bandeira é alvo, não vazio.
 		_paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA)
 		return
@@ -63,10 +67,12 @@ func tocar(ponto_da_tela: Vector2) -> void:
 		return
 	# O alto do corpo do castelo aparece acima do chão dele: o castelo é a caixa na tela, não o chão.
 	var no_castelo := _vista.castelo_na_tela(ponto_da_tela)
-	if _selecao.tem_selecao():
-		if no_castelo:
+	if com_selecao:
+		if da_bandeira < INF:
+			_selecao.ordenar(DesenhoDaBandeira.ponto_da_bandeira(_partida))
+		elif no_castelo:
 			_selecao.ordenar(_partida.mapa.portao)
-		elif _vista.esta_na_area_de_movimento(chao):
+		elif _vista.esta_na_area_de_movimento(chao, _partida.mapa):
 			_selecao.ordenar(chao)
 		else:
 			_paineis.fechar_o_que_esta_aberto()
@@ -83,7 +89,7 @@ func tocar(ponto_da_tela: Vector2) -> void:
 func distancia_ate_a_bandeira_tocada(ponto_da_tela: Vector2) -> float:
 	if not _partida.em_curso():
 		return INF
-	var pano := DesenhoDaBandeira.area_do_pano_na_tela(_partida.mapa.ponto_de(_partida.bandeira), _vista.camera)
+	var pano := DesenhoDaBandeira.area_do_pano_na_tela(DesenhoDaBandeira.ponto_da_bandeira(_partida), _vista.camera)
 	var areas: Array[Rect2] = [pano]
 	var ids: Array[int] = [ID_DA_BANDEIRA]
 	if AlvoDoToque.escolher(ponto_da_tela, areas, ids) != ID_DA_BANDEIRA:

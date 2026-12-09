@@ -196,23 +196,28 @@ func ponto_da_unidade(id: int) -> Vector2:
 	return Vector2.INF if animacao == null else animacao.pos_vista
 
 
-## O retângulo, na tela, de cada número visível, na ordem das tropas: o texto com a fonte e o tamanho
-## dele, de frente para a câmera (ele é virado para ela), projetado pela `camera`.
+## O retângulo, na tela, de cada número visível, na ordem das tropas (`area_do_rotulo_na_tela`).
 func areas_dos_numeros(camera: Camera3D) -> Array[Rect2]:
 	_areas_dos_numeros.clear()
-	var direita := camera.global_transform.basis.x
-	var cima := camera.global_transform.basis.y
-	var fonte := ThemeDB.fallback_font
 	for numero in _numeros:
-		if not numero.visible:
-			continue
-		var tamanho := fonte.get_string_size(numero.text, HORIZONTAL_ALIGNMENT_LEFT, -1, numero.font_size)
-		tamanho = (tamanho + Vector2.ONE * numero.outline_size) * numero.pixel_size
-		var centro := global_transform * numero.position
-		var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
-		var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
-		_areas_dos_numeros.append(Rect2(a, Vector2.ZERO).expand(b))
+		if numero.visible:
+			_areas_dos_numeros.append(area_do_rotulo_na_tela(numero, camera))
 	return _areas_dos_numeros
+
+
+## O retângulo, na tela, do texto de um `Label3D` virado para a câmera (os números das tropas, a etiqueta
+## do castelo): o texto com a fonte e o contorno, centrado no ponto do rótulo deslocado pelo `offset`, ao
+## longo dos eixos da `camera`. O rótulo precisa estar na árvore.
+static func area_do_rotulo_na_tela(rotulo: Label3D, camera: Camera3D) -> Rect2:
+	var direita := camera.global_basis.x
+	var cima := camera.global_basis.y
+	var tamanho := ThemeDB.fallback_font.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, rotulo.font_size)
+	tamanho = (tamanho + Vector2.ONE * rotulo.outline_size) * rotulo.pixel_size
+	var deslocamento := rotulo.offset * rotulo.pixel_size
+	var centro := rotulo.global_position + direita * deslocamento.x + cima * deslocamento.y
+	var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
+	var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
+	return Rect2(a, Vector2.ZERO).expand(b)
 
 
 ## Os textos dos números visíveis, na ordem das tropas.

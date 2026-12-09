@@ -133,22 +133,30 @@ func test_em_pausa_tatica_tocar_na_bandeira_nao_entra_no_modo() -> void:
 	assert_eq(_onda(tela).text, TEXTO_DA_PAUSA)
 
 
-## Com tropa selecionada a bandeira não é alvo: ela está no raio do castelo (ou na rota), e o toque em
-## cima dela é ordem de mover.
-func test_com_tropa_selecionada_tocar_em_cima_da_bandeira_e_ordem_de_mover() -> void:
+## Com tropa selecionada a bandeira não abre o modo: como o castelo com o portão, o toque na área de
+## toque dela é ordem para o ponto da bandeira (não para o chão debaixo do pano, que fica 5 a 6 u à
+## frente e, com a bandeira no fim de uma rota, cai fora da área de movimento). A tropa fica no meio da
+## rota C; a bandeira no portão, no fim da rota A (95 %) e no meio da rota B. A ordem aceita solta a
+## seleção, como toda ordem (`SelecaoDeTropa._mandar`).
+func test_com_tropa_selecionada_tocar_na_bandeira_manda_a_tropa_para_o_ponto_da_bandeira() -> void:
 	for altura in [1920, 2340, 3000]:
-		var tela := await _montar(altura, true)
-		var rota := tela.partida.mapa.rotas[1]
-		var tropa := Fabrica.tropa_parada(tela.partida, _unidades(4, Fabrica.infantaria()), Posicao.na_rota(1, rota.comprimento - 20.0))
-		tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
-		assert_eq(tela.tropa_selecionada, tropa.id, "selecionada em %d" % altura)
-		var no_pano := ToqueDireto.ponto_da_bandeira(tela)
-		var chao := tela.vista.no_mapa(no_pano)
-		assert_true(tela.vista.esta_na_area_de_movimento(chao), "o chão debaixo do pano é área de movimento em %d" % altura)
-		tela.tocar_no_mapa(no_pano)
-		assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "não entra no modo em %d" % altura)
-		assert_eq(_comandos(tela, &"mover_tropa"), 1, "ordem em %d" % altura)
-		assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(chao), 0.01, "para o ponto tocado em %d" % altura)
+		for caso in [["portão", -1, 0.0], ["fim da rota A", 0, 0.95], ["meio da rota B", 1, 0.5]]:
+			var tela := await _montar(altura, true)
+			var mapa := tela.partida.mapa
+			if caso[1] >= 0:
+				var rota_da_bandeira := mapa.rotas[caso[1]]
+				tela.partida.tropas.mover_bandeira(rota_da_bandeira.ponto_em(rota_da_bandeira.comprimento * caso[2]))
+			var bandeira := DesenhoDaBandeira.ponto_da_bandeira(tela.partida)
+			var tropa := Fabrica.tropa_parada(tela.partida, _unidades(4, Fabrica.infantaria()),
+					Posicao.na_rota(2, mapa.rotas[2].comprimento * 0.5))
+			var contexto := "bandeira no %s em %d" % [caso[0], altura]
+			tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+			assert_eq(tela.tropa_selecionada, tropa.id, "selecionada: " + contexto)
+			tela.tocar_no_mapa(ToqueDireto.ponto_da_bandeira(tela))
+			assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "não entra no modo: " + contexto)
+			assert_eq(_comandos(tela, &"mover_tropa"), 1, "a ordem saiu: " + contexto)
+			assert_lt(mapa.ponto_de(tropa.ponto_de_defesa).distance_to(bandeira), 0.01, "para o ponto da bandeira: " + contexto)
+			assert_eq(tela.partida.bandeira.ponto, mapa.posicao_mais_proxima(bandeira).ponto, "a bandeira não sai do lugar: " + contexto)
 
 
 # --- No modo: o aviso na linha da onda e as saídas ---
@@ -356,18 +364,28 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	assert_eq(etiqueta.font_size, DesenhoDeTropas.TAMANHO_DA_FONTE, "no estilo do número das tropas")
 	assert_eq(etiqueta.outline_size, DesenhoDeTropas.CONTORNO)
 	assert_eq(etiqueta.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+	assert_true(etiqueta.is_visible_in_tree(), "à vista na árvore")
+	# A posição: na base da muralha (no portão, recuada para o lado da câmera) e subida pelo offset.
+	var portao := tela.partida.mapa.portao
+	assert_eq(etiqueta.position, Vector3(portao.x, 0, portao.y + VistaDoMapa.RECUO_DA_MURALHA))
+	assert_eq(etiqueta.offset, Vector2(0, VistaDoMapa.ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 	var area := tela.vista.area_da_etiqueta_do_castelo_na_tela()
-	assert_true(tela.vista.area_do_castelo_na_tela().encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
-	assert_almost_eq(area.get_center().x, tela.vista.na_tela(tela.partida.mapa.portao).x, 2.0, "no meio, acima do portão do desenho")
+	var castelo := tela.vista.area_do_castelo_na_tela()
+	assert_true(castelo.encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
+	assert_almost_eq(area.get_center().x, tela.vista.na_tela(portao).x, 2.0, "no meio, acima do portão do desenho")
+	assert_gt(area.position.y, tela.vista.na_tela(portao).y, "na muralha, abaixo do portão do jogo na tela")
+	assert_lt(area.end.y, castelo.end.y - castelo.size.y / 4.0, "e acima da porta do desenho, no quarto de baixo")
 	# Não é botão: o toque nela passa para o castelo.
 	tela.tocar_no_mapa(area.get_center())
 	assert_true(tela.get_node("%PainelDoCastelo").visible, "tocar na etiqueta abre o castelo")
 	assert_false(etiqueta.visible, "some com o painel aberto")
+	assert_false(etiqueta.is_visible_in_tree())
 	tela.get_node("%BotaoFecharCastelo").pressed.emit()
-	assert_true(etiqueta.visible, "volta ao fechar")
+	assert_true(etiqueta.is_visible_in_tree(), "volta ao fechar")
 	ToqueDireto.tocar_no_castelo(tela)
+	assert_false(etiqueta.is_visible_in_tree(), "some de novo ao abrir pelo toque no corpo")
 	tela._paineis.fechar()
-	assert_true(etiqueta.visible, "volta ao fechar pelo dono")
+	assert_true(etiqueta.is_visible_in_tree(), "volta ao fechar pelo dono")
 
 
 ## De 1920 a 3000: com três tropas de 10 cavalarias paradas no portão e a bandeira lá, realçada (o modo
@@ -410,7 +428,16 @@ func test_a_etiqueta_nao_cobre_tropa_bandeira_rota_nem_sinalizador_de_1920_a_300
 func test_a_bandeira_tem_o_disco_na_base_e_fica_realcada_enquanto_o_modo_dura() -> void:
 	var tela := await _montar()
 	var bandeira := tela.desenho_da_bandeira
-	assert_not_null(bandeira.disco, "o disco na base")
+	var ponto := DesenhoDaBandeira.ponto_da_bandeira(tela.partida)
+	assert_not_null(bandeira.disco, "o disco existe")
+	assert_true(bandeira.disco.is_visible_in_tree(), "e está à vista")
+	assert_eq(bandeira.disco.get_parent(), bandeira)
+	assert_eq(bandeira.disco.position, Vector3(0, DesenhoDaBandeira.Y_DO_DISCO, 0), "no pé do mastro, por cima do marco do portão")
+	assert_almost_eq(bandeira.disco.global_position.x, ponto.x, 0.001, "na base da bandeira, no mapa")
+	assert_almost_eq(bandeira.disco.global_position.z, ponto.y, 0.001)
+	assert_almost_eq(bandeira.raio_do_disco(), DesenhoDaBandeira.RAIO_DO_DISCO, 0.0001, "com o raio esperado")
+	assert_true(DesenhoDaBandeira.area_do_disco_na_tela(ponto, tela.vista.camera).has_point(tela.vista.na_tela(ponto)),
+			"na tela, o disco envolve o pé")
 	assert_false(bandeira.realcada())
 	var raio := bandeira.raio_do_disco()
 	ToqueDireto.tocar_na_bandeira(tela)

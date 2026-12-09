@@ -24,8 +24,10 @@ enum Aviso { NENHUM, PAUSA_TATICA, MODO_BANDEIRA }
 const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA, Aviso.MODO_BANDEIRA]
 const TEXTO_DA_PAUSA_TATICA := "Pausa tática: olhe o mapa, sem dar ordens"
 const TEXTO_DO_MODO_BANDEIRA := "Toque no mapa para pôr a bandeira. Toque nela para cancelar."
-## O aviso, mais longo que o texto da onda, usa uma fonte menor para caber em duas linhas ao lado de
-## Pausa e velocidade (o do modo bandeira, em 40, pediria três).
+## O tamanho da fonte dos avisos: o maior em que o aviso mais comprido, o do modo bandeira, cabe em duas
+## linhas no rótulo da onda (608 px ao lado de Pausa e velocidade, em 1080). A primeira linha que a quebra
+## faz, "Toque no mapa para pôr a bandeira.", mede 598 px em 34; em 36 mede 633 e a quebra cai antes de
+## "bandeira.", o que leva o texto a três linhas (em 40, o tamanho do texto da onda, também).
 const TAMANHO_DO_AVISO := 34
 const TEXTOS_DOS_AVISOS := {
 	Aviso.PAUSA_TATICA: TEXTO_DA_PAUSA_TATICA,

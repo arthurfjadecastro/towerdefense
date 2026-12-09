@@ -254,7 +254,7 @@ func _atualizar_tropas_e_bandeira() -> void:
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
-	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
+	desenho_da_bandeira.atualizar(DesenhoDaBandeira.ponto_da_bandeira(partida))
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
