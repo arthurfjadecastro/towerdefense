@@ -234,7 +234,7 @@ func test_o_resultado_fecha_o_que_estava_aberto() -> void:
 	tela._process(0.0)
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	assert_false(tela.get_node("%MarcaDePausa").visible)
+	assert_ne(tela.get_node("%Onda").text, "Pausa tática: olhe o mapa, sem dar ordens", "sem a marca da pausa")
 	assert_false(tela.get_node("%GrupoDoTempo").visible, "Pausa e velocidade somem com o fim (#199)")
 
 

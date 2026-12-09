@@ -192,7 +192,7 @@ func test_so_o_clique_esquerdo_pressionado_conta() -> void:
 func test_a_raiz_recebe_o_toque_e_os_conteineres_vazios_nao_engolem() -> void:
 	var tela := await _montar()
 	assert_eq(tela.mouse_filter, Control.MOUSE_FILTER_STOP)
-	for nome in ["BarraDoTopo", "Sinalizadores", "BarraDeAcoes", "MarcaDePausa"]:
+	for nome in ["BarraDoTopo", "Sinalizadores", "BarraDeAcoes"]:
 		assert_ne(tela.find_child(nome, true, false).mouse_filter, Control.MOUSE_FILTER_STOP, nome)
 	# O menu e o resultado engolem o toque de propósito, mas só enquanto estão à vista.
 	for nome in ["MenuDePausa", "TelaDeResultado"]:

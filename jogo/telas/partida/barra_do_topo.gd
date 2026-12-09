@@ -15,6 +15,8 @@ const LARGURA_DO_MENU := 200
 const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
 const SEPARACAO := 16
+## Com a pausa tática ligada, a linha da onda mostra este texto, na cor de destaque (#199).
+const TEXTO_DA_PAUSA_TATICA := "Pausa tática: olhe o mapa, sem dar ordens"
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
 
@@ -29,6 +31,9 @@ var refeitos := 0
 ## Quantas vezes os textos de Pausa e velocidade foram refeitos (só quando mudam).
 var textos_do_tempo_refeitos := 0
 var _velocidade_mostrada := 1
+## O texto da onda de agora, guardado mesmo enquanto a pausa tática o tira da linha.
+var _texto_da_onda := ""
+var _pausa_tatica := false
 
 ## Pausa e velocidade, lado a lado, à direita da linha da onda; quem os liga é a `LigacaoDasPausas`,
 ## pelos sinais.
@@ -175,8 +180,24 @@ func atualizar(partida: Partida) -> void:
 		_onda_comecou = comecou
 		_onda_iniciadas = iniciadas
 		_onda_segundos = segundos
-		onda.text = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos)
+		_texto_da_onda = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos)
 		refeitos += 1
+		if not _pausa_tatica:
+			onda.text = _texto_da_onda
+
+
+## Com a pausa tática ligada, a linha da onda mostra `TEXTO_DA_PAUSA_TATICA` na cor de destaque da
+## interface (a da tropa selecionada); ao desligar, volta o texto da onda de agora. Só mexe quando muda.
+func mostrar_a_pausa_tatica(ligada: bool) -> void:
+	if ligada == _pausa_tatica:
+		return
+	_pausa_tatica = ligada
+	if ligada:
+		onda.text = TEXTO_DA_PAUSA_TATICA
+		onda.add_theme_color_override("font_color", DesenhoDeTropas.COR_DO_DESTAQUE)
+	else:
+		onda.text = _texto_da_onda
+		onda.remove_theme_color_override("font_color")
 
 
 ## O texto da linha da onda. Antes da primeira onda convida a tocar no sinalizador; depois, a onda

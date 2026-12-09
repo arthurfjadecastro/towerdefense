@@ -382,8 +382,6 @@ func _enquadrar() -> void:
 		_sinalizadores.posicionar()
 	if _acoes != null:
 		_posicionar_as_acoes()
-	if _pausas != null:
-		_pausas.posicionar_a_marca(_barra.get_combined_minimum_size().y)
 
 
 ## O grupo dos comandos no canto de baixo à direita da área do mapa, acima da margem de baixo e do

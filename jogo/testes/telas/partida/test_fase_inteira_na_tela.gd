@@ -376,7 +376,7 @@ func test_nada_fica_aberto_atras_do_resultado() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var tela := j.tela
 	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "FaixaDoModo",
-			"FaixaDaSelecao", "PainelDoRegistro", "BarraDeAcoes", "MarcaDePausa", "GrupoDoTempo"]:
+			"FaixaDaSelecao", "PainelDoRegistro", "BarraDeAcoes", "GrupoDoTempo"]:
 		assert_false(_visivel(tela, nome), "%s fechado atrás do resultado" % nome)
 	assert_eq(tela.get_node("%Sinalizadores").get_child_count(), 0, "nenhum sinalizador")
 	assert_false(tela._paineis.modo_bandeira)

@@ -7,6 +7,7 @@ const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 const PONTO_0 := Vector2(-10, -10)
 const NOMES_DO_TEMPO := ["BotaoPausaTatica", "BotaoVelocidade"]
+const TEXTO_DA_MARCA := "Pausa tática: olhe o mapa, sem dar ordens"
 
 var _vp: SubViewport
 
@@ -44,6 +45,10 @@ func _clicar(posicao: Vector2) -> void:
 		evento.global_position = posicao
 		_vp.push_input(evento)
 	await wait_process_frames(1)
+
+
+func _onda(tela: TelaPartida) -> Label:
+	return tela.get_node("%Onda")
 
 
 func _botao(tela: TelaPartida, nome: String) -> Button:
@@ -88,7 +93,7 @@ func test_os_botoes_nascem_com_pausa_e_1x_e_a_marca_escondida() -> void:
 	var tela := await _montar()
 	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Pausa")
 	assert_eq(_botao(tela, "BotaoVelocidade").text, "1x")
-	assert_false(tela.get_node("%MarcaDePausa").visible)
+	assert_eq(_onda(tela).text, "Toque no sinalizador para começar", "a linha da onda mostra a onda")
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
 
 
@@ -97,8 +102,7 @@ func test_pausa_poe_o_relogio_em_pausa_tatica_e_mostra_a_marca() -> void:
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA)
 	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
-	assert_true(tela.get_node("%MarcaDePausa").visible)
-	assert_eq(tela.get_node("%TextoDaMarca").text, "Pausa tática: olhe o mapa, sem dar ordens")
+	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a marca mora na linha da onda (#199)")
 
 
 func test_continuar_tira_a_pausa_e_esconde_a_marca() -> void:
@@ -107,7 +111,7 @@ func test_continuar_tira_a_pausa_e_esconde_a_marca() -> void:
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
 	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Pausa")
-	assert_false(tela.get_node("%MarcaDePausa").visible)
+	assert_eq(_onda(tela).text, "Toque no sinalizador para começar", "a linha volta ao texto da onda")
 
 
 func test_em_pausa_tatica_o_tempo_da_partida_nao_anda() -> void:
@@ -195,7 +199,7 @@ func test_com_o_card_aberto_o_menu_continua_ao_alcance_e_a_pausa_pelo_relogio_va
 	tela._process(0.0)
 	assert_true(_botao(tela, "BotaoComprarTorre").disabled)
 	assert_eq(tela.get_node("%MotivoDoCard").text, "Em pausa tática")
-	assert_true(tela.get_node("%MarcaDePausa").visible)
+	assert_eq(_onda(tela).text, TEXTO_DA_MARCA)
 
 
 func test_em_pausa_tatica_tocar_na_tropa_seleciona_e_mostra_a_composicao_e_o_raio() -> void:
@@ -443,38 +447,135 @@ func test_os_textos_de_pausa_e_velocidade_so_sao_refeitos_quando_mudam() -> void
 	assert_eq(barra.textos_do_tempo_refeitos, antes + 1)
 
 
-## #199: os 96 px de baixo agora são mapa; a marca vira uma faixa logo abaixo da barra do topo, na
-## largura da tela, por cima do mar, e não recebe toque (o toque passa para o mapa, como antes).
-func test_a_marca_de_pausa_fica_logo_abaixo_da_barra_do_topo_na_largura_da_tela_sem_receber_toque() -> void:
-	for altura in ALTURAS:
+## #199: a marca da pausa tática mora na linha da onda, em destaque, no lugar do texto da onda. Cabe em
+## 1080 de largura sem terceira linha e sem tirar Pausa e velocidade do lugar.
+func test_com_a_pausa_tatica_a_linha_da_onda_mostra_a_marca_em_destaque_sem_terceira_linha() -> void:
+	for altura in [1440, 1920]:
 		var tela := await _montar(altura)
+		var antes: Array[Rect2] = []
+		for nome in NOMES_DO_TEMPO:
+			antes.append(_botao(tela, nome).get_global_rect())
+		var cor_da_onda := _onda(tela).get_theme_color("font_color")
 		_botao(tela, "BotaoPausaTatica").pressed.emit()
 		await wait_process_frames(2)
-		var no_da_marca: PanelContainer = tela.get_node("%MarcaDePausa")
-		assert_true(no_da_marca.is_visible_in_tree(), "visível com a pausa ligada em %d" % altura)
-		var marca := no_da_marca.get_global_rect()
-		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_almost_eq(marca.position.y, barra.end.y, 0.5, "logo abaixo da barra em %d (%s)" % [altura, marca])
-		assert_false(marca.intersects(barra), "não cobre a barra em %d" % altura)
-		assert_eq(marca.position.x, 0.0, "da borda esquerda em %d" % altura)
-		assert_eq(marca.size.x, 1080.0, "na largura da tela em %d" % altura)
-		assert_gt(marca.size.y, 0.0)
-		assert_lte(marca.end.y, float(altura - PecasDePainel.MARGEM_DE_BAIXO), "fora dos 96 px de baixo em %d" % altura)
-		assert_eq(no_da_marca.mouse_filter, Control.MOUSE_FILTER_IGNORE, "a marca não recebe toque")
-		assert_eq(tela.get_node("%TextoDaMarca").mouse_filter, Control.MOUSE_FILTER_IGNORE, "nem o texto dela")
+		var onda := _onda(tela)
+		assert_eq(onda.text, TEXTO_DA_MARCA, "a marca na linha da onda em %d" % altura)
+		assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+		assert_eq(onda.get_theme_color("font_color"), DesenhoDeTropas.COR_DO_DESTAQUE, "em destaque em %d" % altura)
+		assert_ne(onda.get_theme_color("font_color"), cor_da_onda, "com cor diferente da do texto da onda")
+		assert_lte(onda.get_line_count(), 2, "sem terceira linha em %d" % altura)
+		assert_eq(onda.get_visible_line_count(), onda.get_line_count(), "nenhuma linha escondida em %d" % altura)
+		assert_true(_cabe_na_largura(onda), "cabe na largura em %d" % altura)
+		for i in NOMES_DO_TEMPO.size():
+			var botao := _botao(tela, NOMES_DO_TEMPO[i]).get_global_rect()
+			assert_eq(botao, antes[i], "%s no mesmo lugar em %d" % [NOMES_DO_TEMPO[i], altura])
+			assert_false(onda.get_global_rect().intersects(botao), "a marca não entra em %s" % NOMES_DO_TEMPO[i])
 
 
-func test_a_marca_de_pausa_acompanha_a_barra_quando_a_janela_muda_de_tamanho() -> void:
-	var tela := await _montar(1920)
+## Enquanto a pausa dura, o texto da onda não volta, mesmo que a partida mude o que ele diria; ao sair,
+## a linha mostra o texto da onda de agora, na cor de sempre.
+func test_durante_a_pausa_o_texto_da_onda_nao_volta_e_ao_sair_volta_atualizado() -> void:
+	var tela := await _montar()
+	var cor_da_onda := _onda(tela).get_theme_color("font_color")
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
-	for altura in [2340, 1440, 1920]:
+	var ondas := tela.partida.ondas
+	ondas.iniciar_proxima(tela.partida.relogio.passo)
+	tela.partida.relogio.passo += 37
+	for _i in 5:
+		tela._process(1.0 / 60.0)
+	await wait_process_frames(1)
+	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a contagem da onda não sobrescreve a marca")
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	await wait_process_frames(1)
+	var segundos := -1
+	if ondas.ha_proxima():
+		segundos = ceili(float(ondas.passos_para_a_proxima(tela.partida.relogio.passo)) / Relogio.PASSOS_POR_SEGUNDO)
+	assert_ne(_onda(tela).text, "Toque no sinalizador para começar", "a onda começou durante a pausa")
+	assert_eq(_onda(tela).text, BarraDoTopo.texto_da_onda(true, ondas.iniciadas, ondas.total(), segundos),
+			"a linha volta à onda, já com a contagem de agora")
+	assert_eq(_onda(tela).get_theme_color("font_color"), cor_da_onda, "e na cor de sempre")
+
+
+func test_nao_existe_mais_faixa_da_marca_por_cima_do_mapa() -> void:
+	var tela := await _montar()
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	await wait_process_frames(1)
+	assert_null(tela.find_child("MarcaDePausa", true, false), "sem nó da faixa da marca")
+	assert_null(tela.find_child("TextoDaMarca", true, false), "sem o rótulo dela")
+	assert_false("marca" in tela._pausas, "a ligação não guarda faixa nenhuma")
+
+
+## Com a pausa tática ligada, nada que aparece ou muda de lugar cobre o mapa da praia: rota (com a
+## travessia), portão, caixa do castelo, ponto de torre, sinalizador nem tropa parada no portão.
+## Varredura de 1440 a 3000, de 20 em 20.
+func test_de_1440_a_3000_ligar_a_pausa_tatica_nao_poe_nada_por_cima_do_mapa() -> void:
+	var falhas: Array[String] = []
+	for altura in range(1440, 3001, 20):
+		_vp = SubViewport.new()
 		_vp.size = Vector2i(1080, altura)
-		await wait_process_frames(3)
-		var marca: Rect2 = tela.get_node("%MarcaDePausa").get_global_rect()
-		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_almost_eq(marca.position.y, barra.end.y, 0.5, "logo abaixo da barra em %d" % altura)
-		assert_eq(marca.size.x, 1080.0, "na largura da tela em %d" % altura)
-		assert_lte(marca.end.y, float(altura - PecasDePainel.MARGEM_DE_BAIXO), "fora dos 96 px de baixo em %d" % altura)
+		add_child_autofree(_vp)
+		var tela: TelaPartida = CENA.instantiate()
+		tela.configurar_fase(Catalogo.fase(&"praia_de_troia"))
+		_vp.add_child(tela)
+		tela.set_process(false)
+		await wait_process_frames(2)
+		var cavalaria: Array[FichaUnidade] = []
+		for _i in 10:
+			cavalaria.append(Fabrica.cavalaria())
+		var tropas: Array[Tropa] = []
+		for _vaga in 3:
+			tropas.append(Fabrica.tropa_parada(tela.partida, cavalaria, Posicao.no_castelo(tela.partida.mapa.portao)))
+		tela._process(0.0)
+		await wait_process_frames(1)
+		var antes := _controles_a_vista(tela)
+		_botao(tela, "BotaoPausaTatica").pressed.emit()
+		tela._process(0.0)
+		await wait_process_frames(1)
+		var obstaculos := {"castelo": tela.vista.area_do_castelo_na_tela()}
+		obstaculos["portão"] = Rect2(tela.vista.na_tela(tela.partida.mapa.portao), Vector2.ZERO).grow(1.0)
+		for indice in tela.partida.mapa.pontos_de_torre.size():
+			obstaculos["ponto de torre %d" % indice] = tela.vista.area_do_ponto_de_torre_na_tela(indice)
+		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
+			obstaculos[sinalizador.name] = sinalizador.get_global_rect()
+		for tropa in tropas:
+			obstaculos["tropa %d no portão" % tropa.id] = tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
+		var poligonos: Array[PackedVector2Array] = []
+		for rota in tela.partida.mapa.rotas.size():
+			poligonos.append_array(tela.vista.faixa_da_rota_na_tela(rota))
+		var depois := _controles_a_vista(tela)
+		for no in depois:
+			if antes.has(no) and antes[no] == depois[no]:
+				continue
+			var rect: Rect2 = depois[no]
+			for nome in obstaculos:
+				if (obstaculos[nome] as Rect2).intersects(rect):
+					falhas.append("%d: %s cobre %s" % [altura, no.name, nome])
+			for poligono in poligonos:
+				if _cruza(poligono, rect):
+					falhas.append("%d: %s cobre uma rota" % [altura, no.name])
+					break
+	assert_eq(falhas, [] as Array[String], "alturas em que ligar a pausa põe algo por cima do mapa")
+
+
+## Os controles à vista na tela, com o retângulo de cada um (os que cobrem a tela inteira sem pegar
+## toque, como os sinalizadores e a barra de ações, são só caixas e ficam de fora).
+func _controles_a_vista(tela: TelaPartida) -> Dictionary:
+	var vistos := {}
+	for no in tela.find_children("*", "Control", true, false):
+		var controle := no as Control
+		if not controle.is_visible_in_tree():
+			continue
+		var rect := controle.get_global_rect()
+		if rect.size == Vector2.ZERO or (rect.size.x >= 1080.0 and rect.size.y >= float(_vp.size.y)):
+			continue
+		vistos[controle] = rect
+	return vistos
+
+
+func _cruza(poligono: PackedVector2Array, rect: Rect2) -> bool:
+	var retangulo := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+			Vector2(rect.position.x, rect.end.y)])
+	return not Geometry2D.intersect_polygons(poligono, retangulo).is_empty()
 
 
 func test_com_o_texto_continuar_pausa_e_velocidade_nao_mudam_de_lugar_nem_de_tamanho() -> void:
