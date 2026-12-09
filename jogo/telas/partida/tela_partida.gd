@@ -20,6 +20,9 @@ const ALTURA_RESERVADA_PARA_A_FAIXA := 200
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
+## As folhas de sprites das unidades, carregadas todas ao montar (os testes trocam antes de entrar na
+## árvore).
+var folhas := FolhasDasUnidades.padrao()
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
@@ -114,12 +117,15 @@ func _ready() -> void:
 	vista.name = "Vista"
 	add_child(vista)
 	vista.montar(_fase)
+	folhas.carregar_todas()
 	desenho = DesenhoDeInimigos.new()
 	desenho.name = "Desenho"
+	desenho.folhas = folhas
 	add_child(desenho)
 	desenho.montar(partida.mapa, _fase.largura_da_rota)
 	desenho_de_tropas = DesenhoDeTropas.new()
 	desenho_de_tropas.name = "DesenhoDeTropas"
+	desenho_de_tropas.folhas = folhas
 	add_child(desenho_de_tropas)
 	# Cada lado vira para a peça do alvo desenhada pelo outro (#197).
 	desenho.desenho_de_tropas = desenho_de_tropas

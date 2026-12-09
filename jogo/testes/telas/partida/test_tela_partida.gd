@@ -247,6 +247,22 @@ func test_desempenho_com_300_inimigos() -> void:
 	assert_lt(gasto, 3000, "200 passos com 300 inimigos levaram %d ms" % gasto)
 
 
+## As seis folhas são carregadas ao montar a partida, antes do primeiro quadro: carregar no meio do
+## jogo, quando a primeira unidade de uma linha aparece, dava um quadro lento.
+func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	var folhas := FolhasDasUnidades.new()
+	tela.folhas = folhas
+	_vp.add_child(tela)
+	tela.set_process(false)
+	assert_eq(folhas.procuradas(), 6)
+	assert_same(tela.desenho.folhas, folhas)
+	assert_same(tela.desenho_de_tropas.folhas, folhas)
+
+
 func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
 	tela.partida.chamar_primeira_onda()

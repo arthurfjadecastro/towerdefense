@@ -53,6 +53,22 @@ func arte(lado: String, linha: FichaUnidade.Linha) -> ArteDaUnidade:
 	return do_lado[linha]
 
 
+## Procura as seis de uma vez (os dois lados, as três linhas): a partida chama antes do primeiro
+## quadro, para não ler o disco no meio do jogo.
+func carregar_todas() -> void:
+	for lado in [LADO_DO_JOGADOR, LADO_DO_INIMIGO]:
+		for linha: FichaUnidade.Linha in NOMES_DAS_LINHAS:
+			arte(lado, linha)
+
+
+## Quantas artes já foram procuradas (achadas ou não).
+func procuradas() -> int:
+	var total := 0
+	for lado in _artes:
+		total += (_artes[lado] as Dictionary).size()
+	return total
+
+
 func definir(lado: String, linha: FichaUnidade.Linha, a_arte: ArteDaUnidade) -> void:
 	_do_lado(lado)[linha] = a_arte
 

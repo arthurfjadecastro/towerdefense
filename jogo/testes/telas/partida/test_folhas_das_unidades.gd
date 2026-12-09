@@ -72,6 +72,22 @@ func test_sem_a_infantaria_de_troia_o_tamanho_de_pixel_e_o_de_reserva() -> void:
 			/ FolhasDasUnidades.ALTURA_VISIVEL_DE_RESERVA, 0.00001)
 
 
+## Carregar todas antes da partida: depois disso, pedir uma arte não lê mais o disco (os arquivos
+## podem até sumir).
+func test_carregar_todas_le_as_seis_de_uma_vez() -> void:
+	_gravar("troia_infantaria", _medidas("troia_infantaria"))
+	_gravar("grecia_cavalaria", _medidas("grecia_cavalaria"))
+	var folhas := FolhasDasUnidades.new(PASTA)
+	assert_eq(folhas.procuradas(), 0)
+	folhas.carregar_todas()
+	assert_eq(folhas.procuradas(), 6, "os dois lados, as três linhas")
+	for arquivo in DirAccess.get_files_at(PASTA):
+		DirAccess.remove_absolute(PASTA + arquivo)
+	assert_not_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))
+	assert_not_null(folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.CAVALARIA))
+	assert_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.ARQUEIRO))
+
+
 func test_folhas_feitas_a_mao_para_os_testes_de_desenho() -> void:
 	var folhas := FolhasDasUnidades.vazias()
 	assert_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))
