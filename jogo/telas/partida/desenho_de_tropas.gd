@@ -21,7 +21,7 @@ const COR_ARQUEIRO := Color(0.22, 0.62, 0.3)
 const COR_CAVALARIA := Color(0.82, 0.2, 0.2)
 ## O número fica esta folga acima do topo da unidade mais alta da tropa, alta o bastante para não ficar
 ## sob as barras de vida (T7), que com a arte ficam acima da cabeça do sprite (#197).
-const FOLGA_DO_NUMERO := 3.8
+const FOLGA_DO_NUMERO := 5.0
 const TAMANHO_DA_FONTE := 48
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 12

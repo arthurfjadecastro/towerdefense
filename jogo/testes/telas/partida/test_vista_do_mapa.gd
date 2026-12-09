@@ -240,8 +240,8 @@ func test_acima_do_horizonte_nao_toca_o_chao() -> void:
 	assert_eq(vista.no_mapa(ceu), Vector2.INF)
 
 
-## Antes: a caixa translúcida do castelo. Agora (#197): a arte da muralha de Troia, um sprite virado
-## para a câmera, com 14 u de largura, centrado no portão e com a base no chão.
+## O castelo é a arte da muralha de Troia: um sprite virado para a câmera, com 14 u de largura,
+## centrado no portão e com a base no chão.
 func test_o_castelo_e_a_arte_da_muralha_com_a_largura_da_caixa() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()

@@ -353,9 +353,48 @@ func test_dez_quadros_parados_com_contador_nao_pedem_redesenho() -> void:
 	assert_eq(barras.pedidos_de_redesenho, antes + 1, "o número mudou: um pedido")
 
 
-## Com a arte (#197) a unidade desenhada passa do topo da caixa: na tela de 1080, a cabeça da
-## infantaria fica uns 22 px acima do topo da caixa e a da cavalaria uns 25. A barra e o contador
-## sobem com ela (antes 14 e 22 px); o número da tropa fica acima da barra (`DesenhoDeTropas`).
-func test_a_barra_e_o_contador_ficam_acima_da_cabeca_do_sprite() -> void:
-	assert_eq(BarrasDeVida.FOLGA_ACIMA, 32.0)
-	assert_eq(BarrasDeVida.FOLGA_DO_CONTADOR, 40.0)
+## Onde fica, na tela, o alto da cabeça de um sprite de `altura` (unidades de mapa, de frente para a
+## câmera) com os pés em `pes`.
+func _cabeca(pes: Vector2, altura: float) -> Vector2:
+	return vista.camera.unproject_position(Vector3(pes.x, 0, pes.y) + vista.camera.global_transform.basis.y * altura)
+
+
+func _altura_da_arte(lado: String, linha: FichaUnidade.Linha) -> float:
+	var folhas := FolhasDasUnidades.padrao()
+	var arte := folhas.arte(lado, linha)
+	return -1.0 if arte == null else arte.altura_visivel * folhas.tamanho_do_pixel_da_arte()
+
+
+## A barra fica inteira acima da cabeça do sprite (a infantaria, a de altura combinada, e a cavalaria,
+## a mais alta), e o número da tropa fica acima da barra.
+func test_a_barra_fica_acima_da_cabeca_do_sprite_e_o_numero_acima_da_barra() -> void:
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.cavalaria()]),
+			Posicao.na_rota(0, 10.0))
+	for unidade in tropa.unidades:
+		unidade.vida = 50.0
+	_atualizar()
+	var lista := barras.barras()
+	var meia_altura := BarrasDeVida.ALTURA / 2.0
+	var cabeca_da_infantaria := _cabeca(tropa.unidades[0].pos, FolhasDasUnidades.ALTURA_DA_INFANTARIA)
+	assert_lt((lista[0]["centro"] as Vector2).y + meia_altura, cabeca_da_infantaria.y, "infantaria")
+	var altura_da_cavalaria := _altura_da_arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.CAVALARIA)
+	if altura_da_cavalaria > 0.0:
+		assert_lt((lista[1]["centro"] as Vector2).y + meia_altura, _cabeca(tropa.unidades[1].pos, altura_da_cavalaria).y,
+				"cavalaria")
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	var numero: Rect2 = tropas.areas_dos_numeros(vista.camera)[0]
+	for barra in lista:
+		assert_lt(numero.end.y, (barra["centro"] as Vector2).y - meia_altura, "o número acima da barra")
+
+
+## O contador fica acima das cabeças da borda de trás do grupo.
+func test_o_contador_fica_acima_das_cabecas_da_borda_de_tras() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var altura := _altura_da_arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.INFANTARIA)
+	if altura < 0.0:
+		altura = FolhasDasUnidades.ALTURA_DA_INFANTARIA
+	var cabeca := _cabeca(Vector2(0, -15 - DesenhoDeInimigos.RAIO_DO_2O_CIRCULO), altura)
+	assert_lt(barras.area_do_contador(0).end.y, cabeca.y)

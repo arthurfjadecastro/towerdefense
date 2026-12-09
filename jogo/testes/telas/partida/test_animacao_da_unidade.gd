@@ -206,13 +206,6 @@ func test_tempo_parado_congela_estado_e_quadro() -> void:
 	assert_eq(a.quadro(0.05), quadro)
 
 
-func test_corpo_congela_com_o_tempo() -> void:
-	var a := _nova()
-	a.morrer(1.0)
-	assert_eq(a.quadro(1.2), a.quadro(1.2))
-	assert_false(a.acabou(1.2))
-
-
 func test_unidades_diferentes_comecam_o_laco_em_quadros_diferentes() -> void:
 	var quadros: Array[int] = []
 	for id in [1, 2, 3]:

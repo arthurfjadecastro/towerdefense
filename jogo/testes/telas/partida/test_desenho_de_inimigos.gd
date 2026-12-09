@@ -13,8 +13,8 @@ var desenho: DesenhoDeInimigos
 var folhas: FolhasDasUnidades
 
 
-## Com arte (#197): folhas feitas à mão (`arte_de_teste.gd`), não a arte do repositório. As peças são
-## sprites com os pés no chão (y 0); antes eram caixas com o centro na metade da altura (y 0,6).
+## Folhas feitas à mão (`arte_de_teste.gd`), não a arte do repositório. As peças são sprites com os
+## pés no chão (y 0).
 func before_each() -> void:
 	fase = Fabrica.fase_de_teste()
 	desenho = add_child_autofree(DesenhoDeInimigos.new())
@@ -115,8 +115,7 @@ func test_posicao_na_rota_com_a_base_no_chao() -> void:
 	assert_almost_eq(p, Vector3(0, 0, -20), Vector3.ONE * 0.0001)
 
 
-## Antes: a caixa da cavalaria subia até a metade da altura dela (0,75). Agora: os pés no chão e a
-## folha da cavalaria da Grécia.
+## A cavalaria também pisa o chão, com a folha da cavalaria da Grécia.
 func test_a_cavalaria_tambem_pisa_o_chao_com_a_folha_dela() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, CAVALARIA)]), 0.0, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(CAVALARIA, 0).y, 0.0, 0.0001)
@@ -187,8 +186,7 @@ func _cor_da_peca(indice: int, linha := INFANTARIA) -> Color:
 	return _sprite(linha, indice).modulate
 
 
-## Antes: a cor da caixa da infantaria, clareada no nível 1 e escurecida no 3. Agora: a tinta do
-## sprite; o nível 1 é a arte, o 2 mais escuro, o 3 mais ainda.
+## A tinta do sprite pelo nível: o nível 1 é a arte, o 2 mais escuro, o 3 mais ainda.
 func test_tinta_da_infantaria_por_nivel() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, INFANTARIA, 1.0, 1), _inimigo(2, 0, 2.0, INFANTARIA, 1.0, 2),
 			_inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0, 0.0)
@@ -197,7 +195,7 @@ func test_tinta_da_infantaria_por_nivel() -> void:
 	assert_eq(_cor_da_peca(2), Color.WHITE.darkened(0.25).darkened(0.3))
 
 
-## Antes: a cor base do arqueiro e da cavalaria. Agora: cada linha usa a folha da Grécia dela.
+## Cada linha usa a folha da Grécia dela.
 func test_arqueiro_e_cavalaria_usam_as_folhas_da_grecia_deles() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0, ARQUEIRO, 1.0, 2), _inimigo(2, 0, 2.0, CAVALARIA, 1.0, 2)]), 0.0, 0.0)
 	assert_same(_sprite(ARQUEIRO, 0).texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, ARQUEIRO).texturas[0])
@@ -205,8 +203,7 @@ func test_arqueiro_e_cavalaria_usam_as_folhas_da_grecia_deles() -> void:
 	assert_not_same(_sprite(ARQUEIRO, 0).texture, _sprite(CAVALARIA, 0).texture)
 
 
-## Antes: peças da mesma cor dividiam o material. Agora: peças da mesma linha dividem a folha, e o
-## nível muda só a tinta.
+## Peças da mesma linha dividem a folha; o nível muda só a tinta.
 func test_pecas_da_mesma_linha_dividem_a_folha() -> void:
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0), _inimigo(2, 0, 2.0), _inimigo(3, 0, 3.0, INFANTARIA, 1.0, 3)]), 0.0, 0.0)
 	assert_same(_sprite(INFANTARIA, 0).texture, _sprite(INFANTARIA, 1).texture)
@@ -224,8 +221,7 @@ func test_montar_de_novo_nao_deixa_pecas_velhas() -> void:
 	assert_eq(_total_desenhado(), 1)
 
 
-## Antes: o material da caixa visível não era reatribuído. Agora: a folha, a tinta e a região do
-## sprite visível só mudam quando precisam.
+## A folha, a tinta e a região do sprite visível só mudam quando precisam.
 func test_peca_ja_visivel_nao_tem_folha_nem_regiao_regravadas() -> void:
 	# O inimigo de id 1 troca de quadro em 0,038 s + 0,1 s × k (`AnimacaoDaUnidade.FRACAO_POR_ID`).
 	desenho.atualizar(_lista([_inimigo(1, 0, 1.0)]), 0.0, 0.04, 0.2)
@@ -272,8 +268,7 @@ func test_quadro_parado_nao_grava_posicao_e_quem_andou_grava_uma_vez() -> void:
 	assert_eq(desenho.posicoes_gravadas(), antes + 1, "só a peça que andou")
 
 
-## Antes: o nível escolhia o material da tabela. Agora: o nível escolhe a tinta, com as mesmas
-## constantes, e nível fora de 1 a 3 fica no mais perto.
+## O nível escolhe a tinta; nível fora de 1 a 3 fica no mais perto.
 func test_nivel_define_a_tinta_e_fora_de_1_a_3_vale_o_mais_perto() -> void:
 	var lista := _lista([_inimigo(1, 0, 10.0, INFANTARIA, 1.0, 0), _inimigo(2, 0, 11.0, INFANTARIA, 1.0, 1),
 			_inimigo(3, 0, 12.0, INFANTARIA, 1.0, 2), _inimigo(4, 0, 13.0, INFANTARIA, 1.0, 3),
@@ -544,7 +539,7 @@ func test_sessenta_fora_do_caminho_nao_criam_no_nem_regravam_quando_assentados()
 	assert_eq(desenho.posicoes_gravadas(), gravadas, "assentados: nada regravado")
 
 
-## Antes: o material escuro da tabela. Agora: a tinta do sprite, escurecida com a mesma constante.
+## Nos lugares ímpares do grupo, a tinta do sprite fica mais escura.
 func test_os_lugares_impares_do_grupo_sao_mais_escuros_para_as_pecas_nao_virarem_um_borrao() -> void:
 	desenho.atualizar(_atacantes(4), 0.0, 0.0)
 	var normal := _cor_da_peca(0)
