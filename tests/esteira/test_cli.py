@@ -16,6 +16,7 @@ from tools.esteira.homologacao import MARCADOR
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
+MARCO_1 = {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1'}
 CORPO = '## Critérios de aceite\n- [ ] Torre atira\n- [ ] Som toca\n'
 
 
@@ -28,7 +29,6 @@ def rodar(argv, gh):
 
 def base(extra=None):
     r = {
-        ('GET', f'{R}/milestones'): [],
         ('GET', f'{R}/pulls?state=open&per_page=100'): [],
         ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'): {'workflow_runs': []},
         ('GET', f'{R}/pages'): {'html_url': 'https://site/jogo'},
@@ -147,7 +147,7 @@ class TestCli(unittest.TestCase):
 
     def _pendencias_de(self, pessoa, extra=None):
         gh = FakeGitHub(base(extra), repo=REPO)
-        with mock.patch.object(cli, 'ler_sprint', return_value={'Milestone no GitHub': 'Sprint 1'}):
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)):
             return rodar(['pendencias', '--pessoa', pessoa], gh)[1]
 
     def test_pendencias_alertas_em_bullets_antes_e_tabela_depois(self):
@@ -163,7 +163,7 @@ class TestCli(unittest.TestCase):
         self.assertTrue(bullets and bullets[0] < cab)
         self.assertEqual(linhas[cab - 1], '')
         self.assertEqual(linhas[cab + 1], '|---|---|---|')
-        self.assertEqual(linhas[cab + 2], '| [#6](https://x/6) | Fazer: Minha | Sem sprint · entrada |')
+        self.assertEqual(linhas[cab + 2], '| [#6](https://x/6) | Fazer: Minha | Sem marco · entrada |')
         self.assertFalse(any(l.startswith('- ') and 'Fazer' in l for l in linhas))
 
     def test_pendencias_sem_itens_nao_tem_tabela(self):
@@ -186,7 +186,7 @@ class TestCli(unittest.TestCase):
         saidas = {}
         for comando in ('pendencias', 'painel'):
             gh = PrazoAcabaEm('/sub_issues', cenario_coleta.respostas_do_cenario(), repo=REPO)
-            with mock.patch.object(cli, 'ler_sprint', return_value=dict(cenario_coleta.SPRINT)):
+            with mock.patch.object(cli, 'ler_marco', return_value=dict(cenario_coleta.MARCO)):
                 saidas[comando] = rodar([comando, '--pessoa', 'Arthur'], gh)[1].splitlines()
         self.assertEqual(saidas['pendencias'][:2], [
             'O que está com você',
@@ -213,7 +213,7 @@ class TestCli(unittest.TestCase):
         from tools.esteira.painel import Painel
         issue = {'number': 5, 'title': 'Ideia', 'state': 'open', 'html_url': 'https://x/5',
                  'labels': [{'name': 'refinando'}], 'assignees': [{'login': 'Johnmaycon15'}]}
-        p = Painel(pessoa='John', local=False, sprint={}, issues_sprint=[issue])
+        p = Painel(pessoa='John', local=False, marco={}, issues_marco=[issue])
         out = cli._ajuda(p)
         self.assertIn('docs/TUTORIAL.md#niveis-e-prioridades', out)
         issue['labels'] = [{'name': 'em-andamento'}]
@@ -234,11 +234,10 @@ class TestCli(unittest.TestCase):
         h['body'] = 'Depende de: #5'
         h['state'] = 'open'
         gh = FakeGitHub(base({
-            ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
-            ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): [h],
+            ('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): [h],
             DECISAO: [pedido_issue(5)], ABERTAS: [pedido_issue(5), h],
             ('GET', f'{R}/issues/8/sub_issues?per_page=100'): [], **coments(5)}), repo=REPO)
-        with mock.patch.object(cli, 'ler_sprint', return_value={'Milestone no GitHub': 'Sprint 1'}):
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)):
             _, out = rodar(['pendencias', '--pessoa', 'John'], gh)
         linhas = out.splitlines()
         cab = linhas.index('| Issue | Atividade | Onde fica |')
@@ -246,6 +245,60 @@ class TestCli(unittest.TestCase):
         self.assertIn('| Responder: D11 · Versão do Godot · opções: A, B', linhas[cab + 2])
         self.assertIn('Montar tropa', out)
         self.assertIn('bloqueada por #5', out)
+
+    def _do_marco(self, n, labels, state='open', titulo=None):
+        return {'number': n, 'title': titulo or f'Issue {n}', 'state': state, 'html_url': f'https://x/{n}',
+                'assignees': [], 'user': {'login': 'arthurfjadecastro'},
+                'labels': [{'name': l} for l in (*labels, 'marco-1')]}
+
+    def test_pendencias_fila_do_marco_por_etapa(self):
+        itens = [self._do_marco(4, ['historia', 'P1', 'refinando'], titulo='Montar tropa'),
+                 self._do_marco(5, ['tarefa', 'P0', 'em-andamento'], titulo='Corrigir tiro'),
+                 self._do_marco(6, ['historia', 'P1'], state='closed', titulo='Fechada'),
+                 {**self._do_marco(7, ['P1']), 'pull_request': {}}]
+        out = self._pendencias_de('Arthur', {('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): itens})
+        linhas = out.splitlines()
+        inicio = linhas.index('Fila do Marco 1, por etapa:')
+        self.assertEqual(linhas[inicio + 1:], [
+            '- [refinando] #4 Montar tropa · sem responsável · https://x/4',
+            '- [em-andamento] #5 Corrigir tiro · sem responsável · https://x/5'])
+        self.assertNotIn('sprint', out.lower())
+
+    def test_pendencias_sem_marco_nao_tem_a_fila(self):
+        itens = [self._do_marco(4, ['historia', 'P1', 'refinando'])]
+        gh = FakeGitHub(base({('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): itens}), repo=REPO)
+        for marco in ({}, {'Marco': '1 · Núcleo'}):
+            with self.subTest(marco=marco), mock.patch.object(cli, 'ler_marco', return_value=marco):
+                out = rodar(['pendencias', '--pessoa', 'Arthur'], gh)[1]
+            self.assertNotIn('Fila do', out)
+            self.assertNotIn('por etapa', out)
+
+    def test_ajuda_olha_as_etapas_das_issues_abertas_do_marco(self):
+        from tools.esteira.painel import Painel
+        do_marco = {'number': 5, 'title': 'Ideia', 'state': 'open', 'html_url': 'https://x/5',
+                    'labels': [{'name': 'refinando'}, {'name': 'marco-1'}], 'assignees': [{'login': 'Johnmaycon15'}]}
+        fechada = {**do_marco, 'number': 6, 'state': 'closed', 'labels': [{'name': 'entrada'}]}
+        p = Painel(pessoa='John', local=False, marco=dict(MARCO_1), issues_marco=[do_marco, fechada])
+        self.assertIn('docs/TUTORIAL.md#niveis-e-prioridades', cli._ajuda(p))
+        do_marco['labels'] = [{'name': 'em-andamento'}, {'name': 'marco-1'}]
+        self.assertIn('docs/TUTORIAL.md#comandos', cli._ajuda(p))
+
+    def test_painel_le_o_marco_do_roadmap(self):
+        gh = FakeGitHub(base(), repo=REPO)
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)) as ler:
+            _, out = rodar(['painel', '--pessoa', 'Arthur'], gh)
+        ler.assert_called_once_with(str(cli.ROADMAP))
+        self.assertEqual(out.splitlines()[0], 'Olá, Arthur · Marco 1 · Núcleo')
+        self.assertIn(f'{R}/issues?labels=marco-1&state=all&per_page=100', [c for _, c, _ in gh.chamadas])
+
+    def test_progresso_recebe_o_marco(self):
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)), \
+                mock.patch.object(cli, 'coletar_progresso') as coletar_, \
+                mock.patch.object(cli, 'texto_do_progresso', return_value='barras'):
+            codigo, out = rodar(['progresso'], FakeGitHub(base(), repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertEqual(coletar_.call_args[0][1], MARCO_1)
+        self.assertIn('barras', out)
 
     def test_sem_pessoa_ou_invalida(self):
         for argv in (['painel'], ['ajuda', '--pessoa', 'Maria']):

@@ -19,7 +19,7 @@ from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
-                                  ler_sprint, pedidos_para_responder,
+                                  ler_marco, nome_do_marco, pedidos_para_responder,
                                   renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
@@ -59,7 +59,7 @@ def _pessoa(valor):
 
 def _painel(gh, pessoa):
     local = os.environ.get('CLAUDE_CODE_REMOTE') != 'true'
-    return coletar(gh, pessoa, local, ler_sprint(str(ROADMAP)))
+    return coletar(gh, pessoa, local, ler_marco(str(ROADMAP)))
 
 
 def _aviso_erro(p) -> list[str]:
@@ -83,13 +83,13 @@ def _pendencias(p) -> str:
     if leves:
         linhas += ['', 'Avisos leves:'] + [f'- {a}' for a in leves]
     por_etapa = {}
-    for i in sorted(p.issues_sprint, key=chave_prioridade):
+    for i in sorted(p.issues_marco, key=chave_prioridade):
         if i.get('state') != 'open':
             continue
         etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
         por_etapa.setdefault(etapa, []).append(i)
     if por_etapa:
-        linhas += ['', 'Issues abertas da sprint, por etapa:']
+        linhas += ['', f"Fila do {nome_do_marco(p) or 'marco atual'}, por etapa:"]
         for etapa in ETAPAS + ['sem etapa']:
             for i in por_etapa.get(etapa, []):
                 nomes = ', '.join(a.get('login', '') for a in i.get('assignees', [])) or 'sem responsável'
@@ -118,7 +118,7 @@ def _testar(p) -> str:
 
 def _ajuda(p) -> str:
     itens = esperando(p)
-    minhas = [i for i in p.issues_sprint if i.get('state') == 'open'
+    minhas = [i for i in p.issues_marco if i.get('state') == 'open'
               and any(a.get('login') for a in i.get('assignees', []))]
     etapas = sorted({e for i in minhas for e in ETAPAS if e in _labels(i)})
     pessoa = p.pessoa.lower()
@@ -478,7 +478,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         return 0
     if args.comando == 'progresso':
         try:
-            print(texto_do_progresso(coletar_progresso(gh, ler_sprint(str(ROADMAP)), pessoa)))
+            print(texto_do_progresso(coletar_progresso(gh, ler_marco(str(ROADMAP)), pessoa)))
         except Exception as e:  # leitura nunca quebra a sessão
             print(f'GitHub indisponível ({e}).')
         return 0

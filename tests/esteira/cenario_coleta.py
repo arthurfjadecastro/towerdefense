@@ -1,5 +1,7 @@
 """Cenário rico da coleta do painel (#194): pedidos, PRs do John (pelo autor e pela marca),
 homologação, etiquetas restritas, comentário de fora da equipe, estrutura e dependências.
+Desde o #211, o marco atual (Marco 1, etiqueta `marco-1`) no lugar da sprint: as issues do marco
+vêm pela consulta por etiqueta, que também traz um PR (ignorado) e uma história fechada.
 
 `saida_cenario_coleta.txt` é a fotografia da saída do `painel` e do `pendencias` com este cenário
 (gravada pela primeira vez com a coleta de antes do #194): o teste exige que a saída continue igual.
@@ -15,7 +17,7 @@ from tools.esteira.pedidos import MARCADOR_RESPOSTA
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
 ARTHUR, JOHN = 'arthurfjadecastro', 'Johnmaycon15'
-SPRINT = {'Milestone no GitHub': 'Sprint 1', 'Sprint': '1', 'Marco': '1', '_dia': 3, '_total': 7, '_restam': 4}
+MARCO = {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1', 'Objetivo': 'núcleo jogável'}
 HOJE = date(2026, 12, 2)
 CRITERIOS = '## Critérios de aceite\n- [ ] funciona\n'
 
@@ -55,10 +57,10 @@ def _resposta(pessoa, login, opcao='A', quando='2026-12-01T12:00:00Z', assoc=Non
     return c
 
 
-def _pedido(n, titulo, quem, criada='2026-12-01T10:00:00Z'):
+def _pedido(n, titulo, quem, criada='2026-12-01T10:00:00Z', marco=()):
     corpo = ('## Pergunta\nQual?\n\n## Opções\n- A: um\n- B: dois\n\n## Recomendação\nA\n\n## Quem responde\n'
              + '\n'.join(f'- {q}' for q in quem) + '\n\n## Regra\ntodos\n')
-    i = _issue(n, ['decisao', 'P1'], corpo=corpo, titulo=titulo)
+    i = _issue(n, ['decisao', 'P1', *marco], corpo=corpo, titulo=titulo)
     i['created_at'] = criada
     return i
 
@@ -68,13 +70,14 @@ def _eventos(*rotulos):
 
 
 def respostas_do_cenario() -> dict:
-    p5 = _pedido(5, 'D5 · Cor da torre', ('Arthur', 'John'))
+    p5 = _pedido(5, 'D5 · Cor da torre', ('Arthur', 'John'), marco=['marco-1'])
     p6 = _pedido(6, 'D6 · Só do Arthur', ('Arthur',), criada='2026-11-20T10:00:00Z')
-    i10 = _issue(10, ['historia', 'P1', 'tam-M', 'refinando'], corpo=CRITERIOS + '\nDepende de: #11')
-    i11 = _issue(11, ['decisao', 'P2'], corpo='texto livre', titulo='D3 · antiga')
-    i12 = _issue(12, ['tarefa', 'P2', 'em-andamento'], assignee=JOHN)
-    i13 = _issue(13, ['historia', 'P0', 'tam-P', 'refinando'], corpo=CRITERIOS)
-    i14 = _issue(14, ['tarefa', 'P3'], state='closed')
+    i10 = _issue(10, ['historia', 'P1', 'tam-M', 'refinando', 'marco-1'], corpo=CRITERIOS + '\nDepende de: #11')
+    i11 = _issue(11, ['decisao', 'P2', 'marco-1'], corpo='texto livre', titulo='D3 · antiga')
+    i12 = _issue(12, ['tarefa', 'P2', 'em-andamento', 'marco-1'], assignee=JOHN)
+    i13 = _issue(13, ['historia', 'P0', 'tam-P', 'refinando', 'marco-1'], corpo=CRITERIOS)
+    i14 = _issue(14, ['tarefa', 'P3', 'marco-1'], state='closed')
+    i15 = _issue(15, ['historia', 'P1', 'tam-P', 'marco-1'], state='closed')
     i30 = _issue(30, ['tarefa', 'P1', 'refinando'], autor=JOHN, titulo='Soltinha do John')
     i31 = _issue(31, ['epico', 'P1', 'refinando'])
     i32 = _issue(32, ['historia', 'P2', 'tam-P', 'refinando'])
@@ -86,14 +89,14 @@ def respostas_do_cenario() -> dict:
            _pr(22, ['homologacao'], titulo='Briefing', corpo='Closes #10'),
            _pr(23, titulo='Ajuste do Arthur'),
            _pr(24, ['aprovado-arthur'], titulo='Aprovado sem o Arthur')]
-    sprint = [i10, i11, i12, i13, i14, p5]
+    pr_do_marco = {**_pr(25, ['marco-1'], titulo='PR com a etiqueta do marco'), 'state': 'open', 'pull_request': {}}
+    do_marco = [i10, i11, i12, i13, i14, i15, p5, pr_do_marco]  # a consulta por etiqueta traz PRs também
     abertas = [i10, i11, i12, i13, p5, p6, i30, i31, i32, i33, i34, i35]
     r = {
         ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
             {'workflow_runs': [{'conclusion': 'failure', 'html_url': 'https://x/run'}]},
         ('GET', f'{R}/pages'): {'html_url': 'https://site'},
-        ('GET', f'{R}/milestones'): [{'number': 1, 'title': 'Sprint 1'}],
-        ('GET', f'{R}/issues?milestone=1&state=all&per_page=100'): sprint,
+        ('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): do_marco,
         ('GET', f'{R}/pulls?state=open&per_page=100'): prs,
         ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'): [p5, i11, p6],
         ('GET', f'{R}/issues?state=open&per_page=100'): abertas,
@@ -131,7 +134,7 @@ def saidas(coletar, renderizar, pendencias, FakeGitHub) -> str:
     """As saídas do `painel` e do `pendencias` para Arthur e John, com o mesmo cenário."""
     blocos = []
     for pessoa in ('Arthur', 'John'):
-        p = coletar(FakeGitHub(respostas_do_cenario(), repo=REPO), pessoa, True, dict(SPRINT))
+        p = coletar(FakeGitHub(respostas_do_cenario(), repo=REPO), pessoa, True, dict(MARCO))
         p.hoje = HOJE
         blocos += [f'===== painel {pessoa}', renderizar(p), f'===== pendencias {pessoa}', pendencias(p)]
     return '\n'.join(blocos) + '\n'

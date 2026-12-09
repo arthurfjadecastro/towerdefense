@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Briefing diário do projeto.
 
-Coleta o que mudou desde a última visita de quem abriu a sessão (commits, sprint do
+Coleta o que mudou desde a última visita de quem abriu a sessão (commits, marco atual do
 ROADMAP) e junta o painel e o menu do dia (tools/esteira/painel.py) para o Claude apresentar.
 
 Uso:
@@ -145,13 +145,13 @@ def quem_sou(login: str | None) -> tuple[str, str]:
 
 # ---------- biblioteca da esteira ----------
 
-def sprint_atual() -> dict:
+def marco_atual() -> dict:
     sys.path.insert(0, str(ROOT))  # a biblioteca importa como tools.esteira...
-    from tools.esteira.painel import ler_sprint
-    return ler_sprint(str(ROOT / load_json(CONFIG).get('roadmap', 'docs/ROADMAP.md')))
+    from tools.esteira.painel import ler_marco
+    return ler_marco(str(ROOT / load_json(CONFIG).get('roadmap', 'docs/ROADMAP.md')))
 
 
-def painel_texto(eu: str, sprint: dict) -> str:
+def painel_texto(eu: str, marco: dict) -> str:
     """Cabeçalho e menu do dia, pela mesma coleta que o comando `painel`."""
     from tools.esteira.github import GitHub, repo_do_remoto
     from tools.esteira.painel import coletar, renderizar
@@ -161,7 +161,7 @@ def painel_texto(eu: str, sprint: dict) -> str:
     # Prazo do painel: o que sobrar do orçamento (até 40 s); acabado, mostra "GitHub lento".
     prazo = max(0.0, min(PRAZO_PAINEL_S, restante() - 5))
     gh = GitHub(repo, timeout=LIMITE_GH_S, prazo=prazo)
-    return renderizar(coletar(gh, eu, not NUVEM, sprint))
+    return renderizar(coletar(gh, eu, not NUVEM, marco))
 
 
 # ---------- Git ----------
@@ -202,9 +202,9 @@ def nao_enviados() -> int:
 
 def montar(eu: str, desde: dt.datetime) -> str:
     try:
-        sprint = sprint_atual()
+        marco = marco_atual()
     except Exception:
-        sprint = {}
+        marco = {}
     commits = commits_desde(desde)
     alertas = []
     linhas = [f'# Dados do briefing (coletados {NOW.astimezone():%Y-%m-%d %H:%M})',
@@ -212,22 +212,20 @@ def montar(eu: str, desde: dt.datetime) -> str:
     if eu == 'desconhecido':
         linhas += ['Pessoa não identificada: pergunte "Arthur ou John?" antes do briefing.', '']
 
-    # Sprint
-    if sprint:
-        dia = f"dia {sprint['_dia']} de {sprint['_total']}, faltam {sprint['_restam']} dias" if '_dia' in sprint else ''
-        linhas += ['## Sprint (docs/ROADMAP.md)',
-                   f"Sprint {sprint.get('Sprint', '?')} · {sprint.get('Datas', '')} · {dia}",
-                   f"Marco: {sprint.get('Marco', '?')} · Etapa: {sprint.get('Etapa', '?')}",
-                   f"Objetivo: {sprint.get('Objetivo', '?')}",
-                   f"Bloqueios conhecidos: {sprint.get('Bloqueios conhecidos', 'nenhum')}", '']
+    # Marco atual
+    if marco:
+        linhas += ['## Marco (docs/ROADMAP.md)',
+                   f"Marco: {marco.get('Marco', '?')}",
+                   f"Objetivo: {marco.get('Objetivo', '?')}",
+                   f"Sai quando: {marco.get('Sai quando', '?')}", '']
     else:
-        linhas += ['## Sprint', 'Seção "Sprint atual" não encontrada no ROADMAP.', '']
+        linhas += ['## Marco', 'Seção "Marco atual" não encontrada no ROADMAP.', '']
 
     # Painel e menu do GitHub (só com a pessoa conhecida)
     if eu != 'desconhecido':
         try:
             linhas += ['## Painel e menu (apresente exatamente este cabeçalho e este menu)',
-                       painel_texto(eu, sprint), '']
+                       painel_texto(eu, marco), '']
         except Exception as exc:
             linhas += ['## GitHub', f'Indisponível: {exc!r}', '']
 

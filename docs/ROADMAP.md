@@ -23,34 +23,14 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 ---
 
-## Sprint atual
+## Marco atual
 
-<!-- O briefing lê esta seção. Mantenha o formato "- Campo: valor". -->
+<!-- A esteira lê esta seção. Mantenha o formato "- Campo: valor". -->
 
-- Sprint: 1
-- Datas: 2026-12-01 a 2026-12-07
-- Marco: 0 · Preparação
-- Objetivo: decisões do escopo confirmadas e um link de teste abrindo no celular
-- Milestone no GitHub: Sprint 1
-- Etapa: execução
-- Bloqueios conhecidos: nenhum. Decisões D1–D11 confirmadas em 2026-12-04 (`docs/MVP_ESCOPO.md`, seção 4)
-
-### Itens da Sprint 1
-
-As issues estão no GitHub, no milestone **Sprint 1** (épico #17). As tarefas de cada história são criadas no refinamento, quando a história for trabalhada.
-
-| Nível | Título | Prioridade | Tamanho | Responsável |
-|---|---|---|---|---|
-| Épico | Preparação do Marco 1 | P0 | — | Arthur |
-| História | Como jogador, quero abrir o jogo pelo link no celular para testar cada versão (projeto Godot, tela inicial com versão, export web, GitHub Pages). **Depende das decisões D10 e D11** | P0 | M | Arthur |
-| Pedidos | Decisões D1–D11 do escopo, um pedido de resposta cada (#23–#33). D10 e D11 são P0 e travam a tela inicial | P0/P1 | — | Arthur e John |
-| História | Como gestores, queremos saber quem fez cada commit para o briefing ser confiável | P1 | P | Arthur e John |
-| História | Como jogador, quero ver as 3 rotas da praia sem rolar a tela e tocar nas tropas com o dedo (greybox) | P1 | M | Arthur |
-| História | Como gestores, queremos as metas de tempo para matar e a tabela de status v0 | P1 | M | John |
-| História | Como gestores, queremos o roteiro do teste do núcleo | P2 | P | John |
-| Hipóteses | H-01 a H-15 das Propostas P0, uma issue `hipotese` cada | — | — | — |
-
-Etapas de uma sprint, nesta ordem: **planejamento → execução → revisão → fechada**.
+- Marco: 1 · Núcleo
+- Etiqueta: marco-1
+- Objetivo: combate, economia, torre e produção de tropas jogáveis, ajustados até o núcleo ficar bom de jogar
+- Sai quando: o Arthur e o John disserem que os ajustes do núcleo se esgotaram e o teste do Marco 1 tiver veredito
 
 ---
 
