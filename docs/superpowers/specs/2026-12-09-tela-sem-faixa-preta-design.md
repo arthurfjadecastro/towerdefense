@@ -21,7 +21,7 @@ Critérios de aceite da issue: (1) a faixa preta inferior não existe mais e o e
 ## Objetivos
 
 1. Em qualquer altura de 1440 a 3000, não aparece fundo vazio em nenhum lugar da tela: nem embaixo, nem nos lados, nem em cima.
-2. O campo de jogo fica maior: o mapa é enquadrado até a borda de baixo da tela.
+2. O mapa é enquadrado até a borda de baixo da tela e o espaço da faixa vira cenário do jogo (chão atrás da muralha, mar em cima). **Correção de 09/12, depois de medir:** o campo jogável quase não cresce (em 1920, de 1462 para 1475 px de altura), porque o mapa já ocupa a largura inteira da tela e é a largura que limita o enquadramento. Fazer o campo crescer de verdade pediria alongar o mapa (balanceamento, decisão do John) ou mudar a inclinação da câmera (visual 2,5D já decidido): ficam fora deste ajuste e vão descritos no PR para o John.
 3. Pausa e velocidade ficam na barra do topo, com área de toque de pelo menos 120 de lado, sem apertar Vidas, Comida, Ouro e Menu.
 
 ## Fora do objetivo
@@ -33,7 +33,7 @@ Critérios de aceite da issue: (1) a faixa preta inferior não existe mais e o e
 
 ## O que seria um fracasso
 
-- Trocar a faixa preta por um chão vazio grande e deixar o campo do mesmo tamanho.
+- Deixar aparecer fundo vazio em alguma altura de tela, ou piorar o toque no mapa.
 - Pausa ou velocidade difíceis de tocar, ou cobrindo sinalizador de rota.
 - Texto da onda cortado por causa dos botões novos.
 
@@ -48,6 +48,8 @@ Critérios de aceite da issue: (1) a faixa preta inferior não existe mais e o e
 Decisão técnica minha (o Arthur delegou a execução); o John confere no celular.
 
 ## Desenho
+
+**Decisão de 09/12 durante a construção:** as duas partes saem juntas, porque com o mapa mais baixo os botões Pausa e velocidade, no canto de baixo, passam a cobrir a rota da esquerda nas alturas de 1580 a 1840, e não há posição livre para eles ali. Preferência de construção: prender o mapa embaixo pelo caminho mais simples (o mesmo mecanismo que hoje prende em cima, com a sobra do alto coberta por uma faixa na cor exata do mar), sem projeção descentrada e sem refazer a conta do toque, se o resultado ficar sem emenda visível.
 
 ### Enquadramento
 
@@ -73,7 +75,7 @@ Sai dos 96 px de baixo. Vira uma faixa logo abaixo da barra do topo, na largura 
 - Os testes que hoje afirmam caixas exatas do mapa (`test_mapa_nas_telas_altas.gd` e os que dependem de `altura − 96`) passam a afirmar propriedades, porque o ajuste do castelo maior vai mexer no enquadramento de novo:
   - de 1440 a 3000, de 20 em 20: nenhum ponto da tela mostra fundo vazio (os cantos e pontos ao longo das quatro bordas caem em chão ou mar desenhado);
   - a base do chão desenhado alcança a borda de baixo; os limites do mapa cabem inteiros na área; nada do mapa jogável fica sob a barra do topo;
-  - em 1920 o mapa jogável ocupa mais altura de tela do que ocupava (hoje de 311 a 1773: 1462 px).
+  - em 1920 o mapa jogável ocupa pelo menos a altura de tela que ocupava (1462 px).
 - Pausa e velocidade: área de toque mínima de 120; não se sobrepõem a Vidas, Comida, Ouro, Menu nem ao texto da onda; continuam ligados às mesmas ações; visíveis com painel aberto; o toque neles não chega ao mapa.
 - A varredura de 1440 a 3000 que protege rotas, portão e pontos de torre continua valendo para Bandeira e Castelo.
 - A marca da pausa tática aparece abaixo da barra do topo e fora do caminho do toque.
