@@ -279,6 +279,51 @@ func test_o_contador_fica_acima_da_borda_de_tras_do_grupo_e_longe_da_barra_da_un
 	assert_false(texto.intersects(barra), "o contador não cobre a barra da unidade")
 
 
+## O contador nunca cobre o número de uma tropa: se as duas caixas se cruzam na tela, o contador sobe
+## até ficar acima do número (com uma folga), na mesma vertical.
+func test_o_contador_sobe_para_nao_cobrir_o_numero_da_tropa() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var padrao := barras.area_do_contador(0)
+	# Uma tropa onde o número dela, projetado pela câmera, cai em cima do contador.
+	var melhor_z := 0.0
+	var menor := INF
+	for k in 600:
+		var z := -30.0 + k * 0.05
+		var y := vista.camera.unproject_position(Vector3(0, 1.2 + DesenhoDeTropas.FOLGA_DO_NUMERO, z)).y
+		if absf(y - padrao.get_center().y) < menor:
+			menor = absf(y - padrao.get_center().y)
+			melhor_z = z
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	tropa.unidades[0].pos = Vector2(-0.5, melhor_z)
+	tropa.unidades[1].pos = Vector2(0.5, melhor_z)
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	var numero: Rect2 = tropas.areas_dos_numeros(vista.camera)[0]
+	assert_true(numero.intersects(padrao), "o teste só vale se o número cai em cima do contador")
+	var unidades: Array[Unidade] = []
+	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho, tropas)
+	var area := barras.area_do_contador(0)
+	assert_false(area.intersects(numero), "%s e %s" % [area, numero])
+	assert_lt(area.end.y, numero.position.y, "acima do número")
+	assert_almost_eq(area.get_center().x, padrao.get_center().x, 0.01, "na mesma vertical")
+
+
+func test_longe_de_qualquer_numero_o_contador_fica_no_lugar_dele() -> void:
+	var desenho := _desenho_com_atacantes(10)
+	_atualizar_com(desenho)
+	var padrao := barras.area_do_contador(0)
+	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(2, 5.0))
+	var tropas: DesenhoDeTropas = add_child_autofree(DesenhoDeTropas.new())
+	tropas.folhas = FolhasDasUnidades.vazias()
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	assert_false(tropas.areas_dos_numeros(vista.camera)[0].intersects(padrao))
+	var unidades: Array[Unidade] = []
+	barras.atualizar(unidades, partida.inimigos, vista, partida.mapa, desenho, tropas)
+	assert_eq(barras.area_do_contador(0), padrao)
+
+
 func test_um_morre_o_contador_vira_x9_e_desfeito_o_grupo_some() -> void:
 	var desenho := _desenho_com_atacantes(10)
 	_atualizar_com(desenho)

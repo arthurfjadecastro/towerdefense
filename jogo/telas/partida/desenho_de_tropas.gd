@@ -48,6 +48,7 @@ var _numeros: Array[Label3D] = []
 var _destacada := 0
 var _sob_flechas: Array[int] = []
 var _numeros_usados := 0
+var _areas_dos_numeros: Array[Rect2] = []
 var _lado: AnimacaoDoLado
 ## Quantas posições de peça foram gravadas (só quando mudaram; os testes conferem).
 var _posicoes_gravadas := 0
@@ -193,6 +194,25 @@ func animacao_da_unidade(id: int) -> AnimacaoDaUnidade:
 func ponto_da_unidade(id: int) -> Vector2:
 	var animacao := _lado.animacoes.animacao_de(id)
 	return Vector2.INF if animacao == null else animacao.pos_vista
+
+
+## O retângulo, na tela, de cada número visível, na ordem das tropas: o texto com a fonte e o tamanho
+## dele, de frente para a câmera (ele é virado para ela), projetado pela `camera`.
+func areas_dos_numeros(camera: Camera3D) -> Array[Rect2]:
+	_areas_dos_numeros.clear()
+	var direita := camera.global_transform.basis.x
+	var cima := camera.global_transform.basis.y
+	var fonte := ThemeDB.fallback_font
+	for numero in _numeros:
+		if not numero.visible:
+			continue
+		var tamanho := fonte.get_string_size(numero.text, HORIZONTAL_ALIGNMENT_LEFT, -1, numero.font_size)
+		tamanho = (tamanho + Vector2.ONE * numero.outline_size) * numero.pixel_size
+		var centro := global_transform * numero.position
+		var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
+		var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
+		_areas_dos_numeros.append(Rect2(a, Vector2.ZERO).expand(b))
+	return _areas_dos_numeros
 
 
 ## Os textos dos números visíveis, na ordem das tropas.
