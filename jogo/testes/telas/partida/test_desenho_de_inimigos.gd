@@ -327,6 +327,22 @@ func test_o_inimigo_anda_de_frente_para_a_camera_e_golpeia_virado_para_a_unidade
 			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, INFANTARIA).regiao(E.ATACAR, DirecaoDaArte.OESTE, 0))
 
 
+## O avanço do golpe é só do sprite: o ponto desenhado (barras, flechas, avisos) não anda com ele.
+func test_o_golpe_avanca_so_o_sprite() -> void:
+	var inimigo := _inimigo(1, 0, 5.0)
+	inimigo.bloqueador = 9
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.0)
+	var ponto := desenho.ponto_desenhado(1)
+	inimigo.espera = 20
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.05)
+	desenho.atualizar(_lista([inimigo]), 0.0, 0.2)
+	var avanco := desenho.animacao_do_inimigo(1).avanco_do_golpe(0.2)
+	assert_gt(avanco.length(), 0.2)
+	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), ponto + Vector3(avanco.x, 0, avanco.y),
+			Vector3.ONE * 0.0001)
+	assert_eq(desenho.ponto_desenhado(1), ponto)
+
+
 func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
 	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
 	var chega := _inimigo(2, 1, 5.0)

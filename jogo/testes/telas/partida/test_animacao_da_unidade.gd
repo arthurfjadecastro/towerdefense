@@ -86,6 +86,27 @@ func test_golpe_quando_a_espera_sobe_toca_atacar_uma_vez_virado_para_o_alvo() ->
 	assert_eq(a.direcao, OESTE, "entre um golpe e outro, de frente para o alvo")
 
 
+## Durante o `atacar` o desenho avança na direção do alvo e volta: nada no começo, o pico no meio da
+## animação (3 quadros: 0,15 s), nada no fim. Só desenho: a posição da unidade não muda.
+func test_o_golpe_avanca_o_desenho_para_o_alvo_e_volta() -> void:
+	var a := _nova()
+	assert_eq(a.avanco_do_golpe(0.0), Vector2.ZERO, "parada")
+	a.observar(0.05, Vector2.ZERO, Vector2(0, -2), 20, 100.0)
+	assert_almost_eq(a.avanco_do_golpe(0.05), Vector2.ZERO, Vector2.ONE * 0.0001, "começo")
+	assert_almost_eq(a.avanco_do_golpe(0.2), Vector2(0, -AnimacaoDaUnidade.AVANCO_DO_GOLPE), Vector2.ONE * 0.0001,
+			"meio")
+	assert_almost_eq(a.avanco_do_golpe(0.35), Vector2.ZERO, Vector2.ONE * 0.0001, "fim")
+	assert_eq(AnimacaoDaUnidade.AVANCO_DO_GOLPE, 0.25)
+
+
+func test_golpe_sem_alvo_conhecido_avanca_para_onde_a_unidade_olha() -> void:
+	var a := _nova()
+	a.observar(0.05, Vector2(0.1, 0), Vector2.ZERO, 0, 100.0)
+	a.observar(0.5, Vector2(0.1, 0), Vector2.ZERO, 20, 100.0)
+	assert_eq(a.estado, E.ATACAR)
+	assert_almost_eq(a.avanco_do_golpe(0.65), Vector2(AnimacaoDaUnidade.AVANCO_DO_GOLPE, 0), Vector2.ONE * 0.0001)
+
+
 func test_espera_que_so_desce_nao_e_golpe() -> void:
 	var a := _nova(10, Vector2.ZERO, 20)
 	a.observar(0.05, Vector2.ZERO, Vector2(-2, 0), 19, 100.0)

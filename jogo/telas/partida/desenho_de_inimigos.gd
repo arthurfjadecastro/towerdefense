@@ -154,16 +154,17 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		var peca := _peca(linha, _usadas[linha])
 		_usadas[linha] += 1
 		var posicao := _posicao_de(inimigo, avanco_em_u, delta)
-		if peca.position != posicao:
-			peca.position = posicao
-			_posicoes_gravadas += 1
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
 		var arte: ArteDaUnidade = _artes[linha]
 		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, _para_o_alvo(inimigo, posicao),
 				inimigo.espera, inimigo.vida, modulado_de(inimigo.ficha.nivel, escuro))
 		if arte != null:
-			_lado.pintar(peca as Sprite3D, animacao, agora, _tamanho_do_pixel)
+			if _lado.pintar(peca as Sprite3D, animacao, agora, _tamanho_do_pixel):
+				_posicoes_gravadas += 1
 		else:
+			if peca.position != posicao:
+				peca.position = posicao
+				_posicoes_gravadas += 1
 			var caixa := peca as MeshInstance3D
 			var material := _material_de(inimigo.ficha, escuro)
 			if caixa.material_override != material:

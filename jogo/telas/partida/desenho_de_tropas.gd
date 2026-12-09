@@ -221,8 +221,9 @@ func _desenhar_unidade(unidade: Unidade, agora: float, tamanho_do_pixel: float) 
 	var animacao := _lado.observar(unidade.id, arte, agora, posicao, _para_o_alvo(unidade), unidade.espera,
 			unidade.vida)
 	if arte != null:
-		_lado.pintar(peca as Sprite3D, animacao, agora, tamanho_do_pixel)
-	if peca.position != posicao:
+		if _lado.pintar(peca as Sprite3D, animacao, agora, tamanho_do_pixel):
+			_posicoes_gravadas += 1
+	elif peca.position != posicao:
 		peca.position = posicao
 		_posicoes_gravadas += 1
 	if not peca.visible:

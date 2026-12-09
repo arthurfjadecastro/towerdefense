@@ -36,6 +36,9 @@ const DESVIO_POR_ID := 3
 ## (múltiplos da razão áurea, que se espalham por igual), para as regiões não serem regravadas todas
 ## no mesmo quadro da tela.
 const FRACAO_POR_ID := 0.618034
+## Visto de costas, o golpe quase não aparece na arte: durante o `atacar` o desenho avança na direção
+## do alvo e volta, com este pico (unidades de mapa) no meio da animação. Só desenho.
+const AVANCO_DO_GOLPE := 0.25
 ## Folga na conta do quadro, para 0,2 s não virar 1,999 quadro.
 const FOLGA := 0.0001
 
@@ -57,6 +60,8 @@ var _agora := 0.0
 var _ultimo_movimento := -INF
 var _espera := 0
 var _vida := 0.0
+## Para onde o golpe em curso avança (comprimento 1).
+var _rumo_do_golpe := Vector2.ZERO
 
 
 func _init(o_id: int, a_arte: ArteDaUnidade, agora: float, pos: Vector2, espera: int, vida: float,
@@ -95,6 +100,7 @@ func observar(agora: float, pos: Vector2, para_o_alvo: Vector2, espera: int, vid
 	if golpe:
 		_comecar(Estado.ATACAR, agora)
 		direcao = DirecaoDaArte.de(para_o_alvo, direcao)
+		_rumo_do_golpe = para_o_alvo.normalized() if para_o_alvo != Vector2.ZERO else DirecaoDaArte.vetor(direcao)
 		return
 	if dano and not _tocando(Estado.ATACAR, agora) and not _tocando(Estado.DEFENDER, agora):
 		_comecar(Estado.DEFENDER, agora)
@@ -122,6 +128,16 @@ func quadro(agora: float) -> int:
 		var desvio := id * DESVIO_POR_ID + fposmod(id * FRACAO_POR_ID, 1.0)
 		return posmod(floori(agora * QUADROS_POR_SEGUNDO + desvio + FOLGA), quantos)
 	return clampi(floori((agora - _inicio) * QUADROS_POR_SEGUNDO + FOLGA), 0, quantos - 1)
+
+
+## Quanto o desenho avança na direção do golpe em `agora` (zero fora do `atacar`): sobe até
+## `AVANCO_DO_GOLPE` no meio da animação e volta a zero no fim.
+func avanco_do_golpe(agora: float) -> Vector2:
+	if estado != Estado.ATACAR:
+		return Vector2.ZERO
+	var duracao := (1 if arte == null else arte.quadros(estado, direcao)) / QUADROS_POR_SEGUNDO
+	var andamento := clampf((agora - _inicio) / duracao, 0.0, 1.0)
+	return _rumo_do_golpe * AVANCO_DO_GOLPE * sin(PI * andamento)
 
 
 ## O corpo já ficou o tempo dele no chão.

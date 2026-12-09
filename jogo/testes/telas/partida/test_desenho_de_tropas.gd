@@ -142,6 +142,25 @@ func test_o_golpe_vira_a_unidade_para_o_inimigo_desenhado() -> void:
 	assert_eq(animacao.direcao, DirecaoDaArte.LESTE)
 
 
+## O avanço do golpe é só do sprite: o ponto da unidade (para o inimigo virar para ela), o número e a
+## área de toque continuam onde ela está.
+func test_o_golpe_avanca_so_o_sprite() -> void:
+	var tropa := _tropa(_fichas([Fabrica.infantaria()]))
+	_pos(tropa, [Vector2(0, -10)])
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	var numero := desenho.posicao_do_numero(0)
+	tropa.unidades[0].espera = 20
+	desenho.atualizar(partida.tropas.em_campo, 0.05)
+	desenho.atualizar(partida.tropas.em_campo, 0.2)
+	var animacao := desenho.animacao_da_unidade(tropa.unidades[0].id)
+	assert_eq(animacao.estado, E.ATACAR)
+	var avanco := animacao.avanco_do_golpe(0.2)
+	assert_gt(avanco.length(), 0.2)
+	assert_almost_eq(desenho.posicao_da_peca(0), Vector3(avanco.x, 0, -10 + avanco.y), Vector3.ONE * 0.0001)
+	assert_eq(desenho.ponto_da_unidade(tropa.unidades[0].id), Vector2(0, -10))
+	assert_eq(desenho.posicao_do_numero(0), numero)
+
+
 func test_quem_morre_vira_corpo_e_some_depois_de_tempo_do_corpo() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))
 	_pos(tropa, [Vector2(1, -10), Vector2(3, -10)])

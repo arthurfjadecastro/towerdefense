@@ -49,12 +49,19 @@ func observar(id: int, arte: ArteDaUnidade, agora: float, ponto: Vector3, para_o
 	return animacao
 
 
-## Põe no `sprite` o quadro da animação e a cor dela.
-func pintar(sprite: Sprite3D, animacao: AnimacaoDaUnidade, agora: float, tamanho_do_pixel: float) -> void:
+## Põe no `sprite` o quadro da animação, a cor dela e a posição: o ponto dela mais o avanço do golpe
+## (só o sprite anda; o ponto da unidade fica). Devolve se a posição do sprite mudou.
+func pintar(sprite: Sprite3D, animacao: AnimacaoDaUnidade, agora: float, tamanho_do_pixel: float) -> bool:
 	if PecaDeArte.pintar(sprite, animacao.arte, animacao, agora, tamanho_do_pixel):
 		regioes_gravadas += 1
 	if sprite.modulate != animacao.cor:
 		sprite.modulate = animacao.cor
+	var avanco := animacao.avanco_do_golpe(agora)
+	var posicao := animacao.ponto + Vector3(avanco.x, 0.0, avanco.y)
+	if sprite.position == posicao:
+		return false
+	sprite.position = posicao
+	return true
 
 
 ## Quem saiu vira corpo ou some; desenha os corpos e esconde as peças de corpo que sobram.

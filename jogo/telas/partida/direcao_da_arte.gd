@@ -19,6 +19,11 @@ const NOMES := ["south", "south-east", "east", "north-east", "north", "north-wes
 const COMPRIMENTO_MINIMO := 0.0001
 
 
+## O vetor de comprimento 1, no mapa, da direção `direcao`.
+static func vetor(direcao: int) -> Vector2:
+	return Vector2.from_angle(PI / 2.0 - direcao * PI / 4.0)
+
+
 ## A direção mais perto do vetor `vetor` do mapa; quase nulo, devolve `anterior`.
 static func de(vetor: Vector2, anterior: int) -> int:
 	if vetor.length_squared() < COMPRIMENTO_MINIMO * COMPRIMENTO_MINIMO:
