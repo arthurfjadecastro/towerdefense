@@ -6,7 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira import cli, metricas
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.metricas import Metricas, calcular, formatar, nome_do_marco
+from tools.esteira.metricas import Metricas, calcular, formatar
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -313,15 +313,6 @@ def M(**kw):
                 homologacao_primeira=0.8, bugs_escapados=2, build_verde=0.5, avisos=[])
     base.update(kw)
     return Metricas(**base)
-
-
-class TestNomeDoMarco(unittest.TestCase):
-    def test_nome_para_a_pessoa(self):
-        self.assertEqual(nome_do_marco('marco-1'), 'Marco 1')
-        self.assertEqual(nome_do_marco('marco-3'), 'Marco 3')
-
-    def test_etiqueta_estranha_fica_como_veio(self):
-        self.assertEqual(nome_do_marco('abc'), 'abc')
 
 
 class TestFormatar(unittest.TestCase):

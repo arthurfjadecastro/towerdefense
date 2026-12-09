@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.pedidos import _canonico, ler_pedido, ler_respostas
-from tools.esteira.regras import LABELS_MARCO, _labels, nivel_de
+from tools.esteira.regras import LABELS_MARCO, _labels, nivel_de, nome_do_marco
 
 LARGURA_BARRA = 20
 MAXIMO_NA_LISTA = 10
@@ -44,10 +44,6 @@ def _lista(gh, caminho: str) -> list:
 
 def _sem_prs(itens: list) -> list[dict]:
     return [i for i in itens if 'pull_request' not in i]
-
-
-def _nome_do_marco(etiqueta: str) -> str:
-    return 'Marco ' + etiqueta.split('-', 1)[1]
 
 
 def _historias(gh, base: str, d: Dados) -> None:
@@ -203,17 +199,17 @@ def montar_texto(d: Dados) -> str:
         return f'GitHub indisponível ({d.erro}). Não consegui calcular o progresso agora; tente de novo depois.'
     itens: list[tuple[str, int, int, str]] = []
     for marco, (total, entregues, homologadas) in d.marcos.items():
-        itens.append((f'Histórias do {_nome_do_marco(marco)}', entregues, total, ''))
+        itens.append((f'Histórias do {nome_do_marco(marco)}', entregues, total, ''))
     if not d.marcos:
         itens.append(('Histórias do marco', 0, 0, ''))
     for marco, (total, _, homologadas) in d.marcos.items():
-        itens.append((f'Homologação do {_nome_do_marco(marco)}', homologadas, total, ''))
+        itens.append((f'Homologação do {nome_do_marco(marco)}', homologadas, total, ''))
     itens.append(('Decisões', d.decisoes_fechadas, d.decisoes_total, ''))
     itens.append(('PRs com testes verdes', d.prs_verdes, d.prs_total, _pendentes(d.prs_pendentes)))
     linhas = _linhas_de_barra(itens)
     for marco, faltam in d.faltam.items():
         if faltam:
-            linhas += _lista_curta(f'Falta entregar ({_nome_do_marco(marco)})', [f'#{n} {t}' for n, t in faltam])
+            linhas += _lista_curta(f'Falta entregar ({nome_do_marco(marco)})', [f'#{n} {t}' for n, t in faltam])
     if d.decisoes_abertas:
         linhas += _lista_curta('Esperando decisão', [f'#{n} {t}{_quem(q, d.pessoa)}' for n, t, q in d.decisoes_abertas])
     if d.prs_falhando:

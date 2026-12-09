@@ -40,12 +40,6 @@ class _Janela:
         return quando is not None and quando >= self.inicio and (self.fim is None or quando <= self.fim)
 
 
-def nome_do_marco(etiqueta: str) -> str:
-    """`marco-1` vira `Marco 1`; o que não segue esse formato fica como veio."""
-    achado = re.fullmatch(r'marco-(\d+)', etiqueta)
-    return f'Marco {achado.group(1)}' if achado else etiqueta
-
-
 def _janela(issues: list[dict]) -> _Janela:
     criadas = [(data_iso(i.get('created_at')), i['created_at']) for i in issues if data_iso(i.get('created_at'))]
     if not criadas:

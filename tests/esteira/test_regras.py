@@ -323,5 +323,13 @@ class UltimasPorPessoaTest(unittest.TestCase):
         self.assertEqual(ultimas_por_pessoa([]), {})
 
 
+class TestNomeDoMarco(unittest.TestCase):
+    def test_a_etiqueta_vira_o_nome_para_a_pessoa(self):
+        from esteira.regras import LABELS_MARCO, nome_do_marco
+        self.assertEqual(nome_do_marco('marco-1'), 'Marco 1')
+        self.assertEqual(nome_do_marco('marco-3'), 'Marco 3')
+        self.assertEqual(sorted(nome_do_marco(e) for e in LABELS_MARCO), ['Marco 1', 'Marco 2', 'Marco 3'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -954,21 +954,27 @@ class TestCabecalhoDoMarco(unittest.TestCase):
 
 
 class TestNomeEEtiquetaDoMarco(unittest.TestCase):
-    def test_nome_do_marco(self):
-        from tools.esteira.painel import Painel, nome_do_marco
-        casos = [({'Marco': '1 · Núcleo'}, 'Marco 1'), ({'Marco': '3 · MVP completo'}, 'Marco 3'),
+    def test_nome_do_marco_atual_vem_da_etiqueta(self):
+        from tools.esteira.painel import Painel, nome_do_marco_atual
+        casos = [({'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1'}, 'Marco 1'), ({'Etiqueta': 'marco-3'}, 'Marco 3'),
+                 ({'Marco': '1 · Núcleo'}, None), ({'Marco': '1 · Núcleo', 'Etiqueta': 'marco-9'}, None),
                  ({'Marco': 'nenhum (MVP concluído)'}, None), ({}, None)]
         for marco, esperado in casos:
             with self.subTest(marco=marco):
-                self.assertEqual(nome_do_marco(Painel(pessoa='Arthur', local=False, marco=marco)), esperado)
+                self.assertEqual(nome_do_marco_atual(Painel(pessoa='Arthur', local=False, marco=marco)), esperado)
 
     def test_etiqueta_do_marco(self):
-        from tools.esteira.painel import Painel, etiqueta_do_marco
+        from tools.esteira.painel import etiqueta_do_marco
         casos = [({'Etiqueta': 'marco-1'}, 'marco-1'), ({'Etiqueta': ' marco-2 '}, 'marco-2'),
                  ({'Etiqueta': 'marco-9'}, None), ({'Etiqueta': 'bug'}, None), ({}, None)]
         for marco, esperado in casos:
             with self.subTest(marco=marco):
-                self.assertEqual(etiqueta_do_marco(Painel(pessoa='Arthur', local=False, marco=marco)), esperado)
+                self.assertEqual(etiqueta_do_marco(marco), esperado)
+
+    def test_onde_fica_so_reconhece_etiqueta_de_marco_conhecida(self):
+        p = coleta()
+        self.assertEqual(onde_fica(p, issue(1, ['entrada', 'marco-2']))[0], 'Sem marco · Marco 2 · entrada')
+        self.assertEqual(onde_fica(p, issue(1, ['entrada', 'marco-7']))[0], 'Sem marco · entrada')
 
 
 class TestCorrecoesPosPublicacaoRevisao(unittest.TestCase):

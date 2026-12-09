@@ -16,15 +16,15 @@ from tools.esteira.acoes import (PedidoRecusado, RefinoRecusado, aprovar, criar_
                                  registrar_decisao, responder)
 from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
-from tools.esteira.metricas import calcular, formatar, nome_do_marco as nome_do_marco_da_etiqueta
+from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
-                                  ler_marco, nome_do_marco, pedidos_para_responder,
+                                  ler_marco, nome_do_marco_atual, pedidos_para_responder,
                                   renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
-from tools.esteira.regras import ETAPAS, LABELS_MARCO, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import ETAPAS, LABELS_MARCO, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, nome_do_marco, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -89,7 +89,7 @@ def _pendencias(p) -> str:
         etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
         por_etapa.setdefault(etapa, []).append(i)
     if por_etapa:
-        linhas += ['', f"Fila do {nome_do_marco(p) or 'marco atual'}, por etapa:"]
+        linhas += ['', f"Fila do {nome_do_marco_atual(p) or 'marco atual'}, por etapa:"]
         for etapa in ETAPAS + ['sem etapa']:
             for i in por_etapa.get(etapa, []):
                 nomes = ', '.join(a.get('login', '') for a in i.get('assignees', [])) or 'sem responsável'
@@ -489,7 +489,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         try:
             atual = calcular(gh, args.marco)
             anterior = calcular(gh, args.anterior) if args.anterior else None
-            print(f'Métricas do {nome_do_marco_da_etiqueta(args.marco)}')
+            print(f'Métricas do {nome_do_marco(args.marco)}')
             print(formatar(atual, anterior))
         except Exception as e:  # leitura nunca quebra a sessão
             print(f'Não consegui calcular as métricas ({type(e).__name__}: {e}).')

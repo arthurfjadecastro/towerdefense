@@ -15,7 +15,7 @@ from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
                                   Homologacao, Problema, chave_prioridade, issues_citadas,
-                                  label_valido, nivel_de, origem_do_pr, prioridade_de,
+                                  label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
 
@@ -123,16 +123,16 @@ def _labels(x: dict) -> set[str]:
     return {l.get('name', '') for l in x.get('labels', [])}
 
 
-def etiqueta_do_marco(p: Painel) -> str | None:
-    """A etiqueta do marco atual (campo `Etiqueta`), se for uma etiqueta de marco conhecida."""
-    etiqueta = str(p.marco.get('Etiqueta') or '').strip()
+def etiqueta_do_marco(marco: dict) -> str | None:
+    """A etiqueta do marco (campo `Etiqueta` da seção do roadmap), se for uma de `LABELS_MARCO`."""
+    etiqueta = str((marco or {}).get('Etiqueta') or '').strip()
     return etiqueta if etiqueta in LABELS_MARCO else None
 
 
-def nome_do_marco(p: Painel) -> str | None:
-    """`Marco N`, tirado do campo `Marco` ("1 · Núcleo"); None sem marco ou sem número."""
-    m = re.match(r'\s*(\d+)\b', str(p.marco.get('Marco') or ''))
-    return f'Marco {m.group(1)}' if m else None
+def nome_do_marco_atual(p: Painel) -> str | None:
+    """`Marco N`, tirado da etiqueta do marco atual; None sem etiqueta de marco válida."""
+    etiqueta = etiqueta_do_marco(p.marco)
+    return nome_do_marco(etiqueta) if etiqueta else None
 
 
 def coletar(gh, pessoa: str, local: bool, marco: dict) -> Painel:
@@ -223,7 +223,7 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     """A primeira página de cada lista, num lote só (as issues do marco atual, pela etiqueta, no
     fim: não são essenciais); depois as páginas seguintes das listas que vieram cheias."""
     restritos = sorted(LABELS_RESTRITOS)
-    etiqueta = etiqueta_do_marco(p)
+    etiqueta = etiqueta_do_marco(p.marco)
     caminhos = {'runs': f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main',
                 'pages': f'{base}/pages',
                 'prs': f'{base}/pulls?state=open&per_page=100',
@@ -482,8 +482,8 @@ def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> 
 
 
 def _marco_de(issue: dict) -> str | None:
-    marcos = sorted(l[len('marco-'):] for l in _labels(issue) if re.fullmatch(r'marco-\d+', l))
-    return f'Marco {marcos[0]}' if marcos else None
+    marcos = sorted(_labels(issue) & LABELS_MARCO)
+    return nome_do_marco(marcos[0]) if marcos else None
 
 
 def _etapa_de(issue: dict) -> str | None:
@@ -503,7 +503,7 @@ def onde_fica(p: Painel, issue: dict) -> tuple[str, int]:
     bloqueadas = bloqueios(p, issue)
     if 'futuro' in _labels(issue):
         return _onde('Futuro', issue, None, bloqueadas), FUTURO
-    etiqueta = etiqueta_do_marco(p)
+    etiqueta = etiqueta_do_marco(p.marco)
     if etiqueta and etiqueta in _labels(issue):
         return _onde('Agora', issue, _etapa_de(issue), bloqueadas), AGORA
     return _onde('Sem marco', issue, _etapa_de(issue), bloqueadas), SEM_MARCO
@@ -850,7 +850,7 @@ def _curto(titulo: str, limite: int = 40) -> str:
 def renderizar(p: Painel) -> str:
     cab = f'Olá, {p.pessoa}'
     # "Marco: 1 · Núcleo" vira "Marco 1 · Núcleo"; sem número ou sem etiqueta de marco válida, sem marco
-    if nome_do_marco(p) and etiqueta_do_marco(p):
+    if etiqueta_do_marco(p.marco) and re.match(r'\s*\d+\b', str(p.marco.get('Marco') or '')):
         cab += f" · Marco {str(p.marco['Marco']).strip()}"
     linhas = [cab]
     if p.erro:
@@ -883,7 +883,7 @@ def renderizar(p: Painel) -> str:
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
     if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
         fechadas = sum(1 for i in historias if i.get('state') == 'closed')
-        linhas.append(f"ANDAMENTO          {fechadas} de {len(historias)} histórias do {nome_do_marco(p) or 'marco atual'}")
+        linhas.append(f"ANDAMENTO          {fechadas} de {len(historias)} histórias do {nome_do_marco_atual(p) or 'marco atual'}")
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
         linhas.append('ALERTA             build quebrado')
     for a in p.alertas + alertas_de_problemas(p) + alertas_extras(p):
