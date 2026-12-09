@@ -1,0 +1,124 @@
+class_name LigacaoDoCastelo
+extends RefCounted
+## Liga o painel do castelo à partida: abre e fecha, reabastece o painel a cada quadro e
+## traduz o que o jogador pede em comandos (GDD §5.1). A tela só chama; o painel não conhece
+## a partida e a partida não conhece o painel.
+
+## Depois de uma compra com a bandeira no portão (a tropa espera ali): o que fazer em seguida.
+const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
+
+## O jogador pediu para definir a bandeira: a tela fecha o painel e entra no modo bandeira.
+signal bandeira_pedida
+
+var painel: PainelDoCastelo
+
+## Quantas vezes o destino e a conta da última tropa foram refeitos (só quando algo muda).
+var refeitos := 0
+
+var _partida: Partida
+var _rota_mostrada := -2
+var _destino := ""
+var _ultima_vista: Array[FichaUnidade] = []
+var _custo_da_ultima := 0
+var _saldo_visto := -1
+var _pode_repetir := false
+## Onde gravar os presets quando um salvar é aceito; vazio, não grava.
+var _caminho_dos_presets: String
+
+
+func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_presets := "") -> void:
+	_partida = partida
+	_caminho_dos_presets = caminho_dos_presets
+	painel = painel_do_castelo
+	painel.confirmar.connect(_ao_confirmar)
+	painel.repetir.connect(_ao_repetir)
+	painel.salvar_preset.connect(_ao_salvar_o_preset)
+	painel.pedir_bandeira.connect(bandeira_pedida.emit)
+	painel.fechar.connect(fechar)
+
+
+## Não abre com a partida encerrada. Devolve se abriu.
+func abrir() -> bool:
+	if not _partida.em_curso():
+		return false
+	painel.visible = true
+	atualizar()
+	_reabastecer_os_presets()
+	return true
+
+
+func fechar() -> void:
+	painel.visible = false
+
+
+## Chamar a cada quadro.
+func atualizar() -> void:
+	if not painel.visible:
+		return
+	var ultima := _partida.tropas.ultima_composicao
+	var saldo := _partida.economia.comida
+	var bandeira := _partida.bandeira
+	var rota := -1 if bandeira.esta_no_castelo() else bandeira.rota
+	if rota != _rota_mostrada:
+		_rota_mostrada = rota
+		_destino = texto_do_destino()
+		refeitos += 1
+	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
+	var mudou_a_lista := not is_same(ultima, _ultima_vista)
+	if mudou_a_lista or saldo != _saldo_visto:
+		if mudou_a_lista:
+			_custo_da_ultima = Composicao.custo_de(ultima)
+		_ultima_vista = ultima
+		_saldo_visto = saldo
+		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
+		refeitos += 1
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _destino, _pode_repetir)
+
+
+## A segunda linha do Confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
+func texto_do_destino() -> String:
+	var bandeira := _partida.bandeira
+	if bandeira.esta_no_castelo():
+		return "A tropa espera no portão"
+	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
+
+
+## Compra aceita: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.
+func _ao_confirmar(unidades: Array[FichaUnidade], preset: int) -> void:
+	var no_portao := _partida.bandeira.esta_no_castelo()
+	var recusa := _partida.comprar_preset(preset) if preset >= 0 else _partida.comprar_tropa(unidades)
+	if recusa == Recusa.NENHUMA:
+		painel.limpar_montagem()
+	_depois_da_compra(recusa, no_portao)
+
+
+## Repetir compra na hora, sem mexer na montagem; o aviso segue a mesma regra do Confirmar.
+func _ao_repetir() -> void:
+	var no_portao := _partida.bandeira.esta_no_castelo()
+	_depois_da_compra(_partida.repetir_ultima_tropa(), no_portao)
+
+
+## O aviso de uma compra aceita: com a bandeira no portão a tropa espera ali e o painel diz o que
+## fazer; com a bandeira numa rota ela foi para lá e o aviso que havia sai. Recusada: nada muda.
+func _depois_da_compra(recusa: StringName, no_portao: bool) -> void:
+	if recusa == Recusa.NENHUMA:
+		painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO if no_portao else "")
+
+
+func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
+	if _partida.salvar_preset(indice, unidades) == Recusa.NENHUMA:
+		_reabastecer_os_presets()
+		# Falha ao gravar não quebra nada nem avisa o jogador [C]: o preset vale na partida.
+		if not _caminho_dos_presets.is_empty():
+			PresetsDoJogador.guardar(_partida.tropas, _caminho_dos_presets)
+
+
+func _reabastecer_os_presets() -> void:
+	var nomes := PackedStringArray()
+	var composicoes := []
+	var vazios := []
+	for i in _partida.tropas.quantidade_de_presets():
+		nomes.append(_partida.tropas.nome_do_preset(i))
+		composicoes.append(_partida.tropas.composicao_do_preset(i))
+		vazios.append(_partida.tropas.preset_vazio(i))
+	painel.definir_presets(nomes, composicoes, vazios)

@@ -1,0 +1,427 @@
+class_name VistaDoMapa
+extends Node3D
+## O cenário 3D da fase (GDD §10, decisão D10: 2,5D) e a câmera. Provisório no visual
+## (formas simples, sem luz), definitivo na estrutura. O ponto de mapa (x, y) vira
+## Vector3(x, 0, y); 1 unidade de mapa = 1 unidade do mundo.
+
+const INCLINACAO := 58.0
+const FOV := 30.0
+const ALTURA_DO_CASTELO := 5.0
+
+const COR_DO_FUNDO := Color(0.1, 0.1, 0.11)
+const COR_DO_CHAO := Color(0.62, 0.6, 0.55)
+const COR_DO_MAR := Color(0.36, 0.44, 0.5)
+const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
+## O caminho da próxima onda (GDD §3.1): um tom quente que se destaca da areia.
+const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
+const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
+## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
+const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
+## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem as
+## tropas e fica a bandeira) cai atrás dela, vendo-se da câmera.
+const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
+const ALFA_DO_CASTELO := 0.45
+## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
+## da largura da caixa `CASTELO`. A base fica na frente do corpo do castelo (do lado da câmera), não
+## na linha do portão: lá o alto da muralha cobriria, na tela, uns 7 u de chão além do portão, onde as
+## tropas saem e lutam. Daqui o alto chega, na tela, até a linha do portão.
+const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
+const RECUO_DA_MURALHA := 7.0
+## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
+const LIMIAR_DO_RAIO_PARALELO := 0.0001
+## O chão que vale para toque são os limites da fase mais esta folga (em u).
+const MARGEM_DOS_LIMITES := 2.0
+## Nas telas altas: a folga entre a área do mapa e o topo do chão numa tela de 1920 (medida).
+const FOLGA_DO_TOPO_NAS_TELAS_ALTAS := 44.0
+## Quanto a câmera anda em z para medir a inclinação da correção do topo, e quantas correções no máximo.
+const PASSO_DA_CORRECAO := 0.05
+const PASSOS_DA_CORRECAO := 8
+const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
+
+const FAIXA_DO_MAR := 3.0
+const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
+const RAIO_DO_PONTO_DE_TORRE := 1.5
+const RAIO_DO_MARCO_DO_PORTAO := 1.5
+## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
+const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
+const ALTURA_DO_PONTO_DE_TORRE := 0.3
+const ESPESSURA := 0.02
+## Lados do polígono que representa um disco (junta da rota, ponto de torre) nas medidas da tela.
+const LADOS_DO_DISCO := 16
+## O polígono é circunscrito (o raio dos vértices é maior que o do disco): o erro das medidas fica
+## contra quem se afasta de uma rota ou de um ponto de torre, nunca a favor.
+const FATOR_DO_DISCO_CIRCUNSCRITO := 1.0 / cos(PI / LADOS_DO_DISCO)
+## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
+## O círculo do castelo fica um fio acima das rotas, que terminam na borda dele.
+const Y_DO_CHAO := -0.02
+const Y_DO_MAR := -0.01
+const Y_DA_ROTA := 0.01
+const Y_DO_CIRCULO := 0.012
+## A travessia e o marco do portão ficam por cima do círculo e por baixo do corpo do castelo. As
+## faixas se cruzam perto do portão: cada uma num nível (e a destacada por cima de todas), senão a
+## câmera, de longe, mostraria listras onde duas brigam pela mesma altura.
+const Y_DA_TRAVESSIA := 0.02
+const DEGRAU_DA_TRAVESSIA := 0.004
+const ELEVACAO_DA_TRAVESSIA_DESTACADA := 0.02
+const Y_DO_MARCO_DO_PORTAO := 0.07
+const Y_DO_PONTO_DE_TORRE := 0.15
+
+var camera: Camera3D
+## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
+var arte_do_castelo := ARTE_DO_CASTELO
+
+var _fase: FichaFase
+## Um material por peça de cada rota, na ordem das rotas da fase.
+var _materiais_das_rotas: Array[Array] = []
+## O material da faixa de travessia de cada rota (do fim dela até o portão), na ordem das rotas.
+var _materiais_das_travessias: Array[StandardMaterial3D] = []
+var _faixas_das_travessias: Array[MeshInstance3D] = []
+
+
+## Cria chão, mar, rotas, círculo e corpo do castelo, pontos de torre e a câmera.
+## Montar de novo apaga o que a chamada anterior criou.
+func montar(fase: FichaFase) -> void:
+	for filho in get_children():
+		remove_child(filho)
+		filho.queue_free()
+	_fase = fase
+	_materiais_das_rotas.clear()
+	_materiais_das_travessias.clear()
+	_faixas_das_travessias.clear()
+	var ambiente := Environment.new()
+	ambiente.background_mode = Environment.BG_COLOR
+	ambiente.background_color = COR_DO_FUNDO
+	var mundo := WorldEnvironment.new()
+	mundo.environment = ambiente
+	add_child(mundo)
+
+	var limites := fase.limites
+	var centro := limites.get_center()
+	_caixa(self, "Chao", Vector3(limites.size.x, ESPESSURA, limites.size.y), Vector3(centro.x, Y_DO_CHAO, centro.y), COR_DO_CHAO)
+	_caixa(self, "Mar", Vector3(limites.size.x, ESPESSURA, FAIXA_DO_MAR),
+			Vector3(centro.x, Y_DO_MAR, limites.position.y + FAIXA_DO_MAR / 2.0), COR_DO_MAR)
+
+	var rotas := Node3D.new()
+	rotas.name = "Rotas"
+	add_child(rotas)
+	for pontos in fase.rotas:
+		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
+
+	_disco(self, "CirculoDoCastelo", fase.raio_do_castelo, ESPESSURA, no_mundo(fase.portao) + Vector3(0, Y_DO_CIRCULO, 0), COR_DO_CIRCULO)
+	var travessias := Node3D.new()
+	travessias.name = "Travessias"
+	add_child(travessias)
+	for i in fase.rotas.size():
+		var pontos := fase.rotas[i]
+		var faixa := _montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
+		_faixas_das_travessias.append(faixa)
+		_materiais_das_travessias.append(faixa.mesh.material)
+	_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
+			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
+
+	_montar_castelo(fase)
+
+	var torres := Node3D.new()
+	torres.name = "PontosDeTorre"
+	add_child(torres)
+	for ponto in fase.pontos_de_torre:
+		_disco(torres, "PontoDeTorre", RAIO_DO_PONTO_DE_TORRE, ALTURA_DO_PONTO_DE_TORRE,
+				Vector3(ponto.x, Y_DO_PONTO_DE_TORRE, ponto.y), COR_DA_TORRE)
+
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = FOV
+	camera.near = 1.0
+	camera.far = 1000.0
+	camera.current = true
+	add_child(camera)
+
+
+## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
+## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado na área de
+## uma tela de 1920 e depois a câmera anda em z até o topo do mapa ficar com a folga de 1920 abaixo da
+## barra: o mapa encosta no alto, do tamanho que o enquadramento deu, e a sobra de tela fica embaixo.
+## A câmera é sempre perspectiva. (Um segundo ajuste numa área menor falhava em telas muito altas: o
+## ajuste só procura posições perto do centro do mapa.)
+func enquadrar(area: Rect2, fim_maximo := INF) -> void:
+	var pontos := pontos_de_enquadramento()
+	if area.end.y <= fim_maximo:
+		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+		return
+	var alvo := area.position.y + FOLGA_DO_TOPO_NAS_TELAS_ALTAS
+	area.size.y = fim_maximo - area.position.y
+	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
+	# Newton em z (a inclinação vem de um passo pequeno): o topo é quase linear em z.
+	for _passo in PASSOS_DA_CORRECAO:
+		var antes := _topo_e_base_na_tela(pontos).x
+		if absf(alvo - antes) < 0.25:
+			break
+		camera.global_position.z += PASSO_DA_CORRECAO
+		var inclinacao := (_topo_e_base_na_tela(pontos).x - antes) / PASSO_DA_CORRECAO
+		camera.global_position.z -= PASSO_DA_CORRECAO
+		if absf(inclinacao) > 0.001:
+			camera.global_position.z += (alvo - antes) / inclinacao
+
+
+## O y mais alto e o mais baixo, na tela, dos pontos de enquadramento (x é o topo, y a base).
+func _topo_e_base_na_tela(pontos: PackedVector3Array) -> Vector2:
+	var topo := INF
+	var base := -INF
+	for ponto in pontos:
+		var y := camera.unproject_position(ponto).y
+		topo = minf(topo, y)
+		base = maxf(base, y)
+	return Vector2(topo, base)
+
+
+func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
+	return Vector3(ponto_do_mapa.x, 0.0, ponto_do_mapa.y)
+
+
+## Onde o ponto do mapa (no chão) aparece na tela.
+func na_tela(ponto_do_mapa: Vector2) -> Vector2:
+	return camera.unproject_position(no_mundo(ponto_do_mapa))
+
+
+## Ponto do mapa debaixo de um ponto da tela, pelo raio da câmera até o chão (y = 0).
+## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
+## mais `MARGEM_DOS_LIMITES`.
+func no_mapa(ponto_da_tela: Vector2) -> Vector2:
+	var origem := camera.project_ray_origin(ponto_da_tela)
+	var direcao := camera.project_ray_normal(ponto_da_tela)
+	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
+		return Vector2.INF
+	var distancia := -origem.y / direcao.y
+	if distancia < 0.0:
+		return Vector2.INF
+	var ponto := origem + direcao * distancia
+	var ponto_do_mapa := Vector2(ponto.x, ponto.z)
+	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
+		return Vector2.INF
+	return ponto_do_mapa
+
+
+## O índice do ponto de torre mais próximo do ponto do mapa, desde que a até
+## `ALCANCE_DO_TOQUE_NA_TORRE` dele; senão, -1. Empate: o primeiro da ficha.
+func ponto_de_torre_em(ponto_do_mapa: Vector2) -> int:
+	var escolhido := -1
+	var menor := 0.0
+	for i in _fase.pontos_de_torre.size():
+		var distancia := ponto_do_mapa.distance_to(_fase.pontos_de_torre[i])
+		if distancia <= ALCANCE_DO_TOQUE_NA_TORRE and (escolhido == -1 or distancia < menor):
+			escolhido = i
+			menor = distancia
+	return escolhido
+
+
+## O ponto de torre (índice em `pontos_de_torre`) da torre cujo corpo, visto da câmera (base e topo,
+## com a altura do nível), contém o toque; -1 se nenhuma. O alto de uma torre aparece acima do chão
+## dela, então o raio até o chão erraria (mesmo caso do `castelo_na_tela`). Com duas, a de centro
+## mais perto do toque.
+func torre_na_tela(ponto_da_tela: Vector2, torres: Array[Torre]) -> int:
+	var escolhido := -1
+	var menor := INF
+	for torre in torres:
+		var area := area_da_torre_na_tela(torre)
+		var distancia := area.get_center().distance_to(ponto_da_tela)
+		if area.has_point(ponto_da_tela) and distancia < menor:
+			escolhido = torre.ponto
+			menor = distancia
+	return escolhido
+
+
+## O centro, na tela, do corpo da torre (o mesmo retângulo que o `torre_na_tela` usa).
+func centro_da_torre_na_tela(torre: Torre) -> Vector2:
+	return area_da_torre_na_tela(torre).get_center()
+
+
+func toca_o_chao(ponto_da_tela: Vector2) -> bool:
+	return no_mapa(ponto_da_tela) != Vector2.INF
+
+
+## Dentro do círculo do castelo ou do retângulo do corpo dele (no chão).
+func e_o_castelo(ponto_do_mapa: Vector2) -> bool:
+	if ponto_do_mapa.distance_to(_fase.portao) <= _fase.raio_do_castelo:
+		return true
+	var corpo := Rect2(_fase.portao.x - CASTELO.x / 2.0, _fase.portao.y, CASTELO.x, CASTELO.z)
+	return corpo.has_point(ponto_do_mapa)
+
+
+## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
+## câmera (base e topo). O alto do corpo aparece acima do chão dele, então o raio até o chão
+## erraria; por isso o toque no castelo confere este retângulo antes de ir ao chão.
+func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
+	return area_do_castelo_na_tela().has_point(ponto_da_tela)
+
+
+## O retângulo, na tela, que envolve o corpo do castelo (base e topo).
+func area_do_castelo_na_tela() -> Rect2:
+	var primeiro := true
+	var retangulo := Rect2()
+	for altura in [0.0, ALTURA_DO_CASTELO]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [0.0, CASTELO.z]:
+				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
+				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
+				primeiro = false
+	return retangulo
+
+
+## O retângulo, na tela, que envolve o disco do ponto de torre `indice` no chão.
+func area_do_ponto_de_torre_na_tela(indice: int) -> Rect2:
+	var area := Rect2()
+	var centro := _fase.pontos_de_torre[indice]
+	for passo in LADOS_DO_DISCO:
+		var angulo := TAU * passo / LADOS_DO_DISCO
+		var ponto := na_tela(centro + Vector2(cos(angulo), sin(angulo)) * RAIO_DO_PONTO_DE_TORRE * FATOR_DO_DISCO_CIRCUNSCRITO)
+		area = Rect2(ponto, Vector2.ZERO) if passo == 0 else area.expand(ponto)
+	return area
+
+
+## A faixa que a rota `indice` ocupa no chão, vista da câmera: um polígono por trecho (com a
+## largura da fase), um por junta e um para a travessia do castelo (do fim da rota ao portão).
+## Cada polígono é convexo; quem mede a tela confere cada um.
+func faixa_da_rota_na_tela(indice: int) -> Array[PackedVector2Array]:
+	var faixa: Array[PackedVector2Array] = []
+	var pontos := _fase.rotas[indice].duplicate()
+	pontos.append(_fase.portao)
+	var meia := _fase.largura_da_rota / 2.0
+	for i in range(pontos.size() - 1):
+		var lado := (pontos[i + 1] - pontos[i]).normalized().orthogonal() * meia
+		faixa.append(PackedVector2Array([na_tela(pontos[i] + lado), na_tela(pontos[i + 1] + lado),
+				na_tela(pontos[i + 1] - lado), na_tela(pontos[i] - lado)]))
+	for ponto in _fase.rotas[indice]:
+		var junta := PackedVector2Array()
+		for passo in LADOS_DO_DISCO:
+			var angulo := TAU * passo / LADOS_DO_DISCO
+			junta.append(na_tela(ponto + Vector2(cos(angulo), sin(angulo)) * meia * FATOR_DO_DISCO_CIRCUNSCRITO))
+		faixa.append(junta)
+	return faixa
+
+
+## Os 4 cantos dos limites no chão e os 4 do topo do castelo.
+func pontos_de_enquadramento() -> PackedVector3Array:
+	var pontos := PackedVector3Array()
+	var limites := _fase.limites
+	for canto in [limites.position, Vector2(limites.end.x, limites.position.y),
+			Vector2(limites.position.x, limites.end.y), limites.end]:
+		pontos.append(no_mundo(canto))
+	var meia_largura := CASTELO.x / 2.0
+	for lado in [-1.0, 1.0]:
+		for fundo in [0.0, CASTELO.z]:
+			pontos.append(Vector3(_fase.portao.x + lado * meia_largura, ALTURA_DO_CASTELO, _fase.portao.y + fundo))
+	return pontos
+
+
+## Põe em destaque as rotas de `indices`, com a travessia de cada uma, e devolve as outras à cor
+## normal.
+func destacar_rotas(indices: Array[int]) -> void:
+	for i in _materiais_das_rotas.size():
+		var cor := COR_DA_ROTA_DESTACADA if indices.has(i) else COR_DA_ROTA
+		for material: StandardMaterial3D in _materiais_das_rotas[i]:
+			material.albedo_color = cor
+		_materiais_das_travessias[i].albedo_color = cor
+		_faixas_das_travessias[i].position.y = _altura_da_travessia(i, indices.has(i))
+
+
+func cor_da_travessia(indice: int) -> Color:
+	if indice < 0 or indice >= _materiais_das_travessias.size():
+		return COR_DA_ROTA
+	return _materiais_das_travessias[indice].albedo_color
+
+
+func cor_da_rota(indice: int) -> Color:
+	if indice < 0 or indice >= _materiais_das_rotas.size() or _materiais_das_rotas[indice].is_empty():
+		return COR_DA_ROTA
+	return _materiais_das_rotas[indice][0].albedo_color
+
+
+## Devolve os materiais das peças da rota.
+func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> Array:
+	var materiais := []
+	for i in range(pontos.size() - 1):
+		var de := pontos[i]
+		var ate := pontos[i + 1]
+		var trecho := _caixa(pai, "Trecho", Vector3(largura, ESPESSURA, de.distance_to(ate)),
+				Vector3((de.x + ate.x) / 2.0, Y_DA_ROTA, (de.y + ate.y) / 2.0), COR_DA_ROTA)
+		trecho.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
+		materiais.append(trecho.mesh.material)
+	for ponto in pontos:
+		var junta := _disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
+		materiais.append(junta.mesh.material)
+	return materiais
+
+
+## A faixa do caminho do inimigo dentro do círculo, do fim da rota ao portão.
+func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indice: int) -> MeshInstance3D:
+	var ate := fase.portao
+	var faixa := _caixa(pai, "Travessia", Vector3(fase.largura_da_rota, ESPESSURA, fim_da_rota.distance_to(ate)),
+			Vector3((fim_da_rota.x + ate.x) / 2.0, _altura_da_travessia(indice, false), (fim_da_rota.y + ate.y) / 2.0), COR_DA_ROTA)
+	faixa.rotation.y = atan2(ate.x - fim_da_rota.x, ate.y - fim_da_rota.y)
+	return faixa
+
+
+func _altura_da_travessia(indice: int, destacada: bool) -> float:
+	return Y_DA_TRAVESSIA + indice * DEGRAU_DA_TRAVESSIA + (ELEVACAO_DA_TRAVESSIA_DESTACADA if destacada else 0.0)
+
+
+## O corpo do castelo: a arte, se existe; senão a caixa translúcida. O toque e o enquadramento usam
+## a caixa `CASTELO` nos dois casos.
+func _montar_castelo(fase: FichaFase) -> void:
+	if ResourceLoader.exists(arte_do_castelo):
+		var textura := load(arte_do_castelo) as Texture2D
+		var muralha := Sprite3D.new()
+		muralha.name = "Castelo"
+		muralha.texture = textura
+		PecaDeArte.configurar(muralha)
+		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
+		muralha.pixel_size = CASTELO.x / textura.get_width()
+		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+		add_child(muralha)
+		return
+	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
+	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
+	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
+
+
+func _caixa(pai: Node3D, nome: String, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var malha := BoxMesh.new()
+	malha.size = tamanho
+	return _peca(pai, nome, malha, posicao, cor)
+
+
+func _disco(pai: Node3D, nome: String, raio: float, altura: float, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var malha := CylinderMesh.new()
+	malha.top_radius = raio
+	malha.bottom_radius = raio
+	malha.height = altura
+	malha.radial_segments = 32
+	malha.rings = 1
+	return _peca(pai, nome, malha, posicao, cor)
+
+
+func _peca(pai: Node3D, nome: String, malha: PrimitiveMesh, posicao: Vector3, cor: Color) -> MeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = cor
+	malha.material = material
+	var no := MeshInstance3D.new()
+	no.name = nome
+	no.mesh = malha
+	no.position = posicao
+	pai.add_child(no)
+	return no
+
+
+func area_da_torre_na_tela(torre: Torre) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, DesenhoDeTorres.altura_do_nivel(torre.nivel)]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var ponto := camera.unproject_position(Vector3(torre.pos.x + lado * DesenhoDeTorres.RAIO_DA_TORRE,
+						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
+				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+				primeiro = false
+	return area

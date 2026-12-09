@@ -1,0 +1,316 @@
+{
+	"celula": [
+		60,
+		60
+	],
+	"pes": [
+		30,
+		51
+	],
+	"altura_visivel": 42,
+	"folhas": [
+		"troia_arqueiro.png"
+	],
+	"animacoes": {
+		"rotacao": {
+			"south": {
+				"folha": 0,
+				"x": 0,
+				"y": 0,
+				"quadros": 1
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 60,
+				"y": 0,
+				"quadros": 1
+			},
+			"east": {
+				"folha": 0,
+				"x": 120,
+				"y": 0,
+				"quadros": 1
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 180,
+				"y": 0,
+				"quadros": 1
+			},
+			"north": {
+				"folha": 0,
+				"x": 240,
+				"y": 0,
+				"quadros": 1
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 300,
+				"y": 0,
+				"quadros": 1
+			},
+			"west": {
+				"folha": 0,
+				"x": 360,
+				"y": 0,
+				"quadros": 1
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 420,
+				"y": 0,
+				"quadros": 1
+			}
+		},
+		"parado": {
+			"south": {
+				"folha": 0,
+				"x": 480,
+				"y": 0,
+				"quadros": 5
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 780,
+				"y": 0,
+				"quadros": 5
+			},
+			"east": {
+				"folha": 0,
+				"x": 1080,
+				"y": 0,
+				"quadros": 5
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 1380,
+				"y": 0,
+				"quadros": 5
+			},
+			"north": {
+				"folha": 0,
+				"x": 1680,
+				"y": 0,
+				"quadros": 5
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 0,
+				"y": 60,
+				"quadros": 5
+			},
+			"west": {
+				"folha": 0,
+				"x": 300,
+				"y": 60,
+				"quadros": 5
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 600,
+				"y": 60,
+				"quadros": 5
+			}
+		},
+		"andar": {
+			"south": {
+				"folha": 0,
+				"x": 900,
+				"y": 60,
+				"quadros": 8
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 1380,
+				"y": 60,
+				"quadros": 8
+			},
+			"east": {
+				"folha": 0,
+				"x": 0,
+				"y": 120,
+				"quadros": 8
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 480,
+				"y": 120,
+				"quadros": 8
+			},
+			"north": {
+				"folha": 0,
+				"x": 960,
+				"y": 120,
+				"quadros": 8
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 1440,
+				"y": 120,
+				"quadros": 8
+			},
+			"west": {
+				"folha": 0,
+				"x": 0,
+				"y": 180,
+				"quadros": 8
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 480,
+				"y": 180,
+				"quadros": 8
+			}
+		},
+		"atacar": {
+			"south": {
+				"folha": 0,
+				"x": 960,
+				"y": 180,
+				"quadros": 9
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 1500,
+				"y": 180,
+				"quadros": 9
+			},
+			"east": {
+				"folha": 0,
+				"x": 0,
+				"y": 240,
+				"quadros": 9
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 540,
+				"y": 240,
+				"quadros": 9
+			},
+			"north": {
+				"folha": 0,
+				"x": 1080,
+				"y": 240,
+				"quadros": 9
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 0,
+				"y": 300,
+				"quadros": 9
+			},
+			"west": {
+				"folha": 0,
+				"x": 540,
+				"y": 300,
+				"quadros": 9
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 1080,
+				"y": 300,
+				"quadros": 9
+			}
+		},
+		"defender": {
+			"south": {
+				"folha": 0,
+				"x": 1620,
+				"y": 300,
+				"quadros": 7
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 0,
+				"y": 360,
+				"quadros": 7
+			},
+			"east": {
+				"folha": 0,
+				"x": 420,
+				"y": 360,
+				"quadros": 7
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 840,
+				"y": 360,
+				"quadros": 7
+			},
+			"north": {
+				"folha": 0,
+				"x": 1260,
+				"y": 360,
+				"quadros": 7
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 0,
+				"y": 420,
+				"quadros": 7
+			},
+			"west": {
+				"folha": 0,
+				"x": 420,
+				"y": 420,
+				"quadros": 7
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 840,
+				"y": 420,
+				"quadros": 7
+			}
+		},
+		"morrer": {
+			"south": {
+				"folha": 0,
+				"x": 1260,
+				"y": 420,
+				"quadros": 9
+			},
+			"south-east": {
+				"folha": 0,
+				"x": 0,
+				"y": 480,
+				"quadros": 9
+			},
+			"east": {
+				"folha": 0,
+				"x": 540,
+				"y": 480,
+				"quadros": 9
+			},
+			"north-east": {
+				"folha": 0,
+				"x": 1080,
+				"y": 480,
+				"quadros": 9
+			},
+			"north": {
+				"folha": 0,
+				"x": 0,
+				"y": 540,
+				"quadros": 9
+			},
+			"north-west": {
+				"folha": 0,
+				"x": 540,
+				"y": 540,
+				"quadros": 9
+			},
+			"west": {
+				"folha": 0,
+				"x": 1080,
+				"y": 540,
+				"quadros": 9
+			},
+			"south-west": {
+				"folha": 0,
+				"x": 0,
+				"y": 600,
+				"quadros": 9
+			}
+		}
+	}
+}

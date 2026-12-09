@@ -1,0 +1,269 @@
+extends GutTest
+# A praia de Troia inteira, do começo ao fim, com defesa de verdade e só pelos comandos da `Partida`
+# (R1, #118; desenho do Marco 1, seção 12). Não fixa quem ganha nem número de balanceamento: fixa
+# que a partida termina, sem erro, que duas execuções (o roteiro e o replay da lista de comandos
+# dele) são iguais e que o registro é coerente. Lê os `.tres` da fase, por isso mora em `testes/dados`.
+
+const Roteiro := preload("res://testes/apoio/roteiro.gd")
+
+const LIMITE_DE_PASSOS := 30000
+## A primeira onda é chamada aos 30 s, com as tropas já a caminho dos pontos.
+const PASSO_DA_PRIMEIRA_ONDA := 600
+## O roteiro olha o saldo e gasta a cada 5 s de partida.
+const GASTAR_A_CADA := 100
+# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a travessia, as torres) é comum com o
+# teste da tela e mora em `Roteiro`.
+
+
+## O que uma partida jogada deixou para os testes conferirem.
+class Jogada:
+	var partida: Partida
+	## O que foi visto passo a passo, por fora do registro.
+	var conferencia := Roteiro.Conferencia.new()
+	## O estado no passo em que cada onda começou, para comparar com o replay.
+	var resumos: Array[String] = []
+	## Da tropa mandada de uma rota para outra: o passo da ordem, o da chegada e quantos passos da
+	## marcha ela ficou sem andar.
+	var passo_da_ordem := -1
+	var chegou := -1
+	var sem_andar := 0
+	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
+	## flecha que já estava no ar na hora da ordem (#156: em marcha ela não é atacada).
+	var vida_perdida_em_marcha := 0.0
+	var perdas_sem_flecha_da_ordem := 0
+	var milissegundos := 0
+
+
+## As partidas custam segundos: cada uma roda uma vez só no arquivo, no primeiro teste que a pede
+## (um erro do motor ou `push_error` nela reprova esse teste).
+static var _com_defesa: Jogada
+static var _replay: Partida
+static var _resumos_do_replay: Array[String] = []
+static var _sem_defesa: Jogada
+
+
+func after_all() -> void:
+	_com_defesa = null
+	_replay = null
+	_resumos_do_replay = []
+	_sem_defesa = null
+
+
+func _inf() -> FichaUnidade:
+	return Catalogo.unidade(&"infantaria")
+
+
+func _arq() -> FichaUnidade:
+	return Catalogo.unidade(&"arqueiro")
+
+
+func _lista(fichas: Array) -> Array[FichaUnidade]:
+	var lista: Array[FichaUnidade] = []
+	lista.assign(fichas)
+	return lista
+
+
+## Três torres, e em cada rota uma tropa de 3 infantarias na frente e uma de 2 arqueiros atrás
+## (930 de Comida); o reforço fica no preset 1.
+func _montar_a_defesa(p: Partida) -> void:
+	for ponto: int in Roteiro.PONTOS_DE_TORRE:
+		assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
+	for rota in 3:
+		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
+		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
+		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
+		assert_eq(p.comprar_tropa(_lista([_arq(), _arq()])), Recusa.NENHUMA)
+	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
+
+
+## Gasta o que tem: evolui a torre de menor nível enquanto o Ouro dá; reforça com o preset (ou com
+## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
+func _gastar(p: Partida) -> void:
+	var torre := Roteiro.torre_a_evoluir(p)
+	while torre != null:
+		assert_eq(p.evoluir_torre(torre.ponto), Recusa.NENHUMA)
+		torre = Roteiro.torre_a_evoluir(p)
+	if not Roteiro.cabe_o_reforco(p):
+		return
+	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
+	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(frente)):
+		assert_eq(p.mover_bandeira(frente), Recusa.NENHUMA)
+	if Roteiro.reforco_por_repetir(p):
+		assert_eq(p.repetir_ultima_tropa(), Recusa.NENHUMA)
+	else:
+		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
+
+
+## Joga a praia até o fim (ou até o limite de passos). Sem defesa, só chama e antecipa as ondas nos
+## mesmos momentos.
+func _jogar(com_defesa: bool) -> Jogada:
+	var inicio := Time.get_ticks_msec()
+	var j := Jogada.new()
+	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	j.partida = p
+	var travessia: Tropa = null
+	var flechas_da_ordem: Array[Projetil] = []
+	for n in LIMITE_DE_PASSOS:
+		if not p.em_curso():
+			break
+		if com_defesa and n == 0:
+			_montar_a_defesa(p)
+		if n == PASSO_DA_PRIMEIRA_ONDA:
+			assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
+		var origem := Roteiro.antecipacao_agora(p)
+		if origem != &"":
+			assert_eq(p.antecipar_onda(origem), Recusa.NENHUMA)
+		if com_defesa and n % GASTAR_A_CADA == 0 and n > 0:
+			_gastar(p)
+		if com_defesa and j.passo_da_ordem < 0 and p.ondas.iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
+			travessia = p.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
+			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % Roteiro.ONDA_DA_TRAVESSIA)
+			assert_eq(p.mover_tropa(Roteiro.TROPA_DA_TRAVESSIA, Roteiro.ponto_da_rota(p, 2, Roteiro.ATRAS)), Recusa.NENHUMA)
+			j.passo_da_ordem = n
+			flechas_da_ordem = _flechas_contra(p, travessia)
+		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
+		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
+		var vida_antes := _vida_de(travessia) if em_marcha else 0.0
+		var ainda_no_ar := flechas_da_ordem.filter(func(f: Projetil) -> bool: return p.projeteis.em_voo.has(f))
+		p.avancar_passo()
+		if em_marcha:
+			if p.mapa.ponto_de(travessia.posicao).is_equal_approx(antes):
+				j.sem_andar += 1
+			var perdida := vida_antes - _vida_de(travessia)
+			if perdida > 0.0:
+				j.vida_perdida_em_marcha += perdida
+				if ainda_no_ar.is_empty():
+					j.perdas_sem_flecha_da_ordem += 1
+			if p.tropas.esta_no_ponto(travessia):
+				j.chegou = p.relogio.passo
+		j.conferencia.depois_do_passo(p)
+		if p.ondas.iniciadas > j.resumos.size():
+			j.resumos.append(Roteiro.resumo_do_estado(p))
+	j.milissegundos = Time.get_ticks_msec() - inicio
+	return j
+
+
+## As flechas no ar contra unidades da tropa.
+static func _flechas_contra(p: Partida, tropa: Tropa) -> Array[Projetil]:
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	var flechas: Array[Projetil] = []
+	for flecha in p.projeteis.em_voo:
+		if flecha.lado_do_alvo == FichaUnidade.Lado.JOGADOR and ids.has(flecha.alvo):
+			flechas.append(flecha)
+	return flechas
+
+
+static func _vida_de(tropa: Tropa) -> float:
+	var total := 0.0
+	for unidade in tropa.unidades:
+		total += maxf(unidade.vida, 0.0)
+	return total
+
+
+func _jogada_com_defesa() -> Jogada:
+	if _com_defesa == null:
+		_com_defesa = _jogar(true)
+		gut.p("com defesa: %d ms" % _com_defesa.milissegundos)
+	return _com_defesa
+
+
+func _repetir_os_comandos(comandos: Array[Comando]) -> Partida:
+	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	_resumos_do_replay = []
+	var depois := func(q: Partida) -> void:
+		if q.ondas.iniciadas > _resumos_do_replay.size():
+			_resumos_do_replay.append(Roteiro.resumo_do_estado(q))
+	Roteiro.repetir_comandos(self, p, comandos, LIMITE_DE_PASSOS, func(id: String) -> FichaUnidade: return Catalogo.unidade(StringName(id)), depois)
+	return p
+
+
+func test_a_partida_com_defesa_termina_antes_do_limite() -> void:
+	var p := _jogada_com_defesa().partida
+	assert_false(p.em_curso(), "a partida terminou")
+	assert_lt(p.relogio.passo, LIMITE_DE_PASSOS)
+	assert_eq(p.registro.passos, p.relogio.passo)
+	assert_eq(p.ondas.iniciadas, 10, "as dez ondas começaram")
+
+
+func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
+	var r := _jogada_com_defesa().partida.registro
+	assert_eq(r.torres_construidas, 3)
+	assert_gt(r.evolucoes_de_torre, 0)
+	assert_gt(r.compras_por_montagem, 0)
+	assert_gt(r.compras_por_preset, 0)
+	assert_gt(r.compras_por_repetir, 0)
+	assert_gt(r.movimentos_da_bandeira, 0)
+	assert_eq(r.ordens_de_movimento, 1)
+	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
+	assert_eq(r.antecipacoes_por_toque_duplo, 1)
+
+
+func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
+	var j := _jogada_com_defesa()
+	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
+	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
+	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
+	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha que já estava no ar na ordem")
+	gut.p("travessia: ordem no passo %d, chegada no %d, vida perdida na marcha %s" % [j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
+	var tropa := j.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
+	if tropa != null:
+		assert_eq(tropa.ponto_de_defesa.rota, 2)
+
+
+## A segunda execução é o replay: a partida roda de novo do zero, só com a lista de comandos gravada
+## na primeira, cada um no passo dele. (Rodar o roteiro duas vezes provaria só que o roteiro do
+## teste é determinístico, e custaria mais 6 s a cada rodada da suíte.)
+func test_o_replay_dos_comandos_gravados_da_o_mesmo_registro_e_os_mesmos_comandos() -> void:
+	var a := _jogada_com_defesa().partida
+	if _replay == null:
+		var inicio := Time.get_ticks_msec()
+		_replay = _repetir_os_comandos(a.comandos)
+		gut.p("replay: %d ms" % (Time.get_ticks_msec() - inicio))
+	var b := _replay
+	assert_false(b.em_curso())
+	assert_eq(b.registro.como_texto(), a.registro.como_texto())
+	assert_eq(b.comandos_como_texto(), a.comandos_como_texto())
+	assert_eq(_estado_das_tropas(b), _estado_das_tropas(a))
+	assert_eq(_resumos_do_replay.size(), 10, "um retrato no começo de cada onda")
+	for onda in mini(_resumos_do_replay.size(), _jogada_com_defesa().resumos.size()):
+		assert_eq(_resumos_do_replay[onda], _jogada_com_defesa().resumos[onda], "estado no começo da onda %d" % (onda + 1))
+
+
+## Onde cada tropa em campo está e defende, e a vida de cada unidade: o registro só conta, e uma
+## tropa num lugar um pouco diferente pode não mudar nenhum número dele.
+func _estado_das_tropas(p: Partida) -> Array[String]:
+	var estado: Array[String] = []
+	for tropa in p.tropas.em_campo:
+		estado.append("tropa %d em %s, defende %s" % [tropa.id, p.mapa.ponto_de(tropa.posicao), p.mapa.ponto_de(tropa.ponto_de_defesa)])
+		for unidade in tropa.unidades:
+			estado.append("unidade %d: %s em %s" % [unidade.id, unidade.vida, unidade.pos])
+	return estado
+
+
+func _jogada_sem_defesa() -> Jogada:
+	if _sem_defesa == null:
+		_sem_defesa = _jogar(false)
+		gut.p("sem defesa: %d ms" % _sem_defesa.milissegundos)
+	return _sem_defesa
+
+
+## A partida com defesa vence sem perder vida: a conferência dela não exercita chegadas nem derrota.
+func test_o_registro_e_coerente_na_partida_com_defesa() -> void:
+	var j := _jogada_com_defesa()
+	j.conferencia.conferir(self, j.partida)
+	assert_eq(j.partida.registro.inicio_das_ondas.size(), 10)
+
+
+## A sem defesa perde: confere chegadas, vidas por rota e por onda e o ramo da derrota.
+func test_o_registro_e_coerente_na_partida_sem_defesa() -> void:
+	var j := _jogada_sem_defesa()
+	assert_gt(Roteiro.Conferencia.soma(j.partida.registro.chegadas_por_rota), 0, "houve chegadas")
+	j.conferencia.conferir(self, j.partida)
+
+
+func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
+	var com := _jogada_com_defesa().partida
+	var sem := _jogada_sem_defesa().partida
+	assert_eq(sem.estado, Partida.Estado.DERROTA)
+	assert_gt(com.registro.abates, sem.registro.abates)
+	assert_gt(com.vidas, sem.vidas)

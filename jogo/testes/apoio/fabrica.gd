@@ -1,0 +1,237 @@
+## Fichas de teste com números redondos. Testes de regra usam isto, nunca os .tres.
+
+
+## Três rotas que terminam na borda do castelo (raio 5 em volta de (0,0)).
+static func fase_de_teste() -> FichaFase:
+	var f := FichaFase.new()
+	f.id = &"fase_de_teste"
+	f.nome = "Fase de teste"
+	f.portao = Vector2(0, 0)
+	f.raio_do_castelo = 5.0
+	f.velocidade_base = 1.0
+	f.largura_da_rota = 2.0
+	f.limites = Rect2(-30, -30, 60, 40)
+	f.vidas = 20
+	f.estrelas_3_a_partir_de = 17
+	f.estrelas_2_a_partir_de = 10
+	f.comida_inicial = 1000
+	f.ouro_inicial = 1000
+	f.renda_de_comida_por_segundo = 1
+	f.renda_de_ouro_por_segundo = 1
+	f.retorno_por_unidade_morta = 0.15
+	f.extra_da_antecipacao = 0.10
+	f.janela_de_antecipacao = 15.0
+	f.fator_de_reagrupamento = 1.0
+	f.espaco_entre_unidades = 1.0
+	f.unidades_por_fileira = 5
+	f.vagas_por_fileira = 3
+	f.largura_da_vaga = 5.5
+	f.profundidade_da_vaga = 2.5
+	f.distancia_do_mesmo_ponto = 2.5
+	f.contato_corpo_a_corpo = 1.0
+	f.rotas = [
+		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
+		PackedVector2Array([Vector2(-25, 0), Vector2(-5, 0)]),
+		PackedVector2Array([Vector2(25, -10), Vector2(25, 0), Vector2(5, 0)]),
+	]
+	f.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10)])
+	f.torre = torre()
+	f.presets = [
+		preset("Pequeno", [infantaria(), infantaria()]),
+		preset("Grande", [infantaria(), infantaria(), infantaria(), arqueiro(), arqueiro()]),
+	]
+	return f
+
+
+## A fase de teste com os três presets vazios, como a praia de Troia (GDD §5.1; pedido #92).
+static func fase_com_presets_vazios() -> FichaFase:
+	var f := fase_de_teste()
+	f.presets = [
+		preset("Pouco recurso", lista([])),
+		preset("Médio recurso", lista([])),
+		preset("Muito recurso", lista([])),
+	]
+	return f
+
+
+## Preço 300; a flecha anda 1 u por passo e as flechas de um disparo saem a cada 3 passos. Base:
+## 2 flechas de 10, uma vez por segundo, raio 12; 1ª evolução (150): ataque 15 e raio 14; 2ª
+## evolução (300): a terceira flecha. Nenhum nível exige era.
+static func torre() -> FichaTorre:
+	var t := FichaTorre.new()
+	t.id = &"torre_de_teste"
+	t.nome = "Torre de teste"
+	t.custo_ouro = 300
+	t.velocidade_da_flecha = 20.0
+	t.pausa_entre_flechas = 0.15
+	t.niveis = [
+		nivel_de_torre(0, 10.0, 2, 12.0),
+		nivel_de_torre(150, 15.0, 2, 14.0),
+		nivel_de_torre(300, 15.0, 3, 14.0),
+	]
+	return t
+
+
+static func nivel_de_torre(custo: int, ataque: float, flechas: int, raio: float) -> FichaNivelTorre:
+	var n := FichaNivelTorre.new()
+	n.custo_ouro = custo
+	n.ataque_por_flecha = ataque
+	n.flechas_por_disparo = flechas
+	n.intervalo = 1.0
+	n.raio = raio
+	n.era_exigida = 0
+	return n
+
+
+## Um registro novo, para os sistemas montados fora da partida.
+static func registro(numero_de_rotas: int = 3) -> Registro:
+	return Registro.new(numero_de_rotas)
+
+
+## Uma lista de eventos com relógio próprio, para os sistemas montados fora da partida.
+static func eventos() -> Eventos:
+	return Eventos.new(Relogio.new())
+
+
+## Tropas montadas fora da partida, sobre a fase e o mapa dados, com economia sem saldo.
+static func tropas_sobre(fase: FichaFase, mapa: Mapa) -> Tropas:
+	return Tropas.new(fase, mapa, Economia.new(0, 0), registro(), eventos())
+
+
+## A formação com as medidas da fase de teste.
+static func formacao_de_teste() -> Formacao:
+	return Formacao.new(fase_de_teste())
+
+
+static func inimigo(velocidade: float = 1.0, vidas_que_tira: int = 1) -> FichaUnidade:
+	var u := FichaUnidade.new()
+	u.id = &"inimigo_de_teste"
+	u.nome = "Inimigo de teste"
+	u.lado = FichaUnidade.Lado.INIMIGO
+	u.linha = FichaUnidade.Linha.INFANTARIA
+	u.nivel = 1
+	u.vida = 100.0
+	u.ataque = 10.0
+	u.defesa = 0.0
+	u.intervalo = 1.0
+	u.raio = 3.0
+	u.bloqueio = 1
+	u.velocidade = velocidade
+	u.vidas_que_tira = vidas_que_tira
+	u.pontos_de_onda = 1
+	u.comida_por_abate = 15
+	u.ouro_por_abate = 8
+	return u
+
+
+static func grupo(inimigo_do_grupo: FichaUnidade, quantidade: int, rota: int, atraso: float = 0.0, espacamento: float = 1.0) -> FichaGrupoDeOnda:
+	var g := FichaGrupoDeOnda.new()
+	g.inimigo = inimigo_do_grupo
+	g.quantidade = quantidade
+	g.rota = rota
+	g.atraso = atraso
+	g.espacamento = espacamento
+	return g
+
+
+static func onda(grupos: Array[FichaGrupoDeOnda]) -> FichaOnda:
+	var o := FichaOnda.new()
+	o.grupos = grupos
+	return o
+
+
+static func fase_com_ondas(ondas: Array[FichaOnda], espera: float = 10.0) -> FichaFase:
+	var f := fase_de_teste()
+	f.ondas = ondas
+	f.espera_entre_ondas = espera
+	return f
+
+
+## Tropa do jogador de uma linha, com o custo pedido (GDD §4.1).
+static func tropa_de(linha: FichaUnidade.Linha, custo: int) -> FichaUnidade:
+	var nomes := { FichaUnidade.Linha.INFANTARIA: "infantaria", FichaUnidade.Linha.ARQUEIRO: "arqueiro", FichaUnidade.Linha.CAVALARIA: "cavalaria" }
+	var u := FichaUnidade.new()
+	u.id = StringName("%s_de_teste" % nomes[linha])
+	u.nome = "%s de teste" % String(nomes[linha]).capitalize()
+	u.lado = FichaUnidade.Lado.JOGADOR
+	u.linha = linha
+	u.nivel = 1
+	u.vida = 100.0
+	u.ataque = 10.0
+	u.defesa = 0.0
+	u.intervalo = 1.0
+	u.raio = 3.0
+	u.velocidade = 1.0
+	u.bloqueio = 0 if linha == FichaUnidade.Linha.ARQUEIRO else 1
+	u.a_distancia = linha == FichaUnidade.Linha.ARQUEIRO
+	# A flecha do arqueiro anda 1 u por passo, como a da torre.
+	u.velocidade_do_projetil = 20.0 if u.a_distancia else 0.0
+	u.custo_comida = custo
+	return u
+
+
+static func infantaria() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.INFANTARIA, 70)
+
+
+static func arqueiro() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.ARQUEIRO, 50)
+
+
+static func cavalaria() -> FichaUnidade:
+	return tropa_de(FichaUnidade.Linha.CAVALARIA, 110)
+
+
+## A mesma lista, tipada.
+static func lista(fichas: Array) -> Array[FichaUnidade]:
+	var tipada: Array[FichaUnidade] = []
+	for ficha in fichas:
+		tipada.append(ficha)
+	return tipada
+
+
+static func duas_infantarias() -> Array[FichaUnidade]:
+	return lista([infantaria(), infantaria()])
+
+
+## Mais rápida que a infantaria: a tropa com ela anda na velocidade da mais lenta.
+static func cavalaria_rapida() -> FichaUnidade:
+	var ficha := cavalaria()
+	ficha.velocidade = 1.6
+	return ficha
+
+
+## Três inimigos na rota 0, a partir do início da onda, a cada 1,5 s.
+static func onda_a(inimigo_da_onda: FichaUnidade) -> FichaOnda:
+	return onda([grupo(inimigo_da_onda, 3, 0, 0.0, 1.5)])
+
+
+## Dois inimigos na rota 1, 2 s depois do início da onda, a cada 1 s.
+static func onda_b(inimigo_da_onda: FichaUnidade) -> FichaOnda:
+	return onda([grupo(inimigo_da_onda, 2, 1, 2.0, 1.0)])
+
+
+static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:
+	var p := FichaPreset.new()
+	p.nome = nome
+	p.unidades = unidades
+	return p
+
+
+## Tropa já parada no ponto, sem a caminhada desde o portão: criada pelo sistema `Tropas`, com
+## o ponto de defesa definido e as unidades nos seus lugares do bloco.
+static func tropa_parada(partida: Partida, unidades: Array[FichaUnidade], ponto: Posicao) -> Tropa:
+	var tropa := partida.tropas.criar(unidades, ponto)
+	partida.tropas.definir_ponto(tropa, ponto)
+	partida.tropas.colocar_no_lugar(tropa)
+	return tropa
+
+
+## Tropa parada na rota 0, em `s`. Sem `unidades` (argumento omitido), duas infantarias; uma
+## lista vazia passada de propósito é erro, não vira o padrão em silêncio.
+static func tropa_parada_na_rota_0(partida: Partida, s: float, unidades: Variant = null) -> Tropa:
+	var lista := duas_infantarias()
+	if unidades != null:
+		assert(not unidades.is_empty(), "tropa_parada_na_rota_0: lista de unidades vazia; omita o argumento para usar duas infantarias")
+		lista.assign(unidades)
+	return tropa_parada(partida, lista, Posicao.na_rota(0, s))

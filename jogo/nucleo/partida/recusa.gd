@@ -1,0 +1,22 @@
+class_name Recusa
+extends RefCounted
+## Motivo de um comando não ser aceito. `NENHUMA` quer dizer aceito.
+
+const NENHUMA := &""
+const PARTIDA_ENCERRADA := &"partida_encerrada"
+const PAUSA := &"pausa"
+const ONDA_JA_CHAMADA := &"onda_ja_chamada"
+const SEM_PROXIMA_ONDA := &"sem_proxima_onda"
+const FORA_DA_JANELA := &"fora_da_janela"
+const TROPA_INVALIDA := &"tropa_invalida"
+const SEM_COMIDA := &"sem_comida"
+const SEM_TROPA_ANTERIOR := &"sem_tropa_anterior"
+const PRESET_INVALIDO := &"preset_invalido"
+const PRESET_VAZIO := &"preset_vazio"
+const TROPA_INEXISTENTE := &"tropa_inexistente"
+const PONTO_INVALIDO := &"ponto_invalido"
+const PONTO_OCUPADO := &"ponto_ocupado"
+const SEM_OURO := &"sem_ouro"
+const SEM_TORRE := &"sem_torre"
+const NIVEL_MAXIMO := &"nivel_maximo"
+const ERA_INSUFICIENTE := &"era_insuficiente"

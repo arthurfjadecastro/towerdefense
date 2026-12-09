@@ -1,0 +1,318 @@
+class_name Partida
+extends RefCounted
+## A partida (GDD §3.4, §10 e §12). Raiz do estado: cria os sistemas, avança um passo fixo por
+## vez chamando as etapas deles na ordem, e repassa os comandos. Cada regra mora no seu sistema.
+
+enum Estado { EM_CURSO, VITORIA, DERROTA }
+
+var fase: FichaFase
+var mapa: Mapa
+var relogio: Relogio
+var registro: Registro
+var estado := Estado.EM_CURSO
+## As do castelo; os testes e a tela leem e escrevem por aqui.
+var vidas: int:
+	get:
+		return castelo.vidas
+	set(valor):
+		castelo.vidas = valor
+## Só os vivos, na ordem de criação; sempre a mesma lista (a tela guarda a referência).
+var inimigos: Array[Inimigo]:
+	get:
+		return _inimigos.vivos
+## Não entra mais inimigo. Com ondas, vem delas a cada passo; sem ondas, quem alimenta avisa.
+var entrada_encerrada := false
+## Comandos de jogo aceitos, na ordem. Pausa e velocidade não entram: não mudam o resultado.
+var comandos: Array[Comando] = []
+var ondas: Ondas
+var economia: Economia
+var tropas: Tropas
+var torres: Torres
+var combate: Combate
+## As flechas em voo, das torres e dos arqueiros.
+var projeteis: Projeteis
+var castelo: Castelo
+## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
+var era := 1
+## A bandeira de reunião, que é das tropas.
+var bandeira: Posicao:
+	get:
+		return tropas.bandeira
+## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
+var eventos: Eventos
+
+var _inimigos: Inimigos
+var _indices := IndicesDoPasso.new()
+
+
+func _init(ficha_da_fase: FichaFase) -> void:
+	fase = ficha_da_fase
+	mapa = Mapa.new(ficha_da_fase)
+	relogio = Relogio.new()
+	eventos = Eventos.new(relogio)
+	registro = Registro.new(mapa.rotas.size())
+	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
+	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
+	var dano := DanoDoPasso.new(registro)
+	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos, dano)
+	projeteis = Projeteis.new(mapa, dano)
+	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos)
+	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
+	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
+	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
+
+
+## Nem vitória nem derrota ainda.
+func em_curso() -> bool:
+	return estado == Estado.EM_CURSO
+
+
+## Pergunta ao relógio quantos passos rodar e roda. Devolve quantos rodou.
+func avancar(delta_real: float) -> int:
+	var rodados := 0
+	for _i in relogio.consumir(delta_real):
+		if not em_curso():
+			break
+		avancar_passo()
+		rodados += 1
+	return rodados
+
+
+func avancar_passo() -> void:
+	if not em_curso():
+		return
+	_etapa_de_ondas()
+	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
+	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
+	# etapas de combate do passo.
+	_indices.montar(tropas, inimigos)
+	combate.decidir_bloqueios(tropas, inimigos, _indices)
+	torres.escolher_alvos(inimigos)
+	_inimigos.mover()
+	combate.mover_inimigos_fora_da_rota(inimigos, _indices)
+	tropas.mover()
+	tropas.mover_unidades(_indices.inimigo_por_id)
+	torres.disparar()
+	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
+	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
+	_avisar_as_flechadas(projeteis.avancar(_indices))
+	combate.trocar_golpes(inimigos, _indices)
+	combate.resolver_mortes(tropas, inimigos)
+	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
+	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
+	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
+	_conferir_fim_de_fase(relogio.passo + 1)
+	relogio.contar_passo()
+
+
+## Cada flecha de inimigo que chega numa unidade vira um evento, para a tela mostrar de onde vem. O
+## atirador que já morreu sai como 0; a rota dele ficou guardada na flecha.
+func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
+	for projetil in chegaram:
+		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
+			continue
+		var atirador: int = projetil.atirador if _indices.inimigo_por_id.has(projetil.atirador) else 0
+		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
+		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
+
+
+func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
+	if not em_curso():
+		return null
+	return _inimigos.criar(ficha, rota, onda)
+
+
+## Um comando por linha: é o que a comparação de partidas roteirizadas confere.
+func comandos_como_texto() -> String:
+	var linhas: Array[String] = []
+	for comando in comandos:
+		linhas.append(comando.como_texto())
+	return "\n".join(linhas)
+
+
+## Devolve os eventos acumulados desde a última chamada e esvazia a lista.
+func recolher_eventos() -> Array[Evento]:
+	return eventos.recolher()
+
+
+## Estrelas só na vitória (GDD §3.4).
+func estrelas() -> int:
+	if estado != Estado.VITORIA:
+		return 0
+	return castelo.estrelas()
+
+
+## Sai do menu de pausa, por isso vale também com o relógio em pausa. Devolve uma `Recusa`.
+func desistir() -> StringName:
+	if not em_curso():
+		return Recusa.PARTIDA_ENCERRADA
+	comandos.append(Comando.new(relogio.passo, &"desistir"))
+	_terminar(Estado.DERROTA, relogio.passo)
+	return Recusa.NENHUMA
+
+
+## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.
+func chamar_primeira_onda() -> StringName:
+	return _comandar(&"chamar_primeira_onda", ondas.chamar_primeira.bind(relogio.passo))
+
+
+## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1). `origem` é
+## `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
+func antecipar_onda(origem: StringName = &"botao") -> StringName:
+	return _comandar(&"antecipar_onda", ondas.antecipar.bind(relogio.passo, origem == &"toque_duplo"), { "origem": origem })
+
+
+## Começa a primeira onda ou, depois dela, antecipa a próxima: o mesmo pedido do sinalizador e do
+## botão, conforme o momento. `origem`: `&"botao"` ou `&"toque_duplo"`. Devolve uma `Recusa`.
+func pedir_onda(origem: StringName = &"botao") -> StringName:
+	if ondas.ja_comecou():
+		return antecipar_onda(origem)
+	return chamar_primeira_onda()
+
+
+## A recusa que `pedir_onda` daria agora, sem fazer nada (para a tela mostrar no botão).
+func recusa_de_pedir_onda() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	if ondas.ja_comecou():
+		return ondas.recusa_de_antecipar(relogio.passo)
+	return ondas.recusa_de_chamar_primeira()
+
+
+## Compra uma tropa montada pelo jogador (GDD §5.1). Devolve uma `Recusa`.
+func comprar_tropa(unidades: Array[FichaUnidade]) -> StringName:
+	return _comandar(&"comprar_tropa", tropas.comprar.bind(unidades), _dados_da_compra.bind(&"montagem"))
+
+
+## Compra o preset de índice `indice` (GDD §5.1). Devolve uma `Recusa`.
+func comprar_preset(indice: int) -> StringName:
+	return _comandar(&"comprar_tropa", tropas.comprar_preset.bind(indice), _dados_da_compra.bind(&"preset", { "preset": indice }))
+
+
+## Troca a composição de um preset. A pausa só deixa ver o mapa e o HUD (D6), então não vale
+## nela. Entra nos comandos porque muda o que as compras seguintes fazem.
+func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
+	var dados := func() -> Dictionary: return { "preset": indice, "unidades": _ids_em_texto(unidades) }
+	return _comandar(&"salvar_preset", tropas.salvar_preset.bind(indice, unidades), dados)
+
+
+## Compra de novo a última composição comprada. Devolve uma `Recusa`.
+func repetir_ultima_tropa() -> StringName:
+	return _comandar(&"comprar_tropa", tropas.repetir_ultima, _dados_da_compra.bind(&"repetir"))
+
+
+## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
+## que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
+func mover_bandeira(ponto: Vector2) -> StringName:
+	return _comandar(&"mover_bandeira", tropas.mover_bandeira.bind(ponto), { "x": ponto.x, "y": ponto.y })
+
+
+## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3), em bloco: não existe
+## ordem para uma unidade só. Devolve uma `Recusa`.
+func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
+	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
+
+
+## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
+func construir_torre(indice: int) -> StringName:
+	return _comandar(&"construir_torre", torres.construir.bind(indice), { "ponto": indice })
+
+
+## Evolui a torre do ponto `indice` (GDD §9). Devolve uma `Recusa`.
+func evoluir_torre(indice: int) -> StringName:
+	return _comandar(&"evoluir_torre", torres.evoluir.bind(indice, era), { "ponto": indice })
+
+
+## A recusa que `construir_torre` daria agora, sem fazer nada.
+func recusa_de_construir_torre(indice: int) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return torres.recusa_de_construir(indice)
+
+
+## A recusa que `evoluir_torre` daria agora, sem fazer nada.
+func recusa_de_evoluir_torre(indice: int) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return torres.recusa_de_evoluir(indice, era)
+
+
+## O que `antecipar_onda` pagaria neste passo; zeros sempre que ela seria recusada.
+func premio_de_antecipar_agora() -> Premio:
+	if _recusa_de_momento() != Recusa.NENHUMA:
+		return Premio.new()
+	return ondas.premio_de_antecipar(relogio.passo)
+
+
+## A parte da recusa que é da partida: encerrada ou em pausa (D6).
+func _recusa_de_momento() -> StringName:
+	if not em_curso():
+		return Recusa.PARTIDA_ENCERRADA
+	if not relogio.aceita_comandos():
+		return Recusa.PAUSA
+	return Recusa.NENHUMA
+
+
+## O caminho de todo comando de jogo: confere o momento (partida encerrada, pausa), repassa ao
+## sistema dono (`repassar` devolve a `Recusa`) e, se aceito, registra o `Comando`. `dados` é
+## um `Dictionary` ou uma `Callable` que o devolve, chamada só depois de aceito (quando os dados
+## dependem do que o sistema fez ou de uma lista que só então se sabe válida).
+func _comandar(nome: StringName, repassar: Callable, dados: Variant = {}) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa == Recusa.NENHUMA:
+		recusa = repassar.call()
+	if recusa == Recusa.NENHUMA:
+		var registrados: Dictionary = dados.call() if dados is Callable else dados
+		comandos.append(Comando.new(relogio.passo, nome, registrados))
+	return recusa
+
+
+## A ordem do jogador encerra o combate da tropa (GDD §11.2 e §11.5): as Tropas dão o ponto
+## novo e o Combate solta as unidades e os inimigos que tinham vínculo com ela (a retirada).
+func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
+	var recusa := tropas.mandar(id_da_tropa, ponto)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
+	return recusa
+
+
+## O comando de uma compra aceita leva a composição comprada, que é a última das tropas.
+func _dados_da_compra(origem: StringName, extras: Dictionary = {}) -> Dictionary:
+	var dados := { "unidades": _ids_em_texto(tropas.ultima_composicao), "origem": origem }
+	dados.merge(extras)
+	return dados
+
+
+func _ids_em_texto(unidades: Array[FichaUnidade]) -> String:
+	var ids: Array[String] = []
+	for ficha in unidades:
+		ids.append(str(ficha.id))
+	return ",".join(ids)
+
+
+## Cria os inimigos que as ondas entregam neste passo e copia delas `entrada_encerrada`.
+func _etapa_de_ondas() -> void:
+	# Fase sem ondas: `ondas.entrada_encerrada()` seria verdadeiro desde o começo (vitória no
+	# primeiro passo); quem alimenta a partida controla `entrada_encerrada`.
+	if ondas.total() == 0:
+		return
+	for entrada in ondas.entradas_do_passo(relogio.passo):
+		_inimigos.criar(entrada.ficha, entrada.rota, entrada.onda)
+	entrada_encerrada = ondas.entrada_encerrada()
+
+
+## A derrota vem antes da vitória.
+func _conferir_fim_de_fase(passos_rodados: int) -> void:
+	if castelo.caiu():
+		_terminar(Estado.DERROTA, passos_rodados)
+	elif entrada_encerrada and inimigos.is_empty():
+		_terminar(Estado.VITORIA, passos_rodados)
+
+
+func _terminar(final: Estado, passos_rodados: int) -> void:
+	estado = final
+	registro.registrar_fim(final, vidas, passos_rodados, estrelas())
+	eventos.emitir(Evento.Tipo.FIM_DE_FASE, 0, -1, final)

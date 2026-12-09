@@ -1,0 +1,147 @@
+class_name Arqueiros
+extends RefCounted
+## Os arqueiros (GDD §11.4, §5.5 e §5.6): atiram flechas, que voam pelos `Projeteis`, em vez de
+## golpear. Quem atira mede em linha reta (decisões #65 e #128), e ninguém sai do lugar para
+## atirar. A mira é decidida na etapa de bloqueios, com as posições do começo do passo, e vale só
+## até o disparo, que sai depois do movimento, junto com o das torres [C]. Quem usa é o `Combate`.
+
+var _mapa: Mapa
+var _fase: FichaFase
+
+
+func _init(mapa: Mapa, fase: FichaFase) -> void:
+	_mapa = mapa
+	_fase = fase
+
+
+## Depois dos bloqueios e das presas do passo. Arqueiro do jogador pronto (vivo, espera zerada):
+## - Bloqueando (GDD §5.6, "Alcançado, vira o bloqueador daquele inimigo"; decidido no #146, opção
+##   B; o vínculo nasce no revide do `Combate`): mira o inimigo que segura, mesmo com outros
+##   encostados nele.
+## - Alcançado sem bloquear ainda: com um inimigo em contato que o tem como presa, mira esse
+##   inimigo; com vários, o de menor id [C]. Vale no passo em que ele ainda não o segura: o revide,
+##   que cria o bloqueio, vem no fim do passo, e o que ele segurava pode ter acabado de morrer.
+## - Senão, o inimigo mais avançado (menor falta até o portão; empate, menor id) entre os que estão
+##   a até o raio dele, em linha reta do ponto de defesa da tropa, de qualquer rota (#145, opção C).
+## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). Os grupos são só
+## das tropas paradas no ponto: o arqueiro de tropa em marcha não atira, e ninguém mira nela.
+## `unidade_por_id` é o índice do passo, só para consulta.
+func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+	_mirar_unidades(medidas, inimigos)
+	_mirar_quem_encostou(inimigos, unidade_por_id)
+	# Ordenados, com o ponto de cada um, só se algum arqueiro vai atirar.
+	var ordenados: Array[Inimigo] = []
+	var pontos := PackedVector2Array()
+	var ordenou := false
+	for grupo in medidas.grupos:
+		var maior := -1.0
+		for unidade in grupo.tropa.unidades:
+			if not _pronto(unidade) or unidade.mira != 0:
+				continue
+			# O arqueiro só tem alvo quando bloqueia: mira o inimigo que segura.
+			if unidade.alvo != 0:
+				unidade.mira = unidade.alvo
+				continue
+			maior = maxf(maior, unidade.ficha.raio)
+		if maior < 0.0:
+			continue
+		if not ordenou:
+			ordenados = _mapa.do_mais_avancado(inimigos)
+			for inimigo in ordenados:
+				pontos.append(_mapa.ponto_do(inimigo))
+			ordenou = true
+		# O primeiro ao alcance pelo maior raio vale para todos que têm esse raio.
+		# A regra é a mesma para todos os arqueiros da tropa: busca uma vez pelo maior raio.
+		var primeiro := _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, maior)
+		for unidade in grupo.tropa.unidades:
+			if not _pronto(unidade) or unidade.mira != 0:
+				continue
+			var alvo := primeiro
+			if unidade.ficha.raio < maior:
+				alvo = _primeiro_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio)
+			if alvo != null:
+				unidade.mira = alvo.id
+
+
+## Disparo do passo: cada arqueiro com mira lança uma flecha da posição dele contra ela, com o
+## ataque da ficha, e a espera volta ao intervalo; primeiro os do jogador, depois os inimigos. A
+## mira se apaga: a do passo seguinte é decidida de novo.
+func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, indices: IndicesDoPasso) -> void:
+	for tropa in tropas.em_campo:
+		for unidade in tropa.unidades:
+			if unidade.mira == 0:
+				continue
+			var alvo: Inimigo = indices.inimigo_por_id.get(unidade.mira)
+			unidade.mira = 0
+			if alvo == null:
+				continue
+			var ficha := unidade.ficha
+			projeteis.lancar(unidade.pos, alvo.id, ficha.ataque, Fonte.de_linha(ficha.linha), ficha.velocidade_do_projetil)
+			unidade.espera = Relogio.passos_de(ficha.intervalo)
+	for inimigo in inimigos:
+		if inimigo.mira == 0:
+			continue
+		var unidade: Unidade = indices.unidade_por_id.get(inimigo.mira)
+		inimigo.mira = 0
+		# Parado com mira, ele espera o intervalo para atirar.
+		if unidade == null or inimigo.espera != 0:
+			continue
+		var ficha := inimigo.ficha
+		projeteis.lancar_em_unidade(_mapa.ponto_do(inimigo), unidade.id, ficha.ataque, ficha.linha, ficha.velocidade_do_projetil, inimigo.id, inimigo.rota)
+		inimigo.espera = Relogio.passos_de(ficha.intervalo)
+
+
+## Arqueiro inimigo (GDD §11.4) livre, com alguma unidade viva do jogador a até o raio dele em
+## linha reta, da posição dele até ela (decisão #128): mira a mais próxima (empate, menor id), e
+## por isso não anda neste passo. Só de tropa parada no ponto: na tropa em marcha ele não atira
+## (decidido no #156, opção A; a que recua, decisão #66, é uma delas). Só unidades: nunca a torre
+## nem o castelo.
+## Bloqueado, luta corpo a corpo com o bloqueador.
+func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
+	for inimigo in inimigos:
+		if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
+			continue
+		inimigo.mira = _unidade_mais_proxima(medidas, _mapa.ponto_do(inimigo), inimigo.ficha.raio)
+
+
+## O id da unidade viva mais próxima de `ponto` a até `raio` (empate, menor id); 0 se ninguém. As
+## tropas inteiras longe demais são puladas pelo círculo das unidades.
+static func _unidade_mais_proxima(medidas: MedidasDoPasso, ponto: Vector2, raio: float) -> int:
+	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	var escolhida: Unidade = null
+	var menor := INF
+	for grupo in medidas.grupos:
+		var candidata := grupo.mais_proxima_no_raio(ponto, limite)
+		if candidata == null:
+			continue
+		var distancia := candidata.pos.distance_to(ponto)
+		if distancia < menor or (distancia == menor and candidata.id < escolhida.id):
+			escolhida = candidata
+			menor = distancia
+	return escolhida.id if escolhida != null else 0
+
+
+## Os inimigos, na ordem dos ids: o primeiro que encosta num arqueiro pronto é o de menor id. O
+## que já bloqueia outro mira esse outro (`mirar`).
+func _mirar_quem_encostou(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+	for inimigo in inimigos:
+		if inimigo.presa == 0 or inimigo.bloqueador != 0:
+			continue
+		var presa: Unidade = unidade_por_id.get(inimigo.presa)
+		if presa == null or presa.mira != 0 or presa.alvo != 0 or not _pronto(presa):
+			continue
+		if MedidasDoPasso.em_contato(_fase, presa, _mapa.ponto_do(inimigo)):
+			presa.mira = inimigo.id
+
+
+static func _pronto(unidade: Unidade) -> bool:
+	return unidade.ficha.a_distancia and unidade.espera == 0 and unidade.vida > 0.0
+
+
+## O primeiro de `ordenados` a até `raio` de `ponto` em linha reta (`pontos` na mesma ordem).
+static func _primeiro_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float) -> Inimigo:
+	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	for k in ordenados.size():
+		if ponto.distance_to(pontos[k]) <= limite:
+			return ordenados[k]
+	return null

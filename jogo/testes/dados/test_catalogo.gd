@@ -1,0 +1,139 @@
+extends GutTest
+# As fichas de dados do Marco 1 existem, seguem o contrato e batem com o GDD e as decisões.
+
+
+func test_tres_tropas_do_jogador() -> void:
+	assert_eq(Catalogo.TROPAS, [&"infantaria", &"arqueiro", &"cavalaria"])
+	for id in Catalogo.TROPAS:
+		var ficha := Catalogo.unidade(id)
+		assert_not_null(ficha, "ficha %s" % id)
+		assert_eq(ficha.id, id)
+		assert_eq(ficha.lado, FichaUnidade.Lado.JOGADOR, "lado de %s" % id)
+
+
+func test_custos_de_comida_do_gdd() -> void:
+	# GDD §4.1
+	assert_eq(Catalogo.unidade(&"infantaria").custo_comida, 70)
+	assert_eq(Catalogo.unidade(&"arqueiro").custo_comida, 50)
+	assert_eq(Catalogo.unidade(&"cavalaria").custo_comida, 110)
+
+
+func test_bloqueio_do_gdd() -> void:
+	# GDD §5.6
+	assert_eq(Catalogo.unidade(&"infantaria").bloqueio, 1)
+	assert_eq(Catalogo.unidade(&"cavalaria").bloqueio, 1)
+	assert_eq(Catalogo.unidade(&"arqueiro").bloqueio, 0)
+
+
+func test_so_o_arqueiro_ataca_a_distancia_e_tem_raio_maior() -> void:
+	assert_true(Catalogo.unidade(&"arqueiro").a_distancia)
+	assert_false(Catalogo.unidade(&"infantaria").a_distancia)
+	assert_false(Catalogo.unidade(&"cavalaria").a_distancia)
+	assert_gt(Catalogo.unidade(&"arqueiro").raio, Catalogo.unidade(&"infantaria").raio)
+	# GDD §11.1: o raio corpo a corpo é igual para todos.
+	assert_eq(Catalogo.unidade(&"infantaria").raio, Catalogo.unidade(&"cavalaria").raio)
+
+
+func test_a_flecha_dos_quatro_arqueiros_voa_como_a_da_torre_e_o_corpo_a_corpo_nao_atira() -> void:
+	# [C] N9b: 20 u/s, a mesma da flecha da torre. O arqueiro do jogador e os três inimigos.
+	var arqueiros := 0
+	for id: StringName in Catalogo.TROPAS + Catalogo.INIMIGOS:
+		var ficha := Catalogo.unidade(id)
+		if ficha.a_distancia:
+			arqueiros += 1
+			assert_eq(ficha.velocidade_do_projetil, 20.0, "flecha de %s" % id)
+		else:
+			assert_eq(ficha.velocidade_do_projetil, 0.0, "%s não atira" % id)
+	assert_eq(arqueiros, 4)
+	assert_eq(Catalogo.unidade(&"arqueiro").velocidade_do_projetil, Catalogo.torre().velocidade_da_flecha)
+
+func test_nove_inimigos_fracos_tres_linhas_em_tres_niveis() -> void:
+	assert_eq(Catalogo.INIMIGOS.size(), 9)
+	var vistos := {}
+	for id in Catalogo.INIMIGOS:
+		var ficha := Catalogo.unidade(id)
+		assert_not_null(ficha, "ficha %s" % id)
+		assert_eq(ficha.id, id)
+		assert_eq(ficha.lado, FichaUnidade.Lado.INIMIGO, "lado de %s" % id)
+		assert_between(ficha.nivel, 1, 3, "nível de %s" % id)
+		vistos[[ficha.linha, ficha.nivel]] = true
+	assert_eq(vistos.size(), 9, "cada linha aparece nos três níveis")
+
+
+func test_pontos_de_onda_seguem_o_nivel() -> void:
+	# D3: os níveis valem 1, 2 e 3 pontos no orçamento da onda.
+	for id in Catalogo.INIMIGOS:
+		var ficha := Catalogo.unidade(id)
+		assert_eq(ficha.pontos_de_onda, ficha.nivel, "pontos de %s" % id)
+
+
+func test_inimigo_mais_forte_a_cada_nivel() -> void:
+	for linha in ["infantaria", "arqueiro", "cavalaria"]:
+		var anterior: FichaUnidade = null
+		for nivel in [1, 2, 3]:
+			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
+			if anterior != null:
+				assert_gt(ficha.vida, anterior.vida, "vida de %s" % ficha.id)
+				assert_gt(ficha.ataque, anterior.ataque, "ataque de %s" % ficha.id)
+				assert_gte(ficha.defesa, anterior.defesa, "defesa de %s" % ficha.id)
+			anterior = ficha
+
+
+func test_toda_ficha_de_unidade_tem_numeros_validos() -> void:
+	for id: StringName in Catalogo.TROPAS + Catalogo.INIMIGOS:
+		var ficha := Catalogo.unidade(id)
+		assert_gt(ficha.vida, 0.0, "vida de %s" % id)
+		assert_gt(ficha.ataque, 0.0, "ataque de %s" % id)
+		assert_gte(ficha.defesa, 0.0, "defesa de %s" % id)
+		assert_gt(ficha.intervalo, 0.0, "intervalo de %s" % id)
+		assert_gt(ficha.raio, 0.0, "raio de %s" % id)
+		assert_gt(ficha.velocidade, 0.0, "velocidade de %s" % id)
+		assert_ne(ficha.nome, "", "nome de %s" % id)
+
+
+func test_ficha_desconhecida_devolve_nulo() -> void:
+	assert_null(Catalogo.unidade(&"nao_existe"))
+
+
+func test_torre_do_gdd() -> void:
+	# GDD §9: 300 de Ouro, 2 flechas por disparo; evoluções a 150 e 300 de Ouro.
+	var torre := Catalogo.torre()
+	assert_not_null(torre)
+	assert_eq(torre.custo_ouro, 300)
+	assert_eq(torre.niveis.size(), 3, "base e duas evoluções (D2)")
+	assert_eq(torre.niveis[0].flechas_por_disparo, 2)
+	assert_eq(torre.niveis[0].custo_ouro, 0, "a base não tem custo de evolução")
+	assert_eq(torre.niveis[1].custo_ouro, 150)
+	assert_eq(torre.niveis[2].custo_ouro, 300)
+
+
+func test_primeira_evolucao_da_torre_da_mais_raio_e_mais_ataque() -> void:
+	var torre := Catalogo.torre()
+	assert_gt(torre.niveis[1].raio, torre.niveis[0].raio)
+	assert_gt(torre.niveis[1].ataque_por_flecha, torre.niveis[0].ataque_por_flecha)
+
+
+func test_no_marco_1_nenhuma_evolucao_da_torre_exige_era() -> void:
+	# Proposta aguardando o John (#68): o GDD §9 pede a 2ª era para a 2ª evolução,
+	# mas as eras são do Marco 2 e a D2 pôs as duas evoluções no Marco 1.
+	for nivel in Catalogo.torre().niveis:
+		assert_eq(nivel.era_exigida, 0)
+
+
+func test_segunda_evolucao_da_torre_da_a_terceira_flecha() -> void:
+	# Proposta aguardando o John (#58).
+	assert_eq(Catalogo.torre().niveis[2].flechas_por_disparo, 3)
+
+
+func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
+	# Decisão do construtor: a flecha cruza o raio da base em menos de meio segundo, e as flechas
+	# de um disparo saem com uma pausa curta entre elas (GDD §9 e §11.7).
+	var torre := Catalogo.torre()
+	assert_eq(torre.velocidade_da_flecha, 20.0)
+	assert_eq(torre.pausa_entre_flechas, 0.15)
+
+
+func test_todo_inimigo_fraco_tira_uma_vida() -> void:
+	# GDD §3.4: o inimigo comum tira 1 vida do castelo.
+	for id in Catalogo.INIMIGOS:
+		assert_eq(Catalogo.unidade(id).vidas_que_tira, 1, "vidas que %s tira" % id)

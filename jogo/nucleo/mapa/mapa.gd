@@ -1,0 +1,272 @@
+class_name Mapa
+extends RefCounted
+## Mapa lógico da fase (GDD §10 e §11.1). As rotas só se ligam pelo círculo do castelo,
+## então não há busca em grafo: toda distância a pé é conta fechada. A travessia do
+## castelo é uma linha reta entre os dois pontos.
+
+## Tolerância para o fim da rota estar "na borda" do círculo, em u.
+const TOLERANCIA_DA_BORDA := 0.05
+## Dois fins de rota mais perto que isto se confundem, em u.
+const DISTANCIA_MINIMA_ENTRE_FINS := 0.5
+## Folgas das comparações de distância, em u: sem elas, um erro de arredondamento custaria um
+## passo a mais.
+## Chegada ao portão e ao ponto de defesa: o s soma passos em precisão dupla.
+const FOLGA_DA_CHEGADA := 0.000001
+## Raio, contato e chegada da unidade ao seu lugar: `Vector2` é de precisão simples e o s do
+## inimigo acumula 0,05 por passo (6,99999999999998 depois de 140 passos). 1/10 000 de u,
+## invisível no jogo e bem menor que o passo de 0,05.
+const FOLGA_DO_ALCANCE := 0.0001
+
+var rotas: Array[Rota] = []
+var portao: Vector2
+var raio_do_castelo: float
+var pontos_de_torre: PackedVector2Array
+
+var _velocidade_base: float
+## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
+var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
+
+
+func _init(ficha: FichaFase) -> void:
+	for pontos in ficha.rotas:
+		rotas.append(Rota.new(pontos))
+	portao = ficha.portao
+	raio_do_castelo = ficha.raio_do_castelo
+	pontos_de_torre = ficha.pontos_de_torre
+	_velocidade_base = ficha.velocidade_base
+	for rota in rotas:
+		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
+
+
+func ponto_de(p: Posicao) -> Vector2:
+	if p.esta_no_castelo():
+		return p.ponto
+	return rotas[p.rota].ponto_em(p.s)
+
+
+## Quanto o inimigo desta rota anda da entrada até o portão: a rota inteira mais a travessia do
+## castelo (do fim da rota ao portão, em linha reta). Decisão do #83: a vida é tirada no portão.
+func comprimento_ate_o_portao(rota: int) -> float:
+	return _comprimentos_ate_o_portao[rota]
+
+
+## Quanto falta para o inimigo chegar ao portão.
+func falta_para_o_portao(inimigo: Inimigo) -> float:
+	return comprimento_ate_o_portao(inimigo.rota) - inimigo.s
+
+
+## Cópia de `inimigos` do mais avançado (menor falta até o portão) para o menos; empate, menor id.
+## A falta de cada um é calculada uma vez, antes de ordenar. É a ordem do bloqueio (#105), do
+## revide, da ajuda e da mira dos arqueiros do jogador.
+func do_mais_avancado(inimigos: Array[Inimigo]) -> Array[Inimigo]:
+	var faltas := PackedFloat64Array()
+	var ordem: Array[int] = []
+	for k in inimigos.size():
+		faltas.append(falta_para_o_portao(inimigos[k]))
+		ordem.append(k)
+	ordem.sort_custom(func(i: int, j: int) -> bool:
+		if faltas[i] != faltas[j]:
+			return faltas[i] < faltas[j]
+		return inimigos[i].id < inimigos[j].id)
+	var lista: Array[Inimigo] = []
+	for k in ordem:
+		lista.append(inimigos[k])
+	return lista
+
+
+## Onde o inimigo está: fora do caminho (decisão #64), a posição real dele; no caminho, o ponto
+## da rota enquanto o s dele cabe nela e, depois, o da travessia do castelo, sem passar do portão.
+## Combate, torres, flechas e tela chegam ao ponto do inimigo só por aqui.
+func ponto_do(inimigo: Inimigo) -> Vector2:
+	if inimigo.fora_da_rota:
+		return inimigo.pos
+	return ponto_no_caminho_do(inimigo)
+
+
+## O ponto do caminho no `s` do inimigo (fora do caminho, o de onde ele saiu). Medido de novo só
+## quando o `s` ou a rota mudaram desde a última medida, e guardado nele: assim quem muda o `s`
+## (o movimento, um teste) não precisa avisar ninguém.
+func ponto_no_caminho_do(inimigo: Inimigo) -> Vector2:
+	if inimigo.s != inimigo.s_do_ponto_guardado or inimigo.rota != inimigo.rota_do_ponto_guardado:
+		inimigo.ponto_guardado = ponto_no_caminho(inimigo.rota, inimigo.s)
+		inimigo.s_do_ponto_guardado = inimigo.s
+		inimigo.rota_do_ponto_guardado = inimigo.rota
+	return inimigo.ponto_guardado
+
+
+## O ponto do caminho da rota (rota e travessia do castelo) à distância `s` da entrada. A tela usa
+## para desenhar o inimigo um pouco adiante do `s` dele, entre dois passos.
+func ponto_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.ponto_em(s)
+	return r.fim().move_toward(portao, s - r.comprimento)
+
+
+## Para onde o caminho aponta em `s`: o trecho da rota e, depois dela, a travessia em linha reta.
+func direcao_no_caminho(rota: int, s: float) -> Vector2:
+	var r := rotas[rota]
+	if s <= r.comprimento:
+		return r.direcao_em(s)
+	return r.fim().direction_to(portao)
+
+
+## Onde o inimigo está no caminho, como `Posicao`: na rota enquanto o s dele cabe nela; depois,
+## no castelo. Fora do caminho vale o ponto de onde ele saiu, em `s`: é por ela que a distância a
+## pé (o alcance das tropas) é medida [C].
+func posicao_do(inimigo: Inimigo) -> Posicao:
+	if inimigo.s <= rotas[inimigo.rota].comprimento:
+		return Posicao.na_rota(inimigo.rota, inimigo.s)
+	return Posicao.no_castelo(ponto_no_caminho_do(inimigo))
+
+
+## Quem vai de `de` rumo a `para` andando `passo` chega neste passo a `parar_a` dele: falta no
+## máximo o passo, com a folga do alcance.
+static func chega_no_passo(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> bool:
+	return de.distance_to(para) - parar_a <= passo + FOLGA_DO_ALCANCE
+
+
+## Anda `passo` de `de` rumo a `para`, em linha reta, e para a `parar_a` de distância dele.
+## Quem já está a essa distância, ou menos, não se mexe; quem chega neste passo para exatamente lá.
+static func aproximar(de: Vector2, para: Vector2, passo: float, parar_a: float = 0.0) -> Vector2:
+	var distancia := de.distance_to(para)
+	if distancia - parar_a <= 0.0:
+		return de
+	if chega_no_passo(de, para, passo, parar_a):
+		return para + (de - para) / distancia * parar_a
+	return de + (para - de) / distancia * passo
+
+
+func distancia_reta(a: Posicao, b: Posicao) -> float:
+	return ponto_de(a).distance_to(ponto_de(b))
+
+
+## O s de uma posição na rota, limitado à rota: fora dela vale a ponta.
+func _s_na_rota(p: Posicao) -> float:
+	return clampf(p.s, 0.0, rotas[p.rota].comprimento)
+
+
+func distancia_a_pe(a: Posicao, b: Posicao) -> float:
+	var sa := 0.0 if a.esta_no_castelo() else _s_na_rota(a)
+	var sb := 0.0 if b.esta_no_castelo() else _s_na_rota(b)
+	if a.esta_no_castelo() and b.esta_no_castelo():
+		return a.ponto.distance_to(b.ponto)
+	if a.esta_no_castelo():
+		var rb := rotas[b.rota]
+		return a.ponto.distance_to(rb.fim()) + (rb.comprimento - sb)
+	if b.esta_no_castelo():
+		var ra := rotas[a.rota]
+		return (ra.comprimento - sa) + ra.fim().distance_to(b.ponto)
+	if a.rota == b.rota:
+		return absf(sa - sb)
+	var rota_a := rotas[a.rota]
+	var rota_b := rotas[b.rota]
+	return (rota_a.comprimento - sa) + rota_a.fim().distance_to(rota_b.fim()) + (rota_b.comprimento - sb)
+
+
+## Anda `distancia` de `de` rumo a `para`, pelo caminho da distância a pé: resto da rota de
+## saída, travessia do castelo em linha reta e subida da rota de chegada. Nunca passa do
+## destino. Devolve uma posição nova; não altera as recebidas.
+func andar(de: Posicao, para: Posicao, distancia: float) -> Posicao:
+	if distancia <= 0.0:
+		return de.copia()
+	if distancia >= distancia_a_pe(de, para):
+		return para.copia()
+	if not de.esta_no_castelo() and not para.esta_no_castelo() and de.rota == para.rota:
+		var s_de := _s_na_rota(de)
+		return Posicao.na_rota(de.rota, s_de + signf(_s_na_rota(para) - s_de) * distancia)
+	var restante := distancia
+	var origem := de.ponto
+	if not de.esta_no_castelo():
+		var rota_de := rotas[de.rota]
+		var s_de := _s_na_rota(de)
+		var resto_da_rota := rota_de.comprimento - s_de
+		if restante <= resto_da_rota:
+			return Posicao.na_rota(de.rota, s_de + restante)
+		restante -= resto_da_rota
+		origem = rota_de.fim()
+	var chegada := para.ponto
+	if not para.esta_no_castelo():
+		chegada = rotas[para.rota].fim()
+	var travessia := origem.distance_to(chegada)
+	if restante <= travessia:
+		return Posicao.no_castelo(origem.lerp(chegada, restante / travessia))
+	restante -= travessia
+	return Posicao.na_rota(para.rota, rotas[para.rota].comprimento - restante)
+
+
+## Os pontos do caminho a pé de `de` até `para`, na ordem, começando no ponto de `de` e
+## terminando no ponto de `para`: é a linha que a tela desenha. Segue o mesmo caminho de
+## `andar` e tem o comprimento de `distancia_a_pe`. Sem pontos repetidos em sequência.
+func caminho(de: Posicao, para: Posicao) -> PackedVector2Array:
+	var pontos := PackedVector2Array()
+	_acrescentar(pontos, ponto_de(de))
+	if not de.esta_no_castelo() and not para.esta_no_castelo() and de.rota == para.rota:
+		pontos.append_array(rotas[de.rota].vertices_entre(_s_na_rota(de), _s_na_rota(para)))
+		_acrescentar(pontos, ponto_de(para))
+		return pontos
+	if not de.esta_no_castelo():
+		var rota_de := rotas[de.rota]
+		pontos.append_array(rota_de.vertices_entre(_s_na_rota(de), rota_de.comprimento))
+		_acrescentar(pontos, rota_de.fim())
+	if not para.esta_no_castelo():
+		var rota_para := rotas[para.rota]
+		_acrescentar(pontos, rota_para.fim())
+		pontos.append_array(rota_para.vertices_entre(rota_para.comprimento, _s_na_rota(para)))
+	_acrescentar(pontos, ponto_de(para))
+	return pontos
+
+
+## Só acrescenta se o ponto não repete o último.
+func _acrescentar(pontos: PackedVector2Array, ponto: Vector2) -> void:
+	if pontos.is_empty() or not pontos[pontos.size() - 1].is_equal_approx(ponto):
+		pontos.append(ponto)
+
+
+## Onde um toque no mapa cai. Dentro do círculo é o próprio ponto, no castelo. Fora, é o
+## ponto válido mais perto entre a borda do círculo e as rotas; em empate, a rota.
+func posicao_mais_proxima(p: Vector2) -> Posicao:
+	var ate_o_portao := p.distance_to(portao)
+	if ate_o_portao <= raio_do_castelo:
+		return Posicao.no_castelo(p)
+	var melhor_rota := -1
+	var melhor_s := 0.0
+	var melhor_distancia := INF
+	for i in rotas.size():
+		var s := rotas[i].s_mais_proximo(p)
+		var distancia := p.distance_to(rotas[i].ponto_em(s))
+		if distancia < melhor_distancia:
+			melhor_distancia = distancia
+			melhor_rota = i
+			melhor_s = s
+	var distancia_da_borda := ate_o_portao - raio_do_castelo
+	if melhor_rota >= 0 and melhor_distancia <= distancia_da_borda:
+		return Posicao.na_rota(melhor_rota, melhor_s)
+	return Posicao.no_castelo(portao + (p - portao).normalized() * raio_do_castelo)
+
+
+## Uma mensagem por problema; vazio quando o mapa está certo.
+func problemas() -> PackedStringArray:
+	var msgs := PackedStringArray()
+	if rotas.is_empty():
+		msgs.append("O mapa não tem nenhuma rota.")
+	var completas: Array[int] = []
+	for i in rotas.size():
+		if rotas[i].numero_de_pontos() < 2:
+			msgs.append("A rota %d tem menos de 2 pontos." % i)
+			continue
+		completas.append(i)
+		var fora := absf(rotas[i].fim().distance_to(portao) - raio_do_castelo)
+		if fora > TOLERANCIA_DA_BORDA:
+			msgs.append("O fim da rota %d não está na borda do círculo do castelo." % i)
+	for k in completas.size():
+		for m in range(k + 1, completas.size()):
+			var i := completas[k]
+			var j := completas[m]
+			if rotas[i].fim().distance_to(rotas[j].fim()) < DISTANCIA_MINIMA_ENTRE_FINS:
+				msgs.append("Os fins da rota %d e da rota %d estão a menos de %s u um do outro." % [i, j, DISTANCIA_MINIMA_ENTRE_FINS])
+	if raio_do_castelo <= 0.0:
+		msgs.append("O raio do castelo precisa ser maior que zero.")
+	if _velocidade_base <= 0.0:
+		msgs.append("A velocidade base precisa ser maior que zero.")
+	return msgs

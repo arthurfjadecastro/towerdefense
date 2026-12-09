@@ -1,0 +1,399 @@
+extends "res://testes/apoio/base_de_tela.gd"
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+const AREA := Rect2(0, 200, 1080, 1600)
+
+
+func _montar() -> VistaDoMapa:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var vista := VistaDoMapa.new()
+	vp.add_child(vista)
+	return vista
+
+
+func test_no_mundo_poe_o_ponto_do_mapa_no_chao() -> void:
+	var vista := _montar()
+	assert_eq(vista.no_mundo(Vector2(3, -4)), Vector3(3, 0, -4))
+
+
+func test_existe_uma_camera_atual_depois_de_montar() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_not_null(vista.camera)
+	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)
+
+
+func test_cantos_portao_e_inicio_das_rotas_caem_na_area() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var pontos: Array[Vector2] = [
+		fase.limites.position, Vector2(fase.limites.end.x, fase.limites.position.y),
+		Vector2(fase.limites.position.x, fase.limites.end.y), fase.limites.end, fase.portao,
+	]
+	for rota in fase.rotas:
+		pontos.append(rota[0])
+	for p in pontos:
+		assert_true(AREA.has_point(vista.na_tela(p)), "%s cai na área (%s)" % [p, vista.na_tela(p)])
+
+
+func test_pontos_de_enquadramento_incluem_o_topo_do_castelo() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var altos := 0
+	for p in vista.pontos_de_enquadramento():
+		if is_equal_approx(p.y, VistaDoMapa.ALTURA_DO_CASTELO):
+			altos += 1
+	assert_eq(altos, 4)
+	assert_eq(vista.pontos_de_enquadramento().size(), 8)
+
+
+func test_monta_um_ponto_de_torre_por_ponto_da_ficha() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+
+
+func test_montar_de_novo_limpa_o_que_a_primeira_chamada_criou() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.montar(fase)
+	await wait_process_frames(1)
+	var cameras := vista.get_children().filter(func(c: Node) -> bool: return c is Camera3D)
+	var ambientes := vista.get_children().filter(func(c: Node) -> bool: return c is WorldEnvironment)
+	assert_eq(cameras.size(), 1)
+	assert_eq(ambientes.size(), 1)
+	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), fase.pontos_de_torre.size())
+	assert_same(vista.get_viewport().get_camera_3d(), vista.camera)
+
+
+func test_rotas_comecam_todas_na_cor_normal() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	for i in 3:
+		assert_eq(vista.cor_da_rota(i), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_destacar_rotas_clareia_so_as_pedidas() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0, 2] as Array[int])
+	var clara := VistaDoMapa.COR_DA_ROTA_DESTACADA
+	assert_eq(vista.cor_da_rota(0), clara)
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_rota(2), clara)
+
+
+func test_destacar_de_novo_devolve_as_outras_a_cor_normal() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0] as Array[int])
+	vista.destacar_rotas([1] as Array[int])
+	assert_eq(vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
+	vista.destacar_rotas([] as Array[int])
+	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_destacar_rota_inexistente_nao_da_erro() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([7] as Array[int])
+	assert_eq(vista.cor_da_rota(7), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
+	# N12 (#130): o caminho do inimigo continua dentro do círculo, do fim da rota até o portão.
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	assert_eq(faixas.size(), fase.rotas.size())
+	for i in fase.rotas.size():
+		var fim: Vector2 = fase.rotas[i][fase.rotas[i].size() - 1]
+		var faixa: MeshInstance3D = faixas[i]
+		var meio := (fim + fase.portao) / 2.0
+		assert_almost_eq(faixa.position.x, meio.x, 0.0001)
+		assert_almost_eq(faixa.position.z, meio.y, 0.0001)
+		assert_gt(faixa.position.y, VistaDoMapa.Y_DO_CIRCULO, "por cima do círculo do castelo")
+		var tamanho: Vector3 = (faixa.mesh as BoxMesh).size
+		assert_almost_eq(tamanho.x, fase.largura_da_rota, 0.0001)
+		assert_almost_eq(tamanho.z, fim.distance_to(fase.portao), 0.0001)
+		assert_eq(vista.cor_da_travessia(i), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_as_travessias_ficam_em_alturas_diferentes_para_nao_brigarem_no_desenho() -> void:
+	# Elas se cruzam perto do portão; na mesma altura, a câmera mostraria listras (z-fighting).
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	var alturas: Array[float] = []
+	for faixa in vista.get_node("Travessias").get_children():
+		if faixa.name != &"MarcoDoPortao":
+			alturas.append(faixa.position.y)
+	assert_eq(alturas.size(), 3)
+	assert_ne(alturas[0], alturas[1])
+	assert_ne(alturas[1], alturas[2])
+	assert_ne(alturas[0], alturas[2])
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	for altura in alturas:
+		assert_gt(marco.position.y, altura + VistaDoMapa.ESPESSURA, "o marco fica acima de todas")
+
+
+func test_a_travessia_destacada_fica_acima_das_outras() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([0] as Array[int])
+	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	assert_gt(faixas[0].position.y, faixas[1].position.y)
+	assert_gt(faixas[0].position.y, faixas[2].position.y)
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	assert_gt(marco.position.y, faixas[0].position.y + VistaDoMapa.ESPESSURA)
+	vista.destacar_rotas([] as Array[int])
+	assert_lt(faixas[0].position.y, faixas[1].position.y)
+
+
+func test_o_marco_do_portao_fica_no_portao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
+	assert_almost_eq(marco.position.x, fase.portao.x, 0.0001)
+	assert_almost_eq(marco.position.z, fase.portao.y, 0.0001)
+	assert_eq((marco.mesh.material as StandardMaterial3D).albedo_color, Color(0.85, 0.75, 0.4))
+	assert_almost_eq((marco.mesh as CylinderMesh).top_radius, 1.5, 0.0001)
+
+
+func test_destacar_a_rota_destaca_tambem_a_travessia_dela() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.destacar_rotas([1] as Array[int])
+	assert_eq(vista.cor_da_travessia(0), VistaDoMapa.COR_DA_ROTA)
+	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
+	assert_eq(vista.cor_da_travessia(2), VistaDoMapa.COR_DA_ROTA)
+	vista.destacar_rotas([] as Array[int])
+	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA)
+
+
+func test_montar_de_novo_nao_duplica_as_travessias() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.montar(fase)
+	await wait_process_frames(1)
+	assert_eq(vista.get_children().filter(func(c: Node) -> bool: return c.name == "Travessias").size(), 1)
+	assert_eq(vista.get_node("Travessias").get_child_count(), fase.rotas.size() + 1)
+
+
+func test_a_cor_da_rota_destacada_e_o_tom_quente() -> void:
+	assert_eq(VistaDoMapa.COR_DA_ROTA_DESTACADA, Color(0.6, 0.38, 0.28))
+
+
+func _pontos_de_toque(fase: FichaFase) -> Array[Vector2]:
+	var pontos: Array[Vector2] = [
+		fase.limites.position, Vector2(fase.limites.end.x, fase.limites.position.y),
+		Vector2(fase.limites.position.x, fase.limites.end.y), fase.limites.end, fase.portao,
+	]
+	for rota in fase.rotas:
+		pontos.append(rota[0])
+	return pontos
+
+
+func _conferir_ida_e_volta(vista: VistaDoMapa, fase: FichaFase) -> void:
+	for p in _pontos_de_toque(fase):
+		var de_volta := vista.no_mapa(vista.na_tela(p))
+		assert_almost_eq(de_volta.x, p.x, 0.01, "x de %s" % p)
+		assert_almost_eq(de_volta.y, p.y, 0.01, "y de %s" % p)
+		assert_true(vista.toca_o_chao(vista.na_tela(p)), "%s toca o chão" % p)
+
+
+func test_no_mapa_desfaz_na_tela() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	_conferir_ida_e_volta(vista, fase)
+
+
+func test_ida_e_volta_continua_valendo_depois_de_reenquadrar() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	(vista.get_viewport() as SubViewport).size = Vector2i(1080, 2340)
+	vista.enquadrar(Rect2(0, 200, 1080, 2020))
+	_conferir_ida_e_volta(vista, fase)
+
+
+func test_acima_do_horizonte_nao_toca_o_chao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	var ceu := Vector2(540, -5000)
+	assert_false(vista.toca_o_chao(ceu))
+	assert_eq(vista.no_mapa(ceu), Vector2.INF)
+
+
+## O castelo é a arte da muralha de Troia: um sprite virado para a câmera, com 14 u de largura,
+## centrado no portão e com a base no chão.
+func test_o_castelo_e_a_arte_da_muralha_com_a_largura_da_caixa() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	assert_not_null(castelo)
+	assert_not_null(castelo.texture)
+	assert_eq(castelo.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+	assert_false(castelo.shaded)
+	assert_eq(castelo.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST)
+	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), VistaDoMapa.CASTELO.x, 0.001)
+	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, 0))
+	assert_false(castelo.centered)
+	assert_eq(castelo.position.x, fase.portao.x)
+	assert_eq(castelo.position.y, 0.0)
+
+
+## A muralha fica na frente do corpo do castelo (do lado da câmera), baixa o bastante para o alto
+## dela não passar, na tela, da linha do portão: quem luta no portão continua à vista.
+func test_o_alto_da_muralha_nao_cobre_quem_luta_no_portao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	var altura := castelo.pixel_size * castelo.texture.get_height()
+	var alto := castelo.position + vista.camera.global_transform.basis.y * altura
+	var portao := vista.na_tela(fase.portao)
+	assert_gte(vista.camera.unproject_position(alto).y, portao.y - 1.0, "o alto da muralha fica abaixo do portão")
+	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.CASTELO.z, "dentro do corpo do castelo")
+
+
+func test_sem_a_arte_o_castelo_e_a_caixa_translucida_de_antes() -> void:
+	var vista := _montar()
+	vista.arte_do_castelo = "res://arte/castelo/nao_existe.png"
+	vista.montar(Fabrica.fase_de_teste())
+	var material := (vista.get_node("Castelo") as MeshInstance3D).mesh.material as StandardMaterial3D
+	assert_eq(material.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA)
+	assert_almost_eq(material.albedo_color.a, VistaDoMapa.ALFA_DO_CASTELO, 0.001)
+
+
+func test_fora_dos_limites_mais_a_margem_nao_e_chao() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	var longe := vista.na_tela(fase.limites.position) + Vector2(-200, 0)
+	assert_false(vista.toca_o_chao(longe))
+	assert_eq(vista.no_mapa(longe), Vector2.INF)
+	var na_margem := vista.na_tela(fase.limites.position - Vector2(1, 1))
+	assert_true(vista.toca_o_chao(na_margem), "1 u fora ainda cabe na margem de 2 u")
+
+
+func test_raio_quase_horizontal_nao_vira_ponto() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	vista.camera.rotation = Vector3(deg_to_rad(-0.001), 0, 0)
+	assert_eq(vista.no_mapa(Vector2(540, 960)), Vector2.INF)
+
+
+func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	vista.enquadrar(AREA)
+	# O alto do corpo cai na tela acima do chão dele: o raio desse ponto acerta o chão atrás do castelo.
+	var alto := vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
+	assert_true(vista.castelo_na_tela(alto), "o alto do corpo")
+	assert_false(vista.e_o_castelo(vista.no_mapa(alto)), "no chão, esse ponto não é o castelo")
+	assert_true(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
+	assert_false(vista.castelo_na_tela(vista.na_tela(Vector2(0, -20))), "a rota longe")
+	assert_false(vista.castelo_na_tela(Vector2(5, 5)), "o canto da tela")
+
+
+func _vista_com_dois_pontos_proximos() -> VistaDoMapa:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	fase.pontos_de_torre = PackedVector2Array([Vector2(0, 0), Vector2(4, 0)])
+	vista.montar(fase)
+	return vista
+
+
+func test_ponto_de_torre_em_acerta_no_ponto_e_ate_2_5_u_dele() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -10)), 0)
+	assert_eq(vista.ponto_de_torre_em(Vector2(10, -10)), 1)
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -8)), 0, "a 2 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -7.5)), 0, "a 2,5 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(-10, -7)), -1, "a 3 u")
+	assert_eq(vista.ponto_de_torre_em(Vector2(0, 0)), -1, "longe de todos")
+
+
+func test_ponto_de_torre_em_entre_dois_pontos_pega_o_mais_proximo() -> void:
+	var vista := _vista_com_dois_pontos_proximos()
+	assert_eq(vista.ponto_de_torre_em(Vector2(1.5, 0)), 0)
+	assert_eq(vista.ponto_de_torre_em(Vector2(2.2, 0)), 1)
+	assert_eq(vista.ponto_de_torre_em(Vector2(2.0, 0)), 0, "empate: o primeiro")
+
+
+func test_ponto_de_torre_em_ignora_o_toque_fora_do_chao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	assert_eq(vista.ponto_de_torre_em(Vector2.INF), -1)
+
+
+func _torre(ponto: int, nivel: int, pos: Vector2) -> Torre:
+	var torre := Torre.new()
+	torre.ponto = ponto
+	torre.nivel = nivel
+	torre.pos = pos
+	return torre
+
+
+func _vista_enquadrada() -> VistaDoMapa:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	vista.enquadrar(AREA)
+	return vista
+
+
+func test_torre_na_tela_acha_a_torre_pelo_topo_projetado() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var topo := vista.camera.unproject_position(Vector3(10, DesenhoDeTorres.altura_do_nivel(2) - 0.2, -10))
+	assert_eq(vista.ponto_de_torre_em(vista.no_mapa(topo)), -1, "o chão atrás do topo está longe do ponto")
+	assert_eq(vista.torre_na_tela(topo, torres), 1)
+	assert_eq(vista.torre_na_tela(topo, [] as Array[Torre]), -1, "sem torre construída, nada")
+
+
+func test_torre_na_tela_ignora_o_toque_fora_do_corpo() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(-10, -10)), torres), -1)
+	assert_eq(vista.torre_na_tela(vista.na_tela(Vector2(10, 5)), torres), -1)
+
+
+func test_torre_na_tela_com_duas_torres_abre_a_certa() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(0, 0, Vector2(-10, -10)), _torre(1, 2, Vector2(10, -10))]
+	var topo_0 := vista.camera.unproject_position(Vector3(-10, 2.8, -10))
+	var topo_1 := vista.camera.unproject_position(Vector3(10, 4.8, -10))
+	assert_eq(vista.torre_na_tela(topo_0, torres), 0)
+	assert_eq(vista.torre_na_tela(topo_1, torres), 1)
+
+
+func test_torre_na_tela_corpo_mais_alto_cobre_mais_tela() -> void:
+	var vista := _vista_enquadrada()
+	var baixa: Array[Torre] = [_torre(1, 0, Vector2(10, -10))]
+	var alta: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 5.4, -10))
+	assert_eq(vista.torre_na_tela(acima_da_baixa, baixa), -1)
+	assert_eq(vista.torre_na_tela(acima_da_baixa, alta), 1)

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="FichaUnidade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fraco_arqueiro_1"
+nome = "Fraco arqueiro, nível 1"
+lado = 1
+linha = 1
+nivel = 1
+vida = 70.0
+ataque = 10.0
+defesa = 0.0
+intervalo = 1.2
+raio = 7.0
+velocidade = 1.0
+bloqueio = 0
+a_distancia = true
+velocidade_do_projetil = 20.0
+custo_comida = 0
+pontos_de_onda = 1
+comida_por_abate = 15
+ouro_por_abate = 8
+vidas_que_tira = 1

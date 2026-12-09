@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FichaUnidade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cavalaria"
+nome = "Cavalaria"
+lado = 0
+linha = 2
+nivel = 1
+vida = 320.0
+ataque = 26.0
+defesa = 25.0
+intervalo = 1.0
+raio = 3.0
+velocidade = 1.6
+bloqueio = 1
+a_distancia = false
+custo_comida = 110
+pontos_de_onda = 0
+comida_por_abate = 0
+ouro_por_abate = 0

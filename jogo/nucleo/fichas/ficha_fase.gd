@@ -1,0 +1,59 @@
+class_name FichaFase
+extends Resource
+## Contrato de dados da fase (GDD §10 e §11.1). Os campos do mapa e as ondas.
+## Coordenadas em unidades de mapa (u): x cresce para a direita, y na direção do castelo.
+
+@export var id: StringName
+@export var nome: String
+@export var rotas: Array[PackedVector2Array]
+@export var portao: Vector2
+@export var raio_do_castelo: float
+@export var pontos_de_torre: PackedVector2Array
+## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
+## ponto aceita construção.
+@export var torre: FichaTorre
+## Só para a tela e para as fileiras.
+@export var largura_da_rota: float
+## Área do mapa, para a tela enquadrar.
+@export var limites: Rect2
+## u por segundo de quem tem velocidade 1,0.
+@export var velocidade_base: float
+## Vidas do castelo no começo da fase (GDD §3.4).
+@export var vidas: int
+## Menor número de vidas que ainda vale 3 estrelas, e 2 estrelas; abaixo disso, 1.
+@export var estrelas_3_a_partir_de: int
+@export var estrelas_2_a_partir_de: int
+## As ondas, na ordem em que começam.
+@export var ondas: Array[FichaOnda]
+## Segundos entre o início de uma onda e o início da seguinte (D4).
+@export var espera_entre_ondas: float
+## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
+@export var janela_de_antecipacao: float
+## Saldo no começo da fase (GDD §4.1).
+@export var comida_inicial: int
+@export var ouro_inicial: int
+## Renda por tempo, a partir da primeira onda (GDD §4.2).
+@export var renda_de_comida_por_segundo: int
+@export var renda_de_ouro_por_segundo: int
+## Fração do custo da unidade devolvida em Comida quando ela morre (GDD §4.4).
+@export var retorno_por_unidade_morta: float
+## Quanto a unidade sem alvo e fora do lugar é mais rápida que o normal para voltar ao bloco
+## (1 = igual à tropa, que nunca a alcançaria).
+@export var fator_de_reagrupamento := 1.0
+## Formação das tropas (GDD §5.4), em u (1 u = 1 diâmetro de infantaria): distância entre
+## vizinhos no bloco e quantos cabem numa fileira.
+@export var espaco_entre_unidades: float
+@export var unidades_por_fileira: int
+## Vagas das tropas que defendem o mesmo ponto: quantas por fileira (no meio, de um lado, do
+## outro), a largura (cabe um bloco de 5 mais folga) e a profundidade (cabem 2 fileiras mais folga).
+@export var vagas_por_fileira: int
+@export var largura_da_vaga: float
+@export var profundidade_da_vaga: float
+## Pontos de defesa mais perto que isso, a pé, são "o mesmo ponto".
+@export var distancia_do_mesmo_ponto: float
+## Corpo a corpo bate a até esta distância do alvo [C].
+@export var contato_corpo_a_corpo: float
+## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
+@export var extra_da_antecipacao: float
+## Os presets de tropa com que a partida começa (GDD §5.1).
+@export var presets: Array[FichaPreset]

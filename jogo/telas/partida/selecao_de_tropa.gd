@@ -1,0 +1,166 @@
+class_name SelecaoDeTropa
+extends RefCounted
+## A tropa selecionada com o dedo (GDD §5.3 e §11.1): decide o que um toque no mapa quer dizer
+## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e o caminho da
+## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
+## `atualizar` a cada quadro. A única coisa que muda na partida é o comando `mover_tropa`.
+
+const NOMES_DAS_LINHAS := {
+	FichaUnidade.Linha.INFANTARIA: "Infantaria",
+	FichaUnidade.Linha.ARQUEIRO: "Arqueiro",
+	FichaUnidade.Linha.CAVALARIA: "Cavalaria",
+}
+
+## O que a tropa em marcha mostra depois da composição (decisões #142, #143 e #145).
+const TEXTO_ANDANDO := "andando (não luta até chegar)"
+
+## Id da tropa selecionada, ou 0.
+var tropa := 0
+
+var _partida: Partida
+var _vista: VistaDoMapa
+var _tropas_na_tela: DesenhoDeTropas
+var _desenho: DesenhoDaSelecao
+## O texto da `FaixaDaSelecao`; a linha da onda, na barra do topo, nunca é tocada pela seleção.
+var _texto: Label
+## A tropa a que o caminho desenhado pertence.
+var _tropa_do_caminho := 0
+## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
+var descricoes_refeitas := 0
+var _descricao_da_tropa := 0
+var _descricao_das_unidades := -1
+var _descricao_da_situacao: StringName = &""
+
+
+func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas,
+		desenho: DesenhoDaSelecao, texto: Label) -> void:
+	_partida = partida
+	_vista = vista
+	_tropas_na_tela = tropas_na_tela
+	_desenho = desenho
+	_texto = texto
+
+
+## Consulta sem efeito: a que distância, na tela, do centro da tropa que este toque pegaria. `INF`
+## se não pegaria nenhuma (ou a partida acabou). É com isto que o roteador decide entre tropa e torre.
+func distancia_ate_a_tropa_tocada(ponto_da_tela: Vector2) -> float:
+	if not _partida.em_curso():
+		return INF
+	var tocada := _tropa_tocada(ponto_da_tela)
+	if tocada == 0:
+		return INF
+	var area := _tropas_na_tela.area_na_tela(_partida.tropas.por_id(tocada), _vista.camera)
+	return ponto_da_tela.distance_to(area.get_center())
+
+
+## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
+## o roteador ter decidido que a tropa venceu a torre. Devolve verdadeiro quando o toque foi numa tropa.
+func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
+	if not _partida.em_curso():
+		return false
+	var tocada := _tropa_tocada(ponto_da_tela)
+	if tocada == 0:
+		return false
+	tropa = 0 if tocada == tropa else tocada
+	return true
+
+
+## Com uma tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo: `destino` é o
+## ponto do mapa tocado (o portão, se o toque foi no castelo; `Vector2.INF` se foi fora do chão).
+## Devolve verdadeiro quando a seleção usou o toque. Sem seleção, falso: o toque é de quem vier
+## depois (o castelo). Vem depois do ponto de torre, que não é caminhável.
+func ordenar(destino: Vector2) -> bool:
+	if not _partida.em_curso() or tropa == 0:
+		return false
+	# Em pausa o toque só olha: a tela nem tenta a ordem e a seleção continua.
+	if not _partida.relogio.aceita_comandos():
+		return true
+	if destino != Vector2.INF:
+		_mandar(destino)
+	return true
+
+
+## Tira a seleção (o caminho da última ordem fica até a tropa chegar).
+func limpar() -> void:
+	tropa = 0
+
+
+## Chamar a cada quadro, antes de desenhar as tropas.
+func atualizar() -> void:
+	var encerrada := not _partida.em_curso()
+	var selecionada := _partida.tropas.por_id(tropa) if tropa != 0 else null
+	if encerrada or selecionada == null or selecionada.unidades.is_empty():
+		tropa = 0
+		selecionada = null
+	_tropas_na_tela.destacar(tropa)
+	if selecionada == null:
+		_desenho.esconder_raio()
+		if _descricao_da_tropa != 0:
+			_descricao_da_tropa = 0
+			_descricao_das_unidades = -1
+			_descricao_da_situacao = &""
+			_texto.text = ""
+	else:
+		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
+		_mostrar_a_descricao(selecionada)
+	_texto.visible = selecionada != null
+	if _desenho.caminho_visivel():
+		var andando := _partida.tropas.por_id(_tropa_do_caminho)
+		if encerrada or andando == null or _partida.tropas.esta_no_ponto(andando):
+			_desenho.esconder_caminho()
+
+
+func _tropa_tocada(ponto_da_tela: Vector2) -> int:
+	var areas: Array[Rect2] = []
+	var ids: Array[int] = []
+	for candidata in _partida.tropas.em_campo:
+		if candidata.unidades.is_empty():
+			continue
+		areas.append(_tropas_na_tela.area_na_tela(candidata, _vista.camera))
+		ids.append(candidata.id)
+	return AlvoDoToque.escolher(ponto_da_tela, areas, ids)
+
+
+## Uma ordem por seleção: aceita, mostra o caminho e solta a seleção; recusada (pausa), nada muda.
+func _mandar(destino: Vector2) -> void:
+	if _partida.mover_tropa(tropa, destino) != Recusa.NENHUMA:
+		return
+	var mandada := _partida.tropas.por_id(tropa)
+	_tropa_do_caminho = tropa
+	_desenho.mostrar_caminho(_partida.mapa.caminho(mandada.posicao, mandada.ponto_de_defesa))
+	tropa = 0
+
+
+## Um círculo só: o maior entre o de quem atira e o do corpo a corpo.
+func _raio_da(da_tropa: Tropa) -> float:
+	return maxf(da_tropa.alcance_de_quem_atira(), da_tropa.alcance_do_corpo_a_corpo())
+
+
+## A descrição só muda com a tropa, com as unidades vivas dela (as mortes) ou com ela começar ou
+## terminar a marcha.
+func _mostrar_a_descricao(da_tropa: Tropa) -> void:
+	var situacao := da_tropa.situacao(_partida.mapa)
+	if (da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades
+			and situacao == _descricao_da_situacao):
+		return
+	_descricao_da_tropa = da_tropa.id
+	_descricao_das_unidades = da_tropa.unidades.size()
+	_descricao_da_situacao = situacao
+	descricoes_refeitas += 1
+	_texto.text = _descricao(da_tropa, situacao)
+
+
+## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum; em marcha, o estado.
+func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
+	var partes := PackedStringArray()
+	for linha in NOMES_DAS_LINHAS:
+		var quantas := 0
+		for unidade in da_tropa.unidades:
+			if unidade.ficha.linha == linha:
+				quantas += 1
+		if quantas > 0:
+			partes.append(Textos.contagem(quantas, NOMES_DAS_LINHAS[linha]))
+	var texto := "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
+	if situacao == &"andando":
+		texto += " · " + TEXTO_ANDANDO
+	return texto

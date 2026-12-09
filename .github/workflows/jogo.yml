@@ -33,6 +33,9 @@ jobs:
       - name: Testar o script de publicação
         run: bash .github/scripts/testar-publicar-pages.sh
 
+      - name: Testar o script que roda os testes do jogo
+        run: bash .github/scripts/testar-rodar-testes-do-jogo.sh
+
       - name: Guardar o download do Godot
         id: cache-godot
         uses: actions/cache@v4
@@ -56,7 +59,7 @@ jobs:
         run: '"$GODOT" --headless --path jogo --import'
 
       - name: Rodar os testes do jogo
-        run: '"$GODOT" --headless --path jogo -s addons/gut/gut_cmdln.gd -gdir=res://testes -ginclude_subdirs -gexit'
+        run: bash .github/scripts/rodar-testes-do-jogo.sh
 
   publicar:
     needs: testes

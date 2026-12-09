@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="FichaUnidade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fraco_infantaria_2"
+nome = "Fraco de infantaria, nível 2"
+lado = 1
+linha = 0
+nivel = 2
+vida = 170.0
+ataque = 16.0
+defesa = 25.0
+intervalo = 1.0
+raio = 3.0
+velocidade = 1.0
+bloqueio = 1
+a_distancia = false
+custo_comida = 0
+pontos_de_onda = 2
+comida_por_abate = 18
+ouro_por_abate = 9
+vidas_que_tira = 1

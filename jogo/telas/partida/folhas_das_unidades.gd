@@ -1,0 +1,117 @@
+class_name FolhasDasUnidades
+extends RefCounted
+## Carrega as folhas de sprites das unidades (#197): o `.json` de medidas e as texturas que
+## `tools/arte/empacotar.py` gravou em `res://arte/unidades/`. Tropas do jogador usam as de Troia;
+## inimigos, as da Grécia. Unidade sem folha (ou com folha quebrada) não tem arte: quem desenha usa a
+## caixa. Cada arte é carregada uma vez e guardada.
+
+const PASTA := "res://arte/unidades/"
+const LADO_DO_JOGADOR := "troia"
+const LADO_DO_INIMIGO := "grecia"
+const NOMES_DAS_LINHAS := {
+	FichaUnidade.Linha.INFANTARIA: "infantaria",
+	FichaUnidade.Linha.ARQUEIRO: "arqueiro",
+	FichaUnidade.Linha.CAVALARIA: "cavalaria",
+}
+## Um tamanho de pixel só para todas as unidades: o que dá à infantaria de Troia esta altura visível,
+## em unidades de mapa. As outras saem do tamanho da própria arte (a cavalaria, maior).
+const ALTURA_DA_INFANTARIA := 1.8
+## A altura visível da infantaria de Troia quando a folha dela falta (a da arte de 2026-12-08).
+const ALTURA_VISIVEL_DE_RESERVA := 46.0
+
+static var _padrao: FolhasDasUnidades
+
+var _pasta: String
+## Por lado e, dentro dele, por linha: a arte, ou nulo quando não há; só entra depois de procurada.
+## Duas chaves em vez do nome montado: `arte` é chamada por unidade a cada quadro, sem criar texto.
+var _artes: Dictionary = {}
+var _procurar := true
+
+
+func _init(pasta := PASTA) -> void:
+	_pasta = pasta
+
+
+## As folhas do jogo, carregadas uma vez por sessão e divididas entre as partidas.
+static func padrao() -> FolhasDasUnidades:
+	if _padrao == null:
+		_padrao = FolhasDasUnidades.new()
+	return _padrao
+
+
+## Sem arquivo nenhum: só o que `definir` puser (testes de desenho).
+static func vazias() -> FolhasDasUnidades:
+	var folhas := FolhasDasUnidades.new()
+	folhas._procurar = false
+	return folhas
+
+
+func arte(lado: String, linha: FichaUnidade.Linha) -> ArteDaUnidade:
+	var do_lado := _do_lado(lado)
+	if not do_lado.has(linha):
+		do_lado[linha] = carregar(_pasta, "%s_%s" % [lado, NOMES_DAS_LINHAS[linha]]) if _procurar else null
+	return do_lado[linha]
+
+
+## Procura as seis de uma vez (os dois lados, as três linhas): a partida chama antes do primeiro
+## quadro, para não ler o disco no meio do jogo.
+func carregar_todas() -> void:
+	for lado in [LADO_DO_JOGADOR, LADO_DO_INIMIGO]:
+		for linha: FichaUnidade.Linha in NOMES_DAS_LINHAS:
+			arte(lado, linha)
+
+
+## Quantas artes já foram procuradas (achadas ou não).
+func procuradas() -> int:
+	var total := 0
+	for lado in _artes:
+		total += (_artes[lado] as Dictionary).size()
+	return total
+
+
+func definir(lado: String, linha: FichaUnidade.Linha, a_arte: ArteDaUnidade) -> void:
+	_do_lado(lado)[linha] = a_arte
+
+
+func _do_lado(lado: String) -> Dictionary:
+	if not _artes.has(lado):
+		_artes[lado] = {}
+	return _artes[lado]
+
+
+func tamanho_do_pixel_da_arte() -> float:
+	var infantaria := arte(LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA)
+	var altura := ALTURA_VISIVEL_DE_RESERVA
+	if infantaria != null and infantaria.altura_visivel > 0:
+		altura = infantaria.altura_visivel
+	return ALTURA_DA_INFANTARIA / altura
+
+
+## A arte de `<pasta><nome>.json` e das folhas que ele cita; nula se algo falta ou não se lê.
+static func carregar(pasta: String, nome: String) -> ArteDaUnidade:
+	var caminho := pasta + nome + ".json"
+	if not FileAccess.file_exists(caminho):
+		return null
+	# `JSON.parse` (e não `parse_string`) para o arquivo quebrado não virar erro no console.
+	var leitor := JSON.new()
+	if leitor.parse(FileAccess.get_file_as_string(caminho)) != OK or not leitor.data is Dictionary:
+		return null
+	var medidas: Dictionary = leitor.data
+	var texturas: Array[Texture2D] = []
+	for folha in medidas.get("folhas", []):
+		var textura := _textura(pasta + str(folha))
+		if textura == null:
+			return null
+		texturas.append(textura)
+	var arte_lida := ArteDaUnidade.new(medidas, texturas)
+	return arte_lida if arte_lida.valida() and not texturas.is_empty() else null
+
+
+## A textura importada pelo Godot; fora do projeto (a pasta dos testes), a imagem lida do disco.
+static func _textura(caminho: String) -> Texture2D:
+	if ResourceLoader.exists(caminho):
+		return load(caminho) as Texture2D
+	if not FileAccess.file_exists(caminho):
+		return null
+	var imagem := Image.load_from_file(caminho)
+	return null if imagem == null else ImageTexture.create_from_image(imagem)

@@ -1,0 +1,43 @@
+class_name FichaUnidade
+extends Resource
+## Contrato de dados de uma unidade, do jogador ou inimiga (GDD §17).
+## Só números e nomes, e leituras diretas deles: nenhuma regra mora aqui.
+
+enum Lado { JOGADOR, INIMIGO }
+enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
+
+@export var id: StringName
+@export var nome: String
+@export var lado: Lado
+@export var linha: Linha
+## Nível de resistência do inimigo fraco (1 a 3). Tropa do jogador sem evolução: 1.
+@export var nivel: int = 1
+@export var vida: float
+@export var ataque: float
+@export var defesa: float
+## Segundos entre dois golpes.
+@export var intervalo: float = 1.0
+## Raio em unidades de mapa (1 = diâmetro de uma infantaria).
+@export var raio: float
+## Velocidade em relação à infantaria (1,0).
+@export var velocidade: float = 1.0
+## Quantos inimigos a unidade segura (GDD §5.6).
+@export var bloqueio: int
+@export var a_distancia: bool
+## Só para quem atira (`a_distancia`): unidades de mapa por segundo da flecha, que acompanha o alvo
+## até o impacto (GDD §11.7). Corpo a corpo: 0.
+@export var velocidade_do_projetil: float
+## Só para tropas do jogador (GDD §4.1).
+@export var custo_comida: int
+## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
+@export var pontos_de_onda: int
+@export var comida_por_abate: int
+@export var ouro_por_abate: int
+## Só para inimigos: vidas que tira do castelo ao chegar (GDD §3.4). Tropa do jogador: 0.
+@export var vidas_que_tira: int
+
+
+## Quem não atira luta corpo a corpo e mede o alcance a pé (GDD §11.1, decisão #65). Não é o mesmo
+## que bloquear: isso é a capacidade `bloqueio` (GDD §5.6).
+func e_corpo_a_corpo() -> bool:
+	return not a_distancia

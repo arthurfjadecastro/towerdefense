@@ -1,0 +1,465 @@
+[gd_resource type="Resource" script_class="FichaFase" load_steps=73 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_onda.gd" id="onda"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_preset.gd" id="preset"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_unidade.gd" id="unidade"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_arqueiro_1.tres" id="arq1"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_arqueiro_2.tres" id="arq2"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_cavalaria_1.tres" id="cav1"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_cavalaria_2.tres" id="cav2"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_cavalaria_3.tres" id="cav3"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_1.tres" id="inf1"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_2.tres" id="inf2"]
+[ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_3.tres" id="inf3"]
+[ext_resource type="Resource" path="res://dados/torres/torre.tres" id="torre"]
+
+[sub_resource type="Resource" id="o1_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 10
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_1"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o1_r1_g0")])
+
+[sub_resource type="Resource" id="o2_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 8
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o2_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 5
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_2"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o2_r0_g0"), SubResource("o2_r2_g0")])
+
+[sub_resource type="Resource" id="o3_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 8
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o3_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 1
+atraso = 14.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o3_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_3"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o3_r1_g0"), SubResource("o3_r1_g1"), SubResource("o3_r2_g0")])
+
+[sub_resource type="Resource" id="o4_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 6
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o4_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf2")
+quantidade = 2
+rota = 0
+atraso = 11.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o4_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 5
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o4_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_4"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o4_r0_g0"), SubResource("o4_r0_g1"), SubResource("o4_r1_g0"), SubResource("o4_r2_g0")])
+
+[sub_resource type="Resource" id="o5_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 6
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o5_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf2")
+quantidade = 4
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o5_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 1
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o5_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_5"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o5_r0_g0"), SubResource("o5_r1_g0"), SubResource("o5_r1_g1"), SubResource("o5_r2_g0")])
+
+[sub_resource type="Resource" id="o6_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 5
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o6_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf2")
+quantidade = 3
+rota = 0
+atraso = 10.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o6_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o6_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o6_r2_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav2")
+quantidade = 3
+rota = 2
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_6"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o6_r0_g0"), SubResource("o6_r0_g1"), SubResource("o6_r1_g0"), SubResource("o6_r2_g0"), SubResource("o6_r2_g1")])
+
+[sub_resource type="Resource" id="o7_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o7_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq2")
+quantidade = 2
+rota = 0
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o7_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf3")
+quantidade = 2
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o7_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 6
+rota = 1
+atraso = 5.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o7_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o7_r2_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav2")
+quantidade = 2
+rota = 2
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_7"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o7_r0_g0"), SubResource("o7_r0_g1"), SubResource("o7_r1_g0"), SubResource("o7_r1_g1"), SubResource("o7_r2_g0"), SubResource("o7_r2_g1")])
+
+[sub_resource type="Resource" id="o8_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 5
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o8_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf2")
+quantidade = 3
+rota = 0
+atraso = 10.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o8_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav3")
+quantidade = 2
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o8_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 1
+atraso = 5.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o8_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o8_r2_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq2")
+quantidade = 3
+rota = 2
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_8"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o8_r0_g0"), SubResource("o8_r0_g1"), SubResource("o8_r1_g0"), SubResource("o8_r1_g1"), SubResource("o8_r2_g0"), SubResource("o8_r2_g1")])
+
+[sub_resource type="Resource" id="o9_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 4
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o9_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav2")
+quantidade = 3
+rota = 0
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o9_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf3")
+quantidade = 3
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o9_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 5
+rota = 1
+atraso = 7.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o9_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o9_r2_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq2")
+quantidade = 3
+rota = 2
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_9"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o9_r0_g0"), SubResource("o9_r0_g1"), SubResource("o9_r1_g0"), SubResource("o9_r1_g1"), SubResource("o9_r2_g0"), SubResource("o9_r2_g1")])
+
+[sub_resource type="Resource" id="o10_r0_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf1")
+quantidade = 4
+rota = 0
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r0_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf2")
+quantidade = 3
+rota = 0
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r0_g2"]
+script = ExtResource("grupo")
+inimigo = ExtResource("inf3")
+quantidade = 1
+rota = 0
+atraso = 15.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r1_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav3")
+quantidade = 2
+rota = 1
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r1_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav1")
+quantidade = 4
+rota = 1
+atraso = 5.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r1_g2"]
+script = ExtResource("grupo")
+inimigo = ExtResource("cav2")
+quantidade = 2
+rota = 1
+atraso = 14.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r2_g0"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq1")
+quantidade = 4
+rota = 2
+atraso = 0.0
+espacamento = 1.5
+
+[sub_resource type="Resource" id="o10_r2_g1"]
+script = ExtResource("grupo")
+inimigo = ExtResource("arq2")
+quantidade = 3
+rota = 2
+atraso = 8.5
+espacamento = 1.5
+
+[sub_resource type="Resource" id="onda_10"]
+script = ExtResource("onda")
+grupos = Array[ExtResource("grupo")]([SubResource("o10_r0_g0"), SubResource("o10_r0_g1"), SubResource("o10_r0_g2"), SubResource("o10_r1_g0"), SubResource("o10_r1_g1"), SubResource("o10_r1_g2"), SubResource("o10_r2_g0"), SubResource("o10_r2_g1")])
+
+[sub_resource type="Resource" id="preset_1"]
+script = ExtResource("preset")
+nome = "Pouco recurso"
+unidades = Array[ExtResource("unidade")]([])
+
+[sub_resource type="Resource" id="preset_2"]
+script = ExtResource("preset")
+nome = "Médio recurso"
+unidades = Array[ExtResource("unidade")]([])
+
+[sub_resource type="Resource" id="preset_3"]
+script = ExtResource("preset")
+nome = "Muito recurso"
+unidades = Array[ExtResource("unidade")]([])
+
+[resource]
+script = ExtResource("1")
+id = &"praia_de_troia"
+nome = "Praia de Troia"
+rotas = Array[PackedVector2Array]([PackedVector2Array(-15.5, -32, -16.2, -18, -11, -2, -12.4, 11, -6.0622, 23.5), PackedVector2Array(0, -32, 3.3, -20, -3.3, -4.5, 0, 9, 0, 20), PackedVector2Array(15.5, -32, 13.3, -20, 16.2, -4.5, 11, 11, 6.0622, 23.5)])
+portao = Vector2(0, 27)
+raio_do_castelo = 7.0
+pontos_de_torre = PackedVector2Array(-7.5, -21, 8.4, -11, -6.8, -1, 4.7, 15)
+torre = ExtResource("torre")
+largura_da_rota = 5.0
+limites = Rect2(-20, -36, 40, 72)
+velocidade_base = 1.2
+vidas = 20
+estrelas_3_a_partir_de = 17
+estrelas_2_a_partir_de = 10
+ondas = Array[ExtResource("onda")]([SubResource("onda_1"), SubResource("onda_2"), SubResource("onda_3"), SubResource("onda_4"), SubResource("onda_5"), SubResource("onda_6"), SubResource("onda_7"), SubResource("onda_8"), SubResource("onda_9"), SubResource("onda_10")])
+espera_entre_ondas = 75.0
+janela_de_antecipacao = 15.0
+comida_inicial = 1000
+ouro_inicial = 1000
+renda_de_comida_por_segundo = 1
+renda_de_ouro_por_segundo = 1
+retorno_por_unidade_morta = 0.15
+extra_da_antecipacao = 0.1
+fator_de_reagrupamento = 1.5
+espaco_entre_unidades = 1.0
+unidades_por_fileira = 5
+vagas_por_fileira = 3
+largura_da_vaga = 5.5
+profundidade_da_vaga = 2.5
+distancia_do_mesmo_ponto = 2.5
+contato_corpo_a_corpo = 1.0
+presets = Array[ExtResource("preset")]([SubResource("preset_1"), SubResource("preset_2"), SubResource("preset_3")])

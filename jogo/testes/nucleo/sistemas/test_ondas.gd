@@ -1,0 +1,428 @@
+extends GutTest
+# O sistema de ondas: espera, fila de entradas e fim da entrada.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
+const ESPERA := 200
+
+var inimigo: FichaUnidade
+var onda_a: FichaOnda
+var onda_b: FichaOnda
+var ondas: Ondas
+
+
+func before_each() -> void:
+	inimigo = Fabrica.inimigo()
+	onda_a = Fabrica.onda_a(inimigo)
+	onda_b = Fabrica.onda_b(inimigo)
+	ondas = _ondas([onda_a, onda_b])
+
+
+## Ondas sobre a fase de teste com estas fichas e a espera de `ESPERA` passos.
+func _ondas(fichas: Array[FichaOnda]) -> Ondas:
+	var fase := Fabrica.fase_com_ondas(fichas, ESPERA / float(Relogio.PASSOS_POR_SEGUNDO))
+	return Ondas.new(fase, Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+
+
+func test_antes_de_comecar() -> void:
+	assert_false(ondas.ja_comecou())
+	assert_true(ondas.ha_proxima())
+	assert_eq(ondas.proxima(), onda_a)
+	assert_eq(ondas.total(), 2)
+	assert_eq(ondas.passos_para_a_proxima(0), -1)
+	assert_eq(ondas.entradas_de(50).size(), 0)
+	assert_false(ondas.entrada_encerrada())
+
+
+func test_entradas_da_onda_a() -> void:
+	ondas.iniciar_proxima(100)
+	assert_eq(ondas.iniciadas, 1)
+	assert_true(ondas.ja_comecou())
+	var primeira := ondas.entradas_de(100)
+	assert_eq(primeira.size(), 1)
+	assert_eq(primeira[0].rota, 0)
+	assert_eq(primeira[0].onda, 1)
+	assert_eq(primeira[0].ficha, inimigo)
+	assert_eq(ondas.entradas_de(129).size(), 0)
+	assert_eq(ondas.entradas_de(130).size(), 1)
+	assert_eq(ondas.entradas_de(160).size(), 1)
+	assert_eq(ondas.entradas_de(161).size(), 0)
+	assert_eq(ondas.entradas_de(1000).size(), 0)
+
+
+func test_contagem_da_espera() -> void:
+	ondas.iniciar_proxima(100)
+	assert_eq(ondas.passos_para_a_proxima(100), 200)
+	assert_eq(ondas.passos_para_a_proxima(150), 150)
+	assert_eq(ondas.passos_para_a_proxima(300), 0)
+	assert_eq(ondas.passos_para_a_proxima(400), 0)
+
+
+func test_entradas_da_onda_b() -> void:
+	ondas.iniciar_proxima(100)
+	ondas.iniciar_proxima(300)
+	ondas.entradas_de(299)
+	assert_eq(ondas.entradas_de(339).size(), 0)
+	var primeira := ondas.entradas_de(340)
+	assert_eq(primeira.size(), 1)
+	assert_eq(primeira[0].rota, 1)
+	assert_eq(primeira[0].onda, 2)
+	var segunda := ondas.entradas_de(360)
+	assert_eq(segunda.size(), 1)
+	assert_eq(segunda[0].rota, 1)
+	assert_eq(segunda[0].onda, 2)
+
+
+func test_entrada_encerrada_so_depois_do_ultimo_entrar() -> void:
+	ondas.iniciar_proxima(100)
+	ondas.iniciar_proxima(300)
+	assert_false(ondas.entrada_encerrada())
+	ondas.entradas_de(359)
+	assert_false(ondas.entrada_encerrada())
+	ondas.entradas_de(360)
+	assert_true(ondas.entrada_encerrada())
+
+
+func test_depois_da_ultima() -> void:
+	ondas.iniciar_proxima(0)
+	ondas.iniciar_proxima(200)
+	assert_false(ondas.ha_proxima())
+	assert_null(ondas.proxima())
+	assert_eq(ondas.passos_para_a_proxima(250), -1)
+
+
+func test_mesmo_passo_dois_grupos_na_ordem_da_ficha() -> void:
+	var x := Fabrica.inimigo()
+	var y := Fabrica.inimigo()
+	var onda := Fabrica.onda([Fabrica.grupo(x, 1, 0), Fabrica.grupo(y, 1, 1)])
+	var o := _ondas([onda])
+	o.iniciar_proxima(10)
+	var entradas := o.entradas_de(10)
+	assert_eq(entradas.size(), 2)
+	assert_eq(entradas[0].ficha, x)
+	assert_eq(entradas[0].rota, 0)
+	assert_eq(entradas[1].ficha, y)
+	assert_eq(entradas[1].rota, 1)
+
+
+func test_grupo_de_quantidade_zero_nao_gera_entrada() -> void:
+	var onda := Fabrica.onda([Fabrica.grupo(inimigo, 0, 0)])
+	var o := _ondas([onda])
+	o.iniciar_proxima(0)
+	assert_eq(o.entradas_de(1000).size(), 0)
+	assert_true(o.entrada_encerrada())
+
+
+func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
+	var x := Fabrica.inimigo()
+	var y := Fabrica.inimigo()
+	# X (primeiro na ficha) entra no passo 140; Y, no 120.
+	var onda := Fabrica.onda([Fabrica.grupo(x, 1, 0, 2.0), Fabrica.grupo(y, 1, 1, 1.0)])
+	var o := _ondas([onda])
+	o.iniciar_proxima(100)
+	var atrasadas := o.entradas_de(1000)
+	assert_eq(atrasadas.size(), 2)
+	assert_eq(atrasadas[0].ficha, y)
+	assert_eq(atrasadas[1].ficha, x)
+
+
+func test_entrada_atrasada_devolve_o_que_ficou_para_tras() -> void:
+	ondas.iniciar_proxima(100)
+	ondas.entradas_de(100)
+	assert_eq(ondas.entradas_de(131).size(), 1)
+	assert_eq(ondas.entradas_de(160).size(), 1)
+
+
+func test_mesmo_passo_a_onda_menor_vem_primeiro() -> void:
+	ondas.iniciar_proxima(0)
+	ondas.iniciar_proxima(20)
+	ondas.entradas_de(59)
+	# Onda 1 (k = 2) e onda 2 (k = 0) entram juntas no passo 60.
+	var entradas := ondas.entradas_de(60)
+	assert_eq(entradas.size(), 2)
+	assert_eq(entradas[0].onda, 1)
+	assert_eq(entradas[1].onda, 2)
+
+
+func test_iniciar_sem_proxima_nao_faz_nada() -> void:
+	var o := _ondas([] as Array[FichaOnda])
+	o.iniciar_proxima(0)
+	assert_eq(o.iniciadas, 0)
+	assert_eq(o.entradas_de(10).size(), 0)
+
+
+func test_inicio_da_primeira_onda() -> void:
+	assert_eq(ondas.inicio_da_primeira(), -1, "antes de começar")
+	ondas.iniciar_proxima(100)
+	assert_eq(ondas.inicio_da_primeira(), 100)
+	ondas.iniciar_proxima(250)
+	assert_eq(ondas.inicio_da_primeira(), 100, "a segunda não muda")
+
+
+# Com registro e eventos: o começo das ondas, a espera vencida, a primeira chamada e a
+# antecipação (GDD §3, item 3, e §3.1). Fase de teste: renda 1/s, extra da antecipação 10%.
+
+var relogio: Relogio
+var registro: Registro
+var eventos: Eventos
+var economia: Economia
+
+
+func _ondas_da_partida() -> Ondas:
+	relogio = Relogio.new()
+	registro = Registro.new(3)
+	eventos = Eventos.new(relogio)
+	economia = Economia.new(0, 0, registro)
+	var fase := Fabrica.fase_com_ondas([onda_a, onda_b], ESPERA / float(Relogio.PASSOS_POR_SEGUNDO))
+	return Ondas.new(fase, economia, registro, eventos)
+
+
+func _tipos(lista: Array[Evento]) -> Array[int]:
+	var tipos: Array[int] = []
+	for evento in lista:
+		tipos.append(evento.tipo)
+	return tipos
+
+
+func test_comecar_uma_onda_conta_no_registro_e_avisa() -> void:
+	var o := _ondas_da_partida()
+	relogio.passo = 100
+	o.iniciar_proxima(100)
+	assert_eq(registro.inicio_das_ondas, [100] as Array[int])
+	var recolhidos := eventos.recolher()
+	assert_eq(recolhidos.size(), 1)
+	assert_eq(recolhidos[0].tipo, Evento.Tipo.ONDA_COMECOU)
+	assert_eq(recolhidos[0].passo, 100)
+	assert_eq(recolhidos[0].valor, 1)
+
+
+func test_chamar_a_primeira() -> void:
+	var o := _ondas_da_partida()
+	assert_eq(o.chamar_primeira(0), Recusa.NENHUMA)
+	assert_eq(o.iniciadas, 1)
+	assert_eq(o.chamar_primeira(5), Recusa.ONDA_JA_CHAMADA)
+	assert_eq(o.iniciadas, 1)
+	var sem_ondas := _ondas([] as Array[FichaOnda])
+	assert_eq(sem_ondas.chamar_primeira(0), Recusa.SEM_PROXIMA_ONDA)
+
+
+func test_entradas_do_passo_comecam_a_onda_que_venceu_a_espera() -> void:
+	var o := _ondas_da_partida()
+	assert_eq(o.entradas_do_passo(0).size(), 0, "a primeira só começa por comando")
+	assert_eq(o.iniciadas, 0)
+	o.chamar_primeira(0)
+	assert_eq(o.entradas_do_passo(0).size(), 1)
+	assert_eq(o.entradas_do_passo(199).size(), 2, "as outras duas da onda 1")
+	assert_eq(o.iniciadas, 1)
+	o.entradas_do_passo(200)
+	assert_eq(o.iniciadas, 2, "a espera de 200 passos venceu")
+	assert_eq(registro.inicio_das_ondas, [0, 200] as Array[int])
+	var segunda := o.entradas_do_passo(240)
+	assert_eq(segunda.size(), 1)
+	assert_eq(segunda[0].onda, 2)
+
+
+func test_recusa_de_antecipar() -> void:
+	var o := _ondas_da_partida()
+	assert_eq(o.recusa_de_antecipar(0), Recusa.SEM_PROXIMA_ONDA, "antes da primeira")
+	o.chamar_primeira(0)
+	assert_eq(o.recusa_de_antecipar(1), Recusa.NENHUMA)
+	o.iniciar_proxima(50)
+	assert_eq(o.recusa_de_antecipar(51), Recusa.SEM_PROXIMA_ONDA, "todas começaram")
+	assert_eq(_ondas([] as Array[FichaOnda]).recusa_de_antecipar(0), Recusa.SEM_PROXIMA_ONDA)
+
+
+func test_premio_de_antecipar() -> void:
+	var o := _ondas_da_partida()
+	assert_eq(o.premio_de_antecipar(0).comida, 0, "recusada: zeros")
+	o.chamar_primeira(0)
+	# Janela de 15 s maior que a espera de 10 s (200 passos): vale a espera, 200 passos.
+	# Pulando 100 passos (5 s): renda de 5 + 10% × 100/200 de 30 (2 inimigos de 15) = 1,5 → 2.
+	var premio := o.premio_de_antecipar(100)
+	assert_eq(premio.comida, 7)
+	assert_eq(premio.ouro, 6)
+
+
+func test_antecipar_paga_conta_avisa_e_comeca() -> void:
+	var o := _ondas_da_partida()
+	o.chamar_primeira(0)
+	eventos.recolher()
+	relogio.passo = 100
+	assert_eq(o.antecipar(100, true), Recusa.NENHUMA)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(economia.comida, 7)
+	assert_eq(economia.ouro, 6)
+	assert_eq(registro.antecipacoes, 1)
+	assert_eq(registro.antecipacoes_por_toque_duplo, 1)
+	assert_eq(registro.passos_antecipados, 100)
+	var recolhidos := eventos.recolher()
+	assert_eq(_tipos(recolhidos), [Evento.Tipo.ONDA_ANTECIPADA, Evento.Tipo.ONDA_COMECOU] as Array[int])
+	assert_eq(recolhidos[0].valor, 100)
+	assert_eq(recolhidos[1].valor, 2)
+
+
+func test_antecipar_sem_passos_pulados_so_comeca() -> void:
+	var o := _ondas_da_partida()
+	o.chamar_primeira(0)
+	eventos.recolher()
+	assert_eq(o.antecipar(200, false), Recusa.NENHUMA)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(economia.comida, 0)
+	assert_eq(registro.antecipacoes, 0)
+	assert_eq(_tipos(eventos.recolher()), [Evento.Tipo.ONDA_COMECOU] as Array[int])
+
+
+func test_antecipar_recusado_nao_muda_nada() -> void:
+	var o := _ondas_da_partida()
+	assert_eq(o.antecipar(0, false), Recusa.SEM_PROXIMA_ONDA)
+	assert_eq(o.iniciadas, 0)
+	assert_eq(eventos.recolher().size(), 0)
+
+
+# --- A janela de antecipação (decisão #67): espera de 75 s = 1500 passos, janela de 15 s = 300 ---
+
+const ESPERA_LONGA := 1500
+const JANELA := 300
+
+
+## Três ondas, espera de 75 s e janela de 15 s; a primeira já foi chamada no passo 0.
+func _ondas_com_janela(janela: float = 15.0, espera: float = 75.0) -> Ondas:
+	var fase := Fabrica.fase_com_ondas([onda_a, onda_b, onda_a], espera)
+	fase.janela_de_antecipacao = janela
+	relogio = Relogio.new()
+	registro = Registro.new(3)
+	eventos = Eventos.new(relogio)
+	economia = Economia.new(0, 0, registro)
+	var o := Ondas.new(fase, economia, registro, eventos)
+	o.chamar_primeira(0)
+	eventos.recolher()
+	return o
+
+
+func test_antecipar_fora_da_janela_e_recusado_sem_efeito() -> void:
+	var o := _ondas_com_janela()
+	for passo in [1, 600, 1199]:
+		assert_eq(o.recusa_de_antecipar(passo), Recusa.FORA_DA_JANELA, "passo %d" % passo)
+		assert_eq(o.antecipar(passo, false), Recusa.FORA_DA_JANELA, "passo %d" % passo)
+		var premio := o.premio_de_antecipar(passo)
+		assert_eq(premio.comida + premio.ouro, 0, "sem prêmio no passo %d" % passo)
+	assert_eq(o.iniciadas, 1)
+	assert_eq(economia.comida, 0)
+	assert_eq(registro.antecipacoes, 0)
+	assert_eq(eventos.recolher().size(), 0)
+
+
+func test_antecipar_ao_abrir_a_janela_paga_o_maximo() -> void:
+	var o := _ondas_com_janela()
+	# Passo 1200: faltam 300 passos (15 s). Renda de 15 s e extra de 10% inteiro de 30 e de 16.
+	assert_eq(o.antecipar(1200, false), Recusa.NENHUMA)
+	assert_eq(economia.comida, 15 + Economia.parte_de(30, 0.10))
+	assert_eq(economia.ouro, 15 + Economia.parte_de(16, 0.10))
+	assert_eq(o.iniciadas, 2)
+	assert_eq(registro.inicio_das_ondas, [0, 1200] as Array[int])
+
+
+func test_extra_cai_no_meio_da_janela() -> void:
+	var o := _ondas_com_janela()
+	# Passo 1350: faltam 150 passos = 7,5 s, 7 inteiros; extra de 10% × 150/300 = 5%.
+	var premio := o.premio_de_antecipar(1350)
+	assert_eq(premio.comida, 7 + Economia.parte_de(30, 0.05))
+	assert_eq(premio.ouro, 7 + Economia.parte_de(16, 0.05))
+
+
+func test_falta_um_passo_nao_paga_renda_e_o_extra_e_minimo() -> void:
+	var o := _ondas_com_janela()
+	# Passo 1499: falta 1 passo (0 s inteiros); extra de 10% × 1/300.
+	assert_eq(o.antecipar(1499, false), Recusa.NENHUMA)
+	assert_eq(economia.comida, Economia.parte_de(30, 0.10 * 1.0 / JANELA))
+	assert_eq(economia.ouro, Economia.parte_de(16, 0.10 * 1.0 / JANELA))
+	assert_eq(registro.passos_antecipados, 1)
+
+
+func test_no_passo_1500_a_onda_comeca_sozinha_e_a_seguinte_so_na_janela() -> void:
+	var o := _ondas_com_janela()
+	o.entradas_do_passo(1500)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(o.recusa_de_antecipar(1500), Recusa.FORA_DA_JANELA, "agora a próxima é a onda 3")
+	# A onda 3 começa em 1500 + 1500 = 3000; a janela dela abre em 2700.
+	assert_eq(o.recusa_de_antecipar(2699), Recusa.FORA_DA_JANELA)
+	assert_eq(o.recusa_de_antecipar(2700), Recusa.NENHUMA)
+
+
+func test_sem_cadeia() -> void:
+	var o := _ondas_com_janela()
+	assert_eq(o.antecipar(1200, false), Recusa.NENHUMA)
+	assert_eq(o.antecipar(1201, false), Recusa.FORA_DA_JANELA, "a janela da onda 3 abre em 2400")
+	assert_eq(o.iniciadas, 2)
+	o.entradas_do_passo(2399)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(o.recusa_de_antecipar(2399), Recusa.FORA_DA_JANELA)
+	assert_eq(o.recusa_de_antecipar(2400), Recusa.NENHUMA)
+	# A onda 3 começa sozinha 1500 passos depois do início da 2 (1200 + 1500).
+	o.entradas_do_passo(2700)
+	assert_eq(o.iniciadas, 3)
+
+
+func test_sinalizador_a_vista() -> void:
+	var o := _ondas_com_janela()
+	var antes := Ondas.new(Fabrica.fase_com_ondas([onda_a, onda_b], 75.0), Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+	assert_true(antes.sinalizador_a_vista(0), "antes da primeira onda")
+	assert_true(antes.sinalizador_a_vista(500), "antes da primeira onda, a qualquer hora")
+	assert_false(o.sinalizador_a_vista(1))
+	assert_false(o.sinalizador_a_vista(1199))
+	assert_true(o.sinalizador_a_vista(1200))
+	assert_true(o.sinalizador_a_vista(1499))
+	o.antecipar(1300, false)
+	o.antecipar(1300, false)
+	assert_false(o.sinalizador_a_vista(1301), "logo depois de antecipar")
+	o.iniciar_proxima(2700)
+	assert_false(o.sinalizador_a_vista(2800), "depois da última não há próxima")
+	assert_false(_ondas([] as Array[FichaOnda]).sinalizador_a_vista(0), "fase sem ondas")
+
+
+func test_janela_zero_nunca_deixa_antecipar() -> void:
+	var o := _ondas_com_janela(0.0)
+	assert_false(o.sinalizador_a_vista(1499))
+	assert_eq(o.recusa_de_antecipar(1400), Recusa.FORA_DA_JANELA)
+	var antes := Ondas.new(_fase_com_janela(0.0), Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+	assert_true(antes.sinalizador_a_vista(0), "antes da primeira onda ainda vale")
+
+
+func test_janela_igual_a_espera_fica_sempre_aberta() -> void:
+	var o := _ondas_com_janela(75.0)
+	assert_eq(o.recusa_de_antecipar(1), Recusa.NENHUMA)
+	assert_true(o.sinalizador_a_vista(1))
+	# Pulando 1499 passos (74 s inteiros): renda de 74 + 10% × 1499/1500 de 30.
+	assert_eq(o.premio_de_antecipar(1).comida, 74 + Economia.parte_de(30, 0.10 * 1499.0 / ESPERA_LONGA))
+
+
+func _fase_com_janela(janela: float) -> FichaFase:
+	var fase := Fabrica.fase_com_ondas([onda_a, onda_b], 75.0)
+	fase.janela_de_antecipacao = janela
+	return fase
+
+
+func test_janela_maior_que_a_espera_vale_a_espera_inteira() -> void:
+	# Espera de 10 s = 200 passos e janela de 15 s: a janela é limitada à espera (200 passos).
+	var o := _ondas_com_janela(15.0, 10.0)
+	assert_true(o.sinalizador_a_vista(1))
+	assert_true(o.sinalizador_a_vista(199))
+	assert_eq(o.recusa_de_antecipar(1), Recusa.NENHUMA)
+	# Passo 1: pulados 199 (9 s inteiros); extra = 10% × 199 ÷ 200 (passos da espera) de 30 e de 16.
+	assert_eq(o.antecipar(1, false), Recusa.NENHUMA)
+	assert_eq(economia.comida, 9 + Economia.parte_de(30, 0.10 * 199.0 / 200))
+	assert_eq(economia.ouro, 9 + Economia.parte_de(16, 0.10 * 199.0 / 200))
+
+
+func test_antecipar_no_passo_em_que_a_onda_comeca_sozinha_nao_paga() -> void:
+	var o := _ondas_com_janela()
+	# Passo 1500: faltam 0 passos; nada é pulado, então nada é pago nem registrado.
+	assert_eq(o.antecipar(1500, false), Recusa.NENHUMA)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(economia.comida + economia.ouro, 0)
+	assert_eq(registro.antecipacoes, 0)
+
+
+func test_a_janela_nao_vale_antes_da_primeira_onda() -> void:
+	var antes := Ondas.new(_fase_com_janela(15.0), Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+	assert_false(antes._na_janela(0), "sem contagem (-1 passos) não há janela")
