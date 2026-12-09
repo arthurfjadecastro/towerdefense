@@ -84,8 +84,8 @@ Quem decide o ajuste são vocês.
 
 | Situação | Para onde vai |
 |---|---|
-| Não tem a ver com o marco atual | Issue com a etiqueta `futuro`. Não entra na fila de execução |
-| É do marco atual | Entra na fila como `entrada`, é refinada e só é executada com `pronto-para-agente` |
+| É ajuste ou correção do marco atual | Entra na fila como `entrada`, é refinada e só é executada com `pronto-para-agente` |
+| Não é do marco atual | Issue com a etiqueta `futuro`. Não entra na fila de execução |
 | Muda o objetivo do marco | Para tudo e decide junto: replanejar ou adiar |
 | Tem dúvida real se funciona | Vira hipótese a testar (etiqueta `hipotese`) |
 
