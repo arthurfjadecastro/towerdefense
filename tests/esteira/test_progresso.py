@@ -174,9 +174,12 @@ class TestPrs(unittest.TestCase):
 
 class TestSemSprint(unittest.TestCase):
     def test_nao_consulta_milestone_nem_issues_do_marco_atual(self):
-        gh = FakeGitHub(base())
+        gh = FakeGitHub(base(historias=[hist(1, 'open', 'marco-1')]))
         coletar(gh)
-        self.assertFalse([c for _, c, _ in gh.chamadas if 'milestone' in c], gh.chamadas)
+        chamadas = [c for _, c, _ in gh.chamadas]
+        self.assertTrue(chamadas)
+        self.assertFalse([c for c in chamadas if 'milestone' in c], chamadas)
+        self.assertFalse([c for c in chamadas if 'labels=marco-' in c], chamadas)  # as barras vêm das histórias
 
     def test_dados_nao_tem_campos_de_sprint(self):
         self.assertFalse([c for c in vars(Dados()) if c.startswith('sprint')])

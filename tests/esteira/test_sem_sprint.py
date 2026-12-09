@@ -37,14 +37,21 @@ def _ocorrencias(caminho: Path, texto: str, ate: int | None = None) -> list[str]
 
 class SemSprint(unittest.TestCase):
     def test_nenhum_arquivo_vivo_fala_em_sprint(self):
-        caminhos = [RAIZ / a for a in ARQUIVOS]
-        for pasta in PASTAS:
-            caminhos += sorted(p for p in (RAIZ / pasta).rglob('*') if p.is_file())
         achados = []
-        for caminho in caminhos:
-            texto = _texto(caminho)
-            if texto is not None:
-                achados += _ocorrencias(caminho, texto)
+        for arquivo in ARQUIVOS:  # lidos sem engolir erro: se sumirem ou mudarem de nome, o teste falha
+            caminho = RAIZ / arquivo
+            texto = caminho.read_text(encoding='utf-8')
+            self.assertTrue(texto.strip(), f'{arquivo} está vazio')
+            achados += _ocorrencias(caminho, texto)
+        for pasta in PASTAS:
+            self.assertTrue((RAIZ / pasta).is_dir(), f'a pasta {pasta} não existe: o teste não varreria nada')
+            lidos = 0
+            for caminho in sorted(p for p in (RAIZ / pasta).rglob('*') if p.is_file()):
+                texto = _texto(caminho)
+                if texto is not None:
+                    lidos += 1
+                    achados += _ocorrencias(caminho, texto)
+            self.assertGreater(lidos, 0, f'nenhum arquivo lido em {pasta}')
         self.assertEqual(achados, [], '\n' + '\n'.join(achados))
 
     def test_o_roadmap_so_fala_em_sprint_no_historico(self):

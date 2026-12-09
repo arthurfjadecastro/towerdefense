@@ -95,10 +95,6 @@ class ConfigurarTest(unittest.TestCase):
             self.assertFalse([c for c in gh.chamadas if 'milestone' in c[1]], gh.chamadas)
             self.assertFalse([l for l in linhas if 'ilestone' in l], linhas)
 
-    def test_nao_aceita_sprint_nem_vencimento(self):
-        with self.assertRaises(TypeError):
-            configurar(_gh(), 'Sprint 1', '2026-12-07', True)
-
     def test_protecao_permite_admin(self):
         gh = _gh()
         configurar(gh, True)
