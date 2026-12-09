@@ -1,4 +1,4 @@
-"""Progresso da sprint: barras e percentuais calculados do GitHub, só por leitura.
+"""Progresso do projeto: barras e percentuais calculados do GitHub, só por leitura.
 
 `coletar` lê o GitHub e devolve `Dados` (números já prontos); `montar_texto` é uma função pura
 que transforma `Dados` em texto. `coletar` nunca lança: erro do GitHub vira `Dados.erro`.
@@ -31,9 +31,6 @@ class Dados:
     prs_verdes: int = 0
     prs_pendentes: int = 0
     prs_falhando: list[tuple[int, str]] = field(default_factory=list)
-    sprint_nome: str | None = None
-    sprint_total: int = 0
-    sprint_fechadas: int = 0
     avisos: list[str] = field(default_factory=list)
     erro: str | None = None
     pessoa: str | None = None
@@ -114,20 +111,7 @@ def _prs(gh, base: str, d: Dados) -> None:
             d.prs_falhando.append((pr['number'], pr.get('title', '')))
 
 
-def _sprint(gh, base: str, sprint: dict, d: Dados) -> None:
-    nome = sprint.get('Milestone no GitHub') or (f"Sprint {sprint['Sprint']}" if sprint.get('Sprint') else None)
-    d.sprint_nome = nome
-    if not nome:
-        return
-    marco = next((m for m in _lista(gh, f'{base}/milestones?state=all&per_page=100') if m.get('title') == nome), None)
-    if not marco:
-        return
-    itens = _sem_prs(_lista(gh, f"{base}/issues?milestone={marco['number']}&state=all&per_page=100"))
-    d.sprint_total = len(itens)
-    d.sprint_fechadas = sum(1 for i in itens if i.get('state') == 'closed')
-
-
-def coletar(gh, sprint: dict, pessoa: str | None = None) -> Dados:
+def coletar(gh, pessoa: str | None = None) -> Dados:
     """Lê o GitHub (só GET). Se a leitura das histórias falhar, o GitHub está fora: `erro`.
     Falha nas outras partes vira "sem dados" naquela parte e um aviso."""
     d = Dados(pessoa=pessoa)
@@ -139,8 +123,7 @@ def coletar(gh, sprint: dict, pessoa: str | None = None) -> Dados:
         d.marcos, d.faltam = {}, {}
         return d
     partes = (('as decisões', lambda: _decisoes(gh, base, d)),
-              ('os PRs', lambda: _prs(gh, base, d)),
-              ('a sprint', lambda: _sprint(gh, base, sprint, d)))
+              ('os PRs', lambda: _prs(gh, base, d)))
     for nome, ler in partes:
         try:
             ler()
@@ -149,11 +132,9 @@ def coletar(gh, sprint: dict, pessoa: str | None = None) -> Dados:
             if nome == 'as decisões':
                 d.decisoes_total = d.decisoes_fechadas = 0
                 d.decisoes_abertas = []
-            elif nome == 'os PRs':
+            else:
                 d.prs_total = d.prs_verdes = d.prs_pendentes = 0
                 d.prs_falhando = []
-            else:
-                d.sprint_total = d.sprint_fechadas = 0
     return d
 
 
@@ -229,7 +210,6 @@ def montar_texto(d: Dados) -> str:
         itens.append((f'Homologação do {_nome_do_marco(marco)}', homologadas, total, ''))
     itens.append(('Decisões', d.decisoes_fechadas, d.decisoes_total, ''))
     itens.append(('PRs com testes verdes', d.prs_verdes, d.prs_total, _pendentes(d.prs_pendentes)))
-    itens.append((d.sprint_nome or 'Sprint atual', d.sprint_fechadas, d.sprint_total, ''))
     linhas = _linhas_de_barra(itens)
     for marco, faltam in d.faltam.items():
         if faltam:

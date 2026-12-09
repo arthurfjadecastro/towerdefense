@@ -9,7 +9,6 @@ from tools.esteira.progresso import Dados, barra, coletar, montar_texto
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
-SPRINT = {'Sprint': '1', 'Milestone no GitHub': 'Sprint 1'}
 
 
 def lab(*nomes):
@@ -29,17 +28,14 @@ def runs(*pares):
     return {'check_runs': [{'name': 'testes', 'status': s, 'conclusion': c} for s, c in pares]}
 
 
-def base(historias=(), decisoes=(), prs=(), checks=None, milestones=(), itens_sprint=None, extra=None):
+def base(historias=(), decisoes=(), prs=(), checks=None, extra=None):
     r = {
         ('GET', f'{R}/issues?labels=historia&state=all&per_page=100'): list(historias),
         ('GET', f'{R}/issues?labels=decisao&state=all&per_page=100'): list(decisoes),
         ('GET', f'{R}/pulls?state=open&per_page=100'): list(prs),
-        ('GET', f'{R}/milestones?state=all&per_page=100'): list(milestones),
     }
     for sha, resposta in (checks or {}).items():
         r[('GET', f'{R}/commits/{sha}/check-runs')] = resposta
-    for numero, itens in (itens_sprint or {}).items():
-        r[('GET', f'{R}/issues?milestone={numero}&state=all&per_page=100')] = itens
     r.update(extra or {})
     return r
 
@@ -69,7 +65,7 @@ class TestBarra(unittest.TestCase):
 
 class TestHistorias(unittest.TestCase):
     def dados(self, historias, **kw):
-        return coletar(FakeGitHub(base(historias, **kw)), SPRINT)
+        return coletar(FakeGitHub(base(historias, **kw)))
 
     def test_entregue_conta_cada_etiqueta(self):
         historias = [hist(1, 'open', 'marco-1'),
@@ -130,7 +126,7 @@ class TestDecisoes(unittest.TestCase):
                     {'number': 2, 'title': 'D2', 'state': 'closed'},
                     {'number': 3, 'title': 'D3 aberta', 'state': 'open', 'body': 'sem seções'}]
         d = coletar(FakeGitHub(base(decisoes=decisoes, extra={
-            ('GET', f'{R}/issues/3/comments?per_page=100'): []})), SPRINT)
+            ('GET', f'{R}/issues/3/comments?per_page=100'): []})))
         self.assertEqual((d.decisoes_total, d.decisoes_fechadas), (3, 2))
         self.assertEqual([(n, t) for n, t, _ in d.decisoes_abertas], [(3, 'D3 aberta')])
         self.assertIn('#3 D3 aberta', montar_texto(d))
@@ -143,14 +139,14 @@ class TestDecisoes(unittest.TestCase):
                             '"comentario": "", "quando": "2026-12-01T10:00:00Z"}-->\n\nResposta'}
         decisoes = [{'number': 5, 'title': 'D5 pedido', 'state': 'open', 'body': corpo}]
         d = coletar(FakeGitHub(base(decisoes=decisoes, extra={
-            ('GET', f'{R}/issues/5/comments?per_page=100'): [resposta]})), SPRINT)
+            ('GET', f'{R}/issues/5/comments?per_page=100'): [resposta]})))
         self.assertEqual(d.decisoes_abertas, [(5, 'D5 pedido', ['John'])])
         self.assertIn('#5 D5 pedido (falta: John)', montar_texto(d))
 
 
 class TestPrs(unittest.TestCase):
     def dados(self, prs, checks):
-        return coletar(FakeGitHub(base(prs=prs, checks=checks)), SPRINT)
+        return coletar(FakeGitHub(base(prs=prs, checks=checks)))
 
     def test_verde_pendente_e_falha(self):
         d = self.dados([pr(1, 'a'), pr(2, 'b'), pr(3, 'c')],
@@ -176,35 +172,35 @@ class TestPrs(unittest.TestCase):
         self.assertNotIn('PRs com teste falhando', montar_texto(d))
 
 
-class TestSprint(unittest.TestCase):
-    def test_fechadas_sobre_o_total_do_milestone(self):
-        itens = [{'number': 1, 'state': 'closed'}, {'number': 2, 'state': 'open'},
-                 {'number': 3, 'state': 'closed', 'pull_request': {}}]
-        d = coletar(FakeGitHub(base(milestones=[{'number': 5, 'title': 'Sprint 1'}],
-                                    itens_sprint={5: itens})), SPRINT)
-        self.assertEqual((d.sprint_nome, d.sprint_total, d.sprint_fechadas), ('Sprint 1', 2, 1))
+class TestSemSprint(unittest.TestCase):
+    def test_nao_consulta_milestone_nem_issues_do_marco_atual(self):
+        gh = FakeGitHub(base())
+        coletar(gh)
+        self.assertFalse([c for _, c, _ in gh.chamadas if 'milestone' in c], gh.chamadas)
 
-    def test_sem_milestone_diz_sem_dados(self):
-        d = coletar(FakeGitHub(base()), SPRINT)
-        self.assertEqual(d.sprint_total, 0)
-        self.assertRegex(montar_texto(d), r'Sprint 1\s+sem dados')
+    def test_dados_nao_tem_campos_de_sprint(self):
+        self.assertFalse([c for c in vars(Dados()) if c.startswith('sprint')])
 
-    def test_sem_secao_no_roadmap(self):
-        d = coletar(FakeGitHub(base()), {})
-        self.assertIn('Sprint atual', montar_texto(d))
-        self.assertIn('sem dados', montar_texto(d))
+    def test_texto_nao_tem_linha_de_sprint(self):
+        d = coletar(FakeGitHub(base(historias=[hist(1, 'open', 'marco-1')])))
+        self.assertNotIn('sprint', montar_texto(d).lower())
+        self.assertNotIn('Sprint atual', montar_texto(Dados()))
+
+    def test_barras_por_marco_continuam(self):
+        d = coletar(FakeGitHub(base(historias=[hist(1, 'closed', 'marco-1'), hist(2, 'open', 'marco-1')])))
+        self.assertRegex(montar_texto(d), r'Histórias do Marco 1\s+██████████░░░░░░░░░░\s+1 de 2')
 
 
 class TestTexto(unittest.TestCase):
     def test_formato_das_linhas_alinhado(self):
         d = Dados(marcos={'marco-1': (32, 28, 0)}, decisoes_total=33, decisoes_fechadas=31,
-                  prs_total=35, prs_verdes=35, sprint_nome='Sprint 1', sprint_total=23, sprint_fechadas=18)
+                  prs_total=35, prs_verdes=35)
         linhas = montar_texto(d).splitlines()
         self.assertEqual(linhas[0], 'Histórias do Marco 1      █████████████████░░░  28 de 32   88%')
         self.assertEqual(linhas[1], 'Homologação do Marco 1    ░░░░░░░░░░░░░░░░░░░░   0 de 32    0%')
         self.assertEqual(linhas[2], 'Decisões                  ██████████████████░░  31 de 33   94%')
         self.assertEqual(linhas[3], 'PRs com testes verdes     ████████████████████  35 de 35  100%')
-        self.assertEqual(linhas[4], 'Sprint 1                  ███████████████░░░░░  18 de 23   78%')
+        self.assertEqual(len(linhas), 4)
 
     def test_total_zero_vira_sem_dados(self):
         texto = montar_texto(Dados())
@@ -226,7 +222,7 @@ class TestForaDoAr(unittest.TestCase):
     def test_coletar_registra_o_erro(self):
         gh = FakeGitHub({('GET', f'{R}/issues?labels=historia&state=all&per_page=100'):
                          GitHubIndisponivel('sem rede')})
-        d = coletar(gh, SPRINT)
+        d = coletar(gh)
         self.assertIn('sem rede', d.erro)
 
     def test_comando_nunca_quebra(self):

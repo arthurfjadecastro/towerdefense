@@ -1,11 +1,11 @@
 import io
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 from tests.esteira.fake_github import FakeGitHub
 from tools.esteira import cli
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.metricas import Metricas, calcular, formatar
+from tools.esteira.metricas import Metricas, calcular, formatar, nome_do_marco
 
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
@@ -32,28 +32,33 @@ def checks(*runs):
     return {'check_runs': [{'name': n, 'status': 'completed', 'conclusion': c} for n, c in runs]}
 
 
-def dados_sprint():
-    """Sprint 1: janela de 2026-11-01T10:00Z até o fim do dia 2026-11-08."""
+def dados_marco():
+    """Marco 1: a janela começa em 2026-11-01T10:00Z (a issue mais antiga) e não tem fim."""
     r = {
-        ('GET', f'{R}/milestones?state=all&per_page=100'): [
-            {'number': 4, 'title': 'Sprint 0', 'created_at': '2026-10-01T10:00:00Z', 'due_on': '2026-10-08T07:00:00Z'},
-            {'number': 5, 'title': 'Sprint 1', 'created_at': '2026-11-01T10:00:00Z', 'due_on': '2026-11-08T07:00:00Z'}],
-        ('GET', f'{R}/issues?milestone=5&state=all&per_page=100'): [
-            {'number': 10, 'state': 'closed', 'labels': lab('historia', 'tam-M'), 'closed_at': '2026-11-03T12:00:00Z'},
-            {'number': 11, 'state': 'closed', 'labels': lab('historia', 'tam-G'), 'closed_at': '2026-11-05T12:00:00Z'},
-            {'number': 12, 'state': 'open', 'labels': lab('historia', 'tam-P')},
-            {'number': 13, 'state': 'closed', 'labels': lab('tarefa'), 'closed_at': '2026-11-02T12:00:00Z'},
-            {'number': 14, 'state': 'closed', 'labels': lab('historia', 'tam-P'), 'closed_at': '2026-11-07T12:00:00Z'},
-            {'number': 100, 'state': 'closed', 'labels': [], 'pull_request': {}}],
+        ('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): [
+            {'number': 10, 'state': 'closed', 'labels': lab('historia', 'tam-M', 'marco-1'),
+             'created_at': '2026-11-01T10:00:00Z', 'closed_at': '2026-11-03T12:00:00Z'},
+            {'number': 11, 'state': 'closed', 'labels': lab('historia', 'tam-G', 'marco-1'),
+             'created_at': '2026-11-02T10:00:00Z', 'closed_at': '2026-11-05T12:00:00Z'},
+            {'number': 12, 'state': 'open', 'labels': lab('historia', 'tam-P', 'marco-1'),
+             'created_at': '2026-11-02T11:00:00Z'},
+            {'number': 13, 'state': 'closed', 'labels': lab('tarefa', 'marco-1'),
+             'created_at': '2026-11-02T12:00:00Z', 'closed_at': '2026-11-02T12:00:00Z'},
+            {'number': 14, 'state': 'closed', 'labels': lab('historia', 'tam-P', 'marco-1'),
+             'created_at': '2026-11-03T10:00:00Z', 'closed_at': '2026-11-07T12:00:00Z'},
+            # PR devolvido pela consulta: não conta, nem na janela (nasceu antes de tudo)
+            {'number': 100, 'state': 'closed', 'labels': [], 'created_at': '2026-10-01T10:00:00Z',
+             'pull_request': {}}],
         ('GET', f'{R}/pulls?state=all&per_page=100'): [
             pr(100, '2026-11-03T12:00:00Z', 'Closes #10'),
             pr(101, '2026-11-05T12:00:00Z', 'Closes #11'),
-            pr(102, '2026-11-06T12:00:00Z', 'sem história'),
-            pr(103, '2026-10-30T12:00:00Z', 'Closes #99'),   # antes da janela
-            pr(104, '2026-11-09T12:00:00Z', 'Closes #98'),   # depois da janela
-            pr(105, None, 'Closes #97'),                      # nunca mesclado
+            pr(102, '2026-11-06T12:00:00Z', 'Closes #13'),   # tarefa do marco: conta
+            pr(103, '2026-10-30T12:00:00Z', 'Closes #10'),   # antes da janela
+            pr(104, '2026-11-09T12:00:00Z', 'Closes #98'),   # cita só issue de fora do marco: não conta
+            pr(105, None, 'Closes #10'),                      # nunca mesclado
             pr(106, '2026-11-07T12:00:00Z', 'Closes #14'),
-            pr(107, '2026-11-08T20:00:00Z', 'sem história')],  # ainda no último dia
+            pr(107, '2026-11-08T20:00:00Z', 'Closes #12'),
+            pr(108, '2026-11-08T21:00:00Z', 'sem issue')],   # não cita nada: não conta
         # eventos da história: o último pronto-para-agente VÁLIDO (do Arthur) antes do merge
         ('GET', f'{R}/issues/10/events?per_page=100'): [
             ev('pronto-para-agente', '2026-11-01T12:00:00Z'),
@@ -90,7 +95,7 @@ def dados_sprint():
             {'number': 24, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'sem ligação'},
             {'number': 25, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #13'},  # tarefa
             {'number': 26, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #11'},  # fechou depois
-            {'number': 27, 'created_at': '2026-11-06T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #30'},  # fora do milestone
+            {'number': 27, 'created_at': '2026-11-06T10:00:00Z', 'labels': lab('bug'), 'body': 'Relacionada: #30'},  # fora do marco
             {'number': 28, 'created_at': '2026-11-04T10:00:00Z', 'labels': lab('bug'), 'body': 'Closes #10',
              'pull_request': {'url': 'x'}}],
         ('GET', f'{R}/issues/30'): {'number': 30, 'state': 'closed', 'labels': lab('historia'),
@@ -101,9 +106,8 @@ def dados_sprint():
 
 def vazio():
     return FakeGitHub({
-        ('GET', f'{R}/milestones?state=all&per_page=100'): [
-            {'number': 7, 'title': 'Sprint 3', 'created_at': '2026-11-01T10:00:00Z', 'due_on': '2026-11-08T07:00:00Z'}],
-        ('GET', f'{R}/issues?milestone=7&state=all&per_page=100'): [],
+        ('GET', f'{R}/issues?labels=marco-3&state=all&per_page=100'): [
+            {'number': 70, 'state': 'open', 'labels': lab('historia', 'marco-3'), 'created_at': '2026-11-01T10:00:00Z'}],
         ('GET', f'{R}/pulls?state=all&per_page=100'): [],
         ('GET', f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100'): [],
     })
@@ -111,7 +115,7 @@ def vazio():
 
 class TestCalcular(unittest.TestCase):
     def setUp(self):
-        self.m = calcular(FakeGitHub(dados_sprint()), 'Sprint 1')
+        self.m = calcular(FakeGitHub(dados_marco()), 'marco-1')
 
     def test_velocidade(self):
         self.assertEqual(self.m.historias_fechadas, 3)   # 10, 11, 14 (12 aberta, 13 tarefa, PR ignorado)
@@ -138,8 +142,8 @@ class TestCalcular(unittest.TestCase):
 
 
 class TestSemDados(unittest.TestCase):
-    def test_sprint_vazia(self):
-        m = calcular(vazio(), 'Sprint 3')
+    def test_marco_sem_historia_fechada(self):
+        m = calcular(vazio(), 'marco-3')
         # leitura bem-sucedida sem nada: contagens são 0; médias e percentuais sem base ficam sem dados
         self.assertEqual((m.historias_fechadas, m.pontos, m.bugs_escapados), (0, 0, 0))
         self.assertEqual((m.fluxo_mediano_horas, m.homologacao_primeira, m.build_verde), (None,) * 3)
@@ -149,40 +153,64 @@ class TestSemDados(unittest.TestCase):
         gh = vazio()
         gh.respostas[('GET', f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100')] = [
             {'number': 1, 'created_at': '2026-11-02T10:00:00Z', 'labels': lab('bug'), 'body': 'nada'}]
-        m = calcular(gh, 'Sprint 3')
+        m = calcular(gh, 'marco-3')
         self.assertEqual(m.bugs_escapados, 0)
         self.assertTrue(any('Relacionada' in a for a in m.avisos))
 
     def test_erro_na_busca_de_bugs_fica_sem_dados(self):
         gh = vazio()
         gh.respostas[('GET', f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100')] =             GitHubIndisponivel('fora')
-        m = calcular(gh, 'Sprint 3')
+        m = calcular(gh, 'marco-3')
         self.assertIsNone(m.bugs_escapados)
         self.assertTrue(m.avisos)
 
-    def test_janela_vai_ate_o_fim_do_dia_em_brasilia(self):
-        r = dados_sprint()
+    def test_janela_nao_tem_fim(self):
+        r = dados_marco()
         r[('GET', f'{R}/pulls?state=all&per_page=100')] = [
-            pr(110, '2026-11-09T01:00:00Z', 'Closes #10'),    # 22:00 de segunda em Brasília: conta
-            pr(111, '2026-11-09T03:00:00Z', 'sem história')]  # 00:00 de terça em Brasília: fora
+            pr(110, '2027-02-09T01:00:00Z', 'Closes #10'),    # meses depois: ainda conta
+            pr(111, '2027-02-09T03:00:00Z', 'Closes #98')]    # cita só issue de fora do marco: não conta
         r[('GET', f'{R}/issues/110/events?per_page=100')] = []
         r[('GET', f'{R}/pulls/110/commits?per_page=100')] = commits('f1')
         r[('GET', f'{R}/commits/f1/check-runs')] = checks(('testes', 'success'))
-        m = calcular(FakeGitHub(r), 'Sprint 1')
+        m = calcular(FakeGitHub(r), 'marco-1')
         self.assertEqual(m.homologacao_primeira, 1.0)
         self.assertEqual(m.build_verde, 1.0)
-        # fluxo: último pronto-para-agente válido da #10 (11-04T00:00Z) até o merge 11-09T01:00Z
-        self.assertEqual(m.fluxo_mediano_horas, 121.0)
+        # fluxo: último pronto-para-agente válido da #10 (11-04T00:00Z) até o merge 2027-02-09T01:00Z
+        self.assertEqual(m.fluxo_mediano_horas, 2329.0)
 
-    def test_milestone_inexistente(self):
-        m = calcular(vazio(), 'Sprint 9')
-        self.assertIsNone(m.historias_fechadas)
-        self.assertTrue(m.avisos)
+    def test_etiqueta_sem_nenhuma_issue(self):
+        gh = FakeGitHub({('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): [
+            {'number': 100, 'state': 'closed', 'labels': [], 'created_at': '2026-10-01T10:00:00Z',
+             'pull_request': {}}]})   # só PR: não é issue do marco
+        m = calcular(gh, 'marco-1')
+        for campo in ('historias_fechadas', 'pontos', 'fluxo_mediano_horas', 'homologacao_primeira',
+                      'bugs_escapados', 'build_verde'):
+            self.assertIsNone(getattr(m, campo), campo)
+        self.assertEqual(m.avisos, ['Não achei issue com a etiqueta "marco-1".'])
+
+    def test_etiqueta_sem_issue_cita_a_etiqueta_pedida(self):
+        gh = FakeGitHub({('GET', f'{R}/issues?labels=marco-2&state=all&per_page=100'): []})
+        self.assertEqual(calcular(gh, 'marco-2').avisos, ['Não achei issue com a etiqueta "marco-2".'])
+
+    def test_janela_comeca_na_issue_mais_antiga_do_marco(self):
+        gh = FakeGitHub(dados_marco())
+        calcular(gh, 'marco-1')
+        consultas = [c[1] for c in gh.chamadas]
+        self.assertIn(f'{R}/issues?labels=marco-1&state=all&per_page=100', consultas)
+        # o PR com created_at de outubro não puxa a janela: os bugs são buscados desde 11-01
+        self.assertIn(f'{R}/issues?state=all&since=2026-11-01T10:00:00Z&labels=bug&per_page=100', consultas)
+
+    def test_pr_que_so_cita_issue_de_fora_do_marco_nao_entra(self):
+        r = dados_marco()
+        r[('GET', f'{R}/pulls?state=all&per_page=100')] = [pr(104, '2026-11-09T12:00:00Z', 'Closes #98')]
+        m = calcular(FakeGitHub(r), 'marco-1')
+        self.assertIsNone(m.homologacao_primeira)   # nenhum PR nas contas
+        self.assertIsNone(m.build_verde)
 
     def test_github_fora_do_ar_nao_levanta(self):
-        r = dados_sprint()
+        r = dados_marco()
         r[('GET', f'{R}/pulls?state=all&per_page=100')] = GitHubIndisponivel('fora')
-        m = calcular(FakeGitHub(r), 'Sprint 1')
+        m = calcular(FakeGitHub(r), 'marco-1')
         self.assertEqual(m.historias_fechadas, 3)
         self.assertIsNone(m.fluxo_mediano_horas)
         self.assertIsNone(m.homologacao_primeira)
@@ -191,37 +219,46 @@ class TestSemDados(unittest.TestCase):
         self.assertTrue(m.avisos)
 
     def test_erro_inesperado_nao_levanta(self):
-        r = dados_sprint()
+        r = dados_marco()
         r[('GET', f'{R}/issues/101/events?per_page=100')] = RuntimeError('boom')
-        m = calcular(FakeGitHub(r), 'Sprint 1')
+        m = calcular(FakeGitHub(r), 'marco-1')
         self.assertIsNone(m.homologacao_primeira)
         self.assertAlmostEqual(m.build_verde, 0.5)
         self.assertTrue(m.avisos)
 
-    def test_milestone_inacessivel(self):
-        gh = FakeGitHub({('GET', f'{R}/milestones?state=all&per_page=100'): GitHubIndisponivel('fora')})
-        m = calcular(gh, 'Sprint 1')
+    def test_issues_do_marco_inacessiveis(self):
+        gh = FakeGitHub({('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): GitHubIndisponivel('fora')})
+        m = calcular(gh, 'marco-1')
         self.assertIsNone(m.pontos)
         self.assertTrue(m.avisos)
 
 
 def M(**kw):
-    base = dict(sprint='Sprint 1', historias_fechadas=3, pontos=6, fluxo_mediano_horas=12.0,
+    base = dict(marco='marco-1', historias_fechadas=3, pontos=6, fluxo_mediano_horas=12.0,
                 homologacao_primeira=0.8, bugs_escapados=2, build_verde=0.5, avisos=[])
     base.update(kw)
     return Metricas(**base)
 
 
+class TestNomeDoMarco(unittest.TestCase):
+    def test_nome_para_a_pessoa(self):
+        self.assertEqual(nome_do_marco('marco-1'), 'Marco 1')
+        self.assertEqual(nome_do_marco('marco-3'), 'Marco 3')
+
+    def test_etiqueta_estranha_fica_como_veio(self):
+        self.assertEqual(nome_do_marco('abc'), 'abc')
+
+
 class TestFormatar(unittest.TestCase):
-    def test_primeira_sprint(self):
+    def test_primeiro_marco(self):
         t = formatar(M(), None)
         self.assertEqual(len(t.splitlines()), 5)
-        self.assertEqual(t.count('primeira sprint, sem comparação'), 5)
+        self.assertEqual(t.count('primeiro marco, sem comparação'), 5)
         self.assertIn('80%', t)
         self.assertIn('50%', t)
 
     def test_comparacao_com_setas(self):
-        ant = M(sprint='Sprint 0', historias_fechadas=2, pontos=4, fluxo_mediano_horas=12.0,
+        ant = M(marco='marco-0', historias_fechadas=2, pontos=4, fluxo_mediano_horas=12.0,
                 homologacao_primeira=1.0, bugs_escapados=2, build_verde=0.25)
         linhas = formatar(M(), ant).splitlines()
         self.assertIn('↑', linhas[0])   # velocidade subiu
@@ -236,7 +273,7 @@ class TestFormatar(unittest.TestCase):
         self.assertEqual(t.count('sem dados'), 5)
 
     def test_anterior_sem_dado_nao_compara(self):
-        linhas = formatar(M(), M(sprint='Sprint 0', pontos=None, historias_fechadas=None,
+        linhas = formatar(M(), M(marco='marco-0', pontos=None, historias_fechadas=None,
                                  fluxo_mediano_horas=None)).splitlines()
         self.assertNotIn('↑', linhas[0] + linhas[1])
         self.assertIn('sem comparação', linhas[1])
@@ -253,19 +290,46 @@ class TestCli(unittest.TestCase):
         return c, s.getvalue()
 
     def test_metricas(self):
-        c, t = self.rodar(['metricas', '--sprint', 'Sprint 1'], FakeGitHub(dados_sprint()))
+        c, t = self.rodar(['metricas', '--marco', 'marco-1'], FakeGitHub(dados_marco()))
         self.assertEqual(c, 0)
-        self.assertIn('primeira sprint, sem comparação', t)
+        self.assertIn('primeiro marco, sem comparação', t)
 
     def test_metricas_com_anterior(self):
-        r = dados_sprint()
-        c, t = self.rodar(['metricas', '--sprint', 'Sprint 1', '--anterior', 'Sprint 0'], FakeGitHub(r))
+        r = dados_marco()
+        r[('GET', f'{R}/issues?labels=marco-2&state=all&per_page=100')] = []
+        c, t = self.rodar(['metricas', '--marco', 'marco-1', '--anterior', 'marco-2'], FakeGitHub(r))
         self.assertEqual(c, 0)
-        self.assertNotIn('primeira sprint', t)
+        self.assertNotIn('primeiro marco', t)
+
+    def test_titulo_usa_o_nome_do_marco(self):
+        c, t = self.rodar(['metricas', '--marco', 'marco-1'], FakeGitHub(dados_marco()))
+        self.assertTrue(t.startswith('Métricas do Marco 1' + chr(10)))
+
+    def test_etiqueta_que_nao_e_de_marco_e_recusada_com_mensagem(self):
+        gh = FakeGitHub(dados_marco())
+        c, t = self.rodar(['metricas', '--marco', 'bug'], gh)
+        self.assertEqual(c, 1)
+        self.assertIn('"bug" não é uma etiqueta de marco', t)
+        self.assertIn('marco-1', t)
+        self.assertNotIn('Traceback', t)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_anterior_que_nao_e_de_marco_e_recusada(self):
+        c, t = self.rodar(['metricas', '--marco', 'marco-1', '--anterior', 'Sprint 0'], FakeGitHub(dados_marco()))
+        self.assertEqual(c, 1)
+        self.assertIn('"Sprint 0" não é uma etiqueta de marco', t)
+
+    def test_sem_marco_o_argparse_recusa(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(['metricas'], gh=FakeGitHub())
+
+    def test_sprint_nao_existe_mais(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cli.main(['metricas', '--sprint', 'Sprint 1'], gh=FakeGitHub())
 
     def test_nunca_escreve(self):
-        gh = FakeGitHub(dados_sprint())
-        self.rodar(['metricas', '--sprint', 'Sprint 1'], gh)
+        gh = FakeGitHub(dados_marco())
+        self.rodar(['metricas', '--marco', 'marco-1'], gh)
         self.assertTrue(all(m == 'GET' for m, _, _ in gh.chamadas))
 
 

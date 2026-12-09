@@ -5,7 +5,7 @@ import os
 import re
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from unittest import mock
 
@@ -291,14 +291,25 @@ class TestCli(unittest.TestCase):
         self.assertEqual(out.splitlines()[0], 'Olá, Arthur · Marco 1 · Núcleo')
         self.assertIn(f'{R}/issues?labels=marco-1&state=all&per_page=100', [c for _, c, _ in gh.chamadas])
 
-    def test_progresso_recebe_o_marco(self):
-        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)), \
-                mock.patch.object(cli, 'coletar_progresso') as coletar_, \
-                mock.patch.object(cli, 'texto_do_progresso', return_value='barras'):
-            codigo, out = rodar(['progresso'], FakeGitHub(base(), repo=REPO))
+    def test_progresso_nao_depende_do_roadmap(self):
+        with mock.patch.object(cli, 'ler_marco') as ler,                 mock.patch.object(cli, 'coletar_progresso') as coletar_,                 mock.patch.object(cli, 'texto_do_progresso', return_value='barras'):
+            codigo, out = rodar(['progresso', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
         self.assertEqual(codigo, 0)
-        self.assertEqual(coletar_.call_args[0][1], MARCO_1)
+        ler.assert_not_called()
+        self.assertEqual(coletar_.call_args[0][1:], ('Arthur',))
         self.assertIn('barras', out)
+
+    def test_configurar_nao_aceita_sprint_nem_vencimento(self):
+        for argv in (['configurar', '--sprint', 'Sprint 1'], ['configurar', '--vencimento', '2026-12-07']):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.main(argv, gh=FakeGitHub(base(), repo=REPO))
+
+    def test_configurar_sem_argumentos_simula(self):
+        gh = FakeGitHub(base(), repo=REPO)
+        codigo, out = rodar(['configurar'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Simulação: nada foi alterado', out)
+        self.assertEqual([c for c in gh.chamadas if c[0] != 'GET'], [])
 
     def test_sem_pessoa_ou_invalida(self):
         for argv in (['painel'], ['ajuda', '--pessoa', 'Maria']):

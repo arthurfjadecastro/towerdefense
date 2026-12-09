@@ -1,25 +1,24 @@
-"""Métricas da sprint (spec §10 e §13.6), calculadas do GitHub só por leitura REST.
+"""Métricas do marco (spec §10 e §13.6), calculadas do GitHub só por leitura REST.
 
-Janela da sprint: do `created_at` do milestone até o FIM DO DIA, em Brasília (UTC-3 fixo,
-sem horário de verão), da data de `due_on`: 23:59:59-03:00, isto é, 02:59:59Z do dia seguinte. Sem `due_on`, a janela não tem fim. `None` em uma métrica significa "sem dados".
+Janela do marco: do `created_at` da issue mais antiga com a etiqueta do marco (por exemplo `marco-1`),
+sem fim. `None` em uma métrica significa "sem dados".
 `calcular` nunca levanta: erro do GitHub vira `None` na métrica afetada e um aviso.
 """
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime
 from statistics import median
 
 from tools.esteira.regras import (ARTHUR, data_iso, issues_citadas, nivel_de, tamanho_de)
 
 PESOS = {'tam-P': 1, 'tam-M': 2, 'tam-G': 3}
 _RELACIONADA = re.compile(r'^\s*Relacionada:\s*#(\d+)', re.I | re.M)
-BRASILIA = timezone(timedelta(hours=-3))
 _FALHAS = ('failure', 'timed_out', 'cancelled')
 
 
 @dataclass
 class Metricas:
-    sprint: str
+    marco: str
     historias_fechadas: int | None = None
     pontos: int | None = None
     fluxo_mediano_horas: float | None = None
@@ -39,26 +38,32 @@ class _Janela:
         return quando is not None and quando >= self.inicio and (self.fim is None or quando <= self.fim)
 
 
-def _janela(milestone: dict) -> _Janela:
-    inicio = data_iso(milestone.get('created_at'))
-    if inicio is None:
-        raise ValueError('o milestone não tem data de criação')
-    due = data_iso(milestone.get('due_on'))
-    fim = datetime.combine(due.astimezone(BRASILIA).date(), time(23, 59, 59), BRASILIA) if due else None
-    return _Janela(inicio, fim, milestone['created_at'])
+def nome_do_marco(etiqueta: str) -> str:
+    """`marco-1` vira `Marco 1`; o que não segue esse formato fica como veio."""
+    achado = re.fullmatch(r'marco-(\d+)', etiqueta)
+    return f'Marco {achado.group(1)}' if achado else etiqueta
+
+
+def _janela(issues: list[dict]) -> _Janela:
+    criadas = [(data_iso(i.get('created_at')), i['created_at']) for i in issues if data_iso(i.get('created_at'))]
+    if not criadas:
+        raise ValueError('nenhuma issue do marco tem data de criação')
+    inicio, texto = min(criadas)
+    return _Janela(inicio, None, texto)
 
 
 def _lista(gh, caminho: str) -> list:
     return gh.get(caminho) or []
 
 
-def _prs_mesclados(gh, base: str, janela: _Janela) -> list[dict]:
+def _prs_mesclados(gh, base: str, janela: _Janela, numeros: set[int]) -> list[dict]:
+    """PRs mesclados na janela que citam (Closes/Fixes/Resolves) alguma issue do marco."""
     return [p for p in _lista(gh, f'{base}/pulls?state=all&per_page=100')
-            if janela.contem(data_iso(p.get('merged_at')))]
+            if janela.contem(data_iso(p.get('merged_at'))) and numeros & set(issues_citadas(p.get('body')))]
 
 
 def _historias(issues: list[dict]) -> list[dict]:
-    return [i for i in issues if not i.get('pull_request') and nivel_de(i) == 'historia']
+    return [i for i in issues if 'pull_request' not in i and nivel_de(i) == 'historia']
 
 
 def _velocidade(historias: list[dict]) -> tuple[int | None, int | None]:
@@ -96,9 +101,9 @@ def _homologacao_primeira(gh, base: str, prs: list[dict]) -> float | None:
     return de_primeira / len(prs)
 
 
-def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_milestone: list[dict],
+def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_marco: list[dict],
                     avisos: list[str]) -> int:
-    conhecidas = {i['number']: i for i in historias_do_milestone}
+    conhecidas = {i['number']: i for i in historias_do_marco}
     bugs = _lista(gh, f'{base}/issues?state=all&since={janela.inicio_txt}&labels=bug&per_page=100')
     sem_ligacao = 0
     escapados = 0
@@ -117,7 +122,7 @@ def _bugs_escapados(gh, base: str, janela: _Janela, historias_do_milestone: list
                 and (fechou is None or fechou <= nasceu)):
             escapados += 1
     if sem_ligacao:
-        avisos.append(f'{sem_ligacao} bug(s) da sprint sem a linha "Relacionada: #n": não entraram na conta.')
+        avisos.append(f'{sem_ligacao} bug(s) do marco sem a linha "Relacionada: #n": não entraram na conta.')
     return escapados
 
 
@@ -147,25 +152,25 @@ def _tentar(m: Metricas, nome: str, campos: tuple[str, ...], fn) -> None:
         setattr(m, campo, v)
 
 
-def calcular(gh, sprint: str) -> Metricas:
-    m = Metricas(sprint)
+def calcular(gh, marco: str) -> Metricas:
+    """`marco` é a etiqueta do marco (por exemplo `marco-1`)."""
+    m = Metricas(marco)
     base = f'repos/{gh.repo}'
     try:
-        marcos = [x for x in _lista(gh, f'{base}/milestones?state=all&per_page=100') if x.get('title') == sprint]
-        if not marcos:
-            m.avisos.append(f'Não achei o milestone "{sprint}".')
+        issues = [i for i in _lista(gh, f'{base}/issues?labels={marco}&state=all&per_page=100')
+                  if 'pull_request' not in i]
+        if not issues:
+            m.avisos.append(f'Não achei issue com a etiqueta "{marco}".')
             return m
-        marco = marcos[0]
-        janela = _janela(marco)
-        issues = _lista(gh, f"{base}/issues?milestone={marco['number']}&state=all&per_page=100")
+        janela = _janela(issues)
     except Exception as e:
-        m.avisos.append(f'Não consegui ler a sprint ({type(e).__name__}: {e}).')
+        m.avisos.append(f'Não consegui ler o marco ({type(e).__name__}: {e}).')
         return m
     historias = _historias(issues)
     _tentar(m, 'a velocidade', ('historias_fechadas', 'pontos'), lambda: _velocidade(historias))
     _tentar(m, 'os bugs escapados', ('bugs_escapados',), lambda: _bugs_escapados(gh, base, janela, issues, m.avisos))
     try:
-        prs = _prs_mesclados(gh, base, janela)
+        prs = _prs_mesclados(gh, base, janela, {i['number'] for i in issues})
     except Exception as e:
         m.avisos.append(f'Não consegui ler os PRs ({type(e).__name__}: {e}).')
         return m
@@ -186,7 +191,7 @@ def _linha(nome: str, texto: str | None, comparacao: str | None, tem_anterior: b
     if texto is None:
         return f'{nome}: sem dados'
     if not tem_anterior:
-        return f'{nome}: {texto} (primeira sprint, sem comparação)'
+        return f'{nome}: {texto} (primeiro marco, sem comparação)'
     return f'{nome}: {texto} ({comparacao or "sem comparação"})'
 
 
