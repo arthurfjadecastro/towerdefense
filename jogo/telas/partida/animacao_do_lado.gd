@@ -74,20 +74,29 @@ func acrescentar_tiro(atirador: int, de: Vector2, para: Vector2) -> void:
 
 
 ## Se a unidade golpeou agora, vira o golpe para o alvo do tiro dela: o da flecha com o id dela como
-## atirador, senão o da flecha nova sem atirador mais perto dela.
+## atirador (a que acabou de sair vale mais que uma antiga que chegou agora), senão o da flecha nova
+## sem atirador mais perto dela.
 func virar_quem_atirou(animacao: AnimacaoDaUnidade, agora: float) -> void:
 	if not animacao.golpeou_em(agora) or _atiradores.is_empty():
 		return
 	var pos := animacao.pos_vista
 	var escolhido := -1
 	var menor := INF
+	var chegou := -1
+	var saiu := -1
 	for i in _atiradores.size():
 		if _atiradores[i] == animacao.id:
-			escolhido = i
-			break
-		if _atiradores[i] == 0 and _tiros_de[i] != Vector2.INF and _tiros_de[i].distance_to(pos) < menor:
+			if _tiros_de[i] != Vector2.INF:
+				saiu = i
+				break
+			chegou = i
+		elif _atiradores[i] == 0 and _tiros_de[i] != Vector2.INF and _tiros_de[i].distance_to(pos) < menor:
 			menor = _tiros_de[i].distance_to(pos)
 			escolhido = i
+	if saiu >= 0:
+		escolhido = saiu
+	elif chegou >= 0:
+		escolhido = chegou
 	if escolhido >= 0:
 		animacao.virar_o_golpe_para(_tiros_para[escolhido] - pos)
 

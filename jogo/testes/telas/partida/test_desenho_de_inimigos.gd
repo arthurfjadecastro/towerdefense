@@ -408,6 +408,31 @@ func test_montar_de_novo_esquece_as_flechas_da_partida_anterior() -> void:
 	assert_eq(desenho.animacao_do_inimigo(1).direcao, DirecaoDaArte.LESTE)
 
 
+## No mesmo quadro chega uma flecha antiga do arqueiro (o evento diz quem ela atingiu) e sai uma nova
+## dele para outro lado: ele vira para onde atirou agora.
+func test_flecha_nova_do_arqueiro_vale_mais_que_a_antiga_que_chegou() -> void:
+	var partida := Partida.new(fase)
+	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	var arqueiro := _arqueiro_que_golpeia()
+	var ponto := desenho.ponto_desenhado(1)
+	var de := Vector2(ponto.x, ponto.z)
+	var atingida := tropa.unidades[0]
+	atingida.pos = de + Vector2(-6, 0)
+	var tropas := add_child_autofree(DesenhoDeTropas.new()) as DesenhoDeTropas
+	tropas.folhas = folhas
+	tropas.atualizar(partida.tropas.em_campo, 0.0)
+	desenho.desenho_de_tropas = tropas
+	var chegou := Evento.new()
+	chegou.tipo = Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE
+	chegou.inimigo = arqueiro.id
+	chegou.valor = atingida.id
+	desenho.receber_eventos([chegou] as Array[Evento])
+	desenho.receber_flechas(_flecha(2, arqueiro.id, de, de + Vector2(10, 0)))
+	desenho.atualizar(_lista([arqueiro]), 0.0, 0.05)
+	assert_eq(desenho.animacao_do_inimigo(1).estado, E.ATACAR)
+	assert_eq(desenho.animacao_do_inimigo(1).direcao, DirecaoDaArte.LESTE, "a flecha nova, não a que chegou (oeste)")
+
+
 func test_quem_morre_vira_corpo_na_tinta_dele_e_quem_chega_ao_castelo_some_na_hora() -> void:
 	var morre := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 3)
 	var chega := _inimigo(2, 1, 5.0)
