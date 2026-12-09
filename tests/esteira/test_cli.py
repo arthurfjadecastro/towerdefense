@@ -753,10 +753,12 @@ class TestSkills(unittest.TestCase):
         for nome, texto in self._skills():
             self.assertIsNone(proibido.search(texto), f'{nome} usa comando gh por GraphQL')
 
-    def test_fechar_sprint_atende_por_palavras(self):
-        texto = dict(self._skills())['fechar-sprint']
+    def test_fechar_marco_atende_por_palavras(self):
+        texto = dict(self._skills())['fechar-marco']
         self.assertNotIn('disable-model-invocation', texto)
-        self.assertIn('fechar sprint', texto.split('---')[1].lower())
+        cab = texto.split('---')[1].lower()
+        for g in ('fechar marco', 'fechar o marco', 'fim do marco'):
+            self.assertIn(g, cab)
 
 
 class TestPacote(unittest.TestCase):

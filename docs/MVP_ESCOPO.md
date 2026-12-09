@@ -93,7 +93,7 @@ Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 
 Tudo do GDD §2.3 e §20 fica fora, sem descarte: deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes, elites e chefes; ramificações finais de tropa e torre; tipos de dano; formação e postura; tropa extra; campanha e mapa; fases livres; tela de preparação; Melhorias e estrelas gastáveis; XP de herói; diamantes, loja e monetização; filmes; online; som e música.
 
-**Regra de escopo (GDD §2):** nada novo entra no MVP sem critério de validação próprio. Ideia nova durante uma sprint vai para o backlog futuro, a menos que corrija algo do marco em andamento (ver [ROADMAP.md](ROADMAP.md), seção "Como o roadmap se adapta").
+**Regra de escopo (GDD §2):** nada novo entra no MVP sem critério de validação próprio. Ideia nova vai para `futuro`, a menos que corrija algo do marco em andamento: aí entra na fila como `entrada` (ver [ROADMAP.md](ROADMAP.md), seção "Como o roadmap se adapta").
 
 ## 6. Pronto para teste (vale para cada marco)
 

@@ -4,9 +4,9 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 | Fonte | Responde | Onde |
 |---|---|---|
-| Este arquivo | Marcos, sprint atual, objetivo, o que vem depois, ajustes feitos | `docs/ROADMAP.md` |
+| Este arquivo | Marcos, marco atual, a fila, ajustes feitos | `docs/ROADMAP.md` |
 | Escopo do MVP | O que entra e o que fica fora | [`docs/MVP_ESCOPO.md`](MVP_ESCOPO.md) |
-| Issues + milestone | Tarefas, responsável, status, links | GitHub → Issues (milestone = sprint) |
+| Issues + etiquetas | Tarefas, responsável, status, links | GitHub → Issues (etiqueta `marco-N` = marco) |
 | GDD | Regras do jogo | `GGD oficial/` |
 | Tutorial da esteira | Como trabalhar: comandos, etiquetas, roteiros, primeiros passos | [`docs/TUTORIAL.md`](TUTORIAL.md) |
 
@@ -14,12 +14,32 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 ## Marcos do MVP
 
+O trabalho avança por marcos. Só se sai de um marco quando o "Sai quando" dele está cumprido. Não existe "Marco 0": a preparação (decisões, projeto Godot, link de teste no celular) foi feita dentro do Marco 1.
+
 | Marco | Objetivo | Sai quando | Status |
 |---|---|---|---|
-| 0 · Preparação | Decisões confirmadas, projeto Godot, link de teste no celular | Link abre no celular de vocês dois | **Em andamento** |
-| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Teste do Marco 1 feito e registrado | Planejado |
+| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Ajustes do núcleo esgotados e teste do Marco 1 com veredito | **Em andamento**: jogável na main desde 2026-12-09, em ajustes |
 | 2 · Eras | Eras e evoluções; Ouro vira disputa | Teste do Marco 2 feito | Planejado |
 | 3 · MVP completo | Herói, Favor, tutorial | Teste completo do GDD §2.5 com veredito | Planejado |
+
+### Pontos de ouro
+
+As cenas que mostram que o marco chegou lá.
+
+**Marco 1 · Núcleo**
+
+- (a) Abrir o link no celular e jogar a praia de Troia inteira, da primeira tropa até a tela de resultado (atingido).
+- (b) Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1: produzir tropas é escolha ou tarefa?
+
+**Marco 2 · Eras**
+
+- (a) O jogador junta Ouro, sobe o castelo de era e sente que isso custou uma torre.
+- (b) O jogador evolui infantaria, arqueiro e cavalaria, e o Ouro vira disputa entre torre, era e evolução.
+
+**Marco 3 · MVP completo**
+
+- (a) O herói entra em campo, segura dois inimigos, morre, e o jogador decide se gasta Favor para trazê-lo de volta.
+- (b) Uma pessoa que nunca viu o jogo joga só com as dicas da fase, e o teste completo dá o veredito do MVP.
 
 ---
 
@@ -34,16 +54,15 @@ Este arquivo diz **para onde vamos e em que ordem**. O dia a dia (quem faz o qu�
 
 ---
 
-## Próximas sprints (horizonte, não compromisso)
+## A fila
 
-| Horizonte | O que | Gatilho para começar |
-|---|---|---|
-| Próxima | Simulação do combate com testes (P0-07); as 10 ondas (P0-03) | Tabela de status v0 pronta |
-| Depois | Interface mínima (P0-06); Marco 1 jogável | Simulação passando nos testes |
-| Depois | Teste do Marco 1 | Marco 1 jogável no link |
-| Mais adiante | Marcos 2 e 3 | Veredito do teste do Marco 1 |
+A esteira é um Kanban: uma fila de atividades, com ordem conhecida. Não há prazo por ciclo; o horizonte é o marco atual.
 
-Datas só existem para a sprint atual. As demais ganham data quando entram como sprint.
+Cada issue anda por estas etapas, nesta ordem: `entrada`, `refinando`, `pronto-para-agente`, `em-andamento`, `testes-automaticos`, `homologacao`, `homologado`. A etiqueta `refazer` faz a issue voltar para o trabalho; `futuro` guarda a issue para depois.
+
+**A próxima atividade** é a issue aberta com `pronto-para-agente`, sem `bloqueado` e sem depender de issue ainda aberta ("bloqueada por #n"), de maior prioridade (P0 antes de P1, P1 antes de P2, e assim por diante; sem prioridade, vem depois da P3). No empate, vem a de menor número, a mais antiga. Vale para toda issue autorizada, do marco atual ou sem marco. Épico (`epico`) e pedido de resposta (`decisao`) não entram na fila.
+
+Só o Arthur põe `pronto-para-agente`. O painel do "oi" mostra a fila por etapa e a próxima atividade.
 
 ---
 
@@ -53,39 +72,40 @@ O roadmap muda por evidência, não por calendário. Três momentos mexem nele:
 
 ### 1. Todo dia, no briefing (só aponta, não muda)
 
-O briefing compara o andamento com o tempo e avisa quando:
+O briefing avisa quando:
 
-- passou da metade da sprint e menos de um terço dos itens fechou;
 - um item está `bloqueado` há mais de 2 dias;
-- uma decisão pendente trava um item da sprint;
+- uma decisão pendente trava um item autorizado;
 - o link de teste está quebrado (último build falhou).
 
 Quem decide o ajuste são vocês.
 
-### 2. Quando chega uma ideia ou mudança no meio da sprint
+### 2. Quando chega uma ideia ou mudança
 
 | Situação | Para onde vai |
 |---|---|
-| Não tem a ver com o marco atual | Issue com label `futuro`, sem milestone. Não entra na sprint |
-| Corrige algo que está sendo feito agora e é pequeno | Entra na sprint, registrado no item afetado |
+| Não tem a ver com o marco atual | Issue com a etiqueta `futuro`. Não entra na fila de execução |
+| É do marco atual | Entra na fila como `entrada`, é refinada e só é executada com `pronto-para-agente` |
 | Muda o objetivo do marco | Para tudo e decide junto: replanejar ou adiar |
-| Tem dúvida real se funciona | Vira hipótese a testar (label `hipotese`) |
+| Tem dúvida real se funciona | Vira hipótese a testar (etiqueta `hipotese`) |
 
-### 3. No fechamento da sprint (`/fechar-sprint`)
+### 3. No fechamento do marco (`/fechar-marco`)
 
-1. Fecha o milestone; o que ficou aberto volta para o backlog ou vai para a próxima sprint, com o motivo.
-2. Registra o que se aprendeu (testes, surpresas).
-3. Revê o horizonte acima: muda a ordem se a evidência pedir.
-4. Abre a próxima sprint: objetivo, itens e milestone.
-5. Acrescenta uma linha no histórico abaixo.
+Fechar um marco é raro e só acontece com o "ok" do Arthur e do John.
 
-**Regra dos testes de marco:** se um teste derruba uma hipótese principal (H-01 a H-03), o próximo marco **não começa**. A próxima sprint volta ao núcleo.
+1. Confere o "Sai quando" do marco atual e o que ficou aberto: cada issue aberta fica (e o marco não fecha), passa para o marco seguinte ou vai para `futuro`, com o motivo.
+2. Registra o que se aprendeu (testes, surpresas) e o que atrapalhou, que vira issue `processo`.
+3. Atualiza a seção "Marco atual" com o marco seguinte e o status na tabela "Marcos do MVP".
+4. Acrescenta uma linha no histórico abaixo.
+
+**Regra dos testes de marco:** se um teste derruba uma hipótese principal (H-01 a H-03), o próximo marco **não começa**. O trabalho volta ao núcleo.
 
 ---
 
 ## Histórico de ajustes
 
-| Data | Sprint | O que mudou | Por quê |
+| Data | Marco | O que mudou | Por quê |
 |---|---|---|---|
+| 2026-12-09 | 1 | Saem as sprints; a esteira vira Kanban por marcos; o Marco 1 entrou na main e segue em ajustes | Decisão do Arthur (#211) |
 | 2026-12-03 | 1 | Esteira publicada; Sprint 1 criada no GitHub; a história "decisões D1–D11" virou 11 pedidos de resposta; "Revisão crítica de gameplay" no backlog futuro (#34) | Publicação da esteira (#1) |
 | 2026-12-01 | 1 | Roadmap criado; MVP em 3 marcos + preparação | Propostas P0 e escopo v1.0 |

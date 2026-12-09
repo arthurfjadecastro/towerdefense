@@ -13,11 +13,11 @@ description: Menu do dia do Tower Defense Tactics, entrada principal da esteira.
    - Testar: `testar`
    - O que está comigo, Ver o que espera o Arthur, Revisar PR do John: `pendencias`
    - Andamento completo: `briefing`
-   - Como estamos na sprint (barras de progresso): `progresso`
+   - Como estamos no marco (barras de progresso): `progresso`
    - Adicionar algo novo: `novo`
-   - Fechar a sprint: `fechar-sprint`
+   - Fechar o marco: `fechar-marco` (só aparece quando o marco atual não tem issue aberta)
    - Ajuda: `ajuda`
    - Ver o que quebrou: `testar` (mostra o último build)
-   - Gestão e Ver o que o PC está fazendo: mostre o que o `briefing` já traz e diga o que ainda não existe.
+   - Gestão (riscos, decisões, roadmap) e Ver o que o PC está fazendo: mostre o que o `briefing` já traz e diga o que ainda não existe.
 
 Esta skill só lê: nunca escreve no GitHub.

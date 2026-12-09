@@ -7,7 +7,7 @@
 | Vale para | Marco 1 (tropas sem evolução, uma torre, inimigos fracos em 3 níveis) |
 | Data | 2026-12-04 |
 
-**Papel deste arquivo:** é a fonte única dos números de combate do Marco 1. As regras continuam no GDD. Quando a simulação do combate nascer (próxima sprint), ela lê estes números; se um número mudar, muda aqui primeiro.
+**Papel deste arquivo:** é a fonte única dos números de combate do Marco 1. As regras continuam no GDD. A simulação do combate usa estes números; se um número mudar, muda aqui primeiro.
 
 **De onde vieram os números:** só a meta do caso base foi decidida (John, D9). Todo o resto é proposta do Claude, montada para caber nas faixas do GDD §11.6 e bater com a meta do John. O John ajusta o que quiser; as tabelas da seção 4 mostram na hora o efeito de cada número.
 
@@ -118,7 +118,7 @@ Calculado com as fórmulas da seção 1 a partir das tabelas da seção 3. Se um
 
 - **Evoluções de tropa e eras:** Marco 2. O GDD §11.6 já dá a faixa (defesa +10 a +25 e ataque +10% a +20% por nível).
 - **Herói (Heitor):** Marco 3.
-- **Lista das 10 ondas** (quantos inimigos, de que nível, em que rota): próxima sprint (P0-03).
+- **Lista das 10 ondas** (quantos inimigos, de que nível, em que rota): não está aqui; é o item P0-03 do Marco 1.
 - **Medidas do mapa** (tamanho real dos raios, comprimento das rotas, pontos de torre): pendentes no GDD §19. O raio e a velocidade aqui são relativos.
 - **Efeito da 2ª evolução da torre:** pendente (seção 3.2).
 - **Recompensa por abate:** fica no GDD §4.2 (15 a 20 de Comida e 8 a 10 de Ouro por fraco).

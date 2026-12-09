@@ -1,9 +1,9 @@
 ---
 name: progresso
-description: Mostra em que pé está a sprint, com barras de progresso e percentuais. Use quando disserem "progresso", "como estamos na sprint", "em que pé estamos", "barras" ou "percentual".
+description: Mostra em que pé está o marco, com barras de progresso e percentuais. Use quando disserem "progresso", "como estamos no marco", "em que pé estamos", "barras" ou "percentual".
 ---
 
-# Progresso da sprint
+# Progresso do marco
 
 1. Se a pessoa é desconhecida, pergunte "Arthur ou John?" uma vez por sessão.
 2. Rode `python tools/esteira.py progresso --pessoa <Arthur|John>` (em Mac/Linux, `python3`).
@@ -13,7 +13,6 @@ description: Mostra em que pé está a sprint, com barras de progresso e percent
    - Homologação do Marco N: quantas dessas histórias já foram testadas e aprovadas por gente.
    - Decisões: quantos pedidos de decisão já foram respondidos e fechados.
    - PRs com testes verdes: quantas propostas de mudança abertas estão com os testes automáticos passando. "Pendente" quer dizer que os testes ainda estão rodando.
-   - Sprint: quantos itens da sprint atual já foram fechados.
    - Falta entregar: as histórias que ainda não chegaram lá.
    - Esperando decisão: os pedidos abertos e quem ainda não respondeu.
    - PRs com teste falhando: mudanças que precisam de conserto antes de seguir.

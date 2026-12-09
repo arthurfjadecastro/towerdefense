@@ -13,15 +13,15 @@ Jogo mobile de tower defense tático (Godot, Android). Equipe: Arthur e John, co
 |---|---|
 | Regras do jogo | `GGD oficial/` (GDD vigente) |
 | O que entra no MVP | `docs/MVP_ESCOPO.md` |
-| Marcos, sprint atual e ajustes | `docs/ROADMAP.md` |
-| Tarefas e status | GitHub Issues (milestone = sprint) |
+| Marcos, marco atual, a fila e ajustes | `docs/ROADMAP.md` |
+| Tarefas e status | GitHub Issues (etiqueta `marco-N` = marco) |
 | Tutorial: comandos, etiquetas, roteiros, primeiros passos | `docs/TUTORIAL.md` |
 
 Uma informação, um lugar: os outros arquivos apontam, não copiam.
 
 ## Regra de ouro
 
-**Só o Arthur autoriza (`pronto-para-agente`) e aprova.** John e o agente do PC nunca colocam `pronto-para-agente`, `aprovado-arthur` nem fazem merge. Ideia nova entra como issue (`entrada`/`futuro`), nunca direto na sprint. **Voz final por área:** Arthur na parte técnica; John na parte de negócio e regras do jogo. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
+**Só o Arthur autoriza (`pronto-para-agente`) e aprova.** John e o agente do PC nunca colocam `pronto-para-agente`, `aprovado-arthur` nem fazem merge. Ideia nova entra como issue (`entrada`/`futuro`), nunca direto para a execução. **Voz final por área:** Arthur na parte técnica; John na parte de negócio e regras do jogo. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
 
 ## Comandos (skills em `.claude/skills/`)
 
@@ -31,7 +31,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `briefing` | briefing, o que rolou, onde estamos |
 | `novo` | quero adicionar, tive uma ideia, achei um bug, mudança |
 | `pendencias` | pendências, o que está comigo, lista |
-| `progresso` | progresso, como estamos na sprint, em que pé estamos, barras |
+| `progresso` | progresso, como estamos no marco, em que pé estamos, barras |
 | `testar` | testar, o que tem pra testar, link de teste |
 | `homologar` | homologar, testei o #N, homologação |
 | `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois |
@@ -39,9 +39,9 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `aprovar` | aprovar, pode fazer merge, ok no #N (só Arthur) |
 | `refinar` | refinar, refinar o #N, detalhar |
 | `rastrear` | rastrear, de onde veio, o que liga o #N |
-| `metricas` | métricas, como estamos indo (sem skill própria: rodado a partir de `pendencias`; também no `fechar-sprint`) |
+| `metricas` | métricas, como estamos indo (sem skill própria: rodado a partir de `pendencias`; também no `fechar-marco`) |
 | `ajuda` | ajuda, help, como avanço |
-| `fechar-sprint` | fechar sprint |
+| `fechar-marco` | fechar marco |
 
 ## Scrum Master
 
@@ -71,7 +71,8 @@ Onde os dois plugins se repetem (TDD, debug, revisão), vale a skill da tabela.
 
 ## Regras
 
-- Ideia nova não vira tarefa da sprint automaticamente: siga a tabela "Quando chega uma ideia" do ROADMAP.
+- Ideia nova não entra na fila de execução automaticamente: siga a tabela "Quando chega uma ideia" do ROADMAP.
+- Fila (Kanban): a próxima atividade é a autorizada (`pronto-para-agente`) de maior prioridade e, no empate, a mais antiga. Não há ciclo com prazo: o horizonte é o marco atual do `docs/ROADMAP.md`.
 - Escopo do MVP só muda com o "ok" de Arthur ou John, registrado no `docs/MVP_ESCOPO.md`.
 - Commits citam a issue (`#12`) e, quando feitos numa sessão na nuvem, levam o trailer `Feito-por: Arthur` ou `Feito-por: John`.
 - Não declare algo pronto sem ter testado; diga o que foi testado e como.
