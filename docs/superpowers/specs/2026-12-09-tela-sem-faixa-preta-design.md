@@ -60,7 +60,7 @@ Decisão técnica minha (o Arthur delegou a execução); o John confere no celul
 
 ### Marca da pausa tática
 
-Sai dos 96 px de baixo. Vira uma faixa logo abaixo da barra do topo, na largura da tela, por cima do mar, que não recebe toque. Mesmo texto de hoje.
+**Correção de 09/12, depois da revisão:** a marca fica onde sempre esteve, nos 96 px de baixo da tela (a folga que os painéis presos à base já deixam para ela), agora por cima do chão atrás da muralha em vez do fundo vazio. A primeira ideia, uma faixa logo abaixo da barra do topo, cobria o alto dos sinalizadores e do mapa nas telas de até 1920. A marca não recebe toque e não pode cobrir rota, portão, caixa do castelo, ponto de torre, sinalizador nem tropa parada no portão, em nenhuma altura de 1440 a 3000. Mesmo texto de hoje.
 
 ### Pausa e velocidade no topo
 
@@ -78,7 +78,7 @@ Sai dos 96 px de baixo. Vira uma faixa logo abaixo da barra do topo, na largura 
   - em 1920 o mapa jogável ocupa pelo menos a altura de tela que ocupava (1462 px).
 - Pausa e velocidade: área de toque mínima de 120; não se sobrepõem a Vidas, Comida, Ouro, Menu nem ao texto da onda; continuam ligados às mesmas ações; visíveis com painel aberto; o toque neles não chega ao mapa.
 - A varredura de 1440 a 3000 que protege rotas, portão e pontos de torre continua valendo para Bandeira e Castelo.
-- A marca da pausa tática aparece abaixo da barra do topo e fora do caminho do toque.
+- A marca da pausa tática fica na faixa de baixo, não recebe toque e não cobre rota, portão, castelo, ponto de torre, sinalizador nem tropa parada no portão, de 1440 a 3000.
 
 ### Documentos
 
