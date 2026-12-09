@@ -20,12 +20,11 @@ var _quadros := 0
 func montar(folhas: FolhasDasUnidades, ponto: Vector3) -> void:
 	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.INFANTARIA)
 	if arte != null:
-		var estado := AnimacaoDaUnidade.Estado.MORRER
 		var corpo := PecaDeArte.nova(true)
 		corpo.name = "Corpo"
-		corpo.texture = arte.textura(estado, DirecaoDaArte.SUL)
-		corpo.region_rect = arte.regiao(estado, DirecaoDaArte.SUL, 0)
-		corpo.pixel_size = folhas.tamanho_do_pixel_da_arte()
+		var morto := AnimacaoDaUnidade.new(0, arte, 0.0, Vector2.ZERO, 0, 0.0)
+		morto.morrer(0.0)
+		PecaDeArte.pintar(corpo, arte, morto, 0.0, folhas.tamanho_do_pixel_da_arte())
 		corpo.modulate = INVISIVEL
 		corpo.position = ponto
 		corpo.visible = true
@@ -33,12 +32,8 @@ func montar(folhas: FolhasDasUnidades, ponto: Vector3) -> void:
 	var caixa := MeshInstance3D.new()
 	caixa.name = "Transparente"
 	caixa.mesh = BoxMesh.new()
-	# As mesmas opções do material da travessia; a cor é um parâmetro e não troca o shader.
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = INVISIVEL
-	caixa.material_override = material
+	# A cor é um parâmetro e não troca o shader: alfa 0 compila o mesmo da travessia.
+	caixa.material_override = DesenhoDosAvisos.material_sem_luz(INVISIVEL)
 	caixa.position = ponto
 	add_child(caixa)
 
