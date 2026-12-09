@@ -32,7 +32,7 @@
 
 ---
 
-### Tarefa 1: o painel lê o marco no lugar da sprint
+### Task 1: o painel lê o marco no lugar da sprint
 
 **Arquivos:**
 - Modificar: `tools/esteira/painel.py`, `tools/esteira/cli.py` (só o que chama o painel: `_painel`/`coletar`, bloco final do `pendencias`, `_ajuda`, `progresso` na linha que chama `ler_sprint`), `.claude/hooks/briefing.py`
@@ -95,7 +95,7 @@ def test_ler_marco_sem_o_arquivo_devolve_vazio(self): ... # {} para caminho inex
 
 ---
 
-### Tarefa 2: as linhas FILA e PRÓXIMA DA FILA
+### Task 2: as linhas FILA e PRÓXIMA DA FILA
 
 **Arquivos:**
 - Modificar: `tools/esteira/painel.py`
@@ -133,7 +133,7 @@ def test_painel_sem_autorizada_diz_nenhuma_atividade_autorizada(self):
 
 ---
 
-### Tarefa 3: progresso, métricas e configuração por marco
+### Task 3: progresso, métricas e configuração por marco
 
 **Arquivos:**
 - Modificar: `tools/esteira/progresso.py`, `tools/esteira/metricas.py`, `tools/esteira/configurar.py`, `tools/esteira/cli.py`
@@ -155,7 +155,7 @@ def test_painel_sem_autorizada_diz_nenhuma_atividade_autorizada(self):
 
 ---
 
-### Tarefa 4: skills, documentos e o teste de guarda
+### Task 4: skills, documentos e o teste de guarda
 
 **Arquivos:**
 - Apagar: `.claude/skills/fechar-sprint/`
