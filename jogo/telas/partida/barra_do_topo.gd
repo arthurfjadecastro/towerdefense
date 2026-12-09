@@ -3,6 +3,9 @@ extends MarginContainer
 ## A barra do topo da partida (GDD §13): Vidas, Comida e Ouro e o botão Menu; embaixo, o texto da
 ## onda e, à direita dele, Pausa e velocidade (#199); no modo de carga, as medidas. Só mostra: quem a
 ## abastece é a tela, a cada quadro, e quem liga Pausa e velocidade é a `LigacaoDasPausas`.
+##
+## A linha da onda também mostra o aviso de modo (pausa tática, #199; modo bandeira, #200), em destaque,
+## no lugar do texto da onda: um jeito só, `mostrar_o_aviso`, para os dois.
 
 ## Os toques em Pausa e na velocidade (#199).
 signal pausa_pedida
@@ -15,8 +18,19 @@ const LARGURA_DO_MENU := 200
 const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
 const SEPARACAO := 16
-## Com a pausa tática ligada, a linha da onda mostra este texto, na cor de destaque (#199).
+## Os avisos de modo que a linha da onda mostra no lugar do texto da onda. Com mais de um ligado, vale o
+## primeiro de `PRIORIDADE_DOS_AVISOS`.
+enum Aviso { NENHUM, PAUSA_TATICA, MODO_BANDEIRA }
+const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA, Aviso.MODO_BANDEIRA]
 const TEXTO_DA_PAUSA_TATICA := "Pausa tática: olhe o mapa, sem dar ordens"
+const TEXTO_DO_MODO_BANDEIRA := "Toque no mapa para pôr a bandeira. Toque nela para cancelar."
+## O aviso, mais longo que o texto da onda, usa uma fonte menor para caber em duas linhas ao lado de
+## Pausa e velocidade (o do modo bandeira, em 40, pediria três).
+const TAMANHO_DO_AVISO := 34
+const TEXTOS_DOS_AVISOS := {
+	Aviso.PAUSA_TATICA: TEXTO_DA_PAUSA_TATICA,
+	Aviso.MODO_BANDEIRA: TEXTO_DO_MODO_BANDEIRA,
+}
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
 
@@ -31,9 +45,11 @@ var refeitos := 0
 ## Quantas vezes os textos de Pausa e velocidade foram refeitos (só quando mudam).
 var textos_do_tempo_refeitos := 0
 var _velocidade_mostrada := 1
-## O texto da onda de agora, guardado mesmo enquanto a pausa tática o tira da linha.
+## O texto da onda de agora, guardado mesmo enquanto um aviso o tira da linha.
 var _texto_da_onda := ""
-var _pausa_tatica := false
+## Os avisos ligados agora (o que a linha mostra é o de maior prioridade entre eles).
+var _avisos_ligados: Array[Aviso] = []
+var _aviso_mostrado := Aviso.NENHUM
 
 ## Pausa e velocidade, lado a lado, à direita da linha da onda; quem os liga é a `LigacaoDasPausas`,
 ## pelos sinais.
@@ -137,7 +153,7 @@ func definir_textos_do_tempo(da_pausa: String, velocidade: int) -> void:
 	_velocidade.text = "%dx" % velocidade
 
 
-## Pausa e velocidade à vista ou não (com a partida encerrada saem, como a barra de ações).
+## Pausa e velocidade à vista ou não (com a partida encerrada saem).
 func mostrar_o_tempo(visivel: bool) -> void:
 	_grupo_do_tempo.visible = visivel
 
@@ -182,22 +198,41 @@ func atualizar(partida: Partida) -> void:
 		_onda_segundos = segundos
 		_texto_da_onda = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos)
 		refeitos += 1
-		if not _pausa_tatica:
+		if _aviso_mostrado == Aviso.NENHUM:
 			onda.text = _texto_da_onda
 
 
-## Com a pausa tática ligada, a linha da onda mostra `TEXTO_DA_PAUSA_TATICA` na cor de destaque da
-## interface (a da tropa selecionada); ao desligar, volta o texto da onda de agora. Só mexe quando muda.
-func mostrar_a_pausa_tatica(ligada: bool) -> void:
-	if ligada == _pausa_tatica:
+## Liga ou desliga o aviso `qual`. Com algum ligado, a linha da onda mostra o de maior prioridade, na
+## cor de destaque da interface (a da tropa selecionada) e em `TAMANHO_DO_AVISO`; sem nenhum, volta o
+## texto da onda de agora, na cor e no tamanho de sempre. Só mexe na linha quando o que ela mostra muda.
+func mostrar_o_aviso(qual: Aviso, ligado: bool) -> void:
+	if qual == Aviso.NENHUM or _avisos_ligados.has(qual) == ligado:
 		return
-	_pausa_tatica = ligada
-	if ligada:
-		onda.text = TEXTO_DA_PAUSA_TATICA
-		onda.add_theme_color_override("font_color", DesenhoDeTropas.COR_DO_DESTAQUE)
+	if ligado:
+		_avisos_ligados.append(qual)
 	else:
+		_avisos_ligados.erase(qual)
+	var vencedor := Aviso.NENHUM
+	for cada in PRIORIDADE_DOS_AVISOS:
+		if _avisos_ligados.has(cada):
+			vencedor = cada
+			break
+	if vencedor == _aviso_mostrado:
+		return
+	_aviso_mostrado = vencedor
+	if vencedor == Aviso.NENHUM:
 		onda.text = _texto_da_onda
 		onda.remove_theme_color_override("font_color")
+		onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	else:
+		onda.text = TEXTOS_DOS_AVISOS[vencedor]
+		onda.add_theme_color_override("font_color", DesenhoDeTropas.COR_DO_DESTAQUE)
+		onda.add_theme_font_size_override("font_size", TAMANHO_DO_AVISO)
+
+
+## O aviso que a linha da onda mostra agora (`NENHUM`: o texto da onda).
+func aviso_a_vista() -> Aviso:
+	return _aviso_mostrado
 
 
 ## O texto da linha da onda. Antes da primeira onda convida a tocar no sinalizador; depois, a onda

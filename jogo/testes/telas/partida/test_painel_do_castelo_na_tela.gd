@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
@@ -39,7 +40,7 @@ func _painel(tela: TelaPartida) -> PainelDoCastelo:
 
 
 func _abrir(tela: TelaPartida) -> PainelDoCastelo:
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	tela._process(0.05)
 	return _painel(tela)
 
@@ -65,7 +66,7 @@ func test_painel_comeca_escondido_e_o_botao_provisorio_saiu() -> void:
 	assert_null(tela.get_node_or_null("%BotaoTropaProvisorio"))
 
 
-func test_toque_no_castelo_e_o_botao_abrem_e_o_chao_nao() -> void:
+func test_toque_no_castelo_abre_e_o_chao_nao() -> void:
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
 	assert_false(_painel(tela).visible, "chão fora do castelo")
@@ -80,9 +81,6 @@ func test_toque_no_castelo_e_o_botao_abrem_e_o_chao_nao() -> void:
 	_painel(tela).visible = false
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(5, 4)))
 	assert_true(_painel(tela).visible, "corpo do castelo")
-	_painel(tela).visible = false
-	tela.get_node("%BotaoCastelo").pressed.emit()
-	assert_true(_painel(tela).visible, "botão")
 
 
 func test_clique_de_verdade_no_castelo_abre_o_painel() -> void:
@@ -238,9 +236,10 @@ func test_abrir_um_painel_fecha_o_outro_e_a_bandeira_fecha_os_dois() -> void:
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 	tela.tocar_sinalizador(0, 5000)
 	_abrir(tela)
-	tela.get_node("%BotaoBandeira").pressed.emit()
+	tela.get_node("%BotaoBandeiraDoPainel").pressed.emit()
 	assert_false(_painel(tela).visible)
 	assert_false(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
 
 
 func test_fechar_e_reabrir_mantem_a_montagem() -> void:
@@ -261,8 +260,8 @@ func test_partida_encerrada_fecha_o_painel_e_ele_nao_abre_mais() -> void:
 	assert_false(_painel(tela).visible)
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
 	assert_false(_painel(tela).visible)
-	tela.get_node("%BotaoCastelo").pressed.emit()
-	assert_false(_painel(tela).visible)
+	_abrir(tela)
+	assert_false(_painel(tela).visible, "nem pela base do corpo")
 
 
 func test_com_o_painel_aberto_a_area_do_mapa_nao_muda() -> void:
@@ -295,14 +294,16 @@ func test_painel_aberto_nao_cobre_os_sinalizadores_nos_celulares() -> void:
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
 
 
+## No modo bandeira o toque no castelo põe a bandeira (test_roteador_do_toque.gd); abrir o painel por
+## outro caminho (o dono dos painéis) sai do modo.
 func test_abrir_o_painel_sai_do_modo_bandeira() -> void:
 	var tela := await _montar()
-	tela.get_node("%BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
 	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	assert_true(tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO))
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 	assert_true(_painel(tela).visible)
-	assert_false(tela.get_node("%FaixaDoModo").visible)
+	assert_eq((tela.get_node("%BarraDoTopo") as BarraDoTopo).aviso_a_vista(), BarraDoTopo.Aviso.NENHUM)
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
 	assert_eq(tela.partida.comandos.size(), 0, "o toque seguinte não move a bandeira")
 
@@ -383,20 +384,7 @@ func test_bandeira_do_painel_fecha_o_painel_e_entra_no_modo_bandeira() -> void:
 	tela.get_node("%BotaoBandeiraDoPainel").pressed.emit()
 	assert_false(_painel(tela).visible)
 	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
-	assert_true(tela.get_node("%FaixaDoModo").visible)
-
-
-func test_a_barra_de_acoes_some_com_o_painel_aberto_e_volta_ao_fechar() -> void:
-	var tela := await _montar()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-	_abrir(tela)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	tela.get_node("%BotaoFecharCastelo").pressed.emit()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-	_abrir(tela)
-	tela.partida.desistir()
-	tela._process(0.0)
-	assert_false(tela.get_node("%BarraDeAcoes").visible, "partida encerrada")
+	assert_eq(tela.get_node("%Onda").text, "Toque no mapa para pôr a bandeira. Toque nela para cancelar.")
 
 
 func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:

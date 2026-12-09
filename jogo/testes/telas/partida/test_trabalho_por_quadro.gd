@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # refazem texto nenhum e uma mudança refaz uma vez só. O molde é o `regeracoes()` do DesenhoDeTorres.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 
@@ -105,7 +106,8 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	var tela := await _montar()
 	tela.partida.economia.comida = 1000
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	_quadros(tela, 2)
 	var castelo: LigacaoDoCastelo = tela._castelo
 	var antes := castelo.refeitos

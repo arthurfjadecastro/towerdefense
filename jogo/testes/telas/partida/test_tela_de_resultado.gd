@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # A tela de resultado (GDD §3.4): vitória com estrelas ou derrota, com o resumo da partida.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
@@ -228,12 +229,11 @@ func test_com_o_resultado_na_tela_a_partida_nao_avanca_mais() -> void:
 
 func test_o_resultado_fecha_o_que_estava_aberto() -> void:
 	var tela := await _montar()
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	tela.partida.desistir()
 	tela._process(0.0)
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
 	assert_ne(tela.get_node("%Onda").text, "Pausa tática: olhe o mapa, sem dar ordens", "sem a marca da pausa")
 	assert_false(tela.get_node("%GrupoDoTempo").visible, "Pausa e velocidade somem com o fim (#199)")
 
@@ -243,13 +243,13 @@ func test_o_resultado_fecha_o_que_estava_aberto() -> void:
 func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_tras() -> void:
 	var tela := await _montar()
 	tela._mostrar_fim()
-	tela.get_node("%BarraDeAcoes").visible = true
 	await wait_process_frames(2)
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 	var alvos: Array[Vector2] = [
 		tela.get_node("%BotaoMenu").get_global_rect().get_center(),
 		tela.get_node("%BotaoVelocidade").get_global_rect().get_center(),
-		tela.get_node("%BotaoCastelo").get_global_rect().get_center(),
+		ToqueDireto.ponto_do_castelo(tela),
+		ToqueDireto.ponto_da_bandeira(tela),
 		tela.vista.na_tela(tela.partida.mapa.portao),
 		tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]),
 	]
@@ -268,6 +268,7 @@ func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_
 	assert_eq(tela.partida.relogio.velocidade, 1, "a velocidade não mudou")
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(tela.get_node("%CardDaTorre").visible)
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "a bandeira não respondeu")
 
 
 func test_o_resultado_cobre_a_tela_nas_quatro_alturas_e_o_botao_tem_120_de_altura() -> void:

@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Selecionar uma tropa com o dedo, ver o raio e mandá-la para um ponto (GDD §5.3, §5.4 e §11.1).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const AMARELO := Color(1, 0.9, 0.2)
@@ -300,15 +301,6 @@ func test_clique_pelo_viewport_na_tropa_seleciona() -> void:
 	assert_eq(tela.tropa_selecionada, 1)
 
 
-func test_clique_pelo_viewport_num_botao_da_barra_nao_manda_ordem() -> void:
-	for nome in ["%BotaoBandeira", "%BotaoCastelo"]:
-		var tela := await _montar()
-		var tropa := _tropa_no_ponto(tela)
-		tela.tocar_no_mapa(_centro(tela, tropa))
-		await _clicar(tela.get_node(nome).get_global_rect().get_center())
-		assert_eq(_ordens(tela).size(), 0, nome)
-
-
 func test_clique_pelo_viewport_no_chao_manda_a_ordem() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
@@ -317,37 +309,52 @@ func test_clique_pelo_viewport_no_chao_manda_a_ordem() -> void:
 	assert_eq(_ordens(tela).size(), 1)
 
 
+## Com a tropa selecionada o toque no castelo é ordem (#200): o painel abre por outro caminho.
 func test_abrir_o_painel_do_castelo_tira_a_selecao() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	assert_true(tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO))
 	assert_eq(tela.tropa_selecionada, 0)
 	tela._process(0.05)
 	assert_false(tela.desenho_da_selecao.raio_visivel())
 
 
+## Com a tropa selecionada o toque na bandeira é ordem (#200), e o modo só entra pelo painel do castelo,
+## que já tirou a seleção; a regra de tirar a seleção ao entrar continua no dono dos painéis.
 func test_entrar_no_modo_bandeira_tira_a_selecao() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.get_node("%BotaoBandeira").pressed.emit()
+	assert_true(tela._paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA))
 	assert_eq(tela.tropa_selecionada, 0)
+
+
+func test_com_a_tropa_selecionada_o_toque_na_bandeira_e_ordem_e_nao_entra_no_modo() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_no_ponto(tela)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	ToqueDireto.tocar_na_bandeira(tela)
+	assert_eq(_ordens(tela).size(), 1)
+	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
 
 func test_no_modo_bandeira_o_toque_na_tropa_nao_seleciona() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
-	tela.get_node("%BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
+	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	assert_eq(tela.tropa_selecionada, 0)
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "o toque moveu a bandeira, como antes")
+	assert_eq(tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_bandeira").size(), 1)
 
 
 func test_com_o_painel_aberto_o_toque_na_tropa_acima_dele_seleciona() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(_castelo_aberto(tela))
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	assert_eq(tela.tropa_selecionada, 1)
@@ -419,10 +426,10 @@ func test_o_pior_texto_da_selecao_cabe_na_largura_da_faixa() -> void:
 	assert_lte(_largura_do_texto(texto), 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
 
 
-## A faixa fica na área reservada de baixo: não cruza a barra do topo, a barra de ações nem os
-## sinalizadores, e a linha da onda e os sinalizadores não saem do lugar com ela.
+## A faixa fica embaixo: não cruza a barra do topo nem os sinalizadores, e a linha da onda e os
+## sinalizadores não saem do lugar com ela.
 ## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
-func test_a_faixa_da_selecao_nao_cruza_a_barra_de_acoes_nem_os_sinalizadores_e_nada_se_mexe() -> void:
+func test_a_faixa_da_selecao_nao_cruza_a_barra_do_topo_nem_os_sinalizadores_e_nada_se_mexe() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
 		var tela := await _montar(altura, true)
 		var barra: Control = tela.get_node("%BarraDoTopo")
@@ -442,8 +449,6 @@ func test_a_faixa_da_selecao_nao_cruza_a_barra_de_acoes_nem_os_sinalizadores_e_n
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
 		assert_lte(_largura_do_texto(texto), texto.get_global_rect().size.x, "o texto cabe em %d" % altura)
 		assert_false(rect.intersects(barra.get_global_rect()), "fora da barra do topo em %d" % altura)
-		for grupo in tela.get_node("%BarraDeAcoes").retangulos():
-			assert_false(rect.intersects(grupo), "fora dos grupos de botões em %d" % altura)
 		assert_eq(onda.get_global_rect(), antes_da_onda, "a linha da onda não mexe em %d" % altura)
 		var i := 0
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
@@ -461,7 +466,8 @@ func test_abrir_um_painel_de_baixo_tira_a_selecao_e_a_faixa_some() -> void:
 	var abrir := {
 		"card": func() -> void: tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-10, -10))),
 		"onda": func() -> void: tela.tocar_sinalizador(0, 1000),
-		"castelo": func() -> void: tela.get_node("%BotaoCastelo").pressed.emit(),
+		# Com a tropa selecionada o toque no castelo é ordem (#200): o painel abre pelo dono.
+		"castelo": func() -> void: tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO),
 	}
 	for qual: String in abrir:
 		tela.tocar_no_mapa(_centro(tela, tropa))
@@ -491,6 +497,8 @@ func test_a_faixa_da_selecao_nao_engole_o_toque() -> void:
 func test_tropa_de_2_sozinha_e_selecionada_a_50_px_do_centro() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
+	# Sozinha: a bandeira, que também é alvo (#200) e ficou no ponto da tropa, vai para outra rota.
+	tela.partida.tropas.mover_bandeira(Vector2(-15, 0))
 	var centro := _centro(tela, tropa)
 	for desvio in [Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50)]:
 		tela.tocar_no_mapa(centro + desvio)
@@ -509,6 +517,9 @@ func test_com_a_partida_encerrada_o_toque_na_tropa_nao_seleciona() -> void:
 # T7 (#117): a tropa em marcha mostra o raio onde ela vai defender e o texto diz que ela anda.
 
 const TEXTO_ANDANDO := "andando (não luta até chegar)"
+## A altura que a tela reservava embaixo para a faixa do modo, antes do #200 (184 + 8): a faixa da seleção
+## com o pior texto, em duas linhas, continua cabendo nela.
+const ALTURA_MAXIMA_DA_FAIXA := 192.0
 
 
 ## Seleciona a tropa, manda para o canto da rota 1 e a seleciona de novo, já em marcha.
@@ -619,12 +630,12 @@ func test_o_pior_texto_com_andando_cabe_na_faixa_sem_corte() -> void:
 	assert_true(cabe_em_uma_linha or texto.get_line_count() >= 2, "o que não cabe numa linha quebra, não é cortado")
 	assert_eq(texto.get_visible_line_count(), texto.get_line_count(), "nenhuma linha cortada")
 	assert_lte(texto.get_global_rect().size.x, 1080.0 - 2.0 * TelaPartida.MARGEM_LATERAL)
-	assert_lte(faixa.get_global_rect().size.y, float(TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA), "cabe na área reservada")
+	assert_lte(faixa.get_global_rect().size.y, ALTURA_MAXIMA_DA_FAIXA, "não cresce além de duas linhas")
 	assert_lte(faixa.get_global_rect().end.y, 1920.0)
 
 
 ## O texto mais longo possível (tropa 10, 10 unidades das três linhas, andando) quebra em duas linhas e a
-## faixa fica no lugar certo já no primeiro quadro, sem cruzar a barra de ações nem os sinalizadores.
+## faixa fica no lugar certo já no primeiro quadro, sem cruzar a barra do topo nem os sinalizadores.
 ## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_muda_do_1o_ao_2o_quadro() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
@@ -652,8 +663,6 @@ func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_mu
 		var rect := primeiro
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d" % altura)
 		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "fora da barra do topo em %d" % altura)
-		for grupo in tela.get_node("%BarraDeAcoes").retangulos():
-			assert_false(rect.intersects(grupo), "fora dos grupos de botões em %d" % altura)
 		var sinalizadores: Array[Node] = tela.get_node("%Sinalizadores").get_children()
 		assert_gt(sinalizadores.size(), 0, "há sinalizador para conferir em %d (antes da 1ª onda há o de começar)" % altura)
 		assert_true((sinalizadores[0] as Control).visible, "e ele está visível em %d" % altura)

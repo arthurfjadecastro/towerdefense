@@ -319,7 +319,8 @@ func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> 
 
 
 ## #200: com tropa selecionada, só a área de movimento é destino: o círculo do castelo (raio 5 na
-## fase de teste) e a faixa de até meia largura da rota (1 u) mais 1 u do eixo de alguma rota.
+## fase de teste) e a faixa de até meia largura da rota (1 u) mais 1 u do eixo de alguma rota. Tudo
+## lido da ficha da fase (portão, raio, rotas e largura), um lugar só.
 func test_area_de_movimento_e_o_circulo_e_a_rota_com_folga_de_1_u() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
@@ -338,6 +339,14 @@ func test_area_de_movimento_e_o_circulo_e_a_rota_com_folga_de_1_u() -> void:
 		Vector2(-15, -15): false, # areia entre rotas
 		Vector2(-15, -28.5): false, # mar
 		Vector2.INF: false, # fora do chão
+		# Perto da curva da rota 2, em (25, 0): por fora, a distância é até o ponto da curva.
+		Vector2(26.3, 1.3): true, # 1,84 u da curva
+		Vector2(26.5, 1.5): false, # 2,12 u da curva
+		Vector2(23.5, -1.5): true, # por dentro da curva, 1,5 u de cada trecho
+		# Na junção da rota 1 com o círculo, em (-5, 0): fora do círculo, a 2 u do fim da rota.
+		Vector2(-5, 2.0): true, # 5,39 u do portão, 2 u do fim da rota
+		Vector2(-5, 2.05): false, # logo depois
+		Vector2(-5.6, 1.9): true, # 1,99 u do fim da rota, fora do círculo
 	}
 	for ponto: Vector2 in casos:
 		assert_eq(vista.esta_na_area_de_movimento(ponto), casos[ponto], "%s" % ponto)

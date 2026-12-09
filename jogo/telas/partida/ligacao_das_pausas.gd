@@ -14,7 +14,6 @@ var menu: MenuDePausa
 
 var _partida: Partida
 var _barra: BarraDoTopo
-var _acoes: BarraDeAcoes
 var _torres: LigacaoDasTorres
 var _pausa_anterior := Relogio.Pausa.NENHUMA
 ## A escuta do `visibilitychange` da página (só no export web); guardada para não ser coletada.
@@ -23,11 +22,9 @@ var _escuta: JavaScriptObject
 
 ## Cria o menu de pausa como filho da `tela`, que é a dona dos nomes únicos, e liga Pausa e velocidade
 ## da barra do topo.
-func _init(partida: Partida, barra: BarraDoTopo, acoes: BarraDeAcoes, torres: LigacaoDasTorres,
-		tela: Control) -> void:
+func _init(partida: Partida, barra: BarraDoTopo, torres: LigacaoDasTorres, tela: Control) -> void:
 	_partida = partida
 	_barra = barra
-	_acoes = acoes
 	_torres = torres
 	menu = MenuDePausa.new()
 	tela.add_child(menu)
@@ -42,10 +39,9 @@ func _init(partida: Partida, barra: BarraDoTopo, acoes: BarraDeAcoes, torres: Li
 func atualizar() -> void:
 	var relogio := _partida.relogio
 	var tatica := relogio.pausa == Relogio.Pausa.TATICA
-	_barra.mostrar_a_pausa_tatica(tatica)
+	_barra.mostrar_o_aviso(BarraDoTopo.Aviso.PAUSA_TATICA, tatica)
 	_barra.definir_textos_do_tempo("Continuar" if tatica else "Pausa", relogio.velocidade)
 	_barra.mostrar_o_tempo(_partida.em_curso())
-	_acoes.desligar_as_ordens(not relogio.aceita_comandos())
 	_torres.atualizar_o_card()
 	var entrou := tatica and _pausa_anterior == Relogio.Pausa.NENHUMA
 	_pausa_anterior = relogio.pausa

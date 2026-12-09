@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Construir e evoluir a torre tocando no ponto do mapa, e ver a torre e as flechas (GDD §9 e §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
@@ -292,7 +293,7 @@ func test_abrir_o_card_fecha_o_painel_da_onda_e_o_do_castelo() -> void:
 	_tocar_ponto(tela, PONTO_0)
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 	assert_true(_card(tela).visible)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(_card(tela).visible, "abrir o painel do castelo fecha o card")
 	_tocar_ponto(tela, PONTO_0)
@@ -311,23 +312,14 @@ func test_abrir_o_painel_da_onda_ou_tocar_no_castelo_fecha_o_card() -> void:
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 
 
-func test_o_botao_bandeira_fecha_o_card() -> void:
+func test_tocar_na_bandeira_fecha_o_card() -> void:
 	var tela := await _montar()
 	_tocar_ponto(tela, PONTO_0)
-	tela.get_node("%BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
 	assert_false(_card(tela).visible)
 	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
 	_tocar_ponto(tela, PONTO_0)
 	assert_false(_card(tela).visible, "no modo bandeira o ponto de torre não abre o card")
-
-
-func test_a_barra_de_acoes_some_com_o_card_aberto_e_volta_ao_fechar() -> void:
-	var tela := await _montar()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-	_tocar_ponto(tela, PONTO_0)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	tela.get_node("%BotaoFecharCard").pressed.emit()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
 
 
 func test_em_pausa_tatica_comprar_e_recusado_e_o_card_continua() -> void:

@@ -1,5 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+
 
 func test_abre_na_tela_inicial() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
@@ -39,7 +41,8 @@ func test_sem_caminho_salvar_preset_nao_cria_nem_muda_o_arquivo_do_aparelho() ->
 	p.caminho_dos_presets = ""
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	var tela: TelaPartida = p.tela_atual
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	tela.get_node("%Carta0").pressed.emit()
 	tela.get_node("%Carta0").pressed.emit()
 	tela.get_node("%BotaoSalvarPreset").pressed.emit()

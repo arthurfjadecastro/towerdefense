@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # a decisão do pedido #69: só olhar o mapa e tocar em tropas e torres para ver as informações).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 const PONTO_0 := Vector2(-10, -10)
@@ -157,7 +158,7 @@ func test_a_velocidade_vale_tambem_em_pausa_tatica_e_volta_ao_continuar() -> voi
 
 func test_pausar_fecha_o_painel_do_castelo_e_o_painel_da_onda() -> void:
 	var tela := await _montar()
-	_botao(tela, "BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
@@ -170,11 +171,11 @@ func test_pausar_fecha_o_painel_do_castelo_e_o_painel_da_onda() -> void:
 
 func test_pausar_no_modo_bandeira_volta_ao_modo_normal() -> void:
 	var tela := await _montar()
-	_botao(tela, "BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
 	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
-	assert_false(tela.get_node("%FaixaDoModo").visible)
+	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a linha mostra a pausa, não o aviso do modo")
 
 
 func test_o_card_da_torre_fica_aberto_so_para_olhar() -> void:
@@ -211,8 +212,7 @@ func test_em_pausa_tatica_o_toque_no_vazio_fecha_o_card_e_a_selecao() -> void:
 
 
 func test_com_o_card_aberto_o_menu_continua_ao_alcance_e_a_pausa_pelo_relogio_vale() -> void:
-	# A barra de ações some com o card aberto; a pausa feita por outro caminho (o menu) já
-	# deixa o card em modo de olhar no quadro seguinte.
+	# A pausa feita por outro caminho (o menu) já deixa o card em modo de olhar no quadro seguinte.
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))
 	tela.partida.relogio.pausar_tatica()
@@ -264,8 +264,8 @@ func test_em_pausa_tatica_o_toque_no_castelo_nao_abre_o_painel() -> void:
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.portao))
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
-	_botao(tela, "BotaoCastelo").pressed.emit()
-	assert_false(tela.get_node("%PainelDoCastelo").visible, "nem pelo botão da barra")
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_false(tela.get_node("%PainelDoCastelo").visible, "nem pela base do corpo")
 
 
 func test_em_pausa_tatica_o_toque_no_sinalizador_nao_abre_o_painel_da_onda_nem_chama_a_onda() -> void:
@@ -277,10 +277,10 @@ func test_em_pausa_tatica_o_toque_no_sinalizador_nao_abre_o_painel_da_onda_nem_c
 	assert_false(tela.partida.ondas.ja_comecou())
 
 
-func test_em_pausa_tatica_o_botao_bandeira_nao_entra_no_modo_bandeira() -> void:
+func test_em_pausa_tatica_tocar_na_bandeira_nao_entra_no_modo_bandeira() -> void:
 	var tela := await _montar()
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
-	_botao(tela, "BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 
 
@@ -305,7 +305,7 @@ func test_depois_de_continuar_a_ordem_para_a_tropa_volta_a_valer() -> void:
 
 
 ## #199: Pausa e velocidade ficam na segunda linha da barra do topo, à direita, ao lado do texto da
-## onda; Bandeira e Castelo continuam no canto de baixo, no grupo dos comandos.
+## onda.
 func test_pausa_e_velocidade_ficam_na_segunda_linha_da_barra_do_topo_a_direita() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
@@ -332,33 +332,6 @@ func test_pausa_e_velocidade_ficam_na_segunda_linha_da_barra_do_topo_a_direita()
 				_botao(tela, "BotaoVelocidade").get_global_rect().position.x, "lado a lado, Pausa primeiro")
 		assert_almost_eq(_botao(tela, "BotaoVelocidade").get_global_rect().end.x, 1080.0 - BarraDoTopo.MARGEM_LATERAL, 1.0,
 				"encostado na margem da direita em %d" % altura)
-
-
-func test_a_barra_de_acoes_fica_so_com_bandeira_e_castelo_fora_do_portao_e_dos_pontos_de_torre() -> void:
-	for altura in ALTURAS:
-		var tela := await _montar(altura)
-		var acoes: BarraDeAcoes = tela.get_node("%BarraDeAcoes")
-		for nome in NOMES_DO_TEMPO:
-			assert_false(acoes.is_ancestor_of(_botao(tela, nome)), "%s saiu da barra de ações" % nome)
-		var grupos: Array[Rect2] = acoes.retangulos()
-		for nome in ["BotaoBandeira", "BotaoCastelo"]:
-			var rect := _botao(tela, nome).get_global_rect()
-			assert_gte(rect.size.y, 120.0, "%s alto o bastante em %d" % [nome, altura])
-			assert_gte(rect.size.x, 120.0)
-			var no_grupo := false
-			for grupo in grupos:
-				no_grupo = no_grupo or grupo.encloses(rect)
-			assert_true(no_grupo, "%s dentro do grupo em %d" % [nome, altura])
-		for grupo in grupos:
-			assert_true(Rect2(0, 0, 1080, altura).encloses(grupo), "dentro da tela em %d (%s)" % [altura, grupo])
-			assert_false(grupo.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
-		# Nenhum botão cobre o que o jogador precisa tocar: o portão do castelo e os pontos de torre.
-		var alvos: Array[Vector2] = [tela.vista.na_tela(tela.partida.mapa.portao)]
-		for ponto in tela.partida.mapa.pontos_de_torre:
-			alvos.append(tela.vista.na_tela(ponto))
-		for alvo in alvos:
-			for nome in ["BotaoBandeira", "BotaoCastelo"]:
-				assert_false(_botao(tela, nome).get_global_rect().has_point(alvo), "%s cobre %s em %d" % [nome, alvo, altura])
 
 
 ## Os textos que a linha da onda mostra, montados pela própria `BarraDoTopo.texto_da_onda`: o convite
@@ -414,14 +387,12 @@ func test_com_o_castelo_ou_o_card_abertos_pausa_e_velocidade_continuam_visiveis_
 	for qual in ["castelo", "card"]:
 		var tela := await _montar()
 		if qual == "castelo":
-			_botao(tela, "BotaoCastelo").pressed.emit()
+			ToqueDireto.tocar_no_castelo(tela)
 			assert_true(tela.get_node("%PainelDoCastelo").visible)
 		else:
 			tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))
 			assert_true(_card(tela).visible)
 		await wait_process_frames(1)
-		for nome in ["BotaoBandeira", "BotaoCastelo"]:
-			assert_false(_botao(tela, nome).is_visible_in_tree(), "%s some com o %s aberto" % [nome, qual])
 		for nome in NOMES_DO_TEMPO:
 			assert_true(_botao(tela, nome).is_visible_in_tree(), "%s visível com o %s aberto" % [nome, qual])
 		await _clicar(_botao(tela, "BotaoVelocidade").get_global_rect().get_center())
@@ -434,7 +405,7 @@ func test_com_o_castelo_ou_o_card_abertos_pausa_e_velocidade_continuam_visiveis_
 func test_o_toque_em_pausa_ou_na_velocidade_nao_chega_ao_mapa() -> void:
 	# No modo bandeira: o toque nos botões não move a bandeira.
 	var tela := await _montar()
-	_botao(tela, "BotaoBandeira").pressed.emit()
+	ToqueDireto.tocar_na_bandeira(tela)
 	await _clicar(_botao(tela, "BotaoVelocidade").get_global_rect().get_center())
 	assert_eq(_comandos(tela, &"mover_bandeira").size(), 0, "a bandeira não se move")
 	assert_eq(tela.partida.relogio.velocidade, 2)
@@ -578,7 +549,7 @@ func test_de_1440_a_3000_ligar_a_pausa_tatica_nao_poe_nada_por_cima_do_mapa() ->
 
 
 ## Os controles à vista na tela, com o retângulo de cada um (os que cobrem a tela inteira sem pegar
-## toque, como os sinalizadores e a barra de ações, são só caixas e ficam de fora).
+## toque, como os sinalizadores, são só caixas e ficam de fora).
 func _controles_a_vista(tela: TelaPartida) -> Dictionary:
 	var vistos := {}
 	for no in tela.find_children("*", "Control", true, false):

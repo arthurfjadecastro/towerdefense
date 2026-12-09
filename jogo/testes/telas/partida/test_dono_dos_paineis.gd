@@ -32,28 +32,30 @@ func _montar() -> TelaPartida:
 	return tela
 
 
-## Abre `qual` do jeito que o jogador abre.
+## Abre `qual`. O castelo e a bandeira, pelo dono: no modo bandeira, o toque do jogador no castelo
+## põe a bandeira lá em vez de abrir o painel (test_roteador_do_toque.gd); o que se confere aqui é a
+## exclusão entre os painéis. O card e a onda, como o jogador abre.
 func _abrir(tela: TelaPartida, qual: Painel) -> void:
 	match qual:
-		Painel.CASTELO:
-			tela.get_node("%BotaoCastelo").pressed.emit()
+		Painel.CASTELO, Painel.BANDEIRA:
+			assert_true(tela._paineis.abrir(qual), "abre %s" % Painel.find_key(qual))
 		Painel.CARD_DA_TORRE:
 			# Direto na ligação das torres: no modo bandeira o roteador manda o toque para a bandeira.
 			tela._torres.tocar(tela.vista.na_tela(PONTO_DE_TORRE))
 		Painel.ONDA:
 			_agora_ms += 5000
 			tela.tocar_sinalizador(0, _agora_ms)
-		Painel.BANDEIRA:
-			tela.get_node("%BotaoBandeira").pressed.emit()
 
 
-## Os quatro painéis, na ordem do enum, como estão na tela agora.
+## Os quatro painéis, na ordem do enum, como estão na tela agora (o modo bandeira, pelo aviso na linha
+## da onda).
 func _visiveis(tela: TelaPartida) -> Array[bool]:
+	var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
 	return [
 		tela.get_node("%PainelDoCastelo").visible,
 		tela.get_node("%CardDaTorre").visible,
 		tela.get_node("%PainelDaOnda").visible,
-		tela.get_node("%FaixaDoModo").visible and tela.modo == TelaPartida.Modo.BANDEIRA,
+		barra.aviso_a_vista() == BarraDoTopo.Aviso.MODO_BANDEIRA and tela.modo == TelaPartida.Modo.BANDEIRA,
 	]
 
 
@@ -77,15 +79,7 @@ func test_abrir_cada_painel_com_cada_outro_aberto_fecha_o_outro() -> void:
 	assert_eq(DonoDosPaineis.PAINEIS.size(), 4, "a matriz cobre os quatro painéis")
 
 
-func test_a_barra_de_acoes_some_com_o_castelo_o_card_ou_a_onda_abertos_e_nao_com_a_bandeira() -> void:
-	var tela := await _montar()
-	for qual in DonoDosPaineis.PAINEIS:
-		_abrir(tela, qual)
-		var cobre := qual != Painel.BANDEIRA
-		assert_eq(tela.get_node("%BarraDeAcoes").visible, not cobre, "barra com %s aberto" % Painel.find_key(qual))
-
-
-func test_fechar_sem_argumento_fecha_todos_e_devolve_a_barra() -> void:
+func test_fechar_sem_argumento_fecha_todos() -> void:
 	var tela := await _montar()
 	for qual in DonoDosPaineis.PAINEIS:
 		_abrir(tela, qual)
@@ -93,7 +87,6 @@ func test_fechar_sem_argumento_fecha_todos_e_devolve_a_barra() -> void:
 		assert_eq(_visiveis(tela), [false, false, false, false] as Array[bool], Painel.find_key(qual))
 		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
 		assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
-		assert_true(tela.get_node("%BarraDeAcoes").visible)
 
 
 func test_fechar_um_painel_deixa_os_outros_como_estao() -> void:
@@ -145,7 +138,6 @@ func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
 		tela._paineis.fechar_o_que_esta_aberto()
 		assert_eq(_visiveis(tela), [false, false, false, false] as Array[bool], Painel.find_key(qual))
 		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
-		assert_true(tela.get_node("%BarraDeAcoes").visible, "a barra volta: %s" % Painel.find_key(qual))
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
 	tela._selecao.tropa = tela.partida.tropas.em_campo.back().id
@@ -153,49 +145,31 @@ func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
 	assert_eq(tela.tropa_selecionada, 0)
 
 
-func test_fechar_o_painel_da_onda_devolve_a_barra_pelo_botao_fechar_e_pelo_dono() -> void:
+## #200: o modo bandeira avisa quem o mostra (a linha da onda e o realce da bandeira) em toda entrada e
+## saída, uma vez por mudança.
+func test_o_dono_avisa_cada_entrada_e_saida_do_modo_bandeira() -> void:
+	var tela := await _montar()
+	var avisos: Array[bool] = []
+	tela._paineis.modo_bandeira_mudou.connect(func(ligado: bool) -> void: avisos.append(ligado))
+	_abrir(tela, Painel.BANDEIRA)
+	_abrir(tela, Painel.BANDEIRA)
+	_abrir(tela, Painel.ONDA)
+	tela._paineis.fechar()
+	_abrir(tela, Painel.BANDEIRA)
+	tela._paineis.fechar_o_que_esta_aberto()
+	_abrir(tela, Painel.BANDEIRA)
+	tela.partida.relogio.pausar_tatica()
+	tela._paineis.fechar_o_que_da_ordem()
+	assert_eq(avisos, [true, false, true, false, true, false] as Array[bool])
+
+
+## O que sobrou dos testes da barra de ações (#200): o painel da onda fecha pelo botão Fechar e ao pedir
+## a onda por ele.
+func test_o_painel_da_onda_fecha_pelo_botao_fechar_e_ao_pedir_a_onda() -> void:
 	var tela := await _montar()
 	_abrir(tela, Painel.ONDA)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
 	tela.get_node("%BotaoFecharOnda").pressed.emit()
-	assert_true(tela.get_node("%BarraDeAcoes").visible, "pelo botão Fechar")
-	_abrir(tela, Painel.ONDA)
-	tela._paineis.fechar(Painel.ONDA)
-	assert_true(tela.get_node("%BarraDeAcoes").visible, "pelo dono dos painéis")
-
-
-func test_a_barra_volta_depois_de_antecipar_e_com_a_onda_trocando_de_painel() -> void:
-	var tela := await _montar()
+	assert_eq(tela._paineis.aberto(), Painel.NENHUM, "pelo botão Fechar")
 	_abrir(tela, Painel.ONDA)
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_false(tela.get_node("%PainelDaOnda").visible, "o painel fecha ao pedir a onda")
-	assert_true(tela.get_node("%BarraDeAcoes").visible, "e a barra volta")
-	_abrir(tela, Painel.ONDA)
-	_abrir(tela, Painel.CASTELO)
-	assert_false(tela.get_node("%BarraDeAcoes").visible, "castelo no lugar da onda: barra continua escondida")
-	_abrir(tela, Painel.ONDA)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-
-
-func test_a_pausa_tatica_fecha_a_onda_e_a_barra_volta_com_os_botoes_de_ordem_desligados() -> void:
-	var tela := await _montar()
-	_abrir(tela, Painel.ONDA)
-	tela.partida.relogio.pausar_tatica()
-	tela._paineis.fechar_o_que_da_ordem()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-	tela.partida.relogio.retomar()
-	_abrir(tela, Painel.ONDA)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	tela._paineis.fechar()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-
-
-func test_a_onda_aberta_depois_do_modo_bandeira_tira_o_modo_e_esconde_a_barra() -> void:
-	var tela := await _montar()
-	_abrir(tela, Painel.BANDEIRA)
-	assert_true(tela.get_node("%BarraDeAcoes").visible, "no modo bandeira a barra fica")
-	_abrir(tela, Painel.ONDA)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	tela._paineis.fechar()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)

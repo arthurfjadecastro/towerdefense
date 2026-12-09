@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 var _caminho := ""
@@ -36,7 +37,7 @@ func _montar(caminho: String, fase: FichaFase = null) -> TelaPartida:
 
 
 func _abrir(tela: TelaPartida) -> void:
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	tela._process(0.05)
 
 

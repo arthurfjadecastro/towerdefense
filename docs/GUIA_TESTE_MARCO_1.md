@@ -35,10 +35,10 @@
 
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima e, à direita, **Pausa** e **1x** (a velocidade). Pausa e velocidade ficam sempre à vista, mesmo com um painel aberto.
 - O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
-- No canto de baixo da direita do mapa, onde não passa rota, ficam os comandos (**Bandeira** em cima e **Castelo** embaixo). Eles não cobrem nenhuma rota, então as tropas paradas no fim delas ficam à vista e o toque nelas funciona.
-- **Bandeira** e **Castelo** somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
-- O castelo fica embaixo, no fim das três rotas.
-- A bandeira é a pequena bandeira amarela no mapa. No começo ela está no portão do castelo.
+- O castelo fica embaixo, no fim das três rotas, com a etiqueta **Castelo** na muralha, acima do portão. Toque no castelo para abrir o painel de treinar (a etiqueta some enquanto o painel está aberto).
+- A bandeira é a bandeira amarela no mapa, com um disco amarelo no pé. No começo ela está no portão do castelo, com o pano acima das tropas que esperam ali. Toque no pano para escolher outro lugar para ela.
+- Não há botões de castelo nem de bandeira: os dois são tocados direto no mapa.
+- Tocar fora fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
 
 ### Começar a primeira onda
 
@@ -52,32 +52,32 @@ Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda
 
 A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
 
-1. Toque em **Bandeira** (no canto de baixo da direita ou dentro do painel do castelo).
-2. Embaixo aparece "Toque no mapa para mover a bandeira".
+1. Toque no pano da bandeira, no mapa (ou em **Bandeira**, dentro do painel do castelo).
+2. O disco no pé da bandeira fica maior e mais claro, e a linha da onda, no alto, mostra em amarelo "Toque no mapa para pôr a bandeira. Toque nela para cancelar.".
 3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo.
 4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
 
-Para desistir de mover, toque em **Cancelar**.
+Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou ligar a pausa tática também desiste. Com uma tropa selecionada, o toque na bandeira não muda a bandeira: manda a tropa para lá.
 
 ### Treinar uma tropa
 
-1. Toque em **Castelo**.
+1. Toque no castelo (na muralha ou na etiqueta **Castelo**).
 2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade.
 3. A linha de cima do painel mostra quantas unidades e quanto custa.
 4. Toque no botão grande **Confirmar**. Só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
    - com a bandeira no portão: **A tropa espera no portão**;
    - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
 5. O botão fica apagado com uma só unidade (**Mínimo de 2 unidades**) ou quando a Comida não chega (**Falta Comida**).
-6. Comprou com a bandeira no portão? A linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque em **Fechar**, toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
+6. Comprou com a bandeira no portão? A linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque na tropa no portão (selecioná-la fecha o painel) e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
 7. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
 
 Carta vermelha: falta Comida. Carta apagada: a tropa já tem 10.
 
-Tocar no próprio castelo também abre o painel, mas só sem tropa selecionada: com uma tropa selecionada, o toque no castelo manda a tropa para lá.
+O toque no castelo abre o painel só sem tropa selecionada: com uma tropa selecionada, ele manda a tropa para o portão.
 
 ### Repetir a última tropa
 
-1. Abra o **Castelo**.
+1. Toque no castelo.
 2. Toque em **Repetir**. Compra na hora uma tropa igual à última e manda para a bandeira.
 3. Com a bandeira no portão, a tropa repetida também espera no portão, e a linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Com a bandeira numa rota, ela vai sozinha para lá.
 4. Toque em **Fechar**.
@@ -86,7 +86,7 @@ Tocar no próprio castelo também abre o painel, mas só sem tropa selecionada: 
 
 Os presets começam vazios ("(vazio)"). As cartas só aceitam o que a Comida paga: salve o preset quando tiver Comida para montá-lo.
 
-1. Abra o **Castelo** e monte a tropa nas cartas.
+1. Toque no castelo e monte a tropa nas cartas.
 2. Toque em **Salvar preset**.
 3. Toque no preset onde quer guardar ("Salvar em ...").
 4. Toque em **Limpar** se não quiser comprar agora.
@@ -96,11 +96,11 @@ O preset fica guardado no aparelho para a próxima partida.
 
 ### Mandar uma tropa para outro lugar
 
-1. Toque na tropa. Aparece o círculo do alcance e, embaixo, o que ela tem.
-2. Toque no lugar para onde ela deve ir (pode ser o castelo).
+1. Toque na tropa. Aparece o círculo do alcance e, embaixo, o que ela tem. Se havia um painel ou card aberto, ele fecha.
+2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro do círculo do castelo (tocar no castelo ou na bandeira manda para lá).
 3. A tropa vai até lá sem parar.
 
-Tocar de novo na tropa selecionada tira a seleção.
+Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lugar (a areia entre as rotas, o mar) também tira, sem mandar a tropa.
 
 ### Construir e evoluir uma torre
 
@@ -108,7 +108,7 @@ Tocar de novo na tropa selecionada tira a seleção.
 2. O card mostra o que a torre faz e o preço.
 3. Toque em **Construir (300 de Ouro)**.
 4. Para evoluir, toque na torre e depois em **Evoluir**. Com tropas paradas bem ao lado da torre, vale o que estiver mais perto do seu dedo: toque no meio da torre para abrir o card e no meio da tropa para selecioná-la.
-5. Toque em **Fechar** para sair do card.
+5. Toque em **Fechar**, ou fora do card, para sair dele.
 
 Se faltar Ouro, o card diz "Falta Ouro" e o botão fica apagado.
 

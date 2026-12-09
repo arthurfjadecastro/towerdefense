@@ -162,7 +162,7 @@ func test_com_o_menu_aberto_nenhum_botao_de_tras_responde_a_um_clique_de_verdade
 	var tela := await _montar()
 	_botao(tela, "BotaoMenu").pressed.emit()
 	await wait_process_frames(2)
-	for nome in ["BotaoBandeira", "BotaoCastelo", "BotaoPausaTatica", "BotaoVelocidade"]:
+	for nome in ["BotaoPausaTatica", "BotaoVelocidade"]:
 		var centro := _botao(tela, nome).get_global_rect().get_center()
 		await _clicar(centro)
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)

@@ -6,7 +6,9 @@ extends Control
 
 signal voltar
 
-## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
+## Modo normal: o toque no castelo abre o painel de treinar, o toque num ponto de torre abre o card dela e o
+## toque na bandeira entra no modo bandeira. Bandeira: o próximo toque no chão põe a bandeira lá, e o toque
+## nela cancela (#200).
 enum Modo { NORMAL, BANDEIRA }
 
 const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
@@ -16,13 +18,6 @@ const FOLGA_DO_MAPA := 16
 ## Nas telas mais altas que esta o mapa é enquadrado como nela, preso embaixo, e a sobra fica no
 ## alto, coberta pelo mar (#199).
 const ALTURA_DE_REFERENCIA := 1920
-## Quanto os botões de ação ficam acima da faixa do modo. Pouco: junto com o vão pequeno entre eles
-## (`BarraDeAcoes.SEPARACAO`), deixa o alto de `Bandeira` abaixo da tropa parada no fim da rota da
-## direita, que nas telas de 1780 a 1820 desce perto do grupo.
-const FOLGA_ACIMA_DA_FAIXA := 8
-## Espaço acima da margem de baixo que fica para a faixa do modo (a mais alta das faixas de baixo); os
-## botões de ação ficam acima dele.
-const ALTURA_RESERVADA_PARA_A_FAIXA := FaixaDoModo.ALTURA + FOLGA_ACIMA_DA_FAIXA
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -72,8 +67,6 @@ var _selecao: SelecaoDeTropa
 var _paineis: DonoDosPaineis
 var _roteador: RoteadorDoToque
 var _cartas: Array[FichaUnidade] = []
-var _acoes: BarraDeAcoes
-var _faixa_do_modo: FaixaDoModo
 var _faixa_da_selecao: FaixaDaSelecao
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
@@ -175,12 +168,15 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 	_roteador.tocar(ponto_da_tela)
 
 
+## O botão Bandeira de dentro do painel do castelo (o outro caminho é tocar na bandeira, no mapa).
 func _ao_pedir_a_bandeira() -> void:
 	_paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA)
 
 
-func _abrir_o_castelo() -> void:
-	_paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
+## O modo bandeira mostra-se na linha da onda e no realce da bandeira, em toda entrada e saída (#200).
+func _ao_mudar_o_modo_bandeira(ligado: bool) -> void:
+	_barra.mostrar_o_aviso(BarraDoTopo.Aviso.MODO_BANDEIRA, ligado)
+	desenho_da_bandeira.realcar(ligado)
 
 
 ## O card da torre abre sozinho, pelo toque no ponto: os outros painéis fecham.
@@ -380,14 +376,6 @@ func _enquadrar() -> void:
 	vista.enquadrar(area, ALTURA_DE_REFERENCIA - area.position.y)
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
-	if _acoes != null:
-		_posicionar_as_acoes()
-
-
-## O grupo dos comandos no canto de baixo à direita da área do mapa, acima da margem de baixo e do
-## espaço da faixa do modo (#180, #199); a conta é da `BarraDeAcoes`.
-func _posicionar_as_acoes() -> void:
-	_acoes.posicionar(_area_do_mapa(), MARGEM_DE_BAIXO + ALTURA_RESERVADA_PARA_A_FAIXA)
 
 
 func _montar_interface() -> void:
@@ -411,12 +399,6 @@ func _montar_interface() -> void:
 	_sinalizadores.montar(partida, vista, _area_do_mapa)
 	_sinalizadores.tocado.connect(tocar_sinalizador)
 
-	_acoes = BarraDeAcoes.new()
-	add_child(_acoes)
-	_acoes.montar(self)
-	_acoes.bandeira_pedida.connect(_ao_pedir_a_bandeira)
-	_acoes.castelo_pedido.connect(_abrir_o_castelo)
-
 	_painel_da_onda = PainelDaOnda.new()
 	PecasDePainel.ancorar_embaixo(_painel_da_onda)
 	add_child(_painel_da_onda)
@@ -429,24 +411,17 @@ func _montar_interface() -> void:
 	add_child(painel_do_castelo)
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo, caminho_dos_presets)
+	_castelo.etiqueta = vista.etiqueta_do_castelo
 	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.aberto.connect(_ao_abrir_o_card)
 
-	_faixa_do_modo = FaixaDoModo.new()
-	add_child(_faixa_do_modo)
-	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
-
-	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _faixa_do_modo, _acoes,
-			_selecao)
-	painel_do_castelo.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_torres.card.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_painel_da_onda.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_faixa_do_modo.cancelar_pedido.connect(_paineis.fechar.bind(DonoDosPaineis.PainelAberto.BANDEIRA))
+	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
+	_paineis.modo_bandeira_mudou.connect(_ao_mudar_o_modo_bandeira)
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
-	_pausas = LigacaoDasPausas.new(partida, _barra, _acoes, _torres, self)
+	_pausas = LigacaoDasPausas.new(partida, _barra, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 	_pausas.desistiu.connect(_ao_desistir)
 	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)

@@ -27,6 +27,13 @@ const ALFA_DO_CASTELO := 0.45
 ## tropas saem e lutam. Daqui o alto chega, na tela, até a linha do portão.
 const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
 const RECUO_DA_MURALHA := 7.0
+## A etiqueta `Castelo` (#200): texto no estilo do número das tropas, na muralha, acima do portão do
+## desenho, logo abaixo das tropas paradas no portão do jogo e da bandeira. Mostra que o castelo é
+## tocável; não é botão (o toque nela é toque no corpo do castelo). A altura do centro dela, em u ao
+## longo do eixo de cima da câmera, a partir da base da muralha: na arte, a linha 46 de 116 (a ponta do
+## arco do portão fica na 44 e a porta começa na 53). Mais alto, ela cobriria a ponta das travessias.
+const TEXTO_DA_ETIQUETA := "Castelo"
+const ALTURA_DA_ETIQUETA := 3.58
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -77,14 +84,10 @@ const Y_DO_PONTO_DE_TORRE := 0.15
 var camera: Camera3D
 ## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
 var arte_do_castelo := ARTE_DO_CASTELO
+## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
+var etiqueta_do_castelo: Label3D
 
 var _fase: FichaFase
-## O mapa lógico da fase, montado da ficha: só para as consultas do toque (`esta_na_area_de_movimento`).
-var _mapa: Mapa
-## Nas telas altas, uma tela que não desenha, na altura de referência, com câmera própria: o
-## enquadramento mede nela onde fica a base do mapa (criada na primeira tela alta).
-var _tela_de_referencia: SubViewport
-var _camera_de_referencia: Camera3D
 ## Um material por peça de cada rota, na ordem das rotas da fase.
 var _materiais_das_rotas: Array[Array] = []
 ## O material da faixa de travessia de cada rota (do fim dela até o portão), na ordem das rotas.
@@ -99,9 +102,6 @@ func montar(fase: FichaFase) -> void:
 		remove_child(filho)
 		filho.queue_free()
 	_fase = fase
-	_mapa = Mapa.new(fase)
-	_tela_de_referencia = null
-	_camera_de_referencia = null
 	_materiais_das_rotas.clear()
 	_materiais_das_travessias.clear()
 	_faixas_das_travessias.clear()
@@ -192,22 +192,25 @@ func _base_na_tela(pontos: PackedVector3Array, vista: Camera3D = null) -> float:
 
 ## Quanto falta da base do mapa até a borda de baixo numa tela da altura de referência (o alto de
 ## `area` mais `altura_maxima`), enquadrada na mesma área: o mesmo enquadramento que uma tela dessa
-## altura faria, com a barra de agora.
+## altura faria, com a barra de agora. A medida usa uma tela que não desenha, com câmera própria, e a
+## solta logo depois (só existe durante a conta).
 func _folga_de_baixo_na_referencia(pontos: PackedVector3Array, area: Rect2, altura_maxima: float) -> float:
 	var altura := area.position.y + altura_maxima
-	if _tela_de_referencia == null:
-		_tela_de_referencia = SubViewport.new()
-		_tela_de_referencia.name = "TelaDeReferencia"
-		_tela_de_referencia.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		add_child(_tela_de_referencia)
-		_camera_de_referencia = Camera3D.new()
-		_camera_de_referencia.near = camera.near
-		_camera_de_referencia.far = camera.far
-		_tela_de_referencia.add_child(_camera_de_referencia)
-	_tela_de_referencia.size = Vector2i(roundi(camera.get_viewport().get_visible_rect().size.x), roundi(altura))
-	Enquadramento.ajustar(_camera_de_referencia, pontos, Rect2(area.position, Vector2(area.size.x, altura_maxima)),
+	var tela_de_referencia := SubViewport.new()
+	tela_de_referencia.name = "TelaDeReferencia"
+	tela_de_referencia.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	tela_de_referencia.size = Vector2i(roundi(camera.get_viewport().get_visible_rect().size.x), roundi(altura))
+	add_child(tela_de_referencia)
+	var camera_de_referencia := Camera3D.new()
+	camera_de_referencia.near = camera.near
+	camera_de_referencia.far = camera.far
+	tela_de_referencia.add_child(camera_de_referencia)
+	Enquadramento.ajustar(camera_de_referencia, pontos, Rect2(area.position, Vector2(area.size.x, altura_maxima)),
 			INCLINACAO, FOV)
-	return altura - _base_na_tela(pontos, _camera_de_referencia)
+	var folga := altura - _base_na_tela(pontos, camera_de_referencia)
+	remove_child(tela_de_referencia)
+	tela_de_referencia.queue_free()
+	return folga
 
 
 func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
@@ -289,17 +292,20 @@ func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 
 ## Onde uma tropa selecionada pode ser mandada (#200): dentro do círculo do castelo (a mesma conta do
 ## `Mapa.posicao_mais_proxima`, que ali vale o próprio ponto) ou a até meia largura da rota mais
-## `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota. `ponto_do_mapa` vem de `no_mapa`
-## (`Vector2.INF` fora do chão: falso).
+## `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota (a linha dos pontos da rota na ficha, a mesma
+## que o núcleo segue). Tudo lido da ficha da fase. `ponto_do_mapa` vem de `no_mapa` (`Vector2.INF`
+## fora do chão: falso).
 func esta_na_area_de_movimento(ponto_do_mapa: Vector2) -> bool:
 	if ponto_do_mapa == Vector2.INF:
 		return false
-	if ponto_do_mapa.distance_to(_mapa.portao) <= _mapa.raio_do_castelo:
+	if ponto_do_mapa.distance_to(_fase.portao) <= _fase.raio_do_castelo:
 		return true
 	var alcance := _fase.largura_da_rota / 2.0 + FOLGA_DA_AREA_DE_MOVIMENTO
-	for rota in _mapa.rotas:
-		if ponto_do_mapa.distance_to(rota.ponto_em(rota.s_mais_proximo(ponto_do_mapa))) <= alcance:
-			return true
+	for pontos in _fase.rotas:
+		for i in range(pontos.size() - 1):
+			var mais_perto := Geometry2D.get_closest_point_to_segment(ponto_do_mapa, pontos[i], pontos[i + 1])
+			if ponto_do_mapa.distance_to(mais_perto) <= alcance:
+				return true
 	return false
 
 
@@ -321,6 +327,21 @@ func area_do_castelo_na_tela() -> Rect2:
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
 	return retangulo
+
+
+## O retângulo, na tela, do texto da etiqueta `Castelo`, com a mesma conta do número das tropas
+## (`DesenhoDeTropas.areas_dos_numeros`): o texto com a fonte e o contorno, centrado no ponto da
+## etiqueta deslocado para cima, ao longo dos eixos da câmera (ela fica virada para a câmera).
+func area_da_etiqueta_do_castelo_na_tela() -> Rect2:
+	var etiqueta := etiqueta_do_castelo
+	var tamanho := ThemeDB.fallback_font.get_string_size(etiqueta.text, HORIZONTAL_ALIGNMENT_LEFT, -1, etiqueta.font_size)
+	tamanho = (tamanho + Vector2.ONE * etiqueta.outline_size) * etiqueta.pixel_size
+	var direita := camera.global_basis.x
+	var cima := camera.global_basis.y
+	var centro := etiqueta.global_position + direita * etiqueta.offset.x * etiqueta.pixel_size 			+ cima * etiqueta.offset.y * etiqueta.pixel_size
+	var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
+	var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
+	return Rect2(a, Vector2.ZERO).expand(b)
 
 
 ## O retângulo, na tela, que envolve o disco do ponto de torre `indice` no chão.
@@ -422,8 +443,9 @@ func _altura_da_travessia(indice: int, destacada: bool) -> float:
 
 
 ## O corpo do castelo: a arte, se existe; senão a caixa translúcida. O toque e o enquadramento usam
-## a caixa `CASTELO` nos dois casos.
+## a caixa `CASTELO` nos dois casos. A etiqueta `Castelo` vai junto, nos dois.
 func _montar_castelo(fase: FichaFase) -> void:
+	_montar_a_etiqueta(fase)
 	if ResourceLoader.exists(arte_do_castelo):
 		var textura := load(arte_do_castelo) as Texture2D
 		var muralha := Sprite3D.new()
@@ -439,6 +461,23 @@ func _montar_castelo(fase: FichaFase) -> void:
 	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
 	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
+
+
+## No estilo do número das tropas (`DesenhoDeTropas`): virada para a câmera, por cima de tudo, branca
+## com contorno. Fica na base da muralha e sobe pelo `offset`, que segue os eixos da câmera.
+func _montar_a_etiqueta(fase: FichaFase) -> void:
+	etiqueta_do_castelo = Label3D.new()
+	etiqueta_do_castelo.name = "EtiquetaDoCastelo"
+	etiqueta_do_castelo.text = TEXTO_DA_ETIQUETA
+	etiqueta_do_castelo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	etiqueta_do_castelo.no_depth_test = true
+	etiqueta_do_castelo.shaded = false
+	etiqueta_do_castelo.font_size = DesenhoDeTropas.TAMANHO_DA_FONTE
+	etiqueta_do_castelo.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
+	etiqueta_do_castelo.outline_size = DesenhoDeTropas.CONTORNO
+	etiqueta_do_castelo.offset = Vector2(0, ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL)
+	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+	add_child(etiqueta_do_castelo)
 
 
 ## Uma caixa rasa que cobre `no_chao` (x e z do mundo) na altura `y`.

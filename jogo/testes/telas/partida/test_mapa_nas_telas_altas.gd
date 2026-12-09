@@ -8,6 +8,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ChaoNaTela := preload("res://testes/apoio/chao_na_tela.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const PONTO_DE_TORRE := Vector2(-10, -10)
 ## A altura de tela que os limites do mapa ocupavam em 1920 antes do #199 (de 311 a 1773).
 const ALTURA_DO_MAPA_EM_1920_ANTES := 1461.965
@@ -201,7 +202,7 @@ func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> v
 		assert_true(ChaoNaTela.tem_chao_em(tela.vista, ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
 		assert_false(tela.vista.toca_o_chao(ponto), "mas não é chão do mapa em %d" % altura)
 		# Modo bandeira: não move e o modo continua.
-		tela.get_node("%BotaoBandeira").pressed.emit()
+		ToqueDireto.tocar_na_bandeira(tela)
 		tela.tocar_no_mapa(ponto)
 		assert_eq(tela.partida.comandos.size(), 0, "a bandeira não se move em %d" % altura)
 		assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
@@ -225,7 +226,7 @@ func test_o_painel_do_castelo_aberto_nas_telas_altas_cobre_do_mapa_o_mesmo_que_e
 	var cobertos := {}
 	for altura in [1920, 2340, 2520]:
 		var tela := await _montar(altura)
-		tela.get_node("%BotaoCastelo").pressed.emit()
+		ToqueDireto.tocar_no_castelo(tela)
 		tela._process(0.05)
 		await wait_process_frames(2)
 		var painel: Rect2 = tela.get_node("%PainelDoCastelo").get_global_rect()
@@ -250,7 +251,7 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		assert_true(com_torre.get_node("%CardDaTorre").visible, "ponto de torre em %d" % altura)
 		# A bandeira vai para o chão tocado, com clique de verdade.
 		var com_bandeira := await _montar(altura, _fase())
-		com_bandeira.get_node("%BotaoBandeira").pressed.emit()
+		ToqueDireto.tocar_na_bandeira(com_bandeira)
 		await _clicar(com_bandeira.vista.na_tela(Vector2(2, -15)))
 		assert_eq(com_bandeira.partida.bandeira.rota, 0, "bandeira em %d" % altura)
 		assert_almost_eq(com_bandeira.partida.bandeira.s, 10.0, 0.5, "bandeira em %d" % altura)
@@ -288,3 +289,18 @@ func _clicar(posicao: Vector2) -> void:
 		evento.global_position = posicao
 		_vp.push_input(evento)
 	await wait_process_frames(1)
+
+
+## #200, pendência do #199: a tela de medida da folga de baixo (uma `SubViewport` da vista) é solta
+## depois de medir, na montagem e em cada mudança de altura.
+func test_a_tela_de_medida_da_folga_de_baixo_nao_fica_na_arvore_depois_de_medir() -> void:
+	var tela := await _montar(2340)
+	var janela := _vp
+	assert_eq(tela.vista.find_children("*", "SubViewport", true, false).size(), 0, "depois de montar em 2340")
+	for altura in [3000, 1920, 2520]:
+		janela.size = Vector2i(1080, altura)
+		await wait_process_frames(3)
+		assert_eq(tela.vista.find_children("*", "SubViewport", true, false).size(), 0, "depois de mudar para %d" % altura)
+		var nova := await _montar(altura)
+		assert_eq(tela.vista.camera.global_transform, nova.vista.camera.global_transform,
+				"a medida dá o mesmo enquadramento de uma tela montada com %d" % altura)

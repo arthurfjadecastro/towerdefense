@@ -7,7 +7,7 @@ extends RefCounted
 ## vai até a borda, #199).
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
-## Os botões de comando da partida (Pausa, velocidade, Bandeira, Castelo), todos do mesmo tamanho e
+## Os botões de comando da partida (Pausa e velocidade), todos do mesmo tamanho e
 ## com a mesma letra: largos o bastante para `Continuar`, com a margem de dentro menor que os 32 px de
 ## cada lado do tema (com ela, `Continuar` não caberia em 180).
 const LARGURA_DO_BOTAO_DE_COMANDO := 180

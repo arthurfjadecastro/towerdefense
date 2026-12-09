@@ -2,7 +2,8 @@ class_name LigacaoDoCastelo
 extends RefCounted
 ## Liga o painel do castelo à partida: abre e fecha, reabastece o painel a cada quadro e
 ## traduz o que o jogador pede em comandos (GDD §5.1). A tela só chama; o painel não conhece
-## a partida e a partida não conhece o painel.
+## a partida e a partida não conhece o painel. Também esconde a etiqueta `Castelo` do mapa enquanto o
+## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
 ## Depois de uma compra com a bandeira no portão (a tropa espera ali): o que fazer em seguida.
 const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
@@ -11,6 +12,11 @@ const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão. Feche, toque nela\ne depois
 signal bandeira_pedida
 
 var painel: PainelDoCastelo
+## A etiqueta `Castelo` do mapa (`VistaDoMapa.etiqueta_do_castelo`), ou nula.
+var etiqueta: Node3D:
+	set(valor):
+		etiqueta = valor
+		_mostrar_a_etiqueta()
 
 ## Quantas vezes o destino e a conta da última tropa foram refeitos (só quando algo muda).
 var refeitos := 0
@@ -35,6 +41,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_pre
 	painel.salvar_preset.connect(_ao_salvar_o_preset)
 	painel.pedir_bandeira.connect(bandeira_pedida.emit)
 	painel.fechar.connect(fechar)
+	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 
 
 ## Não abre com a partida encerrada. Devolve se abriu.
@@ -49,6 +56,11 @@ func abrir() -> bool:
 
 func fechar() -> void:
 	painel.visible = false
+
+
+func _mostrar_a_etiqueta() -> void:
+	if etiqueta != null:
+		etiqueta.visible = not painel.visible
 
 
 ## Chamar a cada quadro.

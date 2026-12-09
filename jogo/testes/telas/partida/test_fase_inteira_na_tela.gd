@@ -2,11 +2,13 @@ extends "res://testes/apoio/base_de_tela.gd"
 # A praia de Troia inteira jogada pela tela (R1, #118): a `TelaPartida` com a fase do catálogo, sem o
 # processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
-# toques no mapa entregues pelo viewport, nunca pela partida. Não fixa quem ganha: fixa que a fase
+# toques no mapa entregues pelo viewport (desde o #200 também o castelo e a bandeira), nunca pela
+# partida. Não fixa quem ganha: fixa que a fase
 # chega ao resultado sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
 
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 ## Um quadro de 0,2 s em 2x: 8 passos por quadro (o teto do relógio em 2x é 16).
 const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
@@ -19,10 +21,11 @@ const DESTINO_DA_TRAVESSIA := 0.8
 ## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
 const ROTAS_DEFENDIDAS := [0, 1]
 const PONTOS_DE_TORRE := [0, 2, 3]
-## Quem joga não toca num ponto do mapa coberto pela barra de ações: o roteiro anda pela rota, de
-## tanto em tanto, até achar um ponto livre, com esta folga em pixels.
+## No modo bandeira, o toque na bandeira cancela (#200): quem joga não toca no ponto da rota que cai na
+## área de toque dela. O roteiro anda pela rota, de tanto em tanto, até achar um ponto livre, com esta
+## folga em pixels.
 const PASSO_NA_ROTA := 0.02
-const FOLGA_DA_BARRA := 40.0
+const FOLGA_DA_BANDEIRA := 40.0
 ## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
 const AMOSTRA_A_CADA := 200
 const INFANTARIA := 0
@@ -118,37 +121,37 @@ func _clicar(tela: TelaPartida, posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-## O ponto da rota em `fracao` ou, se a barra de ações o cobre na tela, o primeiro livre andando
-## pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
+## O ponto da rota em `fracao` ou, se a área de toque da bandeira o cobre na tela, o primeiro livre
+## andando pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
 func _ponto_livre(tela: TelaPartida, rota: int, fracao: float, sentido := -1) -> Vector2:
-	var grupos: Array[Rect2] = tela.get_node("%BarraDeAcoes").retangulos()
+	var bandeira := AlvoDoToque.area_de_toque(ToqueDireto.area_do_pano(tela)).grow(FOLGA_DA_BANDEIRA)
 	var f := fracao
-	while f > 0.0 and f < 1.0 and _algum_tem(grupos, tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
+	while f > 0.0 and f < 1.0 and bandeira.has_point(tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
 		f += sentido * PASSO_NA_ROTA
 	return Roteiro.ponto_da_rota(tela.partida, rota, f)
-
-
-func _algum_tem(grupos: Array[Rect2], ponto: Vector2) -> bool:
-	for grupo in grupos:
-		if grupo.grow(FOLGA_DA_BARRA).has_point(ponto):
-			return true
-	return false
 
 
 func _visivel(tela: TelaPartida, nome: String) -> bool:
 	return (tela.get_node("%" + nome) as CanvasItem).visible
 
 
-## Botão Bandeira e um toque no chão, no ponto do mapa.
+## Um toque na bandeira e um toque no chão, no ponto do mapa.
 func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
-	_apertar(tela, "BotaoBandeira")
+	await _clicar(tela, ToqueDireto.ponto_da_bandeira(tela))
+	assert_true(tela._paineis.modo_bandeira, "o toque na bandeira liga o modo bandeira")
 	await _clicar(tela, tela.vista.na_tela(ponto))
 	assert_false(tela._paineis.modo_bandeira, "o toque no chão encerra o modo bandeira")
 
 
-## Abre o painel do castelo pela barra de ações, toca nas cartas e confirma.
+## Abre o painel do castelo tocando no corpo dele.
+func _abrir_o_castelo(tela: TelaPartida) -> void:
+	await _clicar(tela, ToqueDireto.ponto_do_castelo(tela))
+	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
+
+
+## Abre o painel do castelo, toca nas cartas e confirma.
 func _treinar(tela: TelaPartida, cartas: Array) -> void:
-	_apertar(tela, "BotaoCastelo")
+	await _abrir_o_castelo(tela)
 	for carta: int in cartas:
 		_apertar(tela, "Carta%d" % carta)
 	_apertar(tela, "BotaoConfirmar")
@@ -201,7 +204,7 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	# O painel só deixa pôr na montagem o que o saldo paga: o preset é salvo antes das compras.
-	_apertar(tela, "BotaoCastelo")
+	await _abrir_o_castelo(tela)
 	for carta: int in [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]:
 		_apertar(tela, "Carta%d" % carta)
 	_apertar(tela, "BotaoSalvarPreset")
@@ -213,9 +216,9 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 		await _comprar_no_card(tela, indice)
 	for rota: int in ROTAS_DEFENDIDAS:
 		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.FRENTE))
-		_treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
+		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
 		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.ATRAS))
-		_treinar(tela, [ARQUEIRO, ARQUEIRO])
+		await _treinar(tela, [ARQUEIRO, ARQUEIRO])
 
 
 func _sinalizador(tela: TelaPartida) -> Button:
@@ -240,7 +243,7 @@ func _gastar(tela: TelaPartida) -> void:
 	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
-	_apertar(tela, "BotaoCastelo")
+	await _abrir_o_castelo(tela)
 	if Roteiro.reforco_por_repetir(p):
 		_apertar(tela, "BotaoRepetir")
 	else:
@@ -330,7 +333,7 @@ func _jogar() -> Jogo:
 		if not deixou_aberto and iniciadas == 10:
 			# O painel do castelo fica aberto até o fim: o resultado tem de fechá-lo.
 			deixou_aberto = true
-			_apertar(tela, "BotaoCastelo")
+			await _abrir_o_castelo(tela)
 	# Os sinalizadores trocados no último quadro saem da memória no quadro seguinte.
 	await wait_process_frames(2)
 	j.nos_no_fim = _contar_nos(tela)
@@ -375,8 +378,8 @@ func test_os_comandos_entraram_pela_tela() -> void:
 func test_nada_fica_aberto_atras_do_resultado() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var tela := j.tela
-	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "FaixaDoModo",
-			"FaixaDaSelecao", "PainelDoRegistro", "BarraDeAcoes", "GrupoDoTempo"]:
+	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "FaixaDaSelecao",
+			"PainelDoRegistro", "GrupoDoTempo"]:
 		assert_false(_visivel(tela, nome), "%s fechado atrás do resultado" % nome)
 	assert_eq(tela.get_node("%Sinalizadores").get_child_count(), 0, "nenhum sinalizador")
 	assert_false(tela._paineis.modo_bandeira)
