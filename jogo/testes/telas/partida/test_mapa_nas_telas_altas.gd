@@ -1,15 +1,19 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# T10 (#168): nas telas mais altas que 1920 o mapa encosta logo abaixo da barra do alto e a sobra
-# fica embaixo. Em 1920 e 1440 nada muda de lugar.
+# #199: o mapa vai até a borda de baixo da tela e não aparece fundo vazio (a "faixa preta") em
+# nenhuma altura de 1440 a 3000. Nas telas mais altas que 1920 o mapa fica preso embaixo, com a largura
+# que tem em 1920, e a sobra fica no alto, coberta pelo mar. Antes (T10, #168) o mapa encostava no
+# alto e a sobra ficava embaixo, vazia. Os testes afirmam propriedades, não caixas exatas: o ajuste do
+# castelo maior vai mexer no enquadramento de novo.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const PONTO_DE_TORRE := Vector2(-10, -10)
-## A caixa na tela dos pontos de enquadramento (x0, x1, y0, y1), medida antes da T10.
-const CAIXA_EM_1920 := Rect2(0.0, 310.889, 1080.0, 1461.965)
-const CAIXA_EM_1440 := Rect2(147.570, 271.012, 784.860, 1072.988)
-## Quanto do chão o painel do castelo aberto cobria antes da T10, em pixels de tela.
-const COBERTO_ANTES := { 2340: 358.0, 2520: 188.0 }
+## A altura de tela que os limites do mapa ocupavam em 1920 antes do #199 (de 311 a 1773).
+const ALTURA_DO_MAPA_EM_1920_ANTES := 1461.965
+const PASSO_DA_VARREDURA := 20
+## A distância entre pontos conferidos ao longo de cada borda.
+const PASSO_DA_BORDA := 60
+const ALTURAS_ALTAS := [1921, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 2900, 3000]
 
 var _vp: SubViewport
 
@@ -34,90 +38,189 @@ func _montar(altura: int, fase: FichaFase = null) -> TelaPartida:
 	return tela
 
 
-func _caixa(tela: TelaPartida) -> Rect2:
+## A caixa na tela dos 4 cantos dos limites do mapa.
+func _limites(tela: TelaPartida) -> Rect2:
 	var pontos := tela.vista.pontos_de_enquadramento()
 	var caixa := Rect2(tela.vista.camera.unproject_position(pontos[0]), Vector2.ZERO)
-	for p in pontos:
-		caixa = caixa.expand(tela.vista.camera.unproject_position(p))
+	for i in 4:
+		caixa = caixa.expand(tela.vista.camera.unproject_position(pontos[i]))
 	return caixa
 
 
-func _chao(tela: TelaPartida) -> Rect2:
-	var pontos := tela.vista.pontos_de_enquadramento()
-	var chao := Rect2(tela.vista.camera.unproject_position(pontos[0]), Vector2.ZERO)
-	for i in 4:
-		chao = chao.expand(tela.vista.camera.unproject_position(pontos[i]))
-	return chao
+func _fim_da_barra(tela: TelaPartida) -> float:
+	return tela.get_node("%BarraDoTopo").get_global_rect().end.y
 
 
-func _clicar(posicao: Vector2) -> void:
-	await wait_process_frames(1)
-	for pressionado in [true, false]:
-		var evento := InputEventMouseButton.new()
-		evento.button_index = MOUSE_BUTTON_LEFT
-		evento.pressed = pressionado
-		evento.position = posicao
-		evento.global_position = posicao
-		_vp.push_input(evento)
-	await wait_process_frames(1)
+## Os 4 cantos da tela, a borda de cima da tela e pontos a cada `PASSO_DA_BORDA` px ao longo das 4
+## bordas da área abaixo da barra do topo (as pontas entram).
+func _pontos_das_bordas(tela: TelaPartida, altura: int) -> Array[Vector2]:
+	var topo := _fim_da_barra(tela)
+	var pontos: Array[Vector2] = [Vector2(0, 0), Vector2(1080, 0), Vector2(0, altura), Vector2(1080, altura)]
+	var xs: Array[float] = []
+	for x in range(0, 1081, PASSO_DA_BORDA):
+		xs.append(float(x))
+	if xs.back() != 1080.0:
+		xs.append(1080.0)
+	var ys: Array[float] = []
+	var y := topo
+	while y < altura:
+		ys.append(y)
+		y += PASSO_DA_BORDA
+	ys.append(float(altura))
+	for x in xs:
+		for borda in [0.0, topo, float(altura)]:
+			pontos.append(Vector2(x, borda))
+	for y_da_borda in ys:
+		pontos.append(Vector2(0, y_da_borda))
+		pontos.append(Vector2(1080, y_da_borda))
+	return pontos
 
 
-func _confere_caixa(caixa: Rect2, esperada: Rect2, nome: String, tolerancia := 0.5) -> void:
-	assert_almost_eq(caixa.position.x, esperada.position.x, tolerancia, "x0 " + nome)
-	assert_almost_eq(caixa.position.y, esperada.position.y, tolerancia, "y0 " + nome)
-	assert_almost_eq(caixa.size.x, esperada.size.x, tolerancia, "largura " + nome)
-	assert_almost_eq(caixa.size.y, esperada.size.y, tolerancia, "altura " + nome)
+## As propriedades do enquadramento numa tela já montada; devolve o que falhou.
+func _falhas_do_enquadramento(tela: TelaPartida, altura: int) -> Array[String]:
+	var falhas: Array[String] = []
+	for ponto in _pontos_das_bordas(tela, altura):
+		if not tela.vista.tem_chao_em(ponto):
+			falhas.append("%d: fundo vazio em %s" % [altura, ponto])
+	var area := Rect2(0, _fim_da_barra(tela), 1080, altura - _fim_da_barra(tela))
+	for p in tela.vista.pontos_de_enquadramento():
+		var na_tela := tela.vista.camera.unproject_position(p)
+		if not area.grow(0.5).has_point(na_tela):
+			falhas.append("%d: %s fora da área abaixo da barra (%s)" % [altura, p, na_tela])
+	return falhas
 
 
-func test_em_1920_e_em_1440_o_mapa_fica_onde_estava() -> void:
-	_confere_caixa(_caixa(await _montar(1920)), CAIXA_EM_1920, "1920")
-	_confere_caixa(_caixa(await _montar(1440)), CAIXA_EM_1440, "1440")
+# --- Sem fundo vazio e o mapa inteiro na área ---
 
-
-## De 1920 para cima o mapa fica no alto, com a folga de 1920 embaixo da barra e a sobra de tela toda
-## embaixo. Pode ficar um pouco menor que em 1920 e muda pouco de uma altura alta para outra (sem tremor
-## quando a barra do navegador do celular aparece e some).
-func test_nas_telas_altas_o_mapa_fica_no_alto_com_a_folga_de_1920_e_igual_em_toda_altura() -> void:
-	var de_1920 := _chao(await _montar(1920))
-	var primeiro := Rect2()
-	for altura in [1921, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 3000]:
+## Em toda altura de 1440 a 3000: os cantos e as bordas da tela caem em chão ou mar desenhado, e os
+## 4 cantos dos limites e o topo da caixa do castelo caem entre a base da barra do topo e a borda de
+## baixo (nenhum sob a barra). Se o ajuste da câmera ficasse sem candidato ele avisaria com
+## `push_warning`, e o GUT falha o teste por isso.
+func test_de_1440_a_3000_nao_ha_fundo_vazio_e_o_mapa_inteiro_fica_abaixo_da_barra() -> void:
+	var falhas: Array[String] = []
+	for altura in range(1440, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura)
-		var chao := _chao(tela)
-		assert_almost_eq(chao.position.y, de_1920.position.y, 3.0, "topo em %d" % altura)
-		assert_between(chao.size.x, de_1920.size.x * 0.95, de_1920.size.x + 0.5, "largura em %d" % altura)
-		assert_between(chao.size.y, de_1920.size.y * 0.95, de_1920.size.y + 0.5, "altura em %d" % altura)
-		if primeiro.size == Vector2.ZERO:
-			primeiro = chao
-		# O topo é o mesmo em toda altura; a largura e a altura mudam um pouco (a perspectiva depende da
-		# altura da tela): até 5 px na largura e 40 px (3%) na altura.
-		assert_almost_eq(chao.position.y, primeiro.position.y, 1.0, "topo igual ao de 1921 em %d" % altura)
-		assert_almost_eq(chao.size.x, primeiro.size.x, 5.0, "largura parecida com a de 1921 em %d" % altura)
-		assert_almost_eq(chao.size.y, primeiro.size.y, 40.0, "altura parecida com a de 1921 em %d" % altura)
-		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_gte(chao.position.y, barra.end.y, "o mapa não entra na barra em %d" % altura)
-		# O mapa inteiro (todos os pontos de enquadramento, castelo incluído) cabe na tela. Se o ajuste da
-		# câmera ficasse sem candidato ele avisaria com `push_warning`, e o GUT falha o teste por isso.
-		var caixa := _caixa(tela)
-		assert_gte(caixa.position.y, barra.end.y, "topo de todos os pontos abaixo da barra em %d" % altura)
-		assert_lte(caixa.end.y, float(altura), "base de todos os pontos dentro da tela em %d" % altura)
-		assert_gte(caixa.position.x, 0.0, "lado esquerdo dentro da tela em %d" % altura)
-		assert_lte(caixa.end.x, 1080.0, "lado direito dentro da tela em %d" % altura)
+		falhas.append_array(_falhas_do_enquadramento(tela, altura))
+		_vp.queue_free()
+	assert_eq(falhas, [] as Array[String], "alturas com fundo vazio ou mapa fora da área")
 
 
-func test_o_painel_do_castelo_aberto_cobre_menos_do_mapa_nas_telas_altas() -> void:
-	for altura in [2340, 2520]:
+func test_a_conferencia_do_chao_ve_o_fundo_vazio_longe_do_desenho() -> void:
+	var tela := await _montar(1920)
+	assert_false(tela.vista.tem_chao_em(Vector2(540, -100000)), "acima do horizonte")
+	var longe := tela.vista.na_tela(Vector2(5000, 0))
+	assert_false(tela.vista.tem_chao_em(longe), "chão muito além do desenho")
+	assert_true(tela.vista.tem_chao_em(tela.vista.na_tela(Vector2(0, 0))), "o meio do mapa")
+
+
+# --- O mapa maior e preso embaixo ---
+
+## O campo quase não cresce (o mapa já ocupa a largura toda, e é a largura que limita), mas não pode
+## diminuir.
+func test_em_1920_o_mapa_ocupa_pelo_menos_a_altura_de_tela_que_ocupava() -> void:
+	var limites := _limites(await _montar(1920))
+	assert_gte(limites.size.y, ALTURA_DO_MAPA_EM_1920_ANTES, "a altura dos limites na tela (%s)" % limites)
+
+
+## Acima de 1920 o ponto mais baixo dos limites fica à mesma distância da borda de baixo que em 1920,
+## com a largura de 1920, e a sobra fica no alto. O mapa fica um pouco mais alto que em 1920 (a câmera
+## sobe para levá-lo para baixo: até uns 10% em 3000) e muda pouco de uma altura para a seguinte (sem
+## tremor quando a barra do navegador do celular aparece e some).
+func test_nas_telas_altas_o_mapa_fica_preso_embaixo_com_a_largura_de_1920_e_a_sobra_fica_no_alto() -> void:
+	var tela_de_1920 := await _montar(1920)
+	var de_1920 := _limites(tela_de_1920)
+	var folga_de_baixo := 1920.0 - de_1920.end.y
+	var folga_de_cima := de_1920.position.y - _fim_da_barra(tela_de_1920)
+	var anterior := de_1920
+	var altura_anterior := 1920
+	for altura in ALTURAS_ALTAS:
+		var tela := await _montar(altura)
+		var limites := _limites(tela)
+		assert_almost_eq(altura - limites.end.y, folga_de_baixo, 1.0, "preso embaixo em %d" % altura)
+		assert_almost_eq(limites.position.x, de_1920.position.x, 1.0, "esquerda como em 1920 em %d" % altura)
+		assert_almost_eq(limites.end.x, de_1920.end.x, 1.0, "direita como em 1920 em %d" % altura)
+		assert_between(limites.size.y, de_1920.size.y - 0.5, de_1920.size.y * 1.10, "altura em %d" % altura)
+		assert_gte(limites.position.y - _fim_da_barra(tela), folga_de_cima + (altura - 1920) * 0.8,
+				"a sobra fica no alto em %d" % altura)
+		assert_between(limites.size.y - anterior.size.y, -0.5, (altura - altura_anterior) * 0.2,
+				"muda pouco de %d para %d" % [altura_anterior, altura])
+		anterior = limites
+		altura_anterior = altura
+
+
+## Mudar o tamanho da janela no meio da partida (girar, a barra do navegador) refaz o enquadramento:
+## sem fundo vazio, o mapa na área e, na volta, o mesmo lugar de uma tela montada com aquela altura.
+func test_ao_mudar_o_tamanho_da_janela_as_propriedades_continuam_valendo() -> void:
+	var tela := await _montar(1920)
+	var janela := _vp
+	var de_1920 := _limites(tela)
+	for altura in [2340, 1440, 3000, 1920]:
+		janela.size = Vector2i(1080, altura)
+		await wait_process_frames(3)
+		assert_eq(_falhas_do_enquadramento(tela, altura), [] as Array[String], "depois de mudar para %d" % altura)
+		var nova := _limites(await _montar(altura))
+		var agora := _limites(tela)
+		assert_almost_eq(agora.position.y, nova.position.y, 0.5, "topo igual ao de uma tela montada com %d" % altura)
+		assert_almost_eq(agora.end.y, nova.end.y, 0.5, "base igual à de uma tela montada com %d" % altura)
+	assert_almost_eq(_limites(tela).end.y, de_1920.end.y, 0.5, "de volta a 1920")
+
+
+# --- Toques ---
+
+## O chão desenhado além dos limites é só desenho: o toque nele não vira ponto do mapa (não move a
+## bandeira, não manda a tropa, não abre o castelo nem o card).
+func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> void:
+	for caso in [[1440, "lado"], [3000, "alto"]]:
+		var altura: int = caso[0]
+		var tela := await _montar(altura)
+		# Um passo além da folga que o toque aceita em volta dos limites.
+		var limites := tela.partida.fase.limites.grow(VistaDoMapa.MARGEM_DOS_LIMITES + 1.0)
+		var ponto: Vector2
+		if caso[1] == "lado":
+			ponto = tela.vista.na_tela(Vector2(limites.position.x, limites.get_center().y))
+		else:
+			ponto = Vector2(540, _fim_da_barra(tela) + 20)
+		assert_true(Rect2(0, 0, 1080, altura).has_point(ponto), "o ponto %s está na tela em %d" % [ponto, altura])
+		assert_true(tela.vista.tem_chao_em(ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
+		assert_false(tela.vista.toca_o_chao(ponto), "mas não é chão do mapa em %d" % altura)
+		# Modo bandeira: não move e o modo continua.
+		tela.get_node("%BotaoBandeira").pressed.emit()
+		tela.tocar_no_mapa(ponto)
+		assert_eq(tela.partida.comandos.size(), 0, "a bandeira não se move em %d" % altura)
+		assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+		tela._paineis.fechar()
+		# Com uma tropa selecionada: nenhuma ordem.
+		var unidades: Array[FichaUnidade] = [Fabrica.infantaria()]
+		var tropa := Fabrica.tropa_parada(tela.partida, unidades, Posicao.na_rota(0, 20.0))
+		tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+		assert_eq(tela.tropa_selecionada, tropa.id)
+		var antes := tela.partida.comandos.size()
+		tela.tocar_no_mapa(ponto)
+		assert_eq(tela.partida.comandos.size(), antes, "nenhuma ordem para a tropa em %d" % altura)
+		# Sem tropa: nem castelo nem card.
+		tela._selecao.limpar()
+		tela.tocar_no_mapa(ponto)
+		assert_false(tela.get_node("%PainelDoCastelo").visible, "o castelo não abre em %d" % altura)
+		assert_false(tela.get_node("%CardDaTorre").visible, "o card não abre em %d" % altura)
+
+
+func test_o_painel_do_castelo_aberto_nas_telas_altas_cobre_do_mapa_o_mesmo_que_em_1920() -> void:
+	var cobertos := {}
+	for altura in [1920, 2340, 2520]:
 		var tela := await _montar(altura)
 		tela.get_node("%BotaoCastelo").pressed.emit()
 		tela._process(0.05)
 		await wait_process_frames(2)
 		var painel: Rect2 = tela.get_node("%PainelDoCastelo").get_global_rect()
-		var chao := _chao(tela)
-		var coberto := maxf(0.0, chao.end.y - maxf(painel.position.y, chao.position.y))
-		assert_lt(coberto, COBERTO_ANTES[altura] - 100.0, "cobre bem menos que os %d px de antes em %d" % [COBERTO_ANTES[altura], altura])
+		var limites := _limites(tela)
+		cobertos[altura] = maxf(0.0, limites.end.y - maxf(painel.position.y, limites.position.y))
+	for altura in [2340, 2520]:
+		assert_almost_eq(cobertos[altura], cobertos[1920], 3.0, "cobre o mesmo que em 1920 em %d" % altura)
 
 
 ## Guarda: os toques usam a mesma câmera que o desenho (`na_tela` e `no_mapa`), então este teste não
-## prova a conta de novo; trava que castelo, torre, bandeira e tropa seguem tocáveis depois de o mapa subir.
+## prova a conta de novo; trava que castelo, torre, bandeira e tropa seguem tocáveis com o mapa preso
+## embaixo.
 func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 	for altura in [2340, 2520]:
 		# O castelo abre o painel de treinar.
@@ -145,10 +248,26 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		assert_eq(com_tropa.tropa_selecionada, tropa.id, "tropa em %d" % altura)
 
 
-func test_o_toque_devolve_o_ponto_do_mapa_que_a_tela_mostra_nas_telas_altas() -> void:
-	for altura in [1921, 2340, 2520, 2600, 1920, 1440]:
+## Os quatro cantos do mapa (meio passo para dentro dos limites) e pontos do meio, em várias alturas.
+func test_o_toque_devolve_o_ponto_do_mapa_que_a_tela_mostra_em_toda_altura() -> void:
+	for altura in [1440, 1876, 1920, 1921, 2340, 2520, 2600, 3000]:
 		var tela := await _montar(altura)
-		for ponto in [Vector2(0, 0), Vector2(-15, -20), Vector2(12, 25), Vector2(2, -15)]:
+		var dentro := tela.partida.fase.limites.grow(-0.5)
+		var pontos: Array[Vector2] = [Vector2(0, 0), Vector2(-15, -20), Vector2(12, 25), Vector2(2, -15), dentro.position,
+				Vector2(dentro.end.x, dentro.position.y), Vector2(dentro.position.x, dentro.end.y), dentro.end]
+		for ponto in pontos:
 			var volta := tela.vista.no_mapa(tela.vista.na_tela(ponto))
 			assert_almost_eq(volta.x, ponto.x, 0.01, "x de %s em %d" % [ponto, altura])
 			assert_almost_eq(volta.y, ponto.y, 0.01, "y de %s em %d" % [ponto, altura])
+
+
+func _clicar(posicao: Vector2) -> void:
+	await wait_process_frames(1)
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = posicao
+		evento.global_position = posicao
+		_vp.push_input(evento)
+	await wait_process_frames(1)

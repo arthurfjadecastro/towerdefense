@@ -1,7 +1,7 @@
 class_name LigacaoDasPausas
 extends RefCounted
-## Liga as pausas e a velocidade à tela (GDD §3.2 e D6): os botões da barra de ações, a marca da
-## pausa tática, o que a pausa deixa fazer e o que ela fecha. Mesmo molde da `LigacaoDoCastelo`:
+## Liga as pausas e a velocidade à tela (GDD §3.2 e D6): Pausa e velocidade, na barra do topo (#199),
+## a marca da pausa tática, o que a pausa deixa fazer e o que ela fecha. Mesmo molde da `LigacaoDoCastelo`:
 ## a tela só chama `atualizar` a cada quadro; a única coisa que muda na partida é o relógio
 ## (`pausar_tatica`, `retomar`, `definir_velocidade`).
 
@@ -11,7 +11,7 @@ signal pausou_tatica
 signal desistiu
 
 const TEXTO_DA_MARCA := "Pausa tática: olhe o mapa, sem dar ordens"
-const MARGEM_DE_BAIXO := 96
+const ALTURA_DA_MARCA := 72
 const TAMANHO_DO_TEXTO := 32
 const FUNDO := Color(0.08, 0.08, 0.09, 0.9)
 
@@ -19,6 +19,7 @@ var marca: PanelContainer
 var menu: MenuDePausa
 
 var _partida: Partida
+var _barra: BarraDoTopo
 var _acoes: BarraDeAcoes
 var _torres: LigacaoDasTorres
 var _pausa_anterior := Relogio.Pausa.NENHUMA
@@ -26,10 +27,13 @@ var _pausa_anterior := Relogio.Pausa.NENHUMA
 var _escuta: JavaScriptObject
 
 
-## Cria a marca como filha da `tela`, que é a dona dos nomes únicos. A marca fica na margem de
-## baixo, que o mapa e os painéis não usam: assim nunca cobre o mapa nem os sinalizadores.
-func _init(partida: Partida, acoes: BarraDeAcoes, torres: LigacaoDasTorres, tela: Control) -> void:
+## Cria a marca como filha da `tela`, que é a dona dos nomes únicos. A marca é uma faixa na largura
+## da tela, logo abaixo da barra do topo, por cima do mar (#199; quem a põe lá é `posicionar_a_marca`).
+## Não recebe toque: o toque passa para o mapa.
+func _init(partida: Partida, barra: BarraDoTopo, acoes: BarraDeAcoes, torres: LigacaoDasTorres,
+		tela: Control) -> void:
 	_partida = partida
+	_barra = barra
 	_acoes = acoes
 	_torres = torres
 	marca = PanelContainer.new()
@@ -37,10 +41,8 @@ func _init(partida: Partida, acoes: BarraDeAcoes, torres: LigacaoDasTorres, tela
 	marca.unique_name_in_owner = true
 	marca.visible = false
 	marca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	marca.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	marca.offset_top = -MARGEM_DE_BAIXO
-	marca.offset_bottom = 0
-	marca.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	marca.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	posicionar_a_marca(0.0)
 	var fundo := StyleBoxFlat.new()
 	fundo.bg_color = FUNDO
 	marca.add_theme_stylebox_override("panel", fundo)
@@ -53,6 +55,7 @@ func _init(partida: Partida, acoes: BarraDeAcoes, torres: LigacaoDasTorres, tela
 	texto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texto.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	marca.add_child(texto)
 	texto.owner = tela
 	menu = MenuDePausa.new()
@@ -60,8 +63,15 @@ func _init(partida: Partida, acoes: BarraDeAcoes, torres: LigacaoDasTorres, tela
 	menu.montar(tela)
 	menu.continuar.connect(_ao_continuar)
 	menu.desistir.connect(_ao_desistir)
-	acoes.pausa_pedida.connect(_ao_pedir_a_pausa)
-	acoes.velocidade_pedida.connect(_ao_pedir_a_velocidade)
+	barra.botao_pausa.pressed.connect(_ao_pedir_a_pausa)
+	barra.botao_velocidade.pressed.connect(_ao_pedir_a_velocidade)
+
+
+## Põe a marca com o alto em `topo` (o fim da barra do topo). A tela chama ao enquadrar, inclusive
+## quando a janela muda de tamanho.
+func posicionar_a_marca(topo: float) -> void:
+	marca.offset_top = topo
+	marca.offset_bottom = topo + ALTURA_DA_MARCA
 
 
 ## Chamar a cada quadro e depois de cada pedido: tudo o que aparece vem do relógio.
@@ -69,7 +79,9 @@ func atualizar() -> void:
 	var relogio := _partida.relogio
 	var tatica := relogio.pausa == Relogio.Pausa.TATICA
 	marca.visible = tatica
-	_acoes.definir_textos("Continuar" if tatica else "Pausa", relogio.velocidade)
+	_barra.definir_textos_do_tempo("Continuar" if tatica else "Pausa", relogio.velocidade)
+	# Com a partida encerrada o resultado cobre a tela: Pausa e velocidade saem, como a barra de ações.
+	_barra.grupo_do_tempo.visible = _partida.em_curso()
 	_acoes.desligar_as_ordens(not relogio.aceita_comandos())
 	_torres.atualizar_o_card()
 	var entrou := tatica and _pausa_anterior == Relogio.Pausa.NENHUMA

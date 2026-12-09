@@ -6,6 +6,7 @@ const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 const PONTO_0 := Vector2(-10, -10)
+const NOMES_DO_TEMPO := ["BotaoPausaTatica", "BotaoVelocidade"]
 
 var _vp: SubViewport
 
@@ -30,6 +31,19 @@ func _montar(altura := 1920) -> TelaPartida:
 	tela.set_process(false)
 	await wait_process_frames(2)
 	return tela
+
+
+## Um clique de verdade, entregue pelo viewport (passa pela escolha de quem recebe o toque).
+func _clicar(posicao: Vector2) -> void:
+	await wait_process_frames(1)
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = posicao
+		evento.global_position = posicao
+		_vp.push_input(evento)
+	await wait_process_frames(1)
 
 
 func _botao(tela: TelaPartida, nome: String) -> Button:
@@ -266,18 +280,51 @@ func test_depois_de_continuar_a_ordem_para_a_tropa_volta_a_valer() -> void:
 	assert_eq(tela.partida.tropas.por_id(tropa.id).id, tropa.id)
 
 
-func test_os_quatro_botoes_dos_dois_grupos_cabem_na_tela_e_nao_cruzam_a_barra_do_topo() -> void:
+## #199: Pausa e velocidade ficam na segunda linha da barra do topo, à direita, ao lado do texto da
+## onda; Bandeira e Castelo continuam no canto de baixo, no grupo dos comandos.
+func test_pausa_e_velocidade_ficam_na_segunda_linha_da_barra_do_topo_a_direita() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
-		var grupos: Array[Rect2] = tela.get_node("%BarraDeAcoes").retangulos()
-		for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
+		var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
+		var menu: Rect2 = _botao(tela, "BotaoMenu").get_global_rect()
+		var onda: Rect2 = tela.get_node("%Onda").get_global_rect()
+		var ocupados: Array[Rect2] = [menu, onda]
+		for nome in ["%Vidas", "%Comida", "%Ouro"]:
+			ocupados.append(tela.get_node(nome).get_global_rect())
+		for nome in NOMES_DO_TEMPO:
+			var botao := _botao(tela, nome)
+			var rect := botao.get_global_rect()
+			assert_true(barra.is_ancestor_of(botao), "%s é da barra do topo" % nome)
+			assert_true(botao.is_visible_in_tree(), "%s visível em %d" % [nome, altura])
+			assert_gte(rect.size.x, 120.0, "%s largo em %d" % [nome, altura])
+			assert_gte(rect.size.y, 120.0, "%s alto em %d" % [nome, altura])
+			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "%s dentro da tela em %d (%s)" % [nome, altura, rect])
+			assert_true(barra.get_global_rect().grow(1.0).encloses(rect), "%s dentro da barra em %d" % [nome, altura])
+			assert_gte(rect.position.y, menu.end.y, "%s na segunda linha, abaixo do Menu, em %d" % [nome, altura])
+			assert_gt(rect.position.x, 540.0, "%s à direita em %d" % [nome, altura])
+			for outro in ocupados:
+				assert_false(rect.intersects(outro), "%s cruza %s em %d" % [nome, outro, altura])
+		assert_lt(_botao(tela, "BotaoPausaTatica").get_global_rect().end.x,
+				_botao(tela, "BotaoVelocidade").get_global_rect().position.x, "lado a lado, Pausa primeiro")
+		assert_almost_eq(_botao(tela, "BotaoVelocidade").get_global_rect().end.x, 1080.0 - BarraDoTopo.MARGEM_LATERAL, 1.0,
+				"encostado na margem da direita em %d" % altura)
+
+
+func test_a_barra_de_acoes_fica_so_com_bandeira_e_castelo_fora_do_portao_e_dos_pontos_de_torre() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		var acoes: BarraDeAcoes = tela.get_node("%BarraDeAcoes")
+		for nome in NOMES_DO_TEMPO:
+			assert_false(acoes.is_ancestor_of(_botao(tela, nome)), "%s saiu da barra de ações" % nome)
+		var grupos: Array[Rect2] = acoes.retangulos()
+		for nome in ["BotaoBandeira", "BotaoCastelo"]:
 			var rect := _botao(tela, nome).get_global_rect()
 			assert_gte(rect.size.y, 120.0, "%s alto o bastante em %d" % [nome, altura])
 			assert_gte(rect.size.x, 120.0)
 			var no_grupo := false
 			for grupo in grupos:
 				no_grupo = no_grupo or grupo.encloses(rect)
-			assert_true(no_grupo, "%s dentro de um dos dois grupos em %d" % [nome, altura])
+			assert_true(no_grupo, "%s dentro do grupo em %d" % [nome, altura])
 		for grupo in grupos:
 			assert_true(Rect2(0, 0, 1080, altura).encloses(grupo), "dentro da tela em %d (%s)" % [altura, grupo])
 			assert_false(grupo.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
@@ -286,45 +333,154 @@ func test_os_quatro_botoes_dos_dois_grupos_cabem_na_tela_e_nao_cruzam_a_barra_do
 		for ponto in tela.partida.mapa.pontos_de_torre:
 			alvos.append(tela.vista.na_tela(ponto))
 		for alvo in alvos:
-			for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
+			for nome in ["BotaoBandeira", "BotaoCastelo"]:
 				assert_false(_botao(tela, nome).get_global_rect().has_point(alvo), "%s cobre %s em %d" % [nome, alvo, altura])
 
 
-func test_os_textos_da_barra_de_acoes_so_sao_refeitos_quando_mudam() -> void:
+## Os textos que a linha da onda mostra (`BarraDoTopo._texto_da_onda`): o convite antes da primeira
+## onda, a contagem com a próxima a caminho e a contagem sem próxima. Com números grandes, o pior caso.
+func test_todo_texto_da_linha_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> void:
+	var textos := ["Toque no sinalizador para começar", "Onda 99 de 99 · próxima em 999 s", "Onda 99 de 99", ""]
+	for altura in [1440, 1920]:
+		var tela := await _montar(altura)
+		var onda: Label = tela.get_node("%Onda")
+		var antes: Array[Rect2] = []
+		for nome in NOMES_DO_TEMPO:
+			antes.append(_botao(tela, nome).get_global_rect())
+		var barra_antes: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+		for texto in textos:
+			onda.text = texto
+			await wait_process_frames(2)
+			assert_eq(onda.get_visible_line_count(), onda.get_line_count(), "nenhuma linha escondida: '%s' em %d" % [texto, altura])
+			assert_lte(onda.get_minimum_size().y, onda.size.y + 0.5, "cabe na altura: '%s' em %d" % [texto, altura])
+			assert_eq(onda.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "sem reticências")
+			var rect := onda.get_global_rect()
+			for i in NOMES_DO_TEMPO.size():
+				var botao := _botao(tela, NOMES_DO_TEMPO[i]).get_global_rect()
+				assert_eq(botao, antes[i], "%s não sai do lugar com '%s' em %d" % [NOMES_DO_TEMPO[i], texto, altura])
+				assert_false(rect.intersects(botao), "o texto '%s' não entra no botão em %d" % [texto, altura])
+			assert_gte(rect.position.x, BarraDoTopo.MARGEM_LATERAL - 0.5, "dentro da margem: '%s'" % texto)
+			assert_true(_cabe_na_largura(onda), "'%s' cabe na largura em %d" % [texto, altura])
+			assert_eq(tela.get_node("%BarraDoTopo").get_global_rect(), barra_antes, "a barra não muda de altura com '%s'" % texto)
+
+
+## A quebra automática nunca corta uma palavra ao meio: o texto cabe na largura do rótulo se cabe
+## inteiro numa linha ou se cada palavra cabe (aí ele quebra entre palavras).
+func _cabe_na_largura(rotulo: Label) -> bool:
+	var fonte := rotulo.get_theme_font("font")
+	var tamanho := rotulo.get_theme_font_size("font_size")
+	var largura := rotulo.size.x + 0.5
+	if fonte.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= largura:
+		return true
+	if rotulo.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return false
+	for palavra in rotulo.text.split(" "):
+		if fonte.get_string_size(palavra, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x > largura:
+			return false
+	return true
+
+
+func test_com_o_castelo_ou_o_card_abertos_pausa_e_velocidade_continuam_visiveis_e_funcionam() -> void:
+	for qual in ["castelo", "card"]:
+		var tela := await _montar()
+		if qual == "castelo":
+			_botao(tela, "BotaoCastelo").pressed.emit()
+			assert_true(tela.get_node("%PainelDoCastelo").visible)
+		else:
+			tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))
+			assert_true(_card(tela).visible)
+		await wait_process_frames(1)
+		for nome in ["BotaoBandeira", "BotaoCastelo"]:
+			assert_false(_botao(tela, nome).is_visible_in_tree(), "%s some com o %s aberto" % [nome, qual])
+		for nome in NOMES_DO_TEMPO:
+			assert_true(_botao(tela, nome).is_visible_in_tree(), "%s visível com o %s aberto" % [nome, qual])
+		await _clicar(_botao(tela, "BotaoVelocidade").get_global_rect().get_center())
+		assert_eq(tela.partida.relogio.velocidade, 2, "a velocidade muda com o %s aberto" % qual)
+		await _clicar(_botao(tela, "BotaoPausaTatica").get_global_rect().get_center())
+		assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA, "a pausa liga com o %s aberto" % qual)
+		assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+
+
+func test_o_toque_em_pausa_ou_na_velocidade_nao_chega_ao_mapa() -> void:
+	# No modo bandeira: o toque nos botões não move a bandeira.
+	var tela := await _montar()
+	_botao(tela, "BotaoBandeira").pressed.emit()
+	await _clicar(_botao(tela, "BotaoVelocidade").get_global_rect().get_center())
+	assert_eq(_comandos(tela, &"mover_bandeira").size(), 0, "a bandeira não se move")
+	assert_eq(tela.partida.relogio.velocidade, 2)
+	# Sem tropa selecionada: o toque nos botões não seleciona; com tropa, não manda nem solta.
+	var com_tropa := await _montar()
+	var tropa := _tropa_parada(com_tropa)
+	await _clicar(_botao(com_tropa, "BotaoVelocidade").get_global_rect().get_center())
+	assert_eq(com_tropa.tropa_selecionada, 0, "nenhuma tropa selecionada pelo toque no botão")
+	_tocar_na_tropa(com_tropa, tropa)
+	assert_eq(com_tropa.tropa_selecionada, tropa.id)
+	for nome in NOMES_DO_TEMPO:
+		await _clicar(_botao(com_tropa, nome).get_global_rect().get_center())
+	assert_eq(_comandos(com_tropa, &"mover_tropa").size(), 0, "nenhuma ordem para a tropa")
+	assert_eq(com_tropa.tropa_selecionada, tropa.id, "a seleção continua")
+	assert_eq(com_tropa.partida.relogio.pausa, Relogio.Pausa.TATICA, "o toque chegou ao botão de pausa")
+
+
+func test_os_textos_de_pausa_e_velocidade_so_sao_refeitos_quando_mudam() -> void:
 	var tela := await _montar()
 	tela._process(0.0)
-	var acoes: BarraDeAcoes = tela.get_node("%BarraDeAcoes")
-	var antes := acoes.refeitos
+	var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
+	var antes := barra.textos_do_tempo_refeitos
 	for _i in 30:
 		tela._process(1.0 / 60.0)
-	assert_eq(acoes.refeitos, antes, "sem mudança, nenhum texto refeito")
+	assert_eq(barra.textos_do_tempo_refeitos, antes, "sem mudança, nenhum texto refeito")
 	_botao(tela, "BotaoVelocidade").pressed.emit()
-	assert_eq(acoes.refeitos, antes + 1)
+	assert_eq(barra.textos_do_tempo_refeitos, antes + 1)
 	for _i in 30:
 		tela._process(1.0 / 60.0)
-	assert_eq(acoes.refeitos, antes + 1)
+	assert_eq(barra.textos_do_tempo_refeitos, antes + 1)
 
 
-func test_a_marca_de_pausa_cabe_na_tela_e_nao_cobre_o_mapa_nem_os_paineis() -> void:
+## #199: os 96 px de baixo agora são mapa; a marca vira uma faixa logo abaixo da barra do topo, na
+## largura da tela, por cima do mar, e não recebe toque (o toque passa para o mapa, como antes).
+func test_a_marca_de_pausa_fica_logo_abaixo_da_barra_do_topo_na_largura_da_tela_sem_receber_toque() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		_botao(tela, "BotaoPausaTatica").pressed.emit()
 		await wait_process_frames(2)
+		var no_da_marca: PanelContainer = tela.get_node("%MarcaDePausa")
+		assert_true(no_da_marca.is_visible_in_tree(), "visível com a pausa ligada em %d" % altura)
+		var marca := no_da_marca.get_global_rect()
+		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+		assert_almost_eq(marca.position.y, barra.end.y, 0.5, "logo abaixo da barra em %d (%s)" % [altura, marca])
+		assert_false(marca.intersects(barra), "não cobre a barra em %d" % altura)
+		assert_eq(marca.position.x, 0.0, "da borda esquerda em %d" % altura)
+		assert_eq(marca.size.x, 1080.0, "na largura da tela em %d" % altura)
+		assert_gt(marca.size.y, 0.0)
+		assert_lte(marca.end.y, float(altura - PecasDePainel.MARGEM_DE_BAIXO), "fora dos 96 px de baixo em %d" % altura)
+		assert_eq(no_da_marca.mouse_filter, Control.MOUSE_FILTER_IGNORE, "a marca não recebe toque")
+		assert_eq(tela.get_node("%TextoDaMarca").mouse_filter, Control.MOUSE_FILTER_IGNORE, "nem o texto dela")
+
+
+func test_a_marca_de_pausa_acompanha_a_barra_quando_a_janela_muda_de_tamanho() -> void:
+	var tela := await _montar(1920)
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	for altura in [2340, 1440, 1920]:
+		_vp.size = Vector2i(1080, altura)
+		await wait_process_frames(3)
 		var marca: Rect2 = tela.get_node("%MarcaDePausa").get_global_rect()
-		assert_true(Rect2(0, 0, 1080, altura).encloses(marca), "dentro da tela em %d (%s)" % [altura, marca])
-		var area_do_mapa: Rect2 = tela._area_do_mapa()
-		assert_false(marca.intersects(area_do_mapa), "fora da área do mapa em %d" % altura)
-		assert_false(marca.intersects(tela.get_node("%BarraDoTopo").get_global_rect()))
+		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+		assert_almost_eq(marca.position.y, barra.end.y, 0.5, "logo abaixo da barra em %d" % altura)
+		assert_eq(marca.size.x, 1080.0, "na largura da tela em %d" % altura)
+		assert_lte(marca.end.y, float(altura - PecasDePainel.MARGEM_DE_BAIXO), "fora dos 96 px de baixo em %d" % altura)
 
 
-func test_com_o_texto_continuar_os_grupos_nao_mudam_de_largura_nem_passam_da_margem() -> void:
+func test_com_o_texto_continuar_pausa_e_velocidade_nao_mudam_de_lugar_nem_de_tamanho() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
+		var antes: Array[Rect2] = []
+		for nome in NOMES_DO_TEMPO:
+			antes.append(_botao(tela, nome).get_global_rect())
 		_botao(tela, "BotaoPausaTatica").pressed.emit()
 		await wait_process_frames(2)
-		var largura := _botao(tela, "BotaoBandeira").get_global_rect().size.x
-		for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]:
-			var rect := _botao(tela, nome).get_global_rect()
-			assert_eq(rect.size.x, largura, "%s com a mesma largura em %d" % [nome, altura])
-			assert_gte(rect.position.x, 40.0 - 1.0, "%s dentro da margem da esquerda em %d" % [nome, altura])
-			assert_lte(rect.end.x, 1080.0 - 40.0 + 1.0, "%s dentro da margem da direita em %d" % [nome, altura])
+		var pausa := _botao(tela, "BotaoPausaTatica")
+		assert_eq(pausa.text, "Continuar")
+		assert_lte(pausa.get_minimum_size().x, pausa.size.x, "o texto cabe sem alargar o botão em %d" % altura)
+		for i in NOMES_DO_TEMPO.size():
+			assert_eq(_botao(tela, NOMES_DO_TEMPO[i]).get_global_rect(), antes[i], "%s no mesmo lugar em %d" % [NOMES_DO_TEMPO[i], altura])

@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
@@ -17,12 +18,12 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura := 1920, presets_vazios := false) -> TelaPartida:
+func _montar(altura := 1920, presets_vazios := false, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	var fase := _fase()
+	var fase := MapaDaPraia.aplicar(_fase()) if mapa_da_praia else _fase()
 	if presets_vazios:
 		fase.presets = Fabrica.fase_com_presets_vazios().presets
 	tela.configurar_fase(fase)
@@ -278,9 +279,9 @@ func test_painel_aberto_cabe_na_tela_e_nao_cobre_a_barra_do_topo() -> void:
 
 func test_painel_aberto_nao_cobre_os_sinalizadores_nos_celulares() -> void:
 	# Em 1080 x 1440 (tablet 3:4, só rede de segurança) o painel de tamanho confortável pode
-	# cobrir os sinalizadores; nos celulares de 9:16 a 9:21 não.
+	# cobrir os sinalizadores; nos celulares de 9:16 a 9:21 não. No mapa do jogo (#199: preso embaixo).
 	for altura in [1920, 2340, 2520]:
-		var tela := await _montar(altura)
+		var tela := await _montar(altura, false, true)
 		_abrir(tela)
 		await wait_process_frames(2)
 		var rect := _painel(tela).get_global_rect()

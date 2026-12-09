@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Construir e evoluir a torre tocando no ponto do mapa, e ver a torre e as flechas (GDD §9 e §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 ## Os pontos de torre da fase de teste.
@@ -25,12 +26,13 @@ func _fase(era_da_2a_evolucao := 0) -> FichaFase:
 	return fase
 
 
-func _montar(altura := 1920, era_da_2a_evolucao := 0) -> TelaPartida:
+func _montar(altura := 1920, era_da_2a_evolucao := 0, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase(era_da_2a_evolucao))
+	var fase := _fase(era_da_2a_evolucao)
+	tela.configurar_fase(MapaDaPraia.aplicar(fase) if mapa_da_praia else fase)
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -385,10 +387,11 @@ func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> vo
 	assert_eq(tela.partida.torres.construidas.size(), 0)
 
 
+## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_o_card_aberto_cabe_na_tela_e_nao_cruza_a_barra_do_topo_nem_os_sinalizadores() -> void:
 	for altura in ALTURAS:
-		var tela := await _montar(altura)
-		_tocar_ponto(tela, PONTO_0)
+		var tela := await _montar(altura, 0, true)
+		_tocar_ponto(tela, tela.partida.mapa.pontos_de_torre[0])
 		await wait_process_frames(2)
 		var rect := _card(tela).get_global_rect()
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d (%s)" % [altura, rect])

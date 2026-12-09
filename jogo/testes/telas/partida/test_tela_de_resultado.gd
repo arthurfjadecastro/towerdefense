@@ -235,6 +235,7 @@ func test_o_resultado_fecha_o_que_estava_aberto() -> void:
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(tela.get_node("%BarraDeAcoes").visible)
 	assert_false(tela.get_node("%MarcaDePausa").visible)
+	assert_false(tela.get_node("%GrupoDoTempo").visible, "Pausa e velocidade somem com o fim (#199)")
 
 
 ## Só o filtro da tela de resultado protege estes alvos: a partida segue em curso (o resultado é

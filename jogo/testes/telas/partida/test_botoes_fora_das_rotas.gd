@@ -1,7 +1,8 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# T15 (#180): os quatro botões de ação ficam em dois grupos, nos cantos de baixo do mapa, onde não há
-# rota: o tempo (Pausa, 1x) à esquerda e os comandos (Bandeira, Castelo) à direita. A faixa da rota é
-# medida de verdade: o polígono de cada trecho, com a largura da fase, projetado pela câmera.
+# T15 (#180): os botões de ação ficam no canto de baixo do mapa, onde não há rota. Desde o #199 só os
+# comandos (Bandeira, Castelo) ficam lá, à direita; Pausa e velocidade foram para a barra do topo
+# (test_pausas_na_tela.gd). A faixa da rota é medida de verdade: o polígono de cada trecho, com a
+# largura da fase, projetado pela câmera.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -9,7 +10,7 @@ const Painel := DonoDosPaineis.PainelAberto
 ## As alturas do Review Focus: as de celular com as barras do navegador (1700 a 1900, 1876 é a do
 ## Arthur) e as que a história #168 já cobria.
 const ALTURAS := [1440, 1700, 1800, 1876, 1900, 1920, 2160, 2340, 2520, 3000]
-const NOMES := ["BotaoPausaTatica", "BotaoVelocidade", "BotaoBandeira", "BotaoCastelo"]
+const NOMES := ["BotaoBandeira", "BotaoCastelo"]
 const NIVEL_MAXIMO := 2
 const PASSO_DA_VARREDURA := 20
 ## Quanto falta, em unidades do mapa, para o fim da rota: o último trecho, onde a captura do Arthur mostrou as tropas atrás dos botões.
@@ -129,7 +130,9 @@ func test_nenhum_botao_cruza_o_castelo_os_pontos_de_torre_as_torres_os_sinalizad
 		for sinalizador: Button in sinalizadores:
 			obstaculos.append(sinalizador.get_global_rect())
 		var area: Rect2 = tela._area_do_mapa()
-		var faixa_de_baixo := Rect2(0, area.end.y - TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA, 1080, 5000)
+		# A faixa do modo e a da seleção ficam acima da margem de baixo dos painéis (a área do mapa vai até
+		# a borda desde o #199).
+		var faixa_de_baixo := Rect2(0, area.end.y - TelaPartida.MARGEM_DE_BAIXO - TelaPartida.ALTURA_RESERVADA_PARA_A_FAIXA, 1080, 5000)
 		obstaculos.append(faixa_de_baixo)
 		for rect in rects:
 			for obstaculo in obstaculos:
@@ -220,37 +223,21 @@ func test_cada_botao_tem_120_por_120_ou_mais_e_esta_inteiro_na_tela() -> void:
 			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "%s dentro da tela em %d (%s)" % [nome, altura, rect])
 
 
-func test_continuar_cabe_sem_cortar_e_o_grupo_do_tempo_nao_muda_de_largura() -> void:
-	for altura in ALTURAS:
-		var tela := await _montar(altura)
-		var antes := _botao(tela, "BotaoPausaTatica").get_global_rect()
-		_botao(tela, "BotaoPausaTatica").pressed.emit()
-		tela._process(0.05)
-		await wait_process_frames(2)
-		var pausa := _botao(tela, "BotaoPausaTatica")
-		assert_eq(pausa.text, "Continuar")
-		assert_lte(pausa.get_minimum_size().x, BarraDeAcoes.LARGURA, "o texto cabe sem alargar o botão em %d" % altura)
-		assert_lte(_botao(tela, "BotaoBandeira").get_minimum_size().x, BarraDeAcoes.LARGURA)
-		assert_eq(pausa.get_global_rect(), antes, "o botão não muda de lugar nem de tamanho em %d" % altura)
-		assert_eq(_botao(tela, "BotaoVelocidade").get_global_rect().size.x, pausa.size.x)
+func test_bandeira_e_castelo_cabem_sem_cortar() -> void:
+	var tela := await _montar(1920)
+	for nome in NOMES:
+		assert_lte(_botao(tela, nome).get_minimum_size().x, float(BarraDeAcoes.LARGURA), "%s cabe sem alargar o botão" % nome)
 
 
-func test_o_tempo_fica_na_metade_esquerda_e_os_comandos_na_direita_um_grupo_em_cima_do_outro() -> void:
+func test_os_comandos_ficam_na_metade_direita_um_em_cima_do_outro() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
-		var pausa := _botao(tela, "BotaoPausaTatica").get_global_rect()
-		var velocidade := _botao(tela, "BotaoVelocidade").get_global_rect()
 		var bandeira := _botao(tela, "BotaoBandeira").get_global_rect()
 		var castelo := _botao(tela, "BotaoCastelo").get_global_rect()
-		for rect in [pausa, velocidade]:
-			assert_lt(rect.end.x, 540.0, "o tempo na esquerda em %d" % altura)
 		for rect in [bandeira, castelo]:
 			assert_gt(rect.position.x, 540.0, "os comandos na direita em %d" % altura)
-		assert_lt(pausa.end.y, velocidade.position.y, "Pausa em cima de 1x")
 		assert_lt(bandeira.end.y, castelo.position.y, "Bandeira em cima de Castelo")
-		assert_eq(pausa.position.x, velocidade.position.x)
 		assert_eq(bandeira.position.x, castelo.position.x)
-		assert_eq(velocidade.end.y, castelo.end.y, "os dois grupos na mesma base")
 
 
 # --- As tropas paradas no fim das rotas e no portão ---
@@ -279,9 +266,9 @@ func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_fora_dos_botoes_e_o_
 				assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d (%s) em %d" % [tropa.id, linha, altura])
 
 
-# --- Com painel aberto os dois grupos somem ---
+# --- Com painel aberto os comandos somem (Pausa e velocidade ficam: test_pausas_na_tela.gd) ---
 
-func test_com_o_castelo_o_card_ou_a_onda_abertos_os_quatro_botoes_somem_e_voltam_ao_fechar() -> void:
+func test_com_o_castelo_o_card_ou_a_onda_abertos_bandeira_e_castelo_somem_e_voltam_ao_fechar() -> void:
 	for altura in [1440, 1876, 2520]:
 		var tela := await _montar(altura)
 		for qual in [Painel.CASTELO, Painel.CARD_DA_TORRE, Painel.ONDA]:
@@ -315,9 +302,9 @@ func test_dez_quadros_parados_nao_mudam_a_posicao_nem_enquadram_de_novo() -> voi
 	assert_eq(tela.enquadramentos, enquadramentos, "nenhum enquadramento (e nenhuma conta de posição) à toa")
 
 
-## Cada mudança de altura refaz os dois grupos: nenhuma das três rotas é cruzada, os quatro botões
+## Cada mudança de altura refaz o grupo dos comandos: nenhuma das três rotas é cruzada, os botões
 ## cabem na tela e ficam onde uma tela montada já com essa altura os poria.
-func test_ao_mudar_o_tamanho_da_tela_os_dois_grupos_vao_para_os_cantos_novos_na_ida_na_volta_e_na_subida() -> void:
+func test_ao_mudar_o_tamanho_da_tela_os_comandos_vao_para_o_canto_novo_na_ida_na_volta_e_na_subida() -> void:
 	var tela := await _montar(1920)
 	var janela := _vp
 	for altura in [1700, 1900, 2340]:

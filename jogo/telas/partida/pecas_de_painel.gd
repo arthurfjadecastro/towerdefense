@@ -3,8 +3,8 @@ extends RefCounted
 ## O que os painéis da partida (castelo, onda, card da torre, faixas) repetiam: rótulo, botão,
 ## margem, fundo translúcido e a âncora de baixo. Só funções estáticas.
 
-## Os painéis de baixo ficam a esta distância das laterais e da base; a margem de baixo é da marca
-## da pausa, que o mapa e os painéis não usam.
+## Os painéis de baixo ficam a esta distância das laterais e da base (o mapa passa por baixo deles e
+## vai até a borda, #199).
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
 
@@ -61,6 +61,16 @@ static func fundo_translucido(painel: PanelContainer, alfa: float, sem_margem_pr
 			fundo.content_margin_top = 0
 			fundo.content_margin_bottom = 0
 	painel.add_theme_stylebox_override("panel", fundo)
+
+
+## Troca a margem de dentro do botão, dos dois lados do texto, em todos os estados: o tema põe 32 px,
+## e um texto como `Continuar` não caberia num botão de 180.
+static func estreitar_a_margem_do_texto(botao: Button, pixels: int) -> void:
+	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+		var caixa: StyleBox = botao.get_theme_stylebox(estado).duplicate()
+		caixa.content_margin_left = pixels
+		caixa.content_margin_right = pixels
+		botao.add_theme_stylebox_override(estado, caixa)
 
 
 ## Largo, colado na base (acima da margem de baixo), crescendo para cima.

@@ -31,14 +31,22 @@ const RECUO_DA_MURALHA := 7.0
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
 const MARGEM_DOS_LIMITES := 2.0
-## Nas telas altas: a folga entre a área do mapa e o topo do chão numa tela de 1920 (medida).
-const FOLGA_DO_TOPO_NAS_TELAS_ALTAS := 44.0
-## Quanto a câmera anda em z para medir a inclinação da correção do topo, e quantas correções no máximo.
+## Nas telas altas: a distância entre a base do mapa e a borda de baixo numa tela de 1920 (medida;
+## `test_mapa_nas_telas_altas.gd` compara com uma tela de 1920 de verdade e avisa se mudar).
+const FOLGA_DE_BAIXO_NAS_TELAS_ALTAS := 55.56
+## Quanto a câmera anda para medir a inclinação da correção da base, e quantas correções no máximo.
 const PASSO_DA_CORRECAO := 0.05
 const PASSOS_DA_CORRECAO := 8
 const COR_DA_TORRE := Color(0.82, 0.8, 0.7)
 
 const FAIXA_DO_MAR := 3.0
+## Quanto a areia e o mar passam dos limites da fase, em u (#199): o bastante para os cantos e as
+## bordas de toda tela de 1440 a 3000 caírem em chão ou mar desenhado (medido: em 3000 o alto da tela
+## chega a uns 83 u acima dos limites; em 1440 os lados, a uns 18 u; embaixo, a uns 2 u). Só desenho:
+## o toque não vale lá.
+const AREIA_ALEM_DOS_LADOS := 30.0
+const AREIA_ALEM_DE_BAIXO := 24.0
+const MAR_ALEM_DO_ALTO := 120.0
 const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
 const RAIO_DO_PONTO_DE_TORRE := 1.5
 const RAIO_DO_MARCO_DO_PORTAO := 1.5
@@ -95,11 +103,16 @@ func montar(fase: FichaFase) -> void:
 	mundo.environment = ambiente
 	add_child(mundo)
 
+	# O mar ocupa a faixa de cima dos limites e segue para o alto; a areia, o resto, e segue para os
+	# lados e para baixo (#199). Os dois não se sobrepõem: de longe brigariam no desenho.
 	var limites := fase.limites
-	var centro := limites.get_center()
-	_caixa(self, "Chao", Vector3(limites.size.x, ESPESSURA, limites.size.y), Vector3(centro.x, Y_DO_CHAO, centro.y), COR_DO_CHAO)
-	_caixa(self, "Mar", Vector3(limites.size.x, ESPESSURA, FAIXA_DO_MAR),
-			Vector3(centro.x, Y_DO_MAR, limites.position.y + FAIXA_DO_MAR / 2.0), COR_DO_MAR)
+	var fim_do_mar := limites.position.y + FAIXA_DO_MAR
+	var esquerda := limites.position.x - AREIA_ALEM_DOS_LADOS
+	var largura := limites.size.x + 2.0 * AREIA_ALEM_DOS_LADOS
+	_plano(self, "Chao", Rect2(esquerda, fim_do_mar, largura, limites.end.y + AREIA_ALEM_DE_BAIXO - fim_do_mar),
+			Y_DO_CHAO, COR_DO_CHAO)
+	_plano(self, "Mar", Rect2(esquerda, limites.position.y - MAR_ALEM_DO_ALTO, largura, FAIXA_DO_MAR + MAR_ALEM_DO_ALTO),
+			Y_DO_MAR, COR_DO_MAR)
 
 	var rotas := Node3D.new()
 	rotas.name = "Rotas"
@@ -137,41 +150,41 @@ func montar(fase: FichaFase) -> void:
 	add_child(camera)
 
 
-## Chama o enquadramento com os cantos de `limites` e o topo do castelo.
-## Enquadra o mapa em `area`. Se ela passa de `fim_maximo` (telas altas), o mapa é enquadrado na área de
-## uma tela de 1920 e depois a câmera anda em z até o topo do mapa ficar com a folga de 1920 abaixo da
-## barra: o mapa encosta no alto, do tamanho que o enquadramento deu, e a sobra de tela fica embaixo.
-## A câmera é sempre perspectiva. (Um segundo ajuste numa área menor falhava em telas muito altas: o
-## ajuste só procura posições perto do centro do mapa.)
-func enquadrar(area: Rect2, fim_maximo := INF) -> void:
+## Enquadra o mapa (os cantos dos limites e o topo do castelo) em `area`. Se ela é mais alta que
+## `altura_maxima` (telas mais altas que a de referência), o mapa é enquadrado numa área dessa altura no
+## alto de `area` e depois a câmera sobe, no próprio eixo de cima, até a base do mapa ficar a
+## `FOLGA_DE_BAIXO_NAS_TELAS_ALTAS` da borda de baixo: o mapa fica preso embaixo, com a largura que o
+## enquadramento deu, e a sobra fica no alto, coberta pelo mar (#199). Subir no eixo de cima da câmera
+## não muda a profundidade de nada: a largura do mapa na tela não muda, só a altura cresce um pouco.
+## A câmera é sempre perspectiva. (Um ajuste direto numa área presa embaixo falhava nas telas muito
+## altas: o ajuste só procura posições perto do centro do mapa.)
+func enquadrar(area: Rect2, altura_maxima := INF) -> void:
 	var pontos := pontos_de_enquadramento()
-	if area.end.y <= fim_maximo:
+	if area.size.y <= altura_maxima:
 		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
 		return
-	var alvo := area.position.y + FOLGA_DO_TOPO_NAS_TELAS_ALTAS
-	area.size.y = fim_maximo - area.position.y
+	var alvo := area.end.y - FOLGA_DE_BAIXO_NAS_TELAS_ALTAS
+	area.size.y = altura_maxima
 	Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
-	# Newton em z (a inclinação vem de um passo pequeno): o topo é quase linear em z.
+	var eixo := camera.global_basis.y
+	# Newton (a inclinação vem de um passo pequeno): a base é quase linear no deslocamento.
 	for _passo in PASSOS_DA_CORRECAO:
-		var antes := _topo_e_base_na_tela(pontos).x
+		var antes := _base_na_tela(pontos)
 		if absf(alvo - antes) < 0.25:
 			break
-		camera.global_position.z += PASSO_DA_CORRECAO
-		var inclinacao := (_topo_e_base_na_tela(pontos).x - antes) / PASSO_DA_CORRECAO
-		camera.global_position.z -= PASSO_DA_CORRECAO
+		camera.global_position += eixo * PASSO_DA_CORRECAO
+		var inclinacao := (_base_na_tela(pontos) - antes) / PASSO_DA_CORRECAO
+		camera.global_position -= eixo * PASSO_DA_CORRECAO
 		if absf(inclinacao) > 0.001:
-			camera.global_position.z += (alvo - antes) / inclinacao
+			camera.global_position += eixo * ((alvo - antes) / inclinacao)
 
 
-## O y mais alto e o mais baixo, na tela, dos pontos de enquadramento (x é o topo, y a base).
-func _topo_e_base_na_tela(pontos: PackedVector3Array) -> Vector2:
-	var topo := INF
+## O y mais baixo, na tela, dos pontos de enquadramento.
+func _base_na_tela(pontos: PackedVector3Array) -> float:
 	var base := -INF
 	for ponto in pontos:
-		var y := camera.unproject_position(ponto).y
-		topo = minf(topo, y)
-		base = maxf(base, y)
-	return Vector2(topo, base)
+		base = maxf(base, camera.unproject_position(ponto).y)
+	return base
 
 
 func no_mundo(ponto_do_mapa: Vector2) -> Vector3:
@@ -187,6 +200,32 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 ## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
 ## mais `MARGEM_DOS_LIMITES`.
 func no_mapa(ponto_da_tela: Vector2) -> Vector2:
+	var ponto_do_mapa := _no_plano_do_chao(ponto_da_tela)
+	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
+		return Vector2.INF
+	return ponto_do_mapa
+
+
+## Verdadeiro se o ponto da tela mostra chão ou mar desenhados (não o fundo vazio). Só desenho: o
+## chão e o mar passam dos limites da fase, e o toque lá não vale (`no_mapa`).
+func tem_chao_em(ponto_da_tela: Vector2) -> bool:
+	var ponto := _no_plano_do_chao(ponto_da_tela)
+	if ponto == Vector2.INF:
+		return false
+	for nome in [&"Chao", &"Mar"]:
+		var plano := get_node_or_null(NodePath(nome)) as MeshInstance3D
+		if plano == null:
+			continue
+		var tamanho := (plano.mesh as BoxMesh).size
+		var no_chao := Rect2(plano.position.x - tamanho.x / 2.0, plano.position.z - tamanho.z / 2.0, tamanho.x, tamanho.z)
+		if no_chao.has_point(ponto):
+			return true
+	return false
+
+
+## Onde o raio da câmera pelo ponto da tela encontra o plano do chão (y = 0), sem olhar os limites;
+## Vector2.INF quando não encontra.
+func _no_plano_do_chao(ponto_da_tela: Vector2) -> Vector2:
 	var origem := camera.project_ray_origin(ponto_da_tela)
 	var direcao := camera.project_ray_normal(ponto_da_tela)
 	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
@@ -195,10 +234,7 @@ func no_mapa(ponto_da_tela: Vector2) -> Vector2:
 	if distancia < 0.0:
 		return Vector2.INF
 	var ponto := origem + direcao * distancia
-	var ponto_do_mapa := Vector2(ponto.x, ponto.z)
-	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
-		return Vector2.INF
-	return ponto_do_mapa
+	return Vector2(ponto.x, ponto.z)
 
 
 ## O índice do ponto de torre mais próximo do ponto do mapa, desde que a até
@@ -383,6 +419,12 @@ func _montar_castelo(fase: FichaFase) -> void:
 	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
 	material_do_castelo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material_do_castelo.albedo_color.a = ALFA_DO_CASTELO
+
+
+## Uma caixa rasa que cobre `no_chao` (x e z do mundo) na altura `y`.
+func _plano(pai: Node3D, nome: String, no_chao: Rect2, y: float, cor: Color) -> MeshInstance3D:
+	var centro := no_chao.get_center()
+	return _caixa(pai, nome, Vector3(no_chao.size.x, ESPESSURA, no_chao.size.y), Vector3(centro.x, y, centro.y), cor)
 
 
 func _caixa(pai: Node3D, nome: String, tamanho: Vector3, posicao: Vector3, cor: Color) -> MeshInstance3D:

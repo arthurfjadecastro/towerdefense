@@ -10,13 +10,16 @@ signal voltar
 enum Modo { NORMAL, BANDEIRA }
 
 const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
+## A distância entre os painéis de baixo e a base da tela; o mapa passa por baixo dela (#199).
 const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
 const FOLGA_DO_MAPA := 16
-## Onde acaba a área em que o mapa é enquadrado: em telas mais altas que 1920 o mapa encosta no
-## alto e a sobra fica embaixo.
-const FIM_DO_ENQUADRAMENTO := 1920 - MARGEM_DE_BAIXO
-## Espaço que a faixa do modo ocupa embaixo da área do mapa; os botões de ação ficam acima dele.
-const ALTURA_RESERVADA_PARA_A_FAIXA := 200
+## Nas telas mais altas que esta o mapa é enquadrado como nela, preso embaixo, e a sobra fica no
+## alto, coberta pelo mar (#199).
+const ALTURA_DE_REFERENCIA := 1920
+## Espaço que a faixa do modo ocupa acima da margem de baixo (ela tem 184); os botões de ação ficam
+## acima dele. Era 200; 8 px mais baixo (#199) para `Bandeira` sair de cima da tropa parada no fim da
+## rota da direita nas telas de 1780 a 1820.
+const ALTURA_RESERVADA_PARA_A_FAIXA := 192
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
@@ -343,14 +346,15 @@ func _mostrar_fim() -> void:
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
+	_pausas.atualizar()
 
 
 ## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
-## a margem do recorte) e acima da margem de baixo.
+## a margem do recorte) até a borda de baixo da tela (#199).
 func _area_do_mapa() -> Rect2:
 	var tela := get_viewport_rect().size
 	var topo := _barra.get_combined_minimum_size().y + FOLGA_DO_MAPA
-	return Rect2(0, topo, tela.x, tela.y - topo - MARGEM_DE_BAIXO)
+	return Rect2(0, topo, tela.x, tela.y - topo)
 
 
 ## Vários `size_changed` seguidos (comum no celular) viram um só reenquadramento, no fim do quadro.
@@ -369,17 +373,20 @@ func _enquadrar_no_fim_do_quadro() -> void:
 
 func _enquadrar() -> void:
 	enquadramentos += 1
-	vista.enquadrar(_area_do_mapa(), FIM_DO_ENQUADRAMENTO)
+	var area := _area_do_mapa()
+	vista.enquadrar(area, ALTURA_DE_REFERENCIA - area.position.y)
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
 	if _acoes != null:
 		_posicionar_as_acoes()
+	if _pausas != null:
+		_pausas.posicionar_a_marca(_barra.get_combined_minimum_size().y)
 
 
-## Os dois grupos de botões, cada um no seu canto de baixo da área do mapa, acima do espaço da faixa
-## do modo (#180); a conta é da `BarraDeAcoes`.
+## O grupo dos comandos no canto de baixo à direita da área do mapa, acima da margem de baixo e do
+## espaço da faixa do modo (#180, #199); a conta é da `BarraDeAcoes`.
 func _posicionar_as_acoes() -> void:
-	_acoes.posicionar(_area_do_mapa(), ALTURA_RESERVADA_PARA_A_FAIXA)
+	_acoes.posicionar(_area_do_mapa(), MARGEM_DE_BAIXO + ALTURA_RESERVADA_PARA_A_FAIXA)
 
 
 func _montar_interface() -> void:
@@ -438,7 +445,7 @@ func _montar_interface() -> void:
 	_faixa_do_modo.cancelar_pedido.connect(_paineis.fechar.bind(DonoDosPaineis.PainelAberto.BANDEIRA))
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
-	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
+	_pausas = LigacaoDasPausas.new(partida, _barra, _acoes, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 	_pausas.desistiu.connect(_ao_desistir)
 	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)

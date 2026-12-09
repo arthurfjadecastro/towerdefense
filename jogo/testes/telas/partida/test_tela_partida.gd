@@ -175,7 +175,7 @@ func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 		assert_gte(tela.get_node("%BotaoVoltarDoResultado").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%Vidas").get_global_rect().position.y, 72.0, "margem do recorte em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu", "%BotaoPausaTatica", "%BotaoVelocidade"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
 		var linha: Array[Rect2] = []
@@ -185,12 +185,13 @@ func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
 
 
-func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_acima_da_margem_de_baixo() -> void:
+## #199: a margem de baixo saiu da área do mapa, que vai até a borda da tela.
+func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_dentro_da_tela() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, _fase_de_uma_onda())
 		await wait_process_frames(2)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		var area := Rect2(0, barra.end.y, 1080, altura - barra.end.y - 96)
+		var area := Rect2(0, barra.end.y, 1080, altura - barra.end.y)
 		for p in tela.vista.pontos_de_enquadramento():
 			assert_true(area.grow(1.0).has_point(tela.vista.camera.unproject_position(p)), "%s na área em %d" % [p, altura])
 
@@ -368,9 +369,14 @@ func test_voltar_a_entrar_na_arvore_reconecta() -> void:
 	assert_eq(tela.enquadramentos, antes + 1)
 
 
+## #199: a barra ganhou a linha de Pausa e velocidade (mais alta); a área do mapa começa abaixo dela
+## e vai até a borda de baixo.
 func test_area_do_mapa_comeca_logo_abaixo_da_barra_medida() -> void:
-	for carga in [0, 20]:
-		var tela := await _montar(1920, Fabrica.fase_de_teste(), carga)
-		await wait_process_frames(2)
-		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_almost_eq(tela._area_do_mapa().position.y, barra.end.y + TelaPartida.FOLGA_DO_MAPA, 0.5)
+	for altura in [1440, 1920, 3000]:
+		for carga in [0, 20]:
+			var tela := await _montar(altura, Fabrica.fase_de_teste(), carga)
+			await wait_process_frames(2)
+			var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+			assert_gte(barra.end.y, tela.get_node("%BotaoVelocidade").get_global_rect().end.y, "a barra inclui a linha dos botões")
+			assert_almost_eq(tela._area_do_mapa().position.y, barra.end.y + TelaPartida.FOLGA_DO_MAPA, 0.5, "em %d" % altura)
+			assert_eq(tela._area_do_mapa().end.y, float(altura), "e vai até a borda de baixo em %d" % altura)

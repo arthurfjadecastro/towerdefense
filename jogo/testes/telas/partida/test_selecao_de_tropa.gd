@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Selecionar uma tropa com o dedo, ver o raio e mandá-la para um ponto (GDD §5.3, §5.4 e §11.1).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const AMARELO := Color(1, 0.9, 0.2)
 
@@ -17,12 +18,12 @@ func _fase() -> FichaFase:
 
 
 ## A bandeira fica na rota 0, s = 10 (ponto (0, -15)).
-func _montar(altura := 1920) -> TelaPartida:
+func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase())
+	tela.configurar_fase(MapaDaPraia.aplicar(_fase()) if mapa_da_praia else _fase())
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -418,9 +419,10 @@ func test_o_pior_texto_da_selecao_cabe_na_largura_da_faixa() -> void:
 
 ## A faixa fica na área reservada de baixo: não cruza a barra do topo, a barra de ações nem os
 ## sinalizadores, e a linha da onda e os sinalizadores não saem do lugar com ela.
+## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_a_faixa_da_selecao_nao_cruza_a_barra_de_acoes_nem_os_sinalizadores_e_nada_se_mexe() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
-		var tela := await _montar(altura)
+		var tela := await _montar(altura, true)
 		var barra: Control = tela.get_node("%BarraDoTopo")
 		var faixa: Control = tela.get_node("%FaixaDaSelecao")
 		var texto: Label = tela.get_node("%TextoDaSelecao")
@@ -626,9 +628,10 @@ func test_o_pior_texto_com_andando_cabe_na_faixa_sem_corte() -> void:
 
 ## O texto mais longo possível (tropa 10, 10 unidades das três linhas, andando) quebra em duas linhas e a
 ## faixa fica no lugar certo já no primeiro quadro, sem cruzar a barra de ações nem os sinalizadores.
+## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_o_pior_texto_em_duas_linhas_nao_cruza_nada_nas_quatro_alturas_e_nao_muda_do_1o_ao_2o_quadro() -> void:
 	for altura in [1920, 2340, 2520, 1440]:
-		var tela := await _montar(altura)
+		var tela := await _montar(altura, true)
 		var fichas: Array = []
 		for i in 4:
 			fichas.append(Fabrica.infantaria())

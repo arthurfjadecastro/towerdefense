@@ -33,9 +33,10 @@
 
 ### A tela
 
-- No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima.
-- Nos dois cantos de baixo do mapa, onde não passa rota: no canto da esquerda, o tempo (**Pausa** em cima e **1x** embaixo); no canto da direita, os comandos (**Bandeira** em cima e **Castelo** embaixo). Os botões não cobrem nenhuma rota, então as tropas paradas no fim delas ficam à vista e o toque nelas funciona.
-- Esses quatro botões somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
+- No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima e, à direita, **Pausa** e **1x** (a velocidade). Pausa e velocidade ficam sempre à vista, mesmo com um painel aberto.
+- O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
+- No canto de baixo da direita do mapa, onde não passa rota, ficam os comandos (**Bandeira** em cima e **Castelo** embaixo). Eles não cobrem nenhuma rota, então as tropas paradas no fim delas ficam à vista e o toque nelas funciona.
+- **Bandeira** e **Castelo** somem enquanto o painel do castelo ou o card de uma torre está aberto. Toque em **Fechar** no painel para eles voltarem.
 - O castelo fica embaixo, no fim das três rotas.
 - A bandeira é a pequena bandeira amarela no mapa. No começo ela está no portão do castelo.
 
@@ -122,7 +123,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**. O jogo para e o botão vira **Continuar**. Se você estava escolhendo onde pôr a bandeira, isso se fecha. Com o painel da onda, o painel do castelo ou o card de uma torre aberto, a barra de ações (e com ela o botão **Pausa**) fica escondida: feche-os antes.
+1. Toque em **Pausa**, no alto, à direita da onda. O jogo para, o botão vira **Continuar** e aparece, logo abaixo da barra do alto, a faixa "Pausa tática: olhe o mapa, sem dar ordens". Se você estava escolhendo onde pôr a bandeira, isso se fecha. O botão funciona também com o painel da onda, o painel do castelo ou o card de uma torre aberto.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.

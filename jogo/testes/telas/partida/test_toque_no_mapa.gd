@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
@@ -17,13 +18,13 @@ func _fase() -> FichaFase:
 var _vp: SubViewport
 
 
-func _montar(altura := 1920) -> TelaPartida:
+func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	var vp := SubViewport.new()
 	_vp = vp
 	vp.size = Vector2i(1080, altura)
 	add_child_autofree(vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase())
+	tela.configurar_fase(MapaDaPraia.aplicar(_fase()) if mapa_da_praia else _fase())
 	vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
@@ -59,9 +60,10 @@ func _entrar_no_modo_bandeira(tela: TelaPartida) -> void:
 	tela.get_node("%BotaoBandeira").pressed.emit()
 
 
+## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_ao_entrar_o_modo_e_normal_e_a_barra_de_acoes_cabe_em_toda_altura() -> void:
 	for altura in ALTURAS:
-		var tela := await _montar(altura)
+		var tela := await _montar(altura, true)
 		assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 		assert_false(tela.get_node("%FaixaDoModo").visible)
 		var barra: Control = tela.get_node("%BarraDeAcoes")

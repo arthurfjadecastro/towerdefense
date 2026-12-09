@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
@@ -335,8 +336,9 @@ func test_os_sinalizadores_acompanham_o_inicio_da_rota_quando_a_tela_muda_de_tam
 
 
 func test_o_painel_aberto_nao_cobre_nenhum_sinalizador() -> void:
+	# No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 	for altura in [1920, 2340, 2520, 1440]:
-		var tela := await _montar(altura, _fase_com_rotas_por_onda([[0, 1, 2]]))
+		var tela := await _montar(altura, MapaDaPraia.aplicar(_fase_com_rotas_por_onda([[0, 1, 2]])))
 		tela.tocar_sinalizador(0, 1000)
 		await wait_process_frames(2)
 		var painel: Rect2 = tela.get_node("%PainelDaOnda").get_global_rect()
