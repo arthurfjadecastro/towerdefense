@@ -60,7 +60,7 @@ Decisão técnica minha (o Arthur delegou a execução); o John confere no celul
 
 ### Marca da pausa tática
 
-**Correção de 09/12, depois da revisão:** a marca fica onde sempre esteve, nos 96 px de baixo da tela (a folga que os painéis presos à base já deixam para ela), agora por cima do chão atrás da muralha em vez do fundo vazio. A primeira ideia, uma faixa logo abaixo da barra do topo, cobria o alto dos sinalizadores e do mapa nas telas de até 1920. A marca não recebe toque e não pode cobrir rota, portão, caixa do castelo, ponto de torre, sinalizador nem tropa parada no portão, em nenhuma altura de 1440 a 3000. Mesmo texto de hoje.
+**Decisão final de 09/12, depois de medir as duas posições:** a marca deixa de ser uma faixa solta e passa a morar dentro da barra do topo. Com a pausa tática ligada, a linha da onda mostra o texto da marca ("Pausa tática: olhe o mapa, sem dar ordens") em destaque, no lugar do texto da onda; ao sair da pausa, o texto da onda volta. O botão de pausa continua mostrando "Continuar". Motivo: embaixo da barra a faixa cobria o alto dos sinalizadores (até 56 px, de 1440 a 1920); nos 96 px de baixo ela cobria a base do castelo e o portão (até 56 px, de 1440 a 1880). Dentro da barra ela não cobre nada do mapa em nenhuma altura. Custo aceito: durante a pausa tática o jogador não lê a contagem da onda nessa linha (a contagem está parada).
 
 ### Pausa e velocidade no topo
 
@@ -78,7 +78,7 @@ Decisão técnica minha (o Arthur delegou a execução); o John confere no celul
   - em 1920 o mapa jogável ocupa pelo menos a altura de tela que ocupava (1462 px).
 - Pausa e velocidade: área de toque mínima de 120; não se sobrepõem a Vidas, Comida, Ouro, Menu nem ao texto da onda; continuam ligados às mesmas ações; visíveis com painel aberto; o toque neles não chega ao mapa.
 - A varredura de 1440 a 3000 que protege rotas, portão e pontos de torre continua valendo para Bandeira e Castelo.
-- A marca da pausa tática fica na faixa de baixo, não recebe toque e não cobre rota, portão, castelo, ponto de torre, sinalizador nem tropa parada no portão, de 1440 a 3000.
+- Com a pausa tática ligada, a linha da onda mostra o texto da marca, sem corte em 1080 de largura; ao sair, o texto da onda volta. Não existe mais faixa da marca por cima do mapa.
 
 ### Documentos
 
