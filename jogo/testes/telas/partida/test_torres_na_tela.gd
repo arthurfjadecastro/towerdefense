@@ -198,15 +198,17 @@ func test_evolucao_que_exige_a_2a_era_desliga_o_botao_com_o_motivo() -> void:
 	assert_eq(_texto(tela, "MotivoDoCard"), "")
 
 
-func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_e_nao_manda_a_tropa() -> void:
+## #200, uma seleção por vez: o card tira a seleção, e o toque seguinte na rota não é ordem (fecha o card).
+func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_tira_a_selecao_e_nao_manda() -> void:
 	var tela := await _montar()
-	var tropa := _selecionar_uma_tropa(tela)
+	_selecionar_uma_tropa(tela)
 	_tocar_ponto(tela, PONTO_0)
 	assert_true(_card(tela).visible)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
-	assert_eq(tela.tropa_selecionada, tropa.id, "a tropa continua selecionada")
+	assert_eq(tela.tropa_selecionada, 0, "o card tira a seleção")
 	_tocar_ponto(tela, Vector2(-15, 0))
-	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "o resto do mapa segue sendo ordem")
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "sem seleção, a rota não é ordem")
+	assert_false(_card(tela).visible, "o toque fora fecha o card")
 
 
 func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> void:
@@ -269,7 +271,8 @@ func test_o_raio_acompanha_a_evolucao_e_some_no_nivel_maximo_e_ao_fechar() -> vo
 	assert_false(tela.desenho_de_torres.raio_visivel())
 
 
-func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_nao_fecha() -> void:
+## #200: o toque no vazio fecha o card (antes ele ficava).
+func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_fecha() -> void:
 	var tela := await _montar()
 	tela.partida.construir_torre(1)
 	_tocar_ponto(tela, PONTO_0)
@@ -277,7 +280,9 @@ func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_nao_fecha() -> void:
 	_tocar_ponto(tela, PONTO_1)
 	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
 	_tocar_ponto(tela, Vector2(-10, 5))
-	assert_true(_card(tela).visible)
+	assert_false(_card(tela).visible)
+	tela._process(0.05)
+	assert_false(tela.desenho_de_torres.raio_visivel(), "o raio some com o card")
 
 
 func test_abrir_o_card_fecha_o_painel_da_onda_e_o_do_castelo() -> void:
@@ -355,8 +360,9 @@ func test_clique_de_verdade_no_ponto_abre_o_card() -> void:
 	assert_eq(tela.partida.comandos.size(), 0)
 
 
-## Com uma tropa selecionada, um clique que vazasse do card para o mapa viraria `mover_tropa`.
-## Só numa tela baixa (1000) o card cobre chão do mapa; nas telas de celular ele fica abaixo do chão.
+## Um clique que vazasse do card para o mapa cairia no chão: com a tropa selecionada viraria
+## `mover_tropa`; com o card aberto (que tira a seleção, #200) fecharia o card. Só numa tela baixa
+## (1000) o card cobre chão do mapa; nas telas de celular ele fica abaixo do chão.
 func test_clique_de_verdade_no_botao_do_card_constroi_e_nao_vaza_para_o_mapa() -> void:
 	var tela := await _montar(ALTURA_BAIXA)
 	_selecionar_uma_tropa(tela)
@@ -367,8 +373,8 @@ func test_clique_de_verdade_no_botao_do_card_constroi_e_nao_vaza_para_o_mapa() -
 	await _clicar(centro)
 	assert_eq(tela.partida.torres.construidas.size(), 1)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "nenhuma ordem para a tropa")
-	assert_eq(tela.tropa_selecionada, 1)
-	assert_true(_card(tela).visible)
+	assert_eq(tela.tropa_selecionada, 0, "o card tirou a seleção")
+	assert_true(_card(tela).visible, "um vazamento fecharia o card")
 
 
 func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> void:
@@ -382,8 +388,8 @@ func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> vo
 	assert_true(tela.vista.toca_o_chao(ponto), "ali o chão do mapa existe")
 	await _clicar(ponto)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
-	assert_eq(tela.tropa_selecionada, 1)
-	assert_true(_card(tela).visible, "não fecha")
+	assert_eq(tela.tropa_selecionada, 0, "o card tirou a seleção")
+	assert_true(_card(tela).visible, "não fecha: um vazamento fecharia")
 	assert_eq(tela.partida.torres.construidas.size(), 0)
 
 

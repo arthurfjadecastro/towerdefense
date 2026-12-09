@@ -49,6 +49,9 @@ const RAIO_DO_PONTO_DE_TORRE := 1.5
 const RAIO_DO_MARCO_DO_PORTAO := 1.5
 ## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
 const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
+## Quanto a área de movimento passa da beira da rota, em u (#200): o dedo que erra a beira por
+## pouco ainda dá a ordem.
+const FOLGA_DA_AREA_DE_MOVIMENTO := 1.0
 const ALTURA_DO_PONTO_DE_TORRE := 0.3
 const ESPESSURA := 0.02
 ## Lados do polígono que representa um disco (junta da rota, ponto de torre) nas medidas da tela.
@@ -76,6 +79,8 @@ var camera: Camera3D
 var arte_do_castelo := ARTE_DO_CASTELO
 
 var _fase: FichaFase
+## O mapa lógico da fase, montado da ficha: só para as consultas do toque (`esta_na_area_de_movimento`).
+var _mapa: Mapa
 ## Nas telas altas, uma tela que não desenha, na altura de referência, com câmera própria: o
 ## enquadramento mede nela onde fica a base do mapa (criada na primeira tela alta).
 var _tela_de_referencia: SubViewport
@@ -94,6 +99,7 @@ func montar(fase: FichaFase) -> void:
 		remove_child(filho)
 		filho.queue_free()
 	_fase = fase
+	_mapa = Mapa.new(fase)
 	_tela_de_referencia = null
 	_camera_de_referencia = null
 	_materiais_das_rotas.clear()
@@ -281,17 +287,25 @@ func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 	return no_mapa(ponto_da_tela) != Vector2.INF
 
 
-## Dentro do círculo do castelo ou do retângulo do corpo dele (no chão).
-func e_o_castelo(ponto_do_mapa: Vector2) -> bool:
-	if ponto_do_mapa.distance_to(_fase.portao) <= _fase.raio_do_castelo:
+## Onde uma tropa selecionada pode ser mandada (#200): dentro do círculo do castelo (a mesma conta do
+## `Mapa.posicao_mais_proxima`, que ali vale o próprio ponto) ou a até meia largura da rota mais
+## `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota. `ponto_do_mapa` vem de `no_mapa`
+## (`Vector2.INF` fora do chão: falso).
+func esta_na_area_de_movimento(ponto_do_mapa: Vector2) -> bool:
+	if ponto_do_mapa == Vector2.INF:
+		return false
+	if ponto_do_mapa.distance_to(_mapa.portao) <= _mapa.raio_do_castelo:
 		return true
-	var corpo := Rect2(_fase.portao.x - CASTELO.x / 2.0, _fase.portao.y, CASTELO.x, CASTELO.z)
-	return corpo.has_point(ponto_do_mapa)
+	var alcance := _fase.largura_da_rota / 2.0 + FOLGA_DA_AREA_DE_MOVIMENTO
+	for rota in _mapa.rotas:
+		if ponto_do_mapa.distance_to(rota.ponto_em(rota.s_mais_proximo(ponto_do_mapa))) <= alcance:
+			return true
+	return false
 
 
 ## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
-## câmera (base e topo). O alto do corpo aparece acima do chão dele, então o raio até o chão
-## erraria; por isso o toque no castelo confere este retângulo antes de ir ao chão.
+## câmera (base e topo). É o único alvo do castelo (#200): o chão do círculo, fora desta caixa, não
+## abre o painel. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
 func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
 	return area_do_castelo_na_tela().has_point(ponto_da_tela)
 

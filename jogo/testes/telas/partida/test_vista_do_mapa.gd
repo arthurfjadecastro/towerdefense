@@ -312,10 +312,35 @@ func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> 
 	# O alto do corpo cai na tela acima do chão dele: o raio desse ponto acerta o chão atrás do castelo.
 	var alto := vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
 	assert_true(vista.castelo_na_tela(alto), "o alto do corpo")
-	assert_false(vista.e_o_castelo(vista.no_mapa(alto)), "no chão, esse ponto não é o castelo")
+	assert_gt(vista.no_mapa(alto).distance_to(fase.portao), fase.raio_do_castelo, "no chão, esse ponto cai fora do círculo")
 	assert_true(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
 	assert_false(vista.castelo_na_tela(vista.na_tela(Vector2(0, -20))), "a rota longe")
 	assert_false(vista.castelo_na_tela(Vector2(5, 5)), "o canto da tela")
+
+
+## #200: com tropa selecionada, só a área de movimento é destino: o círculo do castelo (raio 5 na
+## fase de teste) e a faixa de até meia largura da rota (1 u) mais 1 u do eixo de alguma rota.
+func test_area_de_movimento_e_o_circulo_e_a_rota_com_folga_de_1_u() -> void:
+	var vista := _montar()
+	var fase := Fabrica.fase_de_teste()
+	vista.montar(fase)
+	var casos := {
+		Vector2(-15, 0): true, # eixo da rota 1
+		Vector2(0, -15): true, # eixo da rota 0
+		Vector2(25, -5): true, # eixo da rota 2, no trecho de cima
+		Vector2(-15, 2.0): true, # na beira: meia largura + 1 u
+		Vector2(-15, -2.0): true, # na beira, do outro lado
+		Vector2(-15, 2.05): false, # logo depois da beira
+		Vector2(2.05, -15): false, # logo depois da beira da rota 0
+		Vector2(-2, -4): true, # dentro do raio do castelo
+		Vector2(0, 5): true, # na borda do raio
+		Vector2(4, -4): false, # fora do raio e longe das rotas
+		Vector2(-15, -15): false, # areia entre rotas
+		Vector2(-15, -28.5): false, # mar
+		Vector2.INF: false, # fora do chão
+	}
+	for ponto: Vector2 in casos:
+		assert_eq(vista.esta_na_area_de_movimento(ponto), casos[ponto], "%s" % ponto)
 
 
 func _vista_com_dois_pontos_proximos() -> VistaDoMapa:

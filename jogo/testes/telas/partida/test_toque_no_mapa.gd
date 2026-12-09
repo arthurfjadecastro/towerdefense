@@ -240,6 +240,7 @@ func test_clique_pelo_viewport_no_painel_da_onda_aberto_nao_move_a_bandeira() ->
 	assert_true(painel.visible)
 	await _clicar(tela.get_node("%TextoDaOnda").get_global_rect().get_center())
 	assert_eq(_movimentos(tela), 0)
+	assert_true(painel.visible, "#200: o toque dentro do painel não é toque fora, não fecha")
 
 
 func test_toque_de_tela_entregue_direto_nao_conta_duas_vezes() -> void:

@@ -104,3 +104,156 @@ func test_toque_no_chao_sem_nada_nao_abre_painel_nem_manda() -> void:
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-10, 5)))
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
 	assert_eq(tela.partida.comandos.size(), 0)
+
+
+# --- #200: uma seleção por vez, e o toque no vazio fecha o que está aberto ---
+# Na fase de teste: portão (0, 0), raio do castelo 5, rotas de 2 u de largura (a área de movimento vai
+# até 2 u do eixo); a rota 1 corre em y = 0 de x = -25 a -5. (-15, -15) é areia entre rotas.
+
+const VAZIO := Vector2(-15, -15)
+const RAIO_SEM_CORPO := Vector2(-2, -4)
+
+
+func _tocar(tela: TelaPartida, ponto_do_mapa: Vector2) -> void:
+	tela.tocar_no_mapa(tela.vista.na_tela(ponto_do_mapa))
+
+
+## O painel do castelo, aberto pelo toque no corpo dele.
+func _abrir_o_castelo(tela: TelaPartida) -> void:
+	_tocar(tela, tela.partida.mapa.portao)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO, "o toque no corpo abre o painel")
+
+
+func _nada_aberto(tela: TelaPartida, contexto: String) -> void:
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, contexto + ": nenhum painel")
+	assert_eq(tela.tropa_selecionada, 0, contexto + ": nenhuma tropa")
+
+
+func test_com_tropa_selecionada_o_eixo_e_a_beira_da_rota_movem() -> void:
+	for ponto in [Vector2(-15, 0), Vector2(-15, 1.9), Vector2(-15, -1.9)]:
+		var tela := await _montar()
+		var tropa := _tropa_selecionada(tela)
+		_tocar(tela, ponto)
+		assert_eq(_ordens(tela), 1, "ordem em %s" % ponto)
+		assert_eq(tropa.ponto_de_defesa.rota, 1, "na rota 1 em %s" % ponto)
+
+
+func test_com_tropa_selecionada_fora_da_area_fecha_a_selecao_e_nao_faz_mais_nada() -> void:
+	# Logo depois da beira, a areia entre rotas, o mar e o escuro fora do chão.
+	var tela := await _montar()
+	var longe := tela.vista.na_tela(Vector2(-30, -30)) + Vector2(-200, 0)
+	assert_false(tela.vista.toca_o_chao(longe), "o escuro não é chão (o teste só vale assim)")
+	for ponto in [tela.vista.na_tela(Vector2(-15, 2.3)), tela.vista.na_tela(VAZIO),
+			tela.vista.na_tela(Vector2(-15, -28.5)), longe]:
+		var tropa := _tropa_selecionada(tela)
+		tela.tocar_no_mapa(ponto)
+		assert_eq(_ordens(tela), 0, "nenhuma ordem em %s" % ponto)
+		_nada_aberto(tela, "fora da área em %s" % ponto)
+		assert_eq(tropa.ponto_de_defesa.rota, 0, "a tropa fica onde estava")
+
+
+func test_com_tropa_selecionada_o_raio_do_castelo_e_o_corpo_dele_movem_e_nao_abrem_o_painel() -> void:
+	var tela := await _montar()
+	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(RAIO_SEM_CORPO)), "fora do corpo (o teste só vale assim)")
+	var tropa := _tropa_selecionada(tela)
+	_tocar(tela, RAIO_SEM_CORPO)
+	assert_eq(_ordens(tela), 1, "no raio")
+	assert_true(tropa.ponto_de_defesa.esta_no_castelo())
+	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(RAIO_SEM_CORPO), 0.01, "no ponto tocado")
+	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	var alto := tela.vista.camera.unproject_position(Vector3(0, VistaDoMapa.ALTURA_DO_CASTELO - 0.5, 3.5))
+	assert_true(tela.vista.castelo_na_tela(alto))
+	tela.tocar_no_mapa(alto)
+	assert_eq(_ordens(tela), 2, "no corpo do castelo")
+	assert_eq(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa), tela.partida.mapa.portao)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
+
+
+func test_sem_nada_aberto_o_corpo_do_castelo_abre_o_painel_e_o_chao_do_raio_nao() -> void:
+	var tela := await _montar()
+	_tocar(tela, RAIO_SEM_CORPO)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "o chão do raio, fora do corpo, não abre")
+	_tocar(tela, VAZIO)
+	_nada_aberto(tela, "o vazio sem nada aberto")
+	assert_eq(tela.partida.comandos.size(), 0)
+	_abrir_o_castelo(tela)
+
+
+func test_com_o_card_aberto_o_vazio_fecha_a_tropa_troca_e_outra_torre_troca_o_card() -> void:
+	var tela := await _montar()
+	_tocar(tela, PONTO_DE_TORRE)
+	assert_true(tela.get_node("%CardDaTorre").visible)
+	_tocar(tela, VAZIO)
+	_nada_aberto(tela, "vazio com o card")
+	_tocar(tela, PONTO_DE_TORRE)
+	_tocar(tela, Vector2(10, -10))
+	assert_true(tela.get_node("%CardDaTorre").visible, "outra torre troca o card")
+	assert_eq(tela.desenho_de_torres.centro_do_raio(), Vector2(10, -10))
+	var tropa := _tropa_selecionada(tela)
+	assert_false(tela.get_node("%CardDaTorre").visible, "selecionar a tropa fecha o card")
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	assert_eq(_ordens(tela), 0)
+
+
+func test_com_o_painel_do_castelo_aberto_o_vazio_fecha() -> void:
+	var tela := await _montar()
+	_abrir_o_castelo(tela)
+	var ponto := tela.vista.na_tela(VAZIO)
+	assert_false(tela.get_node("%PainelDoCastelo").get_global_rect().has_point(ponto), "o painel não cobre o ponto")
+	tela.tocar_no_mapa(ponto)
+	_nada_aberto(tela, "vazio com o castelo")
+
+
+func test_com_o_painel_da_onda_aberto_o_vazio_fecha() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	_tocar(tela, VAZIO)
+	_nada_aberto(tela, "vazio com a onda")
+
+
+func test_abrir_o_card_ou_o_castelo_tira_a_selecao_e_selecionar_fecha_os_paineis() -> void:
+	var tela := await _montar()
+	_tropa_selecionada(tela)
+	_tocar(tela, PONTO_DE_TORRE)
+	assert_true(tela.get_node("%CardDaTorre").visible)
+	assert_eq(tela.tropa_selecionada, 0, "o card tira a seleção")
+	_tropa_selecionada(tela)
+	# Com a tropa selecionada, o toque no corpo do castelo é ordem: o painel abre por outro caminho.
+	assert_true(tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO))
+	assert_eq(tela.tropa_selecionada, 0, "o castelo tira a seleção")
+	_tropa_selecionada(tela)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "selecionar fecha o castelo")
+	tela.tocar_sinalizador(0, 1000)
+	assert_eq(tela.tropa_selecionada, 0, "o painel da onda tira a seleção")
+	_tropa_selecionada(tela)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "selecionar fecha a onda")
+	assert_eq(_ordens(tela), 0)
+
+
+func test_em_pausa_tatica_o_vazio_fecha_a_selecao_e_o_card_e_nenhuma_ordem_passa() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_selecionada(tela)
+	tela.partida.relogio.pausar_tatica()
+	_tocar(tela, Vector2(-15, 0))
+	assert_eq(_ordens(tela), 0, "na rota: nenhuma ordem")
+	assert_eq(tela.tropa_selecionada, tropa.id, "e a seleção fica")
+	_tocar(tela, VAZIO)
+	_nada_aberto(tela, "vazio com a tropa, em pausa")
+	_tocar(tela, PONTO_DE_TORRE)
+	assert_true(tela.get_node("%CardDaTorre").visible, "o card abre para olhar")
+	_tocar(tela, VAZIO)
+	_nada_aberto(tela, "vazio com o card, em pausa")
+	_tocar(tela, tela.partida.mapa.portao)
+	_nada_aberto(tela, "o castelo não abre em pausa")
+	assert_eq(_ordens(tela), 0)
+
+
+func test_toque_na_barra_do_topo_com_o_card_aberto_nao_fecha() -> void:
+	var tela := await _montar()
+	var vazio := tela.vista.na_tela(VAZIO)
+	_tocar(tela, PONTO_DE_TORRE)
+	await _cobrir_com_a_barra(tela, vazio)
+	tela.tocar_no_mapa(vazio)
+	assert_true(tela.get_node("%CardDaTorre").visible)

@@ -243,7 +243,8 @@ func test_em_pausa_a_ordem_e_recusada_sem_caminho_e_a_selecao_fica() -> void:
 	assert_eq(tropa.ponto_de_defesa.rota, 0)
 
 
-func test_toque_fora_do_chao_com_a_tropa_selecionada_nao_manda() -> void:
+## #200: fora do chão não é área de movimento; o toque fecha a seleção.
+func test_toque_fora_do_chao_com_a_tropa_selecionada_nao_manda_e_fecha_a_selecao() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
@@ -251,7 +252,7 @@ func test_toque_fora_do_chao_com_a_tropa_selecionada_nao_manda() -> void:
 	assert_false(tela.vista.toca_o_chao(longe))
 	tela.tocar_no_mapa(longe)
 	assert_eq(_ordens(tela).size(), 0)
-	assert_eq(tela.tropa_selecionada, 1)
+	assert_eq(tela.tropa_selecionada, 0)
 	assert_false(tela.desenho_da_selecao.caminho_visivel())
 
 
@@ -350,6 +351,7 @@ func test_com_o_painel_aberto_o_toque_na_tropa_acima_dele_seleciona() -> void:
 	assert_true(_castelo_aberto(tela))
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	assert_eq(tela.tropa_selecionada, 1)
+	assert_false(_castelo_aberto(tela), "#200: selecionar a tropa fecha o painel")
 
 
 func test_o_raio_e_o_da_ficha_e_fica_no_ponto_de_defesa_nao_na_vaga() -> void:
@@ -450,35 +452,30 @@ func test_a_faixa_da_selecao_nao_cruza_a_barra_de_acoes_nem_os_sinalizadores_e_n
 			i += 1
 
 
-## Regra [C]: com o painel do castelo, o card da torre ou o painel da onda aberto, a faixa some; ao
-## fechar, volta. A tropa continua selecionada com o card ou a onda abertos.
-func test_com_painel_de_baixo_aberto_a_faixa_da_selecao_some_e_volta_ao_fechar() -> void:
+## #200, uma seleção por vez: abrir o painel do castelo, o card da torre ou o painel da onda tira a
+## seleção, e a faixa some com ela; fechar o painel não a traz de volta.
+func test_abrir_um_painel_de_baixo_tira_a_selecao_e_a_faixa_some() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	var faixa: Control = tela.get_node("%FaixaDaSelecao")
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela._process(0.05)
-	assert_true(faixa.visible)
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-10, -10)))
-	tela._process(0.05)
-	assert_true(tela.get_node("%CardDaTorre").visible)
-	assert_eq(tela.tropa_selecionada, tropa.id, "o card não tira a seleção")
-	assert_false(faixa.visible, "card aberto: sem faixa")
-	tela.get_node("%BotaoFecharCard").pressed.emit()
-	tela._process(0.05)
-	assert_true(faixa.visible, "card fechado: a faixa volta")
-	tela.tocar_sinalizador(0, 1000)
-	tela._process(0.05)
-	assert_true(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.tropa_selecionada, tropa.id)
-	assert_false(faixa.visible, "painel da onda aberto: sem faixa")
-	tela.get_node("%BotaoFecharOnda").pressed.emit()
-	tela._process(0.05)
-	assert_true(faixa.visible)
-	tela.get_node("%BotaoCastelo").pressed.emit()
-	tela._process(0.05)
-	assert_true(tela.get_node("%PainelDoCastelo").visible)
-	assert_false(faixa.visible, "painel do castelo aberto: sem faixa")
+	var abrir := {
+		"card": func() -> void: tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-10, -10))),
+		"onda": func() -> void: tela.tocar_sinalizador(0, 1000),
+		"castelo": func() -> void: tela.get_node("%BotaoCastelo").pressed.emit(),
+	}
+	for qual: String in abrir:
+		tela.tocar_no_mapa(_centro(tela, tropa))
+		tela._process(0.05)
+		assert_eq(tela.tropa_selecionada, tropa.id, "selecionada antes do %s" % qual)
+		assert_true(faixa.visible, "faixa à vista antes do %s" % qual)
+		abrir[qual].call()
+		tela._process(0.05)
+		assert_ne(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "%s aberto" % qual)
+		assert_eq(tela.tropa_selecionada, 0, "o %s tira a seleção" % qual)
+		assert_false(faixa.visible, "%s aberto: sem faixa" % qual)
+		tela._paineis.fechar()
+		tela._process(0.05)
+		assert_false(faixa.visible, "%s fechado: a faixa não volta sem seleção" % qual)
 
 
 func test_a_faixa_da_selecao_nao_engole_o_toque() -> void:

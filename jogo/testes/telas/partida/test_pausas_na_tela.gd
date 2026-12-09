@@ -190,6 +190,26 @@ func test_o_card_da_torre_fica_aberto_so_para_olhar() -> void:
 	assert_eq(tela.get_node("%MotivoDoCard").text, "")
 
 
+## #200: "tocar fora fecha" não é ordem e vale na pausa: o card que a pausa deixou aberto e a tropa
+## selecionada fecham com o toque no vazio; o toque na rota continua sem ordem.
+func test_em_pausa_tatica_o_toque_no_vazio_fecha_o_card_e_a_selecao() -> void:
+	var tela := await _montar()
+	var tropa := _tropa_parada(tela)
+	tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	assert_true(_card(tela).visible, "a pausa não fecha o card")
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, -15)))
+	assert_false(_card(tela).visible, "o vazio fecha o card")
+	_tocar_na_tropa(tela, tropa)
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, 0)))
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "na rota, nenhuma ordem")
+	assert_eq(tela.tropa_selecionada, tropa.id, "e a seleção fica")
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, -15)))
+	assert_eq(tela.tropa_selecionada, 0, "o vazio fecha a seleção")
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
+
+
 func test_com_o_card_aberto_o_menu_continua_ao_alcance_e_a_pausa_pelo_relogio_vale() -> void:
 	# A barra de ações some com o card aberto; a pausa feita por outro caminho (o menu) já
 	# deixa o card em modo de olhar no quadro seguinte.

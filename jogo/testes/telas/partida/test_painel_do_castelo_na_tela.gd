@@ -69,6 +69,12 @@ func test_toque_no_castelo_e_o_botao_abrem_e_o_chao_nao() -> void:
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
 	assert_false(_painel(tela).visible, "chão fora do castelo")
+	# #200: o castelo é tocado só pela caixa do corpo; o chão do raio, fora dela, não abre o painel.
+	var no_raio := Vector2(-2, -4)
+	assert_lte(no_raio.distance_to(tela.partida.mapa.portao), tela.partida.mapa.raio_do_castelo)
+	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(no_raio)), "fora do corpo (o teste só vale assim)")
+	tela.tocar_no_mapa(tela.vista.na_tela(no_raio))
+	assert_false(_painel(tela).visible, "chão do raio fora do corpo")
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
 	assert_true(_painel(tela).visible, "portão")
 	_painel(tela).visible = false

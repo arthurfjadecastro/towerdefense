@@ -65,19 +65,18 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 	return true
 
 
-## Com uma tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo: `destino` é o
-## ponto do mapa tocado (o portão, se o toque foi no castelo; `Vector2.INF` se foi fora do chão).
-## Devolve verdadeiro quando a seleção usou o toque. Sem seleção, falso: o toque é de quem vier
-## depois (o castelo). Vem depois do ponto de torre, que não é caminhável.
-func ordenar(destino: Vector2) -> bool:
-	if not _partida.em_curso() or tropa == 0:
-		return false
-	# Em pausa o toque só olha: a tela nem tenta a ordem e a seleção continua.
-	if not _partida.relogio.aceita_comandos():
-		return true
-	if destino != Vector2.INF:
-		_mandar(destino)
-	return true
+## Há uma tropa selecionada e a partida segue: o toque que não pegou outro alvo é dela.
+func tem_selecao() -> bool:
+	return _partida.em_curso() and tropa != 0
+
+
+## Manda a tropa selecionada para `destino`, um ponto da área de movimento (o roteador já conferiu; o
+## portão, se o toque foi no corpo do castelo). Em pausa o toque só olha: a tela nem tenta a ordem e
+## a seleção continua.
+func ordenar(destino: Vector2) -> void:
+	if not tem_selecao() or not _partida.relogio.aceita_comandos():
+		return
+	_mandar(destino)
 
 
 ## Tira a seleção (o caminho da última ordem fica até a tropa chegar).

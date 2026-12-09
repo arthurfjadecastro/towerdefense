@@ -191,7 +191,7 @@ func test_com_tropa_selecionada_o_toque_na_torre_com_outra_tropa_ao_lado_abre_o_
 	tela.tocar_no_mapa(_centro_da_torre(tela, 1))
 	assert_true(_card_aberto(tela), "abre o card da torre")
 	assert_eq(_ordens(tela), 0, "a ordem não é dada")
-	assert_eq(tela.tropa_selecionada, selecionada.id, "a seleção continua")
+	assert_eq(tela.tropa_selecionada, 0, "#200: o card tira a seleção")
 	assert_ne(ao_lado.id, selecionada.id)
 
 

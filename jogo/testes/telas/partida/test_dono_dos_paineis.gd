@@ -118,7 +118,9 @@ func test_castelo_e_bandeira_dao_ordem_e_nao_abrem_em_pausa_nem_com_a_partida_en
 		assert_false(tela._paineis.abrir(qual), "recusa com a partida encerrada: %s" % Painel.find_key(qual))
 
 
-func test_abrir_o_castelo_ou_a_bandeira_tira_a_selecao_de_tropa_e_o_card_ou_a_onda_nao() -> void:
+## #200, uma seleção por vez: qualquer painel aberto tira a seleção de tropa (antes o card e a onda
+## conviviam com ela).
+func test_abrir_qualquer_painel_tira_a_selecao_de_tropa() -> void:
 	var tela := await _montar()
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
@@ -130,10 +132,25 @@ func test_abrir_o_castelo_ou_a_bandeira_tira_a_selecao_de_tropa_e_o_card_ou_a_on
 		tela.tocar_no_mapa(centro)
 		assert_eq(tela.tropa_selecionada, tropa.id, "selecionada antes de abrir")
 		_abrir(tela, qual)
-		var tira := qual == Painel.CASTELO or qual == Painel.BANDEIRA
-		assert_eq(tela.tropa_selecionada, 0 if tira else tropa.id, "seleção com %s aberto" % Painel.find_key(qual))
+		assert_eq(tela.tropa_selecionada, 0, "seleção com %s aberto" % Painel.find_key(qual))
 		tela._paineis.fechar()
 		tela._selecao.limpar()
+
+
+## #200: o toque no vazio pede ao dono que feche o que estiver aberto, painel ou seleção de tropa.
+func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
+	var tela := await _montar()
+	for qual in DonoDosPaineis.PAINEIS:
+		_abrir(tela, qual)
+		tela._paineis.fechar_o_que_esta_aberto()
+		assert_eq(_visiveis(tela), [false, false, false, false] as Array[bool], Painel.find_key(qual))
+		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
+		assert_true(tela.get_node("%BarraDeAcoes").visible, "a barra volta: %s" % Painel.find_key(qual))
+	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
+	tela._selecao.tropa = tela.partida.tropas.em_campo.back().id
+	tela._paineis.fechar_o_que_esta_aberto()
+	assert_eq(tela.tropa_selecionada, 0)
 
 
 func test_fechar_o_painel_da_onda_devolve_a_barra_pelo_botao_fechar_e_pelo_dono() -> void:

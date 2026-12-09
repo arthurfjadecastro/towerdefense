@@ -1,8 +1,10 @@
 class_name DonoDosPaineis
 extends RefCounted
 ## Quem decide qual painel está aberto (GDD §13): castelo, card da torre, painel da onda e o modo
-## bandeira nunca ficam abertos juntos. Abrir um fecha os outros por aqui, e a barra de ações
-## (Bandeira e Castelo), que os painéis de baixo cobrem, aparece ou some junto. Pausa e velocidade
+## bandeira nunca ficam abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez).
+## Abrir um fecha os outros e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por
+## `fechar_o_que_esta_aberto`; selecionar uma tropa fecha os painéis pelo `RoteadorDoToque`. A barra
+## de ações (Bandeira e Castelo), que os painéis de baixo cobrem, aparece ou some junto. Pausa e velocidade
 ## ficam na barra do topo e não somem com painel nenhum. Um painel novo entra em `PainelAberto`
 ## e nas duas funções privadas, em nenhum outro lugar.
 ##
@@ -47,9 +49,9 @@ func aberto() -> PainelAberto:
 	return PainelAberto.NENHUM
 
 
-## Abre `qual` e fecha os outros. O castelo e a bandeira dão ordem: com a partida encerrada ou em
-## pausa não abrem (devolve falso e nada muda), e ao abrir tiram a seleção de tropa. O card da
-## torre abre sozinho, pelo toque no ponto: aqui só se fecha o que estava aberto. `NENHUM` fecha tudo.
+## Abre `qual`, fecha os outros e tira a seleção de tropa. O castelo e a bandeira dão ordem: com a
+## partida encerrada ou em pausa não abrem (devolve falso e nada muda). O card da torre abre sozinho,
+## pelo toque no ponto: aqui só se fecha o que estava aberto. `NENHUM` fecha tudo.
 func abrir(qual: PainelAberto) -> bool:
 	if qual == PainelAberto.NENHUM:
 		fechar()
@@ -59,12 +61,11 @@ func abrir(qual: PainelAberto) -> bool:
 	for outro in PAINEIS:
 		if outro != qual:
 			_fechar_um(outro)
+	_selecao.limpar()
 	match qual:
 		PainelAberto.CASTELO:
-			_selecao.limpar()
 			_castelo.abrir()
 		PainelAberto.BANDEIRA:
-			_selecao.limpar()
 			modo_bandeira = true
 			_faixa_do_modo.visible = true
 		PainelAberto.ONDA:
@@ -82,6 +83,13 @@ func fechar(qual: PainelAberto = PainelAberto.NENHUM) -> void:
 	else:
 		_fechar_um(qual)
 	atualizar_a_barra_de_acoes()
+
+
+## O toque no vazio (#200): fecha todos os painéis e tira a seleção de tropa. Não é ordem: vale também
+## na pausa tática.
+func fechar_o_que_esta_aberto() -> void:
+	_selecao.limpar()
+	fechar()
 
 
 ## Na pausa tática só se olha (pedido #69): fecha o que dá ordem. O card da torre fica.
