@@ -267,7 +267,7 @@ class TestCli(unittest.TestCase):
     def test_pendencias_sem_marco_nao_tem_a_fila(self):
         itens = [self._do_marco(4, ['historia', 'P1', 'refinando'])]
         gh = FakeGitHub(base({('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): itens}), repo=REPO)
-        for marco in ({}, {'Marco': '1 · Núcleo'}):
+        for marco in ({}, {'Marco': '1 · Núcleo'}, {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-9'}):
             with self.subTest(marco=marco), mock.patch.object(cli, 'ler_marco', return_value=marco):
                 out = rodar(['pendencias', '--pessoa', 'Arthur'], gh)[1]
             self.assertNotIn('Fila do', out)

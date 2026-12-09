@@ -40,6 +40,18 @@ class TestBriefingDoMarco(unittest.TestCase):
                 self.assertIn('Seção "Marco atual" não encontrada no ROADMAP.', texto)
                 self.assertIn('PAINEL', texto)
 
+    def test_marco_sem_etiqueta_valida_e_sem_marco(self):
+        for etiqueta in ('', '- Etiqueta: marco-9\n', '- Etiqueta: refinando\n'):
+            with self.subTest(etiqueta=etiqueta):
+                texto = self._montar('# R\n\n## Marco atual\n\n- Marco: 2 · Eras\n' + etiqueta
+                                     + '- Objetivo: eras\n- Sai quando: teste feito\n')
+                linhas = texto.splitlines()
+                self.assertNotIn('## Marco (docs/ROADMAP.md)', linhas)
+                i = linhas.index('## Marco')
+                self.assertEqual(linhas[i + 1],
+                                 'Sem marco atual: a seção "Marco atual" do ROADMAP não tem uma etiqueta de marco válida.')
+                self.assertNotIn('Marco: 2 · Eras', linhas)
+
     def test_nao_fala_em_sprint(self):
         for roadmap in ('# R\n\n' + SECAO, None):
             with self.subTest(roadmap=roadmap):

@@ -151,6 +151,13 @@ def marco_atual() -> dict:
     return ler_marco(str(ROOT / load_json(CONFIG).get('roadmap', 'docs/ROADMAP.md')))
 
 
+def etiqueta_valida(marco: dict) -> bool:
+    """Marco sem etiqueta de marco válida é "sem marco" para a esteira, como no painel."""
+    sys.path.insert(0, str(ROOT))
+    from tools.esteira.regras import LABELS_MARCO
+    return str(marco.get('Etiqueta') or '').strip() in LABELS_MARCO
+
+
 def painel_texto(eu: str, marco: dict) -> str:
     """Cabeçalho e menu do dia, pela mesma coleta que o comando `painel`."""
     from tools.esteira.github import GitHub, repo_do_remoto
@@ -213,7 +220,10 @@ def montar(eu: str, desde: dt.datetime) -> str:
         linhas += ['Pessoa não identificada: pergunte "Arthur ou John?" antes do briefing.', '']
 
     # Marco atual
-    if marco:
+    if marco and not etiqueta_valida(marco):
+        linhas += ['## Marco',
+                   'Sem marco atual: a seção "Marco atual" do ROADMAP não tem uma etiqueta de marco válida.', '']
+    elif marco:
         linhas += ['## Marco (docs/ROADMAP.md)',
                    f"Marco: {marco.get('Marco', '?')}",
                    f"Objetivo: {marco.get('Objetivo', '?')}",

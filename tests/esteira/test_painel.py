@@ -788,12 +788,15 @@ class TestCabecalhoDoMarco(unittest.TestCase):
         self.assertEqual(p.marco, {})
         self.assertEqual(renderizar(p).splitlines()[0], 'Olá, Arthur')
 
-    def test_marco_sem_etiqueta_mostra_o_marco_e_nada_quebra(self):
-        p = coleta(marco={'Marco': '2 · Eras'})
-        txt = renderizar(p)
-        self.assertEqual(txt.splitlines()[0], 'Olá, Arthur · Marco 2 · Eras')
-        self.assertNotIn('ANDAMENTO', txt)
-        self.assertIsNone(p.erro)
+    def test_marco_sem_etiqueta_valida_e_sem_marco_para_o_painel(self):
+        for marco in ({'Marco': '2 · Eras'}, {'Marco': '2 · Eras', 'Etiqueta': 'marco-9'},
+                      {'Marco': '2 · Eras', 'Etiqueta': 'refinando'}):
+            with self.subTest(marco=marco):
+                p = coleta(marco=marco, issues=[issue(1, ['historia', 'marco-2'])])
+                txt = renderizar(p)
+                self.assertEqual(txt.splitlines()[0], 'Olá, Arthur')
+                self.assertNotIn('ANDAMENTO', txt)
+                self.assertIsNone(p.erro)
 
 
 class TestNomeEEtiquetaDoMarco(unittest.TestCase):

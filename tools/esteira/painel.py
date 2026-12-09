@@ -809,7 +809,8 @@ def _curto(titulo: str, limite: int = 40) -> str:
 
 def renderizar(p: Painel) -> str:
     cab = f'Olá, {p.pessoa}'
-    if nome_do_marco(p):  # "Marco: 1 · Núcleo" vira "Marco 1 · Núcleo"; sem número, sem marco
+    # "Marco: 1 · Núcleo" vira "Marco 1 · Núcleo"; sem número ou sem etiqueta de marco válida, sem marco
+    if nome_do_marco(p) and etiqueta_do_marco(p):
         cab += f" · Marco {str(p.marco['Marco']).strip()}"
     linhas = [cab]
     if p.erro:
