@@ -140,6 +140,10 @@ func _ready() -> void:
 	desenho_de_flechas.name = "DesenhoDeFlechas"
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
+	var aquecimento := AquecimentoDosMateriais.new()
+	aquecimento.name = "AquecimentoDosMateriais"
+	add_child(aquecimento)
+	aquecimento.montar(folhas, Vector3(_fase.portao.x, 0, _fase.portao.y))
 
 	_montar_interface()
 	_enquadrar()

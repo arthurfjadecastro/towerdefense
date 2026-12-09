@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
+const ArteDeTeste := preload("res://testes/apoio/arte_de_teste.gd")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
 var _vp: SubViewport
@@ -261,6 +262,32 @@ func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
 	assert_eq(folhas.procuradas(), 6)
 	assert_same(tela.desenho.folhas, folhas)
 	assert_same(tela.desenho_de_tropas.folhas, folhas)
+
+
+## Os materiais transparentes que só aparecem no meio da luta são desenhados, invisíveis, no
+## portão logo ao montar: compilar o shader na primeira morte dava um quadro de 60 a 70 ms na web.
+func test_ao_montar_aquece_os_materiais_transparentes_no_portao() -> void:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	var folhas := ArteDeTeste.folhas()
+	tela.folhas = folhas
+	_vp.add_child(tela)
+	tela.set_process(false)
+	var aquecimento := tela.get_node_or_null("AquecimentoDosMateriais") as AquecimentoDosMateriais
+	assert_not_null(aquecimento)
+	if aquecimento == null:
+		return
+	var corpo: Sprite3D = null
+	for filho in aquecimento.get_children():
+		if filho is Sprite3D:
+			corpo = filho
+	assert_not_null(corpo)
+	assert_eq(corpo.texture, folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, FichaUnidade.Linha.INFANTARIA)
+			.textura(AnimacaoDaUnidade.Estado.MORRER, DirecaoDaArte.SUL))
+	var portao := tela.partida.fase.portao
+	assert_eq(corpo.global_position, Vector3(portao.x, 0, portao.y))
 
 
 func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
