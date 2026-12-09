@@ -29,6 +29,27 @@ Todo trabalho anda por 7 etapas, sempre nesta ordem.
 
 Um PR só pede homologação **depois** que todos os testes automáticos passam. Se a homologação disser "não", volta para a etapa 4 (etiqueta `refazer`).
 
+### O marco e a fila
+
+A esteira é um Kanban: uma fila de atividades, sempre andando. Não há ciclo com data para fechar.
+
+| Palavra | Quer dizer |
+|---|---|
+| Marco | Um pedaço grande do jogo (1 Núcleo, 2 Eras, 3 MVP completo). O marco atual está escrito num lugar só: a seção "Marco atual" do `docs/ROADMAP.md`. Só se passa para o marco seguinte quando o "Sai quando" dele está cumprido |
+| Etiqueta do marco | `marco-1`, `marco-2` ou `marco-3`. É ela que diz de qual marco é a issue |
+| Fila | As issues abertas, por etapa. O `oi` mostra a linha `FILA` com quantas há em cada etapa |
+| Próxima da fila | A próxima atividade a fazer. O `oi` mostra na linha `PRÓXIMA DA FILA` |
+
+A regra da próxima da fila:
+
+1. Só entra issue aberta e autorizada pelo Arthur (`pronto-para-agente`).
+2. Não entra issue `bloqueado`, nem a que depende de issue ainda aberta ("bloqueada por #n").
+3. Não entram épico (`epico`) nem pedido de resposta (`decisao`).
+4. Vem primeiro a de maior prioridade: P0, depois P1, P2, P3. Sem prioridade, vem por último.
+5. No empate, vem a mais antiga (a de menor número).
+
+Vale para toda issue autorizada, do marco atual ou sem marco. Fechar um marco é raro e precisa do "ok" dos dois (comando `fechar-marco`).
+
 ---
 
 ## Regra de ouro
@@ -68,9 +89,9 @@ Você usa o PC (Windows) e, às vezes, o celular. Faça uma vez.
 | 4 | Python | Python 3.10 ou mais novo | `python --version` |
 | 5 | Abrir no Claude Code | Abra a pasta no VS Code, no app desktop ou no terminal (`claude`). Se pedir para confiar no projeto, aceite: isso liga o aviso de início | O Claude abre sem erro |
 | 6 | Dizer "oi" | Numa sessão nova | O menu aparece com o seu nome |
-| 7 | **Uma vez, com o Claude: configurar o GitHub** | Diga "configurar o GitHub". O Claude mostra o que vai fazer e só aplica com o seu ok | Etiquetas, Sprint 1 e proteção do `main` criados |
+| 7 | **Uma vez, com o Claude: configurar o GitHub** | Diga "configurar o GitHub". O Claude mostra o que vai fazer e só aplica com o seu ok | Etiquetas e proteção do `main` criadas |
 
-Sobre o passo 7: a configuração do GitHub (branch `main`, proteção, etiquetas, Sprint 1 e issues) **ainda não foi aplicada**. Ela será feita uma única vez, com o seu ok. Até lá, etiquetas e a Sprint 1 podem não existir, e o menu pode mostrar "GitHub indisponível" ou listas vazias. Não é erro seu.
+Sobre o passo 7: a configuração do GitHub (branch `main`, proteção, etiquetas e issues) **ainda não foi aplicada**. Ela será feita uma única vez, com o seu ok. Até lá, as etiquetas podem não existir, e o menu pode mostrar "GitHub indisponível" ou listas vazias. Não é erro seu.
 
 Por que o passo 2 importa: sem ele, o resumo do dia não sabe quem fez cada commit. Em sessões na nuvem o autor aparece como "Claude"; ali o commit leva a linha `Feito-por: Arthur`.
 
@@ -100,8 +121,11 @@ Se já estiver tudo ativo, pule.
 ### 3. O que você vai ver
 
 ```
-Olá, John · Sprint 1 · Marco 0
+Olá, John · Marco 1 · Núcleo
 ESPERANDO VOCÊ     2 itens
+FILA               entrada 3 · refinando 13 · homologacao 5 · futuro 3
+PRÓXIMA DA FILA    #7 Exportar o jogo para a web
+ANDAMENTO          12 de 20 histórias do Marco 1
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
@@ -113,7 +137,7 @@ ESPERANDO VOCÊ     2 itens
 ...
 ```
 
-O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima atividade autorizada. Só conta a autorização do Arthur: `pronto-para-agente` posto por outra conta é ignorado. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -136,7 +160,7 @@ Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisã
 |---|---|
 | `menu` ou `oi` | Mostra o seu dia e as opções |
 | `pendências` | Lista o que espera por você numa tabela (Issue, Atividade, Onde fica), com links |
-| `tive uma ideia` (ou `novo`) | Registra a ideia como issue. Não entra na sprint sozinha |
+| `tive uma ideia` (ou `novo`) | Registra a ideia como issue. Não vai sozinha para a execução |
 | `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
 | `responder a D10` | Responde a um pedido |
 | `testar` | Mostra o que há para jogar e o link |
@@ -174,21 +198,21 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | Comando | Palavras que ativam | Quem usa | O que faz | Escreve? |
 |---|---|---|---|---|
 | `menu` | oi, bom dia, e aí, menu, o que tem pra hoje | Todos | Mostra o dia e as opções numeradas | Não |
-| `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo da sprint | Não |
+| `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo: marco atual, o que mudou, o que testar e o que falta | Não |
 | `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Pergunta o essencial e cria a issue | Cria issue |
 | `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, numa tabela (Issue, Atividade, Onde fica), com links | Não |
-| `progresso` | progresso, como estamos na sprint, em que pé estamos, barras | Todos | Barras e percentuais: histórias entregues, homologação, decisões, PRs com testes verdes e a sprint; mais o que falta | Não |
+| `progresso` | progresso, como estamos no marco, em que pé estamos, barras | Todos | Barras e percentuais do marco: histórias entregues, homologação, decisões e PRs com testes verdes; mais o que falta | Não |
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
 | `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
 | `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
 | `refinar` | refinar, refinar o #N, detalhar | Arthur e John | Define nível, prioridade, tamanho, pai e hipótese da issue (veja "Níveis e prioridades") | Etiquetas e vínculo de pai, só após o seu sim |
 | `rastrear` | rastrear, de onde veio, o que liga o #N | Todos | Mostra de onde o item veio: hipótese, épico, história, tarefas, PR e homologação | Não |
-| `metricas` | métricas, como estamos indo (sem skill própria: o Claude roda o comando a partir de `pendencias`; também aparecem ao `fechar sprint`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
+| `metricas` | métricas, como estamos indo (sem skill própria: o Claude roda o comando a partir de `pendencias`; também aparecem ao `fechar marco`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
 | `pedir` | preciso que o John decida, pedir decisão, pergunta para os dois | Todos | Cria um pedido de resposta (veja "Pedidos de resposta") | Cria issue |
 | `responder` | responder, minha resposta é, responder a D10 | Arthur e John (cada um por si) | Registra a sua resposta num pedido; quando todos responderam, propõe registrar a decisão | Comentário; registro só após o ok |
 | `scrum-master` | (entra sozinho no `menu`) | Todos | Facilita o dia: cobra pedidos, mostra o que trava e propõe o próximo passo. Nunca decide | Não |
 | `ajuda` | ajuda, help, como avanço, não sei o que fazer | Todos | Diz onde você está e o próximo passo | Não |
-| `fechar-sprint` | fechar sprint | Todos | Fecha a semana e abre a próxima | Só após o ok |
+| `fechar-marco` | fechar marco, fechar o marco, fim do marco | Todos | Fecha o marco atual e abre o seguinte (raro) | Só após o ok dos dois |
 
 Como o `aprovar` funciona:
 
@@ -200,7 +224,7 @@ Como o `aprovar` funciona:
 
 Comandos que só leem (`menu`, `briefing`, `pendencias`, `progresso`, `testar`, `ajuda`, `rastrear`, `metricas`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
 
-Regra de ouro das ideias: o `novo` **nunca** coloca nada direto na sprint. A issue entra como `entrada` (ou `futuro`, se for para depois).
+Regra de ouro das ideias: o `novo` **nunca** manda nada direto para a execução. A issue entra como `entrada` (ou `futuro`, se for para depois) e só é executada depois de refinada e autorizada pelo Arthur.
 
 ---
 
@@ -214,13 +238,13 @@ O `oi` e o comando `pendencias` mostram o que espera a pessoa numa tabela pronta
 |---|---|
 | Issue | O número, com o link para a issue, o PR ou o pedido |
 | Atividade | O que a pessoa faz, começando pelo verbo, e o título. Nos pedidos, termina com as opções e a recomendação, que nunca são cortadas; o título é cortado com `…` para a célula caber em 80 caracteres |
-| Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (a sprint atual, PRs e pedidos), o nome da sprint ou `Sem sprint`, `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
+| Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (issue do marco atual, PRs e pedidos), `Sem marco` (issue sem a etiqueta do marco atual) ou `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
 
 Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Autorizar, Fazer (issues).
 
-Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem sprint · entrada`, `Futuro`, `Agora · PR em homologação`.
+Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem marco · entrada`, `Futuro`, `Agora · PR em homologação`.
 
-A ordem é: o que é de agora, depois o sem sprint, depois o futuro; dentro de cada grupo, por prioridade (P0 a P3). As issues atribuídas a você também entram, dentro ou fora da sprint, como `Fazer`. Para o Arthur, só as que pedem ação dele (fora das etapas `pronto-para-agente`, `em-andamento`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur`).
+A ordem é: o que é de agora, depois o sem marco, depois o futuro; dentro de cada grupo, por prioridade (P0 a P3). As issues atribuídas a você também entram, do marco atual ou não, como `Fazer`. Para o Arthur, só as que pedem ação dele (fora das etapas `pronto-para-agente`, `em-andamento`, `testes-automaticos`, `homologacao`, `homologado` e `aprovado-arthur`).
 
 No menu do `oi`, a linha `ESPERANDO VOCÊ     N itens` (ou `1 item`) conta só as linhas da tabela, e a tabela mostra no máximo 8; se houver mais, aparece `… e mais N: diga "pendências"`. O comando `pendencias` mostra todas, sem limite. Alertas (sem número) não entram na tabela: no menu saem nas linhas `ALERTA`, e nas pendências, como itens antes da tabela.
 
@@ -231,7 +255,7 @@ Cada issue tem **uma** etiqueta de etapa por vez.
 | Etiqueta | Quer dizer | Quem coloca |
 |---|---|---|
 | `entrada` | Registrada, ainda não refinada | O comando `novo` |
-| `futuro` | Fora da sprint; fica guardada para depois | `novo`, Arthur ou John |
+| `futuro` | Fora da fila; fica guardada para depois | `novo`, Arthur ou John |
 | `refinando` | Escrevendo o que é e os critérios | Quem refina |
 | `pronto-para-agente` | Autorizada para desenvolver | **Só o Arthur** |
 | `em-andamento` | Alguém está fazendo | Quem desenvolve |
@@ -259,13 +283,13 @@ Sinais:
 
 ## Níveis e prioridades
 
-Todo trabalho tem um **nível**, uma **prioridade** e, nas histórias, um **tamanho**. Isso diz o que é grande, o que é urgente e o que cabe na semana.
+Todo trabalho tem um **nível**, uma **prioridade** e, nas histórias, um **tamanho**. Isso diz o que é grande, o que é urgente e em que ordem a fila anda.
 
 ### Os três níveis
 
 | Nível | Etiqueta | O que é | Exemplo |
 |---|---|---|---|
-| Épico | `epico` | Um objetivo grande, que leva mais de uma sprint | Preparação do Marco 1 |
+| Épico | `epico` | Um objetivo grande, que junta várias histórias | Preparação do Marco 1 |
 | História | `historia` | Algo que uma pessoa consegue ver funcionando: "Como jogador, quero… para…" | Abrir o jogo pelo link no celular |
 | Tarefa | `tarefa` | Um passo pequeno de uma história | Exportar o jogo para a web |
 
@@ -280,7 +304,7 @@ A ordem é de cima para baixo: a tarefa fica **sob** uma história, e a históri
 | `P2` | Próximo horizonte |
 | `P3` | Algum dia |
 
-A prioridade é sempre relativa ao marco atual e é revista no fechamento de cada sprint. Entre duas issues com a mesma prioridade, vem primeiro a de número menor.
+A prioridade é sempre relativa ao marco atual e é revista no fechamento do marco. Entre duas issues com a mesma prioridade, vem primeiro a de número menor. É essa ordem que decide a próxima da fila (veja [O marco e a fila](#o-marco-e-a-fila)).
 
 Hipóteses (`hipotese`) e decisões (`decisao`) são itens de gestão: ficam fora de épico, história e tarefa, então não precisam de nível, prioridade, tamanho nem pai. Só o P0 sem responsável continua valendo para elas.
 
@@ -308,11 +332,11 @@ Diga `rastrear o #N`. O Claude mostra a árvore: a hipótese (o porquê), o épi
 
 ### Como ver as métricas
 
-Diga "métricas" ou "como estamos indo": o Claude roda `python tools/esteira.py metricas --sprint "<Sprint atual do docs/ROADMAP.md>"` e mostra os números da sprint em andamento. No `fechar sprint`, antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com a sprint anterior. "Sem dados" é normal nas primeiras sprints.
+Diga "métricas" ou "como estamos indo": o Claude roda `python tools/esteira.py metricas --marco <Etiqueta do "Marco atual" do docs/ROADMAP.md>` (por exemplo `--marco marco-1`) e mostra os números do marco atual, desde a primeira issue dele. No `fechar marco`, antes da retrospectiva o Claude mostra velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde, comparados com o marco anterior. "Sem dados" é normal no começo do marco.
 
 ### Como ver o progresso
 
-Diga "progresso", "como estamos na sprint" ou escolha essa opção no menu do "oi": o Claude roda `python tools/esteira.py progresso --pessoa <Arthur|John>` e mostra barras com percentuais (histórias entregues, homologação, decisões, PRs com testes verdes e a sprint), seguidas do que falta entregar, dos pedidos esperando decisão e dos PRs com teste falhando. "Sem dados" quer dizer que não há o que contar (ou que o GitHub não respondeu); nenhuma barra é inventada.
+Diga "progresso", "como estamos no marco" ou escolha "Como estamos no marco" no menu do "oi": o Claude roda `python tools/esteira.py progresso --pessoa <Arthur|John>` e mostra barras com percentuais (histórias do marco entregues, homologação do marco, decisões e PRs com testes verdes), seguidas do que falta entregar, dos pedidos esperando decisão e dos PRs com teste falhando. "Sem dados" quer dizer que não há o que contar (ou que o GitHub não respondeu); nenhuma barra é inventada.
 
 ### Decisões que travam histórias
 
@@ -368,7 +392,7 @@ Sete situações comuns, prontas para seguir.
 | Quem | Arthur ou John |
 | O que dizer | `tive uma ideia` |
 | O que acontece | O Claude pergunta, uma coisa por vez: o que é, por que importa, como saber que ficou pronto. Mostra o resumo e pede confirmação. Só grava se você disser sim. Pergunta se é para agora ou para depois. |
-| Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `entrada` (ou `futuro`), **nunca direto na sprint**. |
+| Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `entrada` (ou `futuro`), **nunca direto para a execução**. |
 
 Depois, para ela entrar no trabalho:
 
@@ -440,16 +464,16 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 | 4 | Se falhou 2 vezes (`bloqueado`): o Arthur olha o erro. Para tentar de novo, o Arthur coloca `refazer`. |
 | 5 | Se o PC nem iniciou: o Arthur confere se o PC está ligado e a vigia rodando (veja "Problemas comuns"). |
 
-### 6. "Fim da sprint"
+### 6. "Fim do marco"
 
 | | |
 |---|---|
-| Quem | Arthur ou John (o Arthur confirma) |
-| O que dizer | `fechar sprint` (também aparece no menu quando a sprint vence) |
-| O que acontece | O Claude lista o que fechou e o que ficou aberto e mostra as métricas da sprint (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Entrou ideia nova? Propõe o destino de cada item e a próxima sprint, sem executar. Só com o ok de um de vocês ele fecha a sprint, abre a próxima e atualiza o `docs/ROADMAP.md`. |
-| Onde olhar | `docs/ROADMAP.md` (sprint atual e histórico de ajustes) e a nova sprint no GitHub. |
+| Quem | Arthur e John (os dois dão o "ok") |
+| O que dizer | `fechar marco` (a opção "Fechar o marco" aparece no menu quando o marco atual não tem issue aberta) |
+| O que acontece | O Claude confere o "Sai quando" do marco, lista o que fechou e o que ficou aberto e mostra as métricas do marco (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Propõe numa tabela o marco seguinte e o destino de cada issue aberta (fica, passa para o marco seguinte ou vai para `futuro`), sem executar. Quem está na sessão dá o seu ok; o do outro vem de um pedido de resposta para os dois ("Fechar o Marco N?"). Só com os dois ok ele faz o que propôs e atualiza o `docs/ROADMAP.md`. |
+| Onde olhar | `docs/ROADMAP.md` (marco atual, marcos do MVP e histórico de ajustes). |
 
-A sprint vai de terça a segunda.
+Fechar um marco é raro: o trabalho do dia a dia só anda pela fila.
 
 ### 7. "Uma decisão a dois"
 
@@ -472,7 +496,7 @@ O que ele **vai fazer**:
 
 | Ação |
 |---|
-| Pegar **uma** issue por vez com `pronto-para-agente` posta pelo Arthur (a mais antiga da sprint) |
+| Pegar **uma** issue por vez, a próxima da fila: a autorizada pelo Arthur (`pronto-para-agente`) de maior prioridade e, no empate, a mais antiga; épico e pedido de resposta não entram (veja [O marco e a fila](#o-marco-e-a-fila)) |
 | Desenvolver com o processo completo: plano, testes primeiro, verificação, revisão e PR com `Closes #N` |
 | Corrigir sozinho testes que falharam (até 2 tentativas) |
 | Retomar o trabalho quando o Arthur ou uma homologação "não" colocar `refazer` |
@@ -498,7 +522,7 @@ O PC usa a conta do Arthur no GitHub. Por isso uma trava bloqueia, nas sessões 
 
 1. Abra uma sessão e diga `oi`.
 2. Leia o menu (cabeçalho com o que espera você) e escolha pelo número ou por palavras.
-3. Ideia no meio do caminho? `tive uma ideia`. Ela não entra na sprint.
+3. Ideia no meio do caminho? `tive uma ideia`. Ela entra na fila como `entrada`, não vai direto para a execução.
 4. Travou? Coloque `bloqueado` com um comentário. Precisa de decisão? `decisao`.
 5. Terminou? Abra o PR citando a issue. Os testes rodam; depois peça `homologar`.
 
@@ -520,7 +544,7 @@ Limites para não esperar o que não existe:
 | "oi" não traz o menu | Sessão retomada (não nova), ou projeto não confiado | Abra sessão nova; aceite confiar no projeto; ou diga `menu` |
 | O Claude pergunta "Arthur ou John?" | Na nuvem ele não sabe quem você é | Responda; é normal |
 | "GitHub indisponível" | Sem internet, ou `gh` sem login (no PC) | No PC: `gh auth login`. Na nuvem: tente de novo daqui a pouco |
-| Menu sem etiquetas ou sem Sprint 1 | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
+| Menu sem etiquetas | A configuração do GitHub ainda não foi aplicada | O Arthur pede "configurar o GitHub" ao Claude |
 | Commits como "não identificado" | Passo 2 do Arthur não feito, ou sessão na nuvem sem `Feito-por:` | `git config user.name "Arthur"`; na nuvem, o Claude coloca a linha `Feito-por:` |
 | `aprovar` diz que não pode | Testes não verdes, falta homologação válida, a homologação ou a aprovação é de uma versão anterior do PR (chegou commit novo), ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
 | O PR mudou depois do seu teste | Alguém enviou algo novo depois de você testar | Abra o link de novo, teste a versão nova e homologue outra vez |
@@ -543,5 +567,5 @@ Ainda perdido? Diga `ajuda`: o Claude diz onde você está e qual é o próximo 
 | `tools/esteira/` | Os programas que falam com o GitHub |
 | `.claude/hooks/briefing.py` | Coleta os dados do resumo no início da sessão |
 | `.claude/briefing.json` | Quem é quem: nomes no Git e contas no GitHub |
-| `docs/ROADMAP.md` | Marcos, sprint atual e ajustes |
+| `docs/ROADMAP.md` | Marcos, marco atual, a fila e ajustes |
 | `docs/MVP_ESCOPO.md` | O que entra e o que fica fora do MVP |

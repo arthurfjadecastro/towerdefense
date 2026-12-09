@@ -1,4 +1,4 @@
-"""Configuração idempotente do GitHub: labels, milestone da sprint, proteção do main e limite de interação."""
+"""Configuração idempotente do GitHub: labels, proteção do main e limite de interação."""
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.regras import (LABELS_ETAPA, LABELS_MARCO, LABELS_NIVEL, LABELS_PRIORIDADE,
                                   LABELS_SINAL, LABELS_TAMANHO, LABELS_TIPO)
@@ -29,7 +29,7 @@ def _labels_com_cor() -> list[tuple[str, str]]:
     return [(n, CORES[k]) for k, conj in grupos for n in sorted(conj)]
 
 
-def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
+def configurar(gh, aplicar: bool) -> list[str]:
     base = f'repos/{gh.repo}'
     acoes: list[str] = []
 
@@ -41,14 +41,6 @@ def configurar(gh, sprint: str, vencimento: str, aplicar: bool) -> list[str]:
             acoes.append(f'Criar label {nome}')
             if aplicar:
                 gh.post(f'{base}/labels', {'name': nome, 'color': cor})
-
-    marcos = {m.get('title') for m in gh.get(f'{base}/milestones?state=all&per_page=100') or []}
-    if sprint in marcos:
-        acoes.append(f'Milestone {sprint} já existe')
-    else:
-        acoes.append(f'Criar milestone {sprint} com vencimento {vencimento}')
-        if aplicar:
-            gh.post(f'{base}/milestones', {'title': sprint, 'due_on': f'{vencimento}T23:59:59Z'})
 
     _protecao(gh, base, aplicar, acoes)
     _limite_de_interacao(gh, base, aplicar, acoes)

@@ -1,10 +1,12 @@
 ===== painel Arthur
-Olá, Arthur · Sprint 1, dia 3 de 7 · Marco 1
+Olá, Arthur · Marco 1 · Núcleo
 P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
 ESPERANDO VOCÊ     7 itens
-ANDAMENTO          1 de 6 · no ritmo
+FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
+PRÓXIMA DA FILA    nenhuma atividade autorizada
+ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6
@@ -19,21 +21,21 @@ ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está
 | Issue | Atividade | Onde fica |
 |---|---|---|
 | [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
-| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · refinando |
+| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · Marco 1 · refinando |
 | [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
 | [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
-| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
 | [#20](https://x/pull/20) | Revisar o PR do John: Torre do John | Agora · PR do John |
-| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem sprint · entrada |
+| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem marco · entrada |
 
 1. Ver o que quebrou
 2. Revisar PR do John
 3. Testar
 4. O que está comigo
 5. Andamento completo
-6. Como estamos na sprint (barras de progresso)
+6. Como estamos no marco (barras de progresso)
 7. Adicionar algo novo
-8. Gestão (riscos, decisões, roadmap, sprint)
+8. Gestão (riscos, decisões, roadmap)
 9. Ver o que o PC está fazendo
 10. Ajuda
 ===== pendencias Arthur
@@ -51,31 +53,33 @@ O que está com você
 | Issue | Atividade | Onde fica |
 |---|---|---|
 | [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
-| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · refinando |
+| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · Marco 1 · refinando |
 | [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
 | [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
-| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
 | [#20](https://x/pull/20) | Revisar o PR do John: Torre do John | Agora · PR do John |
-| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem sprint · entrada |
+| [#34](https://x/issues/34) | Fazer: Ideia do Arthur | Sem marco · entrada |
 
 Avisos leves:
 - #13 Issue 13: História sem épico
 - #32 Issue 32: História sem épico
 - #35 Issue 35: História sem épico
 
-Issues abertas da sprint, por etapa:
+Fila do Marco 1, por etapa:
 - [refinando] #13 Issue 13 · sem responsável · https://x/issues/13
 - [refinando] #10 Issue 10 · sem responsável · bloqueada por #11 · https://x/issues/10
 - [em-andamento] #12 Issue 12 · Johnmaycon15 · https://x/issues/12
 - [sem etapa] #5 D5 · Cor da torre · sem responsável · https://x/issues/5
 - [sem etapa] #11 D3 · antiga · sem responsável · https://x/issues/11
 ===== painel John
-Olá, John · Sprint 1, dia 3 de 7 · Marco 1
+Olá, John · Marco 1 · Núcleo
 P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
 ESPERANDO VOCÊ     4 itens
-ANDAMENTO          1 de 6 · no ritmo
+FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
+PRÓXIMA DA FILA    nenhuma atividade autorizada
+ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6
@@ -87,19 +91,19 @@ ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
-| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · Marco 1 · pedido de resposta |
 | [#21](https://x/pull/21) | Ajustar o seu PR: Mapa pela nuvem | Agora · PR em ajuste |
-| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
-| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · em-andamento |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
+| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · Marco 1 · em-andamento |
 
 1. Ver o que quebrou
 2. Testar
 3. Ver o que espera o Arthur
 4. O que está comigo
 5. Andamento completo
-6. Como estamos na sprint (barras de progresso)
+6. Como estamos no marco (barras de progresso)
 7. Adicionar algo novo
-8. Gestão (riscos, decisões, roadmap, sprint)
+8. Gestão (riscos, decisões, roadmap)
 9. Ajuda
 ===== pendencias John
 O que está com você
@@ -110,12 +114,12 @@ O que está com você
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
-| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · pedido de resposta |
+| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A | Agora · Marco 1 · pedido de resposta |
 | [#21](https://x/pull/21) | Ajustar o seu PR: Mapa pela nuvem | Agora · PR em ajuste |
-| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora |
-| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · em-andamento |
+| [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
+| [#12](https://x/issues/12) | Fazer: Issue 12 | Agora · Marco 1 · em-andamento |
 
-Issues abertas da sprint, por etapa:
+Fila do Marco 1, por etapa:
 - [refinando] #13 Issue 13 · sem responsável · https://x/issues/13
 - [refinando] #10 Issue 10 · sem responsável · bloqueada por #11 · https://x/issues/10
 - [em-andamento] #12 Issue 12 · Johnmaycon15 · https://x/issues/12

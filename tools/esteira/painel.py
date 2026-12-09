@@ -1,4 +1,4 @@
-"""Painel de leitura: estado da sprint, o que espera cada pessoa e o menu dinâmico.
+"""Painel de leitura: o marco atual, o que espera cada pessoa e o menu dinâmico.
 
 Só lê (nunca escreve no GitHub). `coletar` nunca lança: se o GitHub falhar,
 devolve um painel utilizável com `erro` preenchido.
@@ -13,41 +13,30 @@ from pathlib import Path
 from tools.esteira.github import GitHubIndisponivel, GitHubLento
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
-from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_RESTRITOS, POSITIVOS,
+from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
                                   Homologacao, Problema, chave_prioridade, issues_citadas,
-                                  label_valido, nivel_de, origem_do_pr, prioridade_de,
+                                  label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
 
-def ler_sprint(caminho: str, hoje: date | None = None) -> dict:
+def ler_marco(caminho: str) -> dict:
+    """Os campos da seção `## Marco atual` do roadmap ("- Campo: valor"); {} sem arquivo ou sem seção."""
     try:
         texto = Path(caminho).read_text(encoding='utf-8')
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return {}
-    m = re.search(r'^## Sprint atual\s*$(.*?)(?=^## |\Z)', texto, re.M | re.S)
+    m = re.search(r'^## Marco atual\s*$(.*?)(?=^## |\Z)', texto, re.M | re.S)
     if not m:
         return {}
-    campos = dict(re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(1), re.M))
-    datas = re.findall(r'\d{4}-\d{2}-\d{2}', campos.get('Datas', ''))
-    if len(datas) == 2:
-        try:
-            ini, fim = (date.fromisoformat(d) for d in datas)
-        except ValueError:
-            return campos
-        hoje = hoje or date.today()
-        total = (fim - ini).days + 1
-        campos['_dia'] = max(0, min(total, (hoje - ini).days + 1))
-        campos['_total'] = total
-        campos['_restam'] = (fim - hoje).days
-    return campos
+    return dict(re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(1), re.M))
 
 
 @dataclass
 class Painel:
     pessoa: str
     local: bool
-    sprint: dict
-    issues_sprint: list[dict] = field(default_factory=list)
+    marco: dict  # campos da seção "Marco atual" do roadmap ({} sem a seção)
+    issues_marco: list[dict] = field(default_factory=list)  # com a etiqueta do marco, abertas e fechadas (sem PRs)
     prs: list[dict] = field(default_factory=list)
     homologacoes: dict[int, list[Homologacao]] = field(default_factory=dict)
     alertas: list[str] = field(default_factory=list)
@@ -58,6 +47,7 @@ class Painel:
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
     faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
+    autorizacoes_ignoradas: set[int] = field(default_factory=set)  # `pronto-para-agente` de outra conta
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
@@ -65,7 +55,7 @@ class Painel:
 
 LIMITE_ATIVIDADE = 80
 LIMITE_TABELA_NO_MENU = 8
-AGORA, SEM_SPRINT, FUTURO = 0, 1, 2  # grupos de ordem do que espera a pessoa
+AGORA, SEM_MARCO, FUTURO = 0, 1, 2  # grupos de ordem do que espera a pessoa
 
 
 @dataclass
@@ -134,13 +124,20 @@ def _labels(x: dict) -> set[str]:
     return {l.get('name', '') for l in x.get('labels', [])}
 
 
-def _titulo_da_sprint(p: Painel) -> str | None:
-    return p.sprint.get('Milestone no GitHub') or (
-        f"Sprint {p.sprint['Sprint']}" if p.sprint.get('Sprint') else None)
+def etiqueta_do_marco(marco: dict) -> str | None:
+    """A etiqueta do marco (campo `Etiqueta` da seção do roadmap), se for uma de `LABELS_MARCO`."""
+    etiqueta = str((marco or {}).get('Etiqueta') or '').strip()
+    return etiqueta if etiqueta in LABELS_MARCO else None
 
 
-def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
-    p = Painel(pessoa=pessoa, local=local, sprint=sprint)
+def nome_do_marco_atual(p: Painel) -> str | None:
+    """`Marco N`, tirado da etiqueta do marco atual; None sem etiqueta de marco válida."""
+    etiqueta = etiqueta_do_marco(p.marco)
+    return nome_do_marco(etiqueta) if etiqueta else None
+
+
+def coletar(gh, pessoa: str, local: bool, marco: dict) -> Painel:
+    p = Painel(pessoa=pessoa, local=local, marco=marco or {})
     base = f'repos/{gh.repo}'
     try:
         _coletar(gh, base, p)
@@ -152,11 +149,11 @@ def coletar(gh, pessoa: str, local: bool, sprint: dict) -> Painel:
 
 
 # O que pode ficar de fora quando o GitHub fica lento (#194), na ordem de importância
-PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS = (
-    'pedidos de resposta', 'issues da sprint', 'issues abertas', 'PRs abertos')
+PEDIDOS, ISSUES_DO_MARCO, ISSUES_ABERTAS, PRS_ABERTOS = (
+    'pedidos de resposta', 'issues do marco', 'issues abertas', 'PRs abertos')
 ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS = (
     'origem dos PRs', 'homologações dos PRs', 'estrutura das issues', 'alertas de etiquetas')
-O_QUE_PODE_FALTAR = (PEDIDOS, ISSUES_DA_SPRINT, ISSUES_ABERTAS, PRS_ABERTOS, ORIGEM, HOMOLOGACOES, ESTRUTURA,
+O_QUE_PODE_FALTAR = (PEDIDOS, ISSUES_DO_MARCO, ISSUES_ABERTAS, PRS_ABERTOS, ORIGEM, HOMOLOGACOES, ESTRUTURA,
                      ALERTAS_DE_ETIQUETAS)
 LOTES_DA_ETAPA_2 = (PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS)  # na ordem em que rodam
 POR_PAGINA = 100  # as listas pedem 100 itens por página; página cheia: pode haver a seguinte
@@ -164,8 +161,9 @@ TETO_DE_PAGINAS = 20  # no máximo 20 páginas por lista: passando disso, fica o
 LIMITE_DE_LISTA = 25  # segundos por chamada de lista (a de PRs tem ~1 MB); itens usam o do cliente
 # Só nos PRs com estas etiquetas (ou do John) a homologação importa: só deles se leem os comentários
 ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
-# As listas sem as quais o painel não se monta: lentas, viram `p.erro`, como antes do #194
-_ESSENCIAIS = ('runs', 'pages', 'marcos', 'prs')
+# As listas sem as quais o painel não se monta: lentas, viram `p.erro`, como antes do #194.
+# As issues do marco não estão aqui: lentas, só elas ficam de fora (#211).
+_ESSENCIAIS = ('runs', 'pages', 'prs')
 
 
 @dataclass
@@ -223,16 +221,18 @@ def _sem_prs(itens: list) -> list:
 
 
 def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
-    """A primeira página de cada lista, num lote só; depois as issues da sprint (dependem do
-    milestone) e as páginas seguintes das listas que vieram cheias."""
+    """A primeira página de cada lista, num lote só (as issues do marco atual, pela etiqueta, no
+    fim: não são essenciais); depois as páginas seguintes das listas que vieram cheias."""
     restritos = sorted(LABELS_RESTRITOS)
+    etiqueta = etiqueta_do_marco(p.marco)
     caminhos = {'runs': f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main',
                 'pages': f'{base}/pages',
-                'marcos': f'{base}/milestones',
                 'prs': f'{base}/pulls?state=open&per_page=100',
                 'decisao': f'{base}/issues?labels=decisao&state=open&per_page=100',
                 'abertas': f'{base}/issues?state=open&per_page=100',
                 **{label: f'{base}/issues?labels={label}&state=open&per_page=100' for label in restritos}}
+    if etiqueta:  # sem etiqueta de marco no roadmap: nada a consultar, a lista fica vazia
+        caminhos['marco'] = f'{base}/issues?labels={etiqueta}&state=all&per_page=100'
     nomes = list(caminhos)
     try:
         vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA))), None
@@ -243,12 +243,12 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
         p.ultimo_build = execucoes[0] if execucoes else None
     if 'pages' in vieram:
         p.link_dia = (vieram['pages'] or {}).get('html_url')
-    if _derruba_a_coleta(falha, vieram):
-        if 'marcos' in vieram:  # como antes: o que já veio aparece, inclusive o andamento da sprint
-            try:
-                _issues_da_sprint(gh, base, p, vieram['marcos'])
-            except GitHubIndisponivel:
-                pass
+    if _derruba_a_coleta(falha, vieram):  # o que já veio aparece, inclusive o andamento do marco
+        # Os PRs não: sem a origem (Etapa 2), um PR do John pareceria do agente ("Homologar").
+        if 'abertas' in vieram:
+            p.abertas = _sem_prs(vieram['abertas'] or [])
+        if 'marco' in vieram:
+            p.issues_marco = _sem_prs(vieram['marco'] or [])
         raise falha
 
     listas = {'prs': _Lista(caminhos['prs'], vieram['prs'] or [], PRS_ABERTOS)}
@@ -267,12 +267,11 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
             listas[label] = _Lista(caminhos[label], vieram[label] or [], ALERTAS_DE_ETIQUETAS)
     else:
         _anotar_falta(p, ALERTAS_DE_ETIQUETAS)
-    try:  # PRs e abertas já estão no painel: lentidão aqui só deixa de fora as issues da sprint
-        sprint = _issues_da_sprint(gh, base, p, vieram['marcos'])
-        if sprint is not None:
-            listas['sprint'] = sprint
-    except GitHubLento:
-        _anotar_falta(p, ISSUES_DA_SPRINT)
+    if 'marco' in vieram:
+        listas['marco'] = _Lista(caminhos['marco'], vieram['marco'] or [], ISSUES_DO_MARCO)
+        p.issues_marco = _sem_prs(listas['marco'].itens)
+    elif etiqueta:
+        _anotar_falta(p, ISSUES_DO_MARCO)
 
     _paginar(gh, p, listas)
     return _DaEtapa1(decisoes=listas['decisao'].itens if 'decisao' in listas else None,
@@ -286,30 +285,18 @@ def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
     _paginas_seguintes(gh, p, list(listas.values()))
     if 'abertas' in listas:
         p.abertas = _sem_prs(listas['abertas'].itens)
-    if 'sprint' in listas:
-        p.issues_sprint = _sem_prs(listas['sprint'].itens)
+    if 'marco' in listas:
+        p.issues_marco = _sem_prs(listas['marco'].itens)
 
 
 def _derruba_a_coleta(falha: Exception | None, vieram: dict) -> bool:
     """Erro que não é lentidão derruba a coleta (vira `p.erro`). Lentidão só derruba se faltou uma
-    das listas essenciais (build, link, milestones, PRs); nas outras, só a parte delas fica de fora."""
+    das listas essenciais (build, link, PRs); nas outras, só a parte delas fica de fora."""
     if falha is None:
         return False
     if isinstance(falha, GitHubLento):
         return any(nome not in vieram for nome in _ESSENCIAIS)
     return True
-
-
-def _issues_da_sprint(gh, base: str, p: Painel, marcos) -> _Lista | None:
-    """A primeira página das issues da sprint, achada pelo milestone (None: sem milestone)."""
-    titulo = _titulo_da_sprint(p)
-    marco = next((m for m in marcos or [] if m.get('title') == titulo), None)
-    if not marco:
-        return None
-    caminho = f"{base}/issues?milestone={marco['number']}&state=all&per_page=100"
-    sprint = _Lista(caminho, gh.get(caminho, LIMITE_DE_LISTA) or [], ISSUES_DA_SPRINT)
-    p.issues_sprint = _sem_prs(sprint.itens)
-    return sprint
 
 
 def _paginas_seguintes(gh, p: Painel, listas: list[_Lista]) -> None:
@@ -345,14 +332,28 @@ def _avisos(avisos: list[str], numero: int) -> list[str]:
     return [f'{a.rstrip(".")} no #{numero}' for a in avisos]
 
 
+def _abertas_do_quadro(p: Painel) -> list[dict]:
+    """Todas as issues abertas conhecidas, do marco e sem marco, sem repetir (vale a do marco):
+    no Kanban o quadro é o repositório inteiro (#211)."""
+    vistas: set[int] = set()
+    todas = []
+    for i in p.issues_marco + p.abertas:
+        n = i.get('number')
+        if n is None or n in vistas or i.get('state', 'open') != 'open':
+            continue
+        vistas.add(n)
+        todas.append(i)
+    return todas
+
+
 def numeros_de_pedidos(p: Painel) -> set[int]:
     """Issues `decisao` com as seções do pedido, lidas só dos corpos já buscados (sem chamada extra)."""
-    return {i['number'] for i in p.issues_sprint + p.abertas
+    return {i['number'] for i in p.issues_marco + p.abertas
             if 'number' in i and 'decisao' in _labels(i) and ler_pedido(i) is not None}
 
 
 def _pedidos(gh, base: str, p: Painel, decisoes: list | None) -> list[str]:
-    """Lote 1: comentários dos pedidos de resposta (estado de cada um) e das issues `decisao` da sprint
+    """Lote 1: comentários dos pedidos de resposta (estado de cada um) e das issues `decisao` abertas
     que não são pedidos (último comentário, para a heurística antiga). Devolve os avisos R3."""
     pedidos = []
     for i in decisoes or []:
@@ -360,8 +361,7 @@ def _pedidos(gh, base: str, p: Painel, decisoes: list | None) -> list[str]:
         if pedido is not None:
             pedidos.append((i, pedido))
     ja_pedidos = numeros_de_pedidos(p)
-    antigas = [i for i in p.issues_sprint if i.get('state') == 'open' and 'decisao' in _labels(i)
-               and i['number'] not in ja_pedidos]
+    antigas = [i for i in _abertas_do_quadro(p) if 'decisao' in _labels(i) and i['number'] not in ja_pedidos]
     cs = _lote(gh, [f"{base}/issues/{pedido.numero}/comments?per_page=100" for _, pedido in pedidos]
                + [f"{base}/issues/{i['number']}/comments?per_page=100" for i in antigas], p, PEDIDOS)
     if cs is None:
@@ -443,7 +443,7 @@ def _validar(gh, base: str, p: Painel) -> None:
 
 
 def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> list[str]:
-    """Lote 5: labels restritos em qualquer item aberto (da sprint ou não): quem colocou por último?
+    """Lote 5: labels restritos em qualquer item aberto (do marco ou não): quem colocou por último?
 
     Os eventos de cada item num lote; depois, num lote só, os comentários que o `refazer` ainda
     precise (os PRs cujos comentários não vieram no lote 3)."""
@@ -479,12 +479,14 @@ def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> 
             via_nao = any(h.veredito == 'nao' and h.autor_login == q for h in hs)
         if not label_valido(label, q, via_veredito_nao=via_nao):
             alertas.append(f'Label {label} no #{n} foi colocado por {q} e será ignorado')
+            if label == 'pronto-para-agente':  # a mesma decisão do alerta tira a issue da fila
+                p.autorizacoes_ignoradas.add(n)
     return alertas
 
 
 def _marco_de(issue: dict) -> str | None:
-    marcos = sorted(l[len('marco-'):] for l in _labels(issue) if re.fullmatch(r'marco-\d+', l))
-    return f'Marco {marcos[0]}' if marcos else None
+    marcos = sorted(_labels(issue) & LABELS_MARCO)
+    return nome_do_marco(marcos[0]) if marcos else None
 
 
 def _etapa_de(issue: dict) -> str | None:
@@ -498,15 +500,16 @@ def _onde(quando: str, issue: dict | None, tipo: str | None, bloqueadas: Sequenc
 
 
 def onde_fica(p: Painel, issue: dict) -> tuple[str, int]:
-    """O "Onde fica" de uma issue (só de dados do painel) e o grupo de ordem (AGORA, SEM_SPRINT, FUTURO)."""
+    """O "Onde fica" de uma issue (só de dados do painel) e o grupo de ordem (AGORA, SEM_MARCO, FUTURO).
+
+    `Agora`: a issue tem a etiqueta do marco atual. O campo `milestone` da issue não conta (#211)."""
     bloqueadas = bloqueios(p, issue)
     if 'futuro' in _labels(issue):
         return _onde('Futuro', issue, None, bloqueadas), FUTURO
-    marco = (issue.get('milestone') or {}).get('title')
-    na_sprint = issue.get('number') in {i.get('number') for i in p.issues_sprint}
-    if na_sprint or (marco and marco == _titulo_da_sprint(p)):
+    etiqueta = etiqueta_do_marco(p.marco)
+    if etiqueta and etiqueta in _labels(issue):
         return _onde('Agora', issue, _etapa_de(issue), bloqueadas), AGORA
-    return _onde(marco or 'Sem sprint', issue, _etapa_de(issue), bloqueadas), SEM_SPRINT
+    return _onde('Sem marco', issue, _etapa_de(issue), bloqueadas), SEM_MARCO
 
 
 def _onde_de_pr(tipo: str) -> str:
@@ -540,7 +543,7 @@ def _tem_criterios(corpo: str) -> bool:
 
 
 def _por_numero(p: Painel) -> dict[int, dict]:
-    return {i['number']: i for i in p.issues_sprint + p.abertas if 'number' in i}
+    return {i['number']: i for i in p.issues_marco + p.abertas if 'number' in i}
 
 
 def _chave_do_pr(p: Painel, pr: dict) -> tuple[int, int]:
@@ -573,6 +576,11 @@ def _abertas_conhecidas(p: Painel) -> bool:
     return not p.faltou and not p.erro
 
 
+def _lista_de_abertas_completa(p: Painel) -> bool:
+    """Só a lista de issues abertas veio inteira (outra parte da coleta pode ter ficado de fora)."""
+    return not p.erro and ISSUES_ABERTAS not in p.faltou
+
+
 def aviso_de_coleta(p: Painel) -> str | None:
     """O aviso de coleta incompleta, com o que ficou de fora porque o prazo acabou (#194)."""
     if not p.faltou:
@@ -595,7 +603,7 @@ def bloqueios(p: Painel, issue: dict) -> list[int]:
 def _alertas_de_dependencia(p: Painel) -> list[str]:
     out = []
     situacao = 'que ainda está aberto' if _abertas_conhecidas(p) else 'que pode ainda estar aberto (não consegui conferir)'
-    for i in _por_numero(p).values():  # da sprint e as abertas: a lista de abertas pode ter falhado
+    for i in _por_numero(p).values():  # do marco e as abertas: a lista de abertas pode ter falhado
         if (i.get('state', 'open') == 'open' and nivel_de(i) == 'historia'
                 and 'pronto-para-agente' in _labels(i)):
             for n in bloqueios(p, i):
@@ -665,7 +673,7 @@ def _atribuida_a(p: Painel, issue: dict) -> bool:
 
 
 def _atribuidas(p: Painel, ja_listadas: set[int]) -> list[Item]:
-    """Issues abertas (da sprint ou não) atribuídas à pessoa e ainda não listadas por outra regra (Fazer).
+    """Issues abertas (do marco ou não) atribuídas à pessoa e ainda não listadas por outra regra (Fazer).
 
     Arthur: nenhum pedido vira Fazer e ficam de fora as etapas em que a issue espera o agente.
     John: só os pedidos que ele lê saem (os outros, mesmo atribuídos a ele, continuam como Fazer).
@@ -676,7 +684,7 @@ def _atribuidas(p: Painel, ja_listadas: set[int]) -> list[Item]:
         pedidos = {pd.numero for pd, _, _ in p.pedidos if _canonico(p.pessoa, pd.quem)}
     vistas = set(ja_listadas) | pedidos
     itens = []
-    for i in p.issues_sprint + p.abertas:
+    for i in p.issues_marco + p.abertas:
         n = i.get('number')
         if n is None or n in vistas or i.get('state', 'open') != 'open' or not _atribuida_a(p, i):
             continue
@@ -742,7 +750,7 @@ def _item_de_pr(p: Painel, verbo: str, pr: dict, tipo: str) -> Item:
 
 def _esperando(p: Painel) -> list[Item]:
     itens: list[Item] = []
-    abertas = [i for i in p.issues_sprint if i.get('state') == 'open']
+    abertas = _abertas_do_quadro(p)  # as do marco e as sem marco (#211)
     if p.pessoa == 'Arthur':
         for pr in _prs_do_john_esperando(p):
             itens.append(_item_de_pr(p, 'Revisar o PR do John', pr, 'PR do John'))
@@ -774,6 +782,15 @@ def _para_testar(p: Painel) -> bool:
     return bool(p.link_dia) or any('homologacao' in _labels(pr) for pr in p.prs)
 
 
+def _marco_pode_fechar(p: Painel) -> bool:
+    """O marco atual tem issues e nenhuma está aberta (aberta com `futuro` não conta). Só com a
+    lista do marco completa: pela metade, uma issue aberta pode ter ficado de fora."""
+    if p.erro or ISSUES_DO_MARCO in p.faltou:
+        return False
+    return bool(p.issues_marco) and not any(
+        i.get('state') == 'open' and 'futuro' not in _labels(i) for i in p.issues_marco)
+
+
 def montar_menu(p: Painel) -> list[str]:
     menu: list[str] = []
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
@@ -785,15 +802,53 @@ def montar_menu(p: Painel) -> list[str]:
         menu.append('Testar')
     if p.pessoa == 'John' and esperando_arthur:
         menu.append('Ver o que espera o Arthur')
-    menu += ['O que está comigo', 'Andamento completo', 'Como estamos na sprint (barras de progresso)',
+    menu += ['O que está comigo', 'Andamento completo', 'Como estamos no marco (barras de progresso)',
              'Adicionar algo novo']
-    if p.sprint.get('Etapa') == 'revisão' or p.sprint.get('_restam', 0) < 0:
-        menu.append('Fechar a sprint')
-    menu.append('Gestão (riscos, decisões, roadmap, sprint)')
+    if _marco_pode_fechar(p):
+        menu.append('Fechar o marco')
+    menu.append('Gestão (riscos, decisões, roadmap)')
     if p.pessoa == 'Arthur' and p.local:
         menu.append('Ver o que o PC está fazendo')
     menu.append('Ajuda')
     return menu
+
+
+def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
+    """Quantas issues abertas há em cada etapa, na ordem de `ETAPAS` (só as que têm issue); as sem
+    etapa vão no fim. A issue conta na primeira etapa de `ETAPAS` que tiver (#211)."""
+    contagem: dict[str, int] = {}
+    for i in p.abertas:
+        if 'pull_request' in i or i.get('state', 'open') != 'open':
+            continue
+        etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
+        contagem[etapa] = contagem.get(etapa, 0) + 1
+    return [(e, contagem[e]) for e in [*ETAPAS, 'sem etapa'] if e in contagem]
+
+
+def _autorizadas_da_fila(p: Painel) -> list[dict]:
+    """As issues abertas autorizadas (`pronto-para-agente` posto pelo Arthur), sem `epico`, `decisao`
+    nem `bloqueado`. Autorização ignorada (posta por outra conta, como diz o alerta) não conta."""
+    return [i for i in p.abertas
+            if 'pull_request' not in i and i.get('state', 'open') == 'open'
+            and 'pronto-para-agente' in _labels(i)
+            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
+            and i.get('number') not in p.autorizacoes_ignoradas]
+
+
+def proxima_da_fila(p: Painel) -> dict | None:
+    """A próxima atividade: a issue aberta autorizada (`pronto-para-agente`), sem `epico`, `decisao`,
+    `bloqueado` nem dependência aberta, de maior prioridade; no empate, a de menor número (#211)."""
+    candidatas = [i for i in _autorizadas_da_fila(p) if not bloqueios(p, i)]
+    return min(candidatas, key=chave_prioridade, default=None)
+
+
+def _proxima_confiavel(p: Painel) -> bool:
+    """A próxima da fila só sai com quem autorizou e as dependências conferidos. Sem os alertas de
+    etiquetas, não dá para saber quem pôs `pronto-para-agente`: não sai. Se faltou outra parte da
+    coleta, `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
+    if p.erro or ALERTAS_DE_ETIQUETAS in p.faltou:
+        return False
+    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _autorizadas_da_fila(p))
 
 
 def _curto(titulo: str, limite: int = 40) -> str:
@@ -801,14 +856,10 @@ def _curto(titulo: str, limite: int = 40) -> str:
 
 
 def renderizar(p: Painel) -> str:
-    s = p.sprint
     cab = f'Olá, {p.pessoa}'
-    if s.get('Sprint'):
-        cab += f" · Sprint {s['Sprint']}"
-        if '_dia' in s:
-            cab += f", dia {s['_dia']} de {s['_total']}"
-    if s.get('Marco'):
-        cab += f" · Marco {s['Marco']}"
+    # "Marco: 1 · Núcleo" vira "Marco 1 · Núcleo"; sem número ou sem etiqueta de marco válida, sem marco
+    if etiqueta_do_marco(p.marco) and re.match(r'\s*\d+\b', str(p.marco.get('Marco') or '')):
+        cab += f" · Marco {str(p.marco['Marco']).strip()}"
     linhas = [cab]
     if p.erro:
         linhas.append(f'ALERTA             GitHub indisponível ({p.erro}); mostrando só o que está salvo aqui')
@@ -828,14 +879,19 @@ def renderizar(p: Painel) -> str:
     numerados = [i for i in itens if i.numero is not None]
     if numerados:
         linhas.append(f"ESPERANDO VOCÊ     {len(numerados)} {'item' if len(numerados) == 1 else 'itens'}")
-    total = len(p.issues_sprint)
-    if total:
-        fechados = sum(1 for i in p.issues_sprint if i.get('state') == 'closed')
-        ritmo = 'no ritmo'
-        # regra do docs/ROADMAP.md: passou da metade da sprint e menos de um terço dos itens fechou
-        if s.get('_total') and s.get('_dia', 0) * 2 > s['_total'] and fechados * 3 < total:
-            ritmo = 'atrasado'
-        linhas.append(f'ANDAMENTO          {fechados} de {total} · {ritmo}')
+    if _lista_de_abertas_completa(p):  # sem a lista de abertas, nem a fila nem a próxima são confiáveis
+        fila = fila_por_etapa(p)
+        if fila:
+            linhas.append('FILA               ' + ' · '.join(f'{etapa} {n}' for etapa, n in fila))
+        if _proxima_confiavel(p):
+            proxima = proxima_da_fila(p)
+            texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
+                     else 'nenhuma atividade autorizada')
+            linhas.append(f'PRÓXIMA DA FILA    {texto}')
+    historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
+    if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
+        fechadas = sum(1 for i in historias if i.get('state') == 'closed')
+        linhas.append(f"ANDAMENTO          {fechadas} de {len(historias)} histórias do {nome_do_marco_atual(p) or 'marco atual'}")
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
         linhas.append('ALERTA             build quebrado')
     for a in p.alertas + alertas_de_problemas(p) + alertas_extras(p):

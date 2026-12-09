@@ -21,6 +21,11 @@ LABELS_RESTRITOS = frozenset({'pronto-para-agente', 'aprovado-arthur', 'refazer'
 POSITIVOS = ('homologo', 'ressalvas')
 
 
+def nome_do_marco(etiqueta: str) -> str:
+    """O nome do marco para a pessoa: a etiqueta `marco-1` (uma de `LABELS_MARCO`) vira `Marco 1`."""
+    return 'Marco ' + etiqueta.removeprefix('marco-')
+
+
 def label_valido(label: str, actor: str, via_veredito_nao: bool = False) -> bool:
     if label not in (LABELS_ETAPA | LABELS_TIPO | LABELS_MARCO | LABELS_SINAL
                      | LABELS_NIVEL | LABELS_PRIORIDADE | LABELS_TAMANHO):

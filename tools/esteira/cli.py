@@ -19,12 +19,12 @@ from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
-                                  ler_sprint, pedidos_para_responder,
+                                  ler_marco, nome_do_marco_atual, pedidos_para_responder,
                                   renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
-from tools.esteira.regras import ETAPAS, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import ETAPAS, LABELS_MARCO, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, nome_do_marco, origem_do_pr, ultimo_commit_em
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -59,7 +59,7 @@ def _pessoa(valor):
 
 def _painel(gh, pessoa):
     local = os.environ.get('CLAUDE_CODE_REMOTE') != 'true'
-    return coletar(gh, pessoa, local, ler_sprint(str(ROADMAP)))
+    return coletar(gh, pessoa, local, ler_marco(str(ROADMAP)))
 
 
 def _aviso_erro(p) -> list[str]:
@@ -83,13 +83,13 @@ def _pendencias(p) -> str:
     if leves:
         linhas += ['', 'Avisos leves:'] + [f'- {a}' for a in leves]
     por_etapa = {}
-    for i in sorted(p.issues_sprint, key=chave_prioridade):
+    for i in sorted(p.issues_marco, key=chave_prioridade):
         if i.get('state') != 'open':
             continue
         etapa = next((e for e in ETAPAS if e in _labels(i)), 'sem etapa')
         por_etapa.setdefault(etapa, []).append(i)
     if por_etapa:
-        linhas += ['', 'Issues abertas da sprint, por etapa:']
+        linhas += ['', f"Fila do {nome_do_marco_atual(p) or 'marco atual'}, por etapa:"]
         for etapa in ETAPAS + ['sem etapa']:
             for i in por_etapa.get(etapa, []):
                 nomes = ', '.join(a.get('login', '') for a in i.get('assignees', [])) or 'sem responsável'
@@ -118,7 +118,7 @@ def _testar(p) -> str:
 
 def _ajuda(p) -> str:
     itens = esperando(p)
-    minhas = [i for i in p.issues_sprint if i.get('state') == 'open'
+    minhas = [i for i in p.issues_marco if i.get('state') == 'open'
               and any(a.get('login') for a in i.get('assignees', []))]
     etapas = sorted({e for i in minhas for e in ETAPAS if e in _labels(i)})
     pessoa = p.pessoa.lower()
@@ -380,7 +380,7 @@ def _pedidos_da_pessoa(gh, pessoa: str) -> str:
 
 def _cmd_configurar(gh, args) -> int:
     try:
-        acoes = configurar(gh, args.sprint, args.vencimento, args.aplicar)
+        acoes = configurar(gh, args.aplicar)
     except GitHubIndisponivel as e:
         print(f'GitHub indisponível: {e}')
         return 1
@@ -424,7 +424,7 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     ra.add_argument('--issue', type=int, required=True)
     sub.add_parser('progresso').add_argument('--pessoa')
     mt = sub.add_parser('metricas')
-    mt.add_argument('--sprint', required=True)
+    mt.add_argument('--marco', required=True)
     mt.add_argument('--anterior')
     a = sub.add_parser('aprovar')
     a.add_argument('--pr', type=int, required=True)
@@ -450,8 +450,6 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     pds = sub.add_parser('pedidos')
     pds.add_argument('--pessoa')
     c = sub.add_parser('configurar')
-    c.add_argument('--sprint', required=True)
-    c.add_argument('--vencimento', required=True)
     c.add_argument('--aplicar', action='store_true')
     args = ap.parse_args(argv)
 
@@ -469,6 +467,11 @@ def main(argv: list[str] | None = None, gh=None) -> int:
     if args.comando in ('homologar', 'aprovar', 'responder', 'registrar-decisao') and not pessoa:
         print(SEM_PESSOA)
         return 0
+    if args.comando == 'metricas':
+        for etiqueta in (args.marco, args.anterior):
+            if etiqueta is not None and etiqueta not in LABELS_MARCO:
+                print(f'"{etiqueta}" não é uma etiqueta de marco. Use uma destas: {", ".join(sorted(LABELS_MARCO))}.')
+                return 1
     gh = gh or _criar_gh(leitura and args.comando != 'metricas')  # métricas: sem prazo curto
     if gh is None:
         print('GitHub indisponível: não identifiquei o repositório pelo remoto origin.')
@@ -478,15 +481,15 @@ def main(argv: list[str] | None = None, gh=None) -> int:
         return 0
     if args.comando == 'progresso':
         try:
-            print(texto_do_progresso(coletar_progresso(gh, ler_sprint(str(ROADMAP)), pessoa)))
+            print(texto_do_progresso(coletar_progresso(gh, pessoa)))
         except Exception as e:  # leitura nunca quebra a sessão
             print(f'GitHub indisponível ({e}).')
         return 0
     if args.comando == 'metricas':
         try:
-            atual = calcular(gh, args.sprint)
+            atual = calcular(gh, args.marco)
             anterior = calcular(gh, args.anterior) if args.anterior else None
-            print(f'Métricas da {args.sprint}')
+            print(f'Métricas do {nome_do_marco(args.marco)}')
             print(formatar(atual, anterior))
         except Exception as e:  # leitura nunca quebra a sessão
             print(f'Não consegui calcular as métricas ({type(e).__name__}: {e}).')
