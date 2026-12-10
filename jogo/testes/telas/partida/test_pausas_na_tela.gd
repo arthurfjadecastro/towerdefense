@@ -169,6 +169,20 @@ func test_pausar_fecha_o_painel_do_castelo_e_o_painel_da_onda() -> void:
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 
 
+## #206: o tracejado da rota vive com o painel da onda; a pausa tática fecha o painel e o leva junto.
+func test_a_pausa_tatica_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(1, 1000)
+	assert_eq(tela.desenho_da_rota_da_onda.rota_mostrada(), 1)
+	assert_gt(tela.desenho_da_rota_da_onda.tracos_visiveis(), 0)
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.desenho_da_rota_da_onda.rota_mostrada(), -1)
+	assert_eq(tela.desenho_da_rota_da_onda.tracos_visiveis(), 0)
+	tela.tocar_sinalizador(1, 3000)
+	assert_eq(tela.desenho_da_rota_da_onda.rota_mostrada(), -1, "na pausa, o toque no sinalizador não traceja")
+
+
 func test_o_card_da_torre_fica_aberto_so_para_olhar() -> void:
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))

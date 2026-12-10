@@ -83,6 +83,26 @@ func test_o_rotulo_do_botao_da_onda_nao_cria_premio_por_quadro() -> void:
 	assert_eq(tela.rotulos_do_botao_refeitos, antes + 1, "outro passo: o prêmio é refeito uma vez")
 
 
+## #206: com o painel da onda aberto e a rota tracejada, quadros iguais não refazem nem movem traço.
+func test_o_tracejado_nao_e_refeito_por_quadro() -> void:
+	var tela := await _montar()
+	tela.partida.relogio.passo = tela.partida.ondas.inicio_da_primeira() + 3 * Relogio.PASSOS_POR_SEGUNDO
+	_quadros(tela, 2)
+	tela.tocar_sinalizador(1, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	var tracejado := tela.desenho_da_rota_da_onda
+	assert_eq(tracejado.rota_mostrada(), 1)
+	var antes := tracejado.tracos_refeitos
+	var centros := tracejado.centros_dos_tracos()
+	_quadros(tela)
+	assert_eq(tracejado.tracos_refeitos, antes, "dez quadros iguais")
+	assert_eq(tracejado.centros_dos_tracos(), centros)
+	_passar_um_segundo(tela)
+	_quadros(tela)
+	assert_eq(tracejado.tracos_refeitos, antes, "a contagem anda, a rota é a mesma: nada refeito")
+	assert_eq(tracejado.rota_mostrada(), 1)
+
+
 func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_mudam() -> void:
 	var tela := await _montar()
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))

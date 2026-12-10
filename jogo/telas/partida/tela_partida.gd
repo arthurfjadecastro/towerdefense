@@ -23,6 +23,8 @@ var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
 var desenho_da_selecao: DesenhoDaSelecao
+## A rota do sinalizador tocado, tracejada enquanto o painel da onda está aberto (#206).
+var desenho_da_rota_da_onda: DesenhoDaRotaDaOnda
 var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
@@ -114,6 +116,10 @@ func _ready() -> void:
 	desenho_da_selecao = DesenhoDaSelecao.new()
 	desenho_da_selecao.name = "DesenhoDaSelecao"
 	add_child(desenho_da_selecao)
+	desenho_da_rota_da_onda = DesenhoDaRotaDaOnda.new()
+	desenho_da_rota_da_onda.name = "DesenhoDaRotaDaOnda"
+	add_child(desenho_da_rota_da_onda)
+	desenho_da_rota_da_onda.montar(partida.mapa)
 	desenho_de_flechas = DesenhoDeFlechas.new()
 	desenho_de_flechas.name = "DesenhoDeFlechas"
 	add_child(desenho_de_flechas)
@@ -226,7 +232,8 @@ func _atualizar_tropas() -> void:
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
-## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
+## um toque só abre o painel da próxima onda e traceja a rota tocada (#206). `agora_ms` vem do
+## botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
@@ -238,6 +245,7 @@ func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	else:
 		_paineis.abrir(DonoDosPaineis.PainelAberto.ONDA)
 		_atualizar_painel()
+		desenho_da_rota_da_onda.mostrar(rota)
 
 
 ## A partida decide se começa a primeira onda ou antecipa a próxima, e pode recusar (pausa, fim de
@@ -257,14 +265,23 @@ func _ao_pedir_fechar_o_painel() -> void:
 	_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 
 
-## Quando a próxima onda muda, guarda o resumo dela; a cada quadro só o que muda
-## (contagem dos sinalizadores e prêmio no botão do painel aberto).
+## O tracejado vive com o painel da onda (#206): todo jeito de fechar o painel (Fechar, toque no vazio,
+## outro painel, tropa selecionada, pausa tática, a onda começar, o sinalizador sumir, o fim) o esconde.
+func _ao_mudar_a_visibilidade_do_painel_da_onda() -> void:
+	if not _painel_da_onda.visible:
+		desenho_da_rota_da_onda.esconder()
+
+
+## Quando a próxima onda muda, guarda o resumo dela e tira o tracejado de uma rota que não está nela;
+## a cada quadro só o que muda (contagem dos sinalizadores e prêmio no botão do painel aberto).
 func _atualizar_proxima_onda() -> void:
 	if _sinalizadores.atualizar():
 		var proxima := partida.ondas.proxima()
 		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
 		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
 		recomposicoes_do_resumo += 1
+		if not ResumoDaOnda.rotas(proxima).has(desenho_da_rota_da_onda.rota_mostrada()):
+			desenho_da_rota_da_onda.esconder()
 	if not _sinalizadores.a_vista:
 		if _painel_da_onda.visible:
 			_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
@@ -372,6 +389,7 @@ func _montar_interface() -> void:
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
+	_painel_da_onda.visibility_changed.connect(_ao_mudar_a_visibilidade_do_painel_da_onda)
 
 	var painel_do_castelo := PainelDoCastelo.new()
 	PecasDePainel.ancorar_embaixo(painel_do_castelo)

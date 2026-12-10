@@ -10,9 +10,9 @@ const FOV := 30.0
 const COR_DO_FUNDO := Color(0.1, 0.1, 0.11)
 const COR_DO_CHAO := Color(0.62, 0.6, 0.55)
 const COR_DO_MAR := Color(0.36, 0.44, 0.5)
+## A cor de toda rota, sempre (#206: a próxima onda não muda a cor; o sinalizador mostra onde ela entra
+## e, ao toque, a rota tracejada, em `DesenhoDaRotaDaOnda`).
 const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
-## O caminho da próxima onda (GDD §3.1): um tom quente que se destaca da areia.
-const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
 ## A área do castelo (#201): a meia-lua da regra, um tom abaixo da areia; a borda do arco, clara, para
 ## o limite aparecer sobre a areia e onde as rotas chegam.
 const COR_DA_AREA_DO_CASTELO := Color(0.52, 0.5, 0.46)
@@ -94,11 +94,10 @@ const Y_DA_ROTA := 0.01
 const Y_DA_AREA_DO_CASTELO := 0.022
 const Y_DA_BORDA_DO_CASTELO := 0.026
 ## A travessia e o marco do portão ficam por cima da área do castelo e por baixo do corpo dele. As
-## faixas se cruzam perto do portão: cada uma num nível (e a destacada por cima de todas), senão a
-## câmera, de longe, mostraria listras onde duas brigam pela mesma altura.
+## faixas se cruzam perto do portão: cada uma num nível, senão a câmera, de longe, mostraria listras
+## onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
-const ELEVACAO_DA_TRAVESSIA_DESTACADA := 0.02
 const Y_DO_MARCO_DO_PORTAO := 0.07
 const Y_DO_PONTO_DE_TORRE := 0.15
 
@@ -115,7 +114,6 @@ var _mapa: Mapa
 var _materiais_das_rotas: Array[Array] = []
 ## O material da faixa de travessia de cada rota (do fim dela até o portão), na ordem das rotas.
 var _materiais_das_travessias: Array[StandardMaterial3D] = []
-var _faixas_das_travessias: Array[MeshInstance3D] = []
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -129,7 +127,6 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	_mapa = mapa
 	_materiais_das_rotas.clear()
 	_materiais_das_travessias.clear()
-	_faixas_das_travessias.clear()
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR
 	ambiente.background_color = COR_DO_FUNDO
@@ -154,7 +151,6 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		var faixa := _montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-		_faixas_das_travessias.append(faixa)
 		_materiais_das_travessias.append(faixa.mesh.material)
 	_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
 			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
@@ -427,17 +423,7 @@ func pontos_de_enquadramento() -> PackedVector3Array:
 	return pontos
 
 
-## Põe em destaque as rotas de `indices`, com a travessia de cada uma, e devolve as outras à cor
-## normal.
-func destacar_rotas(indices: Array[int]) -> void:
-	for i in _materiais_das_rotas.size():
-		var cor := COR_DA_ROTA_DESTACADA if indices.has(i) else COR_DA_ROTA
-		for material: StandardMaterial3D in _materiais_das_rotas[i]:
-			material.albedo_color = cor
-		_materiais_das_travessias[i].albedo_color = cor
-		_faixas_das_travessias[i].position.y = _altura_da_travessia(i, indices.has(i))
-
-
+## A cor desenhada da travessia e da rota `indice` (os testes conferem que fica a normal).
 func cor_da_travessia(indice: int) -> Color:
 	if indice < 0 or indice >= _materiais_das_travessias.size():
 		return COR_DA_ROTA
@@ -470,13 +456,13 @@ func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> Ar
 func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indice: int) -> MeshInstance3D:
 	var ate := fase.portao
 	var faixa := _caixa(pai, "Travessia", Vector3(fase.largura_da_rota, ESPESSURA, fim_da_rota.distance_to(ate)),
-			Vector3((fim_da_rota.x + ate.x) / 2.0, _altura_da_travessia(indice, false), (fim_da_rota.y + ate.y) / 2.0), COR_DA_ROTA)
+			Vector3((fim_da_rota.x + ate.x) / 2.0, _altura_da_travessia(indice), (fim_da_rota.y + ate.y) / 2.0), COR_DA_ROTA)
 	faixa.rotation.y = atan2(ate.x - fim_da_rota.x, ate.y - fim_da_rota.y)
 	return faixa
 
 
-func _altura_da_travessia(indice: int, destacada: bool) -> float:
-	return Y_DA_TRAVESSIA + indice * DEGRAU_DA_TRAVESSIA + (ELEVACAO_DA_TRAVESSIA_DESTACADA if destacada else 0.0)
+func _altura_da_travessia(indice: int) -> float:
+	return Y_DA_TRAVESSIA + indice * DEGRAU_DA_TRAVESSIA
 
 
 ## O corpo do castelo: a arte, se existe; senão a caixa translúcida. O toque e o enquadramento usam

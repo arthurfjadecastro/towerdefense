@@ -2,6 +2,8 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
+const CENA := preload("res://telas/partida/tela_partida.tscn")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 const AREA := Rect2(0, 200, 1080, 1600)
 
@@ -87,32 +89,77 @@ func test_rotas_comecam_todas_na_cor_normal() -> void:
 		assert_eq(vista.cor_da_rota(i), VistaDoMapa.COR_DA_ROTA)
 
 
-func test_destacar_rotas_clareia_so_as_pedidas() -> void:
-	var vista := _montar()
-	_montar_na(vista, Fabrica.fase_de_teste())
-	vista.destacar_rotas([0, 2] as Array[int])
-	var clara := VistaDoMapa.COR_DA_ROTA_DESTACADA
-	assert_eq(vista.cor_da_rota(0), clara)
-	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(vista.cor_da_rota(2), clara)
+## #206: a rota da próxima onda não muda mais de cor. Na tela inteira, com os sinalizadores à vista
+## (antes da 1ª onda e na janela dos 15 s), sem eles (fora da janela) e com o painel da onda aberto, as
+## rotas e as travessias ficam na cor normal e as travessias na altura de sempre.
 
 
-func test_destacar_de_novo_devolve_as_outras_a_cor_normal() -> void:
-	var vista := _montar()
-	_montar_na(vista, Fabrica.fase_de_teste())
-	vista.destacar_rotas([0] as Array[int])
-	vista.destacar_rotas([1] as Array[int])
-	assert_eq(vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
-	vista.destacar_rotas([] as Array[int])
-	assert_eq(vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
+## Duas ondas nas três rotas, espera de 75 s: depois da 1ª, os sinalizadores somem até a janela.
+func _tela_com_sinalizadores() -> TelaPartida:
+	var grupos: Array[FichaGrupoDeOnda] = []
+	for rota in 3:
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 1, rota))
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos)]
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(Fabrica.fase_com_ondas(ondas, 75.0))
+	vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(1)
+	return tela
 
 
-func test_destacar_rota_inexistente_nao_da_erro() -> void:
-	var vista := _montar()
-	_montar_na(vista, Fabrica.fase_de_teste())
-	vista.destacar_rotas([7] as Array[int])
-	assert_eq(vista.cor_da_rota(7), VistaDoMapa.COR_DA_ROTA)
+func _sinalizadores_a_vista(tela: TelaPartida) -> int:
+	return tela.get_node("%Sinalizadores").get_child_count()
+
+
+func _travessias(vista: VistaDoMapa) -> Array[Node]:
+	return vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+
+
+func _conferir_cor_normal(tela: TelaPartida, momento: String) -> void:
+	for rota in 3:
+		assert_eq(tela.vista.cor_da_rota(rota), VistaDoMapa.COR_DA_ROTA, "rota %d %s" % [rota, momento])
+		assert_eq(tela.vista.cor_da_travessia(rota), VistaDoMapa.COR_DA_ROTA, "travessia %d %s" % [rota, momento])
+
+
+func _conferir_altura_normal(tela: TelaPartida, momento: String) -> void:
+	var travessias := _travessias(tela.vista)
+	assert_eq(travessias.size(), 3)
+	for rota in 3:
+		var esperada := VistaDoMapa.Y_DA_TRAVESSIA + rota * VistaDoMapa.DEGRAU_DA_TRAVESSIA
+		assert_almost_eq((travessias[rota] as Node3D).position.y, esperada, 0.000001, "travessia %d %s" % [rota, momento])
+
+
+func test_as_rotas_ficam_sempre_na_cor_normal() -> void:
+	var tela := await _tela_com_sinalizadores()
+	assert_eq(_sinalizadores_a_vista(tela), 3, "antes da 1ª onda, os três sinalizadores")
+	_conferir_cor_normal(tela, "com os sinalizadores à vista")
+	tela.tocar_sinalizador(1, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	_conferir_cor_normal(tela, "com o painel da onda aberto")
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	tela._process(0.05)
+	assert_eq(_sinalizadores_a_vista(tela), 0, "fora da janela, sem sinalizador")
+	_conferir_cor_normal(tela, "sem sinalizador")
+	Ajuda.rodar(tela.partida, 1200 - tela.partida.relogio.passo - 1)
+	tela._process(0.05)
+	assert_eq(_sinalizadores_a_vista(tela), 3, "na janela dos 15 s, de novo à vista")
+	_conferir_cor_normal(tela, "na janela")
+
+
+func test_as_travessias_ficam_sempre_na_altura_normal() -> void:
+	var tela := await _tela_com_sinalizadores()
+	assert_eq(_sinalizadores_a_vista(tela), 3)
+	_conferir_altura_normal(tela, "com os sinalizadores à vista")
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_altura_normal(tela, "com o painel da onda aberto")
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	tela._process(0.05)
+	assert_eq(_sinalizadores_a_vista(tela), 0)
+	_conferir_altura_normal(tela, "sem sinalizador")
 
 
 func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
@@ -152,19 +199,6 @@ func test_as_travessias_ficam_em_alturas_diferentes_para_nao_brigarem_no_desenho
 		assert_gt(marco.position.y, altura + VistaDoMapa.ESPESSURA, "o marco fica acima de todas")
 
 
-func test_a_travessia_destacada_fica_acima_das_outras() -> void:
-	var vista := _montar()
-	_montar_na(vista, Fabrica.fase_de_teste())
-	vista.destacar_rotas([0] as Array[int])
-	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
-	assert_gt(faixas[0].position.y, faixas[1].position.y)
-	assert_gt(faixas[0].position.y, faixas[2].position.y)
-	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
-	assert_gt(marco.position.y, faixas[0].position.y + VistaDoMapa.ESPESSURA)
-	vista.destacar_rotas([] as Array[int])
-	assert_lt(faixas[0].position.y, faixas[1].position.y)
-
-
 func test_o_marco_do_portao_fica_no_portao() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
@@ -176,17 +210,6 @@ func test_o_marco_do_portao_fica_no_portao() -> void:
 	assert_almost_eq((marco.mesh as CylinderMesh).top_radius, 1.5, 0.0001)
 
 
-func test_destacar_a_rota_destaca_tambem_a_travessia_dela() -> void:
-	var vista := _montar()
-	_montar_na(vista, Fabrica.fase_de_teste())
-	vista.destacar_rotas([1] as Array[int])
-	assert_eq(vista.cor_da_travessia(0), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
-	assert_eq(vista.cor_da_travessia(2), VistaDoMapa.COR_DA_ROTA)
-	vista.destacar_rotas([] as Array[int])
-	assert_eq(vista.cor_da_travessia(1), VistaDoMapa.COR_DA_ROTA)
-
-
 func test_montar_de_novo_nao_duplica_as_travessias() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
@@ -195,10 +218,6 @@ func test_montar_de_novo_nao_duplica_as_travessias() -> void:
 	await wait_process_frames(1)
 	assert_eq(vista.get_children().filter(func(c: Node) -> bool: return c.name == "Travessias").size(), 1)
 	assert_eq(vista.get_node("Travessias").get_child_count(), fase.rotas.size() + 1)
-
-
-func test_a_cor_da_rota_destacada_e_o_tom_quente() -> void:
-	assert_eq(VistaDoMapa.COR_DA_ROTA_DESTACADA, Color(0.6, 0.38, 0.28))
 
 
 func _pontos_de_toque(fase: FichaFase) -> Array[Vector2]:
