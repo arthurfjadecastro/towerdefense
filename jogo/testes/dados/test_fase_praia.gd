@@ -139,10 +139,10 @@ func test_janela_de_antecipacao_de_15_s() -> void:
 	assert_eq(ficha.janela_de_antecipacao, 15.0)
 
 
-## #201: o canto da meia-lua é castelo, e a tropa mandada para lá para a meia largura da vaga (2,75 u)
-## da lateral, com o bloco de 5 inteiro dentro dos limites (de 15,25 a 19,25).
+## #201: o canto da meia-lua é castelo, e a tropa mandada para lá para a `Mapa.margem_das_laterais`
+## (3 u) da lateral, com o bloco de 5 inteiro dentro dos limites (de 15 a 19).
 func test_o_canto_da_meia_lua_e_aceito_e_a_tropa_para_longe_da_lateral() -> void:
-	for caso in [[Vector2(19, 35), Vector2(17.25, 35)], [Vector2(-19, 35), Vector2(-17.25, 35)]]:
+	for caso in [[Vector2(19, 35), Vector2(17, 35)], [Vector2(-19, 35), Vector2(-17, 35)]]:
 		var toque: Vector2 = caso[0]
 		assert_true(mapa.dentro_do_castelo(toque), "%s é castelo" % toque)
 		var p := mapa.posicao_mais_proxima(toque)

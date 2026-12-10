@@ -100,18 +100,56 @@ func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_inteiras_na_tela_e_o
 				assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d (%s) em %d" % [tropa.id, linha, altura])
 
 
-## #201: a tropa de 10 mandada para um canto da meia-lua, (±19, 35), para a meia largura do bloco da
-## lateral (núcleo) e aparece inteira na área do mapa, em 1920 e em 3000, para as três linhas.
-func test_tropa_mandada_para_o_canto_da_meia_lua_fica_inteira_na_tela() -> void:
-	for altura in [1920, 3000]:
-		for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
-			for canto in [Vector2(19, 35), Vector2(-19, 35)]:
-				var tela := await _montar(altura)
-				var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, ficha), Posicao.no_castelo(tela.partida.mapa.portao))
-				assert_eq(tela.partida.mover_tropa(tropa.id, canto), Recusa.NENHUMA)
-				tropa.posicao = tropa.ponto_de_defesa.copia()
-				tela.partida.tropas.colocar_no_lugar(tropa)
-				var topo: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
+## #201: a tropa de 10 mandada para um canto da meia-lua, (±19, 35), anda pelo núcleo até lá e para a
+## `Mapa.margem_das_laterais` da lateral (meia vaga mais a folga). Nas três linhas, nos dois cantos, de
+## 1920 a 3000 de 20 em 20, ela fica inteira na área do mapa com pelo menos 4 px de folga. A marcha é
+## feita uma vez por linha; as alturas mudam o tamanho da janela, que refaz o enquadramento (o mesmo
+## de uma tela montada com aquela altura, `test_mapa_nas_telas_altas.gd`).
+const FOLGA_NA_TELA := 4.0
+const PASSO_DA_VARREDURA := 20
+const PASSOS_DA_MARCHA := 3000
+
+
+func test_tropa_mandada_para_o_canto_da_meia_lua_marcha_e_fica_inteira_na_tela() -> void:
+	var falhas: Array[String] = []
+	for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
+		var linha: String = FichaUnidade.Linha.find_key(ficha.linha)
+		var tela := await _montar(1920)
+		var partida := tela.partida
+		var tropas: Array[Tropa] = []
+		for canto in [Vector2(19, 35), Vector2(-19, 35)]:
+			var tropa := Fabrica.tropa_parada(partida, _unidades(10, ficha), Posicao.no_castelo(partida.mapa.portao))
+			assert_eq(partida.mover_tropa(tropa.id, canto), Recusa.NENHUMA)
+			tropas.append(tropa)
+		# A marcha: até as tropas chegarem e cada unidade estar no seu lugar do bloco.
+		var passos := 0
+		while passos < PASSOS_DA_MARCHA and not _todas_no_lugar(partida, tropas):
+			partida.avancar_passo()
+			passos += 1
+		assert_lt(passos, PASSOS_DA_MARCHA, "%s: as tropas chegam e se arrumam" % linha)
+		for tropa in tropas:
+			assert_true(partida.tropas.esta_no_ponto(tropa), "%s: a tropa %d chegou" % [linha, tropa.id])
+			var destino := partida.mapa.ponto_de(tropa.ponto_de_defesa)
+			assert_almost_eq(absf(destino.x), partida.fase.limites.end.x - partida.mapa.margem_das_laterais, 0.0001, linha)
+		for altura in range(1920, 3001, PASSO_DA_VARREDURA):
+			_vp.size = Vector2i(1080, altura)
+			await wait_process_frames(3)
+			var topo: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
+			var mapa := Rect2(0, topo, 1080, altura - topo).grow(-FOLGA_NA_TELA)
+			for tropa in tropas:
 				var area := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
-				var contexto := "%s em %s, %d (%s)" % [FichaUnidade.Linha.find_key(ficha.linha), canto, altura, area]
-				assert_true(Rect2(0, topo, 1080, altura - topo).encloses(area), contexto)
+				if not mapa.encloses(area):
+					falhas.append("%s, tropa %d, %d: %s (esquerda %.1f, direita %.1f)" % [linha, tropa.id, altura, area,
+							area.position.x, 1080.0 - area.end.x])
+	assert_eq(falhas, [] as Array[String])
+
+
+func _todas_no_lugar(partida: Partida, tropas: Array[Tropa]) -> bool:
+	for tropa in tropas:
+		if not partida.tropas.esta_no_ponto(tropa):
+			return false
+		var lugares := partida.tropas.lugares(tropa)
+		for i in tropa.unidades.size():
+			if tropa.unidades[i].pos.distance_to(lugares[i]) > 0.001:
+				return false
+	return true
