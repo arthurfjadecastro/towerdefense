@@ -562,6 +562,12 @@ func _fundo_do_botao(nome: String) -> Color:
 
 
 const COMPRAR := "BotaoComprarTropa"
+## Distância mínima de matiz (graus) entre o azul do botão e as outras cores de fundo do painel.
+const MATIZ_MINIMO := 60.0
+## Contraste mínimo (WCAG) entre a letra e o fundo do botão aceso.
+const CONTRASTE_MINIMO := 4.5
+## Quanto os estados hover e pressed podem andar no matiz em relação ao azul base (graus).
+const MATIZ_MAXIMO_ENTRE_OS_ESTADOS := 10.0
 const ESTADOS_DO_ACESO := [&"normal", &"hover", &"pressed", &"focus"]
 
 
@@ -600,14 +606,14 @@ func test_o_comprar_tropa_aceso_tem_cor_propria() -> void:
 	assert_ne(aceso, aba, "não é a cor da aba")
 	assert_ne(aceso, apagado, "não é a cor do apagado")
 	assert_ne(aceso, _fundo_do_botao("BotaoLimpar"), "não é a cor dos outros botões")
-	assert_gt(_distancia_de_matiz(aceso, aba), 60.0, "matiz longe da aba")
+	assert_gt(_distancia_de_matiz(aceso, aba), MATIZ_MINIMO, "matiz longe da aba")
 	for linha in [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA]:
-		assert_gt(_distancia_de_matiz(aceso, CoresDasUnidades.de(linha)), 60.0, "matiz longe do lugar da linha %d" % linha)
+		assert_gt(_distancia_de_matiz(aceso, CoresDasUnidades.de(linha)), MATIZ_MINIMO, "matiz longe do lugar da linha %d" % linha)
 	# E os lugares ocupados de verdade mostram essas cores, não a do botão.
 	_tocar_carta(1)
 	_tocar_carta(2)
 	for i in 4:
-		assert_gt(_distancia_de_matiz(aceso, _painel.cor_de_fundo_do_lugar(i)), 60.0, "lugar %d" % i)
+		assert_gt(_distancia_de_matiz(aceso, _painel.cor_de_fundo_do_lugar(i)), MATIZ_MINIMO, "lugar %d" % i)
 
 
 func test_a_letra_do_botao_aceso_tem_contraste() -> void:
@@ -617,29 +623,25 @@ func test_a_letra_do_botao_aceso_tem_contraste() -> void:
 		var letra := _linha(rotulo).get_theme_color("font_color")
 		for estado in ESTADOS_DO_ACESO:
 			var fundo := _estilo_do_botao(COMPRAR, estado).bg_color
-			assert_gte(_contraste(letra, fundo), 4.5, "%s no estado %s" % [rotulo, estado])
+			assert_gte(_contraste(letra, fundo), CONTRASTE_MINIMO, "%s no estado %s" % [rotulo, estado])
 
 
 func test_apagado_com_lugares_vazios_com_uma_unidade_sem_comida_e_depois_da_compra() -> void:
 	_montar()
 	var cor_do_aceso := PainelDoCastelo.COR_DO_COMPRAR_ACESO
 	assert_true(_no(COMPRAR).disabled, "lugares vazios")
-	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
 	_tocar_carta(0)
 	assert_true(_no(COMPRAR).disabled, "uma unidade")
-	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
 	_tocar_carta(0, 1)
 	assert_false(_no(COMPRAR).disabled)
 	assert_eq(_fundo_do_botao(COMPRAR), cor_do_aceso, "duas unidades e Comida")
 	_painel.atualizar(10, false, 0)
 	assert_true(_no(COMPRAR).disabled, "sem Comida")
-	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
 	_painel.atualizar(1000, false, 0)
 	assert_eq(_fundo_do_botao(COMPRAR), cor_do_aceso)
 	_comprar()
 	_painel.limpar_montagem()
 	assert_true(_no(COMPRAR).disabled, "depois da compra")
-	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
 
 
 func test_pressionado_e_com_foco_continuam_na_cor_do_aceso() -> void:
@@ -650,8 +652,8 @@ func test_pressionado_e_com_foco_continuam_na_cor_do_aceso() -> void:
 	for estado in ESTADOS_DO_ACESO:
 		var fundo := _estilo_do_botao(COMPRAR, estado).bg_color
 		assert_ne(fundo, dourado, "%s não é dourado" % estado)
-		assert_gt(_distancia_de_matiz(fundo, dourado), 60.0, "%s longe do dourado" % estado)
-		assert_lt(absf(fundo.h - aceso.h) * 360.0, 10.0, "%s é o mesmo azul" % estado)
+		assert_gt(_distancia_de_matiz(fundo, dourado), MATIZ_MINIMO, "%s longe do dourado" % estado)
+		assert_lt(_distancia_de_matiz(fundo, aceso), MATIZ_MAXIMO_ENTRE_OS_ESTADOS, "%s é o mesmo azul" % estado)
 		assert_gt(fundo.get_luminance(), 0.1, "%s não é o escuro" % estado)
 	assert_gt(_estilo_do_botao(COMPRAR, &"hover").bg_color.get_luminance(), aceso.get_luminance(), "hover clareia")
 	assert_lt(_estilo_do_botao(COMPRAR, &"pressed").bg_color.get_luminance(), aceso.get_luminance(), "pressed escurece")

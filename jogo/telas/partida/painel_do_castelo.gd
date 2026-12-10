@@ -65,7 +65,8 @@ const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
 const COR_DO_TEXTO_DA_ABA_EM_DESTAQUE := Color(0.12, 0.1, 0.08)
 ## O Comprar tropa aceso (#234): azul, longe em matiz do dourado da aba e das cores dos lugares ocupados.
-## Pressionado escurece e hover clareia um pouco; o foco fica como o normal.
+## O foco fica como o normal. Hover é um pouco mais claro e pressionado um pouco mais escuro que o azul
+## base, e os três mantêm contraste de pelo menos 4,5:1 com a letra branca (o teste confere).
 const COR_DO_COMPRAR_ACESO := Color(0.16, 0.42, 0.78)
 const COR_DO_COMPRAR_ACESO_COM_HOVER := Color(0.19, 0.45, 0.81)
 const COR_DO_COMPRAR_ACESO_PRESSIONADO := Color(0.12, 0.34, 0.68)
@@ -361,17 +362,15 @@ func _fundo_de(botao: Button) -> Color:
 	return estilo.bg_color
 
 
-## O fundo dourado cheio (a aba selecionada), ou o do tema. Com `letra`, a letra do botão fica escura
-## (o Comprar tropa tem estilos próprios, `_estilos_do_comprar_aceso`; a letra dele é a dos rótulos de dentro, e a do
-## botão fica transparente (`_esconder_o_texto_do_botao`).
-func _destacar(botao: Button, em_destaque: bool, letra := true) -> void:
+## Põe o estilo dourado cheio nos quatro estados do botão da aba e a letra escura, ou tira os dois e
+## volta ao tema. Só as abas passam por aqui: o Comprar tropa aceso tem estilos próprios
+## (`_estilos_do_comprar_aceso`), e a letra dele é a dos rótulos de dentro.
+func _destacar(botao: Button, em_destaque: bool) -> void:
 	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
 		if em_destaque:
 			botao.add_theme_stylebox_override(estado, _estilo_em_destaque)
 		else:
 			botao.remove_theme_stylebox_override(estado)
-	if not letra:
-		return
 	for cor in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		if em_destaque:
 			botao.add_theme_color_override(cor, COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)
