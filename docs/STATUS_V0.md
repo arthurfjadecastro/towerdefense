@@ -125,7 +125,7 @@ Mudou no #202: com metade do ataque, a torre leva cerca do dobro do tempo (antes
 - **Lista das 10 ondas** (quantos inimigos, de que nível, em que rota): não está aqui; é o item P0-03 do Marco 1.
 - **Medidas do mapa** (tamanho real dos raios, comprimento das rotas, pontos de torre): pendentes no GDD §19. O raio e a velocidade aqui são relativos.
 - **Efeito da 2ª evolução da torre:** pendente (seção 3.2).
-- **Recompensa por abate:** fica no GDD §4.2 (15 a 20 de Comida e 8 a 10 de Ouro por fraco).
+- **Recompensa por abate:** fica no GDD §4.2 (15 a 20 de Comida e 8 a 10 de Ouro por fraco). Desde o #208 os dados pagam a metade, arredondada para cima: 8 a 10 de Comida e 4 a 5 de Ouro por fraco.
 
 ## 6. Para o John aprovar
 
