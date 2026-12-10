@@ -9,6 +9,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 ## Um quadro de 0,2 s em 2x: 8 passos por quadro (o teto do relógio em 2x é 16).
 const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
@@ -149,12 +150,10 @@ func _abrir_o_castelo(tela: TelaPartida) -> void:
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
 
 
-## Abre o painel do castelo, toca nas cartas e confirma.
+## Abre o painel do castelo, toca nas cartas e em Comprar tropa.
 func _treinar(tela: TelaPartida, cartas: Array) -> void:
 	await _abrir_o_castelo(tela)
-	for carta: int in cartas:
-		_apertar(tela, "Carta%d" % carta)
-	_apertar(tela, "BotaoConfirmar")
+	MontagemPelaTela.montar_e_comprar(tela, cartas, _tocar_no_botao)
 	_apertar(tela, "BotaoFecharCastelo")
 
 
@@ -205,8 +204,7 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	# O painel só deixa pôr na montagem o que o saldo paga: o preset é salvo antes das compras.
 	await _abrir_o_castelo(tela)
-	for carta: int in [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]:
-		_apertar(tela, "Carta%d" % carta)
+	MontagemPelaTela.montar(tela, [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO], _tocar_no_botao)
 	_apertar(tela, "BotaoSalvarPreset")
 	_apertar(tela, "Preset0")
 	_apertar(tela, "BotaoLimpar")
@@ -244,9 +242,9 @@ func _gastar(tela: TelaPartida) -> void:
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
 	await _abrir_o_castelo(tela)
-	# Repetir e o preset só carregam a montagem; a compra é pelo Confirmar (#203).
+	# Repetir e o preset só carregam a montagem; a compra é pelo Comprar tropa (#203).
 	_apertar(tela, "BotaoRepetir" if Roteiro.reforco_por_repetir(p) else "Preset0")
-	_apertar(tela, "BotaoConfirmar")
+	MontagemPelaTela.comprar(tela, _tocar_no_botao)
 	_apertar(tela, "BotaoFecharCastelo")
 
 

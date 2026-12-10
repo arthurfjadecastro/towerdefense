@@ -87,7 +87,7 @@ func atualizar() -> void:
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _destino, _pode_repetir)
 
 
-## A segunda linha do Confirmar mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
+## A segunda linha do Comprar tropa mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
 func texto_do_destino() -> String:
 	var bandeira := _partida.bandeira
 	if bandeira.esta_no_castelo():
@@ -95,15 +95,16 @@ func texto_do_destino() -> String:
 	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
 
 
-## A única compra do painel. A origem vai para o registro: preset intacto, a última tropa que
-## Repetir carregou sem mudança, ou montagem. Aceita: limpa a montagem e o painel fica aberto para a
-## próxima. Recusada: nada muda.
+## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: preset intacto, a
+## última tropa que Repetir carregou sem mudança (conferida aqui: a lista enviada tem de ser a última
+## tropa, senão conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto
+## para a próxima. Recusada: nada muda.
 func _ao_confirmar(unidades: Array[FichaUnidade], preset: int, repetida: bool) -> void:
 	var no_portao := _partida.bandeira.esta_no_castelo()
 	var recusa: StringName
 	if preset >= 0:
 		recusa = _partida.comprar_preset(preset)
-	elif repetida:
+	elif repetida and unidades == _partida.ultima_tropa():
 		recusa = _partida.comprar_a_ultima_tropa()
 	else:
 		recusa = _partida.comprar_tropa(unidades)
@@ -112,7 +113,7 @@ func _ao_confirmar(unidades: Array[FichaUnidade], preset: int, repetida: bool) -
 	_depois_da_compra(recusa, no_portao)
 
 
-## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Confirmar.
+## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Comprar tropa.
 func _ao_repetir() -> void:
 	painel.carregar_a_ultima(_partida.ultima_tropa())
 

@@ -4,6 +4,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 
@@ -119,7 +120,8 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota A")
+	MontagemPelaTela.montar(tela, [0, 0])
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, na rota A")
 
 
 ## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.

@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
@@ -47,13 +48,16 @@ func _abrir(tela: TelaPartida) -> PainelDoCastelo:
 
 func _carta(tela: TelaPartida, indice: int, vezes := 1) -> void:
 	for _i in vezes:
-		tela.get_node("%" + "Carta%d" % indice).pressed.emit()
+		MontagemPelaTela.montar(tela, [indice])
+
+
+func _comprar(tela: TelaPartida) -> void:
+	MontagemPelaTela.comprar(tela)
 
 
 func _comprar_duas_infantarias(tela: TelaPartida) -> void:
 	_abrir(tela)
-	_carta(tela, 0, 2)
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	MontagemPelaTela.montar_e_comprar(tela, [0, 0])
 
 
 func _ultimo_comando(tela: TelaPartida) -> Comando:
@@ -98,7 +102,7 @@ func test_clique_de_verdade_no_castelo_abre_o_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-func test_montar_duas_infantarias_e_confirmar_compra_a_tropa_e_limpa_a_montagem() -> void:
+func test_montar_duas_infantarias_e_comprar_tropa_compra_a_tropa_e_limpa_a_montagem() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
@@ -121,7 +125,7 @@ func test_preset_confirmado_conta_como_preset() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	tela.get_node("%Preset0").pressed.emit()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
 	assert_eq(tela.partida.registro.compras_por_preset, 1)
 
@@ -131,13 +135,13 @@ func test_preset_alterado_vira_compra_por_montagem() -> void:
 	_abrir(tela)
 	tela.get_node("%Preset0").pressed.emit()
 	_carta(tela, 1)
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
 	assert_eq(tela.partida.registro.compras_por_preset, 0)
 
 
-# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem ao confirmar.
-func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_ao_confirmar() -> void:
+# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Comprar tropa.
+func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_do_botao() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	tela._process(0.05)
@@ -147,7 +151,7 @@ func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_ao_confirmar() -> void:
 	assert_eq(tela.partida.economia.comida, 860, "Repetir não paga")
 	assert_eq(tela.partida.comandos.size(), comandos, "Repetir não é comando")
 	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa(), "carregou a última")
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 2)
 	assert_eq(tela.partida.economia.comida, 720)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir")
@@ -161,21 +165,23 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
 	_carta(tela, 1)
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
 	assert_eq(tela.partida.registro.compras_por_repetir, 0)
 	assert_eq(tela.partida.registro.compras_por_montagem, 2)
 	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
-func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
+func test_o_botao_comprar_tropa_mostra_o_destino_da_bandeira() -> void:
 	var tela := await _montar()
 	_abrir(tela)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa espera no portão")
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
+	_carta(tela, 0, 2)
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
 	tela.partida.mover_bandeira(Vector2(-15, 0))
 	tela._process(0.05)
 	assert_eq(tela.partida.bandeira.rota, 1)
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota B")
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, na rota B")
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -193,7 +199,7 @@ func test_compra_recusada_pela_partida_mantem_montagem_e_painel() -> void:
 	_abrir(tela)
 	_carta(tela, 0, 2)
 	tela.partida.relogio.pausar_tatica()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 0)
 	assert_eq(_painel(tela).composicao().quantidade(), 2)
 	assert_true(_painel(tela).visible)
@@ -218,7 +224,6 @@ func test_presets_vazios_pela_tela_montar_salvar_e_comprar_pelo_preset() -> void
 	for i in 3:
 		assert_eq(tela.get_node("%" + "Preset%d" % i).text.split("\n")[1], "(vazio)")
 		assert_true(tela.get_node("%" + "Preset%d" % i).disabled)
-	assert_true(tela.get_node("%TextoDaMontagem").text.ends_with("em Salvar preset"))
 	tela.get_node("%Preset0").pressed.emit()
 	assert_eq(_painel(tela).composicao().quantidade(), 0, "vazio não carrega nada")
 	_carta(tela, 0, 2)
@@ -230,9 +235,8 @@ func test_presets_vazios_pela_tela_montar_salvar_e_comprar_pelo_preset() -> void
 	assert_false(tela.get_node("%Preset0").disabled)
 	assert_eq(tela.get_node("%Preset1").text, "Médio recurso\n(vazio)")
 	_painel(tela).limpar_montagem()
-	assert_eq(tela.get_node("%TextoDaMontagem").text.split("\n")[1], "Toque nas cartas para montar")
 	tela.get_node("%Preset0").pressed.emit()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
 	assert_eq(tela.partida.registro.compras_por_preset, 1)
 
@@ -331,12 +335,12 @@ func test_abrir_o_painel_sai_do_modo_bandeira() -> void:
 	assert_eq(tela.partida.comandos.size(), 0, "o toque seguinte não move a bandeira")
 
 
-func test_confirmar_duas_vezes_seguidas_compra_uma_tropa_so() -> void:
+func test_comprar_duas_vezes_seguidas_compra_uma_tropa_so() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	_carta(tela, 0, 2)
-	tela.get_node("%BotaoConfirmar").pressed.emit()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
+	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_eq(tela.partida.economia.comida, 860)
 
@@ -346,11 +350,11 @@ func test_preset_recusado_mantem_a_montagem_e_o_preset_intacto() -> void:
 	_abrir(tela)
 	tela.get_node("%Preset0").pressed.emit()
 	tela.partida.relogio.pausar_tatica()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 0)
 	assert_eq(_painel(tela).composicao().quantidade(), 2)
 	tela.partida.relogio.retomar()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
 
@@ -418,9 +422,9 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-## T13 (#166): na tela inteira, o Confirmar com o pior texto (tropa cheia de cavalarias e o destino
+## T13 (#166): na tela inteira, o Comprar tropa com o pior texto (tropa cheia de cavalarias e o destino
 ## mais longo) cabe no botão, sem cortar, nas quatro alturas.
-func test_o_confirmar_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
+func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		tela.partida.economia.comida = 100000
@@ -429,9 +433,9 @@ func test_o_confirmar_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 		_carta(tela, 2, Composicao.MAXIMO_DE_UNIDADES)
 		tela._process(0.05)
 		await wait_process_frames(2)
-		var botao: Button = tela.get_node("%BotaoConfirmar")
+		var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 		var contexto := "altura %d" % altura
-		assert_eq(botao.text, "Confirmar (1100 de Comida)\nA tropa vai para a bandeira, na rota B", contexto)
+		assert_eq(botao.text, "Comprar tropa · 1100 de Comida\nA tropa vai para a bandeira, na rota B", contexto)
 		assert_false(botao.disabled, contexto)
 		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
 		var acao: Label = botao.find_child("Acao", true, false)
@@ -451,8 +455,10 @@ const ROTA_B := Vector2(-15, 0)
 const ROTA_C := Vector2(15, 0)
 
 
+## O aviso, se está à vista; senão, vazio.
 func _texto_do_alto(tela: TelaPartida) -> String:
-	return tela.get_node("%TextoDaMontagem").text
+	var rotulo: Label = tela.get_node("%AvisoDoPainel")
+	return rotulo.text if rotulo.is_visible_in_tree() else ""
 
 
 func _centro_da_tropa(tela: TelaPartida, tropa: Tropa) -> Vector2:
@@ -472,8 +478,8 @@ func test_o_aviso_sai_na_proxima_acao_no_painel() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	_carta(tela, 1)
-	assert_ne(_texto_do_alto(tela), AVISO)
-	assert_true(_texto_do_alto(tela).begins_with("Tropa 1 de 10"))
+	assert_eq(_texto_do_alto(tela), "")
+	assert_eq(_painel(tela).composicao().quantidade(), 1, "os lugares voltam, com a unidade tocada")
 
 
 func test_o_aviso_nao_volta_ao_reabrir_o_painel() -> void:
@@ -489,15 +495,15 @@ func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
 	tela.partida.mover_bandeira(ROTA_A)
 	_comprar_duas_infantarias(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
-	assert_ne(_texto_do_alto(tela), AVISO)
-	assert_true(_texto_do_alto(tela).begins_with("Tropa 0 de 10"))
+	assert_eq(_texto_do_alto(tela), "")
+	assert_true(tela.get_node("%Lugar0").is_visible_in_tree(), "os lugares vazios à vista")
 
 
 func test_comprar_por_preset_com_a_bandeira_no_portao_tambem_avisa() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	tela.get_node("%Preset0").pressed.emit()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_eq(_texto_do_alto(tela), AVISO)
 
 
@@ -506,7 +512,7 @@ func test_compra_recusada_nao_mostra_o_aviso() -> void:
 	_abrir(tela)
 	_carta(tela, 0, 2)
 	tela.partida.relogio.pausar_tatica()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 	assert_ne(_texto_do_alto(tela), AVISO)
 
 
@@ -516,7 +522,7 @@ func test_o_aviso_cabe_na_largura_e_na_altura_do_texto_nas_quatro_alturas() -> v
 		_comprar_duas_infantarias(tela)
 		tela._process(0.05)
 		await wait_process_frames(2)
-		var rotulo: Label = tela.get_node("%TextoDaMontagem")
+		var rotulo: Label = tela.get_node("%AvisoDoPainel")
 		var contexto := "altura %d" % altura
 		assert_eq(rotulo.get_line_count(), 2, contexto)
 		var fonte := rotulo.get_theme_font("font")
@@ -568,11 +574,11 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 
 # --- Revisão da T13: a compra pela montagem que Repetir carregou segue a mesma regra do aviso ---
 
-## Repetir carrega a última tropa e o Confirmar a compra (#203).
+## Repetir carrega a última tropa e o Comprar tropa a compra (#203).
 func _repetir(tela: TelaPartida) -> void:
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
-	tela.get_node("%BotaoConfirmar").pressed.emit()
+	_comprar(tela)
 
 
 func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
@@ -646,17 +652,162 @@ func test_limpar_e_repetir_cabem_nas_quatro_alturas_com_o_maior_custo() -> void:
 
 
 ## Revisão da T13: o saldo muda por fora com o painel aberto e o botão acompanha no quadro seguinte.
-func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_confirmar_com_o_motivo() -> void:
+func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_comprar_com_o_motivo() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	_carta(tela, 0, 2)
 	tela.partida.economia.comida = 139
 	tela._process(0.05)
-	var botao: Button = tela.get_node("%BotaoConfirmar")
+	var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
-	assert_eq(botao.text, "Confirmar (140 de Comida)\nFalta Comida")
+	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nFalta Comida")
 	tela.partida.economia.comida = 140
 	tela._process(0.05)
 	assert_false(botao.disabled)
-	assert_eq(botao.text, "Confirmar (140 de Comida)\nA tropa espera no portão")
+	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
 	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")
+
+
+# --- #203: abas, 10 lugares e Comprar tropa, na tela inteira ---
+
+func test_abrir_o_castelo_mostra_as_abas_com_tropas_selecionada() -> void:
+	var tela := await _montar()
+	var painel := _abrir(tela)
+	assert_eq(painel.aba(), PainelDoCastelo.Aba.TROPAS)
+	assert_true(tela.get_node("%AbaTropas").is_visible_in_tree())
+	assert_true(tela.get_node("%AbaEvolucoes").is_visible_in_tree())
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	_abrir(tela)
+	assert_eq(painel.aba(), PainelDoCastelo.Aba.TROPAS, "reabrir volta para Tropas")
+
+
+## O caminho do John, só por toques de verdade: infantaria, arqueiro e cavalaria; tocar no lugar 2 (o
+## arqueiro); comprar. A tropa nasce sem o arqueiro, na ordem dos lugares, e paga só as duas.
+func test_montar_tirar_o_lugar_2_e_comprar_pela_tela_ate_a_partida() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	await wait_process_frames(2)
+	for nome in ["Carta0", "Carta1", "Carta2", "Lugar1"]:
+		await _clicar(tela.get_node("%" + nome).get_global_rect().get_center())
+	assert_true(_painel(tela).composicao().vagas()[1] == null, "o lugar 2 ficou vazio")
+	tela._process(0.05)
+	await wait_process_frames(1)
+	await _clicar(MontagemPelaTela.botao_de_comprar(tela).get_global_rect().get_center())
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	var linhas := []
+	for ficha in tela.partida.tropas.em_campo[0].fichas():
+		linhas.append(ficha.linha)
+	assert_eq(linhas, [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.CAVALARIA])
+	assert_eq(tela.partida.economia.comida, 1000 - 70 - 110, "o custo das duas")
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
+	assert_true(_painel(tela).visible, "o painel continua aberto")
+	for i in Composicao.MAXIMO_DE_UNIDADES:
+		assert_null(_painel(tela).composicao().vagas()[i], "lugar %d vazio" % i)
+
+
+## Só o botão compra: Repetir, um preset, trocar de aba, fechar e reabrir não mexem no saldo nem nas tropas.
+func test_so_o_botao_comprar_tropa_compra() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	var comida := tela.partida.economia.comida
+	var comandos := tela.partida.comandos.size()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	tela.get_node("%Preset1").pressed.emit()
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela.get_node("%AbaTropas").pressed.emit()
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	tela._process(0.05)
+	_abrir(tela)
+	tela._process(0.05)
+	assert_eq(tela.partida.economia.comida, comida)
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_eq(tela.partida.comandos.size(), comandos)
+	assert_eq(_painel(tela).composicao().quantidade(), 5, "o preset ficou na montagem")
+	_comprar(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
+
+
+## A ligação só conta "por Repetir" quando a lista enviada é a última tropa; senão, é montagem.
+func test_repetida_com_lista_diferente_da_ultima_conta_como_montagem() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	var outra := Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()])
+	_painel(tela).confirmar.emit(outra, -1, true)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
+	assert_eq(tela.partida.registro.compras_por_repetir, 0)
+	assert_eq(tela.partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.ARQUEIRO, "comprou a lista enviada")
+	_painel(tela).confirmar.emit(tela.partida.ultima_tropa(), -1, true)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir", "igual à última: por Repetir")
+
+
+func test_repetir_com_o_modo_salvar_ligado_sai_do_modo_salvar() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	_carta(tela, 2, 2)
+	tela.get_node("%BotaoSalvarPreset").pressed.emit()
+	assert_eq(tela.get_node("%Preset0").text, "Salvar em Pequeno")
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_eq(tela.get_node("%Preset0").text, "Pequeno (140)")
+	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa())
+
+
+## Um ponto do mapa entre a barra do topo e o painel, fora dos sinalizadores e do castelo.
+func _ponto_fora_do_painel(tela: TelaPartida, painel: Rect2) -> Vector2:
+	var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+	for y in [barra.end.y + 30.0, (barra.end.y + painel.position.y) / 2.0, painel.position.y - 30.0]:
+		for x in [540.0, 300.0, 780.0, 150.0, 930.0]:
+			var ponto := Vector2(x, y)
+			var livre := not tela.vista.castelo_na_tela(ponto)
+			for sinalizador: Control in tela.get_node("%Sinalizadores").get_children():
+				if sinalizador.get_global_rect().grow(20).has_point(ponto):
+					livre = false
+			if livre:
+				return ponto
+	return Vector2.INF
+
+
+## De 1920 a 3000 (de 20 em 20), nas duas abas: o painel aberto não cobre a barra do topo nem os
+## sinalizadores, e tocar fora dele fecha.
+func test_de_1920_a_3000_o_painel_nao_cobre_barra_nem_sinalizadores_e_tocar_fora_fecha() -> void:
+	var falhas: Array[String] = []
+	var maior := 0.0
+	# A menor distância entre o alto do painel e o que fica acima dele (barra ou sinalizador), e em que altura.
+	var folga := Vector2(INF, 0)
+	for altura in range(1920, 3001, 20):
+		var tela := await _montar(altura, false, true)
+		var sinalizadores := tela.get_node("%Sinalizadores").get_children()
+		assert_gt(sinalizadores.size(), 0, "há sinalizadores em %d" % altura)
+		for aba in ["AbaTropas", "AbaEvolucoes"]:
+			_abrir(tela)
+			tela.get_node("%" + aba).pressed.emit()
+			await wait_process_frames(2)
+			var rect := _painel(tela).get_global_rect()
+			maior = maxf(maior, rect.size.y)
+			var contexto := "%d, %s (%s)" % [altura, aba, rect]
+			var de_cima: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
+			for sinalizador: Control in sinalizadores:
+				de_cima = maxf(de_cima, sinalizador.get_global_rect().end.y)
+			if rect.position.y - de_cima < folga.x:
+				folga = Vector2(rect.position.y - de_cima, altura)
+			if not Rect2(0, 0, 1080, altura).encloses(rect):
+				falhas.append("fora da tela: " + contexto)
+			if rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()):
+				falhas.append("barra do topo: " + contexto)
+			for sinalizador: Control in sinalizadores:
+				if rect.intersects(sinalizador.get_global_rect()):
+					falhas.append("%s: %s" % [sinalizador.name, contexto])
+			var fora := _ponto_fora_do_painel(tela, rect)
+			if fora == Vector2.INF:
+				falhas.append("sem ponto fora: " + contexto)
+				continue
+			await _clicar(fora)
+			if _painel(tela).visible:
+				falhas.append("tocar fora em %s não fechou: %s" % [fora, contexto])
+		_vp.queue_free()
+	assert_eq(falhas, [] as Array[String])
+	gut.p("altura do painel: %.0f; menor folga até a barra ou um sinalizador: %.0f px, em %d" % [maior, folga.x, folga.y])

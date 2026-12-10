@@ -1,11 +1,13 @@
 class_name PainelDoCastelo
 extends PanelContainer
-## O painel de treinar tropas (GDD §5.1 e §13): cartas, montagem, Repetir, presets e a ação
-## de definir a bandeira. Guarda a `Composicao` que o jogador monta e não conhece a partida:
-## recebe o saldo, os presets e a última tropa de quem o usa e avisa o que o jogador quer por sinais.
-## Só o Confirmar compra: Repetir e os presets carregam a montagem (#203). A montagem só some quando
-## a tela manda (`limpar_montagem`), depois que a partida aceitou a compra.
-## Todo botão e carta tem altura fixa, para o painel não mudar de tamanho enquanto se joga.
+## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Evoluções, a Bandeira e o Fechar no
+## topo. Na aba Tropas, as cartas, os 10 lugares da montagem (2 linhas de 5; a de cima é a fileira da
+## frente), Limpar, Repetir, Comprar tropa e os presets. A aba Evoluções só avisa que vem depois.
+## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo, os presets e a
+## última tropa de quem o usa e avisa o que o jogador quer por sinais.
+## Só o Comprar tropa compra: Repetir e os presets carregam a montagem. A montagem só some quando a
+## tela manda (`limpar_montagem`), depois que a partida aceitou a compra.
+## Todo botão, carta e lugar tem altura fixa, para o painel não mudar de tamanho enquanto se joga.
 
 ## `preset` é o índice do preset que ficou intacto na montagem, ou -1; `repetida` diz se a montagem
 ## é a última tropa que Repetir carregou, sem mudança. Os dois falsos: montagem.
@@ -16,29 +18,39 @@ signal salvar_preset(indice: int, unidades: Array[FichaUnidade])
 signal pedir_bandeira
 signal fechar
 
-const TAMANHO_DO_TITULO := 32
-const TAMANHO_DO_TEXTO := 26
+enum Aba { TROPAS, EVOLUCOES }
+
+const TAMANHO_DO_TEXTO := 28
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## A linha dos atributos é a mais larga: com 26 cabe na carta de 325 px, com 28 quebraria em duas.
 const TAMANHO_DOS_ATRIBUTOS_DA_CARTA := 26
 const TAMANHO_DO_BOTAO := 28
-## A segunda linha do Confirmar (destino ou motivo) é menor que a primeira, mas nunca abaixo de 26.
-const TAMANHO_DO_DESTINO_DO_CONFIRMAR := 26
-const MARGEM_DO_TEXTO_DO_CONFIRMAR := 8
-## O Confirmar é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
-const PESO_DO_CONFIRMAR := 2.5
-const MOTIVO_DO_MINIMO := "Mínimo de %d unidades"
+## A segunda linha do Comprar tropa (destino ou motivo) é menor que a primeira, mas nunca abaixo de 26.
+const TAMANHO_DO_DESTINO_DO_COMPRAR := 26
+const MARGEM_DO_TEXTO_DO_COMPRAR := 8
+## O Comprar tropa é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
+const PESO_DO_COMPRAR := 2.5
+const TEXTO_DO_COMPRAR := "Comprar tropa"
+const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
+## Com o resto do mínimo: "Escolha mais 1 unidade".
+const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
+const TEXTO_DAS_EVOLUCOES := "Evoluções das tropas: em breve."
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DA_CARTA := 176
 const ALTURA_DO_PRESET := 150
+## O lugar tem pelo menos 120 de lado (área de toque); a largura vem da faixa dividida por 5.
+const ALTURA_DO_LUGAR := 120
+const LUGARES_POR_LINHA := 5
+const TAMANHO_DO_NOME_NO_LUGAR := 28
+const TAMANHO_DA_MARCA_DO_LUGAR := 26
+const MARGEM_DO_LUGAR := 8
 const LARGURA_DO_BOTAO_DO_TOPO := 190
 const MARGEM := 6
 const SEPARACAO := 6
 const FUNDO_ALFA := 0.9
 const PRESETS_NA_TELA := 3
-const AJUDA_DO_PRESET := "Monte e toque em Salvar preset"
 ## GDD §5.1: a carta sem saldo fica vermelha; a carta de uma tropa cheia fica só desligada, no tom
 ## normal apagado (cheia não é falta de saldo).
 const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
@@ -52,6 +64,22 @@ const FUNCAO_DA_LINHA := {
 }
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 const COR_DO_MODO_SALVAR := Color(0.6, 1, 0.65)
+## A aba selecionada: o dourado da borda dos botões, cheio, com a letra escura.
+const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
+const COR_DO_TEXTO_DA_ABA_EM_DESTAQUE := Color(0.12, 0.1, 0.08)
+## O lugar vazio: só o contorno, apagado, com o número dele.
+const COR_DO_CONTORNO_DO_LUGAR_VAZIO := Color(0.78, 0.6, 0.25, 0.4)
+const COR_DO_FUNDO_DO_LUGAR_VAZIO := Color(0, 0, 0, 0.25)
+const COR_DO_NUMERO_DO_LUGAR_VAZIO := Color(0.93, 0.82, 0.55, 0.45)
+## O lugar ocupado: a cor-base do tipo (`DesenhoDeTropas.cor_de`), com a letra clara e contornada
+## para ler em cima do laranja, do verde e do vermelho.
+const COR_DO_NOME_NO_LUGAR := Color(1, 0.98, 0.94)
+const COR_DO_CONTORNO_DO_NOME := Color(0.08, 0.06, 0.05)
+const CONTORNO_DO_NOME := 6
+const BORDA_DO_LUGAR := 3
+const CANTO_DO_LUGAR := 12
+const CLAREAR_A_BORDA_DO_LUGAR := 0.35
+const ESCURECER_O_LUGAR_TOCADO := 0.25
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
@@ -74,20 +102,32 @@ var _composicoes_dos_presets: Array = []
 ## Um bool por preset, vindo pronto de quem usa o painel; vazio quer dizer nenhum vazio.
 var _presets_vazios: Array = []
 var _botoes_dos_presets: Array[Button] = []
-var _texto_da_montagem: Label
+var _aba := Aba.TROPAS
+var _botoes_das_abas: Array[Button] = []
+var _estilo_da_aba_em_destaque: StyleBox
+var _conteudo_das_tropas: VBoxContainer
+var _conteudo_das_evolucoes: VBoxContainer
+var _lugares: VBoxContainer
+var _botoes_dos_lugares: Array[Button] = []
+## O que cada lugar mostra agora: o tipo (`FichaUnidade.Linha`) ou -1 (vazio); só refaz o que mudou.
+var _linhas_nos_lugares: Array[int] = []
+## Um estilo por tipo de unidade (e o do vazio, em -1), feitos uma vez.
+var _estilos_dos_lugares := {}
+var _rotulo_do_aviso: Label
 var _botao_limpar: Button
 var _botao_repetir: Button
-var _botao_confirmar: Button
-var _acao_do_confirmar: Label
-var _destino_do_confirmar: Label
-## Texto que toma o lugar da montagem até a próxima ação no painel (a tropa que espera no portão).
+var _botao_comprar: Button
+var _acao_do_comprar: Label
+var _destino_do_comprar: Label
+## Texto que toma o lugar dos lugares (vazios, logo depois da compra) até a próxima ação no painel:
+## a tropa que espera no portão.
 var _aviso := ""
 var _botao_salvar: Button
 ## Só refaz os textos e os estados quando algo que eles mostram mudou.
 var _sujo := true
 
 
-## Cria os nós, com uma carta por ficha, na ordem. Os nomes únicos (`%Carta0`, `%BotaoConfirmar`
+## Cria os nós, com uma carta por ficha, na ordem. Os nomes únicos (`%Carta0`, `%BotaoComprarTropa`
 ## etc.) valem no dono (a tela) ou, sem dono, no próprio painel. Chamar já dentro da árvore.
 func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_cartas = cartas
@@ -104,26 +144,19 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	margem.add_child(coluna)
 
-	# Título, montagem, Bandeira e Fechar na mesma faixa.
+	# As abas, Bandeira e Fechar na mesma faixa.
 	var topo := HBoxContainer.new()
 	topo.add_theme_constant_override("separation", SEPARACAO)
 	coluna.add_child(topo)
-	var resumo := VBoxContainer.new()
-	resumo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	resumo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	resumo.add_theme_constant_override("separation", 0)
-	topo.add_child(resumo)
-	var titulo := Label.new()
-	titulo.text = "Castelo"
-	titulo.add_theme_font_size_override("font_size", TAMANHO_DO_TITULO)
-	resumo.add_child(titulo)
-	_texto_da_montagem = Label.new()
-	_texto_da_montagem.name = "TextoDaMontagem"
-	_texto_da_montagem.unique_name_in_owner = true
-	_texto_da_montagem.clip_text = true
-	_texto_da_montagem.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
-	resumo.add_child(_texto_da_montagem)
-	_texto_da_montagem.owner = raiz
+	for aba in [Aba.TROPAS, Aba.EVOLUCOES]:
+		var nome := "AbaTropas" if aba == Aba.TROPAS else "AbaEvolucoes"
+		var botao_da_aba := _botao(nome, "Tropas" if aba == Aba.TROPAS else "Evoluções", topo, raiz)
+		botao_da_aba.pressed.connect(mostrar_aba.bind(aba))
+		_botoes_das_abas.append(botao_da_aba)
+	_estilo_da_aba_em_destaque = _botoes_das_abas[0].get_theme_stylebox("normal", "Button").duplicate()
+	if _estilo_da_aba_em_destaque is StyleBoxFlat:
+		_estilo_da_aba_em_destaque.bg_color = COR_DA_ABA_EM_DESTAQUE
+		_estilo_da_aba_em_destaque.border_color = COR_DA_ABA_EM_DESTAQUE
 	var botao_bandeira := _botao("BotaoBandeiraDoPainel", "Bandeira", topo, raiz)
 	botao_bandeira.size_flags_horizontal = Control.SIZE_SHRINK_END
 	botao_bandeira.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_TOPO
@@ -133,27 +166,30 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	botao_fechar.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_TOPO
 	botao_fechar.pressed.connect(fechar.emit)
 
+	_conteudo_das_tropas = _conteudo("ConteudoTropas", coluna, raiz)
 	var linha_das_cartas := HBoxContainer.new()
 	linha_das_cartas.add_theme_constant_override("separation", SEPARACAO)
-	coluna.add_child(linha_das_cartas)
+	_conteudo_das_tropas.add_child(linha_das_cartas)
 	for i in cartas.size():
 		_botoes_das_cartas.append(_carta(i, linha_das_cartas, raiz))
 
+	_montar_os_lugares(_conteudo_das_tropas, raiz)
+
 	var acoes := HBoxContainer.new()
 	acoes.add_theme_constant_override("separation", SEPARACAO)
-	coluna.add_child(acoes)
+	_conteudo_das_tropas.add_child(acoes)
 	_botao_limpar = _botao("BotaoLimpar", "Limpar", acoes, raiz)
 	_botao_limpar.pressed.connect(limpar_montagem)
 	_botao_repetir = _botao("BotaoRepetir", "Repetir", acoes, raiz)
 	_botao_repetir.pressed.connect(_ao_tocar_em_repetir)
-	_botao_confirmar = _botao("BotaoConfirmar", "", acoes, raiz)
-	_botao_confirmar.size_flags_stretch_ratio = PESO_DO_CONFIRMAR
-	_texto_em_duas_linhas(_botao_confirmar)
-	_botao_confirmar.pressed.connect(_ao_tocar_em_confirmar)
+	_botao_comprar = _botao("BotaoComprarTropa", "", acoes, raiz)
+	_botao_comprar.size_flags_stretch_ratio = PESO_DO_COMPRAR
+	_texto_em_duas_linhas(_botao_comprar)
+	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
 
 	var linha_dos_presets := HBoxContainer.new()
 	linha_dos_presets.add_theme_constant_override("separation", SEPARACAO)
-	coluna.add_child(linha_dos_presets)
+	_conteudo_das_tropas.add_child(linha_dos_presets)
 	for i in PRESETS_NA_TELA:
 		var preset := _botao("Preset%d" % i, "", linha_dos_presets, raiz)
 		preset.custom_minimum_size.y = ALTURA_DO_PRESET
@@ -162,12 +198,20 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_botao_salvar = _botao("BotaoSalvarPreset", "Salvar preset", linha_dos_presets, raiz)
 	_botao_salvar.custom_minimum_size.y = ALTURA_DO_PRESET
 	_botao_salvar.pressed.connect(_ao_tocar_em_salvar)
+
+	_conteudo_das_evolucoes = _conteudo("ConteudoEvolucoes", coluna, raiz)
+	var evolucoes := PecasDePainel.rotulo("TextoDasEvolucoes", TAMANHO_DO_TEXTO, _conteudo_das_evolucoes, raiz)
+	evolucoes.text = TEXTO_DAS_EVOLUCOES
+	evolucoes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	evolucoes.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	evolucoes.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if dono != null:
 		owner = dono
+	mostrar_aba(Aba.TROPAS)
 	_atualizar_tudo()
 
 
-## Chamado a cada quadro pela tela. `destino` é o texto do botão de confirmar (GDD §5.1).
+## Chamado a cada quadro pela tela. `destino` é o texto do botão de comprar (GDD §5.1).
 ## `pode_repetir` vem pronto de quem conhece a lista da última tropa.
 func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, destino: String,
 		pode_repetir := false) -> void:
@@ -196,21 +240,38 @@ func composicao() -> Composicao:
 	return _composicao
 
 
+func aba() -> Aba:
+	return _aba
+
+
+## Troca a aba. A montagem fica como está; nada é comprado. As duas abas têm a mesma altura.
+func mostrar_aba(qual: Aba) -> void:
+	_conteudo_das_evolucoes.custom_minimum_size.y = _conteudo_das_tropas.get_combined_minimum_size().y
+	_aba = qual
+	_conteudo_das_tropas.visible = qual == Aba.TROPAS
+	_conteudo_das_evolucoes.visible = qual == Aba.EVOLUCOES
+	for i in _botoes_das_abas.size():
+		_destacar_a_aba(_botoes_das_abas[i], i == qual)
+
+
 ## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. O texto ocupa o
-## lugar da montagem e sai na próxima ação no painel (carta, preset, Repetir, Limpar) ou ao fechá-lo.
+## lugar dos lugares (vazios depois da compra) e sai na próxima ação no painel (carta, lugar, preset,
+## Repetir, Limpar) ou ao fechá-lo.
 func mostrar_aviso(texto: String) -> void:
 	_aviso = texto
 	_sujo = true
 	_atualizar_tudo()
 
 
-## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Confirmar. Não muda
-## nada se ela não cabe no saldo, como o preset.
+## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Comprar tropa. Não
+## muda nada se ela não cabe no saldo, como o preset. Sai do modo salvar: o toque seguinte num preset
+## carrega, não grava por cima.
 func carregar_a_ultima(unidades: Array[FichaUnidade]) -> void:
 	if not Composicao.cabe_no_saldo(unidades, _saldo):
 		return
 	_composicao.carregar(unidades)
 	_aviso = ""
+	_modo_salvar = false
 	_preset_intacto = -1
 	_repetida_intacta = true
 	_sujo = true
@@ -227,9 +288,14 @@ func limpar_montagem() -> void:
 	_atualizar_tudo()
 
 
-## Fechar o painel desliga o modo salvar: ao reabrir, os presets voltam a comprar.
+## Fechar o painel desliga o modo salvar (ao reabrir, os presets voltam a carregar a montagem), tira o
+## aviso e volta para a aba Tropas.
 func _ao_mudar_a_visibilidade() -> void:
-	if not visible and (_modo_salvar or not _aviso.is_empty()):
+	if visible:
+		return
+	if _aba != Aba.TROPAS:
+		mostrar_aba(Aba.TROPAS)
+	if _modo_salvar or not _aviso.is_empty():
 		_modo_salvar = false
 		_aviso = ""
 		_sujo = true
@@ -242,6 +308,17 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	if not _composicao.cabe(ficha, _saldo):
 		return
 	_composicao.adicionar(ficha)
+	_mexeu_na_montagem()
+
+
+## Tocar num lugar ocupado tira aquela unidade; num vazio, nada.
+func _ao_tocar_no_lugar(indice: int) -> void:
+	if _composicao.remover(indice):
+		_mexeu_na_montagem()
+
+
+## A montagem mudou à mão: deixa de ser o preset ou a última tropa como vieram.
+func _mexeu_na_montagem() -> void:
 	_aviso = ""
 	_preset_intacto = -1
 	_repetida_intacta = false
@@ -249,8 +326,8 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	_atualizar_tudo()
 
 
-func _ao_tocar_em_confirmar() -> void:
-	if not _pode_confirmar():
+func _ao_tocar_em_comprar() -> void:
+	if not _pode_comprar():
 		return
 	confirmar.emit(_composicao.unidades, _preset_intacto, _repetida_intacta)
 
@@ -292,7 +369,7 @@ func _ao_tocar_no_preset(indice: int) -> void:
 	_atualizar_tudo()
 
 
-func _pode_confirmar() -> bool:
+func _pode_comprar() -> bool:
 	return Composicao.cabe_no_saldo(_composicao.unidades, _saldo)
 
 
@@ -308,8 +385,8 @@ func _atualizar_tudo() -> void:
 		_modo_salvar = false
 	for i in _botoes_das_cartas.size():
 		_atualizar_a_carta(i)
-	PecasDePainel.atribuir(_texto_da_montagem, _texto_da_montagem_agora())
-	_atualizar_o_confirmar()
+	_atualizar_os_lugares()
+	_atualizar_o_comprar()
 	_botao_limpar.disabled = _composicao.quantidade() == 0
 	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
 	_botao_repetir.disabled = not _pode_repetir()
@@ -318,24 +395,52 @@ func _atualizar_tudo() -> void:
 	_atualizar_presets()
 
 
-## Primeira linha: a ação e o preço. Segunda: o motivo de estar desligado (só com algo montado) ou,
-## no resto, para onde a tropa vai. Ligado e desligado vêm da mesma regra do núcleo que o toque usa.
-func _atualizar_o_confirmar() -> void:
-	var pode := _pode_confirmar()
-	var acao := "Confirmar"
+## Primeira linha: a ação e o preço da montagem. Segunda: para onde a tropa vai, quando dá para
+## comprar, ou o que falta. Ligado e desligado vêm da mesma regra do núcleo que o toque usa.
+func _atualizar_o_comprar() -> void:
+	var pode := _pode_comprar()
+	var quantas := _composicao.quantidade()
+	var acao := TEXTO_DO_COMPRAR
+	if quantas > 0:
+		acao = "%s · %d de Comida" % [TEXTO_DO_COMPRAR, _composicao.custo()]
 	var detalhe := _destino
-	if _composicao.quantidade() > 0:
-		acao = "Confirmar (%d de Comida)" % _composicao.custo()
-		# Só os dois motivos que o núcleo nomeia; outro motivo de estar desligado fica sem texto.
-		if not pode and _composicao.quantidade() < Composicao.MINIMO_DE_UNIDADES:
-			detalhe = MOTIVO_DO_MINIMO % Composicao.MINIMO_DE_UNIDADES
-		elif not pode and _composicao.custo() > _saldo:
+	if not pode:
+		if quantas == 0:
+			detalhe = MOTIVO_DE_NENHUMA % Composicao.MINIMO_DE_UNIDADES
+		elif quantas < Composicao.MINIMO_DE_UNIDADES:
+			detalhe = MOTIVO_DE_FALTAR % Textos.contagem(Composicao.MINIMO_DE_UNIDADES - quantas, "unidade")
+		elif _composicao.custo() > _saldo:
 			detalhe = MOTIVO_DO_SALDO
-	PecasDePainel.atribuir(_botao_confirmar, acao + "\n" + detalhe)
-	PecasDePainel.atribuir(_acao_do_confirmar, acao)
-	PecasDePainel.atribuir(_destino_do_confirmar, detalhe)
-	_botao_confirmar.disabled = not pode
-	_acao_do_confirmar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
+	PecasDePainel.atribuir(_botao_comprar, acao + "\n" + detalhe)
+	PecasDePainel.atribuir(_acao_do_comprar, acao)
+	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
+	_botao_comprar.disabled = not pode
+	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
+
+
+## Cada lugar mostra a sua vaga: o nome e a cor do tipo, com o "×", ou o número, apagado. O aviso
+## do portão toma o lugar deles até a próxima ação.
+func _atualizar_os_lugares() -> void:
+	var com_aviso := not _aviso.is_empty()
+	_lugares.visible = not com_aviso
+	_rotulo_do_aviso.visible = com_aviso
+	PecasDePainel.atribuir(_rotulo_do_aviso, _aviso)
+	var vagas := _composicao.vagas()
+	for i in vagas.size():
+		var ficha := vagas[i]
+		var linha := -1 if ficha == null else int(ficha.linha)
+		var lugar := _botoes_dos_lugares[i]
+		PecasDePainel.atribuir(lugar, str(i + 1) if ficha == null else ficha.nome)
+		if linha == _linhas_nos_lugares[i]:
+			continue
+		_linhas_nos_lugares[i] = linha
+		lugar.disabled = ficha == null
+		(lugar.get_node("Marca") as Label).visible = ficha != null
+		var estilo: StyleBox = _estilo_do_lugar(linha)
+		var tocado: StyleBox = _estilo_do_lugar_tocado(linha)
+		for estado in [&"normal", &"hover", &"focus", &"disabled"]:
+			lugar.add_theme_stylebox_override(estado, estilo)
+		lugar.add_theme_stylebox_override(&"pressed", tocado)
 
 
 ## Liga ou desliga a carta pelo motivo do núcleo: sem saldo é vermelha, cheia só apagada.
@@ -361,9 +466,40 @@ func motivo_da_carta(indice: int) -> StringName:
 ## Só para os testes: a tela não usa. O fundo que a carta mostra agora (o do estilo desligado, se ela
 ## está desligada). O teste lê a cor real do estilo, não a constante, para provar o que o olho vê.
 func cor_de_fundo_da_carta(indice: int) -> Color:
-	var carta := _botoes_das_cartas[indice]
-	var estilo := carta.get_theme_stylebox("disabled" if carta.disabled else "normal") as StyleBoxFlat
+	return _fundo_de(_botoes_das_cartas[indice])
+
+
+## Só para os testes: a tela não usa. O fundo que o lugar `indice` mostra agora.
+func cor_de_fundo_do_lugar(indice: int) -> Color:
+	return _fundo_de(_botoes_dos_lugares[indice])
+
+
+## Só para os testes: a tela não usa. O fundo que o botão da aba mostra agora.
+func cor_de_fundo_da_aba(qual: Aba) -> Color:
+	return _fundo_de(_botoes_das_abas[qual])
+
+
+## Só para os testes: a tela não usa. A aba está com o fundo de destaque.
+func aba_em_destaque(qual: Aba) -> bool:
+	return cor_de_fundo_da_aba(qual) == COR_DA_ABA_EM_DESTAQUE
+
+
+func _fundo_de(botao: Button) -> Color:
+	var estilo := botao.get_theme_stylebox("disabled" if botao.disabled else "normal") as StyleBoxFlat
 	return estilo.bg_color
+
+
+func _destacar_a_aba(botao: Button, em_destaque: bool) -> void:
+	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
+		if em_destaque:
+			botao.add_theme_stylebox_override(estado, _estilo_da_aba_em_destaque)
+		else:
+			botao.remove_theme_stylebox_override(estado)
+	for cor in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+		if em_destaque:
+			botao.add_theme_color_override(cor, COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)
+		else:
+			botao.remove_theme_color_override(cor)
 
 
 func _atualizar_presets() -> void:
@@ -389,33 +525,95 @@ func _preset_vazio(indice: int) -> bool:
 	return indice < _presets_vazios.size() and _presets_vazios[indice]
 
 
-## Nenhum preset foi salvo ainda: a ajuda de como guardar um aparece no lugar da dica das cartas.
-func _todos_os_presets_vazios() -> bool:
-	if _presets_vazios.is_empty():
-		return false
-	for vazio in _presets_vazios:
-		if not vazio:
-			return false
-	return true
+func _conteudo(nome: String, pai: Control, dono: Node) -> VBoxContainer:
+	var conteudo := VBoxContainer.new()
+	conteudo.name = nome
+	conteudo.unique_name_in_owner = true
+	conteudo.add_theme_constant_override("separation", SEPARACAO)
+	pai.add_child(conteudo)
+	conteudo.owner = dono
+	return conteudo
 
 
-func _texto_da_montagem_agora() -> String:
-	if not _aviso.is_empty():
-		return _aviso
-	# "Cheia" vem do núcleo (já calculada nas cartas) e o custo segue à vista: é a hora de enviar.
-	var cheia := " · cheia" if _motivos_das_cartas.has(Composicao.CHEIA) else ""
-	var primeira := "Tropa %d de %d%s · %d de Comida" % [_composicao.quantidade(),
-			Composicao.MAXIMO_DE_UNIDADES, cheia, _composicao.custo()]
-	if _composicao.quantidade() == 0:
-		if _todos_os_presets_vazios():
-			return primeira + "\n" + AJUDA_DO_PRESET
-		return primeira + "\nToque nas cartas para montar"
-	var partes := PackedStringArray()
-	for ficha in _cartas:
-		var quantas := _composicao.unidades.count(ficha)
-		if quantas > 0:
-			partes.append(Textos.contagem(quantas, ficha.nome))
-	return primeira + "\n" + ", ".join(partes)
+## Os 10 lugares em 2 linhas de 5 e o aviso do portão, no mesmo espaço, de altura fixa.
+func _montar_os_lugares(pai: Control, dono: Node) -> void:
+	var area := MarginContainer.new()
+	area.custom_minimum_size.y = 2 * ALTURA_DO_LUGAR + SEPARACAO
+	pai.add_child(area)
+	_lugares = VBoxContainer.new()
+	_lugares.name = "Lugares"
+	_lugares.add_theme_constant_override("separation", SEPARACAO)
+	area.add_child(_lugares)
+	var linha: HBoxContainer
+	for i in Composicao.MAXIMO_DE_UNIDADES:
+		if i % LUGARES_POR_LINHA == 0:
+			linha = HBoxContainer.new()
+			linha.add_theme_constant_override("separation", SEPARACAO)
+			_lugares.add_child(linha)
+		_botoes_dos_lugares.append(_lugar(i, linha, dono))
+		_linhas_nos_lugares.append(-2)
+	_rotulo_do_aviso = PecasDePainel.rotulo("AvisoDoPainel", TAMANHO_DO_TEXTO, area, dono)
+	_rotulo_do_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rotulo_do_aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rotulo_do_aviso.visible = false
+
+
+## Um lugar é um botão: o texto é o nome do tipo ou o número; o "×" é um rótulo pequeno no canto.
+func _lugar(indice: int, pai: Control, dono: Node) -> Button:
+	var lugar := PecasDePainel.botao("Lugar%d" % indice, str(indice + 1), ALTURA_DO_LUGAR,
+			TAMANHO_DO_NOME_NO_LUGAR, pai, dono)
+	lugar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lugar.clip_text = true
+	lugar.focus_mode = Control.FOCUS_NONE
+	for cor in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color",
+			&"font_hover_pressed_color"]:
+		lugar.add_theme_color_override(cor, COR_DO_NOME_NO_LUGAR)
+	lugar.add_theme_color_override(&"font_disabled_color", COR_DO_NUMERO_DO_LUGAR_VAZIO)
+	lugar.add_theme_color_override(&"font_outline_color", COR_DO_CONTORNO_DO_NOME)
+	lugar.add_theme_constant_override(&"outline_size", CONTORNO_DO_NOME)
+	var marca := Label.new()
+	marca.name = "Marca"
+	marca.text = "×"
+	marca.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marca.add_theme_font_size_override("font_size", TAMANHO_DA_MARCA_DO_LUGAR)
+	marca.add_theme_color_override("font_color", COR_DO_NOME_NO_LUGAR)
+	marca.add_theme_color_override("font_outline_color", COR_DO_CONTORNO_DO_NOME)
+	marca.add_theme_constant_override("outline_size", CONTORNO_DO_NOME)
+	marca.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	marca.offset_left = -28
+	marca.offset_right = -MARGEM_DO_LUGAR
+	marca.offset_top = 0
+	marca.visible = false
+	lugar.add_child(marca)
+	lugar.pressed.connect(_ao_tocar_no_lugar.bind(indice))
+	return lugar
+
+
+## O estilo do lugar com a unidade da linha `linha`, ou o do vazio (-1).
+func _estilo_do_lugar(linha: int) -> StyleBox:
+	if not _estilos_dos_lugares.has(linha):
+		var estilo := StyleBoxFlat.new()
+		estilo.set_corner_radius_all(CANTO_DO_LUGAR)
+		estilo.set_border_width_all(BORDA_DO_LUGAR)
+		estilo.set_content_margin_all(MARGEM_DO_LUGAR)
+		if linha < 0:
+			estilo.bg_color = COR_DO_FUNDO_DO_LUGAR_VAZIO
+			estilo.border_color = COR_DO_CONTORNO_DO_LUGAR_VAZIO
+		else:
+			var cor := DesenhoDeTropas.cor_de(linha as FichaUnidade.Linha)
+			estilo.bg_color = cor
+			estilo.border_color = cor.lightened(CLAREAR_A_BORDA_DO_LUGAR)
+		_estilos_dos_lugares[linha] = estilo
+	return _estilos_dos_lugares[linha]
+
+
+func _estilo_do_lugar_tocado(linha: int) -> StyleBox:
+	var chave := "tocado %d" % linha
+	if not _estilos_dos_lugares.has(chave):
+		var estilo := _estilo_do_lugar(linha).duplicate() as StyleBoxFlat
+		estilo.bg_color = estilo.bg_color.darkened(ESCURECER_O_LUGAR_TOCADO)
+		_estilos_dos_lugares[chave] = estilo
+	return _estilos_dos_lugares[chave]
 
 
 ## A função e o custo; os atributos vão em outra linha, menor, para a carta não crescer.
@@ -474,7 +672,7 @@ func _texto_em_duas_linhas(botao: Button) -> void:
 	for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
 			"font_hover_pressed_color", "font_disabled_color"]:
 		botao.add_theme_color_override(cor, Color(0, 0, 0, 0))
-	var margem := PecasDePainel.margem(MARGEM_DO_TEXTO_DO_CONFIRMAR, botao)
+	var margem := PecasDePainel.margem(MARGEM_DO_TEXTO_DO_COMPRAR, botao)
 	margem.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var coluna := VBoxContainer.new()
@@ -482,11 +680,11 @@ func _texto_em_duas_linhas(botao: Button) -> void:
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
 	coluna.add_theme_constant_override("separation", 0)
 	margem.add_child(coluna)
-	_acao_do_confirmar = _linha_do_confirmar("Acao", TAMANHO_DO_BOTAO, coluna)
-	_destino_do_confirmar = _linha_do_confirmar("Detalhe", TAMANHO_DO_DESTINO_DO_CONFIRMAR, coluna)
+	_acao_do_comprar = _linha_do_comprar("Acao", TAMANHO_DO_BOTAO, coluna)
+	_destino_do_comprar = _linha_do_comprar("Detalhe", TAMANHO_DO_DESTINO_DO_COMPRAR, coluna)
 
 
-func _linha_do_confirmar(nome: String, tamanho: int, pai: Control) -> Label:
+func _linha_do_comprar(nome: String, tamanho: int, pai: Control) -> Label:
 	var rotulo := Label.new()
 	rotulo.name = nome
 	rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE

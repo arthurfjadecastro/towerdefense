@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 var _caminho := ""
@@ -43,8 +44,7 @@ func _abrir(tela: TelaPartida) -> void:
 
 func _montar_e_salvar(tela: TelaPartida, preset: int) -> void:
 	_abrir(tela)
-	for _i in 2:
-		tela.get_node("%Carta0").pressed.emit()
+	MontagemPelaTela.montar(tela, [0, 0])
 	tela.get_node("%BotaoSalvarPreset").pressed.emit()
 	tela.get_node("%" + "Preset%d" % preset).pressed.emit()
 
@@ -81,8 +81,7 @@ func test_tela_sem_caminho_comeca_com_os_presets_vazios_e_a_ficha_fica_intacta()
 func test_salvar_recusado_nao_grava() -> void:
 	var tela := await _montar(_caminho)
 	_abrir(tela)
-	for _i in 2:
-		tela.get_node("%Carta0").pressed.emit()
+	MontagemPelaTela.montar(tela, [0, 0])
 	tela.partida.relogio.pausar_tatica()
 	var unidades: Array[FichaUnidade] = tela.get_node("%PainelDoCastelo").composicao().unidades.duplicate()
 	assert_eq(tela.partida.salvar_preset(0, unidades), Recusa.PAUSA)

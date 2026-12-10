@@ -58,11 +58,15 @@ func remover(indice: int) -> bool:
 	return true
 
 
-## Troca a montagem por `lista` (um preset, a última tropa), da primeira vaga em diante. Quem chama
-## já conferiu a lista. Falso, sem mudar nada, se ela tem mais unidades que vagas.
+## Troca a montagem por `lista` (um preset, a última tropa), da primeira vaga em diante. Falso, sem
+## mudar nada, se ela tem mais unidades que vagas ou alguma ficha que `adicionar` recusaria (nula ou
+## do inimigo).
 func carregar(lista: Array[FichaUnidade]) -> bool:
 	if lista.size() > MAXIMO_DE_UNIDADES:
 		return false
+	for ficha in lista:
+		if _motivo_de_nao_aceitar([], ficha) != &"":
+			return false
 	limpar()
 	for i in lista.size():
 		_vagas[i] = lista[i]
@@ -120,7 +124,7 @@ static func e_valida(unidades_: Array[FichaUnidade]) -> bool:
 	return true
 
 
-## Lista válida cujo custo cabe no saldo: o que Confirmar, Repetir e os presets exigem.
+## Lista válida cujo custo cabe no saldo: o que Comprar tropa, Repetir e os presets exigem.
 static func cabe_no_saldo(unidades_: Array[FichaUnidade], saldo_de_comida: int) -> bool:
 	return e_valida(unidades_) and custo_de(unidades_) <= saldo_de_comida
 

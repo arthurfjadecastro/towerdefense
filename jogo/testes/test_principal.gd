@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
 
 func test_abre_na_tela_inicial() -> void:
@@ -43,8 +44,7 @@ func test_sem_caminho_salvar_preset_nao_cria_nem_muda_o_arquivo_do_aparelho() ->
 	var tela: TelaPartida = p.tela_atual
 	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
-	tela.get_node("%Carta0").pressed.emit()
-	tela.get_node("%Carta0").pressed.emit()
+	MontagemPelaTela.montar(tela, [0, 0])
 	tela.get_node("%BotaoSalvarPreset").pressed.emit()
 	tela.get_node("%Preset0").pressed.emit()
 	assert_false(tela.partida.tropas.preset_vazio(0), "o salvar foi aceito")

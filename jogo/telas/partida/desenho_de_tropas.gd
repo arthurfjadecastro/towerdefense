@@ -60,7 +60,7 @@ func _init() -> void:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
 		_malhas[linha] = caixa
-		_materiais[linha] = _novo_material(_cor_de(linha))
+		_materiais[linha] = _novo_material(cor_de(linha))
 
 
 ## Quantas posições de peça e de número foram gravadas: quem não se mexeu não conta.
@@ -350,7 +350,8 @@ static func _contar_visiveis(pecas: Array) -> int:
 	return total
 
 
-static func _cor_de(linha: FichaUnidade.Linha) -> Color:
+## A cor-base da linha: a da caixa sem folha e a do lugar ocupado no painel do castelo (#203).
+static func cor_de(linha: FichaUnidade.Linha) -> Color:
 	if linha == FichaUnidade.Linha.ARQUEIRO:
 		return COR_ARQUEIRO
 	if linha == FichaUnidade.Linha.CAVALARIA:

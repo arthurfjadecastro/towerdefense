@@ -21,7 +21,7 @@
 
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
-- Repetir a última tropa e usar 3 presets (que você mesmo salva).
+- Carregar de novo a última tropa (Repetir) e usar 3 presets (que você mesmo salva).
 - Mover a bandeira, que diz para onde vão as tropas novas.
 - Selecionar uma tropa e mandá-la para outro lugar.
 - Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
@@ -62,25 +62,26 @@ Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou liga
 
 ### Treinar uma tropa
 
-1. Toque no castelo (na muralha ou na etiqueta **Castelo**).
-2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade.
-3. A linha de cima do painel mostra quantas unidades e quanto custa.
-4. Toque no botão grande **Confirmar**. Só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
+1. Toque no castelo (na muralha ou na etiqueta **Castelo**). O painel abre na aba **Tropas**. A aba **Evoluções** só avisa que vem depois.
+2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade no primeiro dos 10 lugares que estiver vazio, com o nome e a cor dela. A linha de cima dos lugares (1 a 5) é a fileira da frente.
+3. Quer tirar uma unidade? Toque no lugar dela (o que tem o **×**). O lugar fica vazio e a próxima unidade escolhida entra nele.
+4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
    - com a bandeira no portão: **A tropa espera no portão**;
    - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
-5. O botão fica apagado com uma só unidade (**Mínimo de 2 unidades**) ou quando a Comida não chega (**Falta Comida**).
-6. Comprou com a bandeira no portão? A linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
-7. O painel continua aberto para a próxima compra. Toque em **Fechar** para sair.
+5. Quando não dá para comprar, o botão fica apagado e diz o que falta: **Escolha 2 unidades**, **Escolha mais 1 unidade** ou **Falta Comida**.
+6. A tropa sai com as unidades na ordem dos lugares, sem os vazios.
+7. Comprou com a bandeira no portão? No lugar dos lugares aparece o aviso: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
+8. O painel continua aberto, com os lugares vazios, para a próxima compra. Toque em **Fechar** para sair.
 
-Carta vermelha: falta Comida. Carta apagada: a tropa já tem 10.
+Carta vermelha: falta Comida. Carta apagada: os 10 lugares estão ocupados.
 
 O toque no castelo abre o painel só sem tropa selecionada: com uma tropa selecionada, ele manda a tropa para o portão.
 
 ### Repetir a última tropa
 
 1. Toque no castelo.
-2. Toque em **Repetir**. Compra na hora uma tropa igual à última e manda para a bandeira.
-3. Com a bandeira no portão, a tropa repetida também espera no portão, e a linha de cima do painel avisa: **Tropa no portão. Feche, toque nela e depois toque na rota.** Com a bandeira numa rota, ela vai sozinha para lá.
+2. Toque em **Repetir**. A última tropa comprada volta para os lugares, sem comprar.
+3. Mude o que quiser e toque em **Comprar tropa**. Ela vai para a bandeira como qualquer compra (com a bandeira no portão, espera lá, e o painel avisa).
 4. Toque em **Fechar**.
 
 ### Salvar e usar um preset
@@ -91,7 +92,7 @@ Os presets começam vazios ("(vazio)"). As cartas só aceitam o que a Comida pag
 2. Toque em **Salvar preset**.
 3. Toque no preset onde quer guardar ("Salvar em ...").
 4. Toque em **Limpar** se não quiser comprar agora.
-5. Para usar: toque no preset e depois no botão de enviar.
+5. Para usar: toque no preset (ele põe a tropa nos lugares, sem comprar) e depois em **Comprar tropa**.
 
 O preset fica guardado no aparelho para a próxima partida.
 

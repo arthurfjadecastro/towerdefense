@@ -180,6 +180,16 @@ func test_carregar_mais_de_dez_nao_muda_nada() -> void:
 	assert_eq(composicao.quantidade(), 10)
 
 
+## Carregar confere as fichas como adicionar: nula ou do inimigo, a lista inteira é recusada.
+func test_carregar_com_ficha_nula_ou_do_inimigo_nao_muda_nada() -> void:
+	var tres := _tres_ocupadas()
+	assert_false(composicao.carregar(Fabrica.lista([Fabrica.infantaria(), Fabrica.inimigo()])), "do inimigo")
+	assert_eq(composicao.unidades, tres)
+	var com_nula: Array[FichaUnidade] = [Fabrica.infantaria(), null]
+	assert_false(composicao.carregar(com_nula), "nula")
+	assert_eq(composicao.unidades, tres)
+
+
 func test_limpar_zera() -> void:
 	composicao.adicionar(Fabrica.infantaria())
 	composicao.adicionar(Fabrica.infantaria())
