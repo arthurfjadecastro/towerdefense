@@ -252,35 +252,47 @@ func test_desempenho_com_300_inimigos() -> void:
 
 
 ## Rede de segurança do pior caso da praia com os blocos e o triplo (#207): a onda 9 chamada e a 10
-## antecipada assim que a janela abre (passo 1200), sem tropas e com vidas de sobra para a partida
-## não acabar. Mede os 1500 passos seguintes, com o desenho atualizado a cada passo (PC, sem
-## render; limite folgado).
+## antecipada assim que a janela abre (a espera menos a janela), sem tropas e com uma vida para cada
+## inimigo das duas ondas, para a partida não acabar. Mede uma espera inteira de passos depois da
+## antecipação (a onda 10 toda entrando com os restos da 9), com o desenho atualizado a cada passo
+## (PC, sem render; limite folgado).
 func test_desempenho_com_as_ondas_9_e_10_da_praia() -> void:
+	## O quanto cada inimigo de velocidade 1 já andou desde o último passo, como no teste de 300.
+	const AVANCO_DO_DESENHO := 0.5
+	const LIMITE_EM_MS := 6000
 	var praia := Catalogo.fase(&"praia_de_troia")
 	var fase: FichaFase = praia.duplicate()
 	fase.ondas = [praia.ondas[8], praia.ondas[9]] as Array[FichaOnda]
-	fase.vidas = 10000
+	var inimigos := 0
+	var vidas_que_tiram := 0
+	for onda in fase.ondas:
+		inimigos += onda.quantidade_total()
+		for grupo in onda.grupos:
+			vidas_que_tiram += grupo.quantidade * grupo.inimigo.vidas_que_tira
+	fase.vidas = vidas_que_tiram + 1
+	var ate_a_janela := Relogio.passos_de(fase.espera_entre_ondas - fase.janela_de_antecipacao)
+	var medidos := Relogio.passos_de(fase.espera_entre_ondas)
 	var tela := await _montar(1920, fase)
 	var partida := tela.partida
 	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
 	var pico := 0
-	for _i in 1200:
+	for _i in ate_a_janela:
 		partida.avancar_passo()
-		tela.desenho.atualizar(partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		tela.desenho.atualizar(partida.inimigos, AVANCO_DO_DESENHO, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 		pico = maxi(pico, partida.inimigos.size())
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
 	var pico_medido := 0
 	var inicio := Time.get_ticks_msec()
-	for _i in 1500:
+	for _i in medidos:
 		partida.avancar_passo()
-		tela.desenho.atualizar(partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		tela.desenho.atualizar(partida.inimigos, AVANCO_DO_DESENHO, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 		pico_medido = maxi(pico_medido, partida.inimigos.size())
 	var gasto := Time.get_ticks_msec() - inicio
 	pico = maxi(pico, pico_medido)
-	gut.p("ondas 9 e 10: pico de %d inimigos em campo (%d nos passos medidos); %d ms em 1500 passos, %.2f ms por passo" % [pico, pico_medido, gasto, gasto / 1500.0])
-	assert_eq(partida.registro.inimigos_criados, 66 + 69, "as duas ondas entraram inteiras")
+	gut.p("ondas 9 e 10: pico de %d inimigos em campo (%d nos passos medidos); %d ms em %d passos, %.2f ms por passo" % [pico, pico_medido, gasto, medidos, gasto / float(medidos)])
+	assert_eq(partida.registro.inimigos_criados, inimigos, "as duas ondas entraram inteiras")
 	assert_true(partida.em_curso())
-	assert_lt(gasto, 6000, "1500 passos com as ondas 9 e 10 levaram %d ms" % gasto)
+	assert_lt(gasto, LIMITE_EM_MS, "%d passos com as ondas 9 e 10 levaram %d ms" % [medidos, gasto])
 
 
 ## As seis folhas são carregadas ao montar a partida, antes do primeiro quadro: carregar no meio do

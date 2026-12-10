@@ -46,6 +46,56 @@ const CRESCIMENTO_FORA_DAS_RESERVAS := 34
 var _vp: SubViewport
 
 
+## Os picos de uso das três reservas de peças (#207), amostrados depois de cada quadro: é o mesmo
+## estado que o desenho acabou de desenhar, então a amostra não perde pico.
+##
+## Os corpos entram na conta porque são peças da mesma reserva: quem morre fica no chão como corpo por
+## `AnimacaoDaUnidade.TEMPO_DO_CORPO`, numa peça à parte que o `AnimacaoDoLado` põe como filha do nó
+## do desenho (inimigos e tropas) e também nunca destrói.
+class Picos:
+	## Inimigos em campo, por linha: o desenho dos inimigos tem uma lista de peças por linha.
+	var inimigos_por_linha := {}
+	var corpos_de_inimigo := 0
+	## Unidades e tropas com unidades: uma peça por unidade e um número por tropa.
+	var unidades := 0
+	var tropas := 0
+	var corpos_de_unidade := 0
+	var flechas := 0
+
+	func amostrar(tela: TelaPartida) -> void:
+		var por_linha := {}
+		for inimigo in tela.partida.inimigos:
+			por_linha[inimigo.ficha.linha] = por_linha.get(inimigo.ficha.linha, 0) + 1
+		for linha in por_linha:
+			inimigos_por_linha[linha] = maxi(inimigos_por_linha.get(linha, 0), por_linha[linha])
+		corpos_de_inimigo = maxi(corpos_de_inimigo, tela.desenho.corpos_visiveis())
+		var agora_unidades := 0
+		var agora_tropas := 0
+		for tropa in tela.partida.tropas.em_campo:
+			if not tropa.unidades.is_empty():
+				agora_unidades += tropa.unidades.size()
+				agora_tropas += 1
+		unidades = maxi(unidades, agora_unidades)
+		tropas = maxi(tropas, agora_tropas)
+		corpos_de_unidade = maxi(corpos_de_unidade, tela.desenho_de_tropas.corpos_visiveis())
+		flechas = maxi(flechas, tela.partida.projeteis.em_voo.size())
+
+	## O que a reserva dos inimigos pode ter: o pico de cada linha mais o de corpos.
+	func limite_dos_inimigos() -> int:
+		var total := corpos_de_inimigo
+		for linha in inimigos_por_linha:
+			total += inimigos_por_linha[linha]
+		return total
+
+	## O que a reserva das tropas pode ter: uma peça por unidade, um número por tropa e os corpos.
+	func limite_das_tropas() -> int:
+		return unidades + tropas + corpos_de_unidade
+
+	func como_texto() -> String:
+		return "inimigos por linha %s, %d corpos de inimigo; %d unidades, %d tropas, %d corpos de unidade; %d flechas" % [
+				inimigos_por_linha, corpos_de_inimigo, unidades, tropas, corpos_de_unidade, flechas]
+
+
 ## O que a partida jogada pela tela deixou para os testes conferirem.
 class Jogo:
 	var tela: TelaPartida
@@ -60,15 +110,7 @@ class Jogo:
 	var reserva_dos_inimigos := 0
 	var reserva_das_tropas := 0
 	var reserva_das_flechas := 0
-	## Picos amostrados depois de cada quadro, o mesmo estado que o desenho acabou de desenhar: por
-	## linha, os inimigos em campo; os corpos de inimigo e de unidade; as unidades e as tropas com
-	## unidades em campo; as flechas em voo.
-	var pico_de_inimigos_por_linha := {}
-	var pico_de_corpos_de_inimigo := 0
-	var pico_de_unidades := 0
-	var pico_de_tropas := 0
-	var pico_de_corpos_de_unidade := 0
-	var pico_de_flechas := 0
+	var picos := Picos.new()
 	var milissegundos := 0
 	## Passo -> estado, no fim do primeiro quadro depois de cada começo de onda (pelo painel, antecipada
 	## ou pelo relógio), para comparar com o replay.
@@ -321,25 +363,6 @@ static func _nos_fora_das_reservas(tela: TelaPartida) -> int:
 	return nos
 
 
-func _amostrar_os_picos(tela: TelaPartida, j: Jogo) -> void:
-	var por_linha := {}
-	for inimigo in tela.partida.inimigos:
-		por_linha[inimigo.ficha.linha] = por_linha.get(inimigo.ficha.linha, 0) + 1
-	for linha in por_linha:
-		j.pico_de_inimigos_por_linha[linha] = maxi(j.pico_de_inimigos_por_linha.get(linha, 0), por_linha[linha])
-	j.pico_de_corpos_de_inimigo = maxi(j.pico_de_corpos_de_inimigo, tela.desenho.corpos_visiveis())
-	var unidades := 0
-	var tropas := 0
-	for tropa in tela.partida.tropas.em_campo:
-		if not tropa.unidades.is_empty():
-			unidades += tropa.unidades.size()
-			tropas += 1
-	j.pico_de_unidades = maxi(j.pico_de_unidades, unidades)
-	j.pico_de_tropas = maxi(j.pico_de_tropas, tropas)
-	j.pico_de_corpos_de_unidade = maxi(j.pico_de_corpos_de_unidade, tela.desenho_de_tropas.corpos_visiveis())
-	j.pico_de_flechas = maxi(j.pico_de_flechas, tela.partida.projeteis.em_voo.size())
-
-
 static func _contar_nos(no: Node) -> int:
 	var total := 1
 	for filho in no.get_children():
@@ -364,7 +387,7 @@ func _jogar() -> Jogo:
 	while j.quadros < LIMITE_DE_QUADROS and not _visivel(tela, "TelaDeResultado"):
 		tela._process(DELTA)
 		j.quadros += 1
-		_amostrar_os_picos(tela, j)
+		j.picos.amostrar(tela)
 		if tela.partida.ondas.iniciadas > j.ondas_resumidas:
 			j.ondas_resumidas = tela.partida.ondas.iniciadas
 			j.resumos[tela.partida.relogio.passo] = Roteiro.resumo_do_estado(tela.partida)
@@ -395,10 +418,9 @@ func _jogar() -> Jogo:
 	j.reserva_dos_inimigos = tela.desenho.get_child_count()
 	j.reserva_das_tropas = tela.desenho_de_tropas.get_child_count()
 	j.reserva_das_flechas = tela.desenho_de_flechas.get_child_count()
-	gut.p("reservas no fim: inimigos %d (pico por linha %s, corpos %d), tropas %d (pico de %d unidades, %d tropas, %d corpos), flechas %d (pico %d); fora das reservas %d -> %d" % [
-			j.reserva_dos_inimigos, j.pico_de_inimigos_por_linha, j.pico_de_corpos_de_inimigo,
-			j.reserva_das_tropas, j.pico_de_unidades, j.pico_de_tropas, j.pico_de_corpos_de_unidade,
-			j.reserva_das_flechas, j.pico_de_flechas, j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
+	gut.p("reservas no fim: inimigos %d, tropas %d, flechas %d; picos: %s; fora das reservas %d -> %d" % [
+			j.reserva_dos_inimigos, j.reserva_das_tropas, j.reserva_das_flechas, j.picos.como_texto(),
+			j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres sem ponto tocável %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_sem_toque])
 	return j
@@ -503,20 +525,17 @@ func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() ->
 ## fim até o dobro do começo"; com o triplo de inimigos (#207) as reservas de peças, que crescem até o
 ## pico de uso e nunca encolhem, passaram desse limite sem vazar nada. Agora: fora das reservas, o fim
 ## só tem o crescimento explicado em `CRESCIMENTO_FORA_DAS_RESERVAS`; cada reserva não passa do pico de
-## uso amostrado a cada quadro (uma peça por inimigo, unidade, número de tropa, corpo ou flecha).
+## uso amostrado a cada quadro (uma peça por inimigo, unidade, número de tropa, corpo ou flecha; ver
+## `Picos`, que explica por que os corpos contam).
 func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> void:
 	var j: Jogo = await _jogo_pronto()
 	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + CRESCIMENTO_FORA_DAS_RESERVAS,
 			"nós fora das reservas: %d no começo, %d no fim" % [j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
-	var inimigos := j.pico_de_corpos_de_inimigo
-	for linha in j.pico_de_inimigos_por_linha:
-		inimigos += j.pico_de_inimigos_por_linha[linha]
-	assert_gt(inimigos, 0, "a partida teve inimigos")
-	assert_lte(j.reserva_dos_inimigos, inimigos, "peças de inimigo até o pico por linha mais o de corpos")
-	assert_lte(j.reserva_das_tropas, j.pico_de_unidades + j.pico_de_tropas + j.pico_de_corpos_de_unidade,
-			"peças de tropa até o pico de unidades, de números de tropa e de corpos")
-	assert_gt(j.pico_de_flechas, 0, "a partida teve flechas")
-	assert_lte(j.reserva_das_flechas, j.pico_de_flechas, "peças de flecha até o pico de flechas em voo")
+	assert_gt(j.picos.limite_dos_inimigos(), 0, "a partida teve inimigos")
+	assert_lte(j.reserva_dos_inimigos, j.picos.limite_dos_inimigos(), "peças de inimigo até o pico por linha mais o de corpos")
+	assert_lte(j.reserva_das_tropas, j.picos.limite_das_tropas(), "peças de tropa até o pico de unidades, de números de tropa e de corpos")
+	assert_gt(j.picos.flechas, 0, "a partida teve flechas")
+	assert_lte(j.reserva_das_flechas, j.picos.flechas, "peças de flecha até o pico de flechas em voo")
 
 
 

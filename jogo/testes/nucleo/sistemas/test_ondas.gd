@@ -71,6 +71,8 @@ func test_entradas_da_onda_b() -> void:
 		assert_eq(entrada.onda, 2)
 
 
+# Mudou no #207: o último inimigo é o bloco da onda B, no passo 300 em que ela começa; antes o 2º da
+# onda B, no passo 360.
 func test_entrada_encerrada_so_depois_do_ultimo_entrar() -> void:
 	ondas.iniciar_proxima(100)
 	ondas.iniciar_proxima(300)
@@ -111,6 +113,9 @@ func test_grupo_de_quantidade_zero_nao_gera_entrada() -> void:
 	assert_true(o.entrada_encerrada())
 
 
+# Mudou no #207: a ordem dos passos vem dos blocos (o 2º grupo da rota 0 entra um intervalo depois),
+# antes dos atrasos (X com atraso de 2 s e Y de 1 s: Y antes de X); depois X e Z no começo e Y 5 s
+# depois.
 func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
 	var x := Fabrica.inimigo()
 	var y := Fabrica.inimigo()
@@ -127,6 +132,8 @@ func test_entradas_atrasadas_vem_na_ordem_do_passo() -> void:
 	assert_eq(atrasadas[2].ficha, y)
 
 
+# Mudou no #207: antes a onda A, um a cada 1,5 s (passos 100, 130 e 160, pedidos em 131 e 160);
+# depois dez na rota 0 em dois blocos de 5 (passos 100 e 200, o 2º pedido em 250).
 func test_entrada_atrasada_devolve_o_que_ficou_para_tras() -> void:
 	# Dez na rota 0: dois blocos de 5, nos passos 100 e 200.
 	var o := _ondas([Fabrica.onda([Fabrica.grupo(inimigo, 10, 0)])])
@@ -136,6 +143,8 @@ func test_entrada_atrasada_devolve_o_que_ficou_para_tras() -> void:
 	assert_eq(o.entradas_de(1000).size(), 0)
 
 
+# Mudou no #207: antes a onda 1 (k = 2) e a onda 2 (k = 0) entravam juntas no passo 60 pelos atrasos;
+# depois o 2º bloco da onda 1 e o bloco da onda 2 entram juntos no passo 100 (5 + 2 entradas).
 func test_mesmo_passo_a_onda_menor_vem_primeiro() -> void:
 	# Onda 1: dez na rota 0, blocos nos passos 0 e 100. Onda 2 (a B) começa no passo 100.
 	var o := _ondas([Fabrica.onda([Fabrica.grupo(inimigo, 10, 0)]), onda_b])
@@ -166,15 +175,21 @@ func test_os_inimigos_de_um_bloco_entram_no_mesmo_passo() -> void:
 
 
 func test_cada_rota_entra_no_seu_ritmo() -> void:
-	# Rota 0: dez (2 blocos, a cada 100 passos). Rota 1: quinze (3 blocos, a cada 67 passos).
+	# Rota 0: dez (2 blocos, a cada espera / 2). Rota 1: quinze (3 blocos, a cada espera / 3).
 	var o := _ondas([Fabrica.onda([Fabrica.grupo(inimigo, 10, 0), Fabrica.grupo(inimigo, 15, 1)])])
 	o.iniciar_proxima(0)
 	var por_passo := {}
-	for passo in 300:
+	for passo in ESPERA:
 		for entrada in o.entradas_de(passo):
 			var chave := "%d:%d" % [entrada.rota, passo]
 			por_passo[chave] = por_passo.get(chave, 0) + 1
-	assert_eq(por_passo, { "0:0": 5, "0:100": 5, "1:0": 5, "1:67": 5, "1:133": 5 })
+	var segundos := ESPERA / float(Relogio.PASSOS_POR_SEGUNDO)
+	var esperado := {}
+	for j in 2:
+		esperado["0:%d" % Relogio.passos_de(j * segundos / 2)] = 5
+	for j in 3:
+		esperado["1:%d" % Relogio.passos_de(j * segundos / 3)] = 5
+	assert_eq(por_passo, esperado)
 
 
 func test_onda_antecipada_com_outra_entrando_nao_perde_nem_duplica() -> void:
@@ -272,6 +287,8 @@ func test_chamar_a_primeira() -> void:
 	assert_eq(sem_ondas.chamar_primeira(0), Recusa.SEM_PROXIMA_ONDA)
 
 
+# Mudou no #207: antes 1 inimigo no passo 0, os outros 2 até o 199 e o 1º da onda 2 no passo 240;
+# depois os 3 da onda 1 no passo 0 e os 2 da onda 2 no passo 200, em que ela começa.
 func test_entradas_do_passo_comecam_a_onda_que_venceu_a_espera() -> void:
 	var o := _ondas_da_partida()
 	assert_eq(o.entradas_do_passo(0).size(), 0, "a primeira só começa por comando")

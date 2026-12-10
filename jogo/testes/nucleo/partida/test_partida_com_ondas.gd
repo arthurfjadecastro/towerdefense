@@ -214,17 +214,59 @@ func test_vitoria_quando_todos_chegam() -> void:
 # --- Os blocos (#207) pela partida ---
 
 
+## Dez na rota 0 e quinze na rota 1: dois blocos de 5 na rota 0 e três na rota 1.
+func _onda_em_duas_rotas() -> FichaOnda:
+	return Fabrica.onda([Fabrica.grupo(inimigo, 10, 0), Fabrica.grupo(inimigo, 15, 1)])
+
+
 func test_os_blocos_entram_nos_passos_da_regra() -> void:
-	# Dez na rota 0 e quinze na rota 1, espera de 10 s: rota 0 a cada 100 passos, rota 1 a cada 67.
-	var onda := Fabrica.onda([Fabrica.grupo(inimigo, 10, 0), Fabrica.grupo(inimigo, 15, 1)])
-	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	# Espera de 10 s: rota 0 a cada 10 s / 2, rota 1 a cada 10 s / 3.
+	var espera := 10.0
+	partida = Partida.new(Fabrica.fase_com_ondas([_onda_em_duas_rotas()], espera))
 	partida.chamar_primeira_onda()
-	Ajuda.rodar_recolhendo(partida, 300, eventos)
+	Ajuda.rodar_recolhendo(partida, Relogio.passos_de(espera), eventos)
 	var por_passo := {}
 	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU):
 		var chave := "%d:%d" % [e.rota, e.passo]
 		por_passo[chave] = por_passo.get(chave, 0) + 1
-	assert_eq(por_passo, { "0:0": 5, "0:100": 5, "1:0": 5, "1:67": 5, "1:133": 5 })
+	var esperado := {}
+	for j in 2:
+		esperado["0:%d" % Relogio.passos_de(j * espera / 2)] = 5
+	for j in 3:
+		esperado["1:%d" % Relogio.passos_de(j * espera / 3)] = 5
+	assert_eq(por_passo, esperado)
+
+
+## Os passos de `INIMIGO_ENTROU` da onda em duas rotas, com a partida rodando por quadros de `DELTA`
+## em `velocidade` e, se `pausar_no_quadro` >= 0, uma pausa tática de `QUADROS_EM_PAUSA` quadros a
+## partir dele, até a entrada acabar.
+func _passos_de_entrada_por_quadros(velocidade: int, pausar_no_quadro: int) -> Array[int]:
+	const DELTA := 0.1
+	const QUADROS_EM_PAUSA := 30
+	const LIMITE_DE_QUADROS := 1000
+	var p := Partida.new(Fabrica.fase_com_ondas([_onda_em_duas_rotas()], 10.0))
+	p.relogio.definir_velocidade(velocidade)
+	p.chamar_primeira_onda()
+	var passos: Array[int] = []
+	for quadro in LIMITE_DE_QUADROS:
+		if quadro == pausar_no_quadro:
+			p.relogio.pausar_tatica()
+		if quadro == pausar_no_quadro + QUADROS_EM_PAUSA:
+			p.relogio.retomar()
+		p.avancar(DELTA)
+		for e in Ajuda.eventos_do_tipo(p.recolher_eventos(), Evento.Tipo.INIMIGO_ENTROU):
+			passos.append(e.passo)
+		if p.entrada_encerrada:
+			break
+	return passos
+
+
+func test_os_blocos_entram_nos_mesmos_passos_em_1x_em_2x_e_com_pausa() -> void:
+	var em_1x := _passos_de_entrada_por_quadros(1, -1)
+	assert_eq(em_1x.size(), 25, "as duas rotas entraram inteiras")
+	assert_eq(_passos_de_entrada_por_quadros(2, -1), em_1x, "em 2x")
+	assert_eq(_passos_de_entrada_por_quadros(1, 20), em_1x, "com uma pausa no meio, em 1x")
+	assert_eq(_passos_de_entrada_por_quadros(2, 20), em_1x, "com uma pausa no meio, em 2x")
 
 
 func test_as_identidades_de_um_bloco_sao_seguidas_com_outra_rota_no_mesmo_passo() -> void:

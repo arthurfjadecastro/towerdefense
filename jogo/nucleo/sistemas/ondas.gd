@@ -74,23 +74,18 @@ func iniciar_proxima(passo: int) -> void:
 		return
 	var numero := iniciadas + 1
 	var onda := _fichas[iniciadas]
-	# Posição do próximo inimigo dentro de cada grupo: os blocos de um grupo saem em sequência.
-	var proximo_k := {}
 	for bloco in BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas):
-		var g: int = bloco["grupo"]
-		var grupo := onda.grupos[g]
-		var inicio_do_bloco := passo + Relogio.passos_de(bloco["instante"])
-		var primeiro: int = proximo_k.get(g, 0)
-		for k in range(primeiro, primeiro + int(bloco["quantidade"])):
+		var grupo := onda.grupos[bloco.grupo]
+		var inicio_do_bloco := passo + Relogio.passos_de(bloco.instante)
+		for k in range(bloco.primeiro_k, bloco.primeiro_k + bloco.quantidade):
 			var entrada := EntradaDeOnda.new()
 			entrada.passo = inicio_do_bloco
 			entrada.onda = numero
-			entrada.grupo = g
+			entrada.grupo = bloco.grupo
 			entrada.k = k
 			entrada.ficha = grupo.inimigo
-			entrada.rota = grupo.rota
+			entrada.rota = bloco.rota
 			_fila.append(entrada)
-		proximo_k[g] = primeiro + int(bloco["quantidade"])
 	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
 	iniciadas = numero
 	_inicio_da_ultima = passo

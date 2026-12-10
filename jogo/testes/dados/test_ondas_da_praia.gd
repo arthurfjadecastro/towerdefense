@@ -1,6 +1,12 @@
 extends GutTest
 # As 10 ondas da praia de Troia como dado (GDD §2.2 e §12, D3, D4). Números [P]: proposta aguardando o John.
 
+const Blocos := preload("res://testes/apoio/blocos.gd")
+
+## A última entrada da onda 10 (#207): o 7º e último bloco da rota B, 6 × 75 / 7 = 64,3 s depois do
+## começo da onda.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 6 * 75.0 / 7
+
 var ficha: FichaFase
 
 
@@ -32,23 +38,8 @@ func _rotas_da_onda(onda: FichaOnda) -> Array[int]:
 
 
 ## Os blocos da onda pela regra da fase (#207).
-func _blocos(onda: FichaOnda) -> Array[Dictionary]:
+func _blocos(onda: FichaOnda) -> Array[BlocoDaOnda]:
 	return BlocosDaOnda.calcular(onda, ficha.tamanho_do_bloco, ficha.espera_entre_ondas)
-
-
-func _da_rota(blocos: Array[Dictionary], rota: int) -> Array[Dictionary]:
-	var lista: Array[Dictionary] = []
-	for bloco in blocos:
-		if bloco["rota"] == rota:
-			lista.append(bloco)
-	return lista
-
-
-func _campo(blocos: Array[Dictionary], nome: String) -> Array:
-	var lista := []
-	for bloco in blocos:
-		lista.append(bloco[nome])
-	return lista
 
 
 func test_dez_ondas_e_a_espera() -> void:
@@ -111,7 +102,7 @@ func test_blocos_da_mesma_rota_nao_se_sobrepoem() -> void:
 	for n in ficha.ondas.size():
 		var blocos := _blocos(ficha.ondas[n])
 		for rota in 3:
-			var instantes := _campo(_da_rota(blocos, rota), "instante")
+			var instantes := Blocos.instantes(Blocos.da_rota(blocos, rota))
 			for j in range(1, instantes.size()):
 				assert_gt(instantes[j], instantes[j - 1], "onda %d, rota %d" % [n + 1, rota])
 			if not instantes.is_empty():
@@ -123,21 +114,21 @@ func test_blocos_da_mesma_rota_nao_se_sobrepoem() -> void:
 # 8 blocos a cada 75 / 8 = 9,375 s, as infantarias primeiro (ordem da lista). Na rota C, 12
 # cavalarias em 3 blocos de 4, a cada 25 s.
 func test_os_blocos_da_onda_3() -> void:
-	var blocos := _blocos(ficha.ondas[2])
-	var centro := _da_rota(blocos, 1)
-	assert_eq(_campo(centro, "quantidade"), [5, 5, 5, 5, 4, 4, 4, 4])
-	var instantes := []
-	for j in 8:
-		instantes.append(j * 9.375)
-	assert_eq(_campo(centro, "instante"), instantes)
-	for bloco in centro:
-		var linha := ficha.ondas[2].grupos[bloco["grupo"]].inimigo.linha
-		var esperada := FichaUnidade.Linha.INFANTARIA if bloco["instante"] < 45.0 else FichaUnidade.Linha.ARQUEIRO
-		assert_eq(linha, esperada, "bloco do instante %s" % bloco["instante"])
-	var rota_c := _da_rota(blocos, 2)
-	assert_eq(_campo(rota_c, "quantidade"), [4, 4, 4])
-	assert_eq(_campo(rota_c, "instante"), [0.0, 25.0, 50.0])
-	assert_eq(_da_rota(blocos, 0).size(), 0)
+	var onda := ficha.ondas[2]
+	var blocos := _blocos(onda)
+	var centro := Blocos.da_rota(blocos, 1)
+	assert_eq(Blocos.quantidades(centro), [5, 5, 5, 5, 4, 4, 4, 4] as Array[int])
+	var instantes: Array[float] = []
+	for j in centro.size():
+		instantes.append(j * ficha.espera_entre_ondas / centro.size())
+	assert_eq(Blocos.instantes(centro), instantes)
+	assert_eq(Blocos.grupos(centro), [0, 0, 0, 0, 0, 1, 1, 1] as Array[int], "as 5 de infantaria, depois as 3 de arqueiros")
+	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
+	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
+	var rota_c := Blocos.da_rota(blocos, 2)
+	assert_eq(Blocos.quantidades(rota_c), [4, 4, 4] as Array[int])
+	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0, 50.0] as Array[float])
+	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
 
 func _dificuldade(onda: FichaOnda) -> float:
@@ -166,17 +157,15 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a
-# rota B, 7 blocos: 6 × 75 / 7 = 64,3 s), antes 15,5 s (o último inimigo entrava antes de 700 s);
-# agora entra antes do fim da espera (750 s). O fim da partida sem defesa, antes 12,2 min, depois
-# 13,0 min, continua entre 11 e 14.
+# rota B, 7 blocos: 6 × 75 / 7 = 64,3 s), antes 15,5 s (o último inimigo entrava antes de 700 s).
+# O fim da partida sem defesa, antes 12,2 min, depois 13,0 min, continua entre 11 e 14.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
 	assert_eq(inicio, 675.0)
 	var ultima := 0.0
 	for bloco in _blocos(ficha.ondas[9]):
-		ultima = maxf(ultima, bloco["instante"])
-	assert_almost_eq(ultima, 6 * 75.0 / 7, 0.001)
-	assert_lt(inicio + ultima, inicio + ficha.espera_entre_ondas)
+		ultima = maxf(ultima, bloco.instante)
+	assert_almost_eq(ultima, ULTIMA_ENTRADA_DA_ONDA_10, 0.001)
 	# Sem defesa e sem antecipação: a última entrada mais a infantaria na rota mais longa.
 	var mapa := Mapa.new(ficha)
 	var mais_longa := 0.0
