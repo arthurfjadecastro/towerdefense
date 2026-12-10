@@ -68,24 +68,29 @@ func passos_para_a_proxima(passo: int) -> int:
 
 ## Começa a próxima onda neste passo e marca as entradas dela: em blocos (`BlocosDaOnda`), com os
 ## inimigos de um bloco no mesmo passo e os blocos de cada rota em intervalos iguais ao longo da
-## espera entre ondas, também na última onda e na antecipada (#207).
+## espera entre ondas, também na última onda e na antecipada (#207). Um bloco pode misturar grupos
+## da rota; cada entrada leva a velocidade do bloco, a do mais lento dele (decisão #240, opção C).
 func iniciar_proxima(passo: int) -> void:
 	if not ha_proxima():
 		return
 	var numero := iniciadas + 1
 	var onda := _fichas[iniciadas]
-	for bloco in BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas):
-		var grupo := onda.grupos[bloco.grupo]
+	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas)
+	for b in blocos.size():
+		var bloco := blocos[b]
 		var inicio_do_bloco := passo + Relogio.passos_de(bloco.instante)
-		for k in range(bloco.primeiro_k, bloco.primeiro_k + bloco.quantidade):
-			var entrada := EntradaDeOnda.new()
-			entrada.passo = inicio_do_bloco
-			entrada.onda = numero
-			entrada.grupo = bloco.grupo
-			entrada.k = k
-			entrada.ficha = grupo.inimigo
-			entrada.rota = bloco.rota
-			_fila.append(entrada)
+		for parte in bloco.partes:
+			for k in range(parte.primeiro_k, parte.primeiro_k + parte.quantidade):
+				var entrada := EntradaDeOnda.new()
+				entrada.passo = inicio_do_bloco
+				entrada.onda = numero
+				entrada.bloco = b
+				entrada.grupo = parte.grupo
+				entrada.k = k
+				entrada.ficha = onda.grupos[parte.grupo].inimigo
+				entrada.rota = bloco.rota
+				entrada.velocidade_de_marcha = bloco.velocidade
+				_fila.append(entrada)
 	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
 	iniciadas = numero
 	_inicio_da_ultima = passo
@@ -167,7 +172,7 @@ func antecipar(passo: int, por_toque_duplo: bool) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, grupo, k. Roda
+## Tira da fila e devolve as entradas devidas até este passo, na ordem: passo, onda, bloco, grupo, k. Roda
 ## em todo passo; quase sempre a primeira da fila ainda não é devida e nada muda.
 func entradas_de(passo: int) -> Array[EntradaDeOnda]:
 	var devidas: Array[EntradaDeOnda] = []

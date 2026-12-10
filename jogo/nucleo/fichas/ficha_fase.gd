@@ -42,7 +42,8 @@ extends Resource
 ## Segundos entre o início de uma onda e o início da seguinte (D4). É também o tempo em que os blocos
 ## de cada onda entram, em intervalos iguais (#207).
 @export var espera_entre_ondas: float
-## Máximo de inimigos iguais que entram juntos num bloco (#207; `BlocosDaOnda`).
+## Máximo de inimigos que entram juntos num bloco, misturados na proporção da rota (#207, decisão
+## #240; `BlocosDaOnda`).
 @export var tamanho_do_bloco: int
 ## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
 @export var janela_de_antecipacao: float

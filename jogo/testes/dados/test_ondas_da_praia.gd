@@ -3,9 +3,9 @@ extends GutTest
 
 const Blocos := preload("res://testes/apoio/blocos.gd")
 
-## A última entrada da onda 10 (#207): o 7º e último bloco da rota B, 6 × 75 / 7 = 64,3 s depois do
-## começo da onda.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 6 * 75.0 / 7
+## A última entrada da onda 10 (#207, decisão #240): o 5º e último bloco das rotas, 4 × 75 / 5 = 60 s
+## depois do começo da onda (as três rotas têm 24, 24 e 21 inimigos, 5 blocos cada).
+const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 75.0 / 5
 
 var ficha: FichaFase
 
@@ -113,6 +113,10 @@ func test_blocos_da_mesma_rota_nao_se_sobrepoem() -> void:
 # arqueiros a partir de 14,5 s; depois, 24 infantarias em 5 blocos e 12 arqueiros em 3 blocos, os
 # 8 blocos a cada 75 / 8 = 9,375 s, as infantarias primeiro (ordem da lista). Na rota C, 12
 # cavalarias em 3 blocos de 4, a cada 25 s.
+# Mudou no #207 (decisão #240, opção C): os blocos do centro misturam infantaria e arqueiros na
+# proporção da rota (2 para 1), antes 5 blocos só de infantaria e depois 3 só de arqueiros (grupos
+# [0, 0, 0, 0, 0, 1, 1, 1]), depois todo bloco com os dois: infantarias [3, 4, 3, 3, 3, 3, 2, 3] e
+# arqueiros [2, 1, 2, 2, 1, 1, 2, 1]; quantidades, instantes e a rota C não mudam.
 func test_os_blocos_da_onda_3() -> void:
 	var onda := ficha.ondas[2]
 	var blocos := _blocos(onda)
@@ -122,13 +126,35 @@ func test_os_blocos_da_onda_3() -> void:
 	for j in centro.size():
 		instantes.append(j * ficha.espera_entre_ondas / centro.size())
 	assert_eq(Blocos.instantes(centro), instantes)
-	assert_eq(Blocos.grupos(centro), [0, 0, 0, 0, 0, 1, 1, 1] as Array[int], "as 5 de infantaria, depois as 3 de arqueiros")
+	assert_eq(Blocos.do_grupo_por_bloco(centro, 0), [3, 4, 3, 3, 3, 3, 2, 3] as Array[int], "as infantarias de cada bloco")
+	assert_eq(Blocos.do_grupo_por_bloco(centro, 1), [2, 1, 2, 2, 1, 1, 2, 1] as Array[int], "os arqueiros de cada bloco")
+	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] as Array[float])
 	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
 	assert_eq(Blocos.quantidades(rota_c), [4, 4, 4] as Array[int])
 	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0, 50.0] as Array[float])
+	assert_eq(Blocos.velocidades(rota_c), [1.5, 1.5, 1.5] as Array[float], "só cavalaria: na velocidade dela")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
+
+
+# Decisão #240, opção C: onde a cavalaria vem no mesmo bloco de um inimigo mais lento, o bloco anda
+# na velocidade do mais lento. Na praia isso acontece na onda 6 (rota C, infantaria e cavalaria) e
+# na onda 8 (centro, cavalaria e arqueiros).
+func test_a_cavalaria_misturada_da_praia_marcha_na_velocidade_do_mais_lento() -> void:
+	# Os blocos da rota: 5 na onda 6 (21 inimigos) e 4 na onda 8 (18).
+	var blocos_da_rota := { 6: 5, 8: 4 }
+	for n: int in [6, 8]:
+		var onda := ficha.ondas[n - 1]
+		var misturados := 0
+		for bloco in _blocos(onda):
+			var linhas := {}
+			for parte in bloco.partes:
+				linhas[onda.grupos[parte.grupo].inimigo.linha] = true
+			if linhas.has(FichaUnidade.Linha.CAVALARIA) and linhas.size() > 1:
+				misturados += 1
+				assert_eq(bloco.velocidade, 1.0, "onda %d, rota %d, %.2f s" % [n, bloco.rota, bloco.instante])
+		assert_eq(misturados, blocos_da_rota[n], "onda %d: todo bloco da rota com cavalaria e outro tipo" % n)
 
 
 func _dificuldade(onda: FichaOnda) -> float:
@@ -159,6 +185,10 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a
 # rota B, 7 blocos: 6 × 75 / 7 = 64,3 s), antes 15,5 s (o último inimigo entrava antes de 700 s).
 # O fim da partida sem defesa, antes 12,2 min, depois 13,0 min, continua entre 11 e 14.
+# Mudou no #207 (decisão #240, opção C): os blocos contam a rota inteira, não cada grupo, e a rota B
+# da onda 10 (três grupos de cavalaria, 6 + 12 + 6) passa de 7 blocos (2 + 3 + 2) a 5; a última
+# entrada, antes 6 × 75 / 7 = 64,3 s, depois 4 × 75 / 5 = 60 s. O fim sem defesa, antes 13,0 min,
+# depois cerca de 12,9 min, continua entre 11 e 14.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
 	assert_eq(inicio, 675.0)

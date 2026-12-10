@@ -290,6 +290,59 @@ func test_as_identidades_de_um_bloco_sao_seguidas_com_outra_rota_no_mesmo_passo(
 		assert_eq(faixas.size(), 5, "rota %d" % rota)
 
 
+## Os inimigos de uma rota, em ordem de identidade.
+func _da_rota(rota: int) -> Array[Inimigo]:
+	var lista: Array[Inimigo] = []
+	for i in partida.inimigos:
+		if i.rota == rota:
+			lista.append(i)
+	lista.sort_custom(func(a: Inimigo, b: Inimigo) -> bool: return a.id < b.id)
+	return lista
+
+
+# --- Os blocos misturados (#207, decisão #240, opção C) ---
+
+
+func test_o_bloco_misturado_entra_com_identidades_seguidas_e_anda_junto() -> void:
+	# Rota 0: 2 infantarias (1,0) e 3 cavalarias (1,5) num bloco só. Rota 1: 4 cavalarias, no mesmo
+	# passo. Velocidade base 1, 20 passos por segundo: 0,05 u por passo na velocidade 1.
+	var infantaria := Fabrica.inimigo(1.0)
+	var cavalaria := Fabrica.inimigo(1.5)
+	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 2, 0), Fabrica.grupo(cavalaria, 4, 1), Fabrica.grupo(cavalaria, 3, 0)])
+	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	partida.chamar_primeira_onda()
+	partida.avancar_passo()
+	var misturado := _da_rota(0)
+	var ids: Array[int] = []
+	var fichas: Array[FichaUnidade] = []
+	for i in misturado:
+		ids.append(i.id)
+		fichas.append(i.ficha)
+	assert_eq(ids, [1, 2, 3, 4, 5] as Array[int], "o bloco da rota 0 primeiro, com ids seguidos")
+	assert_eq(fichas, [infantaria, infantaria, cavalaria, cavalaria, cavalaria] as Array[FichaUnidade])
+	Ajuda.rodar(partida, 100)
+	# Sem tropas no caminho: todos do bloco na mesma distância, a da infantaria.
+	for i in misturado:
+		assert_almost_eq(i.s, misturado[0].s, 0.000001, "inimigo %d" % i.id)
+	assert_almost_eq(misturado[0].s, 101 * 0.05, 0.000001)
+
+
+func test_o_bloco_so_de_cavalaria_anda_mais_que_o_misturado() -> void:
+	var infantaria := Fabrica.inimigo(1.0)
+	var cavalaria := Fabrica.inimigo(1.5)
+	# Rota 0: 1 infantaria e 4 cavalarias. Rota 1: 5 cavalarias. Os dois blocos no passo 0.
+	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 1, 0), Fabrica.grupo(cavalaria, 4, 0), Fabrica.grupo(cavalaria, 5, 1)])
+	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	partida.chamar_primeira_onda()
+	Ajuda.rodar(partida, 101)
+	var cavalaria_misturada := _da_rota(0).back() as Inimigo
+	var cavalaria_sozinha := _da_rota(1).back() as Inimigo
+	assert_same(cavalaria_misturada.ficha, cavalaria)
+	assert_almost_eq(cavalaria_misturada.s, 101 * 0.05, 0.000001, "na velocidade da infantaria")
+	assert_almost_eq(cavalaria_sozinha.s, 101 * 0.075, 0.000001, "na velocidade dela")
+	assert_gt(cavalaria_sozinha.s, cavalaria_misturada.s)
+
+
 func test_onda_antecipada_com_outra_entrando_entra_inteira() -> void:
 	# Espera de 75 s: a onda 1 (36 na rota 0, 8 blocos) ainda está entrando quando a 2 é antecipada.
 	var primeira := Fabrica.onda([Fabrica.grupo(inimigo, 36, 0)])

@@ -80,3 +80,31 @@ func test_mover_anda_pela_velocidade_e_o_bloqueado_fica() -> void:
 	assert_almost_eq(normal.s, 0.05, 0.000001)
 	assert_almost_eq(rapido.s, 0.075, 0.000001)
 	assert_eq(bloqueado.s, 0.0)
+
+
+# --- A velocidade de marcha (#207, decisão #240, opção C) ---
+
+
+func test_fora_de_onda_marcha_na_velocidade_da_propria_ficha() -> void:
+	var cavalaria := inimigos.criar(Fabrica.inimigo(1.5), 0)
+	assert_eq(cavalaria.velocidade_de_marcha, 1.5)
+
+
+func test_criado_com_velocidade_de_marcha_anda_nela() -> void:
+	# A cavalaria (1,5) de um bloco com infantaria marcha a 1,0, como a infantaria.
+	var infantaria := inimigos.criar(Fabrica.inimigo(1.0), 0, 1, 1.0)
+	var cavalaria := inimigos.criar(Fabrica.inimigo(1.5), 1, 1, 1.0)
+	assert_eq(cavalaria.velocidade_de_marcha, 1.0)
+	for _i in 10:
+		inimigos.mover()
+	assert_almost_eq(infantaria.s, 0.5, 0.000001)
+	assert_almost_eq(cavalaria.s, 0.5, 0.000001)
+
+
+func test_a_velocidade_de_marcha_vale_a_vida_toda() -> void:
+	# Mesmo sozinho (o lento do bloco morreu), ele segue na velocidade com que entrou.
+	var lento := inimigos.criar(Fabrica.inimigo(1.0), 0, 1, 1.0)
+	var cavalaria := inimigos.criar(Fabrica.inimigo(1.5), 0, 1, 1.0)
+	inimigos.vivos.erase(lento)
+	inimigos.mover()
+	assert_almost_eq(cavalaria.s, 0.05, 0.000001)

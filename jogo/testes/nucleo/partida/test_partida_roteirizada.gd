@@ -234,11 +234,18 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# fonte, antes "4, 6, 1, 0", depois "4, 5, 2, 0"; dano por fonte, antes "200.0, 950.0, 90.0,
 	# 0.0", depois "240.0, 890.0, 130.0, 0.0"; perdidas por linha do inimigo, antes "0, 7, 0", depois
 	# "0, 6, 1" (a cavalaria inimiga mata uma). Vitória, 18 vidas, 11 abates e "3, 3, 1" não mudam.
+	# Mudou no #207 (decisão #240, opção C): cada rota de cada onda vira um bloco misturado só (na
+	# onda 1, rota 0, as 3 infantarias e os 2 arqueiros entram juntos no passo da chamada, antes as
+	# infantarias e 5 s depois os arqueiros; na onda 2, rota 1, idem com arqueiros e infantarias).
+	# Vidas, antes 18, depois 17; passos, antes 1325, depois 1234; abates, antes 11, depois 10;
+	# abates por fonte, antes "4, 5, 2, 0", depois "3, 5, 2, 0"; dano por fonte, antes "240.0,
+	# 890.0, 130.0, 0.0", depois "210.0, 840.0, 110.0, 0.0"; perdidas por linha do inimigo, antes
+	# "0, 6, 1", depois "0, 5, 2". Vitória e "3, 3, 1" não mudam.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
-	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.passos, 1325)
-	assert_eq(a.registro.abates, 11)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 5, 2, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "240.0, 890.0, 130.0, 0.0")
+	assert_eq(a.vidas, 17)
+	assert_eq(a.registro.passos, 1234)
+	assert_eq(a.registro.abates, 10)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 5, 2, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "210.0, 840.0, 110.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 1")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 6, 1")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 5, 2")

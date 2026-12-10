@@ -9,6 +9,9 @@ var ficha: FichaUnidade
 var rota: int
 ## Distância percorrida na rota.
 var s: float
+## Quanto ele anda na rota, em múltiplos da velocidade base: a do bloco da onda em que entrou (a do
+## mais lento do bloco, decisão #240, opção C), a vida toda; fora de onda, a da própria ficha.
+var velocidade_de_marcha: float
 var vida: float
 ## 0 = fora de onda.
 var onda: int

@@ -339,6 +339,9 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# antes; abates, antes 21 ("10, 4, 0, 7"), depois 8 ("2, 3, 0, 3": 3 da torre); vidas perdidas por
 	# onda, antes "0, 17, 3", depois "0, 20" (a onda 1 tira as 20). Só com os dados novos, sem mexer no
 	# roteiro, dava o mesmo passo 2620 e "0, 20", com abates "1, 2, 0, 2".
+	# Conferido no #207 (decisão #240, opção C, blocos misturados na velocidade do mais lento): não
+	# muda, antes e depois derrota no passo 2620, 2 ondas, "2, 3, 0, 3" e "0, 20". A partida acaba na
+	# onda 2, e as ondas 1 e 2 têm um grupo por rota: os blocos delas são os mesmos de antes.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	assert_eq(r.passos, 2620)
 	assert_eq(p.vidas, 0)
