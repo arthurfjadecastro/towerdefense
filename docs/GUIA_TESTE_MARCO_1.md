@@ -96,8 +96,8 @@ Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lug
 
 ### Construir e evoluir uma torre
 
-1. Toque num dos círculos claros do mapa: são os pontos de torre.
-2. O card mostra o que a torre faz e o preço.
+1. Toque num dos círculos claros do mapa: são os pontos de torre. Ficam junto à borda das rotas: um na rota A, um na B e dois na C (#202).
+2. O card mostra o que a torre faz e o preço. A torre base tem 7,5 de ataque por flecha e raio 4,5; evoluída, 9,5 e 5,25. O raio aparece com o card aberto.
 3. Toque em **Construir (300 de Ouro)**.
 4. Para evoluir, toque na torre e depois em **Evoluir**. Com tropas paradas bem ao lado da torre, vale o que estiver mais perto do seu dedo: toque no meio da torre para abrir o card e no meio da tropa para selecioná-la.
 5. Toque em **Fechar**, ou fora do card, para sair dele.
@@ -189,6 +189,7 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 - **Ordens repetidas permitem "bater e sair".** Foi aceito (#143, #156); vale observar se incomoda.
 - A seleção mostra um círculo só, o do maior alcance da tropa (#149).
 - A torre atira no mesmo ritmo do arqueiro; a vantagem dela são as flechas por disparo (#148).
+- **A torre ficou com metade do raio e do ataque, junto à borda da rota** (#202). Cada torre alcança uma rota só: um trecho de uns 6 u dela (8 u evoluída). Sozinha, a torre base não mata um inimigo fraco que passa por ela; evoluída duas vezes, mata. As metas de tempo para matar são refeitas depois deste teste.
 - A fase dura uns 12 a 13 minutos, não 15 (#147).
 
 ## Coisas conhecidas

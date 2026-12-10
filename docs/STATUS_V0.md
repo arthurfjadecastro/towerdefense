@@ -25,7 +25,7 @@
 | M1 | Infantaria mata o fraco de infantaria de nível 1 (caso base) | 5 a 7 s | **John, D9 (#33)** |
 | M2 | Arqueiro mata o mesmo inimigo | 7 a 9 s | Proposta |
 | M3 | Cavalaria mata o mesmo inimigo | 4 a 5 s | Proposta |
-| M4 | Torre (2 flechas por disparo) mata o mesmo inimigo | 3 a 4 s | Proposta |
+| M4 | Torre (2 flechas por disparo) mata o mesmo inimigo | 3 a 4 s | Proposta; suspensa no #202 (ver 4.3) |
 | M5 | Inimigo de nível 2 leva cerca de 2 vezes o tempo do nível 1; o de nível 3, cerca de 3 vezes | 1,7 a 2,3 vezes e 2,5 a 3,3 vezes | Proposta, seguindo a D3 (níveis valem 1, 2 e 3 pontos) |
 | M6 | Fraco de infantaria de nível 1 mata uma infantaria | 18 a 22 s (ela aguenta cerca de 3 duelos seguidos) | Proposta |
 | M7 | O mesmo inimigo mata um arqueiro | 7 a 9 s (frágil: morre rápido se for alcançado, GDD §5.5) | Proposta |
@@ -47,11 +47,13 @@ Por que essas faixas: o inimigo de nível 3 leva mais tempo para morrer do que l
 
 | Torre | Custo (GDD §9) | Ataque por flecha | Flechas por disparo | Intervalo | Raio |
 |---|---|---|---|---|---|
-| Base | 300 de Ouro | 15 | 2 | 1 s | 9 |
-| 1ª evolução ("mais raio e mais ataque", GDD §9) | 150 de Ouro | 19 | 2 | 1 s | 10,5 |
-| 2ª evolução | 300 de Ouro | Pendente | Pendente | Pendente | Pendente |
+| Base | 300 de Ouro | 7,5 | 2 | 1 s | 4,5 |
+| 1ª evolução ("mais raio e mais ataque", GDD §9) | 150 de Ouro | 9,5 | 2 | 1 s | 5,25 |
+| 2ª evolução (#58: a terceira flecha) | 300 de Ouro | 9,5 | 3 | 1 s | 5,25 |
 
-O efeito da 2ª evolução está pendente no GDD (§9 e §19) e não é decidido aqui. A D2 colocou a 2ª evolução no Marco 1, então ela precisa de um pedido de resposta antes da simulação.
+Mudou no #202 (pedido do John): raio e ataque pela metade em todos os níveis. Antes, base 15 de ataque e raio 9; evoluções 19 e 10,5. Flechas, intervalo e custos não mudaram. Os pontos de torre foram para junto da borda da rota (o centro a 3,5 u do eixo): cada torre alcança uma rota só, cerca de 5,7 u dela na base e 7,8 u evoluída. O John decidiu que os números novos valem e que **as metas de tempo para matar são refeitas depois do teste**; até lá a M4 fica suspensa (seção 4.3).
+
+O efeito da 2ª evolução no GDD (§9 e §19) segue pendente; no Marco 1 vale a decisão do #58 (a terceira flecha) e a do #68 (sem era).
 
 ### 3.3 Inimigos fracos
 
@@ -75,17 +77,19 @@ Calculado com as fórmulas da seção 1 a partir das tabelas da seção 3. Se um
 
 ### 4.1 Tempo para o jogador matar cada inimigo (segundos)
 
-| Inimigo | Infantaria | Arqueiro | Cavalaria | Torre | Torre, 1ª evolução |
-|---|---|---|---|---|---|
-| Fraco de infantaria, nível 1 | 6 | 8 | 5 | 4 | 3 |
-| Fraco de infantaria, nível 2 | 11 | 16 | 9 | 8 | 6 |
-| Fraco de infantaria, nível 3 | 17 | 23 | 13 | 11 | 9 |
-| Fraco arqueiro, nível 1 | 4 | 5 | 3 | 3 | 2 |
-| Fraco arqueiro, nível 2 | 7 | 9 | 5 | 5 | 4 |
-| Fraco arqueiro, nível 3 | 11 | 16 | 9 | 8 | 6 |
-| Fraco de cavalaria, nível 1 | 7 | 10 | 6 | 5 | 4 |
-| Fraco de cavalaria, nível 2 | 13 | 19 | 10 | 9 | 7 |
-| Fraco de cavalaria, nível 3 | 20 | 28 | 16 | 14 | 11 |
+| Inimigo | Infantaria | Arqueiro | Cavalaria | Torre | Torre, 1ª evolução | Torre, 2ª evolução |
+|---|---|---|---|---|---|---|
+| Fraco de infantaria, nível 1 | 6 | 8 | 5 | 8 | 6 | 4 |
+| Fraco de infantaria, nível 2 | 11 | 16 | 9 | 15 | 12 | 8 |
+| Fraco de infantaria, nível 3 | 17 | 23 | 13 | 22 | 17 | 12 |
+| Fraco arqueiro, nível 1 | 4 | 5 | 3 | 5 | 4 | 3 |
+| Fraco arqueiro, nível 2 | 7 | 9 | 5 | 9 | 7 | 5 |
+| Fraco arqueiro, nível 3 | 11 | 16 | 9 | 15 | 12 | 8 |
+| Fraco de cavalaria, nível 1 | 7 | 10 | 6 | 10 | 8 | 5 |
+| Fraco de cavalaria, nível 2 | 13 | 19 | 10 | 18 | 14 | 10 |
+| Fraco de cavalaria, nível 3 | 20 | 28 | 16 | 27 | 21 | 14 |
+
+Mudou no #202: com metade do ataque, a torre leva cerca do dobro do tempo (antes, base 4, 8, 11, 3, 5, 8, 5, 9 e 14 s; 1ª evolução 3, 6, 9, 2, 4, 6, 4, 7 e 11 s). Na praia, um inimigo fica uns 4,7 s no raio da torre base (5,5 s no ponto 3): a torre base sozinha não mata um fraco de infantaria de nível 1 que passa por ela (sobram 32 de 100 de vida); com a 2ª evolução, mata.
 
 ### 4.2 Tempo para cada inimigo matar uma unidade (segundos)
 
@@ -108,7 +112,7 @@ Calculado com as fórmulas da seção 1 a partir das tabelas da seção 3. Se um
 | M1 · 5 a 7 s | 6 s | dentro |
 | M2 · 7 a 9 s | 8 s | dentro |
 | M3 · 4 a 5 s | 5 s | dentro |
-| M4 · 3 a 4 s | 4 s | dentro |
+| M4 · 3 a 4 s | 8 s (antes 4 s) | **suspensa no #202**: o John decidiu que as metas são refeitas depois do teste; o teste dela fica pendente, com a faixa como está |
 | M5 · níveis 2 e 3 contra a infantaria | fraco de infantaria: 1,8 e 2,8 vezes; fraco arqueiro: 1,8 e 2,8 vezes; fraco de cavalaria: 1,9 e 2,9 vezes | dentro |
 | M6 · 18 a 22 s | 20 s | dentro |
 | M7 · 7 a 9 s | 8 s | dentro |
