@@ -194,6 +194,7 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 - **A torre ficou com metade do raio e do ataque, junto à borda da rota** (#202). Cada torre alcança uma rota só: um trecho de uns 6 u dela (8 u evoluída). A exceção: a torre evoluída do terceiro ponto (rota B) também alcança um trecho curto da rota A, cerca de 2,5 u. Sozinha, a torre base não mata um inimigo fraco que passa por ela; evoluída duas vezes, mata. As metas de tempo para matar são refeitas depois deste teste.
 - A fase dura uns 12 a 13 minutos, não 15 (#147).
 - **Comida e Ouro mais apertados** (#208). A partida começa com 700 de Comida e 500 de Ouro (antes 1000 e 1000), não há mais ganho por segundo e cada abate rende a metade: 8 de Comida e 4 de Ouro (nível 1), 9 e 5 (nível 2), 10 e 5 (nível 3). Com 500 de Ouro cabem uma torre e a primeira evolução; a segunda torre vem com o Ouro dos abates. Com 700 de Comida cabem, por exemplo, 10 infantarias, 14 arqueiros ou 6 cavalarias.
+- **Tropas mais fracas e inimigos mais fortes** (#209). Vida e ataque das suas tropas caíram (infantaria e arqueiro −10%, cavalaria −20%) e os de todos os inimigos subiram 25%; a defesa de ninguém mudou. As cartas do castelo mostram: infantaria Vida 180 · Atq 18 · Def 20, arqueiro Vida 81 · Atq 13 · Def 0 (o ataque é 12,6, arredondado na carta), cavalaria Vida 256 · Atq 21 · Def 25 (ataque 20,8). As metas de tempo para matar são refeitas depois deste teste.
 
 ## Coisas conhecidas
 

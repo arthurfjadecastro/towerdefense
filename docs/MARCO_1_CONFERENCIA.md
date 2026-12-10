@@ -32,6 +32,7 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 - **Testes:** `dados/test_catalogo.gd` (nove inimigos fracos, três linhas em três níveis; todo inimigo fraco tira uma vida; pontos de onda seguem o nível); `dados/test_metas_de_status.gd` (metas M1 a M8 de tempo para matar); `nucleo/sistemas/test_castelo.gd`.
 - **Decisões que valem:** D3 (#27, 1/2/3 pontos), D9 (#33: só o caso base, M1, infantaria mata o inimigo fraco nível 1 em 5 a 7 s; as metas M2 a M8 são proposta e esperam a homologação do PR #55), #81 (recompensa por abate).
 - **Observação:** os números de vida, ataque e defesa são os da tabela de status v0 (PR #55, ainda aberto para homologação). A ficha `fraco_arqueiro_3` existe no catálogo, mas nenhuma onda da lista do #80 a usa.
+- **Mudou no #209 (pedido do John):** vida e ataque de todos os inimigos +25% e das tropas do jogador −10% (infantaria e arqueiro) e −20% (cavalaria), sem arredondar e sem mexer na defesa: infantaria 180 e 18, arqueiro 81 e 12,6, cavalaria 256 e 20,8; inimigos de nível 1, 2 e 3 com vida 125, 212,5 e 287,5 (infantaria), 87,5, 137,5 e 225 (arqueiro), 150, 250 e 337,5 (cavalaria). Os números ficam em `docs/STATUS_V0.md`. Seis metas de tempo para matar saíram da faixa (M1, M2, M3, M6, M7 e M8) e, como a M4, ficam suspensas até o John refazê-las depois do teste: o teste de cada uma prende o valor de hoje e fica pendente. A M4 passou de 8 s para 10 s (o caso base ganhou vida). Provas novas: `dados/test_catalogo.gd` (vida e ataque de cada ficha, defesa de todas igual), `telas/partida/test_painel_do_castelo.gd` (as cartas com as fichas reais: "Vida 180 · Atq 18 · Def 20", "Vida 81 · Atq 13 · Def 0", "Vida 256 · Atq 21 · Def 25"), `telas/partida/test_barras_de_vida.gd` (vida com decimal) e `nucleo/combate/test_dano.gd` (ataque com decimal).
 
 ### 1.3 Castelo com 20 vidas, estrelas por vidas restantes
 
@@ -166,5 +167,5 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 | A pausa ao sair da aba na web | Conferida por simulação, não num celular |
 | Alturas de tela 1440, 2340 e 2520 | Têm teste automático; a 2340 tem captura na web da R1 |
 | `Projeteis.avancar` devolve uma lista que só os testes usam | **Já não vale:** desde a T7 a partida usa essa lista para avisar as flechadas de longe |
-| Arqueiro com vida 90 | É o número da tabela de status v0 (PR #55); não há diferença entre os dados e a tabela |
+| Arqueiro com vida 90 | É o número da tabela de status v0 (PR #55); não há diferença entre os dados e a tabela. Mudou no #209: 81 (−10%), nos dados e na tabela |
 | Efeitos de jogo para avaliar no teste | Dá para "bater e sair" com ordens repetidas (aceito no #143 e no #156); a tropa recém-comprada espera no portão até ser mandada e, mandada, não defende até chegar; o #64 deixou as lutas mais difíceis; o arqueiro inimigo (7 u em linha reta) castiga tropa corpo a corpo parada |
