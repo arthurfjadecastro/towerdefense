@@ -5,6 +5,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
+const BandeiraDoNucleo := preload("res://testes/apoio/bandeira_do_nucleo.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 
@@ -120,8 +121,8 @@ func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	# #233: o destino é um só ("espera no portão"); a bandeira do núcleo movida por fora (partida
 	# gravada) não refaz nada.
 	antes = castelo.refeitos
-	for ponto in [Vector2(0, -15), Vector2(2, 2), Vector2(1, 2), tela.partida.mapa.portao]:
-		tela.partida.tropas.mover_bandeira(ponto)
+	for ponto in BandeiraDoNucleo.PONTOS + [tela.partida.mapa.portao]:
+		BandeiraDoNucleo.mover(self, tela, ponto)
 		_quadros(tela)
 		assert_eq(castelo.refeitos, antes, "a bandeira do núcleo em %s: nada refeito" % ponto)
 	MontagemPelaTela.montar(tela, [0, 0])

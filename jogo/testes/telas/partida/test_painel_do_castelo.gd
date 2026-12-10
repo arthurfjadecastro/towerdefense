@@ -3,10 +3,8 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
+## A segunda linha do Comprar tropa quando dá para comprar: fixa desde o #233 (sem bandeira no Marco 1).
 const NO_PORTAO := "A tropa espera no portão"
-## O painel mostra o destino que a ligação manda; desde o #233 o jogo só manda `NO_PORTAO`. Um texto
-## qualquer, do comprimento do mais longo de antes, prova que o painel troca e refaz a segunda linha.
-const OUTRO_DESTINO := "Um destino de teste, só para o painel"
 
 var _painel: PainelDoCastelo
 var _fichas: Array[FichaUnidade]
@@ -43,7 +41,7 @@ func _montar(largura := 1080) -> void:
 	_painel.comprar.connect(func(unidades: Array[FichaUnidade], origem: PainelDoCastelo.Origem) -> void: _compras.append([unidades, origem]))
 	_painel.repetir.connect(func() -> void: _repeticoes += 1)
 	_painel.fechar.connect(func() -> void: _fechamentos += 1)
-	_painel.atualizar(1000, false, 0, NO_PORTAO)
+	_painel.atualizar(1000, false, 0)
 
 
 func _no(nome: String) -> Control:
@@ -54,7 +52,7 @@ func _no(nome: String) -> Control:
 func _tocar_carta(indice: int, vezes := 1, saldo := 1000) -> void:
 	for _i in vezes:
 		MontagemPelaTela.montar(_painel, [indice])
-	_painel.atualizar(saldo, false, 0, NO_PORTAO)
+	_painel.atualizar(saldo, false, 0)
 
 
 func _comprar() -> void:
@@ -108,7 +106,7 @@ func test_com_uma_unidade_so_comprar_fica_desligado() -> void:
 func test_carta_sem_saldo_fica_desligada_e_avermelhada_e_nao_acrescenta() -> void:
 	_montar()
 	_tocar_carta(0)
-	_painel.atualizar(139, false, 0, "x")
+	_painel.atualizar(139, false, 0)
 	assert_true(_no("Carta0").disabled)
 	assert_true(_no("Carta2").disabled)
 	for i in [0, 2]:
@@ -136,7 +134,7 @@ func test_montagem_acima_do_saldo_nao_compra() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	_tocar_carta(1)
-	_painel.atualizar(189, false, 0, "x")
+	_painel.atualizar(189, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
 	_comprar()
 	assert_eq(_compras.size(), 0)
@@ -184,12 +182,12 @@ func _ultima() -> Array[FichaUnidade]:
 
 func test_repetir_mostra_o_custo_e_avisa() -> void:
 	_montar()
-	_painel.atualizar(1000, true, 190, "x", true)
+	_painel.atualizar(1000, true, 190, true)
 	assert_eq(_no("BotaoRepetir").text, "Repetir (190)")
 	assert_false(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
-	_painel.atualizar(189, true, 190, "x", false)
+	_painel.atualizar(189, true, 190, false)
 	assert_true(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
@@ -197,9 +195,9 @@ func test_repetir_mostra_o_custo_e_avisa() -> void:
 
 func test_repetir_so_liga_quando_quem_conhece_a_lista_diz_que_pode() -> void:
 	_montar()
-	_painel.atualizar(10000, true, 190, "x", false)
+	_painel.atualizar(10000, true, 190, false)
 	assert_true(_no("BotaoRepetir").disabled, "o painel não faz a conta: obedece ao booleano")
-	_painel.atualizar(10000, true, 190, "x", true)
+	_painel.atualizar(10000, true, 190, true)
 	assert_false(_no("BotaoRepetir").disabled)
 
 
@@ -242,7 +240,7 @@ func test_a_ultima_acima_do_saldo_nao_entra_na_montagem() -> void:
 	_montar()
 	_tocar_carta(2)
 	# A última custa 170.
-	_painel.atualizar(169, false, 0, "x")
+	_painel.atualizar(169, false, 0)
 	_painel.carregar_a_ultima(_ultima())
 	assert_eq(_painel.composicao().unidades, Fabrica.lista([_fichas[2]]), "nada mudou")
 
@@ -262,13 +260,12 @@ func test_fechar_avisa() -> void:
 	assert_eq(_fechamentos, 1)
 
 
-## #225: o botão Bandeira saiu com o sinal dele. O topo fica [Tropas] [Evoluções] [Fechar], nessa
+## #225: o botão Bandeira saiu. O topo fica [Tropas] [Evoluções] [Fechar], nessa
 ## ordem, e as três peças ocupam a largura do painel.
 func test_o_topo_tem_tropas_evolucoes_e_fechar_sem_bandeira() -> void:
 	_montar()
 	await wait_process_frames(2)
 	assert_null(_painel.find_child("BotaoBandeiraDoPainel", true, false))
-	assert_false(_painel.has_signal("pedir_bandeira"))
 	for no in _painel.find_children("*", "Button", true, false):
 		assert_ne((no as Button).text, "Bandeira", "botão com o texto Bandeira: %s" % no.name)
 	var topo := _no("AbaTropas").get_parent() as Control
@@ -306,13 +303,13 @@ func test_cartas_tem_texto_confortavel() -> void:
 		assert_gte(_no("Carta%d" % i).custom_minimum_size.y, 120.0)
 
 
-func test_a_altura_do_painel_nao_muda_com_saldo_montagem_ou_destino_longo() -> void:
+func test_a_altura_do_painel_nao_muda_com_saldo_ultima_tropa_ou_montagem() -> void:
 	_montar()
 	var normal := await _altura_do_painel()
-	_painel.atualizar(0, false, 0, NO_PORTAO)
+	_painel.atualizar(0, false, 0)
 	assert_eq(await _altura_do_painel(), normal, "saldo 0")
-	_painel.atualizar(1000, true, 190, OUTRO_DESTINO)
-	assert_eq(await _altura_do_painel(), normal, "destino longo")
+	_painel.atualizar(1000, true, 190)
+	assert_eq(await _altura_do_painel(), normal, "com a última tropa")
 	_tocar_carta(0, 3)
 	assert_eq(await _altura_do_painel(), normal, "com montagem")
 
@@ -320,25 +317,16 @@ func test_a_altura_do_painel_nao_muda_com_saldo_montagem_ou_destino_longo() -> v
 func test_saldo_que_cai_abaixo_da_montagem_desliga_comprar_e_marca_as_cartas() -> void:
 	_montar()
 	_tocar_carta(0, 3)
-	_painel.atualizar(100, false, 0, "x")
+	_painel.atualizar(100, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
 	for i in 3:
 		assert_true(_no("Carta%d" % i).disabled, "carta %d" % i)
 
 
-func test_painel_refaz_o_destino_quando_muda() -> void:
-	_montar()
-	_tocar_carta(0, 2)
-	_painel.atualizar(1000, false, 0, NO_PORTAO)
-	_painel.atualizar(1000, false, 0, NO_PORTAO)
-	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + OUTRO_DESTINO)
-
-
 # --- Cartas cheias e sem saldo (GDD §5.1) ---
 
 func _tropa_cheia() -> void:
-	_painel.atualizar(100000, false, 0, NO_PORTAO)
+	_painel.atualizar(100000, false, 0)
 	_tocar_carta(0, Composicao.MAXIMO_DE_UNIDADES, 100000)
 
 
@@ -360,7 +348,7 @@ func test_carta_de_tropa_cheia_com_saldo_sobrando_fica_desligada_e_sem_vermelho(
 
 func test_carta_sem_saldo_fica_desligada_e_vermelha() -> void:
 	_montar()
-	_painel.atualizar(100, false, 0, NO_PORTAO)
+	_painel.atualizar(100, false, 0)
 	_tocar_carta(1, 1, 100)
 	# Saldo 100 e uma Arqueiro (50) montada: sobram 50, e a Infantaria (70) e a Cavalaria (110) não cabem.
 	assert_eq(_painel.motivo_da_carta(0), Composicao.SEM_SALDO)
@@ -401,7 +389,7 @@ func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
 				_tropa_cheia()
 			"sem_saldo":
 				_no("BotaoLimpar").pressed.emit()
-				_painel.atualizar(100, false, 0, NO_PORTAO)
+				_painel.atualizar(100, false, 0)
 				_tocar_carta(1, 1, 100)
 		await wait_process_frames(2)
 		assert_eq(_painel.get_global_rect().size.y, painel_vazio, "painel: " + estado)
@@ -447,11 +435,11 @@ func test_comprar_com_duas_unidades_e_saldo_liga_e_mostra_preco_e_destino() -> v
 func test_comprar_sem_saldo_para_a_montagem_desliga_e_diz_falta_comida() -> void:
 	_montar()
 	_tocar_carta(0, 2)
-	_painel.atualizar(139, false, 0, NO_PORTAO)
+	_painel.atualizar(139, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
 	assert_eq(_linha("Acao").text, "Comprar tropa · 140 de Comida")
 	assert_eq(_linha("Detalhe").text, "Falta Comida")
-	_painel.atualizar(140, false, 0, NO_PORTAO)
+	_painel.atualizar(140, false, 0)
 	assert_false(_no("BotaoComprarTropa").disabled)
 	assert_eq(_linha("Detalhe").text, NO_PORTAO)
 
@@ -459,27 +447,18 @@ func test_comprar_sem_saldo_para_a_montagem_desliga_e_diz_falta_comida() -> void
 ## Sem Comida para chegar ao mínimo, pedir mais unidades seria pedir o impossível: o motivo é a Comida.
 func test_sem_comida_para_nenhuma_carta_o_motivo_e_falta_comida() -> void:
 	_montar()
-	_painel.atualizar(40, false, 0, NO_PORTAO)
+	_painel.atualizar(40, false, 0)
 	assert_eq(_linha("Detalhe").text, "Falta Comida", "nenhuma montada, nenhuma carta cabe")
-	_painel.atualizar(120, false, 0, NO_PORTAO)
+	_painel.atualizar(120, false, 0)
 	_tocar_carta(0, 1, 120)
 	assert_eq(_linha("Detalhe").text, "Escolha mais 1 unidade", "70 montados, o arqueiro (50) cabe")
-	_painel.atualizar(100, false, 0, NO_PORTAO)
+	_painel.atualizar(100, false, 0)
 	assert_eq(_linha("Detalhe").text, "Falta Comida", "uma montada, nenhuma carta cabe")
 	_painel.limpar_montagem()
-	_painel.atualizar(60, false, 0, NO_PORTAO)
+	_painel.atualizar(60, false, 0)
 	assert_eq(_linha("Detalhe").text, "Falta Comida", "cabe um arqueiro, mas não dois")
-	_painel.atualizar(100, false, 0, NO_PORTAO)
+	_painel.atualizar(100, false, 0)
 	assert_eq(_linha("Detalhe").text, "Escolha 2 unidades", "dois arqueiros cabem")
-
-
-func test_o_destino_novo_troca_a_segunda_linha_sem_mexer_no_preco() -> void:
-	_montar()
-	_tocar_carta(0, 2)
-	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + OUTRO_DESTINO)
-	_painel.atualizar(1000, false, 0, NO_PORTAO)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + NO_PORTAO)
 
 
 func test_montar_limpar_e_montar_de_novo_nunca_mostra_preco_velho() -> void:
@@ -498,11 +477,11 @@ func test_dez_quadros_iguais_nao_refazem_o_texto_do_comprar() -> void:
 	_linha("Acao").text = "marca"
 	_linha("Detalhe").text = "marca"
 	for _i in 10:
-		_painel.atualizar(1000, false, 0, NO_PORTAO)
+		_painel.atualizar(1000, false, 0)
 	assert_eq(_linha("Acao").text, "marca")
 	assert_eq(_linha("Detalhe").text, "marca")
-	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
-	assert_eq(_linha("Detalhe").text, OUTRO_DESTINO, "mudou o destino: refaz")
+	_painel.atualizar(999, false, 0)
+	assert_eq(_linha("Detalhe").text, NO_PORTAO, "mudou o saldo: refaz")
 
 
 func test_o_comprar_nao_muda_de_altura_nem_o_painel_entre_os_estados() -> void:
@@ -517,28 +496,29 @@ func test_o_comprar_nao_muda_de_altura_nem_o_painel_entre_os_estados() -> void:
 				_tocar_carta(0)
 			2:
 				_tocar_carta(0)
-				_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
+				_painel.atualizar(1000, false, 0)
 			3:
-				_painel.atualizar(50, false, 0, OUTRO_DESTINO)
+				_painel.atualizar(50, false, 0)
 		await wait_process_frames(2)
 		assert_eq(_painel.size.y, painel, "painel no estado %d" % estado)
 		assert_eq(_no("BotaoComprarTropa").size.y, botao, "botão no estado %d" % estado)
 
 
-## Os piores textos: 10 cavalarias (1100) com o destino (um só desde o #233), os motivos e o aviso do portão.
+## Os piores textos: 10 cavalarias (1100) com o destino (um só desde o #233), os motivos e o aviso do
+## portão.
 func test_os_textos_do_comprar_cabem_no_botao_com_letra_de_26_ou_mais() -> void:
 	_montar()
-	_painel.atualizar(100000, false, 0, NO_PORTAO)
+	_painel.atualizar(100000, false, 0)
 	_tocar_carta(2, Composicao.MAXIMO_DE_UNIDADES, 100000)
 	await wait_process_frames(2)
 	var botao := _no("BotaoComprarTropa")
 	for estado in ["destino", "falta", "nenhuma", "mais_uma", "aviso"]:
 		match estado:
 			"falta":
-				_painel.atualizar(100, false, 0, NO_PORTAO)
+				_painel.atualizar(100, false, 0)
 			"nenhuma":
 				_no("BotaoLimpar").pressed.emit()
-				_painel.atualizar(100000, false, 0, NO_PORTAO)
+				_painel.atualizar(100000, false, 0)
 			"mais_uma":
 				_tocar_carta(2, 1, 100000)
 			"aviso":
@@ -574,7 +554,7 @@ func test_comprar_ligado_fica_em_destaque_e_desligado_nao() -> void:
 	assert_eq(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DA_ABA_EM_DESTAQUE, "letra escura")
 	assert_false(_no("BotaoLimpar").disabled)
 	assert_ne(_fundo_do_botao("BotaoLimpar"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "Limpar")
-	_painel.atualizar(100, false, 0, NO_PORTAO)
+	_painel.atualizar(100, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
 	assert_ne(_fundo_do_botao("BotaoComprarTropa"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "desligado de novo")
 	assert_ne(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)
@@ -590,7 +570,7 @@ func test_o_texto_guardado_no_comprar_nunca_aparece() -> void:
 			"ligado":
 				_tocar_carta(0, 2)
 			"desligado de novo":
-				_painel.atualizar(100, false, 0, NO_PORTAO)
+				_painel.atualizar(100, false, 0)
 		for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
 				"font_hover_pressed_color", "font_disabled_color"]:
 			assert_eq(botao.get_theme_color(cor).a, 0.0, "%s: %s" % [estado, cor])
@@ -602,7 +582,7 @@ func test_a_montagem_nao_aceita_ficha_do_inimigo_e_o_botao_segue_o_que_ela_tem()
 	_montar()
 	_tocar_carta(0, 2)
 	assert_false(_painel.composicao().carregar(Fabrica.lista([_fichas[0], Fabrica.inimigo()])))
-	_painel.atualizar(5000, false, 0, NO_PORTAO)
+	_painel.atualizar(5000, false, 0)
 	assert_eq(_painel.composicao().unidades, Fabrica.lista([_fichas[0], _fichas[0]]))
 	assert_false(_no("BotaoComprarTropa").disabled)
 	assert_eq(_linha("Detalhe").text, NO_PORTAO)
@@ -628,7 +608,7 @@ func test_o_aviso_do_portao_vai_na_segunda_linha_do_comprar_e_some_na_proxima_ac
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar(i).is_visible_in_tree(), "os lugares não somem: lugar %d" % i)
 		assert_eq(_lugar(i).text, str(i + 1))
-	_painel.atualizar(1000, false, 0, NO_PORTAO)
+	_painel.atualizar(1000, false, 0)
 	assert_eq(_aviso_a_vista(), AVISO, "um quadro parado não tira o aviso")
 	_tocar_carta(0)
 	assert_eq(_aviso_a_vista(), "Escolha mais 1 unidade")
@@ -770,7 +750,7 @@ func test_fechar_e_reabrir_volta_para_a_aba_tropas() -> void:
 ## Só o botão compra: Repetir, trocar de aba e fechar não pedem compra.
 func test_so_o_botao_comprar_tropa_pede_a_compra() -> void:
 	_montar()
-	_painel.atualizar(1000, true, 190, NO_PORTAO, true)
+	_painel.atualizar(1000, true, 190, true)
 	_no("BotaoRepetir").pressed.emit()
 	_painel.carregar_a_ultima(_ultima())
 	_aba("AbaEvolucoes").pressed.emit()

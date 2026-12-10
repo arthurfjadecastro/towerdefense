@@ -39,6 +39,9 @@ const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
 ## Com o resto do mínimo: "Escolha mais 1 unidade".
 const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
+## A segunda linha do Comprar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Sem
+## bandeira no Marco 1 (#233), toda tropa comprada nasce no portão e espera ali a ordem do jogador.
+const DESTINO_DA_TROPA := "A tropa espera no portão"
 const TEXTO_DAS_EVOLUCOES := "Evoluções das tropas: em breve."
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DA_CARTA := 176
@@ -75,7 +78,6 @@ var _origem := Origem.MONTAGEM
 var _saldo := 0
 var _tem_ultima := false
 var _custo_da_ultima := 0
-var _destino := ""
 var _pode_repetir_agora := false
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
@@ -129,17 +131,14 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_atualizar_tudo()
 
 
-## Chamado a cada quadro pela tela. `destino` é o texto do botão de comprar (GDD §5.1).
-## `pode_repetir` vem pronto de quem conhece a lista da última tropa.
-func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, destino: String,
-		pode_repetir := false) -> void:
+## Chamado a cada quadro pela tela. `pode_repetir` vem pronto de quem conhece a lista da última tropa.
+func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, pode_repetir := false) -> void:
 	if saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima \
-			or destino != _destino or pode_repetir != _pode_repetir_agora:
+			or pode_repetir != _pode_repetir_agora:
 		_pode_repetir_agora = pode_repetir
 		_saldo = saldo_de_comida
 		_tem_ultima = tem_ultima
 		_custo_da_ultima = custo_da_ultima
-		_destino = destino
 		_sujo = true
 	_atualizar_tudo()
 
@@ -262,7 +261,7 @@ func _atualizar_o_comprar() -> void:
 	var acao := TEXTO_DO_COMPRAR
 	if quantas > 0:
 		acao = "%s · %d de Comida" % [TEXTO_DO_COMPRAR, _composicao.custo()]
-	var detalhe := _destino
+	var detalhe := DESTINO_DA_TROPA
 	if not _aviso.is_empty() and quantas == 0:
 		detalhe = _aviso
 	elif not pode:
@@ -292,7 +291,7 @@ func _motivo_de_nao_comprar(quantas: int) -> String:
 		return MOTIVO_DE_FALTAR % Textos.contagem(faltam, "unidade")
 	if _composicao.custo() > _saldo:
 		return MOTIVO_DO_SALDO
-	return _destino
+	return DESTINO_DA_TROPA
 
 
 func _menor_custo_das_cartas() -> int:

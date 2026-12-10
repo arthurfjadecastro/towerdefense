@@ -248,17 +248,17 @@ func test_toque_na_barra_do_topo_com_o_card_aberto_nao_fecha() -> void:
 	assert_true(tela.get_node("%CardDaTorre").visible)
 
 
-# --- Um ponto no ar ao lado não disputa o toque (#225; sem bandeira no Marco 1, #233) ---
+# --- Um ponto acima do chão ao lado não disputa o toque (#225; sem bandeira no Marco 1, #233) ---
 
-## Ao longo da linha entre um ponto no ar (onde ficava o pano da bandeira até o #233) e o centro do ponto
-## de torre, todo toque na área do ponto de torre abre o card; fora dela, o toque é vazio.
+## Ao longo da linha entre um ponto acima do chão (onde ficava o pano da bandeira até o #233) e o centro
+## do ponto de torre, todo toque na área do ponto de torre abre o card; fora dela, o toque é vazio.
 func test_o_ponto_de_torre_ganha_o_toque_em_toda_a_area_dele() -> void:
 	var tela := await _montar()
-	var no_ar := ToqueDireto.ponto_no_ar(tela, Vector2(-10, 0))
+	var acima := ToqueDireto.ponto_acima_do_chao(tela, Vector2(-10, 0))
 	var torre := tela.vista.na_tela(PONTO_DE_TORRE)
 	var na_torre := 0
 	for passo in 81:
-		var ponto := no_ar.lerp(torre, passo / 80.0)
+		var ponto := acima.lerp(torre, passo / 80.0)
 		if tela._selecao.distancia_ate_a_tropa_tocada(ponto) < INF or tela.vista.castelo_na_tela(ponto):
 			continue
 		tela.tocar_no_mapa(ponto)
@@ -269,23 +269,23 @@ func test_o_ponto_de_torre_ganha_o_toque_em_toda_a_area_dele() -> void:
 			_nada_aberto(tela, "fora da torre, em %s" % ponto)
 		tela._paineis.fechar()
 	assert_gt(na_torre, 2, "a linha passa pela área do ponto de torre (o teste só vale assim)")
-	tela.tocar_no_mapa(no_ar)
-	_nada_aberto(tela, "o ponto no ar é vazio")
+	tela.tocar_no_mapa(acima)
+	_nada_aberto(tela, "o ponto acima do chão é vazio")
 	assert_eq(tela.partida.comandos.size(), 0)
 
 
-## Uma tropa parada na rota A: do centro das unidades, passando pelo ponto no ar acima do ponto dela, até
+## Uma tropa parada na rota A: do centro das unidades, passando pelo ponto acima do chão dela, até
 ## o dobro dessa distância, todo toque na área da tropa a seleciona; o resto é vazio.
 func test_a_tropa_parada_ganha_o_toque_em_toda_a_area_dela() -> void:
 	var tela := await _montar()
 	var tropa := Fabrica.tropa_parada(tela.partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(),
 			Fabrica.infantaria(), Fabrica.infantaria()]), Posicao.na_rota(0, 10.0))
 	var unidades := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
-	var no_ar := ToqueDireto.ponto_no_ar(tela, tela.partida.mapa.ponto_de(tropa.posicao))
+	var acima := ToqueDireto.ponto_acima_do_chao(tela, tela.partida.mapa.ponto_de(tropa.posicao))
 	var na_tropa := 0
 	var fora := 0
 	for passo in 41:
-		var ponto := unidades.lerp(no_ar, passo / 20.0)
+		var ponto := unidades.lerp(acima, passo / 20.0)
 		tela.tocar_no_mapa(ponto)
 		if tela._selecao.distancia_ate_a_tropa_tocada(ponto) < INF:
 			na_tropa += 1
@@ -296,5 +296,5 @@ func test_a_tropa_parada_ganha_o_toque_em_toda_a_area_dela() -> void:
 		tela._paineis.fechar_o_que_esta_aberto()
 	assert_gt(na_tropa, 0, "a linha começa na tropa (o teste só vale assim)")
 	assert_gt(fora, 0, "e sai dela (o teste só vale assim)")
-	gut.p("da tropa ao ponto no ar: %d toques na tropa, %d fora" % [na_tropa, fora])
+	gut.p("da tropa ao ponto acima do chão: %d toques na tropa, %d fora" % [na_tropa, fora])
 	assert_eq(tela.partida.comandos.size(), 0)

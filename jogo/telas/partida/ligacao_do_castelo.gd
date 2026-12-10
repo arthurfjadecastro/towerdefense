@@ -6,12 +6,9 @@ extends RefCounted
 ## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
 ## Depois de uma compra aceita (a tropa nasce no portão e espera ali): o que fazer em seguida. Vai na
-## segunda linha do botão Comprar tropa, por isso é curto.
+## segunda linha do botão Comprar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
+## isso é curto.
 const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão: feche e toque nela"
-
-## O destino que o Comprar tropa mostra (GDD §5.1). Sem bandeira no Marco 1 (#233), é sempre este: a
-## tropa nasce no portão e fica parada até o jogador mandá-la.
-const DESTINO_NO_PORTAO := "A tropa espera no portão"
 ## O saldo visto antes da primeira conta: nenhum saldo de Comida é negativo.
 const SALDO_AINDA_NAO_VISTO := -1
 
@@ -74,7 +71,7 @@ func atualizar() -> void:
 		_saldo_visto = saldo
 		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
 		refeitos += 1
-	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, DESTINO_NO_PORTAO, _pode_repetir)
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _pode_repetir)
 
 
 ## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa

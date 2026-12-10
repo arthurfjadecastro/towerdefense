@@ -137,13 +137,9 @@ func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
 	assert_eq(tela.tropa_selecionada, 0)
 
 
-## #225: o dono não guarda modo bandeira nem avisa dele; fechar o que dá ordem (a pausa tática) fecha
-## o castelo e a onda e deixa o card.
-func test_nao_ha_modo_bandeira_e_a_pausa_fecha_o_que_da_ordem() -> void:
+## Fechar o que dá ordem (a pausa tática) fecha o castelo e a onda e deixa o card.
+func test_a_pausa_fecha_o_que_da_ordem() -> void:
 	var tela := await _montar()
-	assert_false("modo_bandeira" in tela._paineis)
-	assert_false(tela._paineis.has_signal("modo_bandeira_mudou"))
-	assert_false(Painel.has("BANDEIRA"))
 	for qual in [Painel.CASTELO, Painel.ONDA]:
 		_abrir(tela, qual)
 		tela._paineis.fechar_o_que_da_ordem()

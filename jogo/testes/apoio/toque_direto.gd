@@ -9,9 +9,10 @@
 ## desde o castelo maior do #201), bem abaixo da área de toque das tropas paradas no portão, que ficam no
 ## alto da caixa; e ainda dentro dela, com folga para o arredondamento.
 const FRACAO_DA_ALTURA_DO_CASTELO := 0.1
-## Um ponto no ar acima de um ponto do mapa, em u ao longo dos eixos da câmera (x para a direita, y para
-## cima), a partir do chão: onde ficava o centro do pano da bandeira até o #233.
-const NO_AR := Vector2(0.95, 3.825)
+## Quanto o ponto acima do chão sobe a partir do pé, em u ao longo dos eixos da câmera (x para a
+## direita, y para cima): a altura de uma tropa parada, onde ficava o centro do pano da bandeira até o
+## #233. Os testes do roteador medem com ele o mesmo trajeto de antes.
+const ACIMA_DO_CHAO := Vector2(0.95, 3.825)
 
 
 ## Um ponto do corpo do castelo perto da base, na frente, no meio.
@@ -24,9 +25,9 @@ static func tocar_no_castelo(tela: TelaPartida) -> void:
 	tela.tocar_no_mapa(ponto_do_castelo(tela))
 
 
-## Um ponto da tela no ar, acima de `ponto_do_mapa` (`NO_AR`): para os testes que provam que o toque ali é
-## toque no chão debaixo do dedo, não em quem está ao pé.
-static func ponto_no_ar(tela: TelaPartida, ponto_do_mapa: Vector2) -> Vector2:
+## O ponto da tela acima de `ponto_do_mapa` (`ACIMA_DO_CHAO`), onde nada é desenhado: o toque ali vale
+## pelo chão que está debaixo do dedo na tela, não por quem está no pé. Serve aos testes que provam isso.
+static func ponto_acima_do_chao(tela: TelaPartida, ponto_do_mapa: Vector2) -> Vector2:
 	var camera := tela.vista.camera
 	var pe := Vector3(ponto_do_mapa.x, 0.0, ponto_do_mapa.y)
-	return camera.unproject_position(pe + camera.global_basis.x * NO_AR.x + camera.global_basis.y * NO_AR.y)
+	return camera.unproject_position(pe + camera.global_basis.x * ACIMA_DO_CHAO.x + camera.global_basis.y * ACIMA_DO_CHAO.y)
