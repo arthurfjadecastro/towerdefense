@@ -80,9 +80,12 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# morrem pelas flechas. Vidas, antes 16, depois 15; abates, antes 6 ("2, 4, 0, 0"), depois 20
 	# ("2, 18, 0, 0"); atacaram sem bloqueio por onda, antes "0, 1", depois nenhum; passaram sem
 	# bloqueio por onda, antes "0, 4", depois nenhum. Nenhuma unidade perdida, como antes.
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): os mesmos 20 abates e 15 vidas,
+	# mas a infantaria, que bloqueia, abate mais e os arqueiros menos: abates por fonte, antes "2, 18, 0,
+	# 0", depois "7, 13, 0, 0". Nenhuma unidade perdida e ninguém ataca nem passa sem bloqueio, como antes.
 	assert_eq(a.vidas, 15)
 	assert_eq(a.registro.abates, 20)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 18, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "7, 13, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
@@ -136,12 +139,16 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# derrota: passo, antes 3772, depois 2874; abates, antes 16 ("6, 10, 0, 0"), depois 25 ("4, 21,
 	# 0, 0"); unidades perdidas por linha, antes "1, 0, 0", depois "3, 2, 0"; por linha do inimigo,
 	# antes "0, 1, 0" (um arqueiro inimigo), depois "5, 0, 0" (todas para a infantaria inimiga).
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): a tropa cai inteira e as vidas
+	# acabam mais cedo. Continua derrota: passo, antes 2874, depois 2270; abates, antes 25 ("4, 21, 0,
+	# 0"), depois 10 ("2, 8, 0, 0"); unidades perdidas por linha, antes "3, 2, 0", depois "3, 3, 0" (as
+	# seis); por linha do inimigo, antes "5, 0, 0", depois "6, 0, 0" (todas para a infantaria inimiga).
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 2874)
-	assert_eq(a.registro.abates, 25)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 21, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 2, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "5, 0, 0")
+	assert_eq(a.registro.passos, 2270)
+	assert_eq(a.registro.abates, 10)
+	assert_eq(a.registro.valor_de("abates por fonte"), "2, 8, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
@@ -202,9 +209,12 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# paradas no ponto. Abates, antes 0, depois 12; chegadas por rota, antes "5, 10, 5", depois "0,
 	# 18, 5" (18 da onda 1 pelo centro; da onda 2, só 5 pela rota 2 antes do fim); derrota, antes no
 	# passo 2694, depois no 2568.
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): continuam cruzando sem parar e
+	# chegam no mesmo passo 1011, com derrota no mesmo passo 2568. Abates, antes 12, depois 11; chegadas
+	# por rota, antes "0, 18, 5", depois "0, 19, 5" (o inimigo que não morre chega pelo centro).
 	assert_eq(a[2], 1011, "e chega no passo 1011")
-	assert_eq(pa.registro.abates, 12)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 18, 5")
+	assert_eq(pa.registro.abates, 11)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 19, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
 	assert_eq(pa.registro.passos, 2568)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())

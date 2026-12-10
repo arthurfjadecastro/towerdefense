@@ -79,6 +79,45 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 			anterior = ficha
 
 
+## #209 (pedido do John): vida e ataque das tropas reduzidos, sem arredondar. Antes: infantaria 200 e 20
+## (−10%), arqueiro 90 e 14 (−10%), cavalaria 320 e 26 (−20%).
+func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
+	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 12.6], &"cavalaria": [256.0, 20.8] }
+	for id: StringName in esperado:
+		var ficha := Catalogo.unidade(id)
+		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
+		assert_almost_eq(ficha.ataque, esperado[id][1], 0.0001, "ataque de %s" % id)
+
+
+## #209 (pedido do John): vida e ataque de todos os inimigos +25%, sem arredondar. Antes, por nível:
+## infantaria 100 e 12, 170 e 16, 230 e 20; arqueiro 70 e 10, 110 e 13, 180 e 16; cavalaria 120 e 14,
+## 200 e 18, 270 e 22.
+func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
+	var esperado := {
+		"infantaria": [[125.0, 15.0], [212.5, 20.0], [287.5, 25.0]],
+		"arqueiro": [[87.5, 12.5], [137.5, 16.25], [225.0, 20.0]],
+		"cavalaria": [[150.0, 17.5], [250.0, 22.5], [337.5, 27.5]],
+	}
+	for linha: String in esperado:
+		for nivel in [1, 2, 3]:
+			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
+			assert_almost_eq(ficha.vida, esperado[linha][nivel - 1][0], 0.0001, "vida de %s" % ficha.id)
+			assert_almost_eq(ficha.ataque, esperado[linha][nivel - 1][1], 0.0001, "ataque de %s" % ficha.id)
+
+
+## #209: o balanceamento mexe só em vida e ataque; a defesa de todos fica como era.
+func test_a_defesa_de_ninguem_mudou() -> void:
+	var esperado := {
+		&"infantaria": 20.0, &"arqueiro": 0.0, &"cavalaria": 25.0,
+		&"fraco_infantaria_1": 10.0, &"fraco_infantaria_2": 25.0, &"fraco_infantaria_3": 40.0,
+		&"fraco_arqueiro_1": 0.0, &"fraco_arqueiro_2": 10.0, &"fraco_arqueiro_3": 20.0,
+		&"fraco_cavalaria_1": 15.0, &"fraco_cavalaria_2": 30.0, &"fraco_cavalaria_3": 45.0,
+	}
+	assert_eq(esperado.size(), Catalogo.TROPAS.size() + Catalogo.INIMIGOS.size(), "todas as fichas")
+	for id: StringName in esperado:
+		assert_eq(Catalogo.unidade(id).defesa, esperado[id], "defesa de %s" % id)
+
+
 func test_toda_ficha_de_unidade_tem_numeros_validos() -> void:
 	for id: StringName in Catalogo.TROPAS + Catalogo.INIMIGOS:
 		var ficha := Catalogo.unidade(id)

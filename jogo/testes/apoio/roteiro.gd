@@ -77,7 +77,12 @@ static func _fichas(ids: String, ficha_de: Callable) -> Array[FichaUnidade]:
 const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
-const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
+## Mudou no #209: antes as ondas 3, 6 e 9; depois da 2 à 9 (a 10 não, para a partida não encurtar no
+## fim). Com tropas mais fracas e inimigos mais fortes os abates caíram, e o Ouro deles mais o das três
+## antecipações (189 na fase de ensaio) não pagava a segunda torre (300, com 50 de sobra da primeira e da
+## evolução). O extra da antecipação vem da ficha da onda, não do equilíbrio: com oito antecipações o
+## Ouro paga a segunda torre no passo 8700 (8000 na tela).
+const ANTECIPADAS := { 2: &"botao", 3: &"botao", 4: &"botao", 5: &"botao", 6: &"toque_duplo", 7: &"botao", 8: &"botao", 9: &"botao" }
 ## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
 const ONDA_DA_ORDEM := 5
 ## A tropa que o roteiro compra para a ordem quando nenhuma está viva: a menor tropa válida, 2 arqueiros

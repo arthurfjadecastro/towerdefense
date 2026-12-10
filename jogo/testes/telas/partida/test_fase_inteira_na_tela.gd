@@ -528,6 +528,8 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	gut.p("torres pela tela: %s; compras de tropa %d" % [", ".join(torres), r.tropas_compradas])
 	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
+	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
+	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
@@ -602,6 +604,9 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 ## abates (no passo 8600 de uns 14900); a terceira não chega. Antes "mais de 40 amostras com as três
 ## torres" e "mais de 120 pares" (as três desde o começo); depois 75 amostras, 32 com duas torres e 107
 ## pares: "mais de 20 com mais de uma torre" e "mais de 90 pares".
+## Mudou no #209: com tropas mais fracas e inimigos mais fortes o roteiro antecipa as ondas 2 a 9 para o
+## Ouro pagar a segunda torre (`Roteiro.ANTECIPADAS`); ela sai no passo 8000. Antes 75
+## amostras, 32 com duas torres e 107 pares; depois 68, 28 e 96. Os limites não mudam.
 func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
 	var j: Jogo = await _jogo_pronto()
 	gut.p("amostras %d, com mais de uma torre %d, pares %d" % [j.amostras, j.amostras_com_mais_de_uma_torre, j.pares])

@@ -16,16 +16,34 @@ func _tempo_da_torre(nivel: FichaNivelTorre, alvo: FichaUnidade) -> float:
 	return Dano.golpes_para_matar(alvo.vida, dano) * nivel.intervalo
 
 
+## O motivo das metas suspensas no #209: o John pôs tropas mais fracas e inimigos mais fortes e decidiu
+## na issue que as metas são refeitas depois do teste. Cada uma prende o valor de hoje (uma regressão
+## aparece), fica pendente e mantém a meta e a faixa escritas.
+const REFEITAS_NO_209 := "metas refeitas depois do teste, decisão do John na #209"
+
+
+## Meta M1: a infantaria mata o caso base em 5 a 7 s. Suspensa no #209.
 func test_m1_infantaria_mata_o_caso_base_em_5_a_7_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(&"infantaria"), Catalogo.unidade(BASE)), 5.0, 7.0)
+	var tempo := _tempo(Catalogo.unidade(&"infantaria"), Catalogo.unidade(BASE))
+	# Mudou no #209: infantaria com −10% de ataque e caso base com +25% de vida; antes 6 s, depois 8 s.
+	assert_almost_eq(tempo, 8.0, 0.001)
+	pending("meta de 5 a 7 s: %s (medido 8 s)" % REFEITAS_NO_209)
 
 
+## Meta M2: o arqueiro mata o caso base em 7 a 9 s. Suspensa no #209.
 func test_m2_arqueiro_mata_o_caso_base_em_7_a_9_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(&"arqueiro"), Catalogo.unidade(BASE)), 7.0, 9.0)
+	var tempo := _tempo(Catalogo.unidade(&"arqueiro"), Catalogo.unidade(BASE))
+	# Mudou no #209: arqueiro com −10% de ataque e caso base com +25% de vida; antes 8 s, depois 11 s.
+	assert_almost_eq(tempo, 11.0, 0.001)
+	pending("meta de 7 a 9 s: %s (medido 11 s)" % REFEITAS_NO_209)
 
 
+## Meta M3: a cavalaria mata o caso base em 4 a 5 s. Suspensa no #209.
 func test_m3_cavalaria_mata_o_caso_base_em_4_a_5_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(&"cavalaria"), Catalogo.unidade(BASE)), 4.0, 5.0)
+	var tempo := _tempo(Catalogo.unidade(&"cavalaria"), Catalogo.unidade(BASE))
+	# Mudou no #209: cavalaria com −20% de ataque e caso base com +25% de vida; antes 5 s, depois 7 s.
+	assert_almost_eq(tempo, 7.0, 0.001)
+	pending("meta de 4 a 5 s: %s (medido 7 s)" % REFEITAS_NO_209)
 
 
 ## Meta M4: a torre base mata o caso base em 3 a 4 s (docs/STATUS_V0.md). Suspensa no #202: o John pôs a
@@ -34,7 +52,9 @@ func test_m3_cavalaria_mata_o_caso_base_em_4_a_5_s() -> void:
 func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	var tempo := _tempo_da_torre(Catalogo.torre().niveis[0], Catalogo.unidade(BASE))
 	# Mudou no #202: torre com metade do ataque; antes 4,0 s, depois 8,0 s.
-	assert_almost_eq(tempo, 8.0, 0.001)
+	# Mudou no #209: a torre não muda, mas o caso base ganhou +25% de vida (100 para 125); antes 8,0 s,
+	# depois 10,0 s.
+	assert_almost_eq(tempo, 10.0, 0.001)
 	pending("meta de 3 a 4 s a refazer depois do teste do pacote (decisão do John na #202)")
 
 
@@ -48,13 +68,25 @@ func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:
 		assert_between(t3 / t1, 2.5, 3.3, "nível 3 do fraco de %s" % linha)
 
 
+## Meta M6: o caso base mata uma infantaria em 18 a 22 s. Suspensa no #209.
 func test_m6_caso_base_mata_uma_infantaria_em_18_a_22_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"infantaria")), 18.0, 22.0)
+	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"infantaria"))
+	# Mudou no #209: caso base com +25% de ataque e infantaria com −10% de vida; antes 20 s, depois 15 s.
+	assert_almost_eq(tempo, 15.0, 0.001)
+	pending("meta de 18 a 22 s: %s (medido 15 s)" % REFEITAS_NO_209)
 
 
+## Meta M7: o caso base mata um arqueiro em 7 a 9 s. Suspensa no #209.
 func test_m7_caso_base_mata_um_arqueiro_em_7_a_9_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"arqueiro")), 7.0, 9.0)
+	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"arqueiro"))
+	# Mudou no #209: caso base com +25% de ataque e arqueiro com −10% de vida; antes 8 s, depois 6 s.
+	assert_almost_eq(tempo, 6.0, 0.001)
+	pending("meta de 7 a 9 s: %s (medido 6 s)" % REFEITAS_NO_209)
 
 
+## Meta M8: o caso base mata uma cavalaria em 30 a 36 s. Suspensa no #209.
 func test_m8_caso_base_mata_uma_cavalaria_em_30_a_36_s() -> void:
-	assert_between(_tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"cavalaria")), 30.0, 36.0)
+	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"cavalaria"))
+	# Mudou no #209: caso base com +25% de ataque e cavalaria com −20% de vida; antes 34 s, depois 22 s.
+	assert_almost_eq(tempo, 22.0, 0.001)
+	pending("meta de 30 a 36 s: %s (medido 22 s)" % REFEITAS_NO_209)

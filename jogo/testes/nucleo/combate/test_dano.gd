@@ -20,6 +20,13 @@ func test_dano_nunca_fica_abaixo_de_1() -> void:
 	assert_almost_eq(Dano.por_golpe(0.0, 0.0), 1.0, 0.0001)
 
 
+## #209: ataques com decimal (12,6 do arqueiro) entram na conta sem arredondar, e o mínimo de 1 vale
+## também para eles.
+func test_ataque_com_decimal_sem_arredondar_e_com_minimo_1() -> void:
+	assert_almost_eq(Dano.por_golpe(12.6, 10.0), 11.4545, 0.0001)
+	assert_almost_eq(Dano.por_golpe(0.6, 100.0), 1.0, 0.0001)
+
+
 func test_defesa_nunca_zera_o_dano() -> void:
 	assert_gt(Dano.por_golpe(100.0, 200.0), 1.0)
 

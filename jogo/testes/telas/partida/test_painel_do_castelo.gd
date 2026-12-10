@@ -87,6 +87,23 @@ func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> vo
 	assert_eq(_no("BotaoRepetir").text, "Repetir")
 
 
+## Com as fichas reais (#209), a carta mostra vida e ataque arredondados: o ataque 12,6 do arqueiro
+## aparece como 13 e o 20,8 da cavalaria como 21, sem casa decimal.
+func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var fichas: Array[FichaUnidade] = []
+	for id in Catalogo.TROPAS:
+		fichas.append(Catalogo.unidade(id))
+	_painel = PainelDoCastelo.new()
+	vp.add_child(_painel)
+	_painel.montar(fichas)
+	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 180 · Atq 18 · Def 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 81 · Atq 13 · Def 0")
+	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 256 · Atq 21 · Def 25")
+
+
 func test_comprar_tropa_mostra_o_custo_da_montagem_e_o_destino() -> void:
 	_montar()
 	_tocar_carta(0, 2)

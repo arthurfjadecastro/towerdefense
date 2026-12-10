@@ -221,6 +221,8 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 			r.comida_por_antecipacao, r.ouro_por_antecipacao])
 	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
+	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
+	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
@@ -339,10 +341,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# três torres e tropas nas três rotas (930). Continua derrota, mais cedo: passo, antes 4078, depois
 	# 3168; ondas, antes 3, depois 2; abates, antes 58 ("29, 19, 0, 10"), depois 21 ("10, 4, 0, 7": 7 da
 	# torre); vidas perdidas por onda, antes "0, 15, 4, 1", depois "0, 17, 3" (a onda 1 tira 17).
+	# Mudou no #209: tropas mais fracas (infantaria e arqueiro −10%, cavalaria −20% em vida e ataque) e
+	# inimigos com +25%; o roteiro passou a antecipar as ondas 2 a 9 (antes 3, 6 e 9), e a onda 2 começa
+	# antecipada no passo 1800. Continua derrota, mais cedo: passo, antes 3168, depois 2620; ondas, 2 como
+	# antes; abates, antes 21 ("10, 4, 0, 7"), depois 8 ("2, 3, 0, 3": 3 da torre); vidas perdidas por
+	# onda, antes "0, 17, 3", depois "0, 20" (a onda 1 tira as 20). Só com os dados novos, sem mexer no
+	# roteiro, dava o mesmo passo 2620 e "0, 20", com abates "1, 2, 0, 2".
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3168)
+	assert_eq(r.passos, 2620)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(r.valor_de("abates por fonte"), "10, 4, 0, 7")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 17, 3")
+	assert_eq(r.valor_de("abates por fonte"), "2, 3, 0, 3")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 20")
 	assert_eq(r.evolucoes_de_torre, 1)
