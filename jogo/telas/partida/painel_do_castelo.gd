@@ -275,7 +275,7 @@ func _atualizar_o_comprar() -> void:
 	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
 	if pode != _comprar_em_destaque:
 		_comprar_em_destaque = pode
-		_destacar(_botao_comprar, pode)
+		_destacar(_botao_comprar, pode, false)
 		var letra := COR_DO_TEXTO_DA_ABA_EM_DESTAQUE if pode else COR_DO_TEXTO_DA_CARTA
 		for rotulo in [_acao_do_comprar, _destino_do_comprar]:
 			rotulo.add_theme_color_override("font_color", letra)
@@ -350,13 +350,17 @@ func _fundo_de(botao: Button) -> Color:
 	return estilo.bg_color
 
 
-## O fundo dourado cheio e a letra escura (a aba selecionada, o Comprar tropa ligado), ou o do tema.
-func _destacar(botao: Button, em_destaque: bool) -> void:
+## O fundo dourado cheio (a aba selecionada, o Comprar tropa ligado), ou o do tema. Com `letra`, a
+## letra do botão fica escura; o Comprar tropa não usa: a letra dele é a dos rótulos de dentro, e a do
+## botão fica transparente (`_esconder_o_texto_do_botao`).
+func _destacar(botao: Button, em_destaque: bool, letra := true) -> void:
 	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
 		if em_destaque:
 			botao.add_theme_stylebox_override(estado, _estilo_em_destaque)
 		else:
 			botao.remove_theme_stylebox_override(estado)
+	if not letra:
+		return
 	for cor in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 		if em_destaque:
 			botao.add_theme_color_override(cor, COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)

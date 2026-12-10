@@ -564,6 +564,22 @@ func test_comprar_ligado_fica_em_destaque_e_desligado_nao() -> void:
 	assert_ne(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)
 
 
+## O `text` do Comprar tropa só guarda as duas linhas: quem desenha são os rótulos de dentro. Em
+## destaque ou não, a letra do próprio botão continua transparente (senão o texto sai duas vezes).
+func test_o_texto_guardado_no_comprar_nunca_aparece() -> void:
+	_montar()
+	var botao := _no("BotaoComprarTropa") as Button
+	for estado in ["desligado", "ligado", "desligado de novo"]:
+		match estado:
+			"ligado":
+				_tocar_carta(0, 2)
+			"desligado de novo":
+				_painel.atualizar(100, false, 0, NO_PORTAO)
+		for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+				"font_hover_pressed_color", "font_disabled_color"]:
+			assert_eq(botao.get_theme_color(cor).a, 0.0, "%s: %s" % [estado, cor])
+
+
 ## A brecha que havia (`carregar` sem conferir as fichas) fechou: a montagem não recebe ficha do
 ## inimigo, e o botão segue pelo que ela tem.
 func test_a_montagem_nao_aceita_ficha_do_inimigo_e_o_botao_segue_o_que_ela_tem() -> void:
