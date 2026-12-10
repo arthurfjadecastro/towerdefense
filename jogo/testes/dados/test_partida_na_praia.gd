@@ -239,10 +239,15 @@ func _praia_com_torres() -> Partida:
 	return partida
 
 
-func test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel() -> void:
+## Âncora do que a torre sozinha faz hoje na fase real: atira, fere e a partida é reproduzível. Que a
+## flecha abate e o abate é creditado à torre é regra do núcleo, provada com fichas de fábrica em
+## `nucleo/sistemas/test_disparo_da_torre.gd` (`test_cada_flecha_tira_10_e_o_inimigo_morre_com_a_decima`).
+## Mudou no #209: antes `test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel`; com inimigos de 25%
+## mais vida a torre evoluída uma vez não abate mais ninguém da onda 1.
+func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	var a := _praia_com_torres()
 	var b := _praia_com_torres()
-	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], 0, "a torre abate")
+	assert_gt(a.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0, "a torre fere")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
 	assert_eq(a.registro.valor_de("torres construídas"), "1")
 	assert_eq(a.registro.evolucoes_de_torre, 1)
@@ -253,11 +258,16 @@ func test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel() -> void:
 	# Mudou no #208: a torre evolui uma vez só (o Ouro inicial passou de 1000 para 500): com uma flecha a
 	# menos por disparo, dano da torre, antes 1014,5, depois 703,6; o resto igual (em curso no passo 2000,
 	# 4 vidas, 6 abates da torre, chegadas "0, 16, 0").
-	assert_eq(a.relogio.passo, 2000)
-	assert_eq(a.vidas, 4)
-	assert_eq(a.registro.abates, 6)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 703.6")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 16, 0")
+	# Mudou no #209: inimigos com 25% mais de vida; antes 6 abates e 703,6 de dano (1014,5 era antes do
+	# #208, com duas evoluções), depois 0 abates e 656,4 de dano. Sem abate, os 20 que chegam pela rota B
+	# tiram as 20 vidas: antes em curso no passo 2000 com 4 vidas e chegadas "0, 16, 0", depois derrota no
+	# passo 1770 com 0 vidas e chegadas "0, 20, 0".
+	assert_eq(a.estado, Partida.Estado.DERROTA)
+	assert_eq(a.relogio.passo, 1770)
+	assert_eq(a.vidas, 0)
+	assert_eq(a.registro.abates, 0)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 656.4")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 20, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
