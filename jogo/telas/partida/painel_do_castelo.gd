@@ -44,7 +44,10 @@ const ALTURA_DO_PRESET := 150
 const ALTURA_DO_LUGAR := 120
 const LUGARES_POR_LINHA := 5
 const TAMANHO_DO_NOME_NO_LUGAR := 28
-const TAMANHO_DA_MARCA_DO_LUGAR := 26
+## O "×" do lugar ocupado: grande o bastante para dizer que tocar tira a unidade.
+const TAMANHO_DA_MARCA_DO_LUGAR := 32
+## A largura da caixa do "×", contada da borda direita do lugar (a margem do lugar fica de fora).
+const LARGURA_DA_MARCA_DO_LUGAR := 28
 const MARGEM_DO_LUGAR := 8
 const LARGURA_DO_BOTAO_DO_TOPO := 190
 const MARGEM := 6
@@ -64,7 +67,7 @@ const FUNCAO_DA_LINHA := {
 }
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 const COR_DO_MODO_SALVAR := Color(0.6, 1, 0.65)
-## A aba selecionada: o dourado da borda dos botões, cheio, com a letra escura.
+## A aba selecionada e o Comprar tropa ligado: o dourado da borda dos botões, cheio, com a letra escura.
 const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
 const COR_DO_TEXTO_DA_ABA_EM_DESTAQUE := Color(0.12, 0.1, 0.08)
 ## O lugar vazio: só o contorno, apagado, com o número dele.
@@ -113,14 +116,15 @@ var _botoes_dos_lugares: Array[Button] = []
 var _linhas_nos_lugares: Array[int] = []
 ## Um estilo por tipo de unidade (e o do vazio, em -1), feitos uma vez.
 var _estilos_dos_lugares := {}
-var _rotulo_do_aviso: Label
 var _botao_limpar: Button
 var _botao_repetir: Button
 var _botao_comprar: Button
 var _acao_do_comprar: Label
 var _destino_do_comprar: Label
-## Texto que toma o lugar dos lugares (vazios, logo depois da compra) até a próxima ação no painel:
-## a tropa que espera no portão.
+## Se o Comprar tropa está com o fundo de destaque (ligado).
+var _comprar_em_destaque := false
+## Texto que toma a segunda linha do Comprar tropa (com a montagem vazia, logo depois da compra) até a
+## próxima ação no painel: a tropa que espera no portão.
 var _aviso := ""
 var _botao_salvar: Button
 ## Só refaz os textos e os estados quando algo que eles mostram mudou.
@@ -244,19 +248,24 @@ func aba() -> Aba:
 	return _aba
 
 
-## Troca a aba. A montagem fica como está; nada é comprado. As duas abas têm a mesma altura.
+## Troca a aba. A montagem fica como está; nada é comprado. As duas abas têm a mesma altura. Sai do
+## modo salvar: ao voltar, os presets carregam, não gravam por cima.
 func mostrar_aba(qual: Aba) -> void:
 	_conteudo_das_evolucoes.custom_minimum_size.y = _conteudo_das_tropas.get_combined_minimum_size().y
 	_aba = qual
 	_conteudo_das_tropas.visible = qual == Aba.TROPAS
 	_conteudo_das_evolucoes.visible = qual == Aba.EVOLUCOES
 	for i in _botoes_das_abas.size():
-		_destacar_a_aba(_botoes_das_abas[i], i == qual)
+		_destacar(_botoes_das_abas[i], i == qual)
+	if _modo_salvar:
+		_modo_salvar = false
+		_sujo = true
+		_atualizar_tudo()
 
 
-## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. O texto ocupa o
-## lugar dos lugares (vazios depois da compra) e sai na próxima ação no painel (carta, lugar, preset,
-## Repetir, Limpar) ou ao fechá-lo.
+## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. Com a montagem
+## vazia, o texto vai na segunda linha do Comprar tropa e sai na próxima ação no painel (carta, lugar,
+## preset, Repetir, Limpar) ou ao fechá-lo. Os lugares continuam à vista.
 func mostrar_aviso(texto: String) -> void:
 	_aviso = texto
 	_sujo = true
@@ -404,11 +413,18 @@ func _atualizar_o_comprar() -> void:
 	if quantas > 0:
 		acao = "%s · %d de Comida" % [TEXTO_DO_COMPRAR, _composicao.custo()]
 	var detalhe := _destino
-	if not pode:
-		if quantas == 0:
+	if not _aviso.is_empty() and quantas == 0:
+		detalhe = _aviso
+	elif not pode:
+		var faltam := Composicao.MINIMO_DE_UNIDADES - quantas
+		# Sem Comida para chegar ao mínimo (nem com a carta mais barata), pedir unidades seria pedir o
+		# impossível: o motivo é a Comida.
+		if faltam > 0 and _composicao.custo() + faltam * _menor_custo_das_cartas() > _saldo:
+			detalhe = MOTIVO_DO_SALDO
+		elif quantas == 0:
 			detalhe = MOTIVO_DE_NENHUMA % Composicao.MINIMO_DE_UNIDADES
-		elif quantas < Composicao.MINIMO_DE_UNIDADES:
-			detalhe = MOTIVO_DE_FALTAR % Textos.contagem(Composicao.MINIMO_DE_UNIDADES - quantas, "unidade")
+		elif faltam > 0:
+			detalhe = MOTIVO_DE_FALTAR % Textos.contagem(faltam, "unidade")
 		elif _composicao.custo() > _saldo:
 			detalhe = MOTIVO_DO_SALDO
 	PecasDePainel.atribuir(_botao_comprar, acao + "\n" + detalhe)
@@ -416,15 +432,24 @@ func _atualizar_o_comprar() -> void:
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
 	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
+	if pode != _comprar_em_destaque:
+		_comprar_em_destaque = pode
+		_destacar(_botao_comprar, pode)
+		var letra := COR_DO_TEXTO_DA_ABA_EM_DESTAQUE if pode else COR_DO_TEXTO_DA_CARTA
+		for rotulo in [_acao_do_comprar, _destino_do_comprar]:
+			rotulo.add_theme_color_override("font_color", letra)
 
 
-## Cada lugar mostra a sua vaga: o nome e a cor do tipo, com o "×", ou o número, apagado. O aviso
-## do portão toma o lugar deles até a próxima ação.
+func _menor_custo_das_cartas() -> int:
+	var menor := 0
+	for ficha in _cartas:
+		if menor == 0 or ficha.custo_comida < menor:
+			menor = ficha.custo_comida
+	return menor
+
+
+## Cada lugar mostra a sua vaga: o nome e a cor do tipo, com o "×", ou o número, apagado.
 func _atualizar_os_lugares() -> void:
-	var com_aviso := not _aviso.is_empty()
-	_lugares.visible = not com_aviso
-	_rotulo_do_aviso.visible = com_aviso
-	PecasDePainel.atribuir(_rotulo_do_aviso, _aviso)
 	var vagas := _composicao.vagas()
 	for i in vagas.size():
 		var ficha := vagas[i]
@@ -489,7 +514,8 @@ func _fundo_de(botao: Button) -> Color:
 	return estilo.bg_color
 
 
-func _destacar_a_aba(botao: Button, em_destaque: bool) -> void:
+## O fundo dourado cheio e a letra escura (a aba selecionada, o Comprar tropa ligado), ou o do tema.
+func _destacar(botao: Button, em_destaque: bool) -> void:
 	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
 		if em_destaque:
 			botao.add_theme_stylebox_override(estado, _estilo_da_aba_em_destaque)
@@ -535,15 +561,12 @@ func _conteudo(nome: String, pai: Control, dono: Node) -> VBoxContainer:
 	return conteudo
 
 
-## Os 10 lugares em 2 linhas de 5 e o aviso do portão, no mesmo espaço, de altura fixa.
+## Os 10 lugares em 2 linhas de 5.
 func _montar_os_lugares(pai: Control, dono: Node) -> void:
-	var area := MarginContainer.new()
-	area.custom_minimum_size.y = 2 * ALTURA_DO_LUGAR + SEPARACAO
-	pai.add_child(area)
 	_lugares = VBoxContainer.new()
 	_lugares.name = "Lugares"
 	_lugares.add_theme_constant_override("separation", SEPARACAO)
-	area.add_child(_lugares)
+	pai.add_child(_lugares)
 	var linha: HBoxContainer
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		if i % LUGARES_POR_LINHA == 0:
@@ -552,10 +575,6 @@ func _montar_os_lugares(pai: Control, dono: Node) -> void:
 			_lugares.add_child(linha)
 		_botoes_dos_lugares.append(_lugar(i, linha, dono))
 		_linhas_nos_lugares.append(-2)
-	_rotulo_do_aviso = PecasDePainel.rotulo("AvisoDoPainel", TAMANHO_DO_TEXTO, area, dono)
-	_rotulo_do_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rotulo_do_aviso.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_rotulo_do_aviso.visible = false
 
 
 ## Um lugar é um botão: o texto é o nome do tipo ou o número; o "×" é um rótulo pequeno no canto.
@@ -580,7 +599,7 @@ func _lugar(indice: int, pai: Control, dono: Node) -> Button:
 	marca.add_theme_color_override("font_outline_color", COR_DO_CONTORNO_DO_NOME)
 	marca.add_theme_constant_override("outline_size", CONTORNO_DO_NOME)
 	marca.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	marca.offset_left = -28
+	marca.offset_left = -LARGURA_DA_MARCA_DO_LUGAR - MARGEM_DO_LUGAR
 	marca.offset_right = -MARGEM_DO_LUGAR
 	marca.offset_top = 0
 	marca.visible = false

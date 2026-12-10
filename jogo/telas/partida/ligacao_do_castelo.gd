@@ -5,8 +5,9 @@ extends RefCounted
 ## a partida e a partida não conhece o painel. Também esconde a etiqueta `Castelo` do mapa enquanto o
 ## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
-## Depois de uma compra com a bandeira no portão (a tropa espera ali): o que fazer em seguida.
-const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
+## Depois de uma compra com a bandeira no portão (a tropa espera ali): o que fazer em seguida. Vai na
+## segunda linha do botão Comprar tropa, por isso é curto.
+const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão: feche e toque nela"
 
 ## O jogador pediu para definir a bandeira: a tela fecha o painel e entra no modo bandeira.
 signal bandeira_pedida

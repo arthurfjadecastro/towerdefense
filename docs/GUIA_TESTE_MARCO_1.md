@@ -70,7 +70,7 @@ Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou liga
    - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
 5. Quando não dá para comprar, o botão fica apagado e diz o que falta: **Escolha 2 unidades**, **Escolha mais 1 unidade** ou **Falta Comida**.
 6. A tropa sai com as unidades na ordem dos lugares, sem os vazios.
-7. Comprou com a bandeira no portão? No lugar dos lugares aparece o aviso: **Tropa no portão. Feche, toque nela e depois toque na rota.** Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
+7. Comprou com a bandeira no portão? Embaixo do **Comprar tropa** aparece o aviso **Tropa no portão: feche e toque nela**. Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
 8. O painel continua aberto, com os lugares vazios, para a próxima compra. Toque em **Fechar** para sair.
 
 Carta vermelha: falta Comida. Carta apagada: os 10 lugares estão ocupados.

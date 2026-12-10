@@ -449,16 +449,15 @@ func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 
 # --- T13 (#166): a tropa que espera no portão ---
 
-const AVISO := "Tropa no portão. Feche, toque nela\ne depois toque na rota."
+const AVISO := "Tropa no portão: feche e toque nela"
 const ROTA_A := Vector2(0, -15)
 const ROTA_B := Vector2(-15, 0)
 const ROTA_C := Vector2(15, 0)
 
 
-## O aviso, se está à vista; senão, vazio.
+## A segunda linha do Comprar tropa, onde o aviso aparece.
 func _texto_do_alto(tela: TelaPartida) -> String:
-	var rotulo: Label = tela.get_node("%AvisoDoPainel")
-	return rotulo.text if rotulo.is_visible_in_tree() else ""
+	return MontagemPelaTela.botao_de_comprar(tela).find_child("Detalhe", true, false).text
 
 
 func _centro_da_tropa(tela: TelaPartida, tropa: Tropa) -> Vector2:
@@ -478,7 +477,7 @@ func test_o_aviso_sai_na_proxima_acao_no_painel() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	_carta(tela, 1)
-	assert_eq(_texto_do_alto(tela), "")
+	assert_ne(_texto_do_alto(tela), AVISO)
 	assert_eq(_painel(tela).composicao().quantidade(), 1, "os lugares voltam, com a unidade tocada")
 
 
@@ -495,7 +494,7 @@ func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
 	tela.partida.mover_bandeira(ROTA_A)
 	_comprar_duas_infantarias(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
-	assert_eq(_texto_do_alto(tela), "")
+	assert_ne(_texto_do_alto(tela), AVISO)
 	assert_true(tela.get_node("%Lugar0").is_visible_in_tree(), "os lugares vazios à vista")
 
 
@@ -522,15 +521,19 @@ func test_o_aviso_cabe_na_largura_e_na_altura_do_texto_nas_quatro_alturas() -> v
 		_comprar_duas_infantarias(tela)
 		tela._process(0.05)
 		await wait_process_frames(2)
-		var rotulo: Label = tela.get_node("%AvisoDoPainel")
+		var botao := MontagemPelaTela.botao_de_comprar(tela)
+		var rotulo: Label = botao.find_child("Detalhe", true, false)
 		var contexto := "altura %d" % altura
-		assert_eq(rotulo.get_line_count(), 2, contexto)
+		assert_eq(rotulo.text, AVISO, contexto)
+		assert_eq(rotulo.get_line_count(), 1, contexto)
 		var fonte := rotulo.get_theme_font("font")
 		var tamanho := rotulo.get_theme_font_size("font_size")
-		for linha in AVISO.split("
-"):
-			assert_lte(fonte.get_string_size(linha, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x, rotulo.get_global_rect().size.x, contexto + ": " + linha)
-		assert_lte(rotulo.get_minimum_size().y, rotulo.get_global_rect().size.y + 1.0, contexto)
+		assert_gte(tamanho, 26, contexto)
+		assert_lte(fonte.get_string_size(AVISO, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x, rotulo.get_global_rect().size.x, contexto)
+		assert_lte(rotulo.get_global_rect().end.x, botao.get_global_rect().end.x, contexto)
+		assert_lte((botao.get_child(0) as Control).get_global_rect().size.y, botao.get_global_rect().size.y, contexto)
+		for i in Composicao.MAXIMO_DE_UNIDADES:
+			assert_true(tela.get_node("%" + "Lugar%d" % i).is_visible_in_tree(), contexto + ": lugar %d à vista" % i)
 
 
 ## O caminho que o John descreveu, só por toques: comprar com a bandeira no portão, fechar, tocar na
