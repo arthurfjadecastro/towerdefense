@@ -41,6 +41,7 @@ class Painel:
     homologacoes: dict[int, list[Homologacao]] = field(default_factory=dict)
     alertas: list[str] = field(default_factory=list)
     link_dia: str | None = None
+    link_falhou: bool = False  # a consulta do link de teste foi recusada (na nuvem, HTTP 403): só ele ficou de fora (#228)
     ultimo_build: dict | None = None
     erro: str | None = None
     abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
@@ -164,6 +165,9 @@ ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-art
 # As listas sem as quais o painel não se monta: lentas, viram `p.erro`, como antes do #194.
 # As issues do marco não estão aqui: lentas, só elas ficam de fora (#211).
 _ESSENCIAIS = ('runs', 'pages', 'prs')
+# Na nuvem, o proxy recusa a consulta das páginas de teste (HTTP 403): a recusa (erro que não é
+# lentidão) só dela não derruba a coleta; o link de teste fica de fora, com este aviso (#228).
+AVISO_SEM_LINK = 'Link de teste não pôde ser buscado'
 
 
 @dataclass
@@ -235,13 +239,16 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
         caminhos['marco'] = f'{base}/issues?labels={etiqueta}&state=all&per_page=100'
     nomes = list(caminhos)
     try:
-        vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA))), None
+        vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA,
+                                                      opcionais={caminhos['pages']}))), None
     except GitHubIndisponivel as e:
         vieram, falha = {nomes[i]: r for i, r in getattr(e, 'parcial', {}).items()}, e
     if 'runs' in vieram:
         execucoes = (vieram['runs'] or {}).get('workflow_runs') or []
         p.ultimo_build = execucoes[0] if execucoes else None
-    if 'pages' in vieram:
+    if isinstance(vieram.get('pages'), GitHubIndisponivel):  # recusada: só o link fica de fora (#228)
+        p.link_falhou = True
+    elif 'pages' in vieram:
         p.link_dia = (vieram['pages'] or {}).get('html_url')
     if _derruba_a_coleta(falha, vieram):  # o que já veio aparece, inclusive o andamento do marco
         # Os PRs não: sem a origem (Etapa 2), um PR do John pareceria do agente ("Homologar").
@@ -291,7 +298,8 @@ def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
 
 def _derruba_a_coleta(falha: Exception | None, vieram: dict) -> bool:
     """Erro que não é lentidão derruba a coleta (vira `p.erro`). Lentidão só derruba se faltou uma
-    das listas essenciais (build, link, PRs); nas outras, só a parte delas fica de fora."""
+    das listas essenciais (build, link, PRs); nas outras, só a parte delas fica de fora. A recusa só do
+    link de teste não chega aqui: vem como resposta do lote (`opcionais`) e vira `p.link_falhou` (#228)."""
     if falha is None:
         return False
     if isinstance(falha, GitHubLento):
@@ -872,6 +880,8 @@ def renderizar(p: Painel) -> str:
         linhas.append(f'ALERTA             {aviso}')
     if p.link_dia:
         linhas.append(f'NOVO PARA TESTAR   {p.link_dia}')
+    elif p.link_falhou:
+        linhas.append(f'ALERTA             {AVISO_SEM_LINK}')
     for pr in p.prs:
         if 'homologacao' in _labels(pr):
             linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")

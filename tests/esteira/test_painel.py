@@ -1409,9 +1409,10 @@ def _de_pr(caminho):
 
 class TodasNoLote(FakeGitHub):
     """Como o cliente de verdade quando todas as chamadas do lote já começaram: uma falha não
-    impede as outras; levanta a primeira falha (a que não é lentidão vence) com `parcial`."""
+    impede as outras; levanta a primeira falha (a que não é lentidão vence) com `parcial`. A recusa
+    de um caminho `opcionais` vem no lugar da resposta (#228)."""
 
-    def get_varios(self, caminhos, limite=None):
+    def get_varios(self, caminhos, limite=None, opcionais=()):
         if caminhos:
             self.lotes.append(list(caminhos))
         respostas_, erros = {}, {}
@@ -1419,6 +1420,9 @@ class TodasNoLote(FakeGitHub):
             try:
                 respostas_[i] = self.get(c, limite)
             except Exception as erro:
+                if c in opcionais and isinstance(erro, GitHubIndisponivel) and not isinstance(erro, GitHubLento):
+                    respostas_[i] = erro
+                    continue
                 erros[i] = erro
         if erros:
             nao_lentos = [i for i in sorted(erros) if not isinstance(erros[i], GitHubLento)]
@@ -2039,3 +2043,109 @@ class TestRevisaoDirigida(unittest.TestCase):
         p = coletar(FakeGitHub(respostas(extra={('GET', caminho): prs, pagina(caminho, 2): [prs[0], pr(7)]})),
                     'Arthur', False, dict(MARCO_1))
         self.assertEqual(sorted(x['number'] for x in p.prs), [7] + list(range(1000, 1100)))
+
+
+# ---------- #228: na nuvem, o proxy recusa a consulta das páginas de teste ----------
+from tools.esteira import github as github_mod  # noqa: E402
+from tools.esteira.github import CODIGO_LENTO, LENTO, GitHub  # noqa: E402
+
+PAGES = ('GET', f'{R}/pages')
+PRS = ('GET', f'{R}/pulls?state=open&per_page=100')
+RECUSA = 'gh: Resource not accessible by integration (HTTP 403)'
+LINHA_DO_LINK = 'NOVO PARA TESTAR   https://site'
+AVISO_DO_LINK = 'ALERTA             Link de teste não pôde ser buscado'
+
+
+class GhDeVerdade:
+    """Monta o `GitHub` de verdade com o `gh` trocado por um dublê: `falhas` dá (código, saída)
+    para os caminhos que falham; os outros respondem `respostas`. É o caminho do erro de ponta a ponta."""
+
+    def __init__(self, falhas):
+        self.falhas = falhas
+
+    def __call__(self, respostas_, repo=REPO):
+        def executar(args, entrada, limite):
+            caminho = args[4]
+            if ('GET', caminho) in self.falhas:
+                return self.falhas[('GET', caminho)]
+            return 0, json.dumps(respostas_.get(('GET', caminho)))
+        return GitHub(repo, executar, timeout=10)
+
+
+def _fotografia_sem_o_link():
+    """A fotografia do cenário rico com o link de teste trocado pelo aviso (só no painel)."""
+    esperado = (Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
+    assert esperado.count(LINHA_DO_LINK) == 2  # um painel de cada pessoa
+    return esperado.replace(LINHA_DO_LINK, AVISO_DO_LINK)
+
+
+class TestPaginasDeTesteRecusadas(unittest.TestCase):
+    """#228: com só a consulta `repos/.../pages` recusada (HTTP 403), o painel e as pendências saem
+    completos; só o link de teste fica de fora, com um aviso curto."""
+
+    def _clientes(self):
+        recusa_fake = {PAGES: GitHubIndisponivel(RECUSA)}
+        return {
+            'FakeGitHub': lambda r, repo=REPO: FakeGitHub({**r, **recusa_fake}, repo=repo),
+            'TodasNoLote': lambda r, repo=REPO: TodasNoLote({**r, **recusa_fake}, repo=repo),
+            'GitHub, uma chamada por vez': GhDeVerdade({PAGES: (1, RECUSA)}),
+            'GitHub, em paralelo': GhDeVerdade({PAGES: (1, RECUSA)}),
+        }
+
+    def test_painel_e_pendencias_completos_e_so_o_link_fica_de_fora(self):
+        esperado = _fotografia_sem_o_link()
+        for nome, cliente in self._clientes().items():
+            with self.subTest(cliente=nome):
+                paralelo = 1 if nome == 'GitHub, uma chamada por vez' else github_mod.CHAMADAS_EM_PARALELO
+                with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', paralelo):
+                    obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, cliente)
+                self.assertEqual(obtido, esperado)
+
+    def test_o_painel_sabe_que_o_link_nao_veio(self):
+        for nome, cliente in self._clientes().items():
+            with self.subTest(cliente=nome):
+                p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'John', False, dict(cenario_coleta.MARCO))
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertIsNone(p.link_dia)
+                self.assertTrue(p.link_falhou)
+                self.assertEqual([x.numero for x, _, _ in p.pedidos], [5, 6])
+                self.assertEqual(p.ultimo_build['conclusion'], 'failure')
+                self.assertEqual(len(p.prs), 5)
+
+    def test_sem_recusa_nao_ha_aviso(self):
+        p = coletar(FakeGitHub(cenario_coleta.respostas_do_cenario(), repo=REPO), 'John', False,
+                    dict(cenario_coleta.MARCO))
+        self.assertFalse(p.link_falhou)
+        self.assertNotIn('Link de teste', renderizar(p))
+
+    def test_pages_404_continua_sem_link_e_sem_aviso(self):
+        """Sem Pages ligado (404), não há link nem falha: nada a avisar, como antes."""
+        p = coletar(GhDeVerdade({PAGES: (1, 'gh: Not Found (HTTP 404)')})(respostas()), 'Arthur', False, dict(MARCO_1))
+        self.assertIsNone(p.erro)
+        self.assertIsNone(p.link_dia)
+        self.assertFalse(p.link_falhou)
+        self.assertNotIn('Link de teste', renderizar(p))
+
+    def test_recusa_da_lista_de_prs_continua_derrubando_a_coleta(self):
+        clientes = {'FakeGitHub': lambda r: FakeGitHub({**r, PRS: GitHubIndisponivel(RECUSA)}, repo=REPO),
+                    'TodasNoLote': lambda r: TodasNoLote({**r, PRS: GitHubIndisponivel(RECUSA)}, repo=REPO),
+                    'GitHub': GhDeVerdade({PRS: (1, RECUSA)}),
+                    'GitHub, pages também recusada': GhDeVerdade({PRS: (1, RECUSA), PAGES: (1, RECUSA)})}
+        for nome, cliente in clientes.items():
+            with self.subTest(cliente=nome):
+                p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'Arthur', False,
+                            dict(cenario_coleta.MARCO))
+                self.assertEqual(p.erro, RECUSA)
+                self.assertEqual(p.prs, [])
+                self.assertIn(f'ALERTA             GitHub indisponível ({RECUSA})', renderizar(p))
+
+    def test_pages_lenta_continua_derrubando_a_coleta(self):
+        clientes = {'FakeGitHub': lambda r: FakeGitHub({**r, PAGES: GitHubLento(LENTO)}, repo=REPO),
+                    'GitHub': GhDeVerdade({PAGES: (CODIGO_LENTO, LENTO)})}
+        for nome, cliente in clientes.items():
+            with self.subTest(cliente=nome):
+                p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'Arthur', False,
+                            dict(cenario_coleta.MARCO))
+                self.assertEqual(p.erro, LENTO)
+                self.assertFalse(p.link_falhou)

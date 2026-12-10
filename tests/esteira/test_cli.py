@@ -202,6 +202,49 @@ class TestCli(unittest.TestCase):
         self.assertIn('Para testar', out)
         self.assertIn('https://site/jogo', out)
 
+    # #228: na nuvem, o proxy recusa a consulta das páginas de teste (HTTP 403)
+    def _com_pages_recusada(self, comando, pessoa='John', recusada=True):
+        from tests.esteira import cenario_coleta
+        r = cenario_coleta.respostas_do_cenario()
+        if recusada:
+            r[('GET', f'{R}/pages')] = GitHubIndisponivel('gh: Resource not accessible by integration (HTTP 403)')
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(cenario_coleta.MARCO)):
+            return rodar([comando, '--pessoa', pessoa], FakeGitHub(r, repo=REPO))
+
+    def test_testar_com_pages_recusada_avisa_e_mostra_o_resto(self):
+        codigo, out = self._com_pages_recusada('testar')
+        self.assertEqual(codigo, 0)
+        self.assertEqual(out.splitlines(), [
+            'Para testar',
+            'Link de teste não pôde ser buscado.',
+            '- PR #22 Briefing → https://x/pull/22',
+            '- Último build: failure · https://x/run'])
+
+    def test_testar_com_pages_recusada_e_nada_mais_nao_diz_que_nao_ha_nada(self):
+        r = base({('GET', f'{R}/pages'): GitHubIndisponivel('gh: HTTP 403')})
+        codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(r, repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertEqual(out.splitlines(), ['Para testar', 'Link de teste não pôde ser buscado.'])
+
+    def test_ajuda_com_pages_recusada_nao_fala_em_github_indisponivel(self):
+        r = base({('GET', f'{R}/pages'): GitHubIndisponivel('gh: HTTP 403')})
+        codigo, out = rodar(['ajuda', '--pessoa', 'John'], FakeGitHub(r, repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertNotIn('GitHub indisponível', out)
+        self.assertIn('Onde você está: Nada está esperando você agora.', out)
+
+    def test_pendencias_e_ajuda_com_pages_recusada_saem_como_sem_a_recusa(self):
+        _, pend = self._com_pages_recusada('pendencias')
+        self.assertNotIn('GitHub indisponível', pend)
+        self.assertIn('| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A '
+                      '| Agora · Marco 1 · pedido de resposta |', pend)
+        self.assertIn('Fila do Marco 1, por etapa:', pend)
+        for comando in ('pendencias', 'ajuda'):
+            for pessoa in ('Arthur', 'John'):
+                with self.subTest(comando=comando, pessoa=pessoa):
+                    self.assertEqual(self._com_pages_recusada(comando, pessoa),
+                                     self._com_pages_recusada(comando, pessoa, recusada=False))
+
     def test_ajuda_com_link_do_tutorial(self):
         codigo, out = rodar(['ajuda', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
         self.assertEqual(codigo, 0)
