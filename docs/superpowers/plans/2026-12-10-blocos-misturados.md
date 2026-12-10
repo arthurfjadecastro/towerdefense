@@ -45,7 +45,7 @@
   - `test_rota_de_um_tipo_so_continua_igual`: 30 iguais → 6 blocos de 5, uma parte cada, instantes 0 a 62,5.
   - `test_dois_grupos_do_mesmo_tamanho_se_misturam_meio_a_meio`: 10 e 10 → 4 blocos de 5; cada bloco com 2 ou 3 de cada grupo; soma por grupo 10 e 10.
   - `test_o_grupo_pequeno_fica_espalhado`: 12 e 3 → 3 blocos de 5, cada um com exatamente 1 do grupo pequeno.
-  - `test_a_fila_misturada_do_exemplo`: grupos de 4 e 2 com bloco de 3 → fila (por índice de grupo) `0, 0, 1, 0, 0, 1`, blocos `[2 do 0, 1 do 1]` e `[2 do 0, 1 do 1]`.
+  - `test_a_fila_misturada_do_exemplo`: grupos de 4 e 2 com bloco de 3 → fila (por índice de grupo) `0, 1, 0, 0, 1, 0`, blocos `[2 do 0, 1 do 1]` e `[2 do 0, 1 do 1]`.
   - `test_a_soma_por_grupo_e_preservada` e `test_nenhum_bloco_passa_do_tamanho` para todas as ondas da praia; `test_a_numeracao_k_de_cada_grupo_nao_tem_buraco_nem_repeticao`.
   - `test_a_velocidade_do_bloco_e_a_do_mais_lento`: bloco com infantaria (1,0) e cavalaria (1,5) → 1,0; bloco só de cavalaria → 1,5.
 - [ ] **Step 2: rode e veja falhar.**
