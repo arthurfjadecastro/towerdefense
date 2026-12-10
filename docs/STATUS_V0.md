@@ -51,7 +51,7 @@ Por que essas faixas: o inimigo de nível 3 leva mais tempo para morrer do que l
 | 1ª evolução ("mais raio e mais ataque", GDD §9) | 150 de Ouro | 9,5 | 2 | 1 s | 5,25 |
 | 2ª evolução (#58: a terceira flecha) | 300 de Ouro | 9,5 | 3 | 1 s | 5,25 |
 
-Mudou no #202 (pedido do John): raio e ataque pela metade em todos os níveis. Antes, base 15 de ataque e raio 9; evoluções 19 e 10,5. Flechas, intervalo e custos não mudaram. Os pontos de torre foram para junto da borda da rota (o centro a 3,5 u do eixo): cada torre alcança uma rota só, cerca de 5,7 u dela na base e 7,8 u evoluída. O John decidiu que os números novos valem e que **as metas de tempo para matar são refeitas depois do teste**; até lá a M4 fica suspensa (seção 4.3).
+Mudou no #202 (pedido do John): raio e ataque pela metade em todos os níveis. Antes, base 15 de ataque e raio 9; evoluções 19 e 10,5. Flechas, intervalo e custos não mudaram. Os pontos de torre foram para junto da borda da rota (o centro a 3,5 u do eixo): cada torre alcança uma rota só, cerca de 5,7 u dela na base e 7,8 u evoluída (a exceção: a torre evoluída do terceiro ponto, na rota B, também alcança cerca de 2,5 u da rota A). O John decidiu que os números novos valem e que **as metas de tempo para matar são refeitas depois do teste**; até lá a M4 fica suspensa (seção 4.3).
 
 O efeito da 2ª evolução no GDD (§9 e §19) segue pendente; no Marco 1 vale a decisão do #58 (a terceira flecha) e a do #68 (sem era).
 

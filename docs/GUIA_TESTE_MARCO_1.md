@@ -189,7 +189,7 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 - **Ordens repetidas permitem "bater e sair".** Foi aceito (#143, #156); vale observar se incomoda.
 - A seleção mostra um círculo só, o do maior alcance da tropa (#149).
 - A torre atira no mesmo ritmo do arqueiro; a vantagem dela são as flechas por disparo (#148).
-- **A torre ficou com metade do raio e do ataque, junto à borda da rota** (#202). Cada torre alcança uma rota só: um trecho de uns 6 u dela (8 u evoluída). Sozinha, a torre base não mata um inimigo fraco que passa por ela; evoluída duas vezes, mata. As metas de tempo para matar são refeitas depois deste teste.
+- **A torre ficou com metade do raio e do ataque, junto à borda da rota** (#202). Cada torre alcança uma rota só: um trecho de uns 6 u dela (8 u evoluída). A exceção: a torre evoluída do terceiro ponto (rota B) também alcança um trecho curto da rota A, cerca de 2,5 u. Sozinha, a torre base não mata um inimigo fraco que passa por ela; evoluída duas vezes, mata. As metas de tempo para matar são refeitas depois deste teste.
 - A fase dura uns 12 a 13 minutos, não 15 (#147).
 
 ## Coisas conhecidas
