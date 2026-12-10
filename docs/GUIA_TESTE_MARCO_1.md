@@ -54,7 +54,10 @@ Prepare a defesa antes: a partida começa com 700 de Comida e 500 de Ouro e não
 ### Como os inimigos entram (#207)
 
 - Cada onda tem o triplo de inimigos de antes: de 30 (onda 1) a 69 (onda 10), 537 na fase.
-- Eles entram em blocos de até 5 inimigos iguais, que entram juntos, lado a lado, e andam juntos.
+- Eles entram em blocos de até 5 inimigos, que entram juntos, lado a lado, e andam juntos.
+- Os blocos são misturados, como a tropa do jogador (decisão do John no #240): numa rota com mais de um tipo de inimigo, cada bloco leva os tipos da rota na proporção dela. Exemplo: na onda 3, a rota do centro tem 24 infantarias e 12 arqueiros, e todo bloco dela tem infantaria e arqueiro (3 e 2, ou 4 e 1, e assim por diante), em vez de cinco blocos só de infantaria seguidos de três só de arqueiros. O tipo que vem em pouca quantidade aparece espalhado pelos blocos, não todo no fim. Uma rota com um tipo só (como a onda 1) continua com blocos de um tipo só.
+- O bloco anda na velocidade do inimigo mais lento dele: a cavalaria que vem no mesmo bloco de infantaria ou de arqueiros anda junto com eles e não chega mais na frente; um bloco só de cavalaria anda na velocidade da cavalaria. Cada inimigo guarda essa velocidade do começo ao fim, mesmo que os mais lentos do bloco morram. Na praia isso aparece na onda 6 (rota C, infantaria com cavalaria) e na onda 8 (rota do centro, cavalaria com arqueiros).
+- No combate o bloco se abre: o arqueiro inimigo para para atirar quando alcança alguém, e a infantaria do mesmo bloco segue até o contato.
 - Em cada rota, os blocos dividem os 75 segundos da onda em intervalos iguais: o intervalo é 75 segundos dividido pelo número de blocos da rota. O primeiro sai quando a onda começa, e o último sai um intervalo antes do fim dos 75 segundos. Exemplo: a onda 1 tem 30 infantarias na rota B, em 6 blocos de 5, um a cada 12,5 segundos (o último aos 62,5 s); uma rota com 3 blocos solta um a cada 25 segundos (o último aos 50 s).
 - Cada rota tem o seu ritmo: a rota com menos blocos os solta mais espaçados.
 - A onda antecipada começa a soltar os blocos dela na hora, junto com os que ainda faltam da onda anterior.
