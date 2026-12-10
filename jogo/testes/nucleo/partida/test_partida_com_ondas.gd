@@ -303,9 +303,18 @@ func _da_rota(rota: int) -> Array[Inimigo]:
 # --- Os blocos misturados (#207, decisão #240, opção C) ---
 
 
+## Passos rodados nos testes de marcha: o da entrada mais 100.
+const PASSOS_DE_MARCHA := 101
+
+
+## Quanto anda, em `PASSOS_DE_MARCHA` passos, um inimigo que marcha a `velocidade`.
+func _distancia_em_marcha(velocidade: float) -> float:
+	return PASSOS_DE_MARCHA * velocidade * partida.fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+
+
 func test_o_bloco_misturado_entra_com_identidades_seguidas_e_anda_junto() -> void:
 	# Rota 0: 2 infantarias (1,0) e 3 cavalarias (1,5) num bloco só. Rota 1: 4 cavalarias, no mesmo
-	# passo. Velocidade base 1, 20 passos por segundo: 0,05 u por passo na velocidade 1.
+	# passo.
 	var infantaria := Fabrica.inimigo(1.0)
 	var cavalaria := Fabrica.inimigo(1.5)
 	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 2, 0), Fabrica.grupo(cavalaria, 4, 1), Fabrica.grupo(cavalaria, 3, 0)])
@@ -320,11 +329,11 @@ func test_o_bloco_misturado_entra_com_identidades_seguidas_e_anda_junto() -> voi
 		fichas.append(i.ficha)
 	assert_eq(ids, [1, 2, 3, 4, 5] as Array[int], "o bloco da rota 0 primeiro, com ids seguidos")
 	assert_eq(fichas, [infantaria, infantaria, cavalaria, cavalaria, cavalaria] as Array[FichaUnidade])
-	Ajuda.rodar(partida, 100)
+	Ajuda.rodar(partida, PASSOS_DE_MARCHA - 1)
 	# Sem tropas no caminho: todos do bloco na mesma distância, a da infantaria.
 	for i in misturado:
 		assert_almost_eq(i.s, misturado[0].s, 0.000001, "inimigo %d" % i.id)
-	assert_almost_eq(misturado[0].s, 101 * 0.05, 0.000001)
+	assert_almost_eq(misturado[0].s, _distancia_em_marcha(infantaria.velocidade), 0.000001)
 
 
 func test_o_bloco_so_de_cavalaria_anda_mais_que_o_misturado() -> void:
@@ -334,12 +343,12 @@ func test_o_bloco_so_de_cavalaria_anda_mais_que_o_misturado() -> void:
 	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 1, 0), Fabrica.grupo(cavalaria, 4, 0), Fabrica.grupo(cavalaria, 5, 1)])
 	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
 	partida.chamar_primeira_onda()
-	Ajuda.rodar(partida, 101)
+	Ajuda.rodar(partida, PASSOS_DE_MARCHA)
 	var cavalaria_misturada := _da_rota(0).back() as Inimigo
 	var cavalaria_sozinha := _da_rota(1).back() as Inimigo
 	assert_same(cavalaria_misturada.ficha, cavalaria)
-	assert_almost_eq(cavalaria_misturada.s, 101 * 0.05, 0.000001, "na velocidade da infantaria")
-	assert_almost_eq(cavalaria_sozinha.s, 101 * 0.075, 0.000001, "na velocidade dela")
+	assert_almost_eq(cavalaria_misturada.s, _distancia_em_marcha(infantaria.velocidade), 0.000001, "na velocidade da infantaria")
+	assert_almost_eq(cavalaria_sozinha.s, _distancia_em_marcha(cavalaria.velocidade), 0.000001, "na velocidade dela")
 	assert_gt(cavalaria_sozinha.s, cavalaria_misturada.s)
 
 

@@ -84,33 +84,40 @@ static func _blocos_da_rota(onda: FichaOnda, rota: int, tamanho: int, duracao: f
 		for p in range(inicio, inicio + tamanhos[j]):
 			do_bloco[fila[p]] += 1
 		inicio += tamanhos[j]
-		var bloco := BlocoDaOnda.new()
+		var bloco := _bloco_de(onda, grupos, do_bloco, ja_nos_blocos)
 		bloco.rota = rota
 		bloco.ordem_na_rota = j
 		bloco.instante = duracao * j / tamanhos.size()
-		bloco.velocidade = INF
-		for i in grupos.size():
-			if do_bloco[i] == 0:
-				continue
-			var parte := BlocoDaOnda.Parte.new()
-			parte.grupo = grupos[i]
-			parte.quantidade = do_bloco[i]
-			parte.primeiro_k = ja_nos_blocos[i]
-			ja_nos_blocos[i] += do_bloco[i]
-			bloco.partes.append(parte)
-			bloco.velocidade = minf(bloco.velocidade, onda.grupos[grupos[i]].inimigo.velocidade)
 		blocos.append(bloco)
 	return blocos
 
 
-## Os tamanhos dos blocos de uma rota com `quantidade` inimigos, do primeiro ao último.
+## Um bloco com `do_bloco[i]` inimigos do grupo `grupos[i]`: uma parte por grupo presente, na ordem
+## da lista, a partir do k em `ja_nos_blocos` (que avança), e a velocidade do mais lento. Sem rota
+## nem instante. Todo bloco tem ao menos uma parte (os tamanhos são de 1 em diante).
+static func _bloco_de(onda: FichaOnda, grupos: Array[int], do_bloco: Array[int], ja_nos_blocos: Array[int]) -> BlocoDaOnda:
+	var bloco := BlocoDaOnda.new()
+	for i in grupos.size():
+		if do_bloco[i] == 0:
+			continue
+		var parte := BlocoDaOnda.Parte.new()
+		parte.grupo = grupos[i]
+		parte.quantidade = do_bloco[i]
+		parte.primeiro_k = ja_nos_blocos[i]
+		ja_nos_blocos[i] += do_bloco[i]
+		var velocidade := onda.grupos[grupos[i]].inimigo.velocidade
+		bloco.velocidade = velocidade if bloco.partes.is_empty() else minf(bloco.velocidade, velocidade)
+		bloco.partes.append(parte)
+	return bloco
+
+
+## Os tamanhos dos blocos de uma rota com `quantidade` inimigos (1 ou mais: só rotas com inimigos
+## chegam aqui), do primeiro ao último.
 static func _tamanhos(quantidade: int, tamanho: int) -> Array[int]:
 	var n := ceili(quantidade / float(tamanho))
-	var lista: Array[int] = []
-	if n == 0:
-		return lista
 	var base := floori(quantidade / float(n))
 	var maiores := quantidade % n
+	var lista: Array[int] = []
 	for i in n:
 		lista.append(base + 1 if i < maiores else base)
 	return lista

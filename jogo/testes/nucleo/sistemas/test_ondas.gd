@@ -286,7 +286,7 @@ func test_onda_antecipada_com_blocos_misturados_nao_perde_nem_duplica() -> void:
 			assert_false(vistas.has(chave), "duplicada: " + chave)
 			vistas[chave] = true
 			por_onda[entrada.onda] += 1
-	assert_eq(por_onda, { 1: 19, 2: 12 })
+	assert_eq(por_onda, { 1: primeira.quantidade_total(), 2: segunda.quantidade_total() })
 	assert_true(o.entrada_encerrada())
 
 

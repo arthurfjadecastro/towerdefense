@@ -354,7 +354,7 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, agora: float, delta: floa
 		# não é adiantado: a peça iria para a frente e voltaria a cada passo, e a animação o veria andar.
 		var andou := inimigo.bloqueador == 0 and _andou_no_ultimo_passo(marca, inimigo.s, agora)
 		# Na velocidade de marcha, a do bloco em que ele entrou (#207, decisão #240), não a da ficha.
-		var avanco := avanco_em_u * inimigo.velocidade_de_marcha if andou else 0.0
+		var avanco := avanco_em_u * inimigo.velocidade_de_marcha() if andou else 0.0
 		ponto = _mapa.ponto_no_caminho(inimigo.rota, inimigo.s + avanco)
 		var direcao := _mapa.direcao_no_caminho(inimigo.rota, inimigo.s)
 		var perpendicular := Vector2(-direcao.y, direcao.x)
