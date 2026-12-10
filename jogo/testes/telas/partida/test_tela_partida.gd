@@ -251,6 +251,38 @@ func test_desempenho_com_300_inimigos() -> void:
 	assert_lt(gasto, 3000, "200 passos com 300 inimigos levaram %d ms" % gasto)
 
 
+## Rede de segurança do pior caso da praia com os blocos e o triplo (#207): a onda 9 chamada e a 10
+## antecipada assim que a janela abre (passo 1200), sem tropas e com vidas de sobra para a partida
+## não acabar. Mede os 1500 passos seguintes, com o desenho atualizado a cada passo (PC, sem
+## render; limite folgado).
+func test_desempenho_com_as_ondas_9_e_10_da_praia() -> void:
+	var praia := Catalogo.fase(&"praia_de_troia")
+	var fase: FichaFase = praia.duplicate()
+	fase.ondas = [praia.ondas[8], praia.ondas[9]] as Array[FichaOnda]
+	fase.vidas = 10000
+	var tela := await _montar(1920, fase)
+	var partida := tela.partida
+	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
+	var pico := 0
+	for _i in 1200:
+		partida.avancar_passo()
+		tela.desenho.atualizar(partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		pico = maxi(pico, partida.inimigos.size())
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	var pico_medido := 0
+	var inicio := Time.get_ticks_msec()
+	for _i in 1500:
+		partida.avancar_passo()
+		tela.desenho.atualizar(partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		pico_medido = maxi(pico_medido, partida.inimigos.size())
+	var gasto := Time.get_ticks_msec() - inicio
+	pico = maxi(pico, pico_medido)
+	gut.p("ondas 9 e 10: pico de %d inimigos em campo (%d nos passos medidos); %d ms em 1500 passos, %.2f ms por passo" % [pico, pico_medido, gasto, gasto / 1500.0])
+	assert_eq(partida.registro.inimigos_criados, 66 + 69, "as duas ondas entraram inteiras")
+	assert_true(partida.em_curso())
+	assert_lt(gasto, 6000, "1500 passos com as ondas 9 e 10 levaram %d ms" % gasto)
+
+
 ## As seis folhas são carregadas ao montar a partida, antes do primeiro quadro: carregar no meio do
 ## jogo, quando a primeira unidade de uma linha aparece, dava um quadro lento.
 func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
