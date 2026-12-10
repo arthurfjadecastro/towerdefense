@@ -12,6 +12,10 @@ extends Resource
 ## pelos `limites`. Sem valor, vale o portão (dados antigos e a fábrica de teste). Dar um valor
 ## marca `tem_centro_do_castelo`, que vai gravado no .tres: assim até o centro (0, 0), que o Godot
 ## não grava por ser o padrão, continua informado ao carregar.
+## Depende da ordem: vale o último que se escreve. Dar o centro e depois `tem_centro_do_castelo = false`
+## desliga o centro; o contrário o liga de novo. O .tres é lido na ordem em que foi gravado (a da
+## declaração), então o centro chega antes do booleano gravado; quem escreve os dois em código dá o
+## centro primeiro. Não troque a ordem dos dois campos.
 @export var centro_do_castelo: Vector2:
 	set(valor):
 		centro_do_castelo = valor
@@ -23,7 +27,8 @@ extends Resource
 @export var torre: FichaTorre
 ## Só para a tela e para as fileiras.
 @export var largura_da_rota: float
-## Área do mapa, para a tela enquadrar.
+## Área do mapa. É regra (#201): fora dela não há castelo, e a tropa no castelo para a meia largura do
+## bloco das laterais dela (`Mapa`). A tela também enquadra por ela.
 @export var limites: Rect2
 ## u por segundo de quem tem velocidade 1,0.
 @export var velocidade_base: float

@@ -30,6 +30,9 @@ var limites: Rect2
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
+## Meia largura do bloco de uma tropa (`Formacao`): no castelo, a tropa para a esta distância das
+## laterais dos limites.
+var _margem_das_laterais: float
 ## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
 var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
 
@@ -43,6 +46,7 @@ func _init(ficha: FichaFase) -> void:
 	limites = ficha.limites
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
+	_margem_das_laterais = Formacao.new(ficha).meia_largura_do_bloco()
 	for rota in rotas:
 		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
 
@@ -241,6 +245,13 @@ func _nos_limites(p: Vector2) -> bool:
 	return p.x >= limites.position.x and p.x <= limites.end.x 			and p.y >= limites.position.y and p.y <= limites.end.y
 
 
+## O ponto do castelo onde a tropa para: a uma `_margem_das_laterais` das laterais dos limites, para o
+## bloco caber inteiro no mapa. Só o x muda; com o centro do castelo entre as margens, isso aproxima o
+## ponto do centro, então ele continua no castelo.
+func _longe_das_laterais(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, limites.position.x + _margem_das_laterais, limites.end.x - _margem_das_laterais), p.y)
+
+
 ## O ponto da borda da área do castelo para `p`, que está fora dela: projetado a partir do
 ## centro até o arco (se está fora do raio) e trazido para dentro dos limites. Com o centro nos
 ## limites, trazer para dentro não afasta do centro, então o ponto continua no castelo.
@@ -252,10 +263,12 @@ func _borda_do_castelo(p: Vector2) -> Vector2:
 
 
 ## Onde um toque no mapa cai. Dentro do castelo é o próprio ponto, no castelo. Fora, é o
-## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota.
+## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota. No castelo, o
+## ponto fica a meia largura do bloco de uma tropa das laterais dos limites (#201): o toque perto da
+## lateral é aceito e a tropa (ou a bandeira) para um pouco para dentro.
 func posicao_mais_proxima(p: Vector2) -> Posicao:
 	if dentro_do_castelo(p):
-		return Posicao.no_castelo(p)
+		return Posicao.no_castelo(_longe_das_laterais(p))
 	var melhor_rota := -1
 	var melhor_s := 0.0
 	var melhor_distancia := INF
@@ -273,7 +286,7 @@ func posicao_mais_proxima(p: Vector2) -> Posicao:
 		distancia_da_borda = p.distance_to(centro_do_castelo) - raio_do_castelo
 	if melhor_rota >= 0 and melhor_distancia <= distancia_da_borda:
 		return Posicao.na_rota(melhor_rota, melhor_s)
-	return Posicao.no_castelo(borda)
+	return Posicao.no_castelo(_longe_das_laterais(borda))
 
 
 ## Uma mensagem por problema; vazio quando o mapa está certo.

@@ -137,3 +137,15 @@ func test_a_praia_usa_a_torre_do_catalogo() -> void:
 func test_janela_de_antecipacao_de_15_s() -> void:
 	# Decisão do John no #67: o sinalizador da próxima onda aparece nos últimos 15 s da espera.
 	assert_eq(ficha.janela_de_antecipacao, 15.0)
+
+
+## #201: o canto da meia-lua é castelo, e a tropa mandada para lá para a meia largura do bloco (2,5 u)
+## da lateral, com o bloco de 5 inteiro dentro dos limites (de 15,5 a 19,5).
+func test_o_canto_da_meia_lua_e_aceito_e_a_tropa_para_longe_da_lateral() -> void:
+	for caso in [[Vector2(19, 35), Vector2(17.5, 35)], [Vector2(-19, 35), Vector2(-17.5, 35)]]:
+		var toque: Vector2 = caso[0]
+		assert_true(mapa.dentro_do_castelo(toque), "%s é castelo" % toque)
+		var p := mapa.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo())
+		assert_almost_eq(p.ponto.x, (caso[1] as Vector2).x, 0.0001, "%s" % toque)
+		assert_almost_eq(p.ponto.y, (caso[1] as Vector2).y, 0.0001, "%s" % toque)

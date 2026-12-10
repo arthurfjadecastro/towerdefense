@@ -15,6 +15,12 @@ func distancia_do_mesmo_ponto() -> float:
 	return _fase.distancia_do_mesmo_ponto
 
 
+## Do centro do bloco de uma fileira cheia até a beira dele (#201): cada unidade ocupa um espaço,
+## como na largura da vaga ("cabe um bloco de 5 mais folga").
+func meia_largura_do_bloco() -> float:
+	return _fase.unidades_por_fileira * _fase.espaco_entre_unidades / 2.0
+
+
 ## Lugar local de cada unidade de um bloco de `quantidade` unidades. A fileira da frente
 ## fica em y = 0 e as de trás em y = 1, 2…; cada fileira é centrada em x = 0.
 func lugares(quantidade: int) -> PackedVector2Array:
