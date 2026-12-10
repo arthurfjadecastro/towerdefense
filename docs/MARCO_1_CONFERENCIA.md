@@ -72,8 +72,8 @@ Os caminhos de teste são relativos a `jogo/testes/`. Todo arquivo citado existe
 ### 1.9 Sinalizador e antecipação de onda
 
 - **Entregue em:** N5 (#76, PR #82); T2 (#89, PR #97) HUD e sinalizador; N11 (#122, PR #133).
-- **Testes:** `nucleo/sistemas/test_ondas.gd` (antecipar fora da janela é recusado, o extra cai dentro da janela); `nucleo/partida/test_partida_com_ondas.gd`; `telas/partida/test_sinalizador.gd` (um toque abre o painel, toque duplo antecipa uma vez só); `telas/partida/test_toque_duplo.gd`.
-- **Decisões que valem:** #67 (sinalizador só nos últimos 15 s, sem cadeia), D6 (#30, comandos valem com ou sem onda).
+- **Testes:** `nucleo/sistemas/test_ondas.gd` (antecipar fora da janela é recusado, o extra cai dentro da janela); `nucleo/partida/test_partida_com_ondas.gd`; `telas/partida/test_sinalizador.gd` (um toque abre o painel e traceja a rota do sinalizador; todo jeito de fechar o painel tira o tracejado; toque duplo antecipa uma vez só; as rotas ficam na cor normal); `telas/partida/test_desenho_da_rota_da_onda.gd` (o tracejado do começo da rota ao portão, no eixo dela); `telas/partida/test_toque_duplo.gd`.
+- **Decisões que valem:** #67 (sinalizador só nos últimos 15 s, sem cadeia), D6 (#30, comandos valem com ou sem onda), #206 (a rota da próxima onda não muda de cor; o toque no sinalizador mostra a rota dele tracejada enquanto o painel da onda está aberto).
 
 ### 1.10 Pausa de menu, pausa tática, aceleração 2x
 
