@@ -4,7 +4,9 @@ const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
 const NO_PORTAO := "A tropa espera no portão"
-const NA_ROTA_B := "A tropa vai para a bandeira, na rota B"
+## O painel mostra o destino que a ligação manda; desde o #233 o jogo só manda `NO_PORTAO`. Um texto
+## qualquer, do comprimento do mais longo de antes, prova que o painel troca e refaz a segunda linha.
+const OUTRO_DESTINO := "Um destino de teste, só para o painel"
 
 var _painel: PainelDoCastelo
 var _fichas: Array[FichaUnidade]
@@ -309,7 +311,7 @@ func test_a_altura_do_painel_nao_muda_com_saldo_montagem_ou_destino_longo() -> v
 	var normal := await _altura_do_painel()
 	_painel.atualizar(0, false, 0, NO_PORTAO)
 	assert_eq(await _altura_do_painel(), normal, "saldo 0")
-	_painel.atualizar(1000, true, 190, NA_ROTA_B)
+	_painel.atualizar(1000, true, 190, OUTRO_DESTINO)
 	assert_eq(await _altura_do_painel(), normal, "destino longo")
 	_tocar_carta(0, 3)
 	assert_eq(await _altura_do_painel(), normal, "com montagem")
@@ -329,8 +331,8 @@ func test_painel_refaz_o_destino_quando_muda() -> void:
 	_tocar_carta(0, 2)
 	_painel.atualizar(1000, false, 0, NO_PORTAO)
 	_painel.atualizar(1000, false, 0, NO_PORTAO)
-	_painel.atualizar(1000, false, 0, NA_ROTA_B)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + NA_ROTA_B)
+	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
+	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + OUTRO_DESTINO)
 
 
 # --- Cartas cheias e sem saldo (GDD §5.1) ---
@@ -474,8 +476,8 @@ func test_sem_comida_para_nenhuma_carta_o_motivo_e_falta_comida() -> void:
 func test_o_destino_novo_troca_a_segunda_linha_sem_mexer_no_preco() -> void:
 	_montar()
 	_tocar_carta(0, 2)
-	_painel.atualizar(1000, false, 0, NA_ROTA_B)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + NA_ROTA_B)
+	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
+	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + OUTRO_DESTINO)
 	_painel.atualizar(1000, false, 0, NO_PORTAO)
 	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 140 de Comida\n" + NO_PORTAO)
 
@@ -499,8 +501,8 @@ func test_dez_quadros_iguais_nao_refazem_o_texto_do_comprar() -> void:
 		_painel.atualizar(1000, false, 0, NO_PORTAO)
 	assert_eq(_linha("Acao").text, "marca")
 	assert_eq(_linha("Detalhe").text, "marca")
-	_painel.atualizar(1000, false, 0, NA_ROTA_B)
-	assert_eq(_linha("Detalhe").text, NA_ROTA_B, "mudou o destino: refaz")
+	_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
+	assert_eq(_linha("Detalhe").text, OUTRO_DESTINO, "mudou o destino: refaz")
 
 
 func test_o_comprar_nao_muda_de_altura_nem_o_painel_entre_os_estados() -> void:
@@ -515,28 +517,28 @@ func test_o_comprar_nao_muda_de_altura_nem_o_painel_entre_os_estados() -> void:
 				_tocar_carta(0)
 			2:
 				_tocar_carta(0)
-				_painel.atualizar(1000, false, 0, NA_ROTA_B)
+				_painel.atualizar(1000, false, 0, OUTRO_DESTINO)
 			3:
-				_painel.atualizar(50, false, 0, NA_ROTA_B)
+				_painel.atualizar(50, false, 0, OUTRO_DESTINO)
 		await wait_process_frames(2)
 		assert_eq(_painel.size.y, painel, "painel no estado %d" % estado)
 		assert_eq(_no("BotaoComprarTropa").size.y, botao, "botão no estado %d" % estado)
 
 
-## Os piores textos: 10 cavalarias (1100) com o destino mais longo, os motivos e o aviso do portão.
+## Os piores textos: 10 cavalarias (1100) com o destino (um só desde o #233), os motivos e o aviso do portão.
 func test_os_textos_do_comprar_cabem_no_botao_com_letra_de_26_ou_mais() -> void:
 	_montar()
-	_painel.atualizar(100000, false, 0, NA_ROTA_B)
+	_painel.atualizar(100000, false, 0, NO_PORTAO)
 	_tocar_carta(2, Composicao.MAXIMO_DE_UNIDADES, 100000)
 	await wait_process_frames(2)
 	var botao := _no("BotaoComprarTropa")
 	for estado in ["destino", "falta", "nenhuma", "mais_uma", "aviso"]:
 		match estado:
 			"falta":
-				_painel.atualizar(100, false, 0, NA_ROTA_B)
+				_painel.atualizar(100, false, 0, NO_PORTAO)
 			"nenhuma":
 				_no("BotaoLimpar").pressed.emit()
-				_painel.atualizar(100000, false, 0, NA_ROTA_B)
+				_painel.atualizar(100000, false, 0, NO_PORTAO)
 			"mais_uma":
 				_tocar_carta(2, 1, 100000)
 			"aviso":

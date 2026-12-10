@@ -99,12 +99,11 @@ func test_ao_entrar_o_castelo_cabe_em_toda_altura() -> void:
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "castelo fora de %s em %d" % [sinalizador.name, altura])
 
 
-## Sem nada selecionado, o toque no chão, no céu ou na bandeira (#225: não é alvo) não gera comando.
+## Sem nada selecionado, o toque no chão, no céu ou no ar acima de uma rota não gera comando.
 func test_sem_selecao_o_toque_no_mapa_nao_gera_comando() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	for ponto in [tela.vista.na_tela(Vector2(-15, -15)), tela.vista.na_tela(Vector2(2, -15)), Vector2(540, -5000),
-			ToqueDireto.ponto_da_bandeira(tela), tela.vista.na_tela(Vector2(0, -15))]:
+			ToqueDireto.ponto_no_ar(tela, Vector2(0, -15)), tela.vista.na_tela(Vector2(0, -15))]:
 		tela.tocar_no_mapa(ponto)
 	assert_eq(tela.partida.comandos.size(), 0)
 	assert_false(_castelo_aberto(tela))

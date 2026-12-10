@@ -249,7 +249,6 @@ func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_
 		tela.get_node("%BotaoMenu").get_global_rect().get_center(),
 		tela.get_node("%BotaoVelocidade").get_global_rect().get_center(),
 		ToqueDireto.ponto_do_castelo(tela),
-		ToqueDireto.ponto_da_bandeira(tela),
 		tela.vista.na_tela(tela.partida.mapa.portao),
 		tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]),
 	]

@@ -103,7 +103,7 @@ func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_muda
 	assert_ne(tela.get_node("%TextoDaSelecao").text, texto, "a descrição acompanha as unidades vivas")
 
 
-func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> void:
+func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	var tela := await _montar()
 	tela.partida.economia.comida = 1000
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
@@ -117,24 +117,33 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	tela.partida.economia.comida += 7
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: a conta de Repetir é refeita uma vez")
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
-	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
-	MontagemPelaTela.montar(tela, [0, 0])
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, na rota A")
-	# #225: o portão e o resto da área do castelo têm textos diferentes; dois pontos do castelo fora do
-	# portão, o mesmo texto.
+	# #233: o destino é um só ("espera no portão"); a bandeira do núcleo movida por fora (partida
+	# gravada) não refaz nada.
 	antes = castelo.refeitos
-	tela.partida.tropas.mover_bandeira(Vector2(2, 2))
-	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 1, "a bandeira foi para o castelo, fora do portão: refeito uma vez")
-	tela.partida.tropas.mover_bandeira(Vector2(1, 2))
-	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 1, "outro ponto do castelo fora do portão: o mesmo texto, nada refeito")
-	tela.partida.tropas.mover_bandeira(tela.partida.mapa.portao)
-	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 2, "de volta ao portão: refeito uma vez")
+	for ponto in [Vector2(0, -15), Vector2(2, 2), Vector2(1, 2), tela.partida.mapa.portao]:
+		tela.partida.tropas.mover_bandeira(ponto)
+		_quadros(tela)
+		assert_eq(castelo.refeitos, antes, "a bandeira do núcleo em %s: nada refeito" % ponto)
+	MontagemPelaTela.montar(tela, [0, 0])
 	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+
+
+## Compras seguidas com o painel aberto: cada uma refaz a conta de Repetir uma vez (lista nova e saldo
+## novo); entre elas, quadros iguais não refazem nada.
+func test_compras_seguidas_com_o_painel_aberto_refazem_uma_vez_por_compra() -> void:
+	var tela := await _montar()
+	tela.partida.economia.comida = 1000
+	ToqueDireto.tocar_no_castelo(tela)
+	_quadros(tela, 2)
+	var castelo: LigacaoDoCastelo = tela._castelo
+	for vez in 3:
+		var antes := castelo.refeitos
+		MontagemPelaTela.montar_e_comprar(tela, [0, 0])
+		assert_eq(tela.partida.tropas.em_campo.size(), vez + 1, "compra %d aceita" % vez)
+		_quadros(tela)
+		assert_eq(castelo.refeitos, antes + 1, "compra %d: refeito uma vez só" % vez)
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).find_child("Detalhe", true, false).text,
+				LigacaoDoCastelo.AVISO_DA_TROPA_NO_PORTAO, "compra %d: o aviso fica" % vez)
 
 
 ## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.

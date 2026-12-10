@@ -22,7 +22,6 @@ var folhas := FolhasDasUnidades.padrao()
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
-var desenho_da_bandeira: DesenhoDaBandeira
 var desenho_da_selecao: DesenhoDaSelecao
 var desenho_de_torres: DesenhoDeTorres:
 	get:
@@ -112,9 +111,6 @@ func _ready() -> void:
 	# Cada lado vira para a peça do alvo desenhada pelo outro (#197).
 	desenho.desenho_de_tropas = desenho_de_tropas
 	desenho_de_tropas.desenho_de_inimigos = desenho
-	desenho_da_bandeira = DesenhoDaBandeira.new()
-	desenho_da_bandeira.name = "DesenhoDaBandeira"
-	add_child(desenho_da_bandeira)
 	desenho_da_selecao = DesenhoDaSelecao.new()
 	desenho_da_selecao.name = "DesenhoDaSelecao"
 	add_child(desenho_da_selecao)
@@ -131,7 +127,7 @@ func _ready() -> void:
 	_enquadrar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
-	_atualizar_tropas_e_bandeira()
+	_atualizar_tropas()
 	_pausas.atualizar()
 	_pausas.ouvir_a_aba_do_navegador()
 
@@ -194,7 +190,7 @@ func _process(delta: float) -> void:
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base,
 			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), delta)
-	_atualizar_tropas_e_bandeira()
+	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
 	_leituras.atualizar()
@@ -220,13 +216,13 @@ func _notification(o_que: int) -> void:
 		_pausas.perdeu_o_foco()
 
 
-func _atualizar_tropas_e_bandeira() -> void:
+## Sem bandeira no Marco 1 (#233): a tela não a desenha; a tropa comprada espera no portão.
+func _atualizar_tropas() -> void:
 	_selecao.atualizar()
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
-	desenho_da_bandeira.atualizar(DesenhoDaBandeira.ponto_da_bandeira(partida))
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;

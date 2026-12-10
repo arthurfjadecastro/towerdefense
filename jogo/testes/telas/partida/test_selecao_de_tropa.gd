@@ -338,27 +338,6 @@ func test_abrir_o_painel_do_castelo_tira_a_selecao() -> void:
 	assert_false(tela.desenho_da_selecao.raio_visivel())
 
 
-## #225: a bandeira não é alvo. Com a tropa selecionada, o toque no pano é ordem para o chão debaixo
-## do dedo (antes, #200, para o pé da bandeira).
-func test_com_a_tropa_selecionada_o_toque_no_pano_e_ordem_para_o_chao_tocado() -> void:
-	var tela := await _montar()
-	# A tropa longe da bandeira, no meio da rota B, para as unidades não cobrirem o pano.
-	var tropa := Fabrica.tropa_parada(tela.partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria()]),
-			Posicao.na_rota(1, 10.0))
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	assert_eq(tela.tropa_selecionada, tropa.id)
-	var pano := ToqueDireto.ponto_da_bandeira(tela)
-	var chao := tela.vista.no_mapa(pano)
-	assert_eq(tela._selecao.distancia_ate_a_tropa_tocada(pano), INF, "o pano fora da tropa (o teste só vale assim)")
-	assert_true(tela.vista.esta_na_area_de_movimento(chao, tela.partida.mapa), "o chão debaixo do pano é área de movimento (o teste só vale assim)")
-	assert_gt(chao.distance_to(Vector2(0, -15)), 0.5, "longe do pé da bandeira (o teste só vale assim)")
-	tela.tocar_no_mapa(pano)
-	assert_eq(_ordens(tela).size(), 1)
-	assert_lt(Vector2(_ordens(tela)[0].dados["x"], _ordens(tela)[0].dados["y"]).distance_to(chao), 0.001, "o chão tocado")
-	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
-	assert_eq(tela.partida.mapa.ponto_de(tela.partida.bandeira), Vector2(0, -15), "a bandeira fica")
-
-
 func test_com_o_painel_aberto_o_toque_na_tropa_acima_dele_seleciona() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)

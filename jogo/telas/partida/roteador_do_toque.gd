@@ -2,8 +2,7 @@ class_name RoteadorDoToque
 extends RefCounted
 ## O que um toque no mapa quer dizer (GDD §5.3, §9 e §13), com a prioridade num lugar só. A tela
 ## só entrega o toque; o que cai num painel aberto ou num botão não chega aqui. Uma coisa selecionada
-## por vez (#200). A bandeira não é alvo de toque (#225): o toque no pano ou no disco é tratado como o
-## chão debaixo do dedo. Na ordem:
+## por vez (#200). Sem bandeira no Marco 1 (#233). Na ordem:
 ## 1. acima do fim da barra do topo não é mapa (os rótulos da barra caem aqui): nada;
 ## 2. uma tropa (seleciona ou deseleciona; selecionar fecha os painéis), um ponto de torre ou uma torre
 ##    (abre o card, que tira a seleção). Se o dedo cai na área dos dois, ganha quem tem o centro mais

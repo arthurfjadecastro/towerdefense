@@ -22,7 +22,7 @@
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
 - Carregar de novo a última tropa (Repetir). Os presets saíram do Marco 1 (decisão do pedido #221).
-- A bandeira, que diz para onde vão as tropas novas, fica no portão: o jeito novo de movê-la entra no passo seguinte da história #225 (veja "A bandeira", abaixo).
+- A tropa comprada nasce no portão do castelo e espera ali até você mandá-la para outro lugar. Não há bandeira nesta versão (#233; veja "Onde a tropa nova fica", abaixo).
 - Selecionar uma tropa e mandá-la para outro lugar.
 - Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
 - Começar a primeira onda e antecipar as seguintes.
@@ -36,9 +36,9 @@
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima e, à direita, **Pausa** e **1x** (a velocidade). Pausa e velocidade ficam sempre à vista, mesmo com um painel aberto.
 - O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
 - O castelo fica embaixo, no fim das três rotas, com a etiqueta **Castelo** na muralha, acima do portão. Toque no castelo para abrir o painel de treinar (a etiqueta some enquanto o painel está aberto).
-- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas e a bandeira podem ficar nela; perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela (#201). Tocar no corpo do castelo (a muralha desenhada) abre o painel do castelo, mesmo com uma tropa selecionada (#225).
-- A bandeira é a bandeira amarela no mapa, com um pano pequeno e um disco amarelo no pé. No começo ela está no portão do castelo, com o pano acima das tropas que esperam ali. Ela não é tocada no mapa: tocar nela é tocar no chão que está debaixo do dedo.
-- Não há botões de castelo nem de bandeira: o castelo é tocado direto no mapa.
+- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas podem ficar nela; perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela (#201). Tocar no corpo do castelo (a muralha desenhada) abre o painel do castelo, mesmo com uma tropa selecionada (#225).
+- Não há bandeira no mapa nesta versão (#233). As tropas novas esperam no portão do castelo.
+- Não há botão de castelo: o castelo é tocado direto no mapa.
 - Tocar num lugar vazio do mapa (a areia entre as rotas, o mar) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
 
 ### Começar a primeira onda
@@ -49,24 +49,19 @@
 
 Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
 
-### A bandeira
+### Onde a tropa nova fica
 
-A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
-
-Nesta versão a bandeira não se move pela tela. O toque nela e o botão **Bandeira** do painel do castelo saíram (#225), e o jeito novo de movê-la (apertar no castelo e arrastar o dedo) entra no passo seguinte da mesma história. Até lá ela fica no portão: para pôr uma tropa noutro lugar, compre-a e mande-a para lá (veja "Mandar uma tropa para outro lugar").
+Toda tropa comprada nasce no portão do castelo e fica parada ali até você mandá-la para algum lugar (veja "Mandar uma tropa para outro lugar"). Nesta versão não há bandeira (#233, pedido do John para simplificar o teste); se ela volta, depende da avaliação com outros jogadores.
 
 ### Treinar uma tropa
 
 1. Toque no castelo (na muralha ou na etiqueta **Castelo**). O painel abre na aba **Tropas**. A aba **Evoluções** só avisa que vem depois.
 2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade no primeiro dos 10 lugares que estiver vazio, com o nome e a cor dela. A linha de cima dos lugares (1 a 5) é a fileira da frente.
 3. Quer tirar uma unidade? Toque no lugar dela (o que tem o **×**). O lugar fica vazio e a próxima unidade escolhida entra nele.
-4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
-   - com a bandeira no portão: **A tropa espera no portão**;
-   - com a bandeira em outro ponto da meia-lua: **A tropa vai para a bandeira, no castelo**;
-   - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
+4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, **A tropa espera no portão**.
 5. Quando não dá para comprar, o botão fica apagado e diz o que falta: **Escolha 2 unidades**, **Escolha mais 1 unidade** ou **Falta Comida**.
 6. A tropa sai com as unidades na ordem dos lugares, sem os vazios.
-7. Comprou com a bandeira no portão? Embaixo do **Comprar tropa** aparece o aviso **Tropa no portão: feche e toque nela**. Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
+7. Depois da compra, embaixo do **Comprar tropa** aparece o aviso **Tropa no portão: feche e toque nela**. Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.
 8. O painel continua aberto, com os lugares vazios, para a próxima compra. Toque em **Fechar** para sair.
 
 Carta vermelha: falta Comida. Carta apagada: os 10 lugares estão ocupados.
@@ -77,13 +72,13 @@ O toque no castelo abre o painel também com uma tropa selecionada: a seleção 
 
 1. Toque no castelo.
 2. Toque em **Repetir**. A última tropa comprada volta para os lugares, sem comprar.
-3. Mude o que quiser e toque em **Comprar tropa**. Ela vai para a bandeira como qualquer compra (com a bandeira no portão, espera lá, e o painel avisa).
+3. Mude o que quiser e toque em **Comprar tropa**. Ela espera no portão como qualquer compra, e o painel avisa.
 4. Toque em **Fechar**.
 
 ### Mandar uma tropa para outro lugar
 
 1. Toque na tropa. Aparece o círculo do alcance e, embaixo, o que ela tem. Se um painel ou card estava aberto e a tropa aparece acima dele, o toque nela também o fecha; se o painel a cobre, feche-o antes.
-2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro da meia-lua do castelo. Perto da lateral, a tropa para um pouco para dentro, para caber inteira no mapa. Tocar no corpo do castelo não manda a tropa: tira a seleção e abre o painel do castelo; para levá-la ao castelo, toque no chão da meia-lua, fora da muralha. Tocar na bandeira é tocar no chão debaixo do dedo.
+2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro da meia-lua do castelo. Perto da lateral, a tropa para um pouco para dentro, para caber inteira no mapa. Tocar no corpo do castelo não manda a tropa: tira a seleção e abre o painel do castelo; para levá-la ao castelo, toque no chão da meia-lua, fora da muralha.
 3. A tropa vai até lá sem parar.
 
 Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lugar (a areia entre as rotas, o mar) também tira, sem mandar a tropa.
@@ -176,7 +171,7 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 ## O que mudou por último e pode surpreender
 
 - **A tropa em marcha não luta até chegar.** Andando, ela não ataca e não é atacada. As torres continuam atirando. Chegando, luta com quem estiver no alcance dela, o círculo que aparece ao selecioná-la (#142, #143, #145, #156).
-- **A tropa recém-comprada também está em marcha** até chegar à bandeira: ela não defende no caminho.
+- **A tropa recém-comprada fica parada no portão** até você mandá-la (#233). Mandada, ela está em marcha até chegar: não defende no caminho.
 - **O arqueiro alcançado segura o inimigo** que encostou nele, um por arqueiro (#146).
 - **O inimigo sem bloqueio para e ataca** a unidade sua que estiver perto dele (#64). As lutas ficam mais duras.
 - **O arqueiro inimigo atira de longe**: tão longe quanto os seus arqueiros, mais que o dobro do alcance da sua infantaria. Tropa só de infantaria ou cavalaria, parada, apanha sem responder.

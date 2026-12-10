@@ -150,43 +150,27 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
-## O destino na segunda linha do Comprar tropa: "espera no portão" só com a bandeira no portão; noutro
-## ponto da área do castelo (a meia-lua, na praia), "vai para a bandeira, no castelo" (#225: antes dizia
-## "espera no portão" para qualquer ponto do castelo); numa rota, a rota.
-func test_o_botao_comprar_tropa_mostra_o_destino_da_bandeira() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
-	_carta(tela, 0, 2)
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
-	tela.partida.mover_bandeira(Vector2(-15, 0))
-	tela._process(0.05)
-	assert_eq(tela.partida.bandeira.rota, 1)
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, na rota B")
-	tela.partida.mover_bandeira(Vector2(2, 2))
-	tela._process(0.05)
-	assert_true(tela.partida.bandeira.esta_no_castelo())
-	assert_ne(tela.partida.mapa.ponto_de(tela.partida.bandeira), tela.partida.mapa.portao, "fora do portão (o teste só vale assim)")
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, no castelo")
-	tela.partida.mover_bandeira(tela.partida.mapa.portao)
-	tela._process(0.05)
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão", "de volta ao portão")
-
-
-## Na praia, a bandeira em vários pontos da meia-lua: o mesmo texto do castelo; no portão, o do portão.
-func test_na_praia_o_destino_na_meia_lua_e_no_castelo_e_so_o_portao_espera() -> void:
-	var tela := await _montar(1920, true)
-	var portao := tela.partida.mapa.portao
-	_abrir(tela)
-	# Os pontos da meia-lua à frente do castelo que o #201 já usava.
-	for ponto in [Vector2(-6, 20), Vector2(-13, 32), Vector2(12, 30)]:
-		tela.partida.mover_bandeira(ponto)
-		tela._process(0.05)
-		assert_true(tela.partida.bandeira.esta_no_castelo(), "%s na meia-lua (o teste só vale assim)" % ponto)
-		assert_lt(tela.partida.mapa.ponto_de(tela.partida.bandeira).distance_to(ponto), 0.01, "%s no ponto (o teste só vale assim)" % ponto)
-		assert_eq(tela._castelo.texto_do_destino(), "A tropa vai para a bandeira, no castelo", "%s" % ponto)
-	tela.partida.mover_bandeira(portao)
-	assert_eq(tela._castelo.texto_do_destino(), "A tropa espera no portão")
+## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233: sem bandeira no
+## Marco 1), também com a bandeira do núcleo movida por fora (como numa partida gravada) para uma rota,
+## para a meia-lua ou de volta ao portão.
+func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> void:
+	for praia in [false, true]:
+		var tela := await _montar(1920, praia)
+		_abrir(tela)
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
+		_carta(tela, 0, 2)
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+		var pontos: Array[Vector2] = [Vector2(-15, 0), Vector2(2, 2)]
+		if praia:
+			# Os pontos da meia-lua à frente do castelo que o #201 já usava.
+			pontos.append_array([Vector2(-6, 20), Vector2(-13, 32), Vector2(12, 30)])
+		pontos.append(tela.partida.mapa.portao)
+		for ponto in pontos:
+			assert_eq(tela.partida.mover_bandeira(ponto), Recusa.NENHUMA, "%s (o teste só vale assim)" % ponto)
+			tela._process(0.05)
+			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão",
+					"bandeira do núcleo em %s, praia %s" % [ponto, praia])
+		assert_false(tela._castelo.has_method("texto_do_destino"), "o destino não depende de onde a bandeira está")
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -338,30 +322,28 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-## T13 (#166): na tela inteira, o Comprar tropa com o pior texto (tropa cheia de cavalarias e o destino
-## mais longo: o de uma rota ou o da meia-lua, #225) cabe no botão, sem cortar, nas quatro alturas.
+## T13 (#166): na tela inteira, o Comprar tropa com o pior texto (tropa cheia de cavalarias; o destino é
+## um só desde o #233) cabe no botão, sem cortar, nas quatro alturas.
 func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 	for altura in ALTURAS:
-		for destino in [[Vector2(-15, 0), "na rota B"], [Vector2(2, 2), "no castelo"]]:
-			var tela := await _montar(altura)
-			tela.partida.economia.comida = 100000
-			tela.partida.mover_bandeira(destino[0])
-			_abrir(tela)
-			_carta(tela, 2, Composicao.MAXIMO_DE_UNIDADES)
-			tela._process(0.05)
-			await wait_process_frames(2)
-			var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
-			var contexto := "altura %d, %s" % [altura, destino[1]]
-			assert_eq(botao.text, "Comprar tropa · 1100 de Comida\nA tropa vai para a bandeira, %s" % destino[1], contexto)
-			assert_false(botao.disabled, contexto)
-			assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
-			var acao: Label = botao.find_child("Acao", true, false)
-			var detalhe: Label = botao.find_child("Detalhe", true, false)
-			assert_eq(acao.get_line_count(), 1, contexto)
-			assert_eq(detalhe.get_line_count(), 1, contexto)
-			var conteudo := botao.get_child(0) as Control
-			assert_lte(conteudo.get_global_rect().size.y, botao.get_global_rect().size.y, contexto + ": o texto cabe na altura do botão")
-			assert_lte(botao.get_global_rect().end.x, 1080.0, contexto)
+		var tela := await _montar(altura)
+		tela.partida.economia.comida = 100000
+		_abrir(tela)
+		_carta(tela, 2, Composicao.MAXIMO_DE_UNIDADES)
+		tela._process(0.05)
+		await wait_process_frames(2)
+		var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
+		var contexto := "altura %d" % altura
+		assert_eq(botao.text, "Comprar tropa · 1100 de Comida\nA tropa espera no portão", contexto)
+		assert_false(botao.disabled, contexto)
+		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
+		var acao: Label = botao.find_child("Acao", true, false)
+		var detalhe: Label = botao.find_child("Detalhe", true, false)
+		assert_eq(acao.get_line_count(), 1, contexto)
+		assert_eq(detalhe.get_line_count(), 1, contexto)
+		var conteudo := botao.get_child(0) as Control
+		assert_lte(conteudo.get_global_rect().size.y, botao.get_global_rect().size.y, contexto + ": o texto cabe na altura do botão")
+		assert_lte(botao.get_global_rect().end.x, 1080.0, contexto)
 
 
 # --- T13 (#166): a tropa que espera no portão ---
@@ -381,7 +363,7 @@ func _centro_da_tropa(tela: TelaPartida, tropa: Tropa) -> Vector2:
 	return tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
 
 
-func test_comprar_com_a_bandeira_no_portao_avisa_que_a_tropa_espera_la() -> void:
+func test_comprar_avisa_que_a_tropa_espera_no_portao() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	assert_eq(_texto_do_alto(tela), AVISO)
@@ -406,27 +388,33 @@ func test_o_aviso_nao_volta_ao_reabrir_o_painel() -> void:
 	assert_ne(_texto_do_alto(tela), AVISO)
 
 
-func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
-	var tela := await _montar()
-	tela.partida.mover_bandeira(ROTA_A)
-	_comprar_duas_infantarias(tela)
-	assert_eq(tela.partida.tropas.em_campo.size(), 1)
-	assert_ne(_texto_do_alto(tela), AVISO)
-	assert_true(tela.get_node("%Lugar0").is_visible_in_tree(), "os lugares vazios à vista")
+## #233: sem bandeira na tela, toda compra aceita mostra o aviso do portão, também com a bandeira do
+## núcleo movida por fora (como numa partida gravada) para uma rota ou para a meia-lua.
+func test_comprar_avisa_mesmo_com_a_bandeira_movida_no_nucleo() -> void:
+	for ponto in [ROTA_A, Vector2(2, 2)]:
+		var tela := await _montar()
+		assert_eq(tela.partida.mover_bandeira(ponto), Recusa.NENHUMA, "%s (o teste só vale assim)" % ponto)
+		_comprar_duas_infantarias(tela)
+		assert_eq(tela.partida.tropas.em_campo.size(), 1)
+		assert_eq(_texto_do_alto(tela), AVISO, "%s" % ponto)
+		tela._process(0.05)
+		assert_eq(_texto_do_alto(tela), AVISO, "%s: nos quadros seguintes também" % ponto)
 
 
-## #225: com a bandeira noutro ponto da meia-lua, fora do portão, a tropa comprada vai para a bandeira,
-## não espera no portão: o aviso do portão não aparece (o mesmo critério do destino no Comprar tropa).
-func test_comprar_com_a_bandeira_no_castelo_fora_do_portao_nao_avisa() -> void:
+## Várias compras seguidas com o painel aberto: cada compra aceita traz o aviso, a montagem seguinte
+## o troca pelo destino, e os dois ficam certos quadro a quadro.
+func test_compras_seguidas_com_o_painel_aberto_alternam_aviso_e_destino() -> void:
 	var tela := await _montar()
-	tela.partida.mover_bandeira(Vector2(2, 2))
-	assert_true(tela.partida.bandeira.esta_no_castelo(), "na área do castelo (o teste só vale assim)")
-	assert_ne(tela.partida.mapa.ponto_de(tela.partida.bandeira), tela.partida.mapa.portao, "fora do portão (o teste só vale assim)")
-	_comprar_duas_infantarias(tela)
-	assert_eq(tela.partida.tropas.em_campo.size(), 1)
-	assert_ne(_texto_do_alto(tela), AVISO)
-	tela._process(0.05)
-	assert_ne(_texto_do_alto(tela), AVISO, "nem nos quadros seguintes")
+	_abrir(tela)
+	for vez in 4:
+		_carta(tela, 0, 2)
+		tela._process(0.05)
+		assert_eq(_texto_do_alto(tela), "A tropa espera no portão", "montagem %d" % vez)
+		_comprar(tela)
+		assert_eq(tela.partida.tropas.em_campo.size(), vez + 1, "compra %d aceita" % vez)
+		for _quadro in 3:
+			tela._process(0.05)
+			assert_eq(_texto_do_alto(tela), AVISO, "compra %d, quadros seguintes" % vez)
 
 
 func test_compra_recusada_nao_mostra_o_aviso() -> void:
@@ -459,8 +447,8 @@ func test_o_aviso_cabe_na_largura_e_na_altura_do_texto_nas_quatro_alturas() -> v
 			assert_true(tela.get_node("%" + "Lugar%d" % i).is_visible_in_tree(), contexto + ": lugar %d à vista" % i)
 
 
-## O caminho que o John descreveu, só por toques: comprar com a bandeira no portão, fechar, tocar na
-## tropa e tocar na rota.
+## O caminho que o John descreveu, só por toques: comprar, fechar, tocar na tropa que espera no portão e
+## tocar na rota.
 func test_do_portao_toca_na_tropa_e_manda_para_a_rota_a() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
@@ -507,7 +495,7 @@ func _repetir(tela: TelaPartida) -> void:
 	_comprar(tela)
 
 
-func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
+func test_repetir_mostra_o_aviso() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	_carta(tela, 1)
@@ -517,14 +505,15 @@ func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
 	assert_eq(_texto_do_alto(tela), AVISO)
 
 
-func test_repetir_com_a_bandeira_numa_rota_tira_o_aviso_que_havia() -> void:
+## #233: a bandeira do núcleo movida por fora não tira o aviso da compra por Repetir.
+func test_repetir_com_a_bandeira_movida_no_nucleo_mostra_o_aviso() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	assert_eq(_texto_do_alto(tela), AVISO)
-	tela.partida.mover_bandeira(ROTA_A)
+	assert_eq(tela.partida.mover_bandeira(ROTA_A), Recusa.NENHUMA)
 	_repetir(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 2)
-	assert_ne(_texto_do_alto(tela), AVISO)
+	assert_eq(_texto_do_alto(tela), AVISO)
 
 
 ## #203: Repetir só carrega (e, como toda ação no painel, tira o aviso); a compra recusada não o traz.

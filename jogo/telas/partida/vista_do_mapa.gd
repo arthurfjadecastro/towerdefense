@@ -23,8 +23,8 @@ const LARGURA_DA_BORDA_DO_CASTELO := 0.35
 const LADOS_DA_AREA_DO_CASTELO := 128
 ## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
 const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
-## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem as
-## tropas e fica a bandeira) cai atrás dela, vendo-se da câmera.
+## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem e esperam
+## as tropas) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const ALFA_DO_CASTELO := 0.45
 ## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
@@ -46,7 +46,7 @@ const RECUO_DA_MURALHA := 9.75
 const ALTURA_DO_CASTELO := LARGURA_DO_CASTELO * 5.0 / 14.0
 const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA)
 ## A etiqueta `Castelo` (#200): texto no estilo do número das tropas, na muralha, acima do portão do
-## desenho, logo abaixo das tropas paradas no portão do jogo e da bandeira. Mostra que o castelo é
+## desenho, logo abaixo das tropas paradas no portão do jogo. Mostra que o castelo é
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
 ## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
 ## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da

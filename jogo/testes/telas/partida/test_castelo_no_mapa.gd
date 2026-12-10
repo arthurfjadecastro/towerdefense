@@ -1,17 +1,20 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # #200: o castelo é tocado direto no mapa; saíram os botões Bandeira e Castelo do canto e a faixa do
-# modo. #225: a bandeira deixa de ser alvo de toque. Saem o modo bandeira, o aviso dele na linha da onda
-# e o botão Bandeira do painel do castelo; tocar no pano ou no disco é tocar no chão. (O gesto de
-# arrastar a bandeira a partir do castelo vem na Tarefa 2 do #225.)
+# modo. #225: a bandeira deixa de ser alvo de toque; saem o modo bandeira, o aviso dele na linha da onda
+# e o botão Bandeira do painel do castelo. #233: o Marco 1 fica sem bandeira na tela. A tropa comprada
+# nasce no portão e espera ali até o jogador mandá-la; a bandeira do núcleo continua (nasce no portão e
+# partidas gravadas ainda a movem), mas a tela não a desenha nem fala dela.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Painel := DonoDosPaineis.PainelAberto
 const PASSO_DA_VARREDURA := 20
-## Na fase de teste: o eixo da rota 0 (vertical, de (0, -25) a (0, -5)) e um ponto de torre.
+## Na fase de teste: o eixo da rota 0 (vertical, de (0, -25) a (0, -5)).
 const NA_ROTA_A := Vector2(0, -15)
-const PONTO_DE_TORRE := Vector2(-10, -10)
+## O desenho da bandeira que saiu no #233 (nenhum nó da tela pode usá-lo).
+const SCRIPT_DA_BANDEIRA := "res://telas/partida/desenho_da_bandeira.gd"
 
 var _vp: SubViewport
 
@@ -42,15 +45,6 @@ func _comandos(tela: TelaPartida, nome: StringName) -> int:
 	return tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == nome).size()
 
 
-func _tocar(tela: TelaPartida, ponto_do_mapa: Vector2) -> void:
-	tela.tocar_no_mapa(tela.vista.na_tela(ponto_do_mapa))
-
-
-## A bandeira longe do portão, sem passar pela partida (nenhum comando fica gravado).
-func _bandeira_na_rota_a(tela: TelaPartida) -> void:
-	tela.partida.tropas.mover_bandeira(NA_ROTA_A)
-
-
 func _unidades(quantas: int, ficha: FichaUnidade) -> Array[FichaUnidade]:
 	var lista: Array[FichaUnidade] = []
 	for _i in quantas:
@@ -58,12 +52,50 @@ func _unidades(quantas: int, ficha: FichaUnidade) -> Array[FichaUnidade]:
 	return lista
 
 
-## O toque em `ponto` não cai em tropa, torre, ponto de torre nem no corpo do castelo: se o roteador o
-## tratar como chão, é porque a bandeira não pegou o toque.
-func _so_chao(tela: TelaPartida, ponto: Vector2, contexto: String) -> void:
-	assert_eq(tela._selecao.distancia_ate_a_tropa_tocada(ponto), INF, contexto + ": fora das tropas (o teste só vale assim)")
-	assert_eq(tela._torres.distancia_ate_a_torre_tocada(ponto), INF, contexto + ": fora das torres (o teste só vale assim)")
-	assert_false(tela.vista.castelo_na_tela(ponto), contexto + ": fora do corpo do castelo (o teste só vale assim)")
+## Abre o castelo tocando no corpo dele, compra duas infantarias pelas cartas e fecha o painel.
+func _comprar_pela_tela(tela: TelaPartida) -> Tropa:
+	var antes := tela.partida.tropas.em_campo.size()
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible, "o toque no castelo abriu o painel")
+	MontagemPelaTela.montar_e_comprar(tela, [0, 0])
+	assert_eq(tela.partida.tropas.em_campo.size(), antes + 1, "a compra foi aceita")
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	tela._process(0.0)
+	return tela.partida.tropas.em_campo.back()
+
+
+## A tropa está no portão, parada: a posição e o ponto de defesa no portão, sem caminho a andar.
+func _parada_no_portao(tela: TelaPartida, tropa: Tropa, contexto: String) -> bool:
+	var mapa := tela.partida.mapa
+	var no_portao := (mapa.ponto_de(tropa.posicao).distance_to(mapa.portao) < 0.001
+			and mapa.ponto_de(tropa.ponto_de_defesa).distance_to(mapa.portao) < 0.001
+			and tela.partida.tropas.esta_no_ponto(tropa))
+	assert_true(no_portao, contexto + ": a tropa %d parada no portão" % tropa.id)
+	return no_portao
+
+
+## Os nós da tela que mostram a bandeira: o nó com o nome do desenho antigo ou qualquer um com o script dele.
+func _nos_da_bandeira(tela: TelaPartida) -> Array[String]:
+	var achados: Array[String] = []
+	for no in [tela] + tela.find_children("*", "", true, false):
+		var script: Script = (no as Node).get_script()
+		if no.name == "DesenhoDaBandeira" or (script != null and script.resource_path == SCRIPT_DA_BANDEIRA):
+			achados.append(str(tela.get_path_to(no)))
+	return achados
+
+
+## Os textos à vista na tela (rótulos, botões e rótulos 3D) que falam em bandeira.
+func _textos_com_bandeira(tela: TelaPartida) -> Array[String]:
+	var achados: Array[String] = []
+	for no in tela.find_children("*", "", true, false):
+		var texto := ""
+		if no is Label or no is Button or no is Label3D:
+			texto = no.text
+		else:
+			continue
+		if (no as Node).is_visible_in_tree() and texto.to_lower().contains("andeira"):
+			achados.append("%s: %s" % [tela.get_path_to(no), texto])
+	return achados
 
 
 # --- O que saiu ---
@@ -103,98 +135,109 @@ func test_nao_ha_modo_bandeira_nem_aviso_dele_nem_botao_bandeira() -> void:
 	assert_false(tela._roteador.get_script().get_script_constant_map().has("ID_DA_BANDEIRA"))
 
 
-# --- A bandeira não é alvo de toque ---
+# --- #233: o Marco 1 sem bandeira ---
 
-## Sem seleção, tocar no pano ou no disco é tocar no vazio: fecha o card que estava aberto, não muda a
-## bandeira e não a realça. A bandeira fica na rota A (no portão, o disco cai na caixa do castelo).
-func test_sem_selecao_tocar_no_pano_ou_no_disco_e_tocar_no_vazio() -> void:
-	for alvo in ["pano", "disco"]:
-		var tela := await _montar()
-		_bandeira_na_rota_a(tela)
-		_tocar(tela, PONTO_DE_TORRE)
-		assert_true(tela.get_node("%CardDaTorre").visible, alvo + ": o card aberto antes")
-		var ponto := ToqueDireto.ponto_da_bandeira(tela) if alvo == "pano" else tela.vista.na_tela(NA_ROTA_A)
-		_so_chao(tela, ponto, alvo)
-		tela.tocar_no_mapa(ponto)
-		assert_eq(tela._paineis.aberto(), Painel.NENHUM, alvo + ": o card fecha, como no vazio")
-		assert_eq(tela.tropa_selecionada, 0, alvo)
-		assert_eq(tela.partida.comandos.size(), 0, alvo + ": nada se move")
-		assert_eq(tela.partida.mapa.ponto_de(tela.partida.bandeira), NA_ROTA_A, alvo + ": a bandeira fica")
-		assert_false(tela.desenho_da_bandeira.realcada(), alvo + ": nada realça a bandeira")
+## A tela não tem o desenho da bandeira (nem nó com o nome dele, nem nó com o script dele) e nenhum
+## rótulo, botão ou rótulo 3D à vista fala em bandeira, com o painel do castelo fechado e aberto (com
+## uma tropa montada, a segunda linha do Comprar tropa mostra o destino).
+func test_a_tela_nao_tem_bandeira() -> void:
+	var tela := await _montar()
+	tela._process(0.0)
+	assert_eq(_nos_da_bandeira(tela), [] as Array[String], "nenhum nó da bandeira")
+	assert_false("desenho_da_bandeira" in tela, "a tela não guarda desenho da bandeira")
+	assert_false(FileAccess.file_exists(SCRIPT_DA_BANDEIRA), SCRIPT_DA_BANDEIRA)
+	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel fechado")
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible, "o painel abriu (o teste só vale assim)")
+	tela._process(0.0)
+	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, montagem vazia")
+	MontagemPelaTela.montar(tela, [0, 0])
+	tela._process(0.0)
+	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, com o destino à vista")
+	MontagemPelaTela.comprar(tela)
+	tela._process(0.0)
+	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, com o aviso da compra")
 
 
-## Com tropa selecionada, o toque no pano ou no disco é toque no chão debaixo do dedo (antes, #200, era
-## ordem para o pé da bandeira): ordem para o ponto tocado se ele está na área de movimento; senão
-## fecha a seleção. A bandeira não sai do lugar. A tropa fica no meio da rota C; a bandeira no portão,
-## no fim da rota A (95 %) e no meio da rota B. (No portão, o disco cai na caixa do castelo.)
-func test_com_tropa_selecionada_tocar_no_pano_ou_no_disco_e_tocar_no_chao() -> void:
-	var ordens := 0
-	var fechadas := 0
+## A tropa comprada pela tela nasce no portão e fica parada nele, passo a passo, por 200 passos; só a
+## ordem de movimento pela tela (tocar na tropa e numa rota) a tira de lá.
+func test_tropa_comprada_fica_parada_no_portao() -> void:
+	var tela := await _montar()
+	var tropa := _comprar_pela_tela(tela)
+	var paradas := 0
+	for _passo in 200:
+		tela.partida.avancar_passo()
+		var mapa := tela.partida.mapa
+		if (mapa.ponto_de(tropa.posicao).distance_to(mapa.portao) < 0.001
+				and tela.partida.tropas.esta_no_ponto(tropa)):
+			paradas += 1
+	tela._process(0.0)
+	assert_eq(paradas, 200, "parada no portão em todos os passos")
+	_parada_no_portao(tela, tropa, "depois de 200 passos")
+	assert_eq(tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_tropa").size(), 0,
+			"nenhuma ordem de movimento até aqui")
+	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	assert_eq(tela.tropa_selecionada, tropa.id, "o toque na tropa a seleciona")
+	tela.tocar_no_mapa(tela.vista.na_tela(NA_ROTA_A))
+	assert_eq(tropa.ponto_de_defesa.rota, 0, "a ordem a manda para a rota A")
+	for _passo in 20:
+		tela.partida.avancar_passo()
+	assert_gt(tela.partida.mapa.ponto_de(tropa.posicao).distance_to(tela.partida.mapa.portao), 0.1, "saiu do portão")
+
+
+## Duas compras seguidas: as duas ficam paradas no portão, cada uma na sua vaga, e tocar em cada uma
+## seleciona a tropa certa.
+func test_duas_compras_ficam_no_portao_e_sao_selecionaveis() -> void:
 	for altura in [1920, 3000]:
-		for caso in [["portão", -1, 0.0], ["fim da rota A", 0, 0.95], ["meio da rota B", 1, 0.5]]:
-			for alvo in ["pano", "disco"]:
-				if alvo == "disco" and caso[1] < 0:
-					continue
-				var tela := await _montar(altura, true)
-				var mapa := tela.partida.mapa
-				if caso[1] >= 0:
-					var rota_da_bandeira := mapa.rotas[caso[1]]
-					tela.partida.tropas.mover_bandeira(rota_da_bandeira.ponto_em(rota_da_bandeira.comprimento * caso[2]))
-				var bandeira := DesenhoDaBandeira.ponto_da_bandeira(tela.partida)
-				var tropa := Fabrica.tropa_parada(tela.partida, _unidades(4, Fabrica.infantaria()),
-						Posicao.na_rota(2, mapa.rotas[2].comprimento * 0.5))
-				var contexto := "%s com a bandeira no %s em %d" % [alvo, caso[0], altura]
-				tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
-				assert_eq(tela.tropa_selecionada, tropa.id, "selecionada: " + contexto)
-				var ponto := ToqueDireto.ponto_da_bandeira(tela) if alvo == "pano" else tela.vista.na_tela(bandeira)
-				_so_chao(tela, ponto, contexto)
-				var chao := tela.vista.no_mapa(ponto)
-				var na_area := tela.vista.esta_na_area_de_movimento(chao, mapa)
-				tela.tocar_no_mapa(ponto)
-				if na_area:
-					ordens += 1
-					assert_eq(_comandos(tela, &"mover_tropa"), 1, "ordem para o chão tocado: " + contexto)
-					var dados: Dictionary = tela.partida.comandos.back().dados
-					assert_lt(Vector2(dados["x"], dados["y"]).distance_to(chao), 0.001, "o ponto tocado, não o pé: " + contexto)
-				else:
-					fechadas += 1
-					assert_eq(_comandos(tela, &"mover_tropa"), 0, "fora da área, nenhuma ordem: " + contexto)
-				assert_eq(tela.tropa_selecionada, 0, "a seleção sai: " + contexto)
-				assert_eq(_comandos(tela, &"mover_bandeira"), 0, contexto)
-				assert_lt(DesenhoDaBandeira.ponto_da_bandeira(tela.partida).distance_to(bandeira), 0.001,
-						"a bandeira não sai do lugar: " + contexto)
-	assert_gt(ordens, 0, "algum toque virou ordem (o teste só vale assim)")
-	gut.p("toques na bandeira com tropa selecionada: %d ordens, %d fora da área" % [ordens, fechadas])
+		var tela := await _montar(altura, true)
+		var primeira := _comprar_pela_tela(tela)
+		var segunda := _comprar_pela_tela(tela)
+		assert_ne(primeira.vaga, segunda.vaga, "vagas diferentes em %d" % altura)
+		for _passo in 100:
+			tela.partida.avancar_passo()
+		tela._process(0.0)
+		for tropa in [primeira, segunda]:
+			_parada_no_portao(tela, tropa, "em %d" % altura)
+			tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+			assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d em %d" % [tropa.id, altura])
+			tela._paineis.fechar_o_que_esta_aberto()
+			tela._process(0.0)
 
 
-# --- A bandeira no portão, com a tropa parada em cima e o castelo atrás ---
+## Uma partida gravada pode mover a bandeira no núcleo: a tela segue reproduzindo, sem erro e sem nó
+## da bandeira, e não passa a falar dela.
+func test_a_tela_reproduz_bandeira_movida_no_nucleo_sem_erro() -> void:
+	var tela := await _montar()
+	var rota := tela.partida.mapa.rotas[1]
+	assert_eq(tela.partida.mover_bandeira(rota.ponto_em(rota.comprimento * 0.5)), Recusa.NENHUMA)
+	assert_eq(tela.partida.bandeira.rota, 1, "a bandeira do núcleo foi para a rota B (o teste só vale assim)")
+	var passo := tela.partida.relogio.passo
+	for _quadro in 50:
+		tela._process(0.05)
+	assert_gt(tela.partida.relogio.passo, passo, "a partida andou")
+	assert_eq(_nos_da_bandeira(tela), [] as Array[String])
+	ToqueDireto.tocar_no_castelo(tela)
+	MontagemPelaTela.montar(tela, [0, 0])
+	tela._process(0.0)
+	assert_eq(_textos_com_bandeira(tela), [] as Array[String])
 
-## De 1920 a 3000, de 20 em 20, na praia: uma tropa de 10 cavalarias (a mais alta) parada no ponto da
-## bandeira, no portão, por cima do castelo. O pano, menor desde o #225, fica à vista acima das cabeças
-## e do número da tropa; o centro das unidades seleciona a tropa e a muralha logo abaixo dela abre o
-## castelo, também com a tropa selecionada (tira a seleção, #225).
-func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_e_o_pano_fica_acima_da_tropa_de_1920_a_3000() -> void:
+
+# --- O portão, com a tropa parada nele e o castelo atrás ---
+
+## De 1920 a 3000, de 20 em 20, na praia: uma tropa de 10 cavalarias (a mais alta) parada no portão, por
+## cima do castelo. O centro das unidades seleciona a tropa e a muralha logo abaixo dela abre o castelo,
+## também com a tropa selecionada (tira a seleção, #225). (Até o #233 conferia também o pano da bandeira
+## acima da tropa.)
+func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
-	# O pano na tela, em px, por altura; e a menor e a maior folga entre ele e o número da tropa.
-	var medidas_do_pano := {}
-	var folga_ao_numero := Vector2(INF, -INF)
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura, true)
 		var portao := tela.partida.mapa.portao
-		assert_true(tela.partida.bandeira.esta_no_castelo(), "a bandeira começa no portão")
 		var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(portao))
 		tela._process(0.0)
-		var camera := tela.vista.camera
-		var unidades := tela.desenho_de_tropas.area_na_tela(tropa, camera)
-		var numero: Rect2 = tela.desenho_de_tropas.areas_dos_numeros(camera)[0]
-		var pano := ToqueDireto.area_do_pano(tela)
-		medidas_do_pano[altura] = pano
-		folga_ao_numero = Vector2(minf(folga_ao_numero.x, numero.position.y - pano.end.y),
-				maxf(folga_ao_numero.y, numero.position.y - pano.end.y))
-		if pano.end.y > numero.position.y or pano.end.y > unidades.position.y:
-			falhas.append("%d: o pano (%s) não fica acima do número (%s) e das cabeças (%s)" % [altura, pano, numero, unidades])
-		if not Rect2(0, 0, 1080, altura).encloses(pano):
-			falhas.append("%d: o pano (%s) sai da tela" % [altura, pano])
+		var unidades := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
+		if not Rect2(0, 0, 1080, altura).encloses(unidades):
+			falhas.append("%d: a tropa (%s) sai da tela" % [altura, unidades])
 		tela.tocar_no_mapa(unidades.get_center())
 		if tela.tropa_selecionada != tropa.id:
 			falhas.append("%d: o centro das unidades não pegou a tropa" % altura)
@@ -212,23 +255,6 @@ func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_e_o_pano_fica_acima_da_tro
 		if not tela.get_node("%PainelDoCastelo").visible:
 			falhas.append("%d: sem seleção, a muralha abaixo da tropa não abriu o castelo" % altura)
 	assert_eq(falhas, [] as Array[String])
-	for altura in [1920, 3000]:
-		var pano: Rect2 = medidas_do_pano[altura]
-		gut.p("pano no portão em %d: %.1f x %.1f px, de y %.1f a %.1f" % [altura, pano.size.x, pano.size.y, pano.position.y, pano.end.y])
-	gut.p("folga entre o pano e o número da tropa de 10 cavalarias: de %.1f a %.1f px" % [folga_ao_numero.x, folga_ao_numero.y])
-
-
-## As outras linhas, nas três alturas de referência: o pano fica acima das cabeças e do número.
-func test_no_portao_o_pano_fica_acima_da_tropa_de_infantaria_e_de_arqueiros() -> void:
-	for altura in [1920, 2340, 3000]:
-		for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro()]:
-			var tela := await _montar(altura, true)
-			var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, ficha), Posicao.no_castelo(tela.partida.mapa.portao))
-			tela._process(0.0)
-			var pano := ToqueDireto.area_do_pano(tela)
-			var contexto := "%s em %d" % [FichaUnidade.Linha.find_key(ficha.linha), altura]
-			assert_lte(pano.end.y, tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).position.y, contexto + ": acima das cabeças")
-			assert_lte(pano.end.y, tela.desenho_de_tropas.areas_dos_numeros(tela.vista.camera)[0].position.y, contexto + ": acima do número")
 
 
 # --- A etiqueta do castelo ---
@@ -265,10 +291,9 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	assert_true(etiqueta.is_visible_in_tree(), "volta ao fechar pelo dono")
 
 
-## De 1920 a 3000: com três tropas de 10 cavalarias paradas no portão e a bandeira lá, realçada (com o
-## disco maior, como na prévia do arrasto do #225), a etiqueta não cobre tropa, bandeira, rota (com a
-## travessia) nem sinalizador.
-func test_a_etiqueta_nao_cobre_tropa_bandeira_rota_nem_sinalizador_de_1920_a_3000() -> void:
+## De 1920 a 3000: com três tropas de 10 cavalarias paradas no portão, a etiqueta não cobre tropa, rota
+## (com a travessia) nem sinalizador. (Até o #233 conferia também a bandeira no portão.)
+func test_a_etiqueta_nao_cobre_tropa_rota_nem_sinalizador_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura, true)
@@ -277,11 +302,6 @@ func test_a_etiqueta_nao_cobre_tropa_bandeira_rota_nem_sinalizador_de_1920_a_300
 		for _vaga in 3:
 			var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(portao))
 			obstaculos["tropa %d" % tropa.id] = tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
-		tela.desenho_da_bandeira.realcar(true)
-		var camera := tela.vista.camera
-		obstaculos["pano"] = DesenhoDaBandeira.area_do_pano_na_tela(portao, camera)
-		obstaculos["mastro"] = DesenhoDaBandeira.area_do_mastro_na_tela(portao, camera)
-		obstaculos["disco realçado"] = DesenhoDaBandeira.area_do_disco_na_tela(portao, camera, true)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			obstaculos[sinalizador.name] = sinalizador.get_global_rect()
 		tela._process(0.0)
@@ -349,13 +369,12 @@ func _caixa_do_poligono(poligono: PackedVector2Array) -> Rect2:
 
 
 ## De 1920 a 3000, na praia, com três tropas de 10 cavalarias (a caixa maior) nas vagas do portão, com a
-## fileira de trás, e a bandeira no portão, realçada: nenhum pixel opaco do desenho do castelo cobre
-## unidade, bandeira, o portão nem o fim de rota (os trechos e as juntas; a travessia vai até o portão e
-## passa por trás da muralha). O alto do desenho não passa da linha do portão, a base não passa da borda
+## fileira de trás: nenhum pixel opaco do desenho do castelo cobre unidade, o portão nem o fim de rota
+## (os trechos e as juntas; a travessia vai até o portão e passa por trás da muralha). O alto do desenho não passa da linha do portão, a base não passa da borda
 ## de baixo da tela, a etiqueta fica no mesmo ponto do desenho (a linha 46 de 116 da arte, no meio) e a
 ## caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18 u e a base na borda do mapa,
 ## recuo 9, as torres da arte cobriam até 837 px da fileira de trás; com 14 u, até 1457.)
-func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_bandeira_portao_nem_fim_de_rota() -> void:
+func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_de_rota() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura, true)
@@ -366,10 +385,6 @@ func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_bandeira_portao_
 			var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(portao))
 			for unidade in tropa.unidades:
 				obstaculos["unidade %d em %s" % [unidade.id, unidade.pos]] = _caixa_da_unidade(unidade, camera)
-		tela.desenho_da_bandeira.realcar(true)
-		obstaculos["pano"] = DesenhoDaBandeira.area_do_pano_na_tela(portao, camera)
-		obstaculos["mastro"] = DesenhoDaBandeira.area_do_mastro_na_tela(portao, camera)
-		obstaculos["disco realçado"] = DesenhoDaBandeira.area_do_disco_na_tela(portao, camera, true)
 		obstaculos["portão"] = Rect2(tela.vista.na_tela(portao) - Vector2(3, 3), Vector2(6, 6))
 		var caixa_de_toque := tela.vista.area_do_castelo_na_tela()
 		for rota in tela.partida.mapa.rotas.size():
@@ -408,35 +423,6 @@ func test_a_meia_lua_desenhada_toca_as_duas_laterais_da_tela() -> void:
 				xs.append(tela.vista.camera.unproject_position(area.position + v).x)
 		assert_almost_eq(xs.min(), 0.0, 4.0, "a lateral esquerda em %d" % altura)
 		assert_almost_eq(xs.max(), 1080.0, 4.0, "a lateral direita em %d" % altura)
-
-
-# --- O desenho da bandeira ---
-
-## O disco fica na base, no ponto da bandeira. Nenhum toque a realça (#225: sem o modo bandeira); o
-## realce fica para a prévia do arrasto, que o liga e desliga pelo desenho.
-func test_a_bandeira_tem_o_disco_na_base_e_nenhum_toque_a_realca() -> void:
-	var tela := await _montar()
-	var bandeira := tela.desenho_da_bandeira
-	var ponto := DesenhoDaBandeira.ponto_da_bandeira(tela.partida)
-	assert_not_null(bandeira.disco, "o disco existe")
-	assert_true(bandeira.disco.is_visible_in_tree(), "e está à vista")
-	assert_eq(bandeira.disco.get_parent(), bandeira)
-	assert_eq(bandeira.disco.position, Vector3(0, DesenhoDaBandeira.Y_DO_DISCO, 0), "no pé do mastro, por cima do marco do portão")
-	assert_almost_eq(bandeira.disco.global_position.x, ponto.x, 0.001, "na base da bandeira, no mapa")
-	assert_almost_eq(bandeira.disco.global_position.z, ponto.y, 0.001)
-	assert_almost_eq(bandeira.raio_do_disco(), DesenhoDaBandeira.RAIO_DO_DISCO, 0.0001, "com o raio esperado")
-	assert_true(DesenhoDaBandeira.area_do_disco_na_tela(ponto, tela.vista.camera).has_point(tela.vista.na_tela(ponto)),
-			"na tela, o disco envolve o pé")
-	for toque in [ToqueDireto.ponto_da_bandeira(tela), tela.vista.na_tela(ponto), ToqueDireto.ponto_do_castelo(tela)]:
-		tela.tocar_no_mapa(toque)
-		tela._process(0.0)
-		assert_false(bandeira.realcada(), "o toque em %s não realça a bandeira" % toque)
-		tela._paineis.fechar_o_que_esta_aberto()
-	var raio := bandeira.raio_do_disco()
-	bandeira.realcar(true)
-	assert_gt(bandeira.raio_do_disco(), raio, "o realce cresce o disco")
-	bandeira.realcar(false)
-	assert_almost_eq(bandeira.raio_do_disco(), raio, 0.0001)
 
 
 func _cruza(poligono: PackedVector2Array, rect: Rect2) -> bool:

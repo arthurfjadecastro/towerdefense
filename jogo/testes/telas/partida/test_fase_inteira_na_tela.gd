@@ -3,9 +3,10 @@ extends "res://testes/apoio/base_de_tela.gd"
 # processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
 # toques no mapa entregues pelo viewport (desde o #200 também o castelo), nunca pela partida, menos a
-# bandeira: o #225 tirou o toque nela e o gesto novo (arrastar a partir do castelo) vem na Tarefa 2;
-# até lá ela é posta pela partida, no mesmo ponto que o toque punha. Não fixa quem ganha: fixa que a
-# fase chega ao resultado sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
+# bandeira: o Marco 1 não a mostra nem a move pela tela (#233), e ela é posta pela partida, no mesmo
+# ponto que o toque punha, como numa partida gravada (as compras vão direto para as rotas e o registro
+# não muda). Não fixa quem ganha: fixa que a fase chega ao resultado sem erro e que a tela fica limpa no
+# fim. A partida roda uma vez só no arquivo.
 
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
@@ -128,8 +129,8 @@ func _visivel(tela: TelaPartida, nome: String) -> bool:
 	return (tela.get_node("%" + nome) as CanvasItem).visible
 
 
-## A bandeira no ponto do mapa, pela partida (#225: até a Tarefa 2 não há gesto na tela para ela). O
-## ponto passa pela tela e volta, como o toque fazia, para a partida receber o mesmo comando.
+## A bandeira no ponto do mapa, pela partida (#233: a tela não tem gesto para ela), como numa partida
+## gravada. O ponto passa pela tela e volta, como o toque fazia, para a partida receber o mesmo comando.
 func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
 	assert_eq(tela.partida.mover_bandeira(tela.vista.no_mapa(tela.vista.na_tela(ponto))), Recusa.NENHUMA,
 			"a bandeira foi para %s" % ponto)
