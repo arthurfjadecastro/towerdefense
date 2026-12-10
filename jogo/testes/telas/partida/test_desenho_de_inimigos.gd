@@ -23,11 +23,13 @@ func before_each() -> void:
 	desenho.montar(Mapa.new(fase), fase.largura_da_rota)
 
 
-func _inimigo(id: int, rota: int, s: float, linha := INFANTARIA, velocidade := 1.0, nivel := 1) -> Inimigo:
+## `marcha` negativa (o padrão) = a velocidade da ficha, como o inimigo criado fora de um bloco de onda.
+func _inimigo(id: int, rota: int, s: float, linha := INFANTARIA, velocidade := 1.0, nivel := 1, marcha := -1.0) -> Inimigo:
 	var i := Inimigo.new()
 	i.id = id
 	i.rota = rota
 	i.s = s
+	i.velocidade_de_marcha = marcha if marcha >= 0.0 else velocidade
 	i.ficha = Fabrica.inimigo(velocidade)
 	i.ficha.linha = linha
 	i.ficha.nivel = nivel
@@ -123,11 +125,26 @@ func test_a_cavalaria_tambem_pisa_o_chao_com_a_folha_dela() -> void:
 			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
 
 
-func test_avanco_em_u_e_multiplicado_pela_velocidade_da_ficha() -> void:
+# Mudou no #207 (decisão #240, opção C): o avanço é multiplicado pela velocidade de marcha, antes a
+# da ficha, depois a de marcha (aqui igual à da ficha, como fora de um bloco misturado).
+func test_avanco_em_u_e_multiplicado_pela_velocidade_de_marcha() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.5), Vector3.ONE * 0.0001)
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.0), Vector3.ONE * 0.0001)
+
+
+# #207 (decisão #240, opção C): o adiantamento entre dois passos usa a velocidade de marcha, a do
+# bloco, não a da ficha. A cavalaria (1,5) de um bloco com infantaria marcha a 1,0 e é desenhada
+# alinhada com a infantaria; se o desenho adiantasse a 1,5, ela iria à frente e voltaria a cada passo.
+func test_a_cavalaria_de_bloco_misturado_e_adiantada_pela_velocidade_de_marcha() -> void:
+	var infantaria := _inimigo(1, 0, 5.0, INFANTARIA, 1.0, 1, 1.0)
+	var cavalaria := _inimigo(3, 0, 5.0, CAVALARIA, 1.5, 1, 1.0)
+	desenho.atualizar(_lista([infantaria, cavalaria]), 0.5, 0.0)
+	var z_da_infantaria := desenho.posicao_da_instancia(INFANTARIA, 0).z
+	var z_da_cavalaria := desenho.posicao_da_instancia(CAVALARIA, 0).z
+	assert_almost_eq(z_da_infantaria, -19.5, 0.0001)
+	assert_almost_eq(z_da_cavalaria, z_da_infantaria, 0.0001, "alinhadas ao longo da rota")
 
 
 func test_deslocamento_lateral_na_perpendicular_e_dentro_da_rota() -> void:

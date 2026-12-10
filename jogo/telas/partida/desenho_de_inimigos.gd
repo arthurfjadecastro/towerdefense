@@ -158,7 +158,7 @@ func receber_flechas(em_voo: Array[Projetil]) -> void:
 	_lado.receber_flechas(em_voo)
 
 
-## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade 1
+## `avanco_em_u` é só para suavizar entre dois passos: quanto cada inimigo de velocidade de marcha 1
 ## já andou desde o último passo; só é somado a quem andou no último passo (`_andou_no_ultimo_passo`).
 ## `delta` é o tempo real do quadro, que conta a suavização do desvio.
 ## `agora`: o tempo de jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`), sem valor padrão: o
@@ -353,7 +353,8 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, agora: float, delta: floa
 		# Quem está parado na rota (o bloqueado, GDD §11; o arqueiro com a mira numa unidade, §11.4)
 		# não é adiantado: a peça iria para a frente e voltaria a cada passo, e a animação o veria andar.
 		var andou := inimigo.bloqueador == 0 and _andou_no_ultimo_passo(marca, inimigo.s, agora)
-		var avanco := avanco_em_u * inimigo.ficha.velocidade if andou else 0.0
+		# Na velocidade de marcha, a do bloco em que ele entrou (#207, decisão #240), não a da ficha.
+		var avanco := avanco_em_u * inimigo.velocidade_de_marcha if andou else 0.0
 		ponto = _mapa.ponto_no_caminho(inimigo.rota, inimigo.s + avanco)
 		var direcao := _mapa.direcao_no_caminho(inimigo.rota, inimigo.s)
 		var perpendicular := Vector2(-direcao.y, direcao.x)
