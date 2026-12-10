@@ -110,10 +110,6 @@ var etiqueta_do_castelo: Label3D
 var _fase: FichaFase
 ## O mapa da partida: a área do castelo (centro, raio, limites) vem dele, a mesma da regra.
 var _mapa: Mapa
-## Um material por peça de cada rota, na ordem das rotas da fase.
-var _materiais_das_rotas: Array[Array] = []
-## O material da faixa de travessia de cada rota (do fim dela até o portão), na ordem das rotas.
-var _materiais_das_travessias: Array[StandardMaterial3D] = []
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -125,8 +121,6 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 		filho.queue_free()
 	_fase = fase
 	_mapa = mapa
-	_materiais_das_rotas.clear()
-	_materiais_das_travessias.clear()
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR
 	ambiente.background_color = COR_DO_FUNDO
@@ -142,7 +136,7 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	rotas.name = "Rotas"
 	add_child(rotas)
 	for pontos in fase.rotas:
-		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
+		_montar_rota(rotas, pontos, fase.largura_da_rota)
 
 	_montar_area_do_castelo()
 	var travessias := Node3D.new()
@@ -150,8 +144,7 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	add_child(travessias)
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
-		var faixa := _montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-		_materiais_das_travessias.append(faixa.mesh.material)
+		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
 	_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
 			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
 
@@ -423,42 +416,24 @@ func pontos_de_enquadramento() -> PackedVector3Array:
 	return pontos
 
 
-## A cor desenhada da travessia e da rota `indice` (os testes conferem que fica a normal).
-func cor_da_travessia(indice: int) -> Color:
-	if indice < 0 or indice >= _materiais_das_travessias.size():
-		return COR_DA_ROTA
-	return _materiais_das_travessias[indice].albedo_color
-
-
-func cor_da_rota(indice: int) -> Color:
-	if indice < 0 or indice >= _materiais_das_rotas.size() or _materiais_das_rotas[indice].is_empty():
-		return COR_DA_ROTA
-	return _materiais_das_rotas[indice][0].albedo_color
-
-
-## Devolve os materiais das peças da rota.
-func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> Array:
-	var materiais := []
+## Um trecho por par de pontos seguidos e uma junta por ponto, todos na cor da rota.
+func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> void:
 	for i in range(pontos.size() - 1):
 		var de := pontos[i]
 		var ate := pontos[i + 1]
 		var trecho := _caixa(pai, "Trecho", Vector3(largura, ESPESSURA, de.distance_to(ate)),
 				Vector3((de.x + ate.x) / 2.0, Y_DA_ROTA, (de.y + ate.y) / 2.0), COR_DA_ROTA)
 		trecho.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
-		materiais.append(trecho.mesh.material)
 	for ponto in pontos:
-		var junta := _disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
-		materiais.append(junta.mesh.material)
-	return materiais
+		_disco(pai, "Junta", largura / 2.0, ESPESSURA, Vector3(ponto.x, Y_DA_ROTA, ponto.y), COR_DA_ROTA)
 
 
 ## A faixa do caminho do inimigo dentro da área do castelo, do fim da rota ao portão.
-func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indice: int) -> MeshInstance3D:
+func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indice: int) -> void:
 	var ate := fase.portao
 	var faixa := _caixa(pai, "Travessia", Vector3(fase.largura_da_rota, ESPESSURA, fim_da_rota.distance_to(ate)),
 			Vector3((fim_da_rota.x + ate.x) / 2.0, _altura_da_travessia(indice), (fim_da_rota.y + ate.y) / 2.0), COR_DA_ROTA)
 	faixa.rotation.y = atan2(ate.x - fim_da_rota.x, ate.y - fim_da_rota.y)
-	return faixa
 
 
 func _altura_da_travessia(indice: int) -> float:

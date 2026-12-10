@@ -47,7 +47,7 @@
 2. Abre um painel com os inimigos da onda (quantos e de que tipo, rota por rota), e a rota desse sinalizador aparece em linha tracejada clara, do começo dela até o portão do castelo (#206).
 3. Toque em **Começar**.
 
-A rota da próxima onda não muda mais de cor: só o sinalizador mostra onde a onda entra. O tracejado fica enquanto o painel da onda está aberto e some quando ele fecha (**Fechar**, toque num lugar vazio, abrir o castelo ou um card de torre, tocar numa tropa, **Pausa**, a onda começar). Com uma onda em mais de uma rota, tocar no sinalizador de outra rota passa o tracejado para ela.
+A rota da próxima onda não muda mais de cor: só o sinalizador mostra onde a onda entra. O tracejado fica enquanto o painel da onda está aberto e some quando ele fecha (**Fechar**, toque num lugar vazio, abrir o castelo ou um card de torre, tocar numa tropa, **Pausa**, a onda começar, o sinalizador sumir sozinho, o fim da partida). Some também quando a próxima onda muda e não usa mais aquela rota. Com uma onda em mais de uma rota, tocar no sinalizador de outra rota passa o tracejado para ela.
 
 Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
 
