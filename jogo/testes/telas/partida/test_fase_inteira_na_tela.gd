@@ -36,6 +36,12 @@ const REFORCO := [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]
 const COMPRAS_DA_DEFESA := 4
 ## Na pausa tática e no menu o jogo fica parado por estes quadros.
 const QUADROS_PARADO := 5
+## Quanto os nós fora das três reservas de peças crescem do começo ao fim da partida, medido no #207
+## (195 -> 229): peças que têm dono e são criadas no primeiro uso e depois reaproveitadas, ou que
+## seguem o jogo. +26 traços da rota tracejada do sinalizador (#206, a rota mais longa tocada), +5
+## faixas do caminho da tropa selecionada, +3 torres construídas e +1 aviso no mapa; -1 sinalizador,
+## que some no fim. Um nó a mais do que isso no fim é nó sem dono.
+const CRESCIMENTO_FORA_DAS_RESERVAS := 34
 
 var _vp: SubViewport
 
@@ -46,6 +52,23 @@ class Jogo:
 	var quadros := 0
 	var nos_no_comeco := 0
 	var nos_no_fim := 0
+	## Nós fora das três reservas de peças (desenho dos inimigos, das tropas e das flechas).
+	var fora_das_reservas_no_comeco := 0
+	var fora_das_reservas_no_fim := 0
+	## Filhos de cada reserva no fim: peças e corpos dos inimigos; peças, números e corpos das
+	## unidades; flechas.
+	var reserva_dos_inimigos := 0
+	var reserva_das_tropas := 0
+	var reserva_das_flechas := 0
+	## Picos amostrados depois de cada quadro, o mesmo estado que o desenho acabou de desenhar: por
+	## linha, os inimigos em campo; os corpos de inimigo e de unidade; as unidades e as tropas com
+	## unidades em campo; as flechas em voo.
+	var pico_de_inimigos_por_linha := {}
+	var pico_de_corpos_de_inimigo := 0
+	var pico_de_unidades := 0
+	var pico_de_tropas := 0
+	var pico_de_corpos_de_unidade := 0
+	var pico_de_flechas := 0
 	var milissegundos := 0
 	## Passo -> estado, no fim do primeiro quadro depois de cada começo de onda (pelo painel, antecipada
 	## ou pelo relógio), para comparar com o replay.
@@ -284,6 +307,39 @@ func _parar_e_seguir(tela: TelaPartida, parar: String, seguir: String) -> void:
 	_apertar(tela, seguir)
 
 
+## Os nós da tela menos as três reservas de peças, que crescem até o pico de uso e são
+## reaproveitadas (as peças nunca são destruídas): os filhos do desenho dos inimigos, do das tropas e
+## do das flechas. Os três nós dos desenhos contam. O aquecimento dos materiais não conta: ele se apaga
+## sozinho nos primeiros quadros, e no começo pode estar ou não, conforme os quadros que já passaram.
+static func _nos_fora_das_reservas(tela: TelaPartida) -> int:
+	var nos := _contar_nos(tela)
+	for reserva: Node in [tela.desenho, tela.desenho_de_tropas, tela.desenho_de_flechas]:
+		nos -= _contar_nos(reserva) - 1
+	var aquecimento := tela.get_node_or_null("AquecimentoDosMateriais")
+	if aquecimento != null:
+		nos -= _contar_nos(aquecimento)
+	return nos
+
+
+func _amostrar_os_picos(tela: TelaPartida, j: Jogo) -> void:
+	var por_linha := {}
+	for inimigo in tela.partida.inimigos:
+		por_linha[inimigo.ficha.linha] = por_linha.get(inimigo.ficha.linha, 0) + 1
+	for linha in por_linha:
+		j.pico_de_inimigos_por_linha[linha] = maxi(j.pico_de_inimigos_por_linha.get(linha, 0), por_linha[linha])
+	j.pico_de_corpos_de_inimigo = maxi(j.pico_de_corpos_de_inimigo, tela.desenho.corpos_visiveis())
+	var unidades := 0
+	var tropas := 0
+	for tropa in tela.partida.tropas.em_campo:
+		if not tropa.unidades.is_empty():
+			unidades += tropa.unidades.size()
+			tropas += 1
+	j.pico_de_unidades = maxi(j.pico_de_unidades, unidades)
+	j.pico_de_tropas = maxi(j.pico_de_tropas, tropas)
+	j.pico_de_corpos_de_unidade = maxi(j.pico_de_corpos_de_unidade, tela.desenho_de_tropas.corpos_visiveis())
+	j.pico_de_flechas = maxi(j.pico_de_flechas, tela.partida.projeteis.em_voo.size())
+
+
 static func _contar_nos(no: Node) -> int:
 	var total := 1
 	for filho in no.get_children():
@@ -297,6 +353,7 @@ func _jogar() -> Jogo:
 	var tela := await _montar()
 	j.tela = tela
 	j.nos_no_comeco = _contar_nos(tela)
+	j.fora_das_reservas_no_comeco = _nos_fora_das_reservas(tela)
 	await _montar_a_defesa(tela)
 	_tocar_no_botao(_sinalizador(tela), "sinalizador")
 	_apertar(tela, "BotaoDaOnda")
@@ -307,6 +364,7 @@ func _jogar() -> Jogo:
 	while j.quadros < LIMITE_DE_QUADROS and not _visivel(tela, "TelaDeResultado"):
 		tela._process(DELTA)
 		j.quadros += 1
+		_amostrar_os_picos(tela, j)
 		if tela.partida.ondas.iniciadas > j.ondas_resumidas:
 			j.ondas_resumidas = tela.partida.ondas.iniciadas
 			j.resumos[tela.partida.relogio.passo] = Roteiro.resumo_do_estado(tela.partida)
@@ -333,6 +391,14 @@ func _jogar() -> Jogo:
 	# Os sinalizadores trocados no último quadro saem da memória no quadro seguinte.
 	await wait_process_frames(2)
 	j.nos_no_fim = _contar_nos(tela)
+	j.fora_das_reservas_no_fim = _nos_fora_das_reservas(tela)
+	j.reserva_dos_inimigos = tela.desenho.get_child_count()
+	j.reserva_das_tropas = tela.desenho_de_tropas.get_child_count()
+	j.reserva_das_flechas = tela.desenho_de_flechas.get_child_count()
+	gut.p("reservas no fim: inimigos %d (pico por linha %s, corpos %d), tropas %d (pico de %d unidades, %d tropas, %d corpos), flechas %d (pico %d); fora das reservas %d -> %d" % [
+			j.reserva_dos_inimigos, j.pico_de_inimigos_por_linha, j.pico_de_corpos_de_inimigo,
+			j.reserva_das_tropas, j.pico_de_unidades, j.pico_de_tropas, j.pico_de_corpos_de_unidade,
+			j.reserva_das_flechas, j.pico_de_flechas, j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres sem ponto tocável %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_sem_toque])
 	return j
@@ -433,9 +499,24 @@ func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() ->
 	assert_eq(j.torres_sem_toque, PackedStringArray(), "torres sem ponto tocável")
 
 
-func test_a_tela_nao_vaza_no() -> void:
+## A tela não vaza nó: o que cresce sem dono aparece fora das reservas. Até o #207 o teste pedia "nós no
+## fim até o dobro do começo"; com o triplo de inimigos (#207) as reservas de peças, que crescem até o
+## pico de uso e nunca encolhem, passaram desse limite sem vazar nada. Agora: fora das reservas, o fim
+## só tem o crescimento explicado em `CRESCIMENTO_FORA_DAS_RESERVAS`; cada reserva não passa do pico de
+## uso amostrado a cada quadro (uma peça por inimigo, unidade, número de tropa, corpo ou flecha).
+func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> void:
 	var j: Jogo = await _jogo_pronto()
-	assert_lte(j.nos_no_fim, 2 * j.nos_no_comeco, "nós no fim (%d) até o dobro do começo (%d)" % [j.nos_no_fim, j.nos_no_comeco])
+	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + CRESCIMENTO_FORA_DAS_RESERVAS,
+			"nós fora das reservas: %d no começo, %d no fim" % [j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
+	var inimigos := j.pico_de_corpos_de_inimigo
+	for linha in j.pico_de_inimigos_por_linha:
+		inimigos += j.pico_de_inimigos_por_linha[linha]
+	assert_gt(inimigos, 0, "a partida teve inimigos")
+	assert_lte(j.reserva_dos_inimigos, inimigos, "peças de inimigo até o pico por linha mais o de corpos")
+	assert_lte(j.reserva_das_tropas, j.pico_de_unidades + j.pico_de_tropas + j.pico_de_corpos_de_unidade,
+			"peças de tropa até o pico de unidades, de números de tropa e de corpos")
+	assert_gt(j.pico_de_flechas, 0, "a partida teve flechas")
+	assert_lte(j.reserva_das_flechas, j.pico_de_flechas, "peças de flecha até o pico de flechas em voo")
 
 
 
