@@ -84,9 +84,10 @@ func _montar_a_defesa(p: Partida) -> void:
 	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
 
 
-## Gasta o que tem: constrói as torres que faltam e, com as três, evolui a de menor nível, enquanto o
-## Ouro dá (`Roteiro.torre_a_comprar`); reforça com o preset (ou com Repetir, alternando) a rota com
-## menos unidades vivas, levando a bandeira à frente dela.
+## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
+## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
+## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas, levando a
+## bandeira à frente dela.
 func _gastar(p: Partida) -> void:
 	var ponto := Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
 	while ponto >= 0:
@@ -158,10 +159,7 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 
 ## A compra da ordem de movimento sem tropa viva: `Roteiro.TROPA_DA_ORDEM`, se a Comida der.
 static func _comprar_a_tropa_da_ordem(p: Partida) -> bool:
-	var tropa: Array[FichaUnidade] = []
-	for id: StringName in Roteiro.TROPA_DA_ORDEM:
-		tropa.append(Catalogo.unidade(id))
-	return p.economia.comida >= Composicao.custo_de(tropa) and p.comprar_tropa(tropa) == Recusa.NENHUMA
+	return Roteiro.cabe_a_tropa_da_ordem(p) and p.comprar_tropa(Roteiro.tropa_da_ordem()) == Recusa.NENHUMA
 
 
 ## As flechas no ar contra unidades da tropa.
@@ -209,22 +207,16 @@ func test_a_partida_com_defesa_termina_antes_do_limite() -> void:
 func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	var p := _jogada_com_defesa().partida
 	var r := p.registro
-	var torres := PackedStringArray()
-	var construidas_depois := 0
-	for comando in p.comandos:
-		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
-			torres.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
-		if comando.nome == &"construir_torre" and comando.passo > 0:
-			construidas_depois += 1
+	var torres := Roteiro.torres_dos_comandos(p)
 	gut.p("torres: %s; compras de tropa %d; Comida e Ouro por abate %d e %d, por antecipação %d e %d" % [
-			", ".join(torres), r.tropas_compradas, r.comida_por_abate, r.ouro_por_abate,
+			", ".join(torres.textos), r.tropas_compradas, r.comida_por_abate, r.ouro_por_abate,
 			r.comida_por_antecipacao, r.ouro_por_antecipacao])
 	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
 	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
 	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
-	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
+	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)

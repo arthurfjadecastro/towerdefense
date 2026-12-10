@@ -24,11 +24,16 @@ const GASTAR_A_CADA := 25
 ## longe das outras tropas (ou na seguinte, se ela já defende na B).
 const ROTA_DA_ORDEM := 1
 const DESTINO_DA_ORDEM := 0.8
-## Só as rotas A e B recebem tropas; das torres (pontos 0, 2 e 3), só a do ponto 3 alcança o fim da
-## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
-## Mudou no #208: as torres são construídas nesta ordem, a primeira no começo (o Ouro inicial, 500, paga
-## uma) e as outras com o Ouro dos abates (`Roteiro.torre_a_comprar`); antes as três no começo.
+## Só as rotas A e B recebem tropas, no começo e nos reforços: a rota C fica sem tropa de propósito, para
+## inimigos passarem e o registro ter vidas perdidas por rota e por onda a conferir. Difere de propósito
+## de `Roteiro.ROTAS_DO_COMECO` (as rotas com tropa só no começo; lá o reforço pode ir para a C) e vai
+## na ordem A, B (lá B, A): os ids das tropas, a ordem de movimento e o replay dependem dela.
 const ROTAS_DEFENDIDAS := [0, 1]
+## As torres nesta ordem, a primeira no começo (o Ouro inicial, 500, paga uma) e as outras quando o Ouro
+## der (`Roteiro.torre_a_comprar`); mudou no #208, antes as três no começo. Difere de propósito de
+## `Roteiro.PONTOS_DE_TORRE` no terceiro ponto: aqui o 3, que só alcança o fim da rota C, para ela
+## continuar deixando inimigos passarem; lá o 1, que defende a C. Com o Ouro de hoje a terceira torre
+## não chega a ser construída em nenhum dos dois.
 const PONTOS_DE_TORRE := [2, 0, 3]
 ## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
 const AMOSTRA_A_CADA := 200
@@ -246,13 +251,11 @@ static func _desenho_dos_avisos(tela: TelaPartida) -> DesenhoDosAvisos:
 ## cada tropa está na ordem de `Catalogo.TROPAS`), se a Comida der. Sem tropa viva, nenhuma disputa o
 ## toque no castelo, que abre o painel no mesmo quadro. Mudou no #208: antes o reforço.
 func _comprar_a_tropa_da_ordem_pelo_painel(tela: TelaPartida) -> bool:
-	var cartas: Array[int] = []
-	var custo := 0
-	for id: StringName in Roteiro.TROPA_DA_ORDEM:
-		cartas.append(Catalogo.TROPAS.find(id))
-		custo += Catalogo.unidade(id).custo_comida
-	if tela.partida.economia.comida < custo:
+	if not Roteiro.cabe_a_tropa_da_ordem(tela.partida):
 		return false
+	var cartas: Array[int] = []
+	for ficha in Roteiro.tropa_da_ordem():
+		cartas.append(Catalogo.TROPAS.find(ficha.id))
 	var antes := tela.partida.registro.tropas_compradas
 	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
@@ -518,20 +521,14 @@ func test_a_fase_vai_ate_a_tela_de_resultado() -> void:
 func test_os_comandos_entraram_pela_tela() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var r := j.tela.partida.registro
-	var torres := PackedStringArray()
-	var construidas_depois := 0
-	for comando in j.tela.partida.comandos:
-		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
-			torres.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
-		if comando.nome == &"construir_torre" and comando.passo > 0:
-			construidas_depois += 1
-	gut.p("torres pela tela: %s; compras de tropa %d" % [", ".join(torres), r.tropas_compradas])
+	var torres := Roteiro.torres_dos_comandos(j.tela.partida)
+	gut.p("torres pela tela: %s; compras de tropa %d" % [", ".join(torres.textos), r.tropas_compradas])
 	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
 	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
 	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
-	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
+	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
 	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)

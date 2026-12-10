@@ -78,10 +78,13 @@ const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
 ## Mudou no #209: antes as ondas 3, 6 e 9; depois da 2 à 9 (a 10 não, para a partida não encurtar no
-## fim). Com tropas mais fracas e inimigos mais fortes os abates caíram, e o Ouro deles mais o das três
-## antecipações (189 na fase de ensaio) não pagava a segunda torre (300, com 50 de sobra da primeira e da
-## evolução). O extra da antecipação vem da ficha da onda, não do equilíbrio: com oito antecipações o
-## Ouro paga a segunda torre no passo 8700 (8000 na tela).
+## fim). Por quê, com os números da fase de ensaio: a primeira torre, a evolução dela e a segunda torre
+## custam 300 + 150 + 300 = 750 de Ouro; a partida começa com 500, então a renda tem de dar 250. Com
+## tropas mais fracas e inimigos mais fortes os abates caíram, e com as ondas 3, 6 e 9 a renda medida foi
+## 116 dos abates + 73 das antecipações = 189 na partida inteira (o Ouro chegou a 239 no fim, e a segunda
+## torre nunca saiu). O extra da antecipação vem da ficha da onda (até 10% do que ela rende em abates),
+## não do equilíbrio; com as ondas 2 a 9 a renda medida foi 132 + 187 = 319, e a segunda torre sai no
+## passo 8700 (8000 na tela).
 const ANTECIPADAS := { 2: &"botao", 3: &"botao", 4: &"botao", 5: &"botao", 6: &"toque_duplo", 7: &"botao", 8: &"botao", 9: &"botao" }
 ## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
 const ONDA_DA_ORDEM := 5
@@ -96,10 +99,14 @@ const TROPA_DA_ORDEM := [&"arqueiro", &"arqueiro"]
 ## Mudou no #208: o Ouro inicial (500) paga uma torre só, antes três no começo; depois a do ponto 2 no
 ## começo (a onda 1 vem pela rota B) e as outras quando o Ouro dos abates der (`torre_a_comprar`). Nas
 ## partidas de teste o Ouro da fase paga a segunda torre, não a terceira.
+## O teste da tela usa outra lista de propósito (`PONTOS_DE_TORRE` em `test_fase_inteira_na_tela.gd`):
+## lá o terceiro ponto é o 3, que só alcança o fim da rota C, para ela deixar inimigos passarem.
 const PONTOS_DE_TORRE := [2, 0, 1]
 ## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
 ## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930). A rota C, por onde a onda 2
-## também vem, recebe o primeiro reforço (`rota_mais_fraca`), pago com a Comida dos abates da onda 1.
+## também vem, pode receber reforço (`rota_mais_fraca`, entre todas as rotas). O teste da tela não usa
+## esta lista de propósito: lá `ROTAS_DEFENDIDAS` são as únicas rotas com tropa, no começo e nos
+## reforços (a C fica aberta), na ordem A, B.
 const ROTAS_DO_COMECO := [1, 0]
 
 
@@ -203,6 +210,36 @@ static func torre_a_comprar(p: Partida, pontos: Array) -> int:
 ## A Comida paga o reforço (o preset 1).
 static func cabe_o_reforco(p: Partida) -> bool:
 	return p.economia.comida >= Composicao.custo_de(p.tropas.composicao_do_preset(0))
+
+
+## As fichas de `TROPA_DA_ORDEM`, na ordem.
+static func tropa_da_ordem() -> Array[FichaUnidade]:
+	var tropa: Array[FichaUnidade] = []
+	for id: StringName in TROPA_DA_ORDEM:
+		tropa.append(Catalogo.unidade(id))
+	return tropa
+
+
+## A Comida paga a tropa da ordem de movimento (`TROPA_DA_ORDEM`).
+static func cabe_a_tropa_da_ordem(p: Partida) -> bool:
+	return p.economia.comida >= Composicao.custo_de(tropa_da_ordem())
+
+
+## As torres que a partida construiu e evoluiu, pelos comandos gravados: o texto de cada compra
+## ("construir_torre 2 no passo 0") e quantas foram construídas depois do passo 0.
+class TorresDosComandos:
+	var textos := PackedStringArray()
+	var construidas_depois := 0
+
+
+static func torres_dos_comandos(p: Partida) -> TorresDosComandos:
+	var torres := TorresDosComandos.new()
+	for comando in p.comandos:
+		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
+			torres.textos.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
+		if comando.nome == &"construir_torre" and comando.passo > 0:
+			torres.construidas_depois += 1
+	return torres
 
 
 ## O reforço alterna: preset, Repetir, preset...
