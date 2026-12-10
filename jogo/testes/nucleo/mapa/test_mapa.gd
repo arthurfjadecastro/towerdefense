@@ -247,6 +247,90 @@ func test_problemas_dois_fins_juntos_citam_as_duas_rotas() -> void:
 	assert_string_contains(msgs[0], "rota 1")
 
 
+# #202: os pontos de torre ficam junto à borda da rota. O mapa acusa o ponto que fica fora dos
+# limites, dentro da área do castelo (com a folga do disco do ponto, 1,5 u), a menos de 3,5 u do
+# caminho de uma rota (o eixo dela ou a travessia até o portão) ou a menos de 3 u de outro ponto. A
+# fábrica: castelo de raio 5 em volta de (0, 0), rotas pelos eixos, limites de -30 a 30 em x e de -30
+# a 10 em y, pontos (-10, -10) e (10, -10).
+
+## As mensagens que falam do ponto de torre `indice`.
+func _problemas_do_ponto(f: FichaFase, indice: int) -> Array:
+	var texto := "ponto de torre %d " % indice
+	return Array(Mapa.new(f).problemas()).filter(func(m: String) -> bool: return m.contains(texto))
+
+
+func test_ponto_de_torre_em_cima_da_rota_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(0, -15)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, 0).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], "rota 0")
+
+
+func test_ponto_de_torre_a_menos_de_3_5_do_eixo_e_problema_e_a_3_5_nao() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(-3.49, -15)
+	assert_eq(_problemas_do_ponto(f, 0).size(), 1, "a 3,49 u do eixo da rota 0")
+	f.pontos_de_torre[0] = Vector2(-3.5, -15)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray(), "a 3,5 u do eixo vale")
+
+
+func test_ponto_de_torre_perto_da_travessia_ate_o_portao_e_problema() -> void:
+	# Com o portão perto do arco, em (0; 4,9), a travessia das três rotas chega a 3,1 u de (0, 8): o
+	# ponto fica longe do eixo de toda rota (9,4 u ou mais) e fora da área do castelo (8 u do centro).
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(0, 8)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray(), "com o portão no centro, o ponto vale")
+	f.centro_do_castelo = Vector2(0, 0)
+	f.portao = Vector2(0, 4.9)
+	var msgs := _problemas_do_ponto(f, 0)
+	assert_eq(msgs.size(), 3, "uma por travessia: %s" % [msgs])
+	assert_eq(Array(Mapa.new(f).problemas()).size(), 3, "e nenhum outro problema")
+	for msg: String in msgs:
+		assert_string_contains(msg, "travessia")
+
+
+func test_ponto_de_torre_dentro_da_area_do_castelo_e_problema() -> void:
+	# A 5,94 u do centro: fora do raio 5, mas dentro da folga de 1,5 u do disco do ponto.
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(-4.2, -4.2)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, 0).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], "castelo")
+
+
+func test_ponto_de_torre_fora_dos_limites_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[1] = Vector2(10, -31)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, 1).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], "limites")
+
+
+func test_ponto_de_torre_colado_em_outro_ponto_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[1] = Vector2(-12, -12)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, 1).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], "ponto de torre 0")
+
+
+func test_pontos_validos_nao_dao_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	# 6,65 u do centro do castelo (a folga pede 6,5), 4,7 u dos eixos e a 3,05 u um do outro.
+	f.pontos_de_torre = PackedVector2Array([Vector2(-4.7, -4.7), Vector2(-4.7, -7.75), Vector2(10, -10)])
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+	assert_eq(Mapa.new(_fase_em_meia_lua()).problemas(), PackedStringArray(), "e os da meia-lua")
+
+
 func test_s_alem_do_fim_vale_a_ponta_na_distancia_a_pe() -> void:
 	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 25.0), Posicao.no_castelo(Vector2(0, -5)))
 	assert_almost_eq(d, 0.0, 0.001)
@@ -425,10 +509,11 @@ func test_o_ponto_guardado_acompanha_a_troca_so_de_rota() -> void:
 # #201: a área do castelo tem centro próprio. É o círculo de raio em volta do centro, cortado pelos
 # limites do mapa. O mapa de teste é a meia-lua da praia em miniatura: limites de -20 a 20 em x e de
 # 0 a 40 em y, centro (0, 40) na borda de baixo, raio 20, portão (0, 31) e três rotas que terminam no
-# arco.
+# arco. Os pontos de torre da fábrica ficariam fora destes limites (#202): aqui, dois entre as rotas.
 func _fase_em_meia_lua() -> FichaFase:
 	var f := Fabrica.fase_de_teste()
 	f.limites = Rect2(-20, 0, 40, 40)
+	f.pontos_de_torre = PackedVector2Array([Vector2(-8, 8), Vector2(8, 8)])
 	f.portao = Vector2(0, 31)
 	f.centro_do_castelo = Vector2(0, 40)
 	f.raio_do_castelo = 20.0

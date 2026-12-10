@@ -23,6 +23,13 @@ const FOLGA_DA_CHEGADA := 0.000001
 ## inimigo acumula 0,05 por passo (6,99999999999998 depois de 140 passos). 1/10 000 de u,
 ## invisível no jogo e bem menor que o passo de 0,05.
 const FOLGA_DO_ALCANCE := 0.0001
+## Pontos de torre (#202), em u. O centro do ponto fica a pelo menos esta distância do caminho de toda
+## rota (o eixo e a travessia até o portão): na praia, 1 u fora da faixa de 5 u, junto à borda.
+const DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO := 3.5
+## Quanto o ponto de torre fica além do raio do castelo: o raio do disco do ponto desenhado.
+const FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO := 1.5
+## Dois pontos de torre a menos que isto (dois discos) se sobrepõem.
+const DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE := 3.0
 
 var rotas: Array[Rota] = []
 var portao: Vector2
@@ -332,4 +339,28 @@ func problemas() -> PackedStringArray:
 		msgs.append("O centro do castelo está a menos de %s u de uma lateral dos limites." % margem_das_laterais)
 	if _velocidade_base <= 0.0:
 		msgs.append("A velocidade base precisa ser maior que zero.")
+	msgs.append_array(_problemas_dos_pontos_de_torre(completas))
+	return msgs
+
+
+## Cada ponto de torre (#202): dentro dos limites, fora da área do castelo com a folga do disco, longe
+## do caminho de toda rota completa e dos outros pontos. Uma mensagem por ponto e motivo.
+func _problemas_dos_pontos_de_torre(completas: Array[int]) -> PackedStringArray:
+	var msgs := PackedStringArray()
+	for k in pontos_de_torre.size():
+		var p := pontos_de_torre[k]
+		if not nos_limites(p):
+			msgs.append("O ponto de torre %d está fora dos limites do mapa." % k)
+		if p.distance_to(centro_do_castelo) < raio_do_castelo + FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO:
+			msgs.append("O ponto de torre %d está dentro da área do castelo ou a menos de %s u dela." % [k, FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO])
+		for i in completas:
+			var r := rotas[i]
+			var minimo := DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO
+			if p.distance_to(r.ponto_em(r.s_mais_proximo(p))) < minimo:
+				msgs.append("O ponto de torre %d está a menos de %s u do eixo da rota %d." % [k, minimo, i])
+			elif p.distance_to(Geometry2D.get_closest_point_to_segment(p, r.fim(), portao)) < minimo:
+				msgs.append("O ponto de torre %d está a menos de %s u da travessia da rota %d até o portão." % [k, minimo, i])
+		for m in k:
+			if p.distance_to(pontos_de_torre[m]) < DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE:
+				msgs.append("O ponto de torre %d está a menos de %s u do ponto de torre %d." % [k, DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE, m])
 	return msgs
