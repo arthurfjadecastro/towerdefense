@@ -1,8 +1,10 @@
 ## Para os testes da tela (#200): sem os botões Castelo e Bandeira do canto, o painel do castelo abre
-## tocando no corpo do castelo e o modo bandeira começa tocando na bandeira, como o jogador faz. Os
-## toques passam pelo `RoteadorDoToque`, com as mesmas recusas (pausa tática, partida encerrada) e a
-## mesma ordem: no modo bandeira o toque no castelo põe a bandeira no portão, e com uma tropa selecionada ele
-## é ordem para ela.
+## tocando no corpo do castelo, como o jogador faz. Os toques passam pelo `RoteadorDoToque`, com as
+## mesmas recusas (pausa tática, partida encerrada) e a mesma ordem: com uma tropa selecionada, o toque
+## no castelo tira a seleção e abre o painel (#225).
+##
+## Desde o #225 a bandeira não é alvo de toque: o centro do pano serve aos testes que provam que tocar
+## nele é tocar no chão debaixo do dedo.
 
 
 ## Onde, de baixo para cima, o toque cai na caixa do corpo do castelo: a um décimo da altura dela. É a
@@ -22,13 +24,9 @@ static func tocar_no_castelo(tela: TelaPartida) -> void:
 	tela.tocar_no_mapa(ponto_do_castelo(tela))
 
 
-## O centro do pano da bandeira, no ponto em que ela está agora na partida.
+## O centro do pano da bandeira na tela, no ponto em que ela está agora na partida.
 static func ponto_da_bandeira(tela: TelaPartida) -> Vector2:
 	return area_do_pano(tela).get_center()
-
-
-static func tocar_na_bandeira(tela: TelaPartida) -> void:
-	tela.tocar_no_mapa(ponto_da_bandeira(tela))
 
 
 static func area_do_pano(tela: TelaPartida) -> Rect2:

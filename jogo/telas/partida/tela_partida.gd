@@ -6,11 +6,6 @@ extends Control
 
 signal voltar
 
-## Modo normal: o toque no castelo abre o painel de treinar, o toque num ponto de torre abre o card dela e o
-## toque na bandeira entra no modo bandeira. Bandeira: o próximo toque no chão põe a bandeira lá, e o toque
-## nela cancela (#200).
-enum Modo { NORMAL, BANDEIRA }
-
 const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
 ## A distância entre os painéis de baixo e a base da tela; o mapa passa por baixo dela (#199).
 const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
@@ -41,13 +36,6 @@ var tropa_selecionada: int:
 var carga := 0
 ## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
 var caminho_do_registro := ""
-## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
-## o modo sem abrir nem fechar painel).
-var modo: Modo:
-	get:
-		return Modo.BANDEIRA if _paineis.modo_bandeira else Modo.NORMAL
-	set(valor):
-		_paineis.modo_bandeira = valor == Modo.BANDEIRA
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -163,17 +151,6 @@ func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
 	_roteador.tocar(ponto_da_tela)
 
 
-## O botão Bandeira de dentro do painel do castelo (o outro caminho é tocar na bandeira, no mapa).
-func _ao_pedir_a_bandeira() -> void:
-	_paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA)
-
-
-## O modo bandeira mostra-se na linha da onda e no realce da bandeira, em toda entrada e saída (#200).
-func _ao_mudar_o_modo_bandeira(ligado: bool) -> void:
-	_barra.mostrar_o_aviso(BarraDoTopo.Aviso.MODO_BANDEIRA, ligado)
-	desenho_da_bandeira.realcar(ligado)
-
-
 ## O card da torre abre sozinho, pelo toque no ponto: os outros painéis fecham.
 func _ao_abrir_o_card() -> void:
 	_paineis.abrir(DonoDosPaineis.PainelAberto.CARD_DA_TORRE)
@@ -258,8 +235,7 @@ func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
 	if _sinalizadores.toque.tocar(rota, agora_ms):
-		# Quem começa a onda sai do modo bandeira, sem mover, e fecha o painel da onda.
-		_paineis.fechar(DonoDosPaineis.PainelAberto.BANDEIRA)
+		# Quem começa a onda fecha o painel da onda.
 		_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
 			_sinalizadores.toque.registrar_aceito(agora_ms)
@@ -407,13 +383,11 @@ func _montar_interface() -> void:
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
 	_castelo.etiqueta = vista.etiqueta_do_castelo
-	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.aberto.connect(_ao_abrir_o_card)
 
 	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
-	_paineis.modo_bandeira_mudou.connect(_ao_mudar_o_modo_bandeira)
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
 	_pausas = LigacaoDasPausas.new(partida, _barra, _torres, self)

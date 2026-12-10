@@ -1,8 +1,8 @@
 class_name PainelDoCastelo
 extends PanelContainer
-## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Evoluções, a Bandeira e o Fechar no
-## topo. Na aba Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e
-## Comprar tropa. A aba Evoluções só avisa que vem depois. Os presets saíram do painel no Marco 1
+## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Evoluções e o Fechar no topo. Na aba
+## Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Comprar
+## tropa. A aba Evoluções só avisa que vem depois. Os presets saíram do painel no Marco 1
 ## (#203, decisão do pedido #221); o núcleo ainda os tem.
 ## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo e a última tropa
 ## de quem o usa e avisa o que o jogador quer por sinais.
@@ -14,7 +14,6 @@ extends PanelContainer
 signal comprar(unidades: Array[FichaUnidade], origem: Origem)
 ## O jogador tocou em Repetir: quem conhece a última tropa a entrega em `carregar_a_ultima`.
 signal repetir
-signal pedir_bandeira
 signal fechar
 
 enum Aba { TROPAS, EVOLUCOES }
@@ -113,7 +112,7 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	PecasDePainel.margem(MARGEM, self).add_child(coluna)
-	# De cima para baixo: abas, Bandeira e Fechar; na aba Tropas, cartas, lugares e ações; a aba Evoluções.
+	# De cima para baixo: abas e Fechar; na aba Tropas, cartas, lugares e ações; a aba Evoluções.
 	_montar_o_topo(coluna, raiz)
 	_conteudo_das_tropas = _conteudo("ConteudoTropas", coluna, raiz)
 	_montar_as_cartas(_conteudo_das_tropas, raiz)
@@ -370,7 +369,8 @@ func _destacar(botao: Button, em_destaque: bool, letra := true) -> void:
 
 # --- As faixas do painel, de cima para baixo ---
 
-## As abas, Bandeira e Fechar na mesma faixa.
+## As abas e o Fechar na mesma faixa, que as três ocupam inteira: as abas crescem, o Fechar tem
+## largura fixa.
 func _montar_o_topo(pai: Control, dono: Node) -> void:
 	var topo := _faixa(pai)
 	for aba in [Aba.TROPAS, Aba.EVOLUCOES]:
@@ -382,10 +382,6 @@ func _montar_o_topo(pai: Control, dono: Node) -> void:
 	if _estilo_em_destaque is StyleBoxFlat:
 		_estilo_em_destaque.bg_color = COR_DA_ABA_EM_DESTAQUE
 		_estilo_em_destaque.border_color = COR_DA_ABA_EM_DESTAQUE
-	var botao_bandeira := _botao("BotaoBandeiraDoPainel", "Bandeira", topo, dono)
-	botao_bandeira.size_flags_horizontal = Control.SIZE_SHRINK_END
-	botao_bandeira.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_TOPO
-	botao_bandeira.pressed.connect(pedir_bandeira.emit)
 	var botao_fechar := _botao("BotaoFecharCastelo", "Fechar", topo, dono)
 	botao_fechar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	botao_fechar.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_TOPO

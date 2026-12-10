@@ -183,8 +183,8 @@ func test_ao_mudar_o_tamanho_da_janela_as_propriedades_continuam_valendo() -> vo
 
 # --- Toques ---
 
-## O chão desenhado além dos limites é só desenho: o toque nele não vira ponto do mapa (não move a
-## bandeira, não manda a tropa, não abre o castelo nem o card).
+## O chão desenhado além dos limites é só desenho: o toque nele não vira ponto do mapa (não manda a
+## tropa, não abre o castelo nem o card).
 func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> void:
 	for caso in [[1440, "lado"], [3000, "alto"], [1920, "baixo"]]:
 		var altura: int = caso[0]
@@ -204,12 +204,6 @@ func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> v
 		assert_true(Rect2(0, 0, 1080, altura).has_point(ponto), "o ponto %s está na tela em %d" % [ponto, altura])
 		assert_true(ChaoNaTela.tem_chao_em(tela.vista, ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
 		assert_false(tela.vista.toca_o_chao(ponto), "mas não é chão do mapa em %d" % altura)
-		# Modo bandeira: não move e o modo continua.
-		ToqueDireto.tocar_na_bandeira(tela)
-		tela.tocar_no_mapa(ponto)
-		assert_eq(tela.partida.comandos.size(), 0, "a bandeira não se move em %d" % altura)
-		assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
-		tela._paineis.fechar()
 		# Com uma tropa selecionada: nenhuma ordem.
 		var unidades: Array[FichaUnidade] = [Fabrica.infantaria()]
 		var tropa := Fabrica.tropa_parada(tela.partida, unidades, Posicao.na_rota(0, 20.0))
@@ -240,8 +234,8 @@ func test_o_painel_do_castelo_aberto_nas_telas_altas_cobre_do_mapa_o_mesmo_que_e
 
 
 ## Guarda: os toques usam a mesma câmera que o desenho (`na_tela` e `no_mapa`), então este teste não
-## prova a conta de novo; trava que castelo, torre, bandeira e tropa seguem tocáveis com o mapa preso
-## embaixo.
+## prova a conta de novo; trava que castelo, torre e tropa seguem tocáveis com o mapa preso embaixo, e
+## que a ordem para a tropa cai no chão tocado (até o #225 isto se provava movendo a bandeira).
 func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 	for altura in [2340, 2520]:
 		# O castelo abre o painel de treinar.
@@ -252,13 +246,7 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		var com_torre := await _montar(altura, _fase())
 		com_torre.tocar_no_mapa(com_torre.vista.na_tela(PONTO_DE_TORRE))
 		assert_true(com_torre.get_node("%CardDaTorre").visible, "ponto de torre em %d" % altura)
-		# A bandeira vai para o chão tocado, com clique de verdade.
-		var com_bandeira := await _montar(altura, _fase())
-		ToqueDireto.tocar_na_bandeira(com_bandeira)
-		await _clicar(com_bandeira.vista.na_tela(Vector2(2, -15)))
-		assert_eq(com_bandeira.partida.bandeira.rota, 0, "bandeira em %d" % altura)
-		assert_almost_eq(com_bandeira.partida.bandeira.s, 10.0, 0.5, "bandeira em %d" % altura)
-		# Uma tropa tocada fica selecionada.
+		# Uma tropa tocada fica selecionada e vai para o chão tocado, com clique de verdade.
 		var com_tropa := await _montar(altura, _fase())
 		com_tropa.partida.tropas.mover_bandeira(Vector2(0, -15))
 		assert_eq(com_tropa.partida.comprar_preset(0), Recusa.NENHUMA)
@@ -267,6 +255,9 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		com_tropa.partida.tropas.colocar_no_lugar(tropa)
 		com_tropa.tocar_no_mapa(com_tropa.desenho_de_tropas.area_na_tela(tropa, com_tropa.vista.camera).get_center())
 		assert_eq(com_tropa.tropa_selecionada, tropa.id, "tropa em %d" % altura)
+		await _clicar(com_tropa.vista.na_tela(Vector2(-15, 1.5)))
+		assert_eq(tropa.ponto_de_defesa.rota, 1, "a ordem em %d" % altura)
+		assert_almost_eq(com_tropa.partida.mapa.ponto_de(tropa.ponto_de_defesa).x, -15.0, 0.5, "no chão tocado em %d" % altura)
 
 
 ## Os quatro cantos do mapa (meio passo para dentro dos limites) e pontos do meio, em várias alturas.

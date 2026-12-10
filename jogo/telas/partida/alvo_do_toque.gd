@@ -1,7 +1,7 @@
 class_name AlvoDoToque
 extends RefCounted
 ## Escolhe o que foi tocado entre áreas de toque que podem se sobrepor (GDD §5.4: cada tropa
-## tem a sua área, mesmo em fileira). Vale para as tropas e para a bandeira (#200).
+## tem a sua área, mesmo em fileira). Vale para as tropas.
 
 ## Folga somada em volta de cada área, em pixels da tela base (1080 de largura).
 const FOLGA := 16.0

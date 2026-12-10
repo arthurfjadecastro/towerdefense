@@ -4,8 +4,9 @@ extends MarginContainer
 ## onda e, à direita dele, Pausa e velocidade (#199); no modo de carga, as medidas. Só mostra: quem a
 ## abastece é a tela, a cada quadro, e quem liga Pausa e velocidade é a `LigacaoDasPausas`.
 ##
-## A linha da onda também mostra o aviso de modo (pausa tática, #199; modo bandeira, #200), em destaque,
-## no lugar do texto da onda: um jeito só, `mostrar_o_aviso`, para os dois.
+## A linha da onda também mostra o aviso de modo (a pausa tática, #199), em destaque, no lugar do texto
+## da onda, por `mostrar_o_aviso`; um aviso novo entra em `Aviso`, `PRIORIDADE_DOS_AVISOS` e
+## `TEXTOS_DOS_AVISOS`.
 
 ## Os toques em Pausa e na velocidade (#199).
 signal pausa_pedida
@@ -20,18 +21,14 @@ const TAMANHO_DO_TEXTO := 40
 const SEPARACAO := 16
 ## Os avisos de modo que a linha da onda mostra no lugar do texto da onda. Com mais de um ligado, vale o
 ## primeiro de `PRIORIDADE_DOS_AVISOS`.
-enum Aviso { NENHUM, PAUSA_TATICA, MODO_BANDEIRA }
-const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA, Aviso.MODO_BANDEIRA]
+enum Aviso { NENHUM, PAUSA_TATICA }
+const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA]
 const TEXTO_DA_PAUSA_TATICA := "Pausa tática: olhe o mapa, sem dar ordens"
-const TEXTO_DO_MODO_BANDEIRA := "Toque no mapa para pôr a bandeira. Toque nela para cancelar."
-## O tamanho da fonte dos avisos: o maior em que o aviso mais comprido, o do modo bandeira, cabe em duas
-## linhas no rótulo da onda (608 px ao lado de Pausa e velocidade, em 1080). A primeira linha que a quebra
-## faz, "Toque no mapa para pôr a bandeira.", mede 598 px em 34; em 36 mede 633 e a quebra cai antes de
-## "bandeira.", o que leva o texto a três linhas (em 40, o tamanho do texto da onda, também).
+## O tamanho da fonte dos avisos, menor que o do texto da onda, para o aviso caber em duas linhas no
+## rótulo da onda (608 px ao lado de Pausa e velocidade, em 1080; test_pausas_na_tela.gd confere).
 const TAMANHO_DO_AVISO := 34
 const TEXTOS_DOS_AVISOS := {
 	Aviso.PAUSA_TATICA: TEXTO_DA_PAUSA_TATICA,
-	Aviso.MODO_BANDEIRA: TEXTO_DO_MODO_BANDEIRA,
 }
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)

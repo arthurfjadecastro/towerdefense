@@ -165,7 +165,7 @@ func test_com_o_menu_aberto_nenhum_botao_de_tras_responde_a_um_clique_de_verdade
 	for nome in ["BotaoPausaTatica", "BotaoVelocidade"]:
 		var centro := _botao(tela, nome).get_global_rect().get_center()
 		await _clicar(centro)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_eq(tela.partida.comandos.size(), 0, "nenhum toque virou comando")
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.MENU)
 	assert_eq(tela.partida.relogio.velocidade, 1)

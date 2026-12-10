@@ -169,15 +169,6 @@ func test_pausar_fecha_o_painel_do_castelo_e_o_painel_da_onda() -> void:
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 
 
-func test_pausar_no_modo_bandeira_volta_ao_modo_normal() -> void:
-	var tela := await _montar()
-	ToqueDireto.tocar_na_bandeira(tela)
-	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
-	_botao(tela, "BotaoPausaTatica").pressed.emit()
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
-	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a linha mostra a pausa, não o aviso do modo")
-
-
 func test_o_card_da_torre_fica_aberto_so_para_olhar() -> void:
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(PONTO_0))
@@ -277,11 +268,9 @@ func test_em_pausa_tatica_o_toque_no_sinalizador_nao_abre_o_painel_da_onda_nem_c
 	assert_false(tela.partida.ondas.ja_comecou())
 
 
-func test_em_pausa_tatica_tocar_na_bandeira_nao_entra_no_modo_bandeira() -> void:
-	var tela := await _montar()
-	_botao(tela, "BotaoPausaTatica").pressed.emit()
-	ToqueDireto.tocar_na_bandeira(tela)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+## O chão da área do castelo fora do corpo dele (o corpo, com tropa selecionada, abre o painel desde o
+## #225; antes, o toque em (0, 5), no corpo, era ordem para o portão).
+const CHAO_DO_CASTELO := Vector2(-2.4, -4.3)
 
 
 func test_em_pausa_tatica_o_toque_no_chao_com_tropa_selecionada_nao_gera_comando() -> void:
@@ -289,7 +278,7 @@ func test_em_pausa_tatica_o_toque_no_chao_com_tropa_selecionada_nao_gera_comando
 	var tropa := _selecionar_uma_tropa(tela)
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.tropa_selecionada, tropa.id, "pausar não solta a seleção")
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 5)))
+	tela.tocar_no_mapa(tela.vista.na_tela(CHAO_DO_CASTELO))
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
 	assert_eq(tela.tropa_selecionada, tropa.id, "a seleção continua")
 
@@ -299,7 +288,7 @@ func test_depois_de_continuar_a_ordem_para_a_tropa_volta_a_valer() -> void:
 	var tropa := _selecionar_uma_tropa(tela)
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 5)))
+	tela.tocar_no_mapa(tela.vista.na_tela(CHAO_DO_CASTELO))
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 1)
 	assert_eq(tela.partida.tropas.por_id(tropa.id).id, tropa.id)
 
@@ -403,12 +392,6 @@ func test_com_o_castelo_ou_o_card_abertos_pausa_e_velocidade_continuam_visiveis_
 
 
 func test_o_toque_em_pausa_ou_na_velocidade_nao_chega_ao_mapa() -> void:
-	# No modo bandeira: o toque nos botões não move a bandeira.
-	var tela := await _montar()
-	ToqueDireto.tocar_na_bandeira(tela)
-	await _clicar(_botao(tela, "BotaoVelocidade").get_global_rect().get_center())
-	assert_eq(_comandos(tela, &"mover_bandeira").size(), 0, "a bandeira não se move")
-	assert_eq(tela.partida.relogio.velocidade, 2)
 	# Sem tropa selecionada: o toque nos botões não seleciona; com tropa, não manda nem solta.
 	var com_tropa := await _montar()
 	var tropa := _tropa_parada(com_tropa)

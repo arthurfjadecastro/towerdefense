@@ -1,18 +1,18 @@
 class_name DesenhoDaBandeira
 extends Node3D
 ## A bandeira de reunião (GDD §5.2): um disco amarelo no chão, no molde do marco do portão, e um mastro
-## com o pano no alto. Provisório no visual. A origem do nó fica no chão, no pé do mastro.
+## com o pano no alto. Provisório no visual. A origem do nó fica no chão, no pé do mastro. Não é alvo de
+## toque (#225): só mostra onde a bandeira está.
 ##
-## Desde o #200 ela é tocada no mapa (entra no modo bandeira) e por isso é maior: o mastro e o pano ficam
-## virados para a câmera, como os sprites, para a altura deles na tela não encolher com a inclinação da
-## câmera. Com uma tropa de 10 parada no ponto dela, o pano fica acima das cabeças e do número da tropa, e
-## é ele que pega o toque (`area_do_pano_na_tela`, com a folga e o lado mínimo do `AlvoDoToque`). As peças
-## viradas ficam no pé do mastro e o desenho vem na malha (`center_offset`): virar para a câmera gira em
-## volta da origem da peça, então o deslocamento também segue os eixos dela.
+## O mastro e o pano ficam virados para a câmera, como os sprites, para a altura deles na tela não
+## encolher com a inclinação da câmera. Com uma tropa de 10 parada no ponto dela, o pano fica à vista,
+## acima das cabeças e do número da tropa. As peças viradas ficam no pé do mastro e o desenho vem na malha
+## (`center_offset`): virar para a câmera gira em volta da origem da peça, então o deslocamento também
+## segue os eixos dela.
 
 const COR := Color(0.95, 0.85, 0.2)
-## No modo bandeira o disco fica maior e a bandeira inteira mais clara, enquanto o próximo toque no
-## chão põe a bandeira (com tropas paradas em cima, o disco quase não aparece; o pano, sim).
+## Realçada, o disco fica maior e a bandeira inteira mais clara (com tropas paradas em cima, o disco
+## quase não aparece; o pano, sim). Quem liga é quem mostra uma bandeira que ainda não foi posta.
 const COR_REALCADA := Color(1.0, 0.97, 0.72)
 const FATOR_DO_REALCE := 1.5
 const RAIO_DO_DISCO := 1.2
@@ -21,12 +21,11 @@ const ESPESSURA_DO_DISCO := 0.02
 const Y_DO_DISCO := 0.09
 ## Os tamanhos são em u, ao longo dos eixos da câmera; na praia, no portão, 1 u vale 26 px na tela (de
 ## 26,1 em 1920 a 26,4 em 3000), e as contas abaixo usam essa escala.
-## O mastro é só um traço (5 px): quem pega o toque é o pano.
+## O mastro é só um traço (5 px).
 const LARGURA_DO_MASTRO := 0.2
-## O pano: 2,5 u de altura (65 px) para sobrarem pelo menos os 60 px pedidos fora da área de toque da
-## tropa parada em cima; 3,4 u de largura (89 px), que com a folga de 16 px de cada lado do `AlvoDoToque`
-## dá os 120 px de lado mínimo do toque sem precisar crescer.
-const PANO := Vector2(3.4, 2.5)
+## O pano: 1,7 x 1,25 u (44 x 33 px), metade do que o toque pedia no #200; sem toque na bandeira (#225),
+## basta ser visto.
+const PANO := Vector2(1.7, 1.25)
 ## Onde o pano começa, acima do pé: 3,2 u (83 px). O número de uma tropa de 10 parada no portão termina
 ## de 70 a 74 px acima do pé (cavalaria, a mais alta), e o pano fica uns 9 px acima dele.
 const ALTURA_DO_PANO_ACIMA_DO_PE := 3.2
@@ -57,7 +56,8 @@ func _init() -> void:
 	mastro = _peca("Mastro", _quadro(Vector2(LARGURA_DO_MASTRO, ALTURA_DO_MASTRO),
 			Vector3(0, ALTURA_DO_MASTRO / 2.0, 0)), _material(true))
 	var material_do_pano := _material(true)
-	# O pano é o alvo do toque: fica sempre à vista, como o número das tropas, mesmo com um inimigo atrás.
+	# O pano mostra onde a bandeira está: fica sempre à vista, como o número das tropas, mesmo com um
+	# inimigo ou uma torre na frente.
 	material_do_pano.no_depth_test = true
 	material_do_pano.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material_do_pano.albedo_color.a = ALFA_DO_PANO
@@ -73,7 +73,7 @@ func atualizar(ponto_do_mapa: Vector2) -> void:
 		_posicoes_gravadas += 1
 
 
-## No modo bandeira o disco cresce e a bandeira clareia; fora dele volta. Só mexe quando muda.
+## Realçada, o disco cresce e a bandeira clareia; sem realce, volta. Só mexe quando muda.
 func realcar(ligado: bool) -> void:
 	if ligado == _realcada:
 		return
@@ -101,13 +101,12 @@ func posicao() -> Vector3:
 	return position
 
 
-## Onde a bandeira da `partida` está no mapa: o ponto que o desenho, o toque e os testes usam.
+## Onde a bandeira da `partida` está no mapa: o ponto que o desenho e os testes usam.
 static func ponto_da_bandeira(partida: Partida) -> Vector2:
 	return partida.mapa.ponto_de(partida.bandeira)
 
 
-## O retângulo, na tela, do pano da bandeira em `ponto_do_mapa`, visto por `camera`. É a área do toque
-## na bandeira (o roteador soma a folga e o lado mínimo do `AlvoDoToque`).
+## O retângulo, na tela, do pano da bandeira em `ponto_do_mapa`, visto por `camera` (o que o desenho ocupa).
 static func area_do_pano_na_tela(ponto_do_mapa: Vector2, camera: Camera3D) -> Rect2:
 	return _virado_na_tela(ponto_do_mapa, camera, Vector2(LARGURA_DO_MASTRO / 2.0, ALTURA_DO_MASTRO - PANO.y),
 			Vector2(LARGURA_DO_MASTRO / 2.0 + PANO.x, ALTURA_DO_MASTRO))

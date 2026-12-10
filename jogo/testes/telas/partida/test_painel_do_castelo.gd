@@ -260,13 +260,27 @@ func test_fechar_avisa() -> void:
 	assert_eq(_fechamentos, 1)
 
 
-func test_botao_bandeira_do_painel_avisa() -> void:
+## #225: o botão Bandeira saiu com o sinal dele. O topo fica [Tropas] [Evoluções] [Fechar], nessa
+## ordem, e as três peças ocupam a largura do painel.
+func test_o_topo_tem_tropas_evolucoes_e_fechar_sem_bandeira() -> void:
 	_montar()
-	var pedidos := []
-	_painel.pedir_bandeira.connect(func() -> void: pedidos.append(1))
-	_no("BotaoBandeiraDoPainel").pressed.emit()
-	assert_eq(pedidos.size(), 1)
-	assert_gte(_no("BotaoBandeiraDoPainel").custom_minimum_size.y, 120.0)
+	await wait_process_frames(2)
+	assert_null(_painel.find_child("BotaoBandeiraDoPainel", true, false))
+	assert_false(_painel.has_signal("pedir_bandeira"))
+	for no in _painel.find_children("*", "Button", true, false):
+		assert_ne((no as Button).text, "Bandeira", "botão com o texto Bandeira: %s" % no.name)
+	var topo := _no("AbaTropas").get_parent() as Control
+	var nomes: Array[String] = []
+	for filho in topo.get_children():
+		nomes.append(str(filho.name))
+	assert_eq(nomes, ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo"] as Array[String])
+	var faixa := topo.get_global_rect()
+	assert_almost_eq(_no("AbaTropas").get_global_rect().position.x, faixa.position.x, 1.0, "a primeira encosta à esquerda")
+	assert_almost_eq(_no("BotaoFecharCastelo").get_global_rect().end.x, faixa.end.x, 1.0, "o Fechar encosta à direita")
+	var coluna := topo.get_parent() as Control
+	assert_almost_eq(faixa.size.x, coluna.get_global_rect().size.x, 1.0, "a faixa ocupa a largura do painel")
+	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo"]:
+		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
 
 
 func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
@@ -275,7 +289,7 @@ func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
 	var rect := _painel.get_global_rect()
 	assert_gte(rect.position.x, 0.0)
 	assert_lte(rect.end.x, 1080.0)
-	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoBandeiraDoPainel", "BotaoFecharCastelo", "BotaoLimpar",
+	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo", "BotaoLimpar",
 			"BotaoRepetir", "BotaoComprarTropa"]:
 		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
 	for i in 3:
@@ -661,7 +675,6 @@ func test_ao_abrir_ha_as_abas_tropas_e_evolucoes_com_tropas_selecionada() -> voi
 	assert_eq(_painel.aba(), PainelDoCastelo.Aba.TROPAS)
 	assert_true(_painel.aba_em_destaque(PainelDoCastelo.Aba.TROPAS))
 	assert_false(_painel.aba_em_destaque(PainelDoCastelo.Aba.EVOLUCOES))
-	assert_true(_no("BotaoBandeiraDoPainel").is_visible_in_tree())
 	assert_true(_no("BotaoFecharCastelo").is_visible_in_tree())
 
 
@@ -715,7 +728,7 @@ func test_a_aba_evolucoes_avisa_que_vem_em_breve_e_nao_tem_o_que_comprar() -> vo
 		tocaveis.append("Lugar%d" % i)
 	for nome: String in tocaveis:
 		assert_false(_no(nome).is_visible_in_tree(), nome)
-	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoBandeiraDoPainel", "BotaoFecharCastelo"]:
+	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo"]:
 		assert_true(_no(nome).is_visible_in_tree(), nome)
 
 

@@ -9,8 +9,14 @@ extends RefCounted
 ## segunda linha do botão Comprar tropa, por isso é curto.
 const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão: feche e toque nela"
 
-## O jogador pediu para definir a bandeira: a tela fecha o painel e entra no modo bandeira.
-signal bandeira_pedida
+## Os três destinos que o Comprar tropa mostra (`texto_do_destino`).
+const DESTINO_NO_PORTAO := "A tropa espera no portão"
+const DESTINO_NO_CASTELO := "A tropa vai para a bandeira, no castelo"
+const DESTINO_NA_ROTA := "A tropa vai para a bandeira, na rota %s"
+## Onde a bandeira está, para o destino só ser refeito quando o texto muda: a rota (0 em diante) ou um
+## destes dois.
+const LUGAR_NO_PORTAO := -1
+const LUGAR_NO_CASTELO := -2
 
 var painel: PainelDoCastelo
 ## A etiqueta `Castelo` do mapa (`VistaDoMapa.etiqueta_do_castelo`), ou nula.
@@ -23,7 +29,8 @@ var etiqueta: Node3D:
 var refeitos := 0
 
 var _partida: Partida
-var _rota_mostrada := -2
+## O lugar da bandeira que o destino mostra; -3 antes do primeiro.
+var _lugar_mostrado := -3
 var _destino := ""
 var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
@@ -36,7 +43,6 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	painel = painel_do_castelo
 	painel.comprar.connect(_ao_comprar)
 	painel.repetir.connect(_ao_repetir)
-	painel.pedir_bandeira.connect(bandeira_pedida.emit)
 	painel.fechar.connect(fechar)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 
@@ -65,10 +71,9 @@ func atualizar() -> void:
 		return
 	var ultima := _partida.tropas.ultima_composicao
 	var saldo := _partida.economia.comida
-	var bandeira := _partida.bandeira
-	var rota := -1 if bandeira.esta_no_castelo() else bandeira.rota
-	if rota != _rota_mostrada:
-		_rota_mostrada = rota
+	var lugar := _lugar_da_bandeira()
+	if lugar != _lugar_mostrado:
+		_lugar_mostrado = lugar
 		_destino = texto_do_destino()
 		refeitos += 1
 	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
@@ -83,12 +88,26 @@ func atualizar() -> void:
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _destino, _pode_repetir)
 
 
-## A segunda linha do Comprar tropa mostra para onde a tropa vai (GDD §5.1): a bandeira da partida.
+## A segunda linha do Comprar tropa mostra para onde a tropa vai (GDD §5.1): a bandeira da partida. Só
+## no portão a tropa "espera"; noutro ponto da área do castelo (a meia-lua) ou numa rota, ela vai para a
+## bandeira (#225).
 func texto_do_destino() -> String:
+	var lugar := _lugar_da_bandeira()
+	match lugar:
+		LUGAR_NO_PORTAO:
+			return DESTINO_NO_PORTAO
+		LUGAR_NO_CASTELO:
+			return DESTINO_NO_CASTELO
+	return DESTINO_NA_ROTA % ResumoDaOnda.nome_da_rota(lugar)
+
+
+func _lugar_da_bandeira() -> int:
 	var bandeira := _partida.bandeira
-	if bandeira.esta_no_castelo():
-		return "A tropa espera no portão"
-	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
+	if not bandeira.esta_no_castelo():
+		return bandeira.rota
+	if bandeira.ponto.is_equal_approx(_partida.mapa.portao):
+		return LUGAR_NO_PORTAO
+	return LUGAR_NO_CASTELO
 
 
 ## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa

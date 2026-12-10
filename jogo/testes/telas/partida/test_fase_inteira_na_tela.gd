@@ -2,9 +2,10 @@ extends "res://testes/apoio/base_de_tela.gd"
 # A praia de Troia inteira jogada pela tela (R1, #118): a `TelaPartida` com a fase do catálogo, sem o
 # processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
-# toques no mapa entregues pelo viewport (desde o #200 também o castelo e a bandeira), nunca pela
-# partida. Não fixa quem ganha: fixa que a fase
-# chega ao resultado sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
+# toques no mapa entregues pelo viewport (desde o #200 também o castelo), nunca pela partida, menos a
+# bandeira: o #225 tirou o toque nela e o gesto novo (arrastar a partir do castelo) vem na Tarefa 2;
+# até lá ela é posta pela partida, no mesmo ponto que o toque punha. Não fixa quem ganha: fixa que a
+# fase chega ao resultado sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
 
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
@@ -22,11 +23,6 @@ const DESTINO_DA_TRAVESSIA := 0.8
 ## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
 const ROTAS_DEFENDIDAS := [0, 1]
 const PONTOS_DE_TORRE := [0, 2, 3]
-## No modo bandeira, o toque na bandeira cancela (#200): quem joga não toca no ponto da rota que cai na
-## área de toque dela. O roteiro anda pela rota, de tanto em tanto, até achar um ponto livre, com esta
-## folga em pixels.
-const PASSO_NA_ROTA := 0.02
-const FOLGA_DA_BANDEIRA := 40.0
 ## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
 const AMOSTRA_A_CADA := 200
 const INFANTARIA := 0
@@ -128,26 +124,15 @@ func _clicar(tela: TelaPartida, posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-## O ponto da rota em `fracao` ou, se a área de toque da bandeira o cobre na tela, o primeiro livre
-## andando pela rota no sentido de `sentido` (+1 para o castelo, -1 para a entrada).
-func _ponto_livre(tela: TelaPartida, rota: int, fracao: float, sentido := -1) -> Vector2:
-	var bandeira := AlvoDoToque.area_de_toque(ToqueDireto.area_do_pano(tela)).grow(FOLGA_DA_BANDEIRA)
-	var f := fracao
-	while f > 0.0 and f < 1.0 and bandeira.has_point(tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, f))):
-		f += sentido * PASSO_NA_ROTA
-	return Roteiro.ponto_da_rota(tela.partida, rota, f)
-
-
 func _visivel(tela: TelaPartida, nome: String) -> bool:
 	return (tela.get_node("%" + nome) as CanvasItem).visible
 
 
-## Um toque na bandeira e um toque no chão, no ponto do mapa.
+## A bandeira no ponto do mapa, pela partida (#225: até a Tarefa 2 não há gesto na tela para ela). O
+## ponto passa pela tela e volta, como o toque fazia, para a partida receber o mesmo comando.
 func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
-	await _clicar(tela, ToqueDireto.ponto_da_bandeira(tela))
-	assert_true(tela._paineis.modo_bandeira, "o toque na bandeira liga o modo bandeira")
-	await _clicar(tela, tela.vista.na_tela(ponto))
-	assert_false(tela._paineis.modo_bandeira, "o toque no chão encerra o modo bandeira")
+	assert_eq(tela.partida.mover_bandeira(tela.vista.no_mapa(tela.vista.na_tela(ponto))), Recusa.NENHUMA,
+			"a bandeira foi para %s" % ponto)
 
 
 ## Abre o painel do castelo tocando no corpo dele.
@@ -211,9 +196,9 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	for indice: int in PONTOS_DE_TORRE:
 		await _comprar_no_card(tela, indice)
 	for rota: int in ROTAS_DEFENDIDAS:
-		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.FRENTE))
+		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
-		await _por_a_bandeira(tela, _ponto_livre(tela, rota, Roteiro.ATRAS))
+		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.ATRAS))
 		await _treinar(tela, [ARQUEIRO, ARQUEIRO])
 
 
@@ -236,9 +221,9 @@ func _gastar(tela: TelaPartida) -> void:
 		torre = Roteiro.torre_a_evoluir(p)
 	if not _cabe_o_reforco(tela):
 		return
-	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
+	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
-		await _por_a_bandeira(tela, ponto)
+		_por_a_bandeira(tela, ponto)
 	await _abrir_o_castelo(tela)
 	# Repetir só carrega a montagem; a compra é pelo Comprar tropa (#203).
 	if _reforco_por_repetir(p):
@@ -286,7 +271,7 @@ func _mandar_os_arqueiros(tela: TelaPartida) -> void:
 	assert_not_null(tropa, "a tropa da travessia está viva")
 	await _clicar(tela, tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, Roteiro.TROPA_DA_TRAVESSIA)
-	await _clicar(tela, tela.vista.na_tela(_ponto_livre(tela, ROTA_DA_TRAVESSIA, DESTINO_DA_TRAVESSIA, 1)))
+	await _clicar(tela, tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, ROTA_DA_TRAVESSIA, DESTINO_DA_TRAVESSIA)))
 	assert_eq(tropa.ponto_de_defesa.rota, ROTA_DA_TRAVESSIA, "a ordem pelo toque mandou a tropa para a rota B")
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
@@ -391,7 +376,6 @@ func test_nada_fica_aberto_atras_do_resultado() -> void:
 			"PainelDoRegistro", "GrupoDoTempo"]:
 		assert_false(_visivel(tela, nome), "%s fechado atrás do resultado" % nome)
 	assert_eq(tela.get_node("%Sinalizadores").get_child_count(), 0, "nenhum sinalizador")
-	assert_false(tela._paineis.modo_bandeira)
 
 
 func test_os_desenhos_so_mostram_quem_existe() -> void:

@@ -22,10 +22,13 @@ func test_a_bandeira_fica_no_ponto_dado() -> void:
 	assert_eq(desenho.posicao(), Vector3(3, 0, -4))
 
 
-## #200: maior, para o dedo, com um disco amarelo na base (no molde do marco do portão). O mastro e o
-## pano ficam virados para a câmera, como os sprites: na tela, a altura deles não encolhe com a
-## inclinação da câmera.
+## #200: um disco amarelo na base (no molde do marco do portão), um mastro e um pano. O mastro e o pano
+## ficam virados para a câmera, como os sprites: na tela, a altura deles não encolhe com a inclinação da
+## câmera. #225: a bandeira deixou de ser alvo de toque e o pano volta a cerca de metade do tamanho que
+## o toque pedia (3,4 x 2,5 u): cerca de 1,7 x 1,25 u.
 func test_a_bandeira_e_um_disco_um_mastro_e_um_pano_amarelos() -> void:
+	assert_almost_eq(DesenhoDaBandeira.PANO.x, 1.7, 0.1, "a largura do pano, cerca de metade dos 3,4 u do #200")
+	assert_almost_eq(DesenhoDaBandeira.PANO.y, 1.25, 0.1, "a altura do pano, cerca de metade dos 2,5 u do #200")
 	var desenho: DesenhoDaBandeira = add_child_autofree(DesenhoDaBandeira.new())
 	assert_eq(desenho.get_child_count(), 3)
 	for peca: MeshInstance3D in [desenho.disco, desenho.mastro, desenho.pano]:
@@ -41,6 +44,7 @@ func test_a_bandeira_e_um_disco_um_mastro_e_um_pano_amarelos() -> void:
 	assert_gt(DesenhoDaBandeira.ALTURA_DO_MASTRO, 2.0 * DesenhoDaBandeira.PANO.y, "o pano no alto do mastro")
 
 
+## O realce fica para a prévia do arrasto (#225, Tarefa 2): nesta tela nada o liga ainda.
 func test_realcar_aumenta_o_disco_clareia_a_bandeira_e_desfazer_volta() -> void:
 	var desenho: DesenhoDaBandeira = add_child_autofree(DesenhoDaBandeira.new())
 	desenho.realcar(true)

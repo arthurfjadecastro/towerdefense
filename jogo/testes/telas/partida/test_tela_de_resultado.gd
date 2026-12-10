@@ -268,7 +268,7 @@ func test_com_o_resultado_na_tela_nenhum_clique_chega_ao_mapa_nem_aos_botoes_de_
 	assert_eq(tela.partida.relogio.velocidade, 1, "a velocidade não mudou")
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(tela.get_node("%CardDaTorre").visible)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "a bandeira não respondeu")
+	assert_eq(tela.partida.comandos.size(), 0, "nenhum toque virou comando")
 
 
 func test_o_resultado_cobre_a_tela_nas_quatro_alturas_e_o_botao_tem_120_de_altura() -> void:

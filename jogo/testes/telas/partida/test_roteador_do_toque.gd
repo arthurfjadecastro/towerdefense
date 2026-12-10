@@ -52,17 +52,6 @@ func _ordens(tela: TelaPartida) -> int:
 	return tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_tropa").size()
 
 
-func test_toque_na_barra_do_topo_no_modo_bandeira_nao_move_a_bandeira() -> void:
-	var tela := await _montar()
-	var chao := tela.vista.na_tela(Vector2(2, -15))
-	assert_ne(tela.vista.no_mapa(chao), Vector2.INF, "o ponto cai no chão")
-	ToqueDireto.tocar_na_bandeira(tela)
-	await _cobrir_com_a_barra(tela, chao)
-	tela.tocar_no_mapa(chao)
-	assert_eq(tela.partida.comandos.size(), 0, "nenhum mover_bandeira")
-	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA, "o modo continua")
-
-
 func test_toque_na_barra_do_topo_com_tropa_selecionada_nao_manda_ordem() -> void:
 	var tela := await _montar()
 	var chao := tela.vista.na_tela(Vector2(2, -15))
@@ -81,19 +70,6 @@ func test_toque_na_barra_do_topo_sem_selecao_nao_abre_o_castelo_nem_o_card() -> 
 	tela.tocar_no_mapa(castelo)
 	tela.tocar_no_mapa(torre)
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
-
-
-## #201: a bandeira vai para o portão, não para o chão debaixo da muralha (escondido atrás do desenho).
-func test_no_modo_bandeira_o_toque_no_castelo_poe_a_bandeira_no_portao_e_nao_abre_o_painel() -> void:
-	var tela := await _montar()
-	ToqueDireto.tocar_na_bandeira(tela)
-	var muralha := ToqueDireto.ponto_do_castelo(tela)
-	assert_gt(tela.vista.no_mapa(muralha).distance_to(tela.partida.mapa.portao), 3.0, "o chão debaixo fica longe do portão")
-	tela.tocar_no_mapa(muralha)
-	assert_eq(tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_bandeira").size(), 1)
-	assert_eq(tela.partida.mapa.ponto_de(tela.partida.bandeira), tela.partida.mapa.portao)
-	assert_false(tela.get_node("%PainelDoCastelo").visible)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 
 
 func test_com_tropa_selecionada_o_toque_no_ponto_de_torre_abre_o_card_e_nao_manda() -> void:
@@ -117,8 +93,7 @@ func test_toque_no_chao_sem_nada_nao_abre_painel_nem_manda() -> void:
 
 const VAZIO := Vector2(-15, -15)
 ## Na área do castelo (o círculo de raio 5 da fábrica) e fora da caixa do corpo: com o castelo de 18 u
-## (#201) a caixa cobre, na tela, o chão até uns 4 u à frente do portão, e à direita do mastro fica a
-## área de toque da bandeira.
+## (#201) a caixa cobre, na tela, o chão até uns 4 u à frente do portão.
 const AREA_DO_CASTELO_SEM_CORPO := Vector2(-2.4, -4.3)
 
 
@@ -160,7 +135,10 @@ func test_com_tropa_selecionada_fora_da_area_fecha_a_selecao_e_nao_faz_mais_nada
 		assert_eq(tropa.ponto_de_defesa.rota, 0, "a tropa fica onde estava")
 
 
-func test_com_tropa_selecionada_a_area_do_castelo_e_o_corpo_dele_movem_e_nao_abrem_o_painel() -> void:
+## Com tropa selecionada, o chão da área do castelo (fora do corpo) continua sendo ordem para o ponto
+## tocado; o corpo do castelo, na base ou no alto, tira a seleção e abre o painel, sem ordem (#225,
+## decisão #216: antes era ordem para o portão).
+func test_com_tropa_selecionada_a_area_do_castelo_move_e_o_corpo_dele_abre_o_painel() -> void:
 	var tela := await _montar()
 	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(AREA_DO_CASTELO_SEM_CORPO)), "fora do corpo (o teste só vale assim)")
 	var tropa := _tropa_selecionada(tela)
@@ -168,14 +146,17 @@ func test_com_tropa_selecionada_a_area_do_castelo_e_o_corpo_dele_movem_e_nao_abr
 	assert_eq(_ordens(tela), 1, "na área do castelo")
 	assert_true(tropa.ponto_de_defesa.esta_no_castelo())
 	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(AREA_DO_CASTELO_SEM_CORPO), 0.01, "no ponto tocado")
-	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
-	assert_eq(tela.tropa_selecionada, tropa.id)
 	var alto := tela.vista.camera.unproject_position(Vector3(0, VistaDoMapa.ALTURA_DO_CASTELO - 0.5, 3.5))
 	assert_true(tela.vista.castelo_na_tela(alto))
-	tela.tocar_no_mapa(alto)
-	assert_eq(_ordens(tela), 2, "no corpo do castelo")
-	assert_eq(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa), tela.partida.mapa.portao)
-	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
+	for ponto in [alto, ToqueDireto.ponto_do_castelo(tela)]:
+		tela._paineis.fechar()
+		tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+		assert_eq(tela.tropa_selecionada, tropa.id)
+		tela.tocar_no_mapa(ponto)
+		assert_eq(_ordens(tela), 1, "o corpo do castelo em %s não manda a tropa" % ponto)
+		assert_eq(tela.tropa_selecionada, 0, "tira a seleção em %s" % ponto)
+		assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO, "e abre o painel em %s" % ponto)
+	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(AREA_DO_CASTELO_SEM_CORPO), 0.01, "a tropa segue para o ponto da ordem")
 
 
 func test_sem_nada_aberto_o_corpo_do_castelo_abre_o_painel_e_o_chao_da_area_nao() -> void:
@@ -228,8 +209,8 @@ func test_abrir_o_card_ou_o_castelo_tira_a_selecao_e_selecionar_fecha_os_paineis
 	assert_true(tela.get_node("%CardDaTorre").visible)
 	assert_eq(tela.tropa_selecionada, 0, "o card tira a seleção")
 	_tropa_selecionada(tela)
-	# Com a tropa selecionada, o toque no corpo do castelo é ordem: o painel abre por outro caminho.
-	assert_true(tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO))
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO)
 	assert_eq(tela.tropa_selecionada, 0, "o castelo tira a seleção")
 	_tropa_selecionada(tela)
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "selecionar fecha o castelo")
@@ -267,80 +248,55 @@ func test_toque_na_barra_do_topo_com_o_card_aberto_nao_fecha() -> void:
 	assert_true(tela.get_node("%CardDaTorre").visible)
 
 
-# --- #200, Tarefa 2: a bandeira é alvo do toque (passos 2 e 3) ---
+# --- #225: a bandeira não é alvo do toque ---
 
-## Ao longo da linha entre o centro do pano e o do ponto de torre, todo toque que cai nas duas áreas vai
-## para quem tem o centro mais perto do dedo (a regra do #163, com a bandeira no lugar da tropa).
-func test_a_bandeira_e_o_ponto_de_torre_disputam_pelo_centro_mais_perto() -> void:
+## Ao longo da linha entre o centro do pano e o do ponto de torre, todo toque na área do ponto de torre
+## abre o card (antes, #200, a bandeira disputava pelo centro mais perto); fora dela, o toque é vazio.
+func test_o_ponto_de_torre_ganha_o_toque_em_toda_a_area_dele_mesmo_com_o_pano_ao_lado() -> void:
 	var tela := await _montar()
 	tela.partida.tropas.mover_bandeira(Vector2(-10, 0))
 	var pano := ToqueDireto.ponto_da_bandeira(tela)
 	var torre := tela.vista.na_tela(PONTO_DE_TORRE)
-	var disputados := 0
+	var na_torre := 0
 	for passo in 81:
 		var ponto := pano.lerp(torre, passo / 80.0)
-		var da_bandeira := tela._roteador.distancia_ate_a_bandeira_tocada(ponto)
-		var da_torre := tela._torres.distancia_ate_a_torre_tocada(ponto)
-		if da_bandeira == INF or da_torre == INF:
+		if tela._selecao.distancia_ate_a_tropa_tocada(ponto) < INF or tela.vista.castelo_na_tela(ponto):
 			continue
-		disputados += 1
 		tela.tocar_no_mapa(ponto)
-		if da_bandeira < da_torre:
-			assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA, "a bandeira, mais perto, em %s" % ponto)
-			assert_false(tela.get_node("%CardDaTorre").visible)
+		if tela._torres.distancia_ate_a_torre_tocada(ponto) < INF:
+			na_torre += 1
+			assert_true(tela.get_node("%CardDaTorre").visible, "o ponto de torre em %s" % ponto)
 		else:
-			assert_true(tela.get_node("%CardDaTorre").visible, "o ponto de torre, mais perto, em %s" % ponto)
-			assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+			_nada_aberto(tela, "fora da torre, em %s" % ponto)
 		tela._paineis.fechar()
-	assert_gt(disputados, 2, "a linha passa pelas duas áreas (o teste só vale assim)")
+	assert_gt(na_torre, 2, "a linha passa pela área do ponto de torre (o teste só vale assim)")
 	tela.tocar_no_mapa(pano)
-	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA, "o centro do pano")
-	tela._paineis.fechar()
-	tela.tocar_no_mapa(torre)
-	assert_true(tela.get_node("%CardDaTorre").visible, "o centro do ponto de torre")
+	_nada_aberto(tela, "o centro do pano é vazio")
+	assert_eq(tela.partida.comandos.size(), 0)
 
 
-## A tropa parada no ponto da bandeira: entre o centro das unidades e o do pano, quem tem o centro mais
-## perto ganha; empate, a tropa.
-func test_a_tropa_e_a_bandeira_disputam_pelo_centro_mais_perto_e_o_empate_e_da_tropa() -> void:
+## A tropa parada no ponto da bandeira: do centro das unidades, passando pelo do pano, até o dobro dessa
+## distância, todo toque na área da tropa a seleciona; o resto é vazio, também no pano (antes, #200, a
+## bandeira disputava pelo centro mais perto).
+func test_a_tropa_no_ponto_da_bandeira_ganha_o_toque_em_toda_a_area_dela() -> void:
 	var tela := await _montar()
 	var tropa := Fabrica.tropa_parada(tela.partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(),
 			Fabrica.infantaria(), Fabrica.infantaria()]), tela.partida.bandeira.copia())
 	var unidades := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
 	var pano := ToqueDireto.ponto_da_bandeira(tela)
+	var na_tropa := 0
+	var fora := 0
 	for passo in 41:
-		var ponto := unidades.lerp(pano, passo / 40.0)
-		var da_tropa := tela._selecao.distancia_ate_a_tropa_tocada(ponto)
-		var da_bandeira := tela._roteador.distancia_ate_a_bandeira_tocada(ponto)
-		if da_tropa == INF and da_bandeira == INF:
-			continue
+		var ponto := unidades.lerp(pano, passo / 20.0)
 		tela.tocar_no_mapa(ponto)
-		if da_tropa < INF and (da_tropa < da_bandeira or is_equal_approx(da_tropa, da_bandeira)):
+		if tela._selecao.distancia_ate_a_tropa_tocada(ponto) < INF:
+			na_tropa += 1
 			assert_eq(tela.tropa_selecionada, tropa.id, "a tropa em %s" % ponto)
-			assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 		else:
-			assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA, "a bandeira em %s" % ponto)
-			assert_eq(tela.tropa_selecionada, 0)
+			fora += 1
+			_nada_aberto(tela, "fora da tropa, em %s" % ponto)
 		tela._paineis.fechar_o_que_esta_aberto()
-
-
-func test_no_modo_bandeira_tocar_na_bandeira_cancela_e_o_ponto_de_torre_poe_a_bandeira() -> void:
-	var tela := await _montar()
-	ToqueDireto.tocar_na_bandeira(tela)
-	ToqueDireto.tocar_na_bandeira(tela)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "tocar nela cancela")
-	assert_eq(tela.partida.comandos.size(), 0, "sem mover")
-	ToqueDireto.tocar_na_bandeira(tela)
-	_tocar(tela, PONTO_DE_TORRE)
-	assert_false(tela.get_node("%CardDaTorre").visible, "no modo, o ponto de torre não abre o card")
-	assert_eq(tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_bandeira").size(), 1)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
-
-
-func test_com_a_partida_encerrada_a_bandeira_nao_e_alvo() -> void:
-	var tela := await _montar()
-	var pano := ToqueDireto.ponto_da_bandeira(tela)
-	tela.partida.desistir()
-	assert_eq(tela._roteador.distancia_ate_a_bandeira_tocada(pano), INF)
-	tela.tocar_no_mapa(pano)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_gt(na_tropa, 0, "a linha começa na tropa (o teste só vale assim)")
+	assert_gt(fora, 0, "e sai dela (o teste só vale assim)")
+	gut.p("da tropa ao pano: %d toques na tropa, %d fora" % [na_tropa, fora])
+	assert_eq(tela.partida.comandos.size(), 0)

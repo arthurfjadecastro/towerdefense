@@ -1,9 +1,9 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # As tropas paradas no fim das rotas e no portão ficam inteiras na tela e tocáveis. Vinha do T15 (#180),
 # que punha os botões de ação no canto de baixo do mapa, longe delas; desde o #200 não há mais os botões
-# Bandeira e Castelo, e o que fica é a guarda das tropas (agora também contra a bandeira e a etiqueta do
-# castelo, que estão no portão). A faixa da rota é medida de verdade: o polígono de cada trecho, com a
-# largura da fase, projetado pela câmera.
+# Bandeira e Castelo, e o que fica é a guarda das tropas (agora também contra a etiqueta do castelo, no
+# portão; a bandeira, também lá, deixou de ser alvo de toque no #225). A faixa da rota é medida de
+# verdade: o polígono de cada trecho, com a largura da fase, projetado pela câmera.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -77,7 +77,7 @@ func test_a_area_do_castelo_e_a_do_ponto_de_torre_na_tela() -> void:
 
 ## A cavalaria tem a maior caixa (1,0 x 1,4 contra 0,8 x 0,8 da infantaria): a tropa de 10 dela é a que
 ## mais se espalha. Cada tropa fica inteira na área do mapa, abaixo da barra do topo, e o toque no centro
-## dela a seleciona (no portão, a bandeira e o castelo estão logo ali e não roubam o toque).
+## dela a seleciona (no portão, o castelo está logo ali e não rouba o toque).
 func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_inteiras_na_tela_e_o_toque_as_seleciona() -> void:
 	for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
 		for altura in ALTURAS_DAS_TROPAS:

@@ -122,6 +122,19 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
 	MontagemPelaTela.montar(tela, [0, 0])
 	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa vai para a bandeira, na rota A")
+	# #225: o portão e o resto da área do castelo têm textos diferentes; dois pontos do castelo fora do
+	# portão, o mesmo texto.
+	antes = castelo.refeitos
+	tela.partida.tropas.mover_bandeira(Vector2(2, 2))
+	_quadros(tela)
+	assert_eq(castelo.refeitos, antes + 1, "a bandeira foi para o castelo, fora do portão: refeito uma vez")
+	tela.partida.tropas.mover_bandeira(Vector2(1, 2))
+	_quadros(tela)
+	assert_eq(castelo.refeitos, antes + 1, "outro ponto do castelo fora do portão: o mesmo texto, nada refeito")
+	tela.partida.tropas.mover_bandeira(tela.partida.mapa.portao)
+	_quadros(tela)
+	assert_eq(castelo.refeitos, antes + 2, "de volta ao portão: refeito uma vez")
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
 
 
 ## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.

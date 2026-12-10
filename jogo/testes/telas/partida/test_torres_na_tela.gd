@@ -312,14 +312,19 @@ func test_abrir_o_painel_da_onda_ou_tocar_no_castelo_fecha_o_card() -> void:
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 
 
-func test_tocar_na_bandeira_fecha_o_card() -> void:
+## #225: a bandeira não é alvo; tocar no pano dela é tocar no vazio, que fecha o card. O ponto de torre
+## volta a abrir o card no toque seguinte (antes, #200, o toque na bandeira ligava o modo bandeira, que
+## tirava o card do ponto de torre).
+func test_tocar_no_pano_da_bandeira_fecha_o_card_como_o_vazio() -> void:
 	var tela := await _montar()
+	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	_tocar_ponto(tela, PONTO_0)
-	ToqueDireto.tocar_na_bandeira(tela)
+	assert_true(_card(tela).visible)
+	tela.tocar_no_mapa(ToqueDireto.ponto_da_bandeira(tela))
 	assert_false(_card(tela).visible)
-	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+	assert_eq(tela.partida.comandos.size(), 0)
 	_tocar_ponto(tela, PONTO_0)
-	assert_false(_card(tela).visible, "no modo bandeira o ponto de torre não abre o card")
+	assert_true(_card(tela).visible, "o ponto de torre volta a abrir o card")
 
 
 func test_em_pausa_tatica_comprar_e_recusado_e_o_card_continua() -> void:

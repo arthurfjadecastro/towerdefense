@@ -1,33 +1,19 @@
 class_name DonoDosPaineis
 extends RefCounted
-## Quem decide qual painel está aberto (GDD §13): castelo, card da torre, painel da onda e o modo
-## bandeira nunca ficam abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez).
-## Abrir um fecha os outros e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por
-## `fechar_o_que_esta_aberto`; selecionar uma tropa fecha os painéis pelo `RoteadorDoToque`. Pausa e
-## velocidade ficam na barra do topo e não somem com painel nenhum. Um painel novo entra em
-## `PainelAberto` e nas duas funções privadas, em nenhum outro lugar.
+## Quem decide qual painel está aberto (GDD §13): castelo, card da torre e painel da onda nunca ficam
+## abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez). Abrir um fecha os outros
+## e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por `fechar_o_que_esta_aberto`;
+## selecionar uma tropa fecha os painéis pelo `RoteadorDoToque`. Pausa e velocidade ficam na barra do
+## topo e não somem com painel nenhum. Um painel novo entra em `PainelAberto` e nas duas funções
+## privadas, em nenhum outro lugar.
 ##
-## O que está aberto é lido dos próprios painéis (que também se fecham sozinhos, pelo botão
-## Fechar ou pelo fim da partida), menos o modo bandeira, que não tem painel e é guardado aqui: quem o
-## mostra (o aviso na linha da onda e o realce da bandeira, #200) ouve `modo_bandeira_mudou`, que avisa
-## toda entrada e toda saída, por qualquer caminho.
+## O que está aberto é lido dos próprios painéis, que também se fecham sozinhos (pelo botão Fechar ou
+## pelo fim da partida).
 
-## O modo bandeira ligou ou desligou.
-signal modo_bandeira_mudou(ligado: bool)
-
-enum PainelAberto { NENHUM, CASTELO, CARD_DA_TORRE, ONDA, BANDEIRA }
+enum PainelAberto { NENHUM, CASTELO, CARD_DA_TORRE, ONDA }
 
 ## Os painéis que a exclusão cobre.
-const PAINEIS: Array[PainelAberto] = [PainelAberto.CASTELO, PainelAberto.CARD_DA_TORRE,
-		PainelAberto.ONDA, PainelAberto.BANDEIRA]
-
-## Verdadeiro entre o pedido da bandeira e o toque no chão que a move (ou o toque nela, que cancela).
-var modo_bandeira := false:
-	set(valor):
-		if valor == modo_bandeira:
-			return
-		modo_bandeira = valor
-		modo_bandeira_mudou.emit(valor)
+const PAINEIS: Array[PainelAberto] = [PainelAberto.CASTELO, PainelAberto.CARD_DA_TORRE, PainelAberto.ONDA]
 
 var _partida: Partida
 var _castelo: LigacaoDoCastelo
@@ -53,14 +39,14 @@ func aberto() -> PainelAberto:
 	return PainelAberto.NENHUM
 
 
-## Abre `qual`, fecha os outros e tira a seleção de tropa. O castelo e a bandeira dão ordem: com a
-## partida encerrada ou em pausa não abrem (devolve falso e nada muda). O card da torre abre sozinho,
-## pelo toque no ponto: aqui só se fecha o que estava aberto. `NENHUM` fecha tudo.
+## Abre `qual`, fecha os outros e tira a seleção de tropa. O castelo dá ordem: com a partida encerrada
+## ou em pausa não abre (devolve falso e nada muda). O card da torre abre sozinho, pelo toque no ponto:
+## aqui só se fecha o que estava aberto. `NENHUM` fecha tudo.
 func abrir(qual: PainelAberto) -> bool:
 	if qual == PainelAberto.NENHUM:
 		fechar()
 		return true
-	if (qual == PainelAberto.CASTELO or qual == PainelAberto.BANDEIRA) and not _aceita_ordens():
+	if qual == PainelAberto.CASTELO and not _aceita_ordens():
 		return false
 	for outro in PAINEIS:
 		if outro != qual:
@@ -69,8 +55,6 @@ func abrir(qual: PainelAberto) -> bool:
 	match qual:
 		PainelAberto.CASTELO:
 			_castelo.abrir()
-		PainelAberto.BANDEIRA:
-			modo_bandeira = true
 		PainelAberto.ONDA:
 			_painel_da_onda.visible = true
 	return true
@@ -94,7 +78,7 @@ func fechar_o_que_esta_aberto() -> void:
 
 ## Na pausa tática só se olha (pedido #69): fecha o que dá ordem. O card da torre fica.
 func fechar_o_que_da_ordem() -> void:
-	for cada in [PainelAberto.BANDEIRA, PainelAberto.ONDA, PainelAberto.CASTELO]:
+	for cada in [PainelAberto.ONDA, PainelAberto.CASTELO]:
 		_fechar_um(cada)
 
 
@@ -110,8 +94,6 @@ func _esta_aberto(qual: PainelAberto) -> bool:
 			return _torres.card.visible
 		PainelAberto.ONDA:
 			return _painel_da_onda.visible
-		PainelAberto.BANDEIRA:
-			return modo_bandeira
 	return false
 
 
@@ -123,5 +105,3 @@ func _fechar_um(qual: PainelAberto) -> void:
 			_torres.fechar()
 		PainelAberto.ONDA:
 			_painel_da_onda.visible = false
-		PainelAberto.BANDEIRA:
-			modo_bandeira = false

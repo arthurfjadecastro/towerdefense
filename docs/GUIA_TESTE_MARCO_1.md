@@ -22,7 +22,7 @@
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
 - Carregar de novo a última tropa (Repetir). Os presets saíram do Marco 1 (decisão do pedido #221).
-- Mover a bandeira, que diz para onde vão as tropas novas.
+- A bandeira, que diz para onde vão as tropas novas, fica no portão: o jeito novo de movê-la entra no passo seguinte da história #225 (veja "A bandeira", abaixo).
 - Selecionar uma tropa e mandá-la para outro lugar.
 - Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
 - Começar a primeira onda e antecipar as seguintes.
@@ -36,9 +36,9 @@
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima e, à direita, **Pausa** e **1x** (a velocidade). Pausa e velocidade ficam sempre à vista, mesmo com um painel aberto.
 - O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
 - O castelo fica embaixo, no fim das três rotas, com a etiqueta **Castelo** na muralha, acima do portão. Toque no castelo para abrir o painel de treinar (a etiqueta some enquanto o painel está aberto).
-- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas e a bandeira podem ficar nela, com duas exceções (#201): tocar no corpo do castelo (a muralha desenhada) manda a tropa, ou a bandeira, para o portão, e não para o chão escondido atrás da muralha; e perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela.
-- A bandeira é a bandeira amarela no mapa, com um disco amarelo no pé. No começo ela está no portão do castelo, com o pano acima das tropas que esperam ali. Toque no pano para escolher outro lugar para ela.
-- Não há botões de castelo nem de bandeira: os dois são tocados direto no mapa.
+- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas e a bandeira podem ficar nela; perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela (#201). Tocar no corpo do castelo (a muralha desenhada) abre o painel do castelo, mesmo com uma tropa selecionada (#225).
+- A bandeira é a bandeira amarela no mapa, com um pano pequeno e um disco amarelo no pé. No começo ela está no portão do castelo, com o pano acima das tropas que esperam ali. Ela não é tocada no mapa: tocar nela é tocar no chão que está debaixo do dedo.
+- Não há botões de castelo nem de bandeira: o castelo é tocado direto no mapa.
 - Tocar num lugar vazio do mapa (a areia entre as rotas, o mar) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
 
 ### Começar a primeira onda
@@ -49,16 +49,11 @@
 
 Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
 
-### Mover a bandeira (faça isso antes de treinar)
+### A bandeira
 
 A tropa nova vai para onde está a bandeira. No começo a bandeira está no portão: a tropa comprada fica parada no portão.
 
-1. Toque no pano da bandeira, no mapa (ou em **Bandeira**, dentro do painel do castelo).
-2. A bandeira fica mais clara (e o disco no pé dela, maior), e a linha da onda, no alto, mostra em amarelo "Toque no mapa para pôr a bandeira. Toque nela para cancelar.".
-3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo. Tocar no corpo do castelo põe a bandeira no portão.
-4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
-
-Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou ligar a pausa tática também desiste. Com uma tropa selecionada, o toque na bandeira não muda a bandeira: manda a tropa para lá.
+Nesta versão a bandeira não se move pela tela. O toque nela e o botão **Bandeira** do painel do castelo saíram (#225), e o jeito novo de movê-la (apertar no castelo e arrastar o dedo) entra no passo seguinte da mesma história. Até lá ela fica no portão: para pôr uma tropa noutro lugar, compre-a e mande-a para lá (veja "Mandar uma tropa para outro lugar").
 
 ### Treinar uma tropa
 
@@ -67,6 +62,7 @@ Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou liga
 3. Quer tirar uma unidade? Toque no lugar dela (o que tem o **×**). O lugar fica vazio e a próxima unidade escolhida entra nele.
 4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, para onde a tropa vai:
    - com a bandeira no portão: **A tropa espera no portão**;
+   - com a bandeira em outro ponto da meia-lua: **A tropa vai para a bandeira, no castelo**;
    - com a bandeira numa rota: **A tropa vai para a bandeira, na rota A** (ou B, ou C), e ela anda até lá.
 5. Quando não dá para comprar, o botão fica apagado e diz o que falta: **Escolha 2 unidades**, **Escolha mais 1 unidade** ou **Falta Comida**.
 6. A tropa sai com as unidades na ordem dos lugares, sem os vazios.
@@ -75,7 +71,7 @@ Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou liga
 
 Carta vermelha: falta Comida. Carta apagada: os 10 lugares estão ocupados.
 
-O toque no castelo abre o painel só sem tropa selecionada: com uma tropa selecionada, ele manda a tropa para o portão.
+O toque no castelo abre o painel também com uma tropa selecionada: a seleção sai e a tropa fica onde está (#225).
 
 ### Repetir a última tropa
 
@@ -87,7 +83,7 @@ O toque no castelo abre o painel só sem tropa selecionada: com uma tropa seleci
 ### Mandar uma tropa para outro lugar
 
 1. Toque na tropa. Aparece o círculo do alcance e, embaixo, o que ela tem. Se um painel ou card estava aberto e a tropa aparece acima dele, o toque nela também o fecha; se o painel a cobre, feche-o antes.
-2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro da meia-lua do castelo. Perto da lateral, a tropa para um pouco para dentro, para caber inteira no mapa. Tocar no castelo manda para o portão; tocar na bandeira manda para onde ela está.
+2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro da meia-lua do castelo. Perto da lateral, a tropa para um pouco para dentro, para caber inteira no mapa. Tocar no corpo do castelo não manda a tropa: tira a seleção e abre o painel do castelo; para levá-la ao castelo, toque no chão da meia-lua, fora da muralha. Tocar na bandeira é tocar no chão debaixo do dedo.
 3. A tropa vai até lá sem parar.
 
 Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lugar (a areia entre as rotas, o mar) também tira, sem mandar a tropa.
@@ -113,7 +109,7 @@ Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel.
 
 ### Pausa tática
 
-1. Toque em **Pausa**, no alto, à direita da onda. O jogo para, o botão vira **Continuar** e a linha da onda, no alto, passa a mostrar em amarelo "Pausa tática: olhe o mapa, sem dar ordens" (a contagem da onda volta quando você continua). Se você estava escolhendo onde pôr a bandeira, isso se fecha. O botão funciona também com o painel da onda, o painel do castelo ou o card de uma torre aberto.
+1. Toque em **Pausa**, no alto, à direita da onda. O jogo para, o botão vira **Continuar** e a linha da onda, no alto, passa a mostrar em amarelo "Pausa tática: olhe o mapa, sem dar ordens" (a contagem da onda volta quando você continua). O botão funciona também com o painel da onda, o painel do castelo ou o card de uma torre aberto.
 2. Dá para olhar o mapa e tocar em tropas e torres para ver as informações.
 3. Não dá para dar ordens nem comprar.
 4. Toque em **Continuar** para voltar.
