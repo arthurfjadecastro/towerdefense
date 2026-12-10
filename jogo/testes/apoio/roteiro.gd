@@ -78,9 +78,8 @@ const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
 const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-## No começo desta onda os arqueiros da rota A (a tropa 2) vão para outra rota.
+## No começo desta onda o roteiro manda uma tropa para outra rota (`tropa_da_ordem`).
 const ONDA_DA_TRAVESSIA := 5
-const TROPA_DA_TRAVESSIA := 2
 ## Uma torre por rota: os pontos 0 (rota A), 1 (rota C) e 2 (rota B); o Ouro inicial paga três torres.
 ## Mudou no #202: cada torre passou a alcançar uma rota só (junto à borda dela, raio 4,5), antes os
 ## pontos 1, 2 e 3 (que alcançavam as três rotas), depois 0, 1 e 2.
@@ -90,6 +89,27 @@ const PONTOS_DE_TORRE := [0, 1, 2]
 static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
 	var r := p.mapa.rotas[rota]
 	return r.ponto_em(r.comprimento * fracao)
+
+
+## A tropa que recebe a ordem de movimento na `ONDA_DA_TRAVESSIA`: a viva mais antiga (menor id, a
+## ordem de criação), qualquer que seja a rota dela. Nula se nenhuma está viva: aí quem joga compra uma.
+## Mudou no #202: antes a tropa 2 (os arqueiros da rota A); com a torre pela metade as tropas do começo
+## podem não estar vivas na onda 5.
+static func tropa_da_ordem(p: Partida) -> Tropa:
+	var escolhida: Tropa = null
+	for tropa in p.tropas.em_campo:
+		if not tropa.unidades.is_empty() and (escolhida == null or tropa.id < escolhida.id):
+			escolhida = tropa
+	return escolhida
+
+
+## A rota para onde a `tropa` vai: `preferida`, ou a seguinte se ela já defende nela. O destino é sempre
+## outra rota.
+static func rota_da_ordem(p: Partida, tropa: Tropa, preferida: int) -> int:
+	var ponto := tropa.ponto_de_defesa
+	if not ponto.esta_no_castelo() and ponto.rota == preferida:
+		return (preferida + 1) % p.mapa.rotas.size()
+	return preferida
 
 
 ## Entre as `rotas` (vazia: todas), a com menos unidades vivas defendendo nela; empate, a primeira.
