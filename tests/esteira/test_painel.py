@@ -1409,8 +1409,8 @@ def _de_pr(caminho):
 
 class TodasNoLote(FakeGitHub):
     """Como o cliente de verdade quando todas as chamadas do lote já começaram: uma falha não
-    impede as outras; levanta a primeira falha (a que não é lentidão vence) com `parcial`. A recusa
-    de um caminho `opcionais` vem no lugar da resposta (#228)."""
+    impede as outras; levanta a primeira falha (a que não é lentidão vence) com `parcial`. A falha
+    (recusa ou lentidão) de um caminho `opcionais` vem no lugar da resposta (#228)."""
 
     def get_varios(self, caminhos, limite=None, opcionais=()):
         if caminhos:
@@ -1420,7 +1420,7 @@ class TodasNoLote(FakeGitHub):
             try:
                 respostas_[i] = self.get(c, limite)
             except Exception as erro:
-                if c in opcionais and isinstance(erro, GitHubIndisponivel) and not isinstance(erro, GitHubLento):
+                if c in opcionais and isinstance(erro, GitHubIndisponivel):
                     respostas_[i] = erro
                     continue
                 erros[i] = erro
@@ -2058,10 +2058,13 @@ AVISO_DO_LINK = 'ALERTA             Link de teste não pôde ser buscado'
 
 class GhDeVerdade:
     """Monta o `GitHub` de verdade com o `gh` trocado por um dublê: `falhas` dá (código, saída)
-    para os caminhos que falham; os outros respondem `respostas`. É o caminho do erro de ponta a ponta."""
+    para os caminhos que falham; os outros respondem `respostas`. É o caminho do erro de ponta a ponta.
+    `paralelo`: o CHAMADAS_EM_PARALELO de cada lote (None: o de sempre)."""
 
-    def __init__(self, falhas):
+    def __init__(self, falhas, paralelo=None):
         self.falhas = falhas
+        self.paralelo = paralelo
+        self.paralelos: list[int] = []  # o CHAMADAS_EM_PARALELO com que cada lote rodou de fato
 
     def __call__(self, respostas_, repo=REPO):
         def executar(args, entrada, limite):
@@ -2069,7 +2072,15 @@ class GhDeVerdade:
             if ('GET', caminho) in self.falhas:
                 return self.falhas[('GET', caminho)]
             return 0, json.dumps(respostas_.get(('GET', caminho)))
-        return GitHub(repo, executar, timeout=10)
+        registro, paralelo = self.paralelos, self.paralelo
+
+        class Espiao(GitHub):
+            def get_varios(self, *a, **kw):
+                with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO',
+                                       paralelo or github_mod.CHAMADAS_EM_PARALELO):
+                    registro.append(github_mod.CHAMADAS_EM_PARALELO)
+                    return super().get_varios(*a, **kw)
+        return Espiao(repo, executar, timeout=10)
 
 
 def _fotografia_sem_o_link():
@@ -2088,7 +2099,7 @@ class TestPaginasDeTesteRecusadas(unittest.TestCase):
         return {
             'FakeGitHub': lambda r, repo=REPO: FakeGitHub({**r, **recusa_fake}, repo=repo),
             'TodasNoLote': lambda r, repo=REPO: TodasNoLote({**r, **recusa_fake}, repo=repo),
-            'GitHub, uma chamada por vez': GhDeVerdade({PAGES: (1, RECUSA)}),
+            'GitHub, uma chamada por vez': GhDeVerdade({PAGES: (1, RECUSA)}, paralelo=1),
             'GitHub, em paralelo': GhDeVerdade({PAGES: (1, RECUSA)}),
         }
 
@@ -2096,15 +2107,17 @@ class TestPaginasDeTesteRecusadas(unittest.TestCase):
         esperado = _fotografia_sem_o_link()
         for nome, cliente in self._clientes().items():
             with self.subTest(cliente=nome):
-                paralelo = 1 if nome == 'GitHub, uma chamada por vez' else github_mod.CHAMADAS_EM_PARALELO
-                with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', paralelo):
-                    obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, cliente)
+                obtido = cenario_coleta.saidas(coletar, renderizar, _pendencias, cliente)
                 self.assertEqual(obtido, esperado)
 
     def test_o_painel_sabe_que_o_link_nao_veio(self):
+        paralelo_esperado = {'GitHub, uma chamada por vez': 1, 'GitHub, em paralelo': github_mod.CHAMADAS_EM_PARALELO}
         for nome, cliente in self._clientes().items():
             with self.subTest(cliente=nome):
                 p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'John', False, dict(cenario_coleta.MARCO))
+                if nome in paralelo_esperado:  # cada cliente de verdade roda do jeito que o nome diz
+                    self.assertTrue(cliente.paralelos)
+                    self.assertEqual(set(cliente.paralelos), {paralelo_esperado[nome]})
                 self.assertIsNone(p.erro)
                 self.assertEqual(p.faltou, [])
                 self.assertIsNone(p.link_dia)
@@ -2140,12 +2153,95 @@ class TestPaginasDeTesteRecusadas(unittest.TestCase):
                 self.assertEqual(p.prs, [])
                 self.assertIn(f'ALERTA             GitHub indisponível ({RECUSA})', renderizar(p))
 
-    def test_pages_lenta_continua_derrubando_a_coleta(self):
-        clientes = {'FakeGitHub': lambda r: FakeGitHub({**r, PAGES: GitHubLento(LENTO)}, repo=REPO),
-                    'GitHub': GhDeVerdade({PAGES: (CODIGO_LENTO, LENTO)})}
+    def test_pages_lenta_vira_o_aviso_do_link_e_o_resto_aparece(self):
+        """Se o proxy demora a responder (lentidão só nas páginas), o mesmo aviso; o resto aparece."""
+        lenta = {PAGES: GitHubLento(LENTO)}
+        clientes = {'FakeGitHub': lambda r, repo=REPO: FakeGitHub({**r, **lenta}, repo=repo),
+                    'TodasNoLote': lambda r, repo=REPO: TodasNoLote({**r, **lenta}, repo=repo),
+                    'GitHub, uma chamada por vez': GhDeVerdade({PAGES: (CODIGO_LENTO, LENTO)}, paralelo=1),
+                    'GitHub, em paralelo': GhDeVerdade({PAGES: (CODIGO_LENTO, LENTO)})}
+        for nome, cliente in clientes.items():
+            with self.subTest(cliente=nome):
+                self.assertEqual(cenario_coleta.saidas(coletar, renderizar, _pendencias, cliente),
+                                 _fotografia_sem_o_link())
+                p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'Arthur', False,
+                            dict(cenario_coleta.MARCO))
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertTrue(p.link_falhou)
+
+    def test_lista_de_prs_lenta_continua_derrubando_a_coleta(self):
+        clientes = {'FakeGitHub': lambda r: FakeGitHub({**r, PRS: GitHubLento(LENTO)}, repo=REPO),
+                    'TodasNoLote': lambda r: TodasNoLote({**r, PRS: GitHubLento(LENTO)}, repo=REPO),
+                    'GitHub': GhDeVerdade({PRS: (CODIGO_LENTO, LENTO)}, paralelo=1)}
         for nome, cliente in clientes.items():
             with self.subTest(cliente=nome):
                 p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'Arthur', False,
                             dict(cenario_coleta.MARCO))
                 self.assertEqual(p.erro, LENTO)
-                self.assertFalse(p.link_falhou)
+                self.assertEqual(p.prs, [])
+
+    def test_link_recusado_mantem_testar_no_menu(self):
+        """Sem PR em homologação e com o link não buscado, "Testar" continua: o `testar` explica."""
+        p = coleta(extra={PAGES: GitHubIndisponivel(RECUSA)})
+        self.assertTrue(p.link_falhou)
+        self.assertIn('Testar', montar_menu(p))
+        self.assertNotIn('Testar', montar_menu(coleta()))  # sem link e sem recusa, como antes
+
+
+RUNS_ = ('GET', RUNS)
+LINHA_DO_BUILD = 'ALERTA             build quebrado'
+AVISO_DO_BUILD = 'ALERTA             Último build não pôde ser buscado'
+
+
+def _fotografia_sem_o_build():
+    """A fotografia do cenário rico sem o último build: o alerta de build quebrado vira o aviso, e a
+    opção "Ver o que quebrou" sai do menu (renumerado)."""
+    esperado = (Path(__file__).parent / 'saida_cenario_coleta.txt').read_text(encoding='utf-8')
+    assert esperado.count(LINHA_DO_BUILD) == 2
+    linhas, n = [], 0
+    for linha in esperado.replace(LINHA_DO_BUILD, AVISO_DO_BUILD).split('\n'):
+        if linha.startswith('====='):
+            n = 0
+        m = re.match(r'^\d+\. (.*)$', linha)
+        if m:
+            if m.group(1) == 'Ver o que quebrou':
+                continue
+            n += 1
+            linha = f'{n}. {m.group(1)}'
+        linhas.append(linha)
+    return '\n'.join(linhas)
+
+
+class TestUltimoBuildNaoBuscado(unittest.TestCase):
+    """#228: a consulta do último build recusada ou lenta não derruba a coleta: o painel aparece
+    inteiro e, no lugar do build, um aviso curto."""
+
+    def _clientes(self, falha_fake, falha_real):
+        return {'FakeGitHub': lambda r, repo=REPO: FakeGitHub({**r, RUNS_: falha_fake}, repo=repo),
+                'TodasNoLote': lambda r, repo=REPO: TodasNoLote({**r, RUNS_: falha_fake}, repo=repo),
+                'GitHub, uma chamada por vez': GhDeVerdade({RUNS_: falha_real}, paralelo=1),
+                'GitHub, em paralelo': GhDeVerdade({RUNS_: falha_real})}
+
+    def test_recusado_ou_lento_o_painel_aparece_inteiro_com_o_aviso(self):
+        casos = {'recusado': (GitHubIndisponivel(RECUSA), (1, RECUSA)),
+                 'lento': (GitHubLento(LENTO), (CODIGO_LENTO, LENTO))}
+        for caso, (falha_fake, falha_real) in casos.items():
+            for nome, cliente in self._clientes(falha_fake, falha_real).items():
+                with self.subTest(caso=caso, cliente=nome):
+                    self.assertEqual(cenario_coleta.saidas(coletar, renderizar, _pendencias, cliente),
+                                     _fotografia_sem_o_build())
+                    p = coletar(cliente(cenario_coleta.respostas_do_cenario()), 'John', False,
+                                dict(cenario_coleta.MARCO))
+                    self.assertIsNone(p.erro)
+                    self.assertEqual(p.faltou, [])
+                    self.assertIsNone(p.ultimo_build)
+                    self.assertTrue(p.build_falhou)
+                    self.assertEqual(p.link_dia, 'https://site')
+
+    def test_build_que_veio_nao_tem_aviso(self):
+        p = coletar(FakeGitHub(cenario_coleta.respostas_do_cenario(), repo=REPO), 'John', False,
+                    dict(cenario_coleta.MARCO))
+        self.assertFalse(p.build_falhou)
+        self.assertIn(LINHA_DO_BUILD, renderizar(p).splitlines())
+        self.assertNotIn('Último build', renderizar(p))

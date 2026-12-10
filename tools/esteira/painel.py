@@ -41,8 +41,9 @@ class Painel:
     homologacoes: dict[int, list[Homologacao]] = field(default_factory=dict)
     alertas: list[str] = field(default_factory=list)
     link_dia: str | None = None
-    link_falhou: bool = False  # a consulta do link de teste foi recusada (na nuvem, HTTP 403): só ele ficou de fora (#228)
+    link_falhou: bool = False  # a consulta do link de teste foi recusada ou lenta: só ele ficou de fora (#228)
     ultimo_build: dict | None = None
+    build_falhou: bool = False  # a consulta do último build foi recusada ou lenta: só ele ficou de fora (#228)
     erro: str | None = None
     abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
@@ -164,10 +165,11 @@ LIMITE_DE_LISTA = 25  # segundos por chamada de lista (a de PRs tem ~1 MB); iten
 ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
 # As listas sem as quais o painel não se monta: lentas, viram `p.erro`, como antes do #194.
 # As issues do marco não estão aqui: lentas, só elas ficam de fora (#211).
-_ESSENCIAIS = ('runs', 'pages', 'prs')
-# Na nuvem, o proxy recusa a consulta das páginas de teste (HTTP 403): a recusa (erro que não é
-# lentidão) só dela não derruba a coleta; o link de teste fica de fora, com este aviso (#228).
+_ESSENCIAIS = ('prs',)
+# Na nuvem, o proxy recusa a consulta das páginas de teste (HTTP 403). Ela e a do último build vão
+# no lote como opcionais: recusada ou lenta, só a parte dela fica de fora, com um aviso (#228).
 AVISO_SEM_LINK = 'Link de teste não pôde ser buscado'
+AVISO_SEM_BUILD = 'Último build não pôde ser buscado'
 
 
 @dataclass
@@ -240,13 +242,15 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     nomes = list(caminhos)
     try:
         vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA,
-                                                      opcionais={caminhos['pages']}))), None
+                                                      opcionais={caminhos['pages'], caminhos['runs']}))), None
     except GitHubIndisponivel as e:
         vieram, falha = {nomes[i]: r for i, r in getattr(e, 'parcial', {}).items()}, e
-    if 'runs' in vieram:
+    if isinstance(vieram.get('runs'), GitHubIndisponivel):  # recusada ou lenta: só o build fica de fora (#228)
+        p.build_falhou = True
+    elif 'runs' in vieram:
         execucoes = (vieram['runs'] or {}).get('workflow_runs') or []
         p.ultimo_build = execucoes[0] if execucoes else None
-    if isinstance(vieram.get('pages'), GitHubIndisponivel):  # recusada: só o link fica de fora (#228)
+    if isinstance(vieram.get('pages'), GitHubIndisponivel):  # recusada ou lenta: só o link fica de fora (#228)
         p.link_falhou = True
     elif 'pages' in vieram:
         p.link_dia = (vieram['pages'] or {}).get('html_url')
@@ -298,8 +302,9 @@ def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
 
 def _derruba_a_coleta(falha: Exception | None, vieram: dict) -> bool:
     """Erro que não é lentidão derruba a coleta (vira `p.erro`). Lentidão só derruba se faltou uma
-    das listas essenciais (build, link, PRs); nas outras, só a parte delas fica de fora. A recusa só do
-    link de teste não chega aqui: vem como resposta do lote (`opcionais`) e vira `p.link_falhou` (#228)."""
+    das listas essenciais (PRs); nas outras, só a parte delas fica de fora. A falha só do link de teste
+    ou do último build não chega aqui: vem como resposta do lote (`opcionais`) e vira
+    `p.link_falhou` ou `p.build_falhou` (#228)."""
     if falha is None:
         return False
     if isinstance(falha, GitHubLento):
@@ -787,7 +792,8 @@ def _esperando(p: Painel) -> list[Item]:
 
 
 def _para_testar(p: Painel) -> bool:
-    return bool(p.link_dia) or any('homologacao' in _labels(pr) for pr in p.prs)
+    # link não buscado (#228): "Testar" continua, e o `testar` diz que o link não pôde ser buscado
+    return bool(p.link_dia) or p.link_falhou or any('homologacao' in _labels(pr) for pr in p.prs)
 
 
 def _marco_pode_fechar(p: Painel) -> bool:
@@ -904,6 +910,8 @@ def renderizar(p: Painel) -> str:
         linhas.append(f"ANDAMENTO          {fechadas} de {len(historias)} histórias do {nome_do_marco_atual(p) or 'marco atual'}")
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
         linhas.append('ALERTA             build quebrado')
+    elif p.build_falhou:
+        linhas.append(f'ALERTA             {AVISO_SEM_BUILD}')
     for a in p.alertas + alertas_de_problemas(p) + alertas_extras(p):
         linhas.append(f'ALERTA             {a}')
     linhas.append('')

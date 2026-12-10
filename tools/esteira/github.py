@@ -99,9 +99,9 @@ class GitHub:
         atrás dela), levando em `parcial` as respostas que chegaram ({índice: resposta}).
         O prazo é o mesmo do cliente: cada chamada usa o que resta dele. `limite`: como no `get`.
 
-        `opcionais`: caminhos cuja recusa (`GitHubIndisponivel` que não é lentidão) não derruba o
-        lote: no lugar da resposta vem o próprio erro, e as outras chamadas seguem (#228). A
-        lentidão de um opcional para o lote como a de qualquer outro.
+        `opcionais`: caminhos cuja falha (`GitHubIndisponivel`, recusa ou lentidão) não derruba o
+        lote: no lugar da resposta vem o próprio erro, e as outras chamadas seguem (#228). Se o prazo
+        total acabou, a primeira chamada que não é opcional levanta a lentidão como sempre.
         """
         caminhos = list(caminhos)
         respostas: dict[int, Any] = {}
@@ -114,7 +114,7 @@ class GitHub:
             try:
                 respostas[i] = self.get(caminhos[i], limite)
             except GitHubIndisponivel as erro:
-                if caminhos[i] in opcionais and not isinstance(erro, GitHubLento):
+                if caminhos[i] in opcionais:
                     respostas[i] = erro
                     return
                 erros[i] = erro
