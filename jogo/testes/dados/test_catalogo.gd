@@ -107,6 +107,18 @@ func test_torre_do_gdd() -> void:
 	assert_eq(torre.niveis[2].custo_ouro, 300)
 
 
+func test_a_torre_tem_metade_do_raio_e_do_ataque_em_todos_os_niveis() -> void:
+	# #202 (pedido do John): metade dos valores de antes, sem arredondar. Base 15 e 9, evoluções 19 e
+	# 10,5; flechas, intervalo e custos não mudam.
+	var niveis := Catalogo.torre().niveis
+	var esperado := [[7.5, 4.5, 2], [9.5, 5.25, 2], [9.5, 5.25, 3]]
+	for n in niveis.size():
+		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
+		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
+		assert_eq(niveis[n].flechas_por_disparo, esperado[n][2], "flechas do nível %d" % n)
+		assert_almost_eq(niveis[n].intervalo, 1.0, 0.0001, "intervalo do nível %d" % n)
+
+
 func test_primeira_evolucao_da_torre_da_mais_raio_e_mais_ataque() -> void:
 	var torre := Catalogo.torre()
 	assert_gt(torre.niveis[1].raio, torre.niveis[0].raio)

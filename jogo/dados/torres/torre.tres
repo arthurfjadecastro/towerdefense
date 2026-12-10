@@ -6,26 +6,26 @@
 [sub_resource type="Resource" id="base"]
 script = ExtResource("2")
 custo_ouro = 0
-ataque_por_flecha = 15.0
+ataque_por_flecha = 7.5
 flechas_por_disparo = 2
 intervalo = 1.0
-raio = 9.0
+raio = 4.5
 
 [sub_resource type="Resource" id="evolucao_1"]
 script = ExtResource("2")
 custo_ouro = 150
-ataque_por_flecha = 19.0
+ataque_por_flecha = 9.5
 flechas_por_disparo = 2
 intervalo = 1.0
-raio = 10.5
+raio = 5.25
 
 [sub_resource type="Resource" id="evolucao_2"]
 script = ExtResource("2")
 custo_ouro = 300
-ataque_por_flecha = 19.0
+ataque_por_flecha = 9.5
 flechas_por_disparo = 3
 intervalo = 1.0
-raio = 10.5
+raio = 5.25
 
 [resource]
 script = ExtResource("1")

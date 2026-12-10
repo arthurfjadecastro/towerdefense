@@ -64,6 +64,42 @@ func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
 			assert_gte(perto, folga, "%s longe da rota %d" % [p, i])
 
 
+## #202: cada ponto de torre vai para junto da borda da rota mais próxima dele antes: a 3,5 u do eixo
+## (1 u fora da faixa de 5 u). A rota A tem um ponto, a B um e a C dois.
+const ROTA_ALVO_DE_CADA_PONTO := [0, 2, 1, 2]
+
+
+## A menor distância de `p` ao eixo da rota (só a linha da rota, sem a travessia).
+func _ao_eixo(p: Vector2, rota: int) -> float:
+	var r := mapa.rotas[rota]
+	return p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
+
+
+## A menor distância de `p` ao caminho do inimigo da rota: o eixo dela e a travessia até o portão.
+func _ao_caminho(p: Vector2, rota: int) -> float:
+	var fim := mapa.rotas[rota].fim()
+	return minf(_ao_eixo(p, rota), p.distance_to(Geometry2D.get_closest_point_to_segment(p, fim, ficha.portao)))
+
+
+func test_cada_ponto_de_torre_fica_junto_a_borda_da_rota_alvo() -> void:
+	assert_eq(ficha.pontos_de_torre.size(), ROTA_ALVO_DE_CADA_PONTO.size())
+	for k in ficha.pontos_de_torre.size():
+		var p := ficha.pontos_de_torre[k]
+		assert_between(_ao_eixo(p, ROTA_ALVO_DE_CADA_PONTO[k]), 3.45, 3.55, "ponto %d %s junto à borda da rota %d" % [k, p, ROTA_ALVO_DE_CADA_PONTO[k]])
+
+
+func test_a_torre_base_alcanca_a_rota_alvo_e_so_ela() -> void:
+	# O núcleo mede o alcance em linha reta, do ponto da torre ao inimigo, com o raio do nível.
+	var raio := ficha.torre.niveis[0].raio
+	for k in ficha.pontos_de_torre.size():
+		var p := ficha.pontos_de_torre[k]
+		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
+		assert_lte(_ao_eixo(p, alvo), raio, "ponto %d alcança o eixo da rota %d" % [k, alvo])
+		for rota in mapa.rotas.size():
+			if rota != alvo:
+				assert_gt(_ao_caminho(p, rota), raio, "ponto %d não alcança o caminho da rota %d" % [k, rota])
+
+
 func test_pontos_das_rotas_dentro_dos_limites() -> void:
 	for pontos in ficha.rotas:
 		for p in pontos:

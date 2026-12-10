@@ -81,8 +81,10 @@ const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
 ## No começo desta onda os arqueiros da rota A (a tropa 2) vão para outra rota.
 const ONDA_DA_TRAVESSIA := 5
 const TROPA_DA_TRAVESSIA := 2
-## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
-const PONTOS_DE_TORRE := [1, 2, 3]
+## Uma torre por rota: os pontos 0 (rota A), 1 (rota C) e 2 (rota B); o Ouro inicial paga três torres.
+## Mudou no #202: cada torre passou a alcançar uma rota só (junto à borda dela, raio 4,5), antes os
+## pontos 1, 2 e 3 (que alcançavam as três rotas), depois 0, 1 e 2.
+const PONTOS_DE_TORRE := [0, 1, 2]
 
 
 static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:

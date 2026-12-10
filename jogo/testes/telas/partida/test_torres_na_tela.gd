@@ -388,6 +388,46 @@ func test_o_card_aberto_cabe_na_tela_e_nao_cruza_a_barra_do_topo_nem_os_sinaliza
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
 
 
+## #202: os pontos de torre foram para junto da borda das rotas; o 0 ficou mais perto do sinalizador
+## da rota A e o 3 do castelo. Em toda altura de 1920 a 3000, no mapa do jogo, com os três
+## sinalizadores à vista (a onda da fase usa as três rotas): o disco de cada ponto fica na área do
+## mapa, fora dos sinalizadores e do corpo do castelo; o toque no centro do ponto abre o card dele e,
+## com a torre construída, o toque no centro dela também.
+const ALTURAS_DE_1920_A_3000 := [1920, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 2900, 3000]
+
+
+func test_os_pontos_de_torre_ficam_tocaveis_e_fora_dos_sinalizadores_de_1920_a_3000() -> void:
+	for altura: int in ALTURAS_DE_1920_A_3000:
+		var tela := await _montar(altura, 0, true)
+		var pontos := tela.partida.mapa.pontos_de_torre
+		var sinalizadores := tela.get_node("%Sinalizadores").get_children()
+		assert_eq(sinalizadores.size(), 3, "os três sinalizadores à vista em %d" % altura)
+		var area_do_mapa := tela._area_do_mapa()
+		for k in pontos.size():
+			var disco := tela.vista.area_do_ponto_de_torre_na_tela(k)
+			assert_true(area_do_mapa.encloses(disco), "o disco do ponto %d na área do mapa em %d (%s)" % [k, altura, disco])
+			for sinalizador: Button in sinalizadores:
+				assert_false(disco.intersects(sinalizador.get_global_rect()), "o ponto %d e o %s em %d" % [k, sinalizador.name, altura])
+			assert_false(disco.intersects(tela.vista.area_do_castelo_na_tela()), "o ponto %d e o castelo em %d" % [k, altura])
+			_tocar_ponto(tela, pontos[k])
+			tela._process(0.0)
+			assert_true(_card(tela).visible, "o toque no ponto %d abre o card em %d" % [k, altura])
+			assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
+			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card do ponto %d em %d" % [k, altura])
+			tela.get_node("%BotaoFecharCard").pressed.emit()
+		tela.partida.economia.ouro += 1000
+		for k in pontos.size():
+			assert_eq(tela.partida.construir_torre(k), Recusa.NENHUMA)
+		tela._process(0.0)
+		for k in pontos.size():
+			tela.tocar_no_mapa(tela.vista.centro_da_torre_na_tela(tela.partida.torres.no_ponto(k)))
+			tela._process(0.0)
+			assert_true(_card(tela).visible, "o toque na torre %d abre o card em %d" % [k, altura])
+			assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card da torre %d em %d" % [k, altura])
+			tela.get_node("%BotaoFecharCard").pressed.emit()
+
+
 func test_a_area_do_mapa_nao_muda_com_o_card_aberto() -> void:
 	var tela := await _montar()
 	var antes := tela.vista.camera.global_transform
