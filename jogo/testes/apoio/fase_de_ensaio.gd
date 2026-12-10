@@ -6,7 +6,7 @@
 ## `test_partida_inteira_com_defesa.gd`. Só `vidas` muda; mapa, pontos de torre, ondas, torre e
 ## economia são os da fase real.
 
-const VIDAS_DE_ENSAIO := 100000
+const VIDAS_DE_ENSAIO := 100_000
 
 
 static func praia() -> FichaFase:

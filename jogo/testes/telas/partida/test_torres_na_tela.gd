@@ -402,7 +402,8 @@ func test_os_pontos_de_torre_ficam_tocaveis_e_fora_dos_sinalizadores_de_1920_a_3
 		var pontos := tela.partida.mapa.pontos_de_torre
 		var sinalizadores := tela.get_node("%Sinalizadores").get_children()
 		assert_eq(sinalizadores.size(), 3, "os três sinalizadores à vista em %d" % altura)
-		var area_do_mapa := tela._area_do_mapa()
+		var topo := (tela.get_node("%BarraDoTopo") as Control).get_global_rect().end.y
+		var area_do_mapa := Rect2(0, topo, 1080, altura - topo)
 		for k in pontos.size():
 			var disco := tela.vista.area_do_ponto_de_torre_na_tela(k)
 			assert_true(area_do_mapa.encloses(disco), "o disco do ponto %d na área do mapa em %d (%s)" % [k, altura, disco])

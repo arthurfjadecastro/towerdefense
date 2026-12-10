@@ -67,6 +67,12 @@ func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
 ## #202: cada ponto de torre vai para junto da borda da rota mais próxima dele antes: a 3,5 u do eixo
 ## (1 u fora da faixa de 5 u). A rota A tem um ponto, a B um e a C dois.
 const ROTA_ALVO_DE_CADA_PONTO := [0, 2, 1, 2]
+## A distância do centro do ponto ao eixo da rota alvo: 3,5 u, com a folga do arredondamento das
+## coordenadas a duas casas.
+const MENOR_DISTANCIA_A_ROTA_ALVO := 3.45
+const MAIOR_DISTANCIA_A_ROTA_ALVO := 3.55
+## As posições de antes do #202.
+const PONTOS_DE_TORRE_ANTES := [Vector2(-7.5, -21), Vector2(8.4, -11), Vector2(-6.8, -1), Vector2(4.7, 15)]
 
 
 ## A menor distância de `p` ao eixo da rota (só a linha da rota, sem a travessia).
@@ -85,7 +91,22 @@ func test_cada_ponto_de_torre_fica_junto_a_borda_da_rota_alvo() -> void:
 	assert_eq(ficha.pontos_de_torre.size(), ROTA_ALVO_DE_CADA_PONTO.size())
 	for k in ficha.pontos_de_torre.size():
 		var p := ficha.pontos_de_torre[k]
-		assert_between(_ao_eixo(p, ROTA_ALVO_DE_CADA_PONTO[k]), 3.45, 3.55, "ponto %d %s junto à borda da rota %d" % [k, p, ROTA_ALVO_DE_CADA_PONTO[k]])
+		assert_between(_ao_eixo(p, ROTA_ALVO_DE_CADA_PONTO[k]), MENOR_DISTANCIA_A_ROTA_ALVO, MAIOR_DISTANCIA_A_ROTA_ALVO, "ponto %d %s junto à borda da rota %d" % [k, p, ROTA_ALVO_DE_CADA_PONTO[k]])
+
+
+## De que lado do trecho mais próximo da rota `rota` o ponto `p` fica: 1 ou -1.
+func _lado(p: Vector2, rota: int) -> float:
+	var r := mapa.rotas[rota]
+	var s := r.s_mais_proximo(p)
+	return signf(r.direcao_em(s).cross(p - r.ponto_em(s)))
+
+
+func test_cada_ponto_de_torre_ficou_do_mesmo_lado_da_rota_alvo_em_que_estava() -> void:
+	for k in ficha.pontos_de_torre.size():
+		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
+		var antes: Vector2 = PONTOS_DE_TORRE_ANTES[k]
+		assert_ne(_lado(antes, alvo), 0.0, "o ponto %d de antes não está sobre o eixo" % k)
+		assert_eq(_lado(ficha.pontos_de_torre[k], alvo), _lado(antes, alvo), "ponto %d do mesmo lado da rota %d" % [k, alvo])
 
 
 func test_a_torre_base_alcanca_a_rota_alvo_e_so_ela() -> void:

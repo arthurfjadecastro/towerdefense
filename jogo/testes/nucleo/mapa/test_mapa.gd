@@ -259,14 +259,19 @@ func _problemas_do_ponto(f: FichaFase, indice: int) -> Array:
 	return Array(Mapa.new(f).problemas()).filter(func(m: String) -> bool: return m.contains(texto))
 
 
+## O mapa tem um problema só, e ele é do ponto de torre `indice` e cita `trecho`.
+func _unica_mensagem(f: FichaFase, indice: int, trecho: String) -> void:
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, indice).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], trecho)
+
+
 func test_ponto_de_torre_em_cima_da_rota_e_problema() -> void:
 	var f := Fabrica.fase_de_teste()
 	f.pontos_de_torre[0] = Vector2(0, -15)
-	var msgs := Mapa.new(f).problemas()
-	assert_eq(msgs.size(), 1, str(msgs))
-	assert_eq(_problemas_do_ponto(f, 0).size(), 1, str(msgs))
-	if msgs.size() == 1:
-		assert_string_contains(msgs[0], "rota 0")
+	_unica_mensagem(f, 0, "rota 0")
 
 
 func test_ponto_de_torre_a_menos_de_3_5_do_eixo_e_problema_e_a_3_5_nao() -> void:
@@ -296,31 +301,19 @@ func test_ponto_de_torre_dentro_da_area_do_castelo_e_problema() -> void:
 	# A 5,94 u do centro: fora do raio 5, mas dentro da folga de 1,5 u do disco do ponto.
 	var f := Fabrica.fase_de_teste()
 	f.pontos_de_torre[0] = Vector2(-4.2, -4.2)
-	var msgs := Mapa.new(f).problemas()
-	assert_eq(msgs.size(), 1, str(msgs))
-	assert_eq(_problemas_do_ponto(f, 0).size(), 1, str(msgs))
-	if msgs.size() == 1:
-		assert_string_contains(msgs[0], "castelo")
+	_unica_mensagem(f, 0, "castelo")
 
 
 func test_ponto_de_torre_fora_dos_limites_e_problema() -> void:
 	var f := Fabrica.fase_de_teste()
 	f.pontos_de_torre[1] = Vector2(10, -31)
-	var msgs := Mapa.new(f).problemas()
-	assert_eq(msgs.size(), 1, str(msgs))
-	assert_eq(_problemas_do_ponto(f, 1).size(), 1, str(msgs))
-	if msgs.size() == 1:
-		assert_string_contains(msgs[0], "limites")
+	_unica_mensagem(f, 1, "limites")
 
 
 func test_ponto_de_torre_colado_em_outro_ponto_e_problema() -> void:
 	var f := Fabrica.fase_de_teste()
 	f.pontos_de_torre[1] = Vector2(-12, -12)
-	var msgs := Mapa.new(f).problemas()
-	assert_eq(msgs.size(), 1, str(msgs))
-	assert_eq(_problemas_do_ponto(f, 1).size(), 1, str(msgs))
-	if msgs.size() == 1:
-		assert_string_contains(msgs[0], "ponto de torre 0")
+	_unica_mensagem(f, 1, "ponto de torre 0")
 
 
 func test_pontos_validos_nao_dao_problema() -> void:

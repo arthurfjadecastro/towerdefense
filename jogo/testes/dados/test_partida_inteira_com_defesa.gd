@@ -16,8 +16,8 @@ const PASSO_DA_PRIMEIRA_ONDA := 600
 ## O roteiro olha o saldo e gasta a cada 5 s de partida.
 const GASTAR_A_CADA := 100
 ## Para onde vai a tropa da ordem de movimento, se ela já não defende nessa rota (a rota C).
-const ROTA_DA_TRAVESSIA := 2
-# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a travessia, as torres) é comum com o
+const ROTA_DA_ORDEM := 2
+# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a ordem de movimento, as torres) é comum com o
 # teste da tela e mora em `Roteiro`.
 
 
@@ -32,12 +32,8 @@ class Jogada:
 	## marcha ela ficou sem andar.
 	var passo_da_ordem := -1
 	var chegou := -1
-	## A tropa da ordem (`Roteiro.tropa_da_ordem`, ou comprada na hora se nenhuma está viva), a rota de
-	## destino e, se a ordem não pôde ser dada, o porquê.
-	var tropa_da_ordem := -1
-	var comprada_para_a_ordem := false
-	var rota_da_ordem := -1
-	var ordem_nao_dada := ""
+	## Quem recebeu a ordem e para onde (`Roteiro.escolher_a_ordem`); nula até a onda da ordem.
+	var ordem: Roteiro.OrdemDeMovimento
 	var sem_andar := 0
 	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
 	## flecha que já estava no ar na hora da ordem (#156: em marcha ela não é atacada).
@@ -113,7 +109,7 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 	var j := Jogada.new()
 	var p := Partida.new(fase if fase != null else FaseDeEnsaio.praia())
 	j.partida = p
-	var travessia: Tropa = null
+	var mandada: Tropa = null
 	var flechas_da_ordem: Array[Projetil] = []
 	for n in LIMITE_DE_PASSOS:
 		if not p.em_curso():
@@ -127,30 +123,27 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 			assert_eq(p.antecipar_onda(origem), Recusa.NENHUMA)
 		if com_defesa and n % GASTAR_A_CADA == 0 and n > 0:
 			_gastar(p)
-		if com_defesa and j.passo_da_ordem < 0 and j.ordem_nao_dada == "" and p.ondas.iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
-			travessia = _tropa_para_a_ordem(p, j)
-			if travessia == null:
-				j.ordem_nao_dada = "nenhuma tropa viva na onda %d e sem Comida para comprar uma" % Roteiro.ONDA_DA_TRAVESSIA
-			else:
-				j.tropa_da_ordem = travessia.id
-				j.rota_da_ordem = Roteiro.rota_da_ordem(p, travessia, ROTA_DA_TRAVESSIA)
-				assert_eq(p.mover_tropa(travessia.id, Roteiro.ponto_da_rota(p, j.rota_da_ordem, Roteiro.ATRAS)), Recusa.NENHUMA)
+		if com_defesa and j.ordem == null and p.ondas.iniciadas == Roteiro.ONDA_DA_ORDEM:
+			j.ordem = Roteiro.escolher_a_ordem(p, ROTA_DA_ORDEM, _comprar_o_reforco.bind(p))
+			if j.ordem.nao_dada == "":
+				mandada = p.tropas.por_id(j.ordem.tropa)
+				assert_eq(p.mover_tropa(j.ordem.tropa, Roteiro.ponto_da_rota(p, j.ordem.rota, Roteiro.ATRAS)), Recusa.NENHUMA)
 				j.passo_da_ordem = n
-				flechas_da_ordem = _flechas_contra(p, travessia)
-		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
-		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
-		var vida_antes := _vida_de(travessia) if em_marcha else 0.0
+				flechas_da_ordem = _flechas_contra(p, mandada)
+		var em_marcha := mandada != null and j.chegou < 0 and not p.tropas.esta_no_ponto(mandada)
+		var antes := p.mapa.ponto_de(mandada.posicao) if em_marcha else Vector2.ZERO
+		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
 		var ainda_no_ar := flechas_da_ordem.filter(func(f: Projetil) -> bool: return p.projeteis.em_voo.has(f))
 		p.avancar_passo()
 		if em_marcha:
-			if p.mapa.ponto_de(travessia.posicao).is_equal_approx(antes):
+			if p.mapa.ponto_de(mandada.posicao).is_equal_approx(antes):
 				j.sem_andar += 1
-			var perdida := vida_antes - _vida_de(travessia)
+			var perdida := vida_antes - _vida_de(mandada)
 			if perdida > 0.0:
 				j.vida_perdida_em_marcha += perdida
 				if ainda_no_ar.is_empty():
 					j.perdas_sem_flecha_da_ordem += 1
-			if p.tropas.esta_no_ponto(travessia):
+			if p.tropas.esta_no_ponto(mandada):
 				j.chegou = p.relogio.passo
 		j.conferencia.depois_do_passo(p)
 		if p.ondas.iniciadas > j.resumos.size():
@@ -159,15 +152,9 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 	return j
 
 
-## A tropa viva mais antiga; sem nenhuma viva, compra o reforço (o preset 1) e devolve a nova. Nula se
-## nem para isso há Comida.
-func _tropa_para_a_ordem(p: Partida, j: Jogada) -> Tropa:
-	var tropa := Roteiro.tropa_da_ordem(p)
-	if tropa == null and Roteiro.cabe_o_reforco(p):
-		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
-		tropa = p.tropas.em_campo.back()
-		j.comprada_para_a_ordem = true
-	return tropa
+## A compra da ordem de movimento sem tropa viva: o reforço (o preset 1), se a Comida der.
+static func _comprar_o_reforco(p: Partida) -> bool:
+	return Roteiro.cabe_o_reforco(p) and p.comprar_preset(0) == Recusa.NENHUMA
 
 
 ## As flechas no ar contra unidades da tropa.
@@ -227,17 +214,20 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 
 func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 	var j := _jogada_com_defesa()
-	assert_eq(j.ordem_nao_dada, "", "a ordem de movimento não foi dada: %s" % j.ordem_nao_dada)
+	assert_not_null(j.ordem, "a onda da ordem chegou")
+	if j.ordem == null:
+		return
+	assert_eq(j.ordem.nao_dada, "", "a ordem de movimento não foi dada: %s" % j.ordem.nao_dada)
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
 	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
 	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha que já estava no ar na ordem")
-	gut.p("travessia: tropa %d (%s) para a rota %d, ordem no passo %d, chegada no %d, vida perdida na marcha %s" % [
-			j.tropa_da_ordem, "comprada na hora" if j.comprada_para_a_ordem else "a viva mais antiga", j.rota_da_ordem,
+	gut.p("ordem de movimento: tropa %d (%s) para a rota %d, no passo %d, chegada no %d, vida perdida na marcha %s" % [
+			j.ordem.tropa, "comprada na hora" if j.ordem.comprada else "a viva mais antiga", j.ordem.rota,
 			j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
-	var tropa := j.partida.tropas.por_id(j.tropa_da_ordem)
+	var tropa := j.partida.tropas.por_id(j.ordem.tropa)
 	if tropa != null:
-		assert_eq(tropa.ponto_de_defesa.rota, j.rota_da_ordem, "a tropa defende a rota de destino")
+		assert_eq(tropa.ponto_de_defesa.rota, j.ordem.rota, "a tropa defende a rota de destino")
 
 
 ## A segunda execução é o replay: a partida roda de novo do zero, só com a lista de comandos gravada

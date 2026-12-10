@@ -20,10 +20,10 @@ const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
 ## O roteiro olha o saldo e gasta a cada tantos quadros (25 quadros = 10 s de partida em 2x).
 const GASTAR_A_CADA := 25
-## A tropa da ordem de movimento (`Roteiro.tropa_da_ordem`) vai para mais perto do castelo na rota B,
+## A tropa da ordem de movimento (`Roteiro.escolher_a_ordem`) vai para mais perto do castelo na rota B,
 ## longe das outras tropas (ou na seguinte, se ela já defende na B).
-const ROTA_DA_TRAVESSIA := 1
-const DESTINO_DA_TRAVESSIA := 0.8
+const ROTA_DA_ORDEM := 1
+const DESTINO_DA_ORDEM := 0.8
 ## Só as rotas A e B recebem tropas; das torres (pontos 0, 2 e 3), só a do ponto 3 alcança o fim da
 ## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
 const ROTAS_DEFENDIDAS := [0, 1]
@@ -40,19 +40,14 @@ const REFORCO := [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]
 const COMPRAS_DA_DEFESA := 4
 ## Na pausa tática e no menu o jogo fica parado por estes quadros.
 const QUADROS_PARADO := 5
-## Quanto os nós fora das três reservas de peças crescem do começo ao fim da partida, medido no #207
-## (195 -> 229): peças que têm dono e são criadas no primeiro uso e depois reaproveitadas, ou que
-## seguem o jogo. +26 traços da rota tracejada do sinalizador (#206, a rota mais longa tocada), +5
-## faixas do caminho da tropa selecionada, +3 torres construídas e +1 aviso no mapa; -1 sinalizador,
-## que some no fim. Um nó a mais do que isso no fim é nó sem dono.
-## Mudou no #202 (torre com metade do raio e do ataque, partida na fase de ensaio): o aviso no mapa é a
-## linha até o atirador, uma por tropa sob flechas ao mesmo tempo, reaproveitada
-## (`DesenhoDosAvisos._linha`): uma reserva como as outras, que cresce até o pico de uso e muda com o
-## equilíbrio (1 linha no #207; 3 nas rodadas do #202). Ela sai desta conta e é conferida à parte,
-## contra o pico amostrado (`Picos.linhas_ate_o_atirador`). E a tropa da ordem de movimento passou a ser
-## a viva mais antiga (a tropa 1, na frente da rota A, antes a 2, atrás): o caminho dela até a rota B tem
-## um trecho a mais, +6 faixas em vez de +5. Antes 34 (+26 +5 +3 +1 linha -1); depois 34 (+26 +6 +3 -1)
-## mais as linhas criadas (195 -> 232, com 3 linhas).
+## Quanto os nós fora das três reservas de peças crescem do começo ao fim da partida: peças que têm dono,
+## criadas no primeiro uso e depois reaproveitadas, ou que seguem o jogo. +26 traços da rota tracejada do
+## sinalizador (#206, a rota mais longa tocada), +6 faixas do caminho da tropa da ordem de movimento (da
+## frente da rota A à rota B), +3 torres construídas; -1 sinalizador, que some no fim. As linhas até o
+## atirador (`DesenhoDosAvisos`, uma por tropa sob flechas ao mesmo tempo, reaproveitadas) ficam fora
+## desta conta: são uma reserva que cresce até o pico de uso, e o pico muda com o equilíbrio; o teste
+## soma as criadas e confere que não passam do pico amostrado (`Picos.linhas_ate_o_atirador`). Um nó a
+## mais do que isso no fim é nó sem dono.
 const CRESCIMENTO_FORA_DAS_RESERVAS := 34
 
 var _vp: SubViewport
@@ -93,7 +88,8 @@ class Picos:
 		tropas = maxi(tropas, agora_tropas)
 		corpos_de_unidade = maxi(corpos_de_unidade, tela.desenho_de_tropas.corpos_visiveis())
 		flechas = maxi(flechas, tela.partida.projeteis.em_voo.size())
-		linhas_ate_o_atirador = maxi(linhas_ate_o_atirador, tela._leituras.desenho_dos_avisos.linhas_visiveis())
+		var avisos := tela.get_node("DesenhoDosAvisos") as DesenhoDosAvisos
+		linhas_ate_o_atirador = maxi(linhas_ate_o_atirador, avisos.linhas_visiveis())
 
 	## O que a reserva dos inimigos pode ter: o pico de cada linha mais o de corpos.
 	func limite_dos_inimigos() -> int:
@@ -226,8 +222,33 @@ func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
 ## portão, logo abaixo do corpo do castelo, fica com o toque. Mudou no #202: com a ordem de movimento na
 ## tropa viva mais antiga, numa rodada uma tropa recém-comprada saía do portão no quadro em que o roteiro
 ## abria o castelo; o roteiro espera o primeiro quadro da onda 10 com o castelo livre.
+## Pergunta como a seleção pergunta: as áreas das tropas na tela, escolhidas por `AlvoDoToque`.
 func _castelo_livre(tela: TelaPartida) -> bool:
-	return tela._selecao.distancia_ate_a_tropa_tocada(ToqueDireto.ponto_do_castelo(tela)) == INF
+	var areas: Array[Rect2] = []
+	var ids: Array[int] = []
+	for tropa in tela.partida.tropas.em_campo:
+		if not tropa.unidades.is_empty():
+			areas.append(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera))
+			ids.append(tropa.id)
+	return AlvoDoToque.escolher(ToqueDireto.ponto_do_castelo(tela), areas, ids) == 0
+
+
+## O desenho dos avisos é um nó filho da tela, pelo nome.
+static func _desenho_dos_avisos(tela: TelaPartida) -> DesenhoDosAvisos:
+	return tela.get_node("DesenhoDosAvisos") as DesenhoDosAvisos
+
+
+## A compra da ordem de movimento sem tropa viva: o reforço montado nas cartas, se a Comida der. Sem
+## tropa viva, nenhuma disputa o toque no castelo, que abre o painel no mesmo quadro.
+func _comprar_o_reforco_pelo_painel(tela: TelaPartida) -> bool:
+	if not _cabe_o_reforco(tela):
+		return false
+	var antes := tela.partida.registro.tropas_compradas
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
+	MontagemPelaTela.montar_e_comprar(tela, REFORCO, _tocar_no_botao)
+	_apertar(tela, "BotaoFecharCastelo")
+	return tela.partida.registro.tropas_compradas > antes
 
 
 ## Abre o painel do castelo tocando no corpo dele.
@@ -360,22 +381,20 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 	assert_eq(p.ondas.iniciadas, antes + 1, "a onda %d foi antecipada pela tela" % seguinte)
 
 
-## Toca na tropa da ordem (a viva mais antiga; sem nenhuma viva, uma comprada na hora pelo painel) para
-## selecionar e no chão da rota de destino para mandá-la.
-func _mandar_os_arqueiros(tela: TelaPartida) -> void:
-	var tropa := Roteiro.tropa_da_ordem(tela.partida)
-	if tropa == null and _cabe_o_reforco(tela):
-		await _treinar(tela, REFORCO)
-		tropa = tela.partida.tropas.em_campo.back()
-	assert_not_null(tropa, "a ordem de movimento não foi dada: nenhuma tropa viva e sem Comida para comprar uma")
-	if tropa == null:
+## A ordem de movimento pela tela: a tropa que `Roteiro.escolher_a_ordem` escolhe (sem tropa viva, uma
+## comprada na hora pelo painel) é tocada para selecionar, e o chão da rota de destino, para mandá-la.
+func _dar_a_ordem_de_movimento(tela: TelaPartida) -> void:
+	var ordem := Roteiro.escolher_a_ordem(tela.partida, ROTA_DA_ORDEM, _comprar_o_reforco_pelo_painel.bind(tela))
+	assert_eq(ordem.nao_dada, "", "a ordem de movimento não foi dada: %s" % ordem.nao_dada)
+	if ordem.nao_dada != "":
 		return
-	var rota := Roteiro.rota_da_ordem(tela.partida, tropa, ROTA_DA_TRAVESSIA)
-	gut.p("ordem de movimento pela tela: tropa %d para a rota %d" % [tropa.id, rota])
+	var tropa := tela.partida.tropas.por_id(ordem.tropa)
+	gut.p("ordem de movimento pela tela: tropa %d (%s) para a rota %d" % [
+			ordem.tropa, "comprada na hora" if ordem.comprada else "a viva mais antiga", ordem.rota])
 	await _clicar(tela, tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
-	await _clicar(tela, tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, DESTINO_DA_TRAVESSIA)))
-	assert_eq(tropa.ponto_de_defesa.rota, rota, "a ordem pelo toque mandou a tropa para a rota %d" % rota)
+	await _clicar(tela, tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, ordem.rota, DESTINO_DA_ORDEM)))
+	assert_eq(tropa.ponto_de_defesa.rota, ordem.rota, "a ordem pelo toque mandou a tropa para a rota %d" % ordem.rota)
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
 
@@ -414,7 +433,7 @@ func _jogar() -> Jogo:
 	j.tela = tela
 	j.nos_no_comeco = _contar_nos(tela)
 	j.fora_das_reservas_no_comeco = _nos_fora_das_reservas(tela)
-	j.avisos_no_comeco = tela._leituras.desenho_dos_avisos.get_child_count()
+	j.avisos_no_comeco = _desenho_dos_avisos(tela).get_child_count()
 	await _montar_a_defesa(tela)
 	_tocar_no_botao(_sinalizador(tela), "sinalizador")
 	_apertar(tela, "BotaoDaOnda")
@@ -442,9 +461,9 @@ func _jogar() -> Jogo:
 		if not abriu_o_menu and iniciadas == 4:
 			abriu_o_menu = true
 			_parar_e_seguir(tela, "BotaoMenu", "BotaoContinuar")
-		if not mandou and iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
+		if not mandou and iniciadas == Roteiro.ONDA_DA_ORDEM:
 			mandou = true
-			await _mandar_os_arqueiros(tela)
+			await _dar_a_ordem_de_movimento(tela)
 		if not deixou_aberto and iniciadas == 10 and _castelo_livre(tela):
 			# O painel do castelo fica aberto até o fim: o resultado tem de fechá-lo.
 			deixou_aberto = true
@@ -454,7 +473,7 @@ func _jogar() -> Jogo:
 	await wait_process_frames(2)
 	j.nos_no_fim = _contar_nos(tela)
 	j.fora_das_reservas_no_fim = _nos_fora_das_reservas(tela)
-	j.avisos_no_fim = tela._leituras.desenho_dos_avisos.get_child_count()
+	j.avisos_no_fim = _desenho_dos_avisos(tela).get_child_count()
 	j.reserva_dos_inimigos = tela.desenho.get_child_count()
 	j.reserva_das_tropas = tela.desenho_de_tropas.get_child_count()
 	j.reserva_das_flechas = tela.desenho_de_flechas.get_child_count()

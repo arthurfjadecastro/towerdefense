@@ -28,15 +28,14 @@ func test_m3_cavalaria_mata_o_caso_base_em_4_a_5_s() -> void:
 	assert_between(_tempo(Catalogo.unidade(&"cavalaria"), Catalogo.unidade(BASE)), 4.0, 5.0)
 
 
-## Suspensa no #202: o John pôs a torre com metade do ataque e decidiu na issue que "as metas são
-## refeitas depois do teste". Com o ataque 7,5 a torre base leva 8 s (antes 4 s, com 15). A meta e a
-## faixa ficam como estão; o teste volta a valer quando a conta cair na faixa ou as metas forem refeitas.
+## Meta M4: a torre base mata o caso base em 3 a 4 s (docs/STATUS_V0.md). Suspensa no #202: o John pôs a
+## torre com metade do ataque e decidiu na issue que as metas são refeitas depois do teste. Até lá o
+## teste prende o valor de hoje (uma regressão da torre aparece) e fica pendente.
 func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	var tempo := _tempo_da_torre(Catalogo.torre().niveis[0], Catalogo.unidade(BASE))
-	if tempo < 3.0 or tempo > 4.0:
-		pending("M4 suspensa no #202 (metas refeitas depois do teste, decisão do John): a torre base leva %s s, fora da faixa de 3 a 4 s" % tempo)
-		return
-	assert_between(tempo, 3.0, 4.0)
+	# Mudou no #202: torre com metade do ataque; antes 4,0 s, depois 8,0 s.
+	assert_almost_eq(tempo, 8.0, 0.001)
+	pending("meta de 3 a 4 s a refazer depois do teste do pacote (decisão do John na #202)")
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:

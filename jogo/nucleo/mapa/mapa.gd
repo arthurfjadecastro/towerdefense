@@ -355,11 +355,10 @@ func _problemas_dos_pontos_de_torre(completas: Array[int]) -> PackedStringArray:
 			msgs.append("O ponto de torre %d está dentro da área do castelo ou a menos de %s u dela." % [k, FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO])
 		for i in completas:
 			var r := rotas[i]
-			var minimo := DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO
-			if p.distance_to(r.ponto_em(r.s_mais_proximo(p))) < minimo:
-				msgs.append("O ponto de torre %d está a menos de %s u do eixo da rota %d." % [k, minimo, i])
-			elif p.distance_to(Geometry2D.get_closest_point_to_segment(p, r.fim(), portao)) < minimo:
-				msgs.append("O ponto de torre %d está a menos de %s u da travessia da rota %d até o portão." % [k, minimo, i])
+			if p.distance_to(r.ponto_em(r.s_mais_proximo(p))) < DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO:
+				msgs.append("O ponto de torre %d está a menos de %s u do eixo da rota %d." % [k, DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO, i])
+			elif p.distance_to(Geometry2D.get_closest_point_to_segment(p, r.fim(), portao)) < DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO:
+				msgs.append("O ponto de torre %d está a menos de %s u da travessia da rota %d até o portão." % [k, DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO, i])
 		for m in k:
 			if p.distance_to(pontos_de_torre[m]) < DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE:
 				msgs.append("O ponto de torre %d está a menos de %s u do ponto de torre %d." % [k, DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE, m])

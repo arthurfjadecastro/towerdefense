@@ -78,8 +78,8 @@ const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
 const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-## No começo desta onda o roteiro manda uma tropa para outra rota (`tropa_da_ordem`).
-const ONDA_DA_TRAVESSIA := 5
+## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
+const ONDA_DA_ORDEM := 5
 ## Uma torre por rota: os pontos 0 (rota A), 1 (rota C) e 2 (rota B); o Ouro inicial paga três torres.
 ## Mudou no #202: cada torre passou a alcançar uma rota só (junto à borda dela, raio 4,5), antes os
 ## pontos 1, 2 e 3 (que alcançavam as três rotas), depois 0, 1 e 2.
@@ -91,25 +91,46 @@ static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
 	return r.ponto_em(r.comprimento * fracao)
 
 
-## A tropa que recebe a ordem de movimento na `ONDA_DA_TRAVESSIA`: a viva mais antiga (menor id, a
-## ordem de criação), qualquer que seja a rota dela. Nula se nenhuma está viva: aí quem joga compra uma.
-## Mudou no #202: antes a tropa 2 (os arqueiros da rota A); com a torre pela metade as tropas do começo
-## podem não estar vivas na onda 5.
-static func tropa_da_ordem(p: Partida) -> Tropa:
+## A ordem de movimento da `ONDA_DA_ORDEM`: que tropa vai, para que rota, se foi comprada na hora e, se
+## a ordem não pôde ser dada, o porquê.
+class OrdemDeMovimento:
+	## Id da tropa; -1 se a ordem não foi dada.
+	var tropa := -1
+	var comprada := false
+	var rota := -1
+	## Vazio quando a ordem foi dada.
+	var nao_dada := ""
+
+
+## Quem recebe a ordem de movimento e para onde (#202): a tropa viva mais antiga (menor id, a ordem de
+## criação), qualquer que seja a rota dela; o destino é `preferida`, ou a rota seguinte se ela já defende
+## nela (sempre outra rota). Sem tropa viva, chama `comprar` (devolve se comprou; cada teste compra do
+## seu jeito: pela partida ou pelo painel) e manda a comprada; se nem assim, a ordem não é dada e o
+## motivo fica na ordem. Por quê: com a torre pela metade, as tropas do começo podem não estar vivas na
+## onda 5 (antes ia sempre a tropa 2, os arqueiros da rota A).
+static func escolher_a_ordem(p: Partida, preferida: int, comprar: Callable) -> OrdemDeMovimento:
+	var ordem := OrdemDeMovimento.new()
+	var tropa := _viva_mais_antiga(p)
+	if tropa == null and comprar.call():
+		tropa = _viva_mais_antiga(p)
+		ordem.comprada = tropa != null
+	if tropa == null:
+		ordem.nao_dada = "nenhuma tropa viva na onda %d e nenhuma comprada (falta Comida)" % ONDA_DA_ORDEM
+		return ordem
+	ordem.tropa = tropa.id
+	ordem.rota = preferida
+	var ponto := tropa.ponto_de_defesa
+	if not ponto.esta_no_castelo() and ponto.rota == preferida:
+		ordem.rota = (preferida + 1) % p.mapa.rotas.size()
+	return ordem
+
+
+static func _viva_mais_antiga(p: Partida) -> Tropa:
 	var escolhida: Tropa = null
 	for tropa in p.tropas.em_campo:
 		if not tropa.unidades.is_empty() and (escolhida == null or tropa.id < escolhida.id):
 			escolhida = tropa
 	return escolhida
-
-
-## A rota para onde a `tropa` vai: `preferida`, ou a seguinte se ela já defende nela. O destino é sempre
-## outra rota.
-static func rota_da_ordem(p: Partida, tropa: Tropa, preferida: int) -> int:
-	var ponto := tropa.ponto_de_defesa
-	if not ponto.esta_no_castelo() and ponto.rota == preferida:
-		return (preferida + 1) % p.mapa.rotas.size()
-	return preferida
 
 
 ## Entre as `rotas` (vazia: todas), a com menos unidades vivas defendendo nela; empate, a primeira.
