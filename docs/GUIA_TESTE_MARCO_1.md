@@ -55,7 +55,7 @@ Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda
 
 - Cada onda tem o triplo de inimigos de antes: de 30 (onda 1) a 69 (onda 10), 537 na fase.
 - Eles entram em blocos de até 5 inimigos iguais, que entram juntos, lado a lado, e andam juntos.
-- Em cada rota, os blocos saem em intervalos iguais ao longo dos 75 segundos da onda: o primeiro quando a onda começa e o último pouco antes da onda seguinte. Exemplo: a onda 1 tem 30 infantarias na rota B, em 6 blocos de 5, um a cada 12,5 segundos.
+- Em cada rota, os blocos dividem os 75 segundos da onda em intervalos iguais: o intervalo é 75 segundos dividido pelo número de blocos da rota. O primeiro sai quando a onda começa, e o último sai um intervalo antes do fim dos 75 segundos. Exemplo: a onda 1 tem 30 infantarias na rota B, em 6 blocos de 5, um a cada 12,5 segundos (o último aos 62,5 s); uma rota com 3 blocos solta um a cada 25 segundos (o último aos 50 s).
 - Cada rota tem o seu ritmo: a rota com menos blocos os solta mais espaçados.
 - A onda antecipada começa a soltar os blocos dela na hora, junto com os que ainda faltam da onda anterior.
 - Por isso quase sempre há inimigo no mapa até a onda seguinte. Se ficar lento com muitos inimigos, anote a onda.
