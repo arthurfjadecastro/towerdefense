@@ -244,11 +244,9 @@ func _gastar(tela: TelaPartida) -> void:
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
 	await _abrir_o_castelo(tela)
-	if Roteiro.reforco_por_repetir(p):
-		_apertar(tela, "BotaoRepetir")
-	else:
-		_apertar(tela, "Preset0")
-		_apertar(tela, "BotaoConfirmar")
+	# Repetir e o preset só carregam a montagem; a compra é pelo Confirmar (#203).
+	_apertar(tela, "BotaoRepetir" if Roteiro.reforco_por_repetir(p) else "Preset0")
+	_apertar(tela, "BotaoConfirmar")
 	_apertar(tela, "BotaoFecharCastelo")
 
 

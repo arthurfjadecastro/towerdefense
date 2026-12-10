@@ -95,19 +95,26 @@ func texto_do_destino() -> String:
 	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
 
 
-## Compra aceita: limpa a montagem e o painel fica aberto para a próxima. Recusada: nada muda.
-func _ao_confirmar(unidades: Array[FichaUnidade], preset: int) -> void:
+## A única compra do painel. A origem vai para o registro: preset intacto, a última tropa que
+## Repetir carregou sem mudança, ou montagem. Aceita: limpa a montagem e o painel fica aberto para a
+## próxima. Recusada: nada muda.
+func _ao_confirmar(unidades: Array[FichaUnidade], preset: int, repetida: bool) -> void:
 	var no_portao := _partida.bandeira.esta_no_castelo()
-	var recusa := _partida.comprar_preset(preset) if preset >= 0 else _partida.comprar_tropa(unidades)
+	var recusa: StringName
+	if preset >= 0:
+		recusa = _partida.comprar_preset(preset)
+	elif repetida:
+		recusa = _partida.comprar_a_ultima_tropa()
+	else:
+		recusa = _partida.comprar_tropa(unidades)
 	if recusa == Recusa.NENHUMA:
 		painel.limpar_montagem()
 	_depois_da_compra(recusa, no_portao)
 
 
-## Repetir compra na hora, sem mexer na montagem; o aviso segue a mesma regra do Confirmar.
+## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Confirmar.
 func _ao_repetir() -> void:
-	var no_portao := _partida.bandeira.esta_no_castelo()
-	_depois_da_compra(_partida.repetir_ultima_tropa(), no_portao)
+	painel.carregar_a_ultima(_partida.ultima_tropa())
 
 
 ## O aviso de uma compra aceita: com a bandeira no portão a tropa espera ali e o painel diz o que

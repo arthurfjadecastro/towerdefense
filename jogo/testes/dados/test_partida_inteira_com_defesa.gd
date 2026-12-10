@@ -89,7 +89,7 @@ func _gastar(p: Partida) -> void:
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(frente)):
 		assert_eq(p.mover_bandeira(frente), Recusa.NENHUMA)
 	if Roteiro.reforco_por_repetir(p):
-		assert_eq(p.repetir_ultima_tropa(), Recusa.NENHUMA)
+		assert_eq(p.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	else:
 		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
 

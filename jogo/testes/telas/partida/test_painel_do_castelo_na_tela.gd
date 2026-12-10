@@ -136,14 +136,36 @@ func test_preset_alterado_vira_compra_por_montagem() -> void:
 	assert_eq(tela.partida.registro.compras_por_preset, 0)
 
 
-func test_repetir_compra_uma_tropa_igual() -> void:
+# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem ao confirmar.
+func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_ao_confirmar() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	var comandos := tela.partida.comandos.size()
+	tela.get_node("%BotaoRepetir").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 1, "Repetir não compra")
+	assert_eq(tela.partida.economia.comida, 860, "Repetir não paga")
+	assert_eq(tela.partida.comandos.size(), comandos, "Repetir não é comando")
+	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa(), "carregou a última")
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(tela.partida.economia.comida, 720)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir")
+	assert_eq(tela.partida.registro.compras_por_repetir, 1)
+	assert_eq(_painel(tela).composicao().quantidade(), 0, "a montagem esvazia depois da compra")
+
+
+func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
-	assert_eq(tela.partida.tropas.em_campo.size(), 2)
-	assert_eq(tela.partida.registro.compras_por_repetir, 1)
-	assert_eq(tela.partida.economia.comida, 720)
+	_carta(tela, 1)
+	tela.get_node("%BotaoConfirmar").pressed.emit()
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
+	assert_eq(tela.partida.registro.compras_por_repetir, 0)
+	assert_eq(tela.partida.registro.compras_por_montagem, 2)
+	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
 func test_o_botao_confirmar_mostra_o_destino_da_bandeira() -> void:
@@ -544,11 +566,13 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 			assert_eq(tropas[i].ponto_de_defesa.rota, i, contexto)
 
 
-# --- Revisão da T13: Repetir segue a mesma regra do aviso que o Confirmar ---
+# --- Revisão da T13: a compra pela montagem que Repetir carregou segue a mesma regra do aviso ---
 
+## Repetir carrega a última tropa e o Confirmar a compra (#203).
 func _repetir(tela: TelaPartida) -> void:
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
+	tela.get_node("%BotaoConfirmar").pressed.emit()
 
 
 func test_repetir_com_a_bandeira_no_portao_mostra_o_aviso() -> void:
@@ -571,18 +595,17 @@ func test_repetir_com_a_bandeira_numa_rota_tira_o_aviso_que_havia() -> void:
 	assert_ne(_texto_do_alto(tela), AVISO)
 
 
+## #203: Repetir só carrega (e, como toda ação no painel, tira o aviso); a compra recusada não o traz.
 func test_repetir_recusado_nao_muda_o_aviso() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
 	tela._process(0.05)
 	tela.partida.relogio.pausar_tatica()
-	tela.get_node("%BotaoRepetir").pressed.emit()
+	_repetir(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1, "recusado")
-	assert_eq(_texto_do_alto(tela), AVISO, "o aviso que havia continua")
-	_carta(tela, 1)
-	tela.get_node("%BotaoLimpar").pressed.emit()
-	tela.get_node("%BotaoRepetir").pressed.emit()
-	assert_ne(_texto_do_alto(tela), AVISO, "sem aviso antes, sem aviso depois")
+	assert_eq(tela.partida.economia.comida, 860)
+	assert_ne(_texto_do_alto(tela), AVISO, "a recusa não traz o aviso de volta")
+	assert_eq(_painel(tela).composicao().quantidade(), 2, "a montagem fica para depois da pausa")
 
 
 ## Texto de botão sem corte: a largura e a altura que o texto pede, com a quebra de palavras, cabem

@@ -328,12 +328,12 @@ func test_comprar_preset_vazio_nao_muda_nada() -> void:
 	assert_eq(registro.compras_por_preset, 1)
 
 
-func test_repetir_a_ultima() -> void:
+func test_comprar_a_ultima() -> void:
 	economia.comida = 1000
 	var t := _tropas_da_partida_com_presets()
-	assert_eq(t.repetir_ultima(), Recusa.SEM_TROPA_ANTERIOR)
+	assert_eq(t.comprar_a_ultima(), Recusa.SEM_TROPA_ANTERIOR)
 	t.comprar(Fabrica.duas_infantarias())
-	assert_eq(t.repetir_ultima(), Recusa.NENHUMA)
+	assert_eq(t.comprar_a_ultima(), Recusa.NENHUMA)
 	assert_eq(t.em_campo.size(), 2)
 	assert_eq(registro.compras_por_repetir, 1)
 	assert_eq(economia.comida, 720)

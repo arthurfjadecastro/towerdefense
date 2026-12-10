@@ -44,7 +44,7 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 		&"comprar_tropa":
 			match d["origem"]:
 				&"repetir":
-					return p.repetir_ultima_tropa()
+					return p.comprar_a_ultima_tropa()
 				&"preset":
 					return p.comprar_preset(d["preset"])
 			return p.comprar_tropa(_fichas(d["unidades"], ficha_de))

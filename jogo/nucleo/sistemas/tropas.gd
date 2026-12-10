@@ -118,8 +118,9 @@ func comprar_preset(indice: int) -> StringName:
 	return _comprar(unidades, &"preset")
 
 
-## Compra de novo a última composição comprada. Devolve uma `Recusa`.
-func repetir_ultima() -> StringName:
+## Compra de novo a última composição comprada, como compra por Repetir: a tela chama quando a
+## montagem que Repetir carregou é comprada sem mudança (#203). Devolve uma `Recusa`.
+func comprar_a_ultima() -> StringName:
 	if not tem_ultima():
 		return Recusa.SEM_TROPA_ANTERIOR
 	# A última saiu de uma compra, mas `criar` também é chamada direto (nos testes).

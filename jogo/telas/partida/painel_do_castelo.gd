@@ -2,12 +2,15 @@ class_name PainelDoCastelo
 extends PanelContainer
 ## O painel de treinar tropas (GDD §5.1 e §13): cartas, montagem, Repetir, presets e a ação
 ## de definir a bandeira. Guarda a `Composicao` que o jogador monta e não conhece a partida:
-## recebe o saldo e os presets de quem o usa e avisa o que o jogador quer por sinais. A
-## montagem só some quando a tela manda (`limpar_montagem`), depois que a partida aceitou a compra.
+## recebe o saldo, os presets e a última tropa de quem o usa e avisa o que o jogador quer por sinais.
+## Só o Confirmar compra: Repetir e os presets carregam a montagem (#203). A montagem só some quando
+## a tela manda (`limpar_montagem`), depois que a partida aceitou a compra.
 ## Todo botão e carta tem altura fixa, para o painel não mudar de tamanho enquanto se joga.
 
-## `preset` é o índice do preset que ficou intacto na montagem, ou -1 se foi montagem.
-signal confirmar(unidades: Array[FichaUnidade], preset: int)
+## `preset` é o índice do preset que ficou intacto na montagem, ou -1; `repetida` diz se a montagem
+## é a última tropa que Repetir carregou, sem mudança. Os dois falsos: montagem.
+signal confirmar(unidades: Array[FichaUnidade], preset: int, repetida: bool)
+## O jogador tocou em Repetir: quem conhece a última tropa a entrega em `carregar_a_ultima`.
 signal repetir
 signal salvar_preset(indice: int, unidades: Array[FichaUnidade])
 signal pedir_bandeira
@@ -63,6 +66,8 @@ var _custo_da_ultima := 0
 var _destino := ""
 var _pode_repetir_agora := false
 var _preset_intacto := -1
+## A montagem é a última tropa que Repetir carregou, sem mudança.
+var _repetida_intacta := false
 var _modo_salvar := false
 var _nomes_dos_presets := PackedStringArray()
 var _composicoes_dos_presets: Array = []
@@ -192,9 +197,22 @@ func composicao() -> Composicao:
 
 
 ## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. O texto ocupa o
-## lugar da montagem e sai na próxima ação no painel (carta, preset, Limpar) ou ao fechá-lo.
+## lugar da montagem e sai na próxima ação no painel (carta, preset, Repetir, Limpar) ou ao fechá-lo.
 func mostrar_aviso(texto: String) -> void:
 	_aviso = texto
+	_sujo = true
+	_atualizar_tudo()
+
+
+## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Confirmar. Não muda
+## nada se ela não cabe no saldo, como o preset.
+func carregar_a_ultima(unidades: Array[FichaUnidade]) -> void:
+	if not Composicao.cabe_no_saldo(unidades, _saldo):
+		return
+	_composicao.carregar(unidades)
+	_aviso = ""
+	_preset_intacto = -1
+	_repetida_intacta = true
 	_sujo = true
 	_atualizar_tudo()
 
@@ -204,6 +222,7 @@ func limpar_montagem() -> void:
 	_aviso = ""
 	_composicao.limpar()
 	_preset_intacto = -1
+	_repetida_intacta = false
 	_sujo = true
 	_atualizar_tudo()
 
@@ -225,6 +244,7 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	_composicao.adicionar(ficha)
 	_aviso = ""
 	_preset_intacto = -1
+	_repetida_intacta = false
 	_sujo = true
 	_atualizar_tudo()
 
@@ -232,7 +252,7 @@ func _ao_tocar_na_carta(indice: int) -> void:
 func _ao_tocar_em_confirmar() -> void:
 	if not _pode_confirmar():
 		return
-	confirmar.emit(_composicao.unidades.duplicate(), _preset_intacto)
+	confirmar.emit(_composicao.unidades, _preset_intacto, _repetida_intacta)
 
 
 func _ao_tocar_em_repetir() -> void:
@@ -257,18 +277,17 @@ func _ao_tocar_no_preset(indice: int) -> void:
 		if not _composicao.pode_confirmar():
 			return
 		_modo_salvar = false
-		salvar_preset.emit(indice, _composicao.unidades.duplicate())
+		salvar_preset.emit(indice, _composicao.unidades)
 		_sujo = true
 		_atualizar_tudo()
 		return
 	var unidades: Array[FichaUnidade] = _composicoes_dos_presets[indice]
 	if not Composicao.cabe_no_saldo(unidades, _saldo):
 		return
-	_composicao.limpar()
-	for ficha in unidades:
-		_composicao.adicionar(ficha)
+	_composicao.carregar(unidades)
 	_aviso = ""
 	_preset_intacto = indice
+	_repetida_intacta = false
 	_sujo = true
 	_atualizar_tudo()
 

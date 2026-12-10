@@ -197,9 +197,17 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 	return _comandar(&"salvar_preset", tropas.salvar_preset.bind(indice, unidades), dados)
 
 
-## Compra de novo a última composição comprada. Devolve uma `Recusa`.
-func repetir_ultima_tropa() -> StringName:
-	return _comandar(&"comprar_tropa", tropas.repetir_ultima, _dados_da_compra.bind(&"repetir"))
+## Cópia da última tropa comprada (vazia antes da primeira compra), sem comprar nada: é o que Repetir
+## carrega na montagem (#203). A compra vem depois, pelo botão de comprar.
+func ultima_tropa() -> Array[FichaUnidade]:
+	return tropas.ultima_composicao.duplicate()
+
+
+## Compra de novo a última tropa comprada; conta como compra por Repetir. A tela chama quando a
+## montagem que Repetir carregou é comprada sem mudança (mudada, é `comprar_tropa`), como faz com o
+## preset intacto. Devolve uma `Recusa`.
+func comprar_a_ultima_tropa() -> StringName:
+	return _comandar(&"comprar_tropa", tropas.comprar_a_ultima, _dados_da_compra.bind(&"repetir"))
 
 
 ## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas

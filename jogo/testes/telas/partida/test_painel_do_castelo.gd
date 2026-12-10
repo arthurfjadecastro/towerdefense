@@ -35,7 +35,7 @@ func _montar(largura := 1080) -> void:
 	vp.add_child(_painel)
 	_painel.montar(_fichas)
 	_painel.visible = true
-	_painel.confirmar.connect(func(unidades: Array[FichaUnidade], preset: int) -> void: _confirmados.append([unidades, preset]))
+	_painel.confirmar.connect(func(unidades: Array[FichaUnidade], preset: int, repetida: bool) -> void: _confirmados.append([unidades, preset, repetida]))
 	_painel.repetir.connect(func() -> void: _repeticoes += 1)
 	_painel.salvar_preset.connect(func(i: int, unidades: Array[FichaUnidade]) -> void: _salvos.append([i, unidades]))
 	_painel.fechar.connect(func() -> void: _fechamentos += 1)
@@ -162,6 +162,69 @@ func test_repetir_mostra_o_custo_e_avisa() -> void:
 	assert_true(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
+
+
+# Repetir carrega, não compra (#203): quem conhece a última tropa a entrega ao painel, que a põe na
+# montagem; a compra é pelo Confirmar, que avisa se a montagem ficou como Repetir a carregou.
+
+func _ultima() -> Array[FichaUnidade]:
+	return Fabrica.lista([_fichas[0], _fichas[1], _fichas[1]])
+
+
+func test_carregar_a_ultima_poe_a_tropa_na_montagem_sem_confirmar() -> void:
+	_montar()
+	_painel.carregar_a_ultima(_ultima())
+	assert_eq(_painel.composicao().unidades, _ultima())
+	assert_eq(_confirmados.size(), 0, "carregar não compra")
+	assert_false(_no("BotaoConfirmar").disabled)
+
+
+func test_a_ultima_confirmada_sem_mudanca_vai_como_repetida() -> void:
+	_montar()
+	_painel.carregar_a_ultima(_ultima())
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0], [_ultima(), -1, true])
+
+
+func test_mexer_na_montagem_depois_de_carregar_a_ultima_desfaz_a_repeticao() -> void:
+	_montar()
+	_painel.carregar_a_ultima(_ultima())
+	_tocar_carta(2)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_false(_confirmados[0][2], "carta")
+	_confirmados.clear()
+	_painel.carregar_a_ultima(_ultima())
+	_no("Preset0").pressed.emit()
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0].slice(1), [0, false], "preset")
+	_confirmados.clear()
+	_painel.carregar_a_ultima(_ultima())
+	_no("BotaoLimpar").pressed.emit()
+	_tocar_carta(0, 1)
+	_tocar_carta(1, 2)
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0].slice(1), [-1, false], "Limpar")
+	_confirmados.clear()
+	_no("Preset0").pressed.emit()
+	_painel.carregar_a_ultima(_ultima())
+	_no("BotaoConfirmar").pressed.emit()
+	assert_eq(_confirmados[0].slice(1), [-1, true], "a última depois do preset desfaz o preset")
+
+
+func test_a_ultima_acima_do_saldo_nao_entra_na_montagem() -> void:
+	_montar()
+	_tocar_carta(2)
+	# A última custa 170.
+	_painel.atualizar(169, false, 0, "x")
+	_painel.carregar_a_ultima(_ultima())
+	assert_eq(_painel.composicao().unidades, Fabrica.lista([_fichas[2]]), "nada mudou")
+
+
+func test_carregar_a_ultima_tira_o_aviso() -> void:
+	_montar()
+	_painel.mostrar_aviso("aviso")
+	_painel.carregar_a_ultima(_ultima())
+	assert_ne(_no("TextoDaMontagem").text, "aviso")
 
 
 func test_preset_troca_a_montagem_e_confirma_como_preset() -> void:
@@ -743,7 +806,7 @@ func test_desligado_por_motivo_que_a_tela_nao_conhece_mostra_o_destino_e_nao_um_
 	_montar()
 	_tocar_carta(0, 2)
 	# Uma montagem que o núcleo não aceita, com duas unidades e saldo de sobra: nem mínimo, nem saldo.
-	_painel.composicao().unidades[1] = Fabrica.inimigo()
+	_painel.composicao().carregar(Fabrica.lista([_fichas[0], Fabrica.inimigo()]))
 	_painel.atualizar(5000, false, 0, NO_PORTAO)
 	assert_true(_no("BotaoConfirmar").disabled)
 	assert_eq(_linha("Detalhe").text, NO_PORTAO)

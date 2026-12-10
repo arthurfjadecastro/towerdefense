@@ -1,7 +1,8 @@
 class_name Composicao
 extends RefCounted
-## A tropa que o jogador está montando (GDD §5.1). O saldo não muda durante a montagem:
-## a tela mostra o custo acumulado, abatido só ao confirmar.
+## A tropa que o jogador está montando (GDD §5.1), em 10 vagas (#203): a unidade escolhida ocupa a
+## primeira vaga livre e remover esvazia só a vaga dela. O saldo não muda durante a montagem: a tela
+## mostra o custo acumulado, abatido só ao comprar.
 
 ## GDD §5: tropas de 2 a 10 unidades.
 const MINIMO_DE_UNIDADES := 2
@@ -11,15 +12,36 @@ const CHEIA := &"cheia"
 const SEM_SALDO := &"sem_saldo"
 const FICHA_INVALIDA := &"ficha_invalida"
 
-## Na ordem em que foram escolhidas.
-var unidades: Array[FichaUnidade] = []
+## As unidades das vagas ocupadas, na ordem das vagas e sem os buracos (#203): é o que vai para a
+## compra, o custo, o saldo e a validação. Só leitura: cada leitura é uma lista nova.
+var unidades: Array[FichaUnidade]:
+	get:
+		var ocupadas: Array[FichaUnidade] = []
+		for ficha in _vagas:
+			if ficha != null:
+				ocupadas.append(ficha)
+		return ocupadas
+
+## Uma posição por vaga (`MAXIMO_DE_UNIDADES`); vaga vazia é `null`. A vaga i é o lugar i do bloco
+## quando não há buraco antes dela (as unidades saem sem os buracos).
+var _vagas: Array[FichaUnidade] = []
 
 
-## Falso, sem mudar nada, se está cheia, se a ficha é nula ou não é do jogador.
+func _init() -> void:
+	_vagas.resize(MAXIMO_DE_UNIDADES)
+
+
+## Cópia das 10 vagas, com `null` nas vazias.
+func vagas() -> Array[FichaUnidade]:
+	return _vagas.duplicate()
+
+
+## Ocupa a primeira vaga livre. Falso, sem mudar nada, se está cheia, se a ficha é nula ou não é
+## do jogador.
 func adicionar(ficha: FichaUnidade) -> bool:
 	if not _aceita(ficha):
 		return false
-	unidades.append(ficha)
+	_vagas[_vagas.find(null)] = ficha
 	return true
 
 
@@ -27,17 +49,32 @@ func _aceita(ficha: FichaUnidade) -> bool:
 	return _motivo_de_nao_aceitar(unidades, ficha) == &""
 
 
-func remover_ultima() -> void:
-	if not unidades.is_empty():
-		unidades.pop_back()
+## Esvazia a vaga `indice`; as outras não mudam de lugar. Falso, sem mudar nada, se a vaga já está
+## vazia ou não existe.
+func remover(indice: int) -> bool:
+	if indice < 0 or indice >= _vagas.size() or _vagas[indice] == null:
+		return false
+	_vagas[indice] = null
+	return true
+
+
+## Troca a montagem por `lista` (um preset, a última tropa), da primeira vaga em diante. Quem chama
+## já conferiu a lista. Falso, sem mudar nada, se ela tem mais unidades que vagas.
+func carregar(lista: Array[FichaUnidade]) -> bool:
+	if lista.size() > MAXIMO_DE_UNIDADES:
+		return false
+	limpar()
+	for i in lista.size():
+		_vagas[i] = lista[i]
+	return true
 
 
 func limpar() -> void:
-	unidades.clear()
+	_vagas.fill(null)
 
 
 func quantidade() -> int:
-	return unidades.size()
+	return MAXIMO_DE_UNIDADES - _vagas.count(null)
 
 
 func custo() -> int:
