@@ -444,7 +444,8 @@ func _pixels_opacos_do_castelo(tela: TelaPartida, area: Rect2) -> int:
 		for x in range(floori(corte.position.x), ceili(corte.end.x)):
 			var u := floori((x + 0.5 - muralha.position.x) / muralha.size.x * _arte_do_castelo.get_width())
 			var v := floori((y + 0.5 - muralha.position.y) / muralha.size.y * _arte_do_castelo.get_height())
-			if u >= 0 and u < _arte_do_castelo.get_width() and v >= 0 and v < _arte_do_castelo.get_height() 					and _arte_do_castelo.get_pixel(u, v).a > 0.0:
+			if u >= 0 and u < _arte_do_castelo.get_width() and v >= 0 and v < _arte_do_castelo.get_height() \
+					and _arte_do_castelo.get_pixel(u, v).a > 0.0:
 				opacos += 1
 	return opacos
 
@@ -520,16 +521,53 @@ func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_bandeira_portao_
 	assert_eq(falhas, [] as Array[String])
 
 
-## Em 1920 a meia-lua desenhada encosta nas duas laterais da tela, na base.
-func test_em_1920_a_meia_lua_desenhada_toca_as_duas_laterais_da_tela() -> void:
-	var tela := await _montar(1920, true)
-	var area := tela.vista.get_node("AreaDoCastelo") as MeshInstance3D
-	var xs: Array[float] = []
-	for v: Vector3 in area.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		if absf(area.position.z + v.z - tela.partida.fase.limites.end.y) < 0.001:
-			xs.append(tela.vista.camera.unproject_position(area.position + v).x)
-	assert_almost_eq(xs.min(), 0.0, 4.0, "a lateral esquerda")
-	assert_almost_eq(xs.max(), 1080.0, 4.0, "a lateral direita")
+## Em 1920, 2340 e 3000 a meia-lua desenhada encosta nas duas laterais da tela, na base.
+func test_a_meia_lua_desenhada_toca_as_duas_laterais_da_tela() -> void:
+	for altura in [1920, 2340, 3000]:
+		var tela := await _montar(altura, true)
+		var area := tela.vista.get_node("AreaDoCastelo") as MeshInstance3D
+		var xs: Array[float] = []
+		for v: Vector3 in area.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if absf(area.position.z + v.z - tela.partida.fase.limites.end.y) < 0.001:
+				xs.append(tela.vista.camera.unproject_position(area.position + v).x)
+		assert_almost_eq(xs.min(), 0.0, 4.0, "a lateral esquerda em %d" % altura)
+		assert_almost_eq(xs.max(), 1080.0, 4.0, "a lateral direita em %d" % altura)
+
+
+## Onda de consertos do #201: no modo bandeira, o toque no corpo do castelo põe a bandeira no portão,
+## como a ordem de tropa já faz. O chão debaixo da muralha é área do castelo escondida atrás do desenho:
+## lá só o pano apareceria, e as tropas compradas depois ficariam cobertas pela muralha.
+func test_no_modo_bandeira_o_toque_na_muralha_poe_a_bandeira_no_portao() -> void:
+	for alvo in ["muralha", "etiqueta"]:
+		var tela := await _montar(1920, true)
+		var portao := tela.partida.mapa.portao
+		tela.partida.tropas.mover_bandeira(Vector2(-13, 32))
+		ToqueDireto.tocar_na_bandeira(tela)
+		assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
+		var ponto := ToqueDireto.ponto_do_castelo(tela) if alvo == "muralha" \
+				else tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center()
+		var chao := tela.vista.no_mapa(ponto)
+		assert_true(tela.vista.castelo_na_tela(ponto), "%s: no corpo do castelo (o teste só vale assim)" % alvo)
+		assert_true(tela.partida.mapa.dentro_do_castelo(chao), "%s: o chão debaixo é castelo" % alvo)
+		assert_gt(chao.distance_to(portao), 3.0, "%s: e fica longe do portão, atrás da muralha (%s)" % [alvo, chao])
+		tela.tocar_no_mapa(ponto)
+		assert_true(tela.partida.bandeira.esta_no_castelo(), alvo)
+		assert_lt(tela.partida.mapa.ponto_de(tela.partida.bandeira).distance_to(portao), 0.001, "%s: a bandeira no portão" % alvo)
+		assert_eq(tela.modo, TelaPartida.Modo.NORMAL, "%s: o modo sai" % alvo)
+		assert_eq(_comandos(tela, &"mover_bandeira"), 1, alvo)
+
+
+## O chão da meia-lua fora do corpo do castelo continua pondo a bandeira no ponto tocado.
+func test_no_modo_bandeira_o_chao_da_meia_lua_a_frente_poe_a_bandeira_no_ponto_tocado() -> void:
+	for ponto in [Vector2(-6, 20), Vector2(-13, 32), Vector2(12, 30)]:
+		var tela := await _montar(1920, true)
+		ToqueDireto.tocar_na_bandeira(tela)
+		var na_tela := tela.vista.na_tela(ponto)
+		assert_false(tela.vista.castelo_na_tela(na_tela), "%s fora do corpo do castelo (o teste só vale assim)" % ponto)
+		tela.tocar_no_mapa(na_tela)
+		assert_true(tela.partida.bandeira.esta_no_castelo(), "%s" % ponto)
+		assert_lt(tela.partida.mapa.ponto_de(tela.partida.bandeira).distance_to(ponto), 0.01, "%s: no ponto tocado" % ponto)
+		assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 
 
 # --- A bandeira parece tocável ---

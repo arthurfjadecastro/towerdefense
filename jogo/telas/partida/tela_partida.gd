@@ -115,7 +115,7 @@ func _ready() -> void:
 	vista = VistaDoMapa.new()
 	vista.name = "Vista"
 	add_child(vista)
-	vista.montar(_fase)
+	vista.montar(_fase, partida.mapa)
 	folhas.carregar_todas()
 	desenho = DesenhoDeInimigos.new()
 	desenho.name = "Desenho"

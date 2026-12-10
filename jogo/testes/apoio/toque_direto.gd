@@ -1,7 +1,7 @@
 ## Para os testes da tela (#200): sem os botões Castelo e Bandeira do canto, o painel do castelo abre
 ## tocando no corpo do castelo e o modo bandeira começa tocando na bandeira, como o jogador faz. Os
 ## toques passam pelo `RoteadorDoToque`, com as mesmas recusas (pausa tática, partida encerrada) e a
-## mesma ordem: no modo bandeira o toque no castelo põe a bandeira lá, e com uma tropa selecionada ele
+## mesma ordem: no modo bandeira o toque no castelo põe a bandeira no portão, e com uma tropa selecionada ele
 ## é ordem para ela.
 
 

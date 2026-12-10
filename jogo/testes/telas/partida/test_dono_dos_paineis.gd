@@ -33,7 +33,7 @@ func _montar() -> TelaPartida:
 
 
 ## Abre `qual`. O castelo e a bandeira, pelo dono: no modo bandeira, o toque do jogador no castelo
-## põe a bandeira lá em vez de abrir o painel (test_roteador_do_toque.gd); o que se confere aqui é a
+## põe a bandeira no portão em vez de abrir o painel (test_roteador_do_toque.gd); o que se confere aqui é a
 ## exclusão entre os painéis. O card e a onda, como o jogador abre.
 func _abrir(tela: TelaPartida, qual: Painel) -> void:
 	match qual:

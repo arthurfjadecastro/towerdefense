@@ -36,7 +36,7 @@
 - No alto: Vidas, Comida, Ouro e o botão **Menu**. Embaixo deles, a onda e quanto falta para a próxima e, à direita, **Pausa** e **1x** (a velocidade). Pausa e velocidade ficam sempre à vista, mesmo com um painel aberto.
 - O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
 - O castelo fica embaixo, no fim das três rotas, com a etiqueta **Castelo** na muralha, acima do portão. Toque no castelo para abrir o painel de treinar (a etiqueta some enquanto o painel está aberto).
-- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas podem ficar em qualquer ponto dela (#201).
+- A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas e a bandeira podem ficar nela, com duas exceções (#201): tocar no corpo do castelo (a muralha desenhada) manda a tropa, ou a bandeira, para o portão, e não para o chão escondido atrás da muralha; e perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela.
 - A bandeira é a bandeira amarela no mapa, com um disco amarelo no pé. No começo ela está no portão do castelo, com o pano acima das tropas que esperam ali. Toque no pano para escolher outro lugar para ela.
 - Não há botões de castelo nem de bandeira: os dois são tocados direto no mapa.
 - Tocar num lugar vazio do mapa (a areia entre as rotas, o mar) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
@@ -55,7 +55,7 @@ A tropa nova vai para onde está a bandeira. No começo a bandeira está no port
 
 1. Toque no pano da bandeira, no mapa (ou em **Bandeira**, dentro do painel do castelo).
 2. A bandeira fica mais clara (e o disco no pé dela, maior), e a linha da onda, no alto, mostra em amarelo "Toque no mapa para pôr a bandeira. Toque nela para cancelar.".
-3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo.
+3. Toque no lugar do mapa onde quer a bandeira. Fora da rota, ela vai para o ponto mais perto da rota ou do castelo. Tocar no corpo do castelo põe a bandeira no portão.
 4. Só as próximas tropas vão para lá. As que já estão em campo ficam onde estão.
 
 Para desistir de mover, toque de novo na bandeira. Tocar num sinalizador ou ligar a pausa tática também desiste. Com uma tropa selecionada, o toque na bandeira não muda a bandeira: manda a tropa para lá.

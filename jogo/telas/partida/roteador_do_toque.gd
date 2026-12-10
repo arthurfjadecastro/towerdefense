@@ -4,8 +4,9 @@ extends RefCounted
 ## só entrega o toque; o que cai num painel aberto ou num botão não chega aqui. Uma coisa selecionada
 ## por vez (#200). Na ordem:
 ## 1. acima do fim da barra do topo não é mapa (os rótulos da barra caem aqui): nada;
-## 2. no modo bandeira: o toque na própria bandeira cancela o modo; fora do chão, nada; qualquer
-##    outro toque no chão põe a bandeira lá (encaixada pelo núcleo) e sai do modo;
+## 2. no modo bandeira: o toque na própria bandeira cancela o modo; o corpo do castelo põe a bandeira
+##    no portão; fora do chão, nada; qualquer outro toque no chão põe a bandeira lá (encaixada pelo
+##    núcleo) e sai do modo;
 ## 3. uma tropa (seleciona ou deseleciona; selecionar fecha os painéis), um ponto de torre ou uma torre
 ##    (abre o card, que tira a seleção) ou a bandeira (entra no modo bandeira, que tira a seleção e
 ##    fecha os painéis). Se o dedo cai na área de mais de um, ganha quem tem o centro mais perto dele
@@ -98,10 +99,15 @@ func distancia_ate_a_bandeira_tocada(ponto_da_tela: Vector2) -> float:
 
 
 ## A partida pode recusar pôr a bandeira (pausa): a tela não guarda estado próprio e sai do modo igual.
+## O toque no corpo do castelo põe a bandeira no portão, como a ordem de tropa (#201): o chão debaixo da
+## muralha é área do castelo escondida atrás do desenho, e a bandeira e as tropas compradas depois
+## ficariam cobertas por ela.
 func _tocar_no_modo_bandeira(ponto_da_tela: Vector2, chao: Vector2) -> void:
 	if distancia_ate_a_bandeira_tocada(ponto_da_tela) < INF:
 		_paineis.fechar(DonoDosPaineis.PainelAberto.BANDEIRA)
 		return
+	if _vista.castelo_na_tela(ponto_da_tela):
+		chao = _partida.mapa.portao
 	if chao == Vector2.INF:
 		return
 	_partida.mover_bandeira(chao)

@@ -17,7 +17,7 @@ func before_each() -> void:
 	add_child_autofree(vp)
 	vista = VistaDoMapa.new()
 	vp.add_child(vista)
-	vista.montar(Fabrica.fase_de_teste())
+	vista.montar(partida.fase, partida.mapa)
 	vista.enquadrar(AREA)
 	barras = BarrasDeVida.new()
 	barras.set_anchors_preset(Control.PRESET_FULL_RECT)

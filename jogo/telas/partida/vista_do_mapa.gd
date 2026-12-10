@@ -109,6 +109,8 @@ var arte_do_castelo := ARTE_DO_CASTELO
 var etiqueta_do_castelo: Label3D
 
 var _fase: FichaFase
+## O mapa da partida: a área do castelo (centro, raio, limites) vem dele, a mesma da regra.
+var _mapa: Mapa
 ## Um material por peça de cada rota, na ordem das rotas da fase.
 var _materiais_das_rotas: Array[Array] = []
 ## O material da faixa de travessia de cada rota (do fim dela até o portão), na ordem das rotas.
@@ -116,13 +118,15 @@ var _materiais_das_travessias: Array[StandardMaterial3D] = []
 var _faixas_das_travessias: Array[MeshInstance3D] = []
 
 
-## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera.
-## Montar de novo apaga o que a chamada anterior criou.
-func montar(fase: FichaFase) -> void:
+## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
+## dessa ficha (a área do castelo desenhada é a dele). Montar de novo apaga o que a chamada anterior
+## criou.
+func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for filho in get_children():
 		remove_child(filho)
 		filho.queue_free()
 	_fase = fase
+	_mapa = mapa
 	_materiais_das_rotas.clear()
 	_materiais_das_travessias.clear()
 	_faixas_das_travessias.clear()
@@ -143,7 +147,7 @@ func montar(fase: FichaFase) -> void:
 	for pontos in fase.rotas:
 		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
 
-	_montar_area_do_castelo(Mapa.new(fase))
+	_montar_area_do_castelo()
 	var travessias := Node3D.new()
 	travessias.name = "Travessias"
 	add_child(travessias)
@@ -312,7 +316,8 @@ func toca_o_chao(ponto_da_tela: Vector2) -> bool:
 
 
 ## Onde uma tropa selecionada pode ser mandada (#200), pelas regras do `mapa` da partida: dentro da
-## área do castelo (`Mapa.dentro_do_castelo`, onde `Mapa.posicao_mais_proxima` vale o próprio ponto) ou a
+## área do castelo (`Mapa.dentro_do_castelo`: a ordem vai para o ponto tocado, que
+## `Mapa.posicao_mais_proxima` só afasta das laterais dos limites) ou a
 ## até meia largura da rota mais `FOLGA_DA_AREA_DE_MOVIMENTO` do eixo de alguma rota do núcleo (o ponto
 ## de `Rota.s_mais_proximo`). A largura da rota é a da ficha, a mesma que a vista desenha.
 ## `ponto_do_mapa` vem de `no_mapa` (`Vector2.INF` fora do chão: falso).
@@ -364,8 +369,10 @@ func area_da_muralha_na_tela() -> Rect2:
 ## O polígono, no chão, da área do castelo da regra (`Mapa.dentro_do_castelo`): o círculo de
 ## `raio_do_castelo` em volta do centro, cortado pelos limites. Na praia, a meia-lua.
 func poligono_da_area_do_castelo() -> PackedVector2Array:
-	var mapa := Mapa.new(_fase)
-	var cortes := Geometry2D.intersect_polygons(_circulo(mapa.centro_do_castelo, mapa.raio_do_castelo), _retangulo(mapa.limites))
+	var circulo := PackedVector2Array()
+	for passo in LADOS_DA_AREA_DO_CASTELO:
+		circulo.append(_ponto_do_arco(_mapa.raio_do_castelo, passo))
+	var cortes := Geometry2D.intersect_polygons(circulo, _retangulo(_mapa.limites))
 	return cortes[0] if not cortes.is_empty() else PackedVector2Array()
 
 
@@ -514,35 +521,31 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 ## `LARGURA_DA_BORDA_DO_CASTELO`, para dentro, só nos trechos do círculo que ficam nos limites (o corte
 ## reto da meia-lua, na borda de baixo do mapa, não tem borda). Sem `MultiMesh` nem uniformes por
 ## instância: duas malhas comuns.
-func _montar_area_do_castelo(mapa: Mapa) -> void:
+func _montar_area_do_castelo() -> void:
 	var poligono := poligono_da_area_do_castelo()
 	var triangulos := PackedVector3Array()
 	for indice in Geometry2D.triangulate_polygon(poligono):
 		triangulos.append(Vector3(poligono[indice].x, 0, poligono[indice].y))
 	_superficie(self, "AreaDoCastelo", triangulos, Y_DA_AREA_DO_CASTELO, COR_DA_AREA_DO_CASTELO)
 	var faixa := PackedVector3Array()
-	var centro := mapa.centro_do_castelo
-	var raio := mapa.raio_do_castelo
-	var limites := mapa.limites.grow(0.001)
+	var raio := _mapa.raio_do_castelo
 	for passo in LADOS_DA_AREA_DO_CASTELO:
-		var de := Vector2.from_angle(TAU * passo / LADOS_DA_AREA_DO_CASTELO)
-		var ate := Vector2.from_angle(TAU * (passo + 1) / LADOS_DA_AREA_DO_CASTELO)
-		var fora_de := centro + de * raio
-		var fora_ate := centro + ate * raio
-		if not (limites.has_point(fora_de) and limites.has_point(fora_ate)):
+		var fora_de := _ponto_do_arco(raio, passo)
+		var fora_ate := _ponto_do_arco(raio, passo + 1)
+		if not (_mapa.nos_limites(fora_de) and _mapa.nos_limites(fora_ate)):
 			continue
-		var dentro_de := centro + de * (raio - LARGURA_DA_BORDA_DO_CASTELO)
-		var dentro_ate := centro + ate * (raio - LARGURA_DA_BORDA_DO_CASTELO)
+		var dentro_de := _ponto_do_arco(raio - LARGURA_DA_BORDA_DO_CASTELO, passo)
+		var dentro_ate := _ponto_do_arco(raio - LARGURA_DA_BORDA_DO_CASTELO, passo + 1)
 		for ponto in [fora_de, fora_ate, dentro_ate, fora_de, dentro_ate, dentro_de]:
 			faixa.append(Vector3(ponto.x, 0, ponto.y))
 	_superficie(self, "BordaDoCastelo", faixa, Y_DA_BORDA_DO_CASTELO, COR_DA_BORDA_DO_CASTELO)
 
 
-func _circulo(centro: Vector2, raio: float) -> PackedVector2Array:
-	var pontos := PackedVector2Array()
-	for passo in LADOS_DA_AREA_DO_CASTELO:
-		pontos.append(centro + Vector2.from_angle(TAU * passo / LADOS_DA_AREA_DO_CASTELO) * raio)
-	return pontos
+## O vértice `passo` (de 0 a `LADOS_DA_AREA_DO_CASTELO`, que dá a volta e cai no 0) do polígono de
+## `raio` em volta do centro do castelo: o mesmo para a área e para a borda, que assim se encontram.
+func _ponto_do_arco(raio: float, passo: int) -> Vector2:
+	var angulo := TAU * (passo % LADOS_DA_AREA_DO_CASTELO) / LADOS_DA_AREA_DO_CASTELO
+	return _mapa.centro_do_castelo + Vector2.from_angle(angulo) * raio
 
 
 static func _retangulo(area: Rect2) -> PackedVector2Array:

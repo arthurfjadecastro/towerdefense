@@ -83,11 +83,15 @@ func test_toque_na_barra_do_topo_sem_selecao_nao_abre_o_castelo_nem_o_card() -> 
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
 
 
-func test_no_modo_bandeira_o_toque_no_castelo_move_a_bandeira_e_nao_abre_o_painel() -> void:
+## #201: a bandeira vai para o portão, não para o chão debaixo da muralha (escondido atrás do desenho).
+func test_no_modo_bandeira_o_toque_no_castelo_poe_a_bandeira_no_portao_e_nao_abre_o_painel() -> void:
 	var tela := await _montar()
 	ToqueDireto.tocar_na_bandeira(tela)
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
+	var muralha := ToqueDireto.ponto_do_castelo(tela)
+	assert_gt(tela.vista.no_mapa(muralha).distance_to(tela.partida.mapa.portao), 3.0, "o chão debaixo fica longe do portão")
+	tela.tocar_no_mapa(muralha)
 	assert_eq(tela.partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"mover_bandeira").size(), 1)
+	assert_eq(tela.partida.mapa.ponto_de(tela.partida.bandeira), tela.partida.mapa.portao)
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
 
@@ -112,9 +116,10 @@ func test_toque_no_chao_sem_nada_nao_abre_painel_nem_manda() -> void:
 # até 2 u do eixo); a rota 1 corre em y = 0 de x = -25 a -5. (-15, -15) é areia entre rotas.
 
 const VAZIO := Vector2(-15, -15)
-## No raio e fora da caixa do corpo: com o castelo de 18 u (#201) a caixa cobre, na tela, o chão até
-## uns 4 u à frente do portão, e à direita do mastro fica a área de toque da bandeira.
-const RAIO_SEM_CORPO := Vector2(-2.4, -4.3)
+## Na área do castelo (o círculo de raio 5 da fábrica) e fora da caixa do corpo: com o castelo de 18 u
+## (#201) a caixa cobre, na tela, o chão até uns 4 u à frente do portão, e à direita do mastro fica a
+## área de toque da bandeira.
+const AREA_DO_CASTELO_SEM_CORPO := Vector2(-2.4, -4.3)
 
 
 func _tocar(tela: TelaPartida, ponto_do_mapa: Vector2) -> void:
@@ -155,14 +160,14 @@ func test_com_tropa_selecionada_fora_da_area_fecha_a_selecao_e_nao_faz_mais_nada
 		assert_eq(tropa.ponto_de_defesa.rota, 0, "a tropa fica onde estava")
 
 
-func test_com_tropa_selecionada_o_raio_do_castelo_e_o_corpo_dele_movem_e_nao_abrem_o_painel() -> void:
+func test_com_tropa_selecionada_a_area_do_castelo_e_o_corpo_dele_movem_e_nao_abrem_o_painel() -> void:
 	var tela := await _montar()
-	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(RAIO_SEM_CORPO)), "fora do corpo (o teste só vale assim)")
+	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(AREA_DO_CASTELO_SEM_CORPO)), "fora do corpo (o teste só vale assim)")
 	var tropa := _tropa_selecionada(tela)
-	_tocar(tela, RAIO_SEM_CORPO)
-	assert_eq(_ordens(tela), 1, "no raio")
+	_tocar(tela, AREA_DO_CASTELO_SEM_CORPO)
+	assert_eq(_ordens(tela), 1, "na área do castelo")
 	assert_true(tropa.ponto_de_defesa.esta_no_castelo())
-	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(RAIO_SEM_CORPO), 0.01, "no ponto tocado")
+	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(AREA_DO_CASTELO_SEM_CORPO), 0.01, "no ponto tocado")
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	var alto := tela.vista.camera.unproject_position(Vector3(0, VistaDoMapa.ALTURA_DO_CASTELO - 0.5, 3.5))
@@ -173,10 +178,10 @@ func test_com_tropa_selecionada_o_raio_do_castelo_e_o_corpo_dele_movem_e_nao_abr
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
 
 
-func test_sem_nada_aberto_o_corpo_do_castelo_abre_o_painel_e_o_chao_do_raio_nao() -> void:
+func test_sem_nada_aberto_o_corpo_do_castelo_abre_o_painel_e_o_chao_da_area_nao() -> void:
 	var tela := await _montar()
-	_tocar(tela, RAIO_SEM_CORPO)
-	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "o chão do raio, fora do corpo, não abre")
+	_tocar(tela, AREA_DO_CASTELO_SEM_CORPO)
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM, "o chão da área do castelo, fora do corpo, não abre")
 	_tocar(tela, VAZIO)
 	_nada_aberto(tela, "o vazio sem nada aberto")
 	assert_eq(tela.partida.comandos.size(), 0)

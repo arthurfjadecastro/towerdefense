@@ -70,13 +70,13 @@ func test_toque_no_castelo_abre_e_o_chao_nao() -> void:
 	var tela := await _montar()
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
 	assert_false(_painel(tela).visible, "chão fora do castelo")
-	# #200: o castelo é tocado só pela caixa do corpo; o chão do raio, fora dela, não abre o painel.
+	# #200: o castelo é tocado só pela caixa do corpo; o chão da área do castelo, fora dela, não abre o painel.
 	# Com o castelo de 18 u (#201) a caixa cobre o chão até uns 4 u à frente do portão.
-	var no_raio := Vector2(-2.4, -4.3)
-	assert_lte(no_raio.distance_to(tela.partida.mapa.portao), tela.partida.mapa.raio_do_castelo)
-	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(no_raio)), "fora do corpo (o teste só vale assim)")
-	tela.tocar_no_mapa(tela.vista.na_tela(no_raio))
-	assert_false(_painel(tela).visible, "chão do raio fora do corpo")
+	var na_area_sem_corpo := Vector2(-2.4, -4.3)
+	assert_lte(na_area_sem_corpo.distance_to(tela.partida.mapa.portao), tela.partida.mapa.raio_do_castelo)
+	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(na_area_sem_corpo)), "fora do corpo (o teste só vale assim)")
+	tela.tocar_no_mapa(tela.vista.na_tela(na_area_sem_corpo))
+	assert_false(_painel(tela).visible, "chão da área do castelo fora do corpo")
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
 	assert_true(_painel(tela).visible, "portão")
 	_painel(tela).visible = false
@@ -295,7 +295,7 @@ func test_painel_aberto_nao_cobre_os_sinalizadores_nos_celulares() -> void:
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
 
 
-## No modo bandeira o toque no castelo põe a bandeira (test_roteador_do_toque.gd); abrir o painel por
+## No modo bandeira o toque no castelo põe a bandeira no portão (test_roteador_do_toque.gd); abrir o painel por
 ## outro caminho (o dono dos painéis) sai do modo.
 func test_abrir_o_painel_sai_do_modo_bandeira() -> void:
 	var tela := await _montar()

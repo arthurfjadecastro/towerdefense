@@ -376,7 +376,7 @@ func _vista() -> VistaDoMapa:
 	add_child_autofree(vp)
 	var vista := VistaDoMapa.new()
 	vp.add_child(vista)
-	vista.montar(fase)
+	vista.montar(fase, partida.mapa)
 	vista.enquadrar(Rect2(0, 200, 1080, 1600))
 	return vista
 
