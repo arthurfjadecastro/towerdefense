@@ -259,6 +259,19 @@ func test_em_pausa_tatica_o_toque_no_castelo_nao_abre_o_painel() -> void:
 	assert_false(tela.get_node("%PainelDoCastelo").visible, "nem pela base do corpo")
 
 
+## #225: fora da pausa, o corpo do castelo com tropa selecionada tira a seleção e abre o painel; na pausa
+## tática não abre, e a seleção fica (é olhar, não ordem).
+func test_em_pausa_tatica_com_tropa_selecionada_o_toque_no_castelo_nao_abre_e_a_selecao_fica() -> void:
+	var tela := await _montar()
+	var tropa := _selecionar_uma_tropa(tela)
+	_botao(tela, "BotaoPausaTatica").pressed.emit()
+	var comandos := tela.partida.comandos.size()
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_false(tela.get_node("%PainelDoCastelo").visible, "o painel não abre")
+	assert_eq(tela.tropa_selecionada, tropa.id, "a seleção fica")
+	assert_eq(tela.partida.comandos.size(), comandos, "nenhum comando")
+
+
 func test_em_pausa_tatica_o_toque_no_sinalizador_nao_abre_o_painel_da_onda_nem_chama_a_onda() -> void:
 	var tela := await _montar()
 	_botao(tela, "BotaoPausaTatica").pressed.emit()

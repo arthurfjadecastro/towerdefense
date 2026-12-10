@@ -307,8 +307,11 @@ func _painel_aberto_em_1440() -> TelaPartida:
 
 func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void:
 	var tela := await _painel_aberto_em_1440()
-	assert_true(tela.vista.toca_o_chao(tela.get_node("%Carta0").get_global_rect().get_center()))
-	await _clicar(tela.get_node("%Carta0").get_global_rect().get_center())
+	var carta: Vector2 = tela.get_node("%Carta0").get_global_rect().get_center()
+	assert_true(tela.vista.toca_o_chao(carta))
+	# No corpo do castelo, o toque que vazasse reabriria o painel e o teste não veria o vazamento.
+	assert_false(tela.vista.castelo_na_tela(carta), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(carta)
 	assert_eq(_painel(tela).composicao().quantidade(), 1)
 	assert_eq(tela.partida.comandos.size(), 0)
 	assert_true(_painel(tela).visible, "o toque não vazou para o mapa (lá, seria vazio e fecharia)")
@@ -318,8 +321,10 @@ func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
 	var tela := await _painel_aberto_em_1440()
 	# Na borda de cima do painel, no meio: ali o chão do mapa existe (nas pontas, não).
 	var rect := _painel(tela).get_global_rect()
-	assert_true(tela.vista.toca_o_chao(Vector2(rect.get_center().x, rect.position.y + 3)))
-	await _clicar(Vector2(rect.get_center().x, rect.position.y + 3))
+	var ponto := Vector2(rect.get_center().x, rect.position.y + 3)
+	assert_true(tela.vista.toca_o_chao(ponto))
+	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(ponto)
 	assert_eq(tela.partida.comandos.size(), 0)
 	assert_true(_painel(tela).visible, "não fecha")
 	assert_eq(_painel(tela).composicao().quantidade(), 0)
@@ -408,6 +413,20 @@ func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_ne(_texto_do_alto(tela), AVISO)
 	assert_true(tela.get_node("%Lugar0").is_visible_in_tree(), "os lugares vazios à vista")
+
+
+## #225: com a bandeira noutro ponto da meia-lua, fora do portão, a tropa comprada vai para a bandeira,
+## não espera no portão: o aviso do portão não aparece (o mesmo critério do destino no Comprar tropa).
+func test_comprar_com_a_bandeira_no_castelo_fora_do_portao_nao_avisa() -> void:
+	var tela := await _montar()
+	tela.partida.mover_bandeira(Vector2(2, 2))
+	assert_true(tela.partida.bandeira.esta_no_castelo(), "na área do castelo (o teste só vale assim)")
+	assert_ne(tela.partida.mapa.ponto_de(tela.partida.bandeira), tela.partida.mapa.portao, "fora do portão (o teste só vale assim)")
+	_comprar_duas_infantarias(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	assert_ne(_texto_do_alto(tela), AVISO)
+	tela._process(0.05)
+	assert_ne(_texto_do_alto(tela), AVISO, "nem nos quadros seguintes")
 
 
 func test_compra_recusada_nao_mostra_o_aviso() -> void:

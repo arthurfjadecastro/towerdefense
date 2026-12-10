@@ -17,6 +17,10 @@ const DESTINO_NA_ROTA := "A tropa vai para a bandeira, na rota %s"
 ## destes dois.
 const LUGAR_NO_PORTAO := -1
 const LUGAR_NO_CASTELO := -2
+## O lugar mostrado antes do primeiro destino: nenhum lugar da bandeira é igual a ele.
+const LUGAR_AINDA_NAO_MOSTRADO := -3
+## O saldo visto antes da primeira conta: nenhum saldo de Comida é negativo.
+const SALDO_AINDA_NAO_VISTO := -1
 
 var painel: PainelDoCastelo
 ## A etiqueta `Castelo` do mapa (`VistaDoMapa.etiqueta_do_castelo`), ou nula.
@@ -29,12 +33,12 @@ var etiqueta: Node3D:
 var refeitos := 0
 
 var _partida: Partida
-## O lugar da bandeira que o destino mostra; -3 antes do primeiro.
-var _lugar_mostrado := -3
+## O lugar da bandeira que o destino mostra.
+var _lugar_mostrado := LUGAR_AINDA_NAO_MOSTRADO
 var _destino := ""
 var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
-var _saldo_visto := -1
+var _saldo_visto := SALDO_AINDA_NAO_VISTO
 var _pode_repetir := false
 
 
@@ -115,7 +119,9 @@ func _lugar_da_bandeira() -> int:
 ## conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto para a próxima.
 ## Recusada: nada muda.
 func _ao_comprar(unidades: Array[FichaUnidade], origem: PainelDoCastelo.Origem) -> void:
-	var no_portao := _partida.bandeira.esta_no_castelo()
+	# O mesmo critério do destino: só no portão a tropa espera; noutro ponto da meia-lua ela vai para a
+	# bandeira (#225).
+	var no_portao := _lugar_da_bandeira() == LUGAR_NO_PORTAO
 	var recusa: StringName
 	if origem == PainelDoCastelo.Origem.ULTIMA_TROPA and unidades == _partida.ultima_tropa():
 		recusa = _partida.comprar_a_ultima_tropa()
@@ -132,7 +138,8 @@ func _ao_repetir() -> void:
 
 
 ## O aviso de uma compra aceita: com a bandeira no portão a tropa espera ali e o painel diz o que
-## fazer; com a bandeira numa rota ela foi para lá e o aviso que havia sai. Recusada: nada muda.
+## fazer; com a bandeira noutro lugar (rota ou meia-lua) ela foi para lá e o aviso que havia sai.
+## Recusada: nada muda.
 func _depois_da_compra(recusa: StringName, no_portao: bool) -> void:
 	if recusa == Recusa.NENHUMA:
 		painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO if no_portao else "")
