@@ -112,7 +112,9 @@ func test_toque_no_chao_sem_nada_nao_abre_painel_nem_manda() -> void:
 # até 2 u do eixo); a rota 1 corre em y = 0 de x = -25 a -5. (-15, -15) é areia entre rotas.
 
 const VAZIO := Vector2(-15, -15)
-const RAIO_SEM_CORPO := Vector2(-2, -4)
+## No raio e fora da caixa do corpo: com o castelo de 18 u (#201) a caixa cobre, na tela, o chão até
+## uns 4 u à frente do portão, e à direita do mastro fica a área de toque da bandeira.
+const RAIO_SEM_CORPO := Vector2(-2.4, -4.3)
 
 
 func _tocar(tela: TelaPartida, ponto_do_mapa: Vector2) -> void:

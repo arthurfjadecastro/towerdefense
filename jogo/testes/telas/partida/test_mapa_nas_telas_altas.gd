@@ -12,6 +12,8 @@ const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const PONTO_DE_TORRE := Vector2(-10, -10)
 ## A altura de tela que os limites do mapa ocupavam em 1920 antes do #199 (de 311 a 1773).
 const ALTURA_DO_MAPA_EM_1920_ANTES := 1461.965
+## A mesma altura no começo do #201 (castelo maior), medida antes de mexer no castelo.
+const ALTURA_DO_MAPA_EM_1920_ANTES_DO_201 := 1482.419
 const PASSO_DA_VARREDURA := 20
 ## A distância entre pontos conferidos ao longo de cada borda.
 const PASSO_DA_BORDA := 60
@@ -122,6 +124,7 @@ func test_a_conferencia_do_chao_ve_o_fundo_vazio_longe_do_desenho() -> void:
 func test_em_1920_o_mapa_ocupa_pelo_menos_a_altura_de_tela_que_ocupava() -> void:
 	var limites := _limites(await _montar(1920))
 	assert_gte(limites.size.y, ALTURA_DO_MAPA_EM_1920_ANTES, "a altura dos limites na tela (%s)" % limites)
+	assert_gte(limites.size.y, ALTURA_DO_MAPA_EM_1920_ANTES_DO_201 - 0.01, "o castelo maior não encolhe o mapa (%s)" % limites)
 
 
 ## Acima de 1920 o ponto mais baixo dos limites fica à mesma distância da borda de baixo que em 1920,

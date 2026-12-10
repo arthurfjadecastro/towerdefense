@@ -423,6 +423,115 @@ func test_a_etiqueta_nao_cobre_tropa_bandeira_rota_nem_sinalizador_de_1920_a_300
 	assert_eq(falhas, [] as Array[String])
 
 
+# --- #201: o castelo maior e a meia-lua ---
+
+var _arte_do_castelo: Image
+
+
+## Quantos pixels da tela, dentro de `area`, mostram um pixel opaco da arte do castelo (o desenho é um
+## retângulo virado para a câmera, então cada ponto dele cai num pixel da arte por regra de três).
+func _pixels_opacos_do_castelo(tela: TelaPartida, area: Rect2) -> int:
+	if _arte_do_castelo == null:
+		_arte_do_castelo = (tela.vista.get_node("Castelo") as Sprite3D).texture.get_image()
+		if _arte_do_castelo.is_compressed():
+			_arte_do_castelo.decompress()
+	var muralha := tela.vista.area_da_muralha_na_tela()
+	var corte := area.intersection(muralha)
+	if corte.size.x <= 0.0 or corte.size.y <= 0.0:
+		return 0
+	var opacos := 0
+	for y in range(floori(corte.position.y), ceili(corte.end.y)):
+		for x in range(floori(corte.position.x), ceili(corte.end.x)):
+			var u := floori((x + 0.5 - muralha.position.x) / muralha.size.x * _arte_do_castelo.get_width())
+			var v := floori((y + 0.5 - muralha.position.y) / muralha.size.y * _arte_do_castelo.get_height())
+			if u >= 0 and u < _arte_do_castelo.get_width() and v >= 0 and v < _arte_do_castelo.get_height() 					and _arte_do_castelo.get_pixel(u, v).a > 0.0:
+				opacos += 1
+	return opacos
+
+
+## O retângulo, na tela, da caixa de uma unidade (a mesma caixa de `DesenhoDeTropas.area_na_tela`).
+func _caixa_da_unidade(unidade: Unidade, camera: Camera3D) -> Rect2:
+	var tamanho: Vector3 = DesenhoDeTropas.TAMANHOS[unidade.ficha.linha]
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, tamanho.y]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var ponto := camera.unproject_position(Vector3(unidade.pos.x + lado * tamanho.x / 2.0, altura,
+						unidade.pos.y + fundo * tamanho.z / 2.0))
+				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+				primeiro = false
+	return area
+
+
+func _caixa_do_poligono(poligono: PackedVector2Array) -> Rect2:
+	var caixa := Rect2(poligono[0], Vector2.ZERO)
+	for ponto in poligono:
+		caixa = caixa.expand(ponto)
+	return caixa
+
+
+## De 1920 a 3000, na praia, com três tropas de 10 cavalarias (a caixa maior) nas vagas do portão, com a
+## fileira de trás, e a bandeira no portão, realçada: nenhum pixel opaco do desenho do castelo cobre
+## unidade, bandeira, o portão nem o fim de rota (os trechos e as juntas; a travessia vai até o portão e
+## passa por trás da muralha). O alto do desenho não passa da linha do portão, a base não passa da borda
+## de baixo da tela, a etiqueta fica no mesmo ponto do desenho (a linha 46 de 116 da arte, no meio) e a
+## caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18 u e a base na borda do mapa,
+## recuo 9, as torres da arte cobriam até 837 px da fileira de trás; com 14 u, até 1457.)
+func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_bandeira_portao_nem_fim_de_rota() -> void:
+	var falhas: Array[String] = []
+	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
+		var tela := await _montar(altura, true)
+		var portao := tela.partida.mapa.portao
+		var camera := tela.vista.camera
+		var obstaculos := {}
+		for _vaga in 3:
+			var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(portao))
+			for unidade in tropa.unidades:
+				obstaculos["unidade %d em %s" % [unidade.id, unidade.pos]] = _caixa_da_unidade(unidade, camera)
+		ToqueDireto.tocar_na_bandeira(tela)
+		obstaculos["pano"] = DesenhoDaBandeira.area_do_pano_na_tela(portao, camera)
+		obstaculos["mastro"] = DesenhoDaBandeira.area_do_mastro_na_tela(portao, camera)
+		obstaculos["disco realçado"] = DesenhoDaBandeira.area_do_disco_na_tela(portao, camera, true)
+		obstaculos["portão"] = Rect2(tela.vista.na_tela(portao) - Vector2(3, 3), Vector2(6, 6))
+		var caixa_de_toque := tela.vista.area_do_castelo_na_tela()
+		for rota in tela.partida.mapa.rotas.size():
+			var travessia := tela.partida.fase.rotas[rota].size() - 1
+			var faixa := tela.vista.faixa_da_rota_na_tela(rota)
+			for k in faixa.size():
+				if k == travessia:
+					continue
+				obstaculos["rota %d, peça %d" % [rota, k]] = _caixa_do_poligono(faixa[k])
+				if _cruza(faixa[k], caixa_de_toque):
+					falhas.append("%d: a caixa de toque pega a rota %d, peça %d" % [altura, rota, k])
+		for nome in obstaculos:
+			var cobertos := _pixels_opacos_do_castelo(tela, obstaculos[nome])
+			if cobertos > 0:
+				falhas.append("%d: o castelo cobre %d px de %s" % [altura, cobertos, nome])
+		var muralha := tela.vista.area_da_muralha_na_tela()
+		if muralha.position.y < tela.vista.na_tela(portao).y - 1.0:
+			falhas.append("%d: o alto da muralha (%.1f) passa do portão" % [altura, muralha.position.y])
+		if muralha.end.y > altura:
+			falhas.append("%d: a base da muralha (%.1f) passa da borda de baixo da tela" % [altura, muralha.end.y])
+		var etiqueta := tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center()
+		var linha := (muralha.end.y - etiqueta.y) / muralha.size.y
+		if absf(linha - 70.0 / 116.0) > 0.03 or absf(etiqueta.x - muralha.get_center().x) > 2.0:
+			falhas.append("%d: a etiqueta saiu do lugar no desenho (%.3f da base, x %.1f)" % [altura, linha, etiqueta.x])
+	assert_eq(falhas, [] as Array[String])
+
+
+## Em 1920 a meia-lua desenhada encosta nas duas laterais da tela, na base.
+func test_em_1920_a_meia_lua_desenhada_toca_as_duas_laterais_da_tela() -> void:
+	var tela := await _montar(1920, true)
+	var area := tela.vista.get_node("AreaDoCastelo") as MeshInstance3D
+	var xs: Array[float] = []
+	for v: Vector3 in area.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if absf(area.position.z + v.z - tela.partida.fase.limites.end.y) < 0.001:
+			xs.append(tela.vista.camera.unproject_position(area.position + v).x)
+	assert_almost_eq(xs.min(), 0.0, 4.0, "a lateral esquerda")
+	assert_almost_eq(xs.max(), 1080.0, 4.0, "a lateral direita")
+
+
 # --- A bandeira parece tocável ---
 
 func test_a_bandeira_tem_o_disco_na_base_e_fica_realcada_enquanto_o_modo_dura() -> void:

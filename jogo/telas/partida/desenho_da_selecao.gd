@@ -8,7 +8,7 @@ const COR_DO_RAIO := Color(1, 1, 1, 0.22)
 const COR_DO_CAMINHO := Color(1, 0.9, 0.2, 0.8)
 const LARGURA_DO_CAMINHO := 0.4
 const ESPESSURA := 0.02
-## Alturas do centro das peças: acima das rotas (0,01), do círculo do castelo (0,012) e dos
+## Alturas do centro das peças: acima das rotas (0,01), da área do castelo e da borda dela (0,022 e 0,026) e dos
 ## pontos de torre, e o caminho um fio acima do raio.
 const Y_DO_RAIO := 0.04
 const Y_DO_CAMINHO := 0.06

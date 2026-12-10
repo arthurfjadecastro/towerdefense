@@ -6,9 +6,9 @@
 
 
 ## Onde, de baixo para cima, o toque cai na caixa do corpo do castelo: a um décimo da altura dela. É a
-## frente da muralha, na porta do desenho (na praia em 1920, 23 px acima da base da caixa, em y 1789),
-## bem abaixo da área de toque das tropas paradas no portão (que termina em y 1701) e da bandeira, que
-## ficam no alto da caixa; e ainda dentro dela, com folga para o arredondamento.
+## frente da muralha, na porta do desenho (na praia em 1920, 31 px acima da base da caixa, em y 1856,
+## desde o castelo maior do #201), bem abaixo da área de toque das tropas paradas no portão e da
+## bandeira, que ficam no alto da caixa; e ainda dentro dela, com folga para o arredondamento.
 const FRACAO_DA_ALTURA_DO_CASTELO := 0.1
 
 

@@ -123,7 +123,7 @@ func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
 		var meio := (fim + fase.portao) / 2.0
 		assert_almost_eq(faixa.position.x, meio.x, 0.0001)
 		assert_almost_eq(faixa.position.z, meio.y, 0.0001)
-		assert_gt(faixa.position.y, VistaDoMapa.Y_DO_CIRCULO, "por cima do círculo do castelo")
+		assert_gt(faixa.position.y + VistaDoMapa.ESPESSURA / 2.0, VistaDoMapa.Y_DA_BORDA_DO_CASTELO, "o alto da faixa por cima da área e da borda do castelo")
 		var tamanho: Vector3 = (faixa.mesh as BoxMesh).size
 		assert_almost_eq(tamanho.x, fase.largura_da_rota, 0.0001)
 		assert_almost_eq(tamanho.z, fim.distance_to(fase.portao), 0.0001)
@@ -241,8 +241,8 @@ func test_acima_do_horizonte_nao_toca_o_chao() -> void:
 	assert_eq(vista.no_mapa(ceu), Vector2.INF)
 
 
-## O castelo é a arte da muralha de Troia: um sprite virado para a câmera, com 14 u de largura,
-## centrado no portão e com a base no chão.
+## O castelo é a arte da muralha de Troia: um sprite virado para a câmera, com a largura da caixa
+## (18 u desde o #201; eram 14), centrado no portão e com a base no chão.
 func test_o_castelo_e_a_arte_da_muralha_com_a_largura_da_caixa() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
@@ -454,3 +454,123 @@ func test_torre_na_tela_corpo_mais_alto_cobre_mais_tela() -> void:
 	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 5.4, -10))
 	assert_eq(vista.torre_na_tela(acima_da_baixa, baixa), -1)
 	assert_eq(vista.torre_na_tela(acima_da_baixa, alta), 1)
+
+
+# --- #201: a meia-lua desenhada e o castelo maior ---
+
+## Os vértices da malha de uma peça, no chão (x e z do mundo).
+func _vertices_no_chao(no: MeshInstance3D) -> PackedVector2Array:
+	var pontos := PackedVector2Array()
+	for v: Vector3 in no.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		pontos.append(Vector2(no.position.x + v.x, no.position.z + v.z))
+	return pontos
+
+
+func _nos_limites(limites: Rect2, p: Vector2, folga := 0.001) -> bool:
+	return p.x >= limites.position.x - folga and p.x <= limites.end.x + folga 			and p.y >= limites.position.y - folga and p.y <= limites.end.y + folga
+
+
+## Na praia, a área desenhada é a meia-lua da regra: na base (y = 36) vai de x = -20 a +20, o topo fica
+## em y = 16 e nenhum ponto da malha sai dos limites do mapa nem do raio.
+func test_na_praia_a_area_desenhada_e_a_meia_lua_dentro_dos_limites() -> void:
+	var vista := _montar()
+	var fase := MapaDaPraia.aplicar(Fabrica.fase_de_teste())
+	vista.montar(fase)
+	assert_null(vista.get_node_or_null("CirculoDoCastelo"), "o disco em volta do portão saiu")
+	var area := vista.get_node("AreaDoCastelo") as MeshInstance3D
+	assert_not_null(area)
+	var pontos := _vertices_no_chao(area)
+	assert_gt(pontos.size(), 30)
+	var mapa := Mapa.new(fase)
+	var menor_y := INF
+	var na_base: Array[float] = []
+	for p in pontos:
+		assert_true(_nos_limites(fase.limites, p), "%s nos limites" % p)
+		assert_lte(p.distance_to(mapa.centro_do_castelo), mapa.raio_do_castelo + 0.001, "%s no raio" % p)
+		menor_y = minf(menor_y, p.y)
+		if absf(p.y - 36.0) < 0.001:
+			na_base.append(p.x)
+	assert_almost_eq(menor_y, 16.0, 0.001, "o topo")
+	assert_almost_eq(na_base.min(), -20.0, 0.001, "a base começa na lateral esquerda")
+	assert_almost_eq(na_base.max(), 20.0, 0.001, "e vai até a direita")
+	var altura := area.global_position.y + (area.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0].y
+	assert_gt(altura, VistaDoMapa.Y_DA_ROTA + VistaDoMapa.ESPESSURA / 2.0, "por cima das rotas")
+
+
+## O desenho bate com a regra: longe do arco (mais de 0,1 u), um ponto está no polígono desenhado se e
+## só se `Mapa.dentro_do_castelo`.
+func test_a_area_desenhada_bate_com_a_regra_do_nucleo() -> void:
+	var vista := _montar()
+	var fase := MapaDaPraia.aplicar(Fabrica.fase_de_teste())
+	vista.montar(fase)
+	var mapa := Mapa.new(fase)
+	var poligono := vista.poligono_da_area_do_castelo()
+	var conferidos := 0
+	var x := fase.limites.position.x + 0.25
+	while x < fase.limites.end.x:
+		var y := 0.25
+		while y < fase.limites.end.y:
+			var ponto := Vector2(x, y)
+			if absf(ponto.distance_to(mapa.centro_do_castelo) - mapa.raio_do_castelo) > 0.1:
+				assert_eq(Geometry2D.is_point_in_polygon(ponto, poligono), mapa.dentro_do_castelo(ponto), "%s" % ponto)
+				conferidos += 1
+			y += 0.5
+		x += 0.5
+	assert_gt(conferidos, 2000)
+
+
+## Com a fábrica (centro no portão, raio 5, longe dos limites) a área desenhada é o disco inteiro.
+func test_com_a_fabrica_a_area_desenhada_e_o_disco_em_volta_do_portao() -> void:
+	var vista := _montar()
+	vista.montar(Fabrica.fase_de_teste())
+	var pontos := _vertices_no_chao(vista.get_node("AreaDoCastelo"))
+	var caixa := Rect2(pontos[0], Vector2.ZERO)
+	for p in pontos:
+		assert_lte(p.length(), 5.001)
+		caixa = caixa.expand(p)
+	assert_almost_eq(caixa.position.x, -5.0, 0.01)
+	assert_almost_eq(caixa.end.x, 5.0, 0.01)
+	assert_almost_eq(caixa.position.y, -5.0, 0.01)
+	assert_almost_eq(caixa.end.y, 5.0, 0.01)
+
+
+## A borda de cima do arco é uma faixa clara de uma lateral à outra, só no arco (não segue os limites),
+## acima da área, com cor que se destaca da areia, da rota e da própria área.
+func test_a_borda_do_arco_vai_de_uma_lateral_a_outra_e_se_destaca() -> void:
+	var vista := _montar()
+	var fase := MapaDaPraia.aplicar(Fabrica.fase_de_teste())
+	vista.montar(fase)
+	var mapa := Mapa.new(fase)
+	var borda := vista.get_node("BordaDoCastelo") as MeshInstance3D
+	assert_not_null(borda)
+	var xs: Array[float] = []
+	for p in _vertices_no_chao(borda):
+		assert_true(_nos_limites(fase.limites, p), "%s nos limites" % p)
+		var d := p.distance_to(mapa.centro_do_castelo)
+		assert_between(d, mapa.raio_do_castelo - VistaDoMapa.LARGURA_DA_BORDA_DO_CASTELO - 0.001, mapa.raio_do_castelo + 0.001, "%s na faixa do arco" % p)
+		xs.append(p.x)
+	assert_almost_eq(xs.min(), -20.0, 0.01)
+	assert_almost_eq(xs.max(), 20.0, 0.01)
+	assert_gt(borda.position.y, vista.get_node("AreaDoCastelo").position.y, "por cima da área")
+	var cor := (borda.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color
+	for fundo in [VistaDoMapa.COR_DO_CHAO, VistaDoMapa.COR_DA_ROTA, VistaDoMapa.COR_DA_AREA_DO_CASTELO]:
+		assert_gte(cor.get_luminance() - (fundo as Color).get_luminance(), 0.15, "a borda clareia %s" % fundo)
+
+
+func test_o_castelo_tem_18_u_na_proporcao_da_arte_e_a_base_logo_abaixo_da_borda_do_mapa() -> void:
+	var vista := _montar()
+	var fase := MapaDaPraia.aplicar(Fabrica.fase_de_teste())
+	vista.montar(fase)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	assert_eq(VistaDoMapa.LARGURA_DO_CASTELO, 18.0)
+	assert_gt(VistaDoMapa.LARGURA_DO_CASTELO, 14.0, "maior que o de antes do #201")
+	assert_eq(Vector2(castelo.texture.get_size()), VistaDoMapa.TAMANHO_DA_ARTE)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), 18.0, 0.001)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), 18.0 * 116.0 / 274.0, 0.001, "proporção da arte")
+	# A base fica no chão estendido, logo abaixo da borda de baixo do mapa: mais acima, as torres da
+	# arte cobririam a fileira de trás das tropas do portão (ver o teste da varredura).
+	assert_almost_eq(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA, 0.0001)
+	assert_between(castelo.position.z, fase.limites.end.y, fase.limites.end.y + 1.0)
+	# A caixa (toque e enquadramento) e a etiqueta saem da mesma largura.
+	assert_eq(VistaDoMapa.CASTELO, Vector3(18.0, 18.0 * 5.0 / 14.0, VistaDoMapa.RECUO_DA_MURALHA))
+	assert_almost_eq(VistaDoMapa.ALTURA_DA_ETIQUETA, 18.0 * (116.0 - 46.0) / 274.0, 0.0001)

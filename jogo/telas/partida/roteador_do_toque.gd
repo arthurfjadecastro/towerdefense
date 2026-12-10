@@ -14,7 +14,7 @@ extends RefCounted
 ##    desta disputa: o toque nela é ordem (passo 4);
 ## 4. com tropa selecionada: a área de toque da bandeira é ordem para o ponto da bandeira e o corpo
 ##    do castelo, para o portão (o chão debaixo do pano ou da muralha fica longe do alvo que o jogador
-##    vê); a área de movimento (o raio do castelo e a rota com folga) é ordem para o ponto tocado; o
+##    vê); a área de movimento (a área do castelo e a rota com folga) é ordem para o ponto tocado; o
 ##    resto fecha a seleção, e o toque acaba aí;
 ## 5. o corpo do castelo, só a caixa dele na tela (abre o painel de treinar);
 ## 6. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).

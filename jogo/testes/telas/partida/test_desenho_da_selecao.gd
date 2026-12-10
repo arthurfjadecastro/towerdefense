@@ -27,7 +27,7 @@ func test_o_raio_e_um_disco_translucido_no_chao() -> void:
 	var disco: MeshInstance3D = desenho.get_node("Raio")
 	assert_eq(disco.position.x, 3.0)
 	assert_eq(disco.position.z, -4.0)
-	assert_gt(disco.position.y, 0.012, "acima do círculo do castelo")
+	assert_gt(disco.position.y, VistaDoMapa.Y_DA_BORDA_DO_CASTELO, "acima da área do castelo e da borda dela")
 	var material := disco.material_override as StandardMaterial3D
 	assert_eq(material.albedo_color, Color(1, 1, 1, 0.22))
 	assert_eq(material.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED)

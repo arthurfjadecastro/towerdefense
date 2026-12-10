@@ -82,6 +82,13 @@ func test_ao_entrar_o_modo_e_normal_e_a_bandeira_e_o_castelo_cabem_em_toda_altur
 		}
 		for nome: String in alvos:
 			var rect: Rect2 = alvos[nome]
+			if nome == "castelo" and altura < 1920:
+				# Mudou no #201: o castelo de 18 u tem a base 0,75 u abaixo da borda de baixo do mapa (senão as
+				# torres da arte cobririam a fileira de trás das tropas do portão). Abaixo de 1920 o mapa
+				# encosta na borda de baixo da tela, e o pé da muralha sai dela (15 px em 1440); vale a parte
+				# à vista, com o mesmo lado mínimo.
+				assert_lte(rect.end.y - altura, 20.0, "o castelo sai pouco da tela em %d (%s)" % [altura, rect])
+				rect = rect.intersection(visivel)
 			assert_gte(rect.size.x, 120.0, "%s largo em %d" % [nome, altura])
 			assert_gte(rect.size.y, 120.0, "%s alto em %d" % [nome, altura])
 			assert_true(visivel.encloses(rect), "%s dentro da tela em %d (%s)" % [nome, altura, rect])

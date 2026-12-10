@@ -6,7 +6,6 @@ extends Node3D
 
 const INCLINACAO := 58.0
 const FOV := 30.0
-const ALTURA_DO_CASTELO := 5.0
 
 const COR_DO_FUNDO := Color(0.1, 0.1, 0.11)
 const COR_DO_CHAO := Color(0.62, 0.6, 0.55)
@@ -14,7 +13,14 @@ const COR_DO_MAR := Color(0.36, 0.44, 0.5)
 const COR_DA_ROTA := Color(0.43, 0.41, 0.38)
 ## O caminho da próxima onda (GDD §3.1): um tom quente que se destaca da areia.
 const COR_DA_ROTA_DESTACADA := Color(0.6, 0.38, 0.28)
-const COR_DO_CIRCULO := Color(0.52, 0.5, 0.46)
+## A área do castelo (#201): a meia-lua da regra, um tom abaixo da areia; a borda do arco, clara, para
+## o limite aparecer sobre a areia e onde as rotas chegam.
+const COR_DA_AREA_DO_CASTELO := Color(0.52, 0.5, 0.46)
+const COR_DA_BORDA_DO_CASTELO := Color(0.86, 0.81, 0.66)
+## A largura da faixa da borda, para dentro do arco, em u.
+const LARGURA_DA_BORDA_DO_CASTELO := 0.35
+## Lados do polígono do círculo inteiro da área do castelo (o arco desenhado é o corte dele).
+const LADOS_DA_AREA_DO_CASTELO := 128
 ## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
 const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
 ## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem as
@@ -22,18 +28,32 @@ const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const ALFA_DO_CASTELO := 0.45
 ## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
-## da largura da caixa `CASTELO`. A base fica na frente do corpo do castelo (do lado da câmera), não
-## na linha do portão: lá o alto da muralha cobriria, na tela, uns 7 u de chão além do portão, onde as
-## tropas saem e lutam. Daqui o alto chega, na tela, até a linha do portão.
+## da largura da caixa `CASTELO`. Tudo do castelo sai daqui: a largura (18 u desde o #201, 29 % mais que
+## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 116 px).
 const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
-const RECUO_DA_MURALHA := 7.0
+const TAMANHO_DA_ARTE := Vector2(274, 116)
+const LARGURA_DO_CASTELO := 18.0
+## A base da muralha fica à frente do portão (do lado da câmera), não na linha dele: lá o alto cobriria,
+## na tela, o chão além do portão, onde as tropas saem e lutam. Com 18 u, o recuo é o menor, de 9 a 12
+## em passos de 0,25, em que nenhum pixel opaco da arte cobre a fileira de trás das tropas paradas nas
+## vagas do portão (as torres da arte sobem mais que o meio), de 1920 a 3000 (#201): a base fica 0,75 u
+## abaixo da borda de baixo do mapa, no chão estendido, e o desenho continua inteiro na tela de 1920 a
+## 3000 (abaixo de 1920, onde o mapa encosta na borda da tela, o pé da muralha sai até uns 20 px). Com 9
+## (a base na borda do mapa), as torres cobriam até 837 px das unidades de trás.
+const RECUO_DA_MURALHA := 9.75
+## O corpo do castelo, para o toque e o enquadramento: a largura do desenho, a altura na proporção da
+## caixa de antes (14 x 5) e a profundidade do portão até a base da muralha.
+const ALTURA_DO_CASTELO := LARGURA_DO_CASTELO * 5.0 / 14.0
+const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA)
 ## A etiqueta `Castelo` (#200): texto no estilo do número das tropas, na muralha, acima do portão do
 ## desenho, logo abaixo das tropas paradas no portão do jogo e da bandeira. Mostra que o castelo é
-## tocável; não é botão (o toque nela é toque no corpo do castelo). A altura do centro dela, em u ao
-## longo do eixo de cima da câmera, a partir da base da muralha: na arte, a linha 46 de 116 (a ponta do
-## arco do portão fica na 44 e a porta começa na 53). Mais alto, ela cobriria a ponta das travessias.
+## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
+## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
+## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da
+## câmera, a partir da base da muralha.
 const TEXTO_DA_ETIQUETA := "Castelo"
-const ALTURA_DA_ETIQUETA := 3.58
+const LINHA_DA_ETIQUETA_NA_ARTE := 46.0
+const ALTURA_DA_ETIQUETA := LARGURA_DO_CASTELO / TAMANHO_DA_ARTE.x * (TAMANHO_DA_ARTE.y - LINHA_DA_ETIQUETA_NA_ARTE)
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -51,7 +71,6 @@ const FAIXA_DO_MAR := 3.0
 const AREIA_ALEM_DOS_LADOS := 30.0
 const AREIA_ALEM_DE_BAIXO := 24.0
 const MAR_ALEM_DO_ALTO := 120.0
-const CASTELO := Vector3(14.0, ALTURA_DO_CASTELO, 7.0)
 const RAIO_DO_PONTO_DE_TORRE := 1.5
 const RAIO_DO_MARCO_DO_PORTAO := 1.5
 ## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
@@ -67,12 +86,14 @@ const LADOS_DO_DISCO := 16
 ## contra quem se afasta de uma rota ou de um ponto de torre, nunca a favor.
 const FATOR_DO_DISCO_CIRCUNSCRITO := 1.0 / cos(PI / LADOS_DO_DISCO)
 ## Alturas do centro das peças rasas; cada uma num nível para não brigarem no desenho.
-## O círculo do castelo fica um fio acima das rotas, que terminam na borda dele.
+## A área do castelo fica um fio acima das rotas, que terminam na borda dela; a borda do arco, um fio
+## acima da área (e abaixo das travessias, que seguem por ela até o portão).
 const Y_DO_CHAO := -0.02
 const Y_DO_MAR := -0.01
 const Y_DA_ROTA := 0.01
-const Y_DO_CIRCULO := 0.012
-## A travessia e o marco do portão ficam por cima do círculo e por baixo do corpo do castelo. As
+const Y_DA_AREA_DO_CASTELO := 0.022
+const Y_DA_BORDA_DO_CASTELO := 0.026
+## A travessia e o marco do portão ficam por cima da área do castelo e por baixo do corpo dele. As
 ## faixas se cruzam perto do portão: cada uma num nível (e a destacada por cima de todas), senão a
 ## câmera, de longe, mostraria listras onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
@@ -95,7 +116,7 @@ var _materiais_das_travessias: Array[StandardMaterial3D] = []
 var _faixas_das_travessias: Array[MeshInstance3D] = []
 
 
-## Cria chão, mar, rotas, círculo e corpo do castelo, pontos de torre e a câmera.
+## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera.
 ## Montar de novo apaga o que a chamada anterior criou.
 func montar(fase: FichaFase) -> void:
 	for filho in get_children():
@@ -122,7 +143,7 @@ func montar(fase: FichaFase) -> void:
 	for pontos in fase.rotas:
 		_materiais_das_rotas.append(_montar_rota(rotas, pontos, fase.largura_da_rota))
 
-	_disco(self, "CirculoDoCastelo", fase.raio_do_castelo, ESPESSURA, no_mundo(fase.portao) + Vector3(0, Y_DO_CIRCULO, 0), COR_DO_CIRCULO)
+	_montar_area_do_castelo(Mapa.new(fase))
 	var travessias := Node3D.new()
 	travessias.name = "Travessias"
 	add_child(travessias)
@@ -308,7 +329,7 @@ func esta_na_area_de_movimento(ponto_do_mapa: Vector2, mapa: Mapa) -> bool:
 
 
 ## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
-## câmera (base e topo). É o único alvo do castelo (#200): o chão do círculo, fora desta caixa, não
+## câmera (base e topo). É o único alvo do castelo (#200): o chão da área do castelo, fora desta caixa, não
 ## abre o painel. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
 func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
 	return area_do_castelo_na_tela().has_point(ponto_da_tela)
@@ -325,6 +346,27 @@ func area_do_castelo_na_tela() -> Rect2:
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
 	return retangulo
+
+
+## O retângulo, na tela, do desenho da muralha (o sprite inteiro, com o transparente): o sprite fica
+## virado para a câmera, da base (no chão, no meio) para cima, com a largura do castelo e a altura na
+## proporção da arte.
+func area_da_muralha_na_tela() -> Rect2:
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + RECUO_DA_MURALHA)
+	var meia := camera.global_basis.x * LARGURA_DO_CASTELO / 2.0
+	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * TAMANHO_DA_ARTE.y / TAMANHO_DA_ARTE.x
+	var area := Rect2(camera.unproject_position(base - meia), Vector2.ZERO)
+	for ponto in [base + meia, base - meia + alto, base + meia + alto]:
+		area = area.expand(camera.unproject_position(ponto))
+	return area
+
+
+## O polígono, no chão, da área do castelo da regra (`Mapa.dentro_do_castelo`): o círculo de
+## `raio_do_castelo` em volta do centro, cortado pelos limites. Na praia, a meia-lua.
+func poligono_da_area_do_castelo() -> PackedVector2Array:
+	var mapa := Mapa.new(_fase)
+	var cortes := Geometry2D.intersect_polygons(_circulo(mapa.centro_do_castelo, mapa.raio_do_castelo), _retangulo(mapa.limites))
+	return cortes[0] if not cortes.is_empty() else PackedVector2Array()
 
 
 ## O retângulo, na tela, do texto da etiqueta `Castelo` (a mesma conta dos números das tropas).
@@ -417,7 +459,7 @@ func _montar_rota(pai: Node3D, pontos: PackedVector2Array, largura: float) -> Ar
 	return materiais
 
 
-## A faixa do caminho do inimigo dentro do círculo, do fim da rota ao portão.
+## A faixa do caminho do inimigo dentro da área do castelo, do fim da rota ao portão.
 func _montar_travessia(pai: Node3D, fim_da_rota: Vector2, fase: FichaFase, indice: int) -> MeshInstance3D:
 	var ate := fase.portao
 	var faixa := _caixa(pai, "Travessia", Vector3(fase.largura_da_rota, ESPESSURA, fim_da_rota.distance_to(ate)),
@@ -441,7 +483,7 @@ func _montar_castelo(fase: FichaFase) -> void:
 		muralha.texture = textura
 		PecaDeArte.configurar(muralha)
 		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
-		muralha.pixel_size = CASTELO.x / textura.get_width()
+		muralha.pixel_size = LARGURA_DO_CASTELO / textura.get_width()
 		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 		add_child(muralha)
 		return
@@ -466,6 +508,68 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.offset = Vector2(0, ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL)
 	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 	add_child(etiqueta_do_castelo)
+
+
+## A área do castelo (a malha plana do polígono da regra) e a borda do arco: uma faixa clara da largura
+## `LARGURA_DA_BORDA_DO_CASTELO`, para dentro, só nos trechos do círculo que ficam nos limites (o corte
+## reto da meia-lua, na borda de baixo do mapa, não tem borda). Sem `MultiMesh` nem uniformes por
+## instância: duas malhas comuns.
+func _montar_area_do_castelo(mapa: Mapa) -> void:
+	var poligono := poligono_da_area_do_castelo()
+	var triangulos := PackedVector3Array()
+	for indice in Geometry2D.triangulate_polygon(poligono):
+		triangulos.append(Vector3(poligono[indice].x, 0, poligono[indice].y))
+	_superficie(self, "AreaDoCastelo", triangulos, Y_DA_AREA_DO_CASTELO, COR_DA_AREA_DO_CASTELO)
+	var faixa := PackedVector3Array()
+	var centro := mapa.centro_do_castelo
+	var raio := mapa.raio_do_castelo
+	var limites := mapa.limites.grow(0.001)
+	for passo in LADOS_DA_AREA_DO_CASTELO:
+		var de := Vector2.from_angle(TAU * passo / LADOS_DA_AREA_DO_CASTELO)
+		var ate := Vector2.from_angle(TAU * (passo + 1) / LADOS_DA_AREA_DO_CASTELO)
+		var fora_de := centro + de * raio
+		var fora_ate := centro + ate * raio
+		if not (limites.has_point(fora_de) and limites.has_point(fora_ate)):
+			continue
+		var dentro_de := centro + de * (raio - LARGURA_DA_BORDA_DO_CASTELO)
+		var dentro_ate := centro + ate * (raio - LARGURA_DA_BORDA_DO_CASTELO)
+		for ponto in [fora_de, fora_ate, dentro_ate, fora_de, dentro_ate, dentro_de]:
+			faixa.append(Vector3(ponto.x, 0, ponto.y))
+	_superficie(self, "BordaDoCastelo", faixa, Y_DA_BORDA_DO_CASTELO, COR_DA_BORDA_DO_CASTELO)
+
+
+func _circulo(centro: Vector2, raio: float) -> PackedVector2Array:
+	var pontos := PackedVector2Array()
+	for passo in LADOS_DA_AREA_DO_CASTELO:
+		pontos.append(centro + Vector2.from_angle(TAU * passo / LADOS_DA_AREA_DO_CASTELO) * raio)
+	return pontos
+
+
+static func _retangulo(area: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+
+
+## Uma malha plana de triângulos (vértices no chão, de três em três) na altura `y`, visível dos dois
+## lados (a ordem dos vértices não importa).
+func _superficie(pai: Node3D, nome: String, triangulos: PackedVector3Array, y: float, cor: Color) -> MeshInstance3D:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = triangulos
+	var malha := ArrayMesh.new()
+	if not triangulos.is_empty():
+		malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = cor
+	if malha.get_surface_count() > 0:
+		malha.surface_set_material(0, material)
+	var no := MeshInstance3D.new()
+	no.name = nome
+	no.mesh = malha
+	no.position = Vector3(0, y, 0)
+	pai.add_child(no)
+	return no
 
 
 ## Uma caixa rasa que cobre `no_chao` (x e z do mundo) na altura `y`.

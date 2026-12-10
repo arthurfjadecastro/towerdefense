@@ -13,7 +13,7 @@ const COR_DO_RAIO := Color(1, 1, 1, 0.18)
 ## O raio do próximo nível é um disco mais claro e levemente quente, sob o do nível atual.
 const COR_DO_RAIO_DO_PROXIMO := Color(1, 0.97, 0.75, 0.16)
 const ESPESSURA := 0.02
-## Acima das rotas (0,01), do círculo do castelo (0,012) e do raio da tropa (0,04); abaixo do caminho (0,06).
+## Acima das rotas (0,01), da área do castelo e da borda dela (0,022 e 0,026) e do raio da tropa (0,04); abaixo do caminho (0,06).
 const Y_DO_RAIO_DO_PROXIMO := 0.045
 const Y_DO_RAIO := 0.05
 const SEGMENTOS_DO_DISCO := 48
