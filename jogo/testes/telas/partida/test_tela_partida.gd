@@ -204,6 +204,40 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 	assert_eq(tela.get_node("%Vidas").text, "Vidas %d" % tela.partida.fase.vidas)
 
 
+## #208: na praia a barra começa com 700 de Comida e 500 de Ouro e, sem abate, não muda com o tempo
+## (sem renda por segundo), nem depois da primeira onda.
+func test_na_praia_a_barra_comeca_com_700_e_500_e_nao_muda_com_o_tempo() -> void:
+	var tela := await _montar(1920)
+	assert_eq(tela.get_node("%Comida").text, "Comida 700")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 500")
+	tela.partida.chamar_primeira_onda()
+	for _i in 400:
+		tela._process(0.05)
+	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
+	assert_eq(tela.get_node("%Comida").text, "Comida 700")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 500")
+
+
+## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
+## extra (10% dos 312 de Comida e 156 de Ouro que a onda rende em abates), e a partida paga isso.
+func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mesmo() -> void:
+	var tela := await _montar(1920)
+	var p := tela.partida
+	p.chamar_primeira_onda()
+	while p.recusa_de_pedir_onda() != Recusa.NENHUMA:
+		p.avancar_passo()
+	tela._process(0.0)
+	tela.tocar_sinalizador(0, 5000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+31 Comida, +16 Ouro)")
+	var comida := p.economia.comida
+	var ouro := p.economia.ouro
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(p.ondas.iniciadas, 2)
+	assert_eq(p.economia.comida, comida + 31)
+	assert_eq(p.economia.ouro, ouro + 16)
+
+
 func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:
 	var tela := await _montar(1920, Fabrica.fase_de_teste(), 50)
 	for _i in 3:

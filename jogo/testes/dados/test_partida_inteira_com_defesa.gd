@@ -71,12 +71,12 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 	return lista
 
 
-## Três torres, e em cada rota uma tropa de 3 infantarias na frente e uma de 2 arqueiros atrás
-## (930 de Comida); o reforço fica no preset 1.
+## A primeira torre (300 dos 500 de Ouro) e, nas rotas do começo, uma tropa de 3 infantarias na frente
+## e uma de 2 arqueiros atrás (620 dos 700 de Comida); o reforço fica no preset 1. Mudou no #208: antes
+## as três torres e as tropas nas três rotas (900 de Ouro e 930 de Comida, dos 1000 de cada).
 func _montar_a_defesa(p: Partida) -> void:
-	for ponto: int in Roteiro.PONTOS_DE_TORRE:
-		assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
-	for rota in 3:
+	assert_eq(p.construir_torre(Roteiro.PONTOS_DE_TORRE[0]), Recusa.NENHUMA)
+	for rota: int in Roteiro.ROTAS_DO_COMECO:
 		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
 		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
@@ -84,13 +84,17 @@ func _montar_a_defesa(p: Partida) -> void:
 	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
 
 
-## Gasta o que tem: evolui a torre de menor nível enquanto o Ouro dá; reforça com o preset (ou com
-## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
+## Gasta o que tem: constrói as torres que faltam e, com as três, evolui a de menor nível, enquanto o
+## Ouro dá (`Roteiro.torre_a_comprar`); reforça com o preset (ou com Repetir, alternando) a rota com
+## menos unidades vivas, levando a bandeira à frente dela.
 func _gastar(p: Partida) -> void:
-	var torre := Roteiro.torre_a_evoluir(p)
-	while torre != null:
-		assert_eq(p.evoluir_torre(torre.ponto), Recusa.NENHUMA)
-		torre = Roteiro.torre_a_evoluir(p)
+	var ponto := Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
+	while ponto >= 0:
+		if p.torres.no_ponto(ponto) == null:
+			assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
+		else:
+			assert_eq(p.evoluir_torre(ponto), Recusa.NENHUMA)
+		ponto = Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
@@ -124,7 +128,7 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 		if com_defesa and n % GASTAR_A_CADA == 0 and n > 0:
 			_gastar(p)
 		if com_defesa and j.ordem == null and p.ondas.iniciadas == Roteiro.ONDA_DA_ORDEM:
-			j.ordem = Roteiro.escolher_a_ordem(p, ROTA_DA_ORDEM, _comprar_o_reforco.bind(p))
+			j.ordem = Roteiro.escolher_a_ordem(p, ROTA_DA_ORDEM, _comprar_a_tropa_da_ordem.bind(p))
 			if j.ordem.nao_dada == "":
 				mandada = p.tropas.por_id(j.ordem.tropa)
 				assert_eq(p.mover_tropa(j.ordem.tropa, Roteiro.ponto_da_rota(p, j.ordem.rota, Roteiro.ATRAS)), Recusa.NENHUMA)
@@ -152,9 +156,12 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 	return j
 
 
-## A compra da ordem de movimento sem tropa viva: o reforço (o preset 1), se a Comida der.
-static func _comprar_o_reforco(p: Partida) -> bool:
-	return Roteiro.cabe_o_reforco(p) and p.comprar_preset(0) == Recusa.NENHUMA
+## A compra da ordem de movimento sem tropa viva: `Roteiro.TROPA_DA_ORDEM`, se a Comida der.
+static func _comprar_a_tropa_da_ordem(p: Partida) -> bool:
+	var tropa: Array[FichaUnidade] = []
+	for id: StringName in Roteiro.TROPA_DA_ORDEM:
+		tropa.append(Catalogo.unidade(id))
+	return p.economia.comida >= Composicao.custo_de(tropa) and p.comprar_tropa(tropa) == Recusa.NENHUMA
 
 
 ## As flechas no ar contra unidades da tropa.
@@ -200,8 +207,22 @@ func test_a_partida_com_defesa_termina_antes_do_limite() -> void:
 
 
 func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
-	var r := _jogada_com_defesa().partida.registro
-	assert_eq(r.torres_construidas, 3)
+	var p := _jogada_com_defesa().partida
+	var r := p.registro
+	var torres := PackedStringArray()
+	var construidas_depois := 0
+	for comando in p.comandos:
+		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
+			torres.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
+		if comando.nome == &"construir_torre" and comando.passo > 0:
+			construidas_depois += 1
+	gut.p("torres: %s; compras de tropa %d; Comida e Ouro por abate %d e %d, por antecipação %d e %d" % [
+			", ".join(torres), r.tropas_compradas, r.comida_por_abate, r.ouro_por_abate,
+			r.comida_por_antecipacao, r.ouro_por_antecipacao])
+	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
+	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
+	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
+	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
@@ -313,9 +334,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# depois derrota na onda 3 no passo 4078. Antes 10 ondas, 537 abates ("23, 298, 0, 216") e nenhuma
 	# vida perdida; depois 3 ondas, 58 abates ("29, 19, 0, 10": 10 da torre) e as vidas perdidas por
 	# onda "0, 15, 4, 1" (a posição 0 é fora de onda): a onda 1, 30 infantarias pela rota B, já tira 15.
+	# Mudou no #208: economia com 700 de Comida e 500 de Ouro, sem renda e com o abate pela metade; o
+	# roteiro começa com uma torre (evoluída no passo 100) e tropas nas rotas B e A (620 de Comida), antes
+	# três torres e tropas nas três rotas (930). Continua derrota, mais cedo: passo, antes 4078, depois
+	# 3168; ondas, antes 3, depois 2; abates, antes 58 ("29, 19, 0, 10"), depois 21 ("10, 4, 0, 7": 7 da
+	# torre); vidas perdidas por onda, antes "0, 15, 4, 1", depois "0, 17, 3" (a onda 1 tira 17).
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 4078)
+	assert_eq(r.passos, 3168)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "29, 19, 0, 10")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 15, 4, 1")
+	assert_eq(p.ondas.iniciadas, 2)
+	assert_eq(r.valor_de("abates por fonte"), "10, 4, 0, 7")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 17, 3")
+	assert_eq(r.evolucoes_de_torre, 1)

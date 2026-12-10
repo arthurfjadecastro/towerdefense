@@ -145,6 +145,17 @@ func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
 	assert_eq(torre.pausa_entre_flechas, 0.15)
 
 
+## #208 (pedido do John): o abate rende a metade do que rendia, arredondada para cima; antes 15 e 8
+## (nível 1), 18 e 9 (nível 2), 20 e 10 (nível 3). Igual nas três linhas.
+func test_o_abate_rende_a_metade_arredondada_para_cima() -> void:
+	var por_nivel := { 1: [8, 4], 2: [9, 5], 3: [10, 5] }
+	for linha in ["infantaria", "arqueiro", "cavalaria"]:
+		for nivel: int in por_nivel:
+			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
+			assert_eq(ficha.comida_por_abate, por_nivel[nivel][0], "Comida por abate de %s" % ficha.id)
+			assert_eq(ficha.ouro_por_abate, por_nivel[nivel][1], "Ouro por abate de %s" % ficha.id)
+
+
 func test_todo_inimigo_fraco_tira_uma_vida() -> void:
 	# GDD §3.4: o inimigo comum tira 1 vida do castelo.
 	for id in Catalogo.INIMIGOS:

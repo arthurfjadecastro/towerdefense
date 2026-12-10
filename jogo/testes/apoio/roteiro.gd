@@ -80,10 +80,22 @@ const ATRAS := 0.7
 const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
 ## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
 const ONDA_DA_ORDEM := 5
-## Uma torre por rota: os pontos 0 (rota A), 1 (rota C) e 2 (rota B); o Ouro inicial paga três torres.
+## A tropa que o roteiro compra para a ordem quando nenhuma está viva: a menor tropa válida, 2 arqueiros
+## (100 de Comida). Mudou no #208: antes o reforço (2 infantarias e 2 arqueiros, 240 de Comida); sem
+## renda e com o abate pela metade, na onda 5 da fase de ensaio nenhuma tropa estava viva e a Comida
+## (164 no teste da partida) não pagava o reforço.
+const TROPA_DA_ORDEM := [&"arqueiro", &"arqueiro"]
+## Uma torre por rota: os pontos 2 (rota B), 0 (rota A) e 1 (rota C), construídos nesta ordem.
 ## Mudou no #202: cada torre passou a alcançar uma rota só (junto à borda dela, raio 4,5), antes os
 ## pontos 1, 2 e 3 (que alcançavam as três rotas), depois 0, 1 e 2.
-const PONTOS_DE_TORRE := [0, 1, 2]
+## Mudou no #208: o Ouro inicial (500) paga uma torre só, antes três no começo; depois a do ponto 2 no
+## começo (a onda 1 vem pela rota B) e as outras quando o Ouro dos abates der (`torre_a_comprar`). Nas
+## partidas de teste o Ouro da fase paga a segunda torre, não a terceira.
+const PONTOS_DE_TORRE := [2, 0, 1]
+## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
+## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930). A rota C, por onde a onda 2
+## também vem, recebe o primeiro reforço (`rota_mais_fraca`), pago com a Comida dos abates da onda 1.
+const ROTAS_DO_COMECO := [1, 0]
 
 
 static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
@@ -158,6 +170,29 @@ static func torre_a_evoluir(p: Partida) -> Torre:
 		if escolhida == null or torre.nivel < escolhida.nivel:
 			escolhida = torre
 	return escolhida
+
+
+## O primeiro dos `pontos`, na ordem, ainda sem torre; -1 se todos têm.
+static func ponto_sem_torre(p: Partida, pontos: Array) -> int:
+	for ponto: int in pontos:
+		if p.torres.no_ponto(ponto) == null:
+			return ponto
+	return -1
+
+
+## O ponto em que o roteiro compra torre agora, construindo ou evoluindo; -1 se nenhum (#208). Cada torre
+## construída evolui uma vez antes de a próxima ser construída (com 500 de Ouro cabem a primeira torre e
+## a evolução dela); depois constrói a seguinte dos `pontos`, na ordem; com todas construídas, evolui a de
+## menor nível. Se o Ouro não dá a compra da vez, espera juntar para ela (o Ouro vem dos abates).
+static func torre_a_comprar(p: Partida, pontos: Array) -> int:
+	for torre in p.torres.construidas:
+		if torre.nivel == 0:
+			return torre.ponto if p.recusa_de_evoluir_torre(torre.ponto) == Recusa.NENHUMA else -1
+	var vazio := ponto_sem_torre(p, pontos)
+	if vazio >= 0:
+		return vazio if p.recusa_de_construir_torre(vazio) == Recusa.NENHUMA else -1
+	var torre := torre_a_evoluir(p)
+	return torre.ponto if torre != null else -1
 
 
 ## A Comida paga o reforço (o preset 1).

@@ -26,8 +26,10 @@ const ROTA_DA_ORDEM := 1
 const DESTINO_DA_ORDEM := 0.8
 ## Só as rotas A e B recebem tropas; das torres (pontos 0, 2 e 3), só a do ponto 3 alcança o fim da
 ## rota C: inimigos passam por ela, para o registro ter vidas perdidas por rota e por onda a conferir.
+## Mudou no #208: as torres são construídas nesta ordem, a primeira no começo (o Ouro inicial, 500, paga
+## uma) e as outras com o Ouro dos abates (`Roteiro.torre_a_comprar`); antes as três no começo.
 const ROTAS_DEFENDIDAS := [0, 1]
-const PONTOS_DE_TORRE := [0, 2, 3]
+const PONTOS_DE_TORRE := [2, 0, 3]
 ## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
 const AMOSTRA_A_CADA := 200
 const INFANTARIA := 0
@@ -42,13 +44,14 @@ const COMPRAS_DA_DEFESA := 4
 const QUADROS_PARADO := 5
 ## Quanto os nós fora das três reservas de peças crescem do começo ao fim da partida: peças que têm dono,
 ## criadas no primeiro uso e depois reaproveitadas, ou que seguem o jogo. +26 traços da rota tracejada do
-## sinalizador (#206, a rota mais longa tocada), +6 faixas do caminho da tropa da ordem de movimento (da
-## frente da rota A à rota B), +3 torres construídas; -1 sinalizador, que some no fim. As linhas até o
-## atirador (`DesenhoDosAvisos`, uma por tropa sob flechas ao mesmo tempo, reaproveitadas) ficam fora
-## desta conta: são uma reserva que cresce até o pico de uso, e o pico muda com o equilíbrio; o teste
-## soma as criadas e confere que não passam do pico amostrado (`Picos.linhas_ate_o_atirador`). Um nó a
-## mais do que isso no fim é nó sem dono.
-const CRESCIMENTO_FORA_DAS_RESERVAS := 34
+## sinalizador (#206, a rota mais longa tocada), até +6 faixas do caminho da tropa da ordem de movimento
+## (da frente da rota A à rota B), -1 sinalizador, que some no fim; e +1 por torre construída, que o
+## teste soma pelo registro (mudou no #208: antes +3 torres fixas, as três do começo, e a constante 34). As
+## linhas até o atirador (`DesenhoDosAvisos`, uma por tropa sob flechas ao mesmo tempo, reaproveitadas)
+## ficam fora desta conta: são uma reserva que cresce até o pico de uso, e o pico muda com o equilíbrio;
+## o teste soma as criadas e confere que não passam do pico amostrado (`Picos.linhas_ate_o_atirador`). Um
+## nó a mais do que isso no fim é nó sem dono.
+const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 31
 
 var _vp: SubViewport
 
@@ -135,9 +138,10 @@ class Jogo:
 	## Quantas vezes as torres foram amostradas (a cada 200 passos) e as que, numa amostra, não tinham
 	## ponto tocável: "ponto tal no passo tal".
 	var amostras := 0
-	## Pares torre/amostra conferidos e amostras em que as três torres já estavam construídas.
+	## Pares torre/amostra conferidos e amostras em que mais de uma torre já estava construída (#208: o
+	## roteiro constrói a segunda torre com o Ouro dos abates).
 	var pares := 0
-	var amostras_com_tres_torres := 0
+	var amostras_com_mais_de_uma_torre := 0
 	var proxima_amostra := 0
 	var torres_sem_toque: PackedStringArray = []
 
@@ -238,15 +242,21 @@ static func _desenho_dos_avisos(tela: TelaPartida) -> DesenhoDosAvisos:
 	return tela.get_node("DesenhoDosAvisos") as DesenhoDosAvisos
 
 
-## A compra da ordem de movimento sem tropa viva: o reforço montado nas cartas, se a Comida der. Sem
-## tropa viva, nenhuma disputa o toque no castelo, que abre o painel no mesmo quadro.
-func _comprar_o_reforco_pelo_painel(tela: TelaPartida) -> bool:
-	if not _cabe_o_reforco(tela):
+## A compra da ordem de movimento sem tropa viva: `Roteiro.TROPA_DA_ORDEM` montada nas cartas (a carta de
+## cada tropa está na ordem de `Catalogo.TROPAS`), se a Comida der. Sem tropa viva, nenhuma disputa o
+## toque no castelo, que abre o painel no mesmo quadro. Mudou no #208: antes o reforço.
+func _comprar_a_tropa_da_ordem_pelo_painel(tela: TelaPartida) -> bool:
+	var cartas: Array[int] = []
+	var custo := 0
+	for id: StringName in Roteiro.TROPA_DA_ORDEM:
+		cartas.append(Catalogo.TROPAS.find(id))
+		custo += Catalogo.unidade(id).custo_comida
+	if tela.partida.economia.comida < custo:
 		return false
 	var antes := tela.partida.registro.tropas_compradas
 	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
-	MontagemPelaTela.montar_e_comprar(tela, REFORCO, _tocar_no_botao)
+	MontagemPelaTela.montar_e_comprar(tela, cartas, _tocar_no_botao)
 	_apertar(tela, "BotaoFecharCastelo")
 	return tela.partida.registro.tropas_compradas > antes
 
@@ -290,8 +300,8 @@ func _amostrar_as_torres(tela: TelaPartida, j: Jogo) -> void:
 		return
 	j.proxima_amostra = passo + AMOSTRA_A_CADA
 	j.amostras += 1
-	if tela.partida.torres.construidas.size() == PONTOS_DE_TORRE.size():
-		j.amostras_com_tres_torres += 1
+	if tela.partida.torres.construidas.size() > 1:
+		j.amostras_com_mais_de_uma_torre += 1
 	for torre in tela.partida.torres.construidas:
 		j.pares += 1
 		if not _torre_tocavel(tela, torre):
@@ -306,11 +316,12 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 	_apertar(tela, "BotaoFecharCard")
 
 
-## Três torres; nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás.
+## A primeira torre (300 dos 500 de Ouro); nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás
+## (620 dos 700 de Comida). Mudou no #208: antes as três torres (900 de Ouro, dos 1000).
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
-	for indice: int in PONTOS_DE_TORRE:
-		await _comprar_no_card(tela, indice)
+	await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
+	assert_not_null(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]), "a primeira torre foi construída pelo card")
 	for rota: int in ROTAS_DEFENDIDAS:
 		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
@@ -322,19 +333,22 @@ func _sinalizador(tela: TelaPartida) -> Button:
 	return tela.get_node("%Sinalizadores").get_child(0)
 
 
-## Evolui pelo card a torre de menor nível enquanto o Ouro dá, tocando no centro dela, com as tropas
-## onde estiverem; reforça (montando nas cartas ou por Repetir, alternando) a rota com menos unidades
-## vivas, levando a bandeira à frente dela.
+## Compra torre pelo card enquanto o Ouro dá (`Roteiro.torre_a_comprar`: constrói no ponto vazio ou evolui
+## tocando no centro da torre, com as tropas onde estiverem); reforça (montando nas cartas ou por
+## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
 func _gastar(tela: TelaPartida) -> void:
 	var p := tela.partida
-	var torre := Roteiro.torre_a_evoluir(p)
-	while torre != null:
-		var nivel := torre.nivel
-		await _comprar_no_card(tela, torre.ponto)
-		assert_eq(torre.nivel, nivel + 1, "a torre do ponto %d evoluiu pelo card" % torre.ponto)
-		if torre.nivel == nivel:
+	var ponto_da_torre := Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
+	while ponto_da_torre >= 0:
+		var torre := p.torres.no_ponto(ponto_da_torre)
+		var nivel := torre.nivel if torre != null else -1
+		await _comprar_no_card(tela, ponto_da_torre)
+		torre = p.torres.no_ponto(ponto_da_torre)
+		var agora := torre.nivel if torre != null else -1
+		assert_eq(agora, nivel + 1, "a torre do ponto %d foi construída ou evoluiu pelo card" % ponto_da_torre)
+		if agora == nivel:
 			break
-		torre = Roteiro.torre_a_evoluir(p)
+		ponto_da_torre = Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
 	if not _cabe_o_reforco(tela):
 		return
 	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
@@ -384,7 +398,7 @@ func _antecipar_se_for_a_hora(tela: TelaPartida) -> void:
 ## A ordem de movimento pela tela: a tropa que `Roteiro.escolher_a_ordem` escolhe (sem tropa viva, uma
 ## comprada na hora pelo painel) é tocada para selecionar, e o chão da rota de destino, para mandá-la.
 func _dar_a_ordem_de_movimento(tela: TelaPartida) -> void:
-	var ordem := Roteiro.escolher_a_ordem(tela.partida, ROTA_DA_ORDEM, _comprar_o_reforco_pelo_painel.bind(tela))
+	var ordem := Roteiro.escolher_a_ordem(tela.partida, ROTA_DA_ORDEM, _comprar_a_tropa_da_ordem_pelo_painel.bind(tela))
 	assert_eq(ordem.nao_dada, "", "a ordem de movimento não foi dada: %s" % ordem.nao_dada)
 	if ordem.nao_dada != "":
 		return
@@ -504,7 +518,18 @@ func test_a_fase_vai_ate_a_tela_de_resultado() -> void:
 func test_os_comandos_entraram_pela_tela() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var r := j.tela.partida.registro
-	assert_eq(r.torres_construidas, PONTOS_DE_TORRE.size())
+	var torres := PackedStringArray()
+	var construidas_depois := 0
+	for comando in j.tela.partida.comandos:
+		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
+			torres.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
+		if comando.nome == &"construir_torre" and comando.passo > 0:
+			construidas_depois += 1
+	gut.p("torres pela tela: %s; compras de tropa %d" % [", ".join(torres), r.tropas_compradas])
+	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
+	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
+	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
+	assert_gt(construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
 	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)
@@ -573,24 +598,30 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 
 ## Em nenhum momento da partida uma torre construída ficou sem ponto onde o dedo a toque (T9, #163):
 ## as tropas em fileira ao lado dela não a cobrem.
+## Mudou no #208: com 500 de Ouro o roteiro começa com uma torre e constrói a segunda com o Ouro dos
+## abates (no passo 8600 de uns 14900); a terceira não chega. Antes "mais de 40 amostras com as três
+## torres" e "mais de 120 pares" (as três desde o começo); depois 75 amostras, 32 com duas torres e 107
+## pares: "mais de 20 com mais de uma torre" e "mais de 90 pares".
 func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
 	var j: Jogo = await _jogo_pronto()
+	gut.p("amostras %d, com mais de uma torre %d, pares %d" % [j.amostras, j.amostras_com_mais_de_uma_torre, j.pares])
 	assert_gt(j.amostras, 40, "a partida foi amostrada a cada %d passos" % AMOSTRA_A_CADA)
-	assert_gt(j.amostras_com_tres_torres, 40, "quase toda amostra tem as três torres construídas")
-	assert_gt(j.pares, 120, "pares torre/amostra conferidos")
+	assert_gt(j.amostras_com_mais_de_uma_torre, 20, "boa parte das amostras tem mais de uma torre construída")
+	assert_gt(j.pares, 90, "pares torre/amostra conferidos")
 	assert_eq(j.torres_sem_toque, PackedStringArray(), "torres sem ponto tocável")
 
 
 ## A tela não vaza nó: o que cresce sem dono aparece fora das reservas. Até o #207 o teste pedia "nós no
 ## fim até o dobro do começo"; com o triplo de inimigos (#207) as reservas de peças, que crescem até o
 ## pico de uso e nunca encolhem, passaram desse limite sem vazar nada. Agora: fora das reservas, o fim
-## só tem o crescimento explicado em `CRESCIMENTO_FORA_DAS_RESERVAS`; cada reserva não passa do pico de
-## uso amostrado a cada quadro (uma peça por inimigo, unidade, número de tropa, corpo ou flecha; ver
-## `Picos`, que explica por que os corpos contam).
+## só tem o crescimento explicado em `CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES`, mais as torres; cada
+## reserva não passa do pico de uso amostrado a cada quadro (uma peça por inimigo, unidade, número de
+## tropa, corpo ou flecha; ver `Picos`, que explica por que os corpos contam).
 func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var linhas := j.avisos_no_fim - j.avisos_no_comeco
-	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + CRESCIMENTO_FORA_DAS_RESERVAS + linhas,
+	var crescimento := CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES + j.tela.partida.registro.torres_construidas
+	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + crescimento + linhas,
 			"nós fora das reservas: %d no começo, %d no fim, %d linhas até o atirador" % [j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim, linhas])
 	assert_lte(linhas, j.picos.linhas_ate_o_atirador, "linhas até o atirador até o pico de linhas visíveis")
 	assert_gt(j.picos.limite_dos_inimigos(), 0, "a partida teve inimigos")
