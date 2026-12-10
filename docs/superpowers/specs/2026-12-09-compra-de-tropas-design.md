@@ -73,6 +73,12 @@ O painel continua preso à base da tela, 96 acima dela, abrindo por cima do mapa
 
 Ao comprar: a tropa é criada como hoje, as vagas se esvaziam e o painel continua aberto (como hoje), pronto para a próxima.
 
+### Decisões do John depois deste desenho (10/12/2026)
+
+- **Pedido #220, opção A (registrada):** Repetir carrega a última tropa nos lugares; a compra é pelo botão. É o que este desenho já dizia.
+- **Pedido #221, opção B (registrada):** os presets saem do Marco 1. "Simples para testar o básico: só as tropas em cartas; tocar na carta preenche um lugar e tocar no lugar remove. Presets ficam para depois." **Onde este desenho fala da faixa de presets e do "Salvar preset" no painel, vale o contrário:** o painel não tem presets. As regras de preset do núcleo, os dados e o formato gravado ficam como estão, sem uso na tela, para o replay de partidas antigas e para voltarem depois.
+- Também saiu deste desenho, na revisão: o aviso do portão não ocupa mais o lugar dos 10 lugares; vira a segunda linha do botão Comprar tropa ("Tropa no portão: feche e toque nela"). E o botão ligado tem o destaque dourado da aba selecionada.
+
 ### Com o John (pedidos de resposta, sem parar a construção)
 
 - **Repetir:** construído "carrega a última tropa nos lugares; a compra é pelo botão". Alternativas: sair, ou continuar comprando na hora (contra o critério 5).
