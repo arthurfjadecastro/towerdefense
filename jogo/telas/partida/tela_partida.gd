@@ -234,8 +234,8 @@ func _atualizar_tropas() -> void:
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
 ## um toque só abre o painel da próxima onda e traceja a rota tocada (#206), nesta ordem: abre o
 ## painel (o tracejado de antes já saiu pelo sinal de visibilidade do painel quando ele fechou; com o
-## painel já aberto noutra rota, o tracejado só troca de rota), atualiza o conteúdo e, só com o painel
-## de fato aberto, mostra o tracejado da rota tocada. `agora_ms` vem do botão (relógio de parede).
+## painel já aberto noutra rota, o tracejado só troca de rota), atualiza o conteúdo e mostra o
+## tracejado da rota tocada. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
@@ -247,8 +247,7 @@ func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	else:
 		_paineis.abrir(DonoDosPaineis.PainelAberto.ONDA)
 		_atualizar_painel()
-		if _painel_da_onda.visible:
-			desenho_da_rota_da_onda.mostrar(rota)
+		desenho_da_rota_da_onda.mostrar(rota)
 
 
 ## A partida decide se começa a primeira onda ou antecipa a próxima, e pode recusar (pausa, fim de
