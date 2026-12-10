@@ -69,7 +69,7 @@ Toda tropa comprada nasce no portão do castelo e fica parada ali até você man
 1. Toque no castelo (na muralha ou na etiqueta **Castelo**). O painel abre na aba **Tropas**. A aba **Evoluções** só avisa que vem depois.
 2. Toque nas cartas para montar a tropa. Cada toque põe uma unidade no primeiro dos 10 lugares que estiver vazio, com o nome e a cor dela. A linha de cima dos lugares (1 a 5) é a fileira da frente.
 3. Quer tirar uma unidade? Toque no lugar dela (o que tem o **×**). O lugar fica vazio e a próxima unidade escolhida entra nele.
-4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, **A tropa espera no portão**.
+4. Toque no botão **Comprar tropa**. Só ele compra, e só aí a Comida é gasta. Ele mostra o preço e, embaixo, **A tropa espera no portão**. Quando dá para comprar (2 a 10 unidades e Comida suficiente), o botão fica **azul**, uma cor que nenhum outro botão do painel usa; com os lugares vazios, com 1 unidade ou sem Comida, ele fica apagado.
 5. Quando não dá para comprar, o botão fica apagado e diz o que falta: **Escolha 2 unidades**, **Escolha mais 1 unidade** ou **Falta Comida**.
 6. A tropa sai com as unidades na ordem dos lugares, sem os vazios.
 7. Depois da compra, embaixo do **Comprar tropa** aparece o aviso **Tropa no portão: feche e toque nela**. Toque em **Fechar** (ou num lugar vazio do mapa, acima do painel), toque na tropa no portão e depois na rota para onde quer mandá-la. Com várias tropas no portão, cada uma pode ir para uma rota diferente.

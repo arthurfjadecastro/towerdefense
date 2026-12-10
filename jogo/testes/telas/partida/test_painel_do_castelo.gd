@@ -561,20 +561,121 @@ func _fundo_do_botao(nome: String) -> Color:
 	return (botao.get_theme_stylebox("disabled" if botao.disabled else "normal") as StyleBoxFlat).bg_color
 
 
+const COMPRAR := "BotaoComprarTropa"
+const ESTADOS_DO_ACESO := [&"normal", &"hover", &"pressed", &"focus"]
+
+
+func _estilo_do_botao(nome: String, estado: StringName) -> StyleBoxFlat:
+	return (_no(nome) as Button).get_theme_stylebox(estado) as StyleBoxFlat
+
+
+## Luminância relativa (WCAG) e razão de contraste entre duas cores.
+func _luminancia(cor: Color) -> float:
+	var canais: Array[float] = []
+	for v in [cor.r, cor.g, cor.b]:
+		canais.append(v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4))
+	return 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2]
+
+
+func _contraste(a: Color, b: Color) -> float:
+	var la := _luminancia(a)
+	var lb := _luminancia(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## Menor distância entre dois matizes no círculo, em graus.
+func _distancia_de_matiz(a: Color, b: Color) -> float:
+	var d := absf(a.h - b.h)
+	return minf(d, 1.0 - d) * 360.0
+
+
+func test_o_comprar_tropa_aceso_tem_cor_propria() -> void:
+	_montar()
+	var apagado := _fundo_do_botao(COMPRAR)
+	_tocar_carta(0, 2)
+	assert_false(_no(COMPRAR).disabled)
+	var aceso := _fundo_do_botao(COMPRAR)
+	var aba := _painel.cor_de_fundo_da_aba(PainelDoCastelo.Aba.TROPAS)
+	assert_true(_painel.aba_em_destaque(PainelDoCastelo.Aba.TROPAS), "a aba selecionada continua dourada")
+	assert_ne(aceso, aba, "não é a cor da aba")
+	assert_ne(aceso, apagado, "não é a cor do apagado")
+	assert_ne(aceso, _fundo_do_botao("BotaoLimpar"), "não é a cor dos outros botões")
+	assert_gt(_distancia_de_matiz(aceso, aba), 60.0, "matiz longe da aba")
+	for linha in [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA]:
+		assert_gt(_distancia_de_matiz(aceso, CoresDasUnidades.de(linha)), 60.0, "matiz longe do lugar da linha %d" % linha)
+	# E os lugares ocupados de verdade mostram essas cores, não a do botão.
+	_tocar_carta(1)
+	_tocar_carta(2)
+	for i in 4:
+		assert_gt(_distancia_de_matiz(aceso, _painel.cor_de_fundo_do_lugar(i)), 60.0, "lugar %d" % i)
+
+
+func test_a_letra_do_botao_aceso_tem_contraste() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	for rotulo in ["Acao", "Detalhe"]:
+		var letra := _linha(rotulo).get_theme_color("font_color")
+		for estado in ESTADOS_DO_ACESO:
+			var fundo := _estilo_do_botao(COMPRAR, estado).bg_color
+			assert_gte(_contraste(letra, fundo), 4.5, "%s no estado %s" % [rotulo, estado])
+
+
+func test_apagado_com_lugares_vazios_com_uma_unidade_sem_comida_e_depois_da_compra() -> void:
+	_montar()
+	var cor_do_aceso := PainelDoCastelo.COR_DO_COMPRAR_ACESO
+	assert_true(_no(COMPRAR).disabled, "lugares vazios")
+	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
+	_tocar_carta(0)
+	assert_true(_no(COMPRAR).disabled, "uma unidade")
+	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
+	_tocar_carta(0, 1)
+	assert_false(_no(COMPRAR).disabled)
+	assert_eq(_fundo_do_botao(COMPRAR), cor_do_aceso, "duas unidades e Comida")
+	_painel.atualizar(10, false, 0)
+	assert_true(_no(COMPRAR).disabled, "sem Comida")
+	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
+	_painel.atualizar(1000, false, 0)
+	assert_eq(_fundo_do_botao(COMPRAR), cor_do_aceso)
+	_comprar()
+	_painel.limpar_montagem()
+	assert_true(_no(COMPRAR).disabled, "depois da compra")
+	assert_ne(_fundo_do_botao(COMPRAR), cor_do_aceso)
+
+
+func test_pressionado_e_com_foco_continuam_na_cor_do_aceso() -> void:
+	_montar()
+	_tocar_carta(0, 2)
+	var dourado := PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE
+	var aceso := _fundo_do_botao(COMPRAR)
+	for estado in ESTADOS_DO_ACESO:
+		var fundo := _estilo_do_botao(COMPRAR, estado).bg_color
+		assert_ne(fundo, dourado, "%s não é dourado" % estado)
+		assert_gt(_distancia_de_matiz(fundo, dourado), 60.0, "%s longe do dourado" % estado)
+		assert_lt(absf(fundo.h - aceso.h) * 360.0, 10.0, "%s é o mesmo azul" % estado)
+		assert_gt(fundo.get_luminance(), 0.1, "%s não é o escuro" % estado)
+	assert_gt(_estilo_do_botao(COMPRAR, &"hover").bg_color.get_luminance(), aceso.get_luminance(), "hover clareia")
+	assert_lt(_estilo_do_botao(COMPRAR, &"pressed").bg_color.get_luminance(), aceso.get_luminance(), "pressed escurece")
+	# Apagado de novo: os estilos do tema voltam.
+	_painel.atualizar(10, false, 0)
+	for estado in ESTADOS_DO_ACESO:
+		assert_ne(_estilo_do_botao(COMPRAR, estado).bg_color, aceso, "%s volta ao tema" % estado)
+
+
 func test_comprar_ligado_fica_em_destaque_e_desligado_nao() -> void:
 	_montar()
-	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_ne(_fundo_do_botao("BotaoComprarTropa"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "desligado")
+	var aceso := PainelDoCastelo.COR_DO_COMPRAR_ACESO
+	assert_true(_no(COMPRAR).disabled)
+	assert_ne(_fundo_do_botao(COMPRAR), aceso, "desligado")
 	_tocar_carta(0, 2)
-	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_fundo_do_botao("BotaoComprarTropa"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "ligado")
-	assert_eq(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DA_ABA_EM_DESTAQUE, "letra escura")
+	assert_false(_no(COMPRAR).disabled)
+	assert_eq(_fundo_do_botao(COMPRAR), aceso, "ligado")
+	assert_eq(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DO_COMPRAR_ACESO, "letra clara")
 	assert_false(_no("BotaoLimpar").disabled)
-	assert_ne(_fundo_do_botao("BotaoLimpar"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "Limpar")
+	assert_ne(_fundo_do_botao("BotaoLimpar"), aceso, "Limpar")
 	_painel.atualizar(100, false, 0)
-	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_ne(_fundo_do_botao("BotaoComprarTropa"), PainelDoCastelo.COR_DA_ABA_EM_DESTAQUE, "desligado de novo")
-	assert_ne(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DA_ABA_EM_DESTAQUE)
+	assert_true(_no(COMPRAR).disabled)
+	assert_ne(_fundo_do_botao(COMPRAR), aceso, "desligado de novo")
+	assert_ne(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DO_COMPRAR_ACESO)
 
 
 ## O `text` do Comprar tropa só guarda as duas linhas: quem desenha são os rótulos de dentro. Em

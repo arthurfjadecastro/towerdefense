@@ -61,9 +61,16 @@ const FUNCAO_DA_LINHA := {
 	FichaUnidade.Linha.CAVALARIA: "Reação rápida",
 }
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
-## A aba selecionada e o Comprar tropa ligado: o dourado da borda dos botões, cheio, com a letra escura.
+## A aba selecionada: o dourado da borda dos botões, cheio, com a letra escura.
 const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
 const COR_DO_TEXTO_DA_ABA_EM_DESTAQUE := Color(0.12, 0.1, 0.08)
+## O Comprar tropa aceso (#234): azul, longe em matiz do dourado da aba e das cores dos lugares ocupados.
+## Pressionado escurece e hover clareia um pouco; o foco fica como o normal.
+const COR_DO_COMPRAR_ACESO := Color(0.16, 0.42, 0.78)
+const COR_DO_COMPRAR_ACESO_COM_HOVER := Color(0.19, 0.45, 0.81)
+const COR_DO_COMPRAR_ACESO_PRESSIONADO := Color(0.12, 0.34, 0.68)
+## Branco puro: a letra clara do painel dá 4,61:1 no azul normal, mas cai abaixo de 4,5:1 no hover.
+const COR_DO_TEXTO_DO_COMPRAR_ACESO := Color.WHITE
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
@@ -82,6 +89,8 @@ var _pode_repetir_agora := false
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
 var _estilo_em_destaque: StyleBox
+## Estilos do Comprar tropa aceso por estado (normal, hover, pressed, focus), feitos uma vez.
+var _estilos_do_comprar_aceso := {}
 var _conteudo_das_tropas: VBoxContainer
 var _conteudo_das_evolucoes: VBoxContainer
 var _lugares: LugaresDaMontagem
@@ -273,8 +282,12 @@ func _atualizar_o_comprar() -> void:
 	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
 	if pode != _comprar_em_destaque:
 		_comprar_em_destaque = pode
-		_destacar(_botao_comprar, pode, false)
-		var letra := COR_DO_TEXTO_DA_ABA_EM_DESTAQUE if pode else COR_DO_TEXTO_DA_CARTA
+		for estado in _estilos_do_comprar_aceso:
+			if pode:
+				_botao_comprar.add_theme_stylebox_override(estado, _estilos_do_comprar_aceso[estado])
+			else:
+				_botao_comprar.remove_theme_stylebox_override(estado)
+		var letra := COR_DO_TEXTO_DO_COMPRAR_ACESO if pode else COR_DO_TEXTO_DA_CARTA
 		for rotulo in [_acao_do_comprar, _destino_do_comprar]:
 			rotulo.add_theme_color_override("font_color", letra)
 
@@ -348,8 +361,8 @@ func _fundo_de(botao: Button) -> Color:
 	return estilo.bg_color
 
 
-## O fundo dourado cheio (a aba selecionada, o Comprar tropa ligado), ou o do tema. Com `letra`, a
-## letra do botão fica escura; o Comprar tropa não usa: a letra dele é a dos rótulos de dentro, e a do
+## O fundo dourado cheio (a aba selecionada), ou o do tema. Com `letra`, a letra do botão fica escura
+## (o Comprar tropa tem estilos próprios, `_estilos_do_comprar_aceso`; a letra dele é a dos rótulos de dentro, e a do
 ## botão fica transparente (`_esconder_o_texto_do_botao`).
 func _destacar(botao: Button, em_destaque: bool, letra := true) -> void:
 	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
@@ -402,8 +415,22 @@ func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	_botao_repetir.pressed.connect(_ao_tocar_em_repetir)
 	_botao_comprar = _botao("BotaoComprarTropa", "", acoes, dono)
 	_botao_comprar.size_flags_stretch_ratio = PESO_DO_COMPRAR
+	_montar_os_estilos_do_comprar_aceso(_botao_comprar)
 	_texto_em_duas_linhas(_botao_comprar)
 	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
+
+
+func _montar_os_estilos_do_comprar_aceso(botao: Button) -> void:
+	var cores := {
+		&"normal": COR_DO_COMPRAR_ACESO, &"focus": COR_DO_COMPRAR_ACESO,
+		&"hover": COR_DO_COMPRAR_ACESO_COM_HOVER, &"pressed": COR_DO_COMPRAR_ACESO_PRESSIONADO,
+	}
+	for estado in cores:
+		var estilo: StyleBox = botao.get_theme_stylebox("normal", "Button").duplicate()
+		if estilo is StyleBoxFlat:
+			estilo.bg_color = cores[estado]
+			estilo.border_color = cores[estado]
+		_estilos_do_comprar_aceso[estado] = estilo
 
 
 func _montar_as_evolucoes(pai: Control, dono: Node) -> void:
