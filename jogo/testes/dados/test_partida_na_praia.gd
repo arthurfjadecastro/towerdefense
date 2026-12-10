@@ -212,12 +212,16 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	assert_eq(a[2], b[2])
 
 
-## Torres nos pontos 0 e 3 e a primeira onda chamada, sem tropas; 2000 passos.
+## Mudou no #202: cada torre alcança uma rota só, e a onda 1 vem só pela rota B. Antes torres nos
+## pontos 0 e 3 (que alcançavam a rota B); depois uma torre no ponto 2, junto à rota B, evoluída duas
+## vezes no começo (300 + 150 + 300 de Ouro, dos 1000 iniciais). A primeira onda chamada, sem tropas;
+## 2000 passos ou até o fim.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(0), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(3), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 2000, acoes)
@@ -227,10 +231,19 @@ func _praia_com_torres() -> Partida:
 func test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel() -> void:
 	var a := _praia_com_torres()
 	var b := _praia_com_torres()
-	assert_eq(a.relogio.passo, 2000)
-	assert_gt(a.registro.abates, 0)
+	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], 0, "a torre abate")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
-	assert_eq(a.registro.valor_de("torres construídas"), "2")
+	assert_eq(a.registro.valor_de("torres construídas"), "1")
+	assert_eq(a.registro.evolucoes_de_torre, 2)
+	# Âncoras de regressão. Mudou no #202 (torre com metade do raio e do ataque, uma rota por torre):
+	# antes torres nos pontos 0 e 3, em curso no passo 2000 com 12 vidas, 16 abates da torre e
+	# chegadas "0, 8, 0"; depois uma torre no ponto 2 evoluída duas vezes: em curso no passo 2000, 4
+	# vidas, 6 abates da torre, 1014,5 de dano da torre e chegadas "0, 16, 0".
+	assert_eq(a.relogio.passo, 2000)
+	assert_eq(a.vidas, 4)
+	assert_eq(a.registro.abates, 6)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1014.5")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 16, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
