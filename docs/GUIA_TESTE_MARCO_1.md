@@ -19,7 +19,7 @@
 
 ## O que dá para fazer nesta versão
 
-- Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
+- Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
 - Carregar de novo a última tropa (Repetir). Os presets saíram do Marco 1 (decisão do pedido #221).
 - A tropa comprada nasce no portão do castelo e espera ali até você mandá-la para outro lugar. Não há bandeira nesta versão (#233; veja "Onde a tropa nova fica", abaixo).
@@ -50,6 +50,15 @@
 A rota da próxima onda não muda mais de cor: só o sinalizador mostra onde a onda entra. O tracejado fica enquanto o painel da onda está aberto e some quando ele fecha (**Fechar**, toque num lugar vazio, abrir o castelo ou um card de torre, tocar numa tropa, **Pausa**, a onda começar, o sinalizador sumir sozinho, o fim da partida). Some também quando a próxima onda muda e não usa mais aquela rota. Com uma onda em mais de uma rota, tocar no sinalizador de outra rota passa o tracejado para ela.
 
 Prepare a defesa antes: a renda de Comida e Ouro só começa com a primeira onda.
+
+### Como os inimigos entram (#207)
+
+- Cada onda tem o triplo de inimigos de antes: de 30 (onda 1) a 69 (onda 10), 537 na fase.
+- Eles entram em blocos de até 5 inimigos iguais, que entram juntos, lado a lado, e andam juntos.
+- Em cada rota, os blocos saem em intervalos iguais ao longo dos 75 segundos da onda: o primeiro quando a onda começa e o último pouco antes da onda seguinte. Exemplo: a onda 1 tem 30 infantarias na rota B, em 6 blocos de 5, um a cada 12,5 segundos.
+- Cada rota tem o seu ritmo: a rota com menos blocos os solta mais espaçados.
+- A onda antecipada começa a soltar os blocos dela na hora, junto com os que ainda faltam da onda anterior.
+- Por isso quase sempre há inimigo no mapa até a onda seguinte. Se ficar lento com muitos inimigos, anote a onda.
 
 ### Onde a tropa nova fica
 
