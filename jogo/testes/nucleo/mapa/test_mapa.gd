@@ -484,11 +484,11 @@ func test_centro_informado_em_zero_continua_informado() -> void:
 	assert_eq(Mapa.new(f).centro_do_castelo, Vector2.ZERO)
 
 
-## Longe das laterais (a mais de meia largura do bloco de uma tropa, 2,5 u): o próprio ponto. Perto
-## delas, ver `test_meia_lua_toque_perto_da_lateral_para_a_meia_largura_do_bloco`.
+## Longe das laterais (a mais de meia largura da vaga de uma tropa, 2,75 u): o próprio ponto. Perto
+## delas, ver `test_meia_lua_toque_perto_da_lateral_para_a_meia_largura_da_vaga`.
 func test_meia_lua_toque_dentro_e_o_proprio_ponto() -> void:
 	var meia_lua := Mapa.new(_fase_em_meia_lua())
-	for ponto in [Vector2(0, 31), Vector2(17.5, 39), Vector2(-17.5, 39), Vector2(-10, 35), Vector2(0, 40)]:
+	for ponto in [Vector2(0, 31), Vector2(17.25, 39), Vector2(-17.25, 39), Vector2(-10, 35), Vector2(0, 40)]:
 		var p := meia_lua.posicao_mais_proxima(ponto)
 		assert_true(p.esta_no_castelo(), "%s no castelo" % ponto)
 		Ajuda.assert_vetor(self, p.ponto, ponto)
@@ -570,18 +570,18 @@ func test_meia_lua_problema_centro_fora_dos_limites() -> void:
 
 
 # #201, revisão da Tarefa 1: a tropa mandada para perto da lateral da meia-lua ficava com unidades fora
-# do mapa (o bloco de 5 tem 5 u de largura). Dentro do castelo, o ponto é encaixado a meia largura do
-# bloco das laterais dos limites. A área do castelo não muda: o toque ali continua aceito.
+# do mapa (o bloco de 5 tem 5 u de largura). Dentro do castelo, o ponto é encaixado a meia largura da
+# vaga (5,5 u: o bloco mais folga) das laterais dos limites. A área do castelo não muda: o toque ali continua aceito.
 
 func _margem(f: FichaFase) -> float:
-	return Formacao.new(f).meia_largura_do_bloco()
+	return Formacao.new(f).meia_largura_da_vaga()
 
 
-func test_meia_lua_toque_perto_da_lateral_para_a_meia_largura_do_bloco() -> void:
+func test_meia_lua_toque_perto_da_lateral_para_a_meia_largura_da_vaga() -> void:
 	var f := _fase_em_meia_lua()
 	var meia_lua := Mapa.new(f)
 	var margem := _margem(f)
-	assert_almost_eq(margem, 2.5, 0.0001)
+	assert_almost_eq(margem, 2.75, 0.0001)
 	for caso in [[Vector2(19, 39), Vector2(20 - margem, 39)], [Vector2(-19, 39), Vector2(-20 + margem, 39)],
 			[Vector2(20, 40), Vector2(20 - margem, 40)], [Vector2(-18, 35), Vector2(-20 + margem, 35)]]:
 		var toque: Vector2 = caso[0]
@@ -592,7 +592,7 @@ func test_meia_lua_toque_perto_da_lateral_para_a_meia_largura_do_bloco() -> void
 
 
 ## O toque fora do castelo que cai na borda perto da lateral (aceito pela folga do toque na tela) também.
-func test_meia_lua_borda_perto_da_lateral_tambem_para_a_meia_largura_do_bloco() -> void:
+func test_meia_lua_borda_perto_da_lateral_tambem_para_a_meia_largura_da_vaga() -> void:
 	var f := _fase_em_meia_lua()
 	var meia_lua := Mapa.new(f)
 	for toque in [Vector2(21, 39), Vector2(-21.5, 38), Vector2(25, 50), Vector2(-30, 40)]:
@@ -604,7 +604,7 @@ func test_meia_lua_borda_perto_da_lateral_tambem_para_a_meia_largura_do_bloco() 
 
 func test_com_a_fabrica_a_margem_das_laterais_nao_muda_nada() -> void:
 	# Limites de -30 a 30 em x e castelo de raio 5 em volta de (0, 0): nenhum ponto do castelo fica
-	# a menos de 2,5 u de uma lateral.
+	# a menos de 2,75 u de uma lateral.
 	for ponto in [Vector2(5, 0), Vector2(-5, 0), Vector2(-3, -4), Vector2(3, 4), Vector2(0, 0)]:
 		var p := mapa.posicao_mais_proxima(ponto)
 		assert_true(p.esta_no_castelo(), "%s no castelo" % ponto)
@@ -645,4 +645,4 @@ func test_meia_lua_tropa_mandada_para_o_canto_fica_inteira_nos_limites() -> void
 		var xs: Array[float] = []
 		for unidade in tropa.unidades:
 			xs.append(unidade.pos.x)
-		assert_almost_eq(absf(xs.max() if toque.x > 0 else xs.min()), 19.5, 0.001, "a ponta do bloco a meio espaço da lateral")
+		assert_almost_eq(absf(xs.max() if toque.x > 0 else xs.min()), 19.25, 0.001, "a ponta do bloco a 0,75 u da lateral")

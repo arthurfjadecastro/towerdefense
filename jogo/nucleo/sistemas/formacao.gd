@@ -15,10 +15,10 @@ func distancia_do_mesmo_ponto() -> float:
 	return _fase.distancia_do_mesmo_ponto
 
 
-## Do centro do bloco de uma fileira cheia até a beira dele (#201): cada unidade ocupa um espaço,
-## como na largura da vaga ("cabe um bloco de 5 mais folga").
-func meia_largura_do_bloco() -> float:
-	return _fase.unidades_por_fileira * _fase.espaco_entre_unidades / 2.0
+## Do centro da vaga de uma tropa até a beira dela (#201): a vaga é o lugar que uma tropa ocupa, um
+## bloco de 5 mais folga.
+func meia_largura_da_vaga() -> float:
+	return _fase.largura_da_vaga / 2.0
 
 
 ## Lugar local de cada unidade de um bloco de `quantidade` unidades. A fileira da frente

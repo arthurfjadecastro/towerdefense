@@ -98,3 +98,20 @@ func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_inteiras_na_tela_e_o
 			for tropa in tropas:
 				tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 				assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d (%s) em %d" % [tropa.id, linha, altura])
+
+
+## #201: a tropa de 10 mandada para um canto da meia-lua, (±19, 35), para a meia largura do bloco da
+## lateral (núcleo) e aparece inteira na área do mapa, em 1920 e em 3000, para as três linhas.
+func test_tropa_mandada_para_o_canto_da_meia_lua_fica_inteira_na_tela() -> void:
+	for altura in [1920, 3000]:
+		for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
+			for canto in [Vector2(19, 35), Vector2(-19, 35)]:
+				var tela := await _montar(altura)
+				var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, ficha), Posicao.no_castelo(tela.partida.mapa.portao))
+				assert_eq(tela.partida.mover_tropa(tropa.id, canto), Recusa.NENHUMA)
+				tropa.posicao = tropa.ponto_de_defesa.copia()
+				tela.partida.tropas.colocar_no_lugar(tropa)
+				var topo: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
+				var area := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
+				var contexto := "%s em %s, %d (%s)" % [FichaUnidade.Linha.find_key(ficha.linha), canto, altura, area]
+				assert_true(Rect2(0, topo, 1080, altura - topo).encloses(area), contexto)

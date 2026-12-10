@@ -15,14 +15,13 @@ func _mapa() -> Mapa:
 	return Mapa.new(Fabrica.fase_de_teste())
 
 
-## #201: o bloco de uma fileira cheia ocupa um espaço por unidade (5 × 1 u na fase de teste, como diz a
-## largura da vaga: "cabe um bloco de 5 mais folga"); a meia largura vai do centro dele à beira.
-func test_meia_largura_do_bloco_e_meia_fileira_cheia() -> void:
-	assert_almost_eq(formacao.meia_largura_do_bloco(), 2.5, 0.0001)
+## #201: a vaga é o lugar de uma tropa (5,5 u na fase de teste: um bloco de 5 mais folga); a meia
+## largura vai do centro dela à beira.
+func test_meia_largura_da_vaga() -> void:
+	assert_almost_eq(formacao.meia_largura_da_vaga(), 2.75, 0.0001)
 	var fase := Fabrica.fase_de_teste()
-	fase.unidades_por_fileira = 4
-	fase.espaco_entre_unidades = 1.5
-	assert_almost_eq(Formacao.new(fase).meia_largura_do_bloco(), 3.0, 0.0001)
+	fase.largura_da_vaga = 6.0
+	assert_almost_eq(Formacao.new(fase).meia_largura_da_vaga(), 3.0, 0.0001)
 
 
 func test_lugares_de_zero_e_vazio() -> void:

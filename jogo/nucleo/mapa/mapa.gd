@@ -30,8 +30,8 @@ var limites: Rect2
 var pontos_de_torre: PackedVector2Array
 
 var _velocidade_base: float
-## Meia largura do bloco de uma tropa (`Formacao`): no castelo, a tropa para a esta distância das
-## laterais dos limites.
+## Meia largura da vaga de uma tropa (`Formacao`): no castelo, a tropa para a esta distância das
+## laterais dos limites, com o bloco e a folga dele dentro do mapa (e inteiro na tela).
 var _margem_das_laterais: float
 ## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
 var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
@@ -46,7 +46,7 @@ func _init(ficha: FichaFase) -> void:
 	limites = ficha.limites
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
-	_margem_das_laterais = Formacao.new(ficha).meia_largura_do_bloco()
+	_margem_das_laterais = Formacao.new(ficha).meia_largura_da_vaga()
 	for rota in rotas:
 		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
 
@@ -264,7 +264,7 @@ func _borda_do_castelo(p: Vector2) -> Vector2:
 
 ## Onde um toque no mapa cai. Dentro do castelo é o próprio ponto, no castelo. Fora, é o
 ## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota. No castelo, o
-## ponto fica a meia largura do bloco de uma tropa das laterais dos limites (#201): o toque perto da
+## ponto fica a meia largura da vaga de uma tropa das laterais dos limites (#201): o toque perto da
 ## lateral é aceito e a tropa (ou a bandeira) para um pouco para dentro.
 func posicao_mais_proxima(p: Vector2) -> Posicao:
 	if dentro_do_castelo(p):
