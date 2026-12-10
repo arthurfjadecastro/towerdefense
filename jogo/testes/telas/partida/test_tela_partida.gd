@@ -238,6 +238,29 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	assert_eq(p.economia.ouro, ouro + 16)
 
 
+## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
+## botão mostra o que a partida paga também aí: "+0 Comida, +0 Ouro"; antecipando, o saldo não muda.
+func test_na_praia_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero() -> void:
+	var tela := await _montar(1920)
+	var p := tela.partida
+	p.chamar_primeira_onda()
+	while p.recusa_de_pedir_onda() != Recusa.NENHUMA or p.ondas.passos_para_a_proxima(p.relogio.passo) > 1:
+		p.avancar_passo()
+	assert_eq(p.ondas.passos_para_a_proxima(p.relogio.passo), 1, "último passo da janela")
+	tela._process(0.0)
+	tela.tocar_sinalizador(0, 5000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	var premio := p.premio_de_antecipar_agora()
+	assert_eq([premio.comida, premio.ouro], [0, 0])
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+0 Comida, +0 Ouro)")
+	var comida := p.economia.comida
+	var ouro := p.economia.ouro
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(p.ondas.iniciadas, 2)
+	assert_eq(p.economia.comida, comida)
+	assert_eq(p.economia.ouro, ouro)
+
+
 func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:
 	var tela := await _montar(1920, Fabrica.fase_de_teste(), 50)
 	for _i in 3:
