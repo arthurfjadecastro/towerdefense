@@ -21,7 +21,7 @@
 
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 12 a 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
-- Carregar de novo a última tropa (Repetir) e usar 3 presets (que você mesmo salva).
+- Carregar de novo a última tropa (Repetir). Os presets saíram do Marco 1 (decisão do pedido #221).
 - Mover a bandeira, que diz para onde vão as tropas novas.
 - Selecionar uma tropa e mandá-la para outro lugar.
 - Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
@@ -83,18 +83,6 @@ O toque no castelo abre o painel só sem tropa selecionada: com uma tropa seleci
 2. Toque em **Repetir**. A última tropa comprada volta para os lugares, sem comprar.
 3. Mude o que quiser e toque em **Comprar tropa**. Ela vai para a bandeira como qualquer compra (com a bandeira no portão, espera lá, e o painel avisa).
 4. Toque em **Fechar**.
-
-### Salvar e usar um preset
-
-Os presets começam vazios ("(vazio)"). As cartas só aceitam o que a Comida paga: salve o preset quando tiver Comida para montá-lo.
-
-1. Toque no castelo e monte a tropa nas cartas.
-2. Toque em **Salvar preset**.
-3. Toque no preset onde quer guardar ("Salvar em ...").
-4. Toque em **Limpar** se não quiser comprar agora.
-5. Para usar: toque no preset (ele põe a tropa nos lugares, sem comprar) e depois em **Comprar tropa**.
-
-O preset fica guardado no aparelho para a próxima partida.
 
 ### Mandar uma tropa para outro lugar
 

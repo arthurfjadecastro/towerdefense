@@ -85,7 +85,7 @@ func custo() -> int:
 	return custo_de(unidades)
 
 
-func pode_confirmar() -> bool:
+func pode_comprar() -> bool:
 	return e_valida(unidades)
 
 

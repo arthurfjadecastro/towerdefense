@@ -20,7 +20,7 @@ func _lista_repetida(quantidade: int, ficha: FichaUnidade = null) -> Array[Ficha
 func test_vazia() -> void:
 	assert_eq(composicao.quantidade(), 0)
 	assert_eq(composicao.custo(), 0)
-	assert_false(composicao.pode_confirmar())
+	assert_false(composicao.pode_comprar())
 
 
 func test_adicionar_soma_custo_e_guarda_ordem() -> void:
@@ -30,20 +30,20 @@ func test_adicionar_soma_custo_e_guarda_ordem() -> void:
 	assert_true(composicao.adicionar(arqueiro))
 	assert_eq(composicao.quantidade(), 2)
 	assert_eq(composicao.custo(), 120)
-	assert_true(composicao.pode_confirmar())
+	assert_true(composicao.pode_comprar())
 	assert_same(composicao.unidades[0], infantaria)
 	assert_same(composicao.unidades[1], arqueiro)
 
 
 func test_com_uma_unidade_nao_confirma() -> void:
 	composicao.adicionar(Fabrica.infantaria())
-	assert_false(composicao.pode_confirmar())
+	assert_false(composicao.pode_comprar())
 
 
 func test_com_dez_confirma_e_nao_aceita_mais() -> void:
 	for _i in 10:
 		assert_true(composicao.adicionar(Fabrica.infantaria()))
-	assert_true(composicao.pode_confirmar())
+	assert_true(composicao.pode_comprar())
 	assert_false(composicao.adicionar(Fabrica.infantaria()))
 	assert_eq(composicao.quantidade(), 10)
 
@@ -135,13 +135,13 @@ func test_custo_e_validade_contam_so_as_ocupadas() -> void:
 	composicao.adicionar(Fabrica.arqueiro())
 	composicao.remover(0)
 	assert_eq(composicao.quantidade(), 1)
-	assert_false(composicao.pode_confirmar(), "1 ocupada e 9 buracos não é tropa")
+	assert_false(composicao.pode_comprar(), "1 ocupada e 9 buracos não é tropa")
 	assert_eq(composicao.custo(), 50)
 	_tres_ocupadas()
 	# vagas: infantaria, arqueiro (o de antes), arqueiro, cavalaria
 	composicao.remover(1)
 	assert_eq(composicao.quantidade(), 3)
-	assert_true(composicao.pode_confirmar(), "buraco no meio não conta")
+	assert_true(composicao.pode_comprar(), "buraco no meio não conta")
 	assert_eq(composicao.custo(), 70 + 50 + 110)
 	assert_true(composicao.cabe(Fabrica.infantaria(), 300))
 	assert_false(composicao.cabe(Fabrica.infantaria(), 299), "o saldo também conta só as ocupadas")

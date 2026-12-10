@@ -31,6 +31,12 @@ const FOLGA_DA_BANDEIRA := 40.0
 const AMOSTRA_A_CADA := 200
 const INFANTARIA := 0
 const ARQUEIRO := 1
+## O reforço, montado nas cartas ou, alternando, carregado por Repetir: 2 infantarias e 2 arqueiros (o
+## que o preset 1 guardava antes de os presets saírem do painel, #203 e pedido #221).
+const REFORCO := [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO]
+## As compras por montagem da defesa do começo (3 infantarias e 2 arqueiros em cada rota defendida):
+## o reforço alterna montagem e Repetir contando só as que vêm depois delas.
+const COMPRAS_DA_DEFESA := 4
 ## Na pausa tática e no menu o jogo fica parado por estes quadros.
 const QUADROS_PARADO := 5
 
@@ -199,17 +205,9 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 	_apertar(tela, "BotaoFecharCard")
 
 
-## Três torres; nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás; o reforço salvo no preset 1.
+## Três torres; nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás.
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
-	# O painel só deixa pôr na montagem o que o saldo paga: o preset é salvo antes das compras.
-	await _abrir_o_castelo(tela)
-	MontagemPelaTela.montar(tela, [INFANTARIA, INFANTARIA, ARQUEIRO, ARQUEIRO], _tocar_no_botao)
-	_apertar(tela, "BotaoSalvarPreset")
-	_apertar(tela, "Preset0")
-	_apertar(tela, "BotaoLimpar")
-	_apertar(tela, "BotaoFecharCastelo")
-	assert_false(tela.partida.tropas.preset_vazio(0), "o preset 1 foi salvo pela tela")
 	for indice: int in PONTOS_DE_TORRE:
 		await _comprar_no_card(tela, indice)
 	for rota: int in ROTAS_DEFENDIDAS:
@@ -224,8 +222,8 @@ func _sinalizador(tela: TelaPartida) -> Button:
 
 
 ## Evolui pelo card a torre de menor nível enquanto o Ouro dá, tocando no centro dela, com as tropas
-## onde estiverem; reforça pelo preset (ou por Repetir, alternando) a rota com menos unidades vivas,
-## levando a bandeira à frente dela.
+## onde estiverem; reforça (montando nas cartas ou por Repetir, alternando) a rota com menos unidades
+## vivas, levando a bandeira à frente dela.
 func _gastar(tela: TelaPartida) -> void:
 	var p := tela.partida
 	var torre := Roteiro.torre_a_evoluir(p)
@@ -236,16 +234,32 @@ func _gastar(tela: TelaPartida) -> void:
 		if torre.nivel == nivel:
 			break
 		torre = Roteiro.torre_a_evoluir(p)
-	if not Roteiro.cabe_o_reforco(p):
+	if not _cabe_o_reforco(tela):
 		return
 	var ponto := _ponto_livre(tela, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
 		await _por_a_bandeira(tela, ponto)
 	await _abrir_o_castelo(tela)
-	# Repetir e o preset só carregam a montagem; a compra é pelo Comprar tropa (#203).
-	_apertar(tela, "BotaoRepetir" if Roteiro.reforco_por_repetir(p) else "Preset0")
-	MontagemPelaTela.comprar(tela, _tocar_no_botao)
+	# Repetir só carrega a montagem; a compra é pelo Comprar tropa (#203).
+	if _reforco_por_repetir(p):
+		_apertar(tela, "BotaoRepetir")
+		MontagemPelaTela.comprar(tela, _tocar_no_botao)
+	else:
+		MontagemPelaTela.montar_e_comprar(tela, REFORCO, _tocar_no_botao)
 	_apertar(tela, "BotaoFecharCastelo")
+
+
+## A Comida paga o reforço (as fichas das cartas da tela).
+func _cabe_o_reforco(tela: TelaPartida) -> bool:
+	var custo := 0
+	for carta: int in REFORCO:
+		custo += tela._cartas[carta].custo_comida
+	return tela.partida.economia.comida >= custo
+
+
+## O reforço alterna: montagem, Repetir, montagem...
+func _reforco_por_repetir(p: Partida) -> bool:
+	return p.registro.compras_por_montagem - COMPRAS_DA_DEFESA > p.registro.compras_por_repetir
 
 
 ## A onda seguinte, se é das antecipadas, começa no primeiro quadro em que o sinalizador dela
@@ -358,8 +372,7 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	var r := j.tela.partida.registro
 	assert_eq(r.torres_construidas, PONTOS_DE_TORRE.size())
 	assert_gt(r.evolucoes_de_torre, 0)
-	assert_gt(r.compras_por_montagem, 0)
-	assert_gt(r.compras_por_preset, 0)
+	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)
 	assert_gt(r.movimentos_da_bandeira, 0)
 	assert_eq(r.ordens_de_movimento, 1)

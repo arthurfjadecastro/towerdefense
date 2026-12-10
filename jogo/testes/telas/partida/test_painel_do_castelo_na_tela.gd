@@ -10,8 +10,7 @@ const ALTURAS := [1920, 2340, 2520, 1440]
 var _vp: SubViewport
 
 
-## Uma onda com grupos nas três rotas: os três sinalizadores aparecem. Comida 1000, presets
-## "Pequeno" (2 infantarias, 140) e "Grande" (310) da fábrica.
+## Uma onda com grupos nas três rotas: os três sinalizadores aparecem. Comida 1000.
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
@@ -20,14 +19,12 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-func _montar(altura := 1920, presets_vazios := false, mapa_da_praia := false) -> TelaPartida:
+func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
 	var fase := MapaDaPraia.aplicar(_fase()) if mapa_da_praia else _fase()
-	if presets_vazios:
-		fase.presets = Fabrica.fase_com_presets_vazios().presets
 	tela.configurar_fase(fase)
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
@@ -121,25 +118,6 @@ func test_a_tropa_comprada_aparece_no_desenho() -> void:
 	assert_eq(tela.desenho_de_tropas.pecas_visiveis(), 2)
 
 
-func test_preset_confirmado_conta_como_preset() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	tela.get_node("%Preset0").pressed.emit()
-	_comprar(tela)
-	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
-	assert_eq(tela.partida.registro.compras_por_preset, 1)
-
-
-func test_preset_alterado_vira_compra_por_montagem() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	tela.get_node("%Preset0").pressed.emit()
-	_carta(tela, 1)
-	_comprar(tela)
-	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
-	assert_eq(tela.partida.registro.compras_por_preset, 0)
-
-
 # #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Comprar tropa.
 func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_do_botao() -> void:
 	var tela := await _montar()
@@ -205,53 +183,6 @@ func test_compra_recusada_pela_partida_mantem_montagem_e_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-func test_salvar_preset_pela_tela_troca_o_preset_e_o_custo() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	_carta(tela, 2, 2)
-	tela.get_node("%BotaoSalvarPreset").pressed.emit()
-	tela.get_node("%Preset0").pressed.emit()
-	var guardada := tela.partida.tropas.composicao_do_preset(0)
-	assert_eq(guardada.size(), 2)
-	assert_eq(guardada[0].linha, FichaUnidade.Linha.CAVALARIA)
-	tela._process(0.05)
-	assert_eq(tela.get_node("%Preset0").text, "Pequeno (220)")
-
-
-func test_presets_vazios_pela_tela_montar_salvar_e_comprar_pelo_preset() -> void:
-	var tela := await _montar(1920, true)
-	_abrir(tela)
-	for i in 3:
-		assert_eq(tela.get_node("%" + "Preset%d" % i).text.split("\n")[1], "(vazio)")
-		assert_true(tela.get_node("%" + "Preset%d" % i).disabled)
-	tela.get_node("%Preset0").pressed.emit()
-	assert_eq(_painel(tela).composicao().quantidade(), 0, "vazio não carrega nada")
-	_carta(tela, 0, 2)
-	tela.get_node("%BotaoSalvarPreset").pressed.emit()
-	tela.get_node("%Preset0").pressed.emit()
-	tela._process(0.05)
-	assert_eq(tela.partida.tropas.composicao_do_preset(0).size(), 2)
-	assert_eq(tela.get_node("%Preset0").text, "Pouco recurso (140)")
-	assert_false(tela.get_node("%Preset0").disabled)
-	assert_eq(tela.get_node("%Preset1").text, "Médio recurso\n(vazio)")
-	_painel(tela).limpar_montagem()
-	tela.get_node("%Preset0").pressed.emit()
-	_comprar(tela)
-	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
-	assert_eq(tela.partida.registro.compras_por_preset, 1)
-
-
-func test_a_altura_do_painel_e_a_mesma_com_presets_vazios_e_preenchidos_na_tela() -> void:
-	var tela := await _montar(1920, true)
-	_abrir(tela)
-	await wait_process_frames(2)
-	var vazios := _painel(tela).size.y
-	var outra := await _montar(1920, false)
-	_abrir(outra)
-	await wait_process_frames(2)
-	assert_eq(_painel(outra).size.y, vazios)
-
-
 func test_abrir_um_painel_fecha_o_outro_e_a_bandeira_fecha_os_dois() -> void:
 	var tela := await _montar()
 	_abrir(tela)
@@ -313,7 +244,7 @@ func test_painel_aberto_nao_cobre_os_sinalizadores_nos_celulares() -> void:
 	# Em 1080 x 1440 (tablet 3:4, só rede de segurança) o painel de tamanho confortável pode
 	# cobrir os sinalizadores; nos celulares de 9:16 a 9:21 não. No mapa do jogo (#199: preso embaixo).
 	for altura in [1920, 2340, 2520]:
-		var tela := await _montar(altura, false, true)
+		var tela := await _montar(altura, true)
 		_abrir(tela)
 		await wait_process_frames(2)
 		var rect := _painel(tela).get_global_rect()
@@ -343,20 +274,6 @@ func test_comprar_duas_vezes_seguidas_compra_uma_tropa_so() -> void:
 	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_eq(tela.partida.economia.comida, 860)
-
-
-func test_preset_recusado_mantem_a_montagem_e_o_preset_intacto() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	tela.get_node("%Preset0").pressed.emit()
-	tela.partida.relogio.pausar_tatica()
-	_comprar(tela)
-	assert_eq(tela.partida.tropas.em_campo.size(), 0)
-	assert_eq(_painel(tela).composicao().quantidade(), 2)
-	tela.partida.relogio.retomar()
-	_comprar(tela)
-	assert_eq(tela.partida.tropas.em_campo.size(), 1)
-	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
 
 
 func _clicar(posicao: Vector2) -> void:
@@ -496,14 +413,6 @@ func test_comprar_com_a_bandeira_na_rota_nao_avisa() -> void:
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_ne(_texto_do_alto(tela), AVISO)
 	assert_true(tela.get_node("%Lugar0").is_visible_in_tree(), "os lugares vazios à vista")
-
-
-func test_comprar_por_preset_com_a_bandeira_no_portao_tambem_avisa() -> void:
-	var tela := await _montar()
-	_abrir(tela)
-	tela.get_node("%Preset0").pressed.emit()
-	_comprar(tela)
-	assert_eq(_texto_do_alto(tela), AVISO)
 
 
 func test_compra_recusada_nao_mostra_o_aviso() -> void:
@@ -709,7 +618,7 @@ func test_montar_tirar_o_lugar_2_e_comprar_pela_tela_ate_a_partida() -> void:
 		assert_null(_painel(tela).composicao().vagas()[i], "lugar %d vazio" % i)
 
 
-## Só o botão compra: Repetir, um preset, trocar de aba, fechar e reabrir não mexem no saldo nem nas tropas.
+## Só o botão compra: Repetir, trocar de aba, fechar e reabrir não mexem no saldo nem nas tropas.
 func test_so_o_botao_comprar_tropa_compra() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
@@ -717,7 +626,6 @@ func test_so_o_botao_comprar_tropa_compra() -> void:
 	var comida := tela.partida.economia.comida
 	var comandos := tela.partida.comandos.size()
 	tela.get_node("%BotaoRepetir").pressed.emit()
-	tela.get_node("%Preset1").pressed.emit()
 	tela.get_node("%AbaEvolucoes").pressed.emit()
 	tela.get_node("%AbaTropas").pressed.emit()
 	tela.get_node("%BotaoFecharCastelo").pressed.emit()
@@ -727,10 +635,10 @@ func test_so_o_botao_comprar_tropa_compra() -> void:
 	assert_eq(tela.partida.economia.comida, comida)
 	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_eq(tela.partida.comandos.size(), comandos)
-	assert_eq(_painel(tela).composicao().quantidade(), 5, "o preset ficou na montagem")
+	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa(), "Repetir carregou a última")
 	_comprar(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 2)
-	assert_eq(_ultimo_comando(tela).dados["origem"], &"preset")
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir")
 
 
 ## A ligação só conta "por Repetir" quando a lista enviada é a última tropa; senão, é montagem.
@@ -739,24 +647,12 @@ func test_repetida_com_lista_diferente_da_ultima_conta_como_montagem() -> void:
 	_comprar_duas_infantarias(tela)
 	tela._process(0.05)
 	var outra := Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()])
-	_painel(tela).confirmar.emit(outra, -1, true)
+	_painel(tela).comprar.emit(outra, PainelDoCastelo.Origem.ULTIMA_TROPA)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"montagem")
 	assert_eq(tela.partida.registro.compras_por_repetir, 0)
 	assert_eq(tela.partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.ARQUEIRO, "comprou a lista enviada")
-	_painel(tela).confirmar.emit(tela.partida.ultima_tropa(), -1, true)
+	_painel(tela).comprar.emit(tela.partida.ultima_tropa(), PainelDoCastelo.Origem.ULTIMA_TROPA)
 	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir", "igual à última: por Repetir")
-
-
-func test_repetir_com_o_modo_salvar_ligado_sai_do_modo_salvar() -> void:
-	var tela := await _montar()
-	_comprar_duas_infantarias(tela)
-	tela._process(0.05)
-	_carta(tela, 2, 2)
-	tela.get_node("%BotaoSalvarPreset").pressed.emit()
-	assert_eq(tela.get_node("%Preset0").text, "Salvar em Pequeno")
-	tela.get_node("%BotaoRepetir").pressed.emit()
-	assert_eq(tela.get_node("%Preset0").text, "Pequeno (140)")
-	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa())
 
 
 ## Um ponto do mapa entre a barra do topo e o painel, fora dos sinalizadores e do castelo.
@@ -782,7 +678,7 @@ func test_de_1920_a_3000_o_painel_nao_cobre_barra_nem_sinalizadores_e_tocar_fora
 	# A menor distância entre o alto do painel e o que fica acima dele (barra ou sinalizador), e em que altura.
 	var folga := Vector2(INF, 0)
 	for altura in range(1920, 3001, 20):
-		var tela := await _montar(altura, false, true)
+		var tela := await _montar(altura, true)
 		var sinalizadores := tela.get_node("%Sinalizadores").get_children()
 		assert_gt(sinalizadores.size(), 0, "há sinalizadores em %d" % altura)
 		for aba in ["AbaTropas", "AbaEvolucoes"]:

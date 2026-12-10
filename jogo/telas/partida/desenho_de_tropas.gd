@@ -15,10 +15,6 @@ const TAMANHOS := {
 	FichaUnidade.Linha.ARQUEIRO: Vector3(0.6, 1.2, 0.6),
 	FichaUnidade.Linha.CAVALARIA: Vector3(1.0, 1.5, 1.4),
 }
-## A cor da caixa da linha que ainda não tem folha.
-const COR_INFANTARIA := Color(0.92, 0.56, 0.14)
-const COR_ARQUEIRO := Color(0.22, 0.62, 0.3)
-const COR_CAVALARIA := Color(0.82, 0.2, 0.2)
 ## O número fica esta folga acima do topo da unidade mais alta da tropa, alta o bastante para não ficar
 ## sob as barras de vida (T7), que com a arte ficam acima da cabeça do sprite (#197).
 const FOLGA_DO_NUMERO := 5.0
@@ -60,7 +56,7 @@ func _init() -> void:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
 		_malhas[linha] = caixa
-		_materiais[linha] = _novo_material(cor_de(linha))
+		_materiais[linha] = _novo_material(CoresDasUnidades.de(linha))
 
 
 ## Quantas posições de peça e de número foram gravadas: quem não se mexeu não conta.
@@ -349,11 +345,3 @@ static func _contar_visiveis(pecas: Array) -> int:
 			total += 1
 	return total
 
-
-## A cor-base da linha: a da caixa sem folha e a do lugar ocupado no painel do castelo (#203).
-static func cor_de(linha: FichaUnidade.Linha) -> Color:
-	if linha == FichaUnidade.Linha.ARQUEIRO:
-		return COR_ARQUEIRO
-	if linha == FichaUnidade.Linha.CAVALARIA:
-		return COR_CAVALARIA
-	return COR_INFANTARIA

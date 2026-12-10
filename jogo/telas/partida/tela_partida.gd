@@ -39,9 +39,6 @@ var tropa_selecionada: int:
 		return _selecao.tropa
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
-## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
-## Definir antes de entrar na árvore.
-var caminho_dos_presets := ""
 ## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
 var caminho_do_registro := ""
 ## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
@@ -104,8 +101,6 @@ func _ready() -> void:
 	if _cartas.is_empty():
 		for id in Catalogo.TROPAS:
 			_cartas.append(Catalogo.unidade(id))
-	if not caminho_dos_presets.is_empty():
-		_fase = PresetsDoJogador.aplicar(_fase, _cartas, caminho_dos_presets)
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
@@ -410,7 +405,7 @@ func _montar_interface() -> void:
 	PecasDePainel.ancorar_embaixo(painel_do_castelo)
 	add_child(painel_do_castelo)
 	painel_do_castelo.montar(_cartas, self)
-	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo, caminho_dos_presets)
+	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
 	_castelo.etiqueta = vista.etiqueta_do_castelo
 	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
 

@@ -29,17 +29,13 @@ var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
 var _saldo_visto := -1
 var _pode_repetir := false
-## Onde gravar os presets quando um salvar é aceito; vazio, não grava.
-var _caminho_dos_presets: String
 
 
-func _init(partida: Partida, painel_do_castelo: PainelDoCastelo, caminho_dos_presets := "") -> void:
+func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	_partida = partida
-	_caminho_dos_presets = caminho_dos_presets
 	painel = painel_do_castelo
-	painel.confirmar.connect(_ao_confirmar)
+	painel.comprar.connect(_ao_comprar)
 	painel.repetir.connect(_ao_repetir)
-	painel.salvar_preset.connect(_ao_salvar_o_preset)
 	painel.pedir_bandeira.connect(bandeira_pedida.emit)
 	painel.fechar.connect(fechar)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
@@ -51,7 +47,6 @@ func abrir() -> bool:
 		return false
 	painel.visible = true
 	atualizar()
-	_reabastecer_os_presets()
 	return true
 
 
@@ -96,16 +91,14 @@ func texto_do_destino() -> String:
 	return "A tropa vai para a bandeira, na rota %s" % ResumoDaOnda.nome_da_rota(bandeira.rota)
 
 
-## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: preset intacto, a
-## última tropa que Repetir carregou sem mudança (conferida aqui: a lista enviada tem de ser a última
-## tropa, senão conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto
-## para a próxima. Recusada: nada muda.
-func _ao_confirmar(unidades: Array[FichaUnidade], preset: int, repetida: bool) -> void:
+## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa
+## que Repetir carregou sem mudança (conferida aqui: a lista enviada tem de ser a última tropa, senão
+## conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto para a próxima.
+## Recusada: nada muda.
+func _ao_comprar(unidades: Array[FichaUnidade], origem: PainelDoCastelo.Origem) -> void:
 	var no_portao := _partida.bandeira.esta_no_castelo()
 	var recusa: StringName
-	if preset >= 0:
-		recusa = _partida.comprar_preset(preset)
-	elif repetida and unidades == _partida.ultima_tropa():
+	if origem == PainelDoCastelo.Origem.ULTIMA_TROPA and unidades == _partida.ultima_tropa():
 		recusa = _partida.comprar_a_ultima_tropa()
 	else:
 		recusa = _partida.comprar_tropa(unidades)
@@ -124,22 +117,3 @@ func _ao_repetir() -> void:
 func _depois_da_compra(recusa: StringName, no_portao: bool) -> void:
 	if recusa == Recusa.NENHUMA:
 		painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO if no_portao else "")
-
-
-func _ao_salvar_o_preset(indice: int, unidades: Array[FichaUnidade]) -> void:
-	if _partida.salvar_preset(indice, unidades) == Recusa.NENHUMA:
-		_reabastecer_os_presets()
-		# Falha ao gravar não quebra nada nem avisa o jogador [C]: o preset vale na partida.
-		if not _caminho_dos_presets.is_empty():
-			PresetsDoJogador.guardar(_partida.tropas, _caminho_dos_presets)
-
-
-func _reabastecer_os_presets() -> void:
-	var nomes := PackedStringArray()
-	var composicoes := []
-	var vazios := []
-	for i in _partida.tropas.quantidade_de_presets():
-		nomes.append(_partida.tropas.nome_do_preset(i))
-		composicoes.append(_partida.tropas.composicao_do_preset(i))
-		vazios.append(_partida.tropas.preset_vazio(i))
-	painel.definir_presets(nomes, composicoes, vazios)

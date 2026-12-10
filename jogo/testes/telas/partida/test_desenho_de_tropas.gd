@@ -245,7 +245,7 @@ func test_sem_a_folha_da_linha_a_unidade_e_a_caixa_de_antes_e_nao_deixa_corpo() 
 	assert_eq(_sprites().size(), 0)
 	assert_eq(desenho.posicao_da_peca(0), Vector3(1, 0.6, -10))
 	assert_eq(desenho.posicao_da_peca(1), Vector3(3, 0.75, -10))
-	assert_eq(desenho.cor_da_peca(0), DesenhoDeTropas.COR_INFANTARIA)
+	assert_eq(desenho.cor_da_peca(0), CoresDasUnidades.INFANTARIA)
 	var morta := tropa.unidades[1]
 	tropa.unidades.remove_at(1)
 	desenho.receber_eventos(_morte(morta.id))
