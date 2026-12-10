@@ -7,7 +7,7 @@
 - Com os lugares vazios o botão fica apagado e não compra. Sem Comida, a carta fica vermelha e a unidade não entra no lugar. Depois da compra os lugares esvaziam e o botão volta a apagado.
 
 ## Como fica (opção A do pedido de resposta #242, a recomendada, construída enquanto o John responde)
-1. **Cor própria quando dá para comprar:** verde, `Color(0.24, 0.62, 0.33)`, com letra clara. Nenhum outro elemento do painel usa essa cor como fundo de botão (as abas são douradas; os lugares ocupados têm a cor de cada unidade, e o verde do arqueiro é outro tom e fica só nos lugares).
+1. **Cor própria quando dá para comprar:** azul, `Color(0.16, 0.42, 0.78)`, com letra clara. Nenhum outro elemento do painel usa azul (as abas são douradas; os lugares ocupados são laranja, verde e vermelho, as cores das unidades). O verde foi descartado: ficava quase igual ao do lugar ocupado por arqueiro e não dava contraste com letra clara.
 2. **Quando acende:** quando dá para comprar de verdade, isto é, 2 ou mais unidades nos lugares e Comida suficiente. Com 1 unidade o botão fica apagado e diz "Escolha mais 1 unidade" (a tropa precisa de 2 a 10 unidades; essa regra não muda).
 3. **Apagado** com os lugares vazios, com 1 unidade e depois de comprar.
 
