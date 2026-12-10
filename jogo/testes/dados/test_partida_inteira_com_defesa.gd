@@ -3,8 +3,12 @@ extends GutTest
 # (R1, #118; desenho do Marco 1, seção 12). Não fixa quem ganha nem número de balanceamento: fixa
 # que a partida termina, sem erro, que duas execuções (o roteiro e o replay da lista de comandos
 # dele) são iguais e que o registro é coerente. Lê os `.tres` da fase, por isso mora em `testes/dados`.
+# Mudou no #202: o fluxo roda na fase de ensaio (`FaseDeEnsaio`, a praia com vidas que não acabam),
+# para atravessar as dez ondas qualquer que seja o equilíbrio; quem ganha na fase real é a âncora do
+# fim do arquivo.
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 
 const LIMITE_DE_PASSOS := 30000
 ## A primeira onda é chamada aos 30 s, com as tropas já a caminho dos pontos.
@@ -95,11 +99,11 @@ func _gastar(p: Partida) -> void:
 
 
 ## Joga a praia até o fim (ou até o limite de passos). Sem defesa, só chama e antecipa as ondas nos
-## mesmos momentos.
-func _jogar(com_defesa: bool) -> Jogada:
+## mesmos momentos. Sem `fase`, a de ensaio.
+func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 	var inicio := Time.get_ticks_msec()
 	var j := Jogada.new()
-	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var p := Partida.new(fase if fase != null else FaseDeEnsaio.praia())
 	j.partida = p
 	var travessia: Tropa = null
 	var flechas_da_ordem: Array[Projetil] = []
@@ -120,7 +124,9 @@ func _jogar(com_defesa: bool) -> Jogada:
 			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % Roteiro.ONDA_DA_TRAVESSIA)
 			assert_eq(p.mover_tropa(Roteiro.TROPA_DA_TRAVESSIA, Roteiro.ponto_da_rota(p, 2, Roteiro.ATRAS)), Recusa.NENHUMA)
 			j.passo_da_ordem = n
-			flechas_da_ordem = _flechas_contra(p, travessia)
+			# Sem a tropa (morta antes da onda), o assert acima já reprova; aqui só não quebra o script.
+			if travessia != null:
+				flechas_da_ordem = _flechas_contra(p, travessia)
 		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
 		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
 		var vida_antes := _vida_de(travessia) if em_marcha else 0.0
@@ -168,7 +174,7 @@ func _jogada_com_defesa() -> Jogada:
 
 
 func _repetir_os_comandos(comandos: Array[Comando]) -> Partida:
-	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var p := Partida.new(FaseDeEnsaio.praia())
 	_resumos_do_replay = []
 	var depois := func(q: Partida) -> void:
 		if q.ondas.iniciadas > _resumos_do_replay.size():
@@ -247,23 +253,55 @@ func _jogada_sem_defesa() -> Jogada:
 	return _sem_defesa
 
 
-## A partida com defesa vence sem perder vida: a conferência dela não exercita chegadas nem derrota.
+## Na fase de ensaio as duas partidas vencem (as vidas não acabam). O ramo da derrota é conferido na
+## âncora do equilíbrio, com a fase real.
 func test_o_registro_e_coerente_na_partida_com_defesa() -> void:
 	var j := _jogada_com_defesa()
 	j.conferencia.conferir(self, j.partida)
 	assert_eq(j.partida.registro.inicio_das_ondas.size(), 10)
 
 
-## A sem defesa perde: confere chegadas, vidas por rota e por onda e o ramo da derrota.
+## A sem defesa deixa passar inimigos: confere chegadas e vidas por rota e por onda.
 func test_o_registro_e_coerente_na_partida_sem_defesa() -> void:
 	var j := _jogada_sem_defesa()
 	assert_gt(Roteiro.Conferencia.soma(j.partida.registro.chegadas_por_rota), 0, "houve chegadas")
 	j.conferencia.conferir(self, j.partida)
 
 
+## Mudou no #202: na fase de ensaio nenhuma das duas chega a zero vidas; antes "sem defesa termina em
+## derrota" e "com defesa termina com mais vidas", depois as dez ondas nas duas e a comparação das vidas
+## perdidas.
 func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
 	var com := _jogada_com_defesa().partida
 	var sem := _jogada_sem_defesa().partida
-	assert_eq(sem.estado, Partida.Estado.DERROTA)
+	assert_eq(sem.ondas.iniciadas, 10, "sem defesa as dez ondas também começam")
+	assert_false(sem.em_curso(), "e a partida sem defesa termina")
+	var perdidas_com := com.fase.vidas - com.vidas
+	var perdidas_sem := sem.fase.vidas - sem.vidas
+	assert_gt(perdidas_sem, 0, "sem defesa perde vidas")
 	assert_gt(com.registro.abates, sem.registro.abates)
-	assert_gt(com.vidas, sem.vidas)
+	assert_lt(perdidas_com, perdidas_sem, "com defesa perde menos vidas")
+	gut.p("vidas perdidas: com defesa %d, sem defesa %d" % [perdidas_com, perdidas_sem])
+
+
+## O equilíbrio é âncora, não estrutura (#202): o mesmo roteiro na fase REAL. Regrave a cada história
+## que mexer em números (torre, economia, ondas, tropas, inimigos). Esta partida também confere o ramo
+## da derrota do registro.
+func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
+	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
+	var p := j.partida
+	var r := p.registro
+	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' vidas perdidas por onda '%s' evoluções %d" % [
+			r.valor_de("resultado"), r.passos, p.vidas, p.ondas.iniciadas, r.valor_de("abates por fonte"),
+			r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
+	j.conferencia.conferir(self, p)
+	# Mudou no #202: torre com metade do raio e do ataque; antes vitória com 20 vidas no passo 14887;
+	# depois derrota na onda 3 no passo 4078. Antes 10 ondas, 537 abates ("23, 298, 0, 216") e nenhuma
+	# vida perdida; depois 3 ondas, 58 abates ("29, 19, 0, 10": 10 da torre) e as vidas perdidas por
+	# onda "0, 15, 4, 1" (a posição 0 é fora de onda): a onda 1, 30 infantarias pela rota B, já tira 15.
+	assert_eq(r.resultado, Partida.Estado.DERROTA)
+	assert_eq(r.passos, 4078)
+	assert_eq(p.vidas, 0)
+	assert_eq(p.ondas.iniciadas, 3)
+	assert_eq(r.valor_de("abates por fonte"), "29, 19, 0, 10")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 15, 4, 1")

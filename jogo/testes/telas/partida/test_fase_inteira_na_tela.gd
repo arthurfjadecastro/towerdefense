@@ -7,11 +7,14 @@ extends "res://testes/apoio/base_de_tela.gd"
 # ponto que o toque punha, como numa partida gravada (as compras vão direto para as rotas e o registro
 # não muda). Não fixa quem ganha: fixa que a fase chega ao resultado sem erro e que a tela fica limpa no
 # fim. A partida roda uma vez só no arquivo.
+# Mudou no #202: roda na fase de ensaio (`FaseDeEnsaio`, a praia com vidas que não acabam), para
+# atravessar as dez ondas qualquer que seja o equilíbrio; antes a fase real.
 
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 ## Um quadro de 0,2 s em 2x: 8 passos por quadro (o teto do relógio em 2x é 16).
 const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
@@ -41,7 +44,11 @@ const QUADROS_PARADO := 5
 ## seguem o jogo. +26 traços da rota tracejada do sinalizador (#206, a rota mais longa tocada), +5
 ## faixas do caminho da tropa selecionada, +3 torres construídas e +1 aviso no mapa; -1 sinalizador,
 ## que some no fim. Um nó a mais do que isso no fim é nó sem dono.
-const CRESCIMENTO_FORA_DAS_RESERVAS := 34
+## Mudou no #202 (torre com metade do raio e do ataque, partida na fase de ensaio): o aviso no mapa é a
+## linha até o atirador, uma por tropa sob flechas ao mesmo tempo, reaproveitadas
+## (`DesenhoDosAvisos._linha`); o pico passou de 1 para 3 linhas. Antes 34 (195 -> 229), depois 36
+## (195 -> 231).
+const CRESCIMENTO_FORA_DAS_RESERVAS := 36
 
 var _vp: SubViewport
 
@@ -149,6 +156,7 @@ func _montar() -> TelaPartida:
 	_vp.size = Vector2i(1080, 1920)
 	add_child(_vp)
 	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(FaseDeEnsaio.praia())
 	_vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
@@ -543,7 +551,7 @@ func _replay_pronto() -> Partida:
 	var j: Jogo = await _jogo_pronto()
 	if _replay == null:
 		var inicio := Time.get_ticks_msec()
-		_replay = Partida.new(Catalogo.fase(&"praia_de_troia"))
+		_replay = Partida.new(FaseDeEnsaio.praia())
 		_conferencia = Roteiro.Conferencia.new()
 		_resumos_do_replay = {}
 		var depois := func(q: Partida) -> void:
