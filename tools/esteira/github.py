@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Collection
 from typing import Any, Callable
 
 LENTO = 'GitHub lento; tente de novo'
@@ -88,7 +89,8 @@ class GitHub:
         """`limite`: limite desta chamada, no lugar do `timeout` do cliente (as listas grandes usam um maior)."""
         return self._chamar('GET', caminho, limite=limite)
 
-    def get_varios(self, caminhos: list[str], limite: float | None = None) -> list[Any]:
+    def get_varios(self, caminhos: list[str], limite: float | None = None,
+                   opcionais: Collection[str] = ()) -> list[Any]:
         """Vários GETs de uma vez, no máximo `CHAMADAS_EM_PARALELO` ao mesmo tempo.
 
         As respostas vêm na ordem dos caminhos (404 vira None, como no `get`). Se uma chamada
@@ -96,6 +98,10 @@ class GitHub:
         dos caminhos é levantada (um erro que não é lentidão vence a lentidão, para não se esconder
         atrás dela), levando em `parcial` as respostas que chegaram ({índice: resposta}).
         O prazo é o mesmo do cliente: cada chamada usa o que resta dele. `limite`: como no `get`.
+
+        `opcionais`: caminhos cuja falha (`GitHubIndisponivel`, recusa ou lentidão) não derruba o
+        lote: no lugar da resposta vem o próprio erro, e as outras chamadas seguem (#228). Se o prazo
+        total acabou, a primeira chamada que não é opcional levanta a lentidão como sempre.
         """
         caminhos = list(caminhos)
         respostas: dict[int, Any] = {}
@@ -107,6 +113,12 @@ class GitHub:
                 return
             try:
                 respostas[i] = self.get(caminhos[i], limite)
+            except GitHubIndisponivel as erro:
+                if caminhos[i] in opcionais:
+                    respostas[i] = erro
+                    return
+                erros[i] = erro
+                parar.set()
             except Exception as erro:
                 erros[i] = erro
                 parar.set()

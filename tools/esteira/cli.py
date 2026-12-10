@@ -18,7 +18,7 @@ from tools.esteira.configurar import configurar
 from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
-from tools.esteira.painel import (alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
+from tools.esteira.painel import (AVISO_SEM_BUILD, AVISO_SEM_LINK, alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
                                   ler_marco, nome_do_marco_atual, pedidos_para_responder,
                                   renderizar, tabela)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
@@ -100,6 +100,8 @@ def _pendencias(p) -> str:
 
 def _testar(p) -> str:
     linhas = ['Para testar'] + _aviso_erro(p)
+    if p.link_falhou:  # #228: na nuvem, a consulta do link pode ser recusada; o resto aparece
+        linhas.append(f'{AVISO_SEM_LINK}.')
     achou = False
     if p.link_dia:
         linhas.append(f'- Versão do dia: {p.link_dia}')
@@ -111,7 +113,9 @@ def _testar(p) -> str:
     if p.ultimo_build:
         linhas.append(f"- Último build: {p.ultimo_build.get('conclusion') or p.ultimo_build.get('status')}"
                       f" · {p.ultimo_build.get('html_url', '')}")
-    if not achou and not p.erro:
+    elif p.build_falhou:  # #228: recusado ou lento, no lugar da informação do build
+        linhas.append(f'{AVISO_SEM_BUILD}.')
+    if not achou and not p.erro and not p.link_falhou:
         linhas.append('Nada para testar agora.')
     return '\n'.join(linhas)
 
