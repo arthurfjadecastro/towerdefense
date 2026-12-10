@@ -20,7 +20,7 @@ var _vp: SubViewport
 func _fase(era_da_2a_evolucao := 0) -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
 	var fase := Fabrica.fase_com_ondas(ondas, 10.0)
 	fase.torre.niveis[2].era_exigida = era_da_2a_evolucao

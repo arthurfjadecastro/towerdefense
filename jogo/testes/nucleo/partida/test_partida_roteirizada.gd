@@ -135,8 +135,11 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	# seguram, e os que sobram voltam à rota e passam. 15 vidas, 1 abate, 1301 passos, as quatro
 	# unidades perdidas. (Com o alcance medido pelo s de onde o inimigo saiu, eram 16 vidas e
 	# 2 abates.)
+	# Mudou no #207: os três inimigos de cada onda entram num bloco, no mesmo passo (antes um a cada
+	# 1,5 s) e chegam juntos às unidades; o fim vem antes. Passos, antes 1301, depois 1260; atacaram sem bloqueio por onda,
+	# antes "0, 3, 3", depois "0, 2, 2". Vidas (15), abates (1) e perdidas ("4, 0, 0") não mudam.
 	assert_eq(a.vidas, 15)
-	assert_eq(a.registro.passos, 1301)
+	assert_eq(a.registro.passos, 1260)
 	assert_eq(a.registro.abates, 1)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0
@@ -144,7 +147,7 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 		abates_por_fonte += n
 	assert_eq(a.registro.abates, abates_por_fonte)
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3, 3")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 2, 2")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))
@@ -198,8 +201,8 @@ func _partida_com_as_tres_linhas() -> Partida:
 	cavalaria_inimiga.linha = FichaUnidade.Linha.CAVALARIA
 	cavalaria_inimiga.vida = 150.0
 	var ondas: Array[FichaOnda] = [
-		Fabrica.onda([Fabrica.grupo(infantaria_inimiga, 3, 0), Fabrica.grupo(arqueiro_inimigo, 2, 0, 2.0), Fabrica.grupo(cavalaria_inimiga, 2, 1, 1.0)]),
-		Fabrica.onda([Fabrica.grupo(arqueiro_inimigo, 2, 1), Fabrica.grupo(infantaria_inimiga, 2, 1, 1.0), Fabrica.grupo(cavalaria_inimiga, 2, 0, 2.0)]),
+		Fabrica.onda([Fabrica.grupo(infantaria_inimiga, 3, 0), Fabrica.grupo(arqueiro_inimigo, 2, 0), Fabrica.grupo(cavalaria_inimiga, 2, 1)]),
+		Fabrica.onda([Fabrica.grupo(arqueiro_inimigo, 2, 1), Fabrica.grupo(infantaria_inimiga, 2, 1), Fabrica.grupo(cavalaria_inimiga, 2, 0)]),
 	]
 	var partida := Partida.new(Fabrica.fase_com_ondas(ondas, 10.0))
 	var arqueiro := Fabrica.arqueiro()
@@ -226,11 +229,16 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# com qualquer regra do combate, das ondas ou do movimento; aí confira e atualize.
 	# Os arqueiros inimigos (raio 7) atiram de fora do raio das tropas (3) e matam as 7 unidades
 	# perdidas; os do jogador dão 6 dos 11 abates.
+	# Mudou no #207: os grupos saem em blocos (os de uma rota a cada 5 s, na ordem da lista; antes
+	# pelos atrasos de 1 e 2 s, um inimigo a cada 1 s). Passos, antes 1322, depois 1325; abates por
+	# fonte, antes "4, 6, 1, 0", depois "4, 5, 2, 0"; dano por fonte, antes "200.0, 950.0, 90.0,
+	# 0.0", depois "240.0, 890.0, 130.0, 0.0"; perdidas por linha do inimigo, antes "0, 7, 0", depois
+	# "0, 6, 1" (a cavalaria inimiga mata uma). Vitória, 18 vidas, 11 abates e "3, 3, 1" não mudam.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
 	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.passos, 1322)
+	assert_eq(a.registro.passos, 1325)
 	assert_eq(a.registro.abates, 11)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 6, 1, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "200.0, 950.0, 90.0, 0.0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 5, 2, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "240.0, 890.0, 130.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 1")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 6, 1")

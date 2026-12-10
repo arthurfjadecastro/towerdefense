@@ -12,7 +12,7 @@ const CENA := preload("res://telas/partida/tela_partida.tscn")
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos)]
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
@@ -174,7 +174,7 @@ func test_o_rotulo_do_botao_da_onda_muda_ao_antecipar_mesmo_no_mesmo_passo() -> 
 	add_child_autofree(vp)
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos), Fabrica.onda(grupos)]
 	var tela: TelaPartida = CENA.instantiate()
 	tela.configurar_fase(Fabrica.fase_com_ondas(ondas, 10.0))

@@ -21,6 +21,7 @@ static func fase_de_teste() -> FichaFase:
 	f.retorno_por_unidade_morta = 0.15
 	f.extra_da_antecipacao = 0.10
 	f.janela_de_antecipacao = 15.0
+	f.tamanho_do_bloco = 5
 	f.fator_de_reagrupamento = 1.0
 	f.espaco_entre_unidades = 1.0
 	f.unidades_por_fileira = 5
@@ -124,13 +125,11 @@ static func inimigo(velocidade: float = 1.0, vidas_que_tira: int = 1) -> FichaUn
 	return u
 
 
-static func grupo(inimigo_do_grupo: FichaUnidade, quantidade: int, rota: int, atraso: float = 0.0, espacamento: float = 1.0) -> FichaGrupoDeOnda:
+static func grupo(inimigo_do_grupo: FichaUnidade, quantidade: int, rota: int) -> FichaGrupoDeOnda:
 	var g := FichaGrupoDeOnda.new()
 	g.inimigo = inimigo_do_grupo
 	g.quantidade = quantidade
 	g.rota = rota
-	g.atraso = atraso
-	g.espacamento = espacamento
 	return g
 
 
@@ -201,14 +200,14 @@ static func cavalaria_rapida() -> FichaUnidade:
 	return ficha
 
 
-## Três inimigos na rota 0, a partir do início da onda, a cada 1,5 s.
+## Três inimigos na rota 0: com blocos de 5, um bloco só, no início da onda.
 static func onda_a(inimigo_da_onda: FichaUnidade) -> FichaOnda:
-	return onda([grupo(inimigo_da_onda, 3, 0, 0.0, 1.5)])
+	return onda([grupo(inimigo_da_onda, 3, 0)])
 
 
-## Dois inimigos na rota 1, 2 s depois do início da onda, a cada 1 s.
+## Dois inimigos na rota 1: com blocos de 5, um bloco só, no início da onda.
 static func onda_b(inimigo_da_onda: FichaUnidade) -> FichaOnda:
-	return onda([grupo(inimigo_da_onda, 2, 1, 2.0, 1.0)])
+	return onda([grupo(inimigo_da_onda, 2, 1)])
 
 
 static func preset(nome: String, unidades: Array[FichaUnidade]) -> FichaPreset:

@@ -39,8 +39,11 @@ extends Resource
 @export var estrelas_2_a_partir_de: int
 ## As ondas, na ordem em que começam.
 @export var ondas: Array[FichaOnda]
-## Segundos entre o início de uma onda e o início da seguinte (D4).
+## Segundos entre o início de uma onda e o início da seguinte (D4). É também o tempo em que os blocos
+## de cada onda entram, em intervalos iguais (#207).
 @export var espera_entre_ondas: float
+## Máximo de inimigos iguais que entram juntos num bloco (#207; `BlocosDaOnda`).
+@export var tamanho_do_bloco: int
 ## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
 @export var janela_de_antecipacao: float
 ## Saldo no começo da fase (GDD §4.1).
@@ -71,3 +74,19 @@ extends Resource
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).
 @export var presets: Array[FichaPreset]
+
+
+## Uma mensagem por problema nas ondas; vazio quando estão certas (#207). Os problemas do mapa são do
+## `Mapa.problemas()`.
+func problemas() -> PackedStringArray:
+	var msgs := PackedStringArray()
+	if tamanho_do_bloco < 1:
+		msgs.append("O tamanho do bloco precisa ser de pelo menos 1 inimigo (é %d)." % tamanho_do_bloco)
+	for n in ondas.size():
+		var grupos := ondas[n].grupos
+		for g in grupos.size():
+			if grupos[g].inimigo == null:
+				msgs.append("A onda %d, grupo %d, não diz qual inimigo." % [n + 1, g + 1])
+			if grupos[g].quantidade < 1:
+				msgs.append("A onda %d, grupo %d, precisa de pelo menos 1 inimigo (tem %d)." % [n + 1, g + 1, grupos[g].quantidade])
+	return msgs

@@ -25,7 +25,7 @@ var _vp: SubViewport
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 

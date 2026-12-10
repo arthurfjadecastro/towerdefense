@@ -66,23 +66,31 @@ func passos_para_a_proxima(passo: int) -> int:
 	return maxi(0, _inicio_da_ultima + _espera - passo)
 
 
-## Começa a próxima onda neste passo e marca as entradas dela.
+## Começa a próxima onda neste passo e marca as entradas dela: em blocos (`BlocosDaOnda`), com os
+## inimigos de um bloco no mesmo passo e os blocos de cada rota em intervalos iguais ao longo da
+## espera entre ondas, também na última onda e na antecipada (#207).
 func iniciar_proxima(passo: int) -> void:
 	if not ha_proxima():
 		return
 	var numero := iniciadas + 1
 	var onda := _fichas[iniciadas]
-	for g in onda.grupos.size():
+	# Posição do próximo inimigo dentro de cada grupo: os blocos de um grupo saem em sequência.
+	var proximo_k := {}
+	for bloco in BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas):
+		var g: int = bloco["grupo"]
 		var grupo := onda.grupos[g]
-		for k in grupo.quantidade:
+		var inicio_do_bloco := passo + Relogio.passos_de(bloco["instante"])
+		var primeiro: int = proximo_k.get(g, 0)
+		for k in range(primeiro, primeiro + int(bloco["quantidade"])):
 			var entrada := EntradaDeOnda.new()
-			entrada.passo = passo + Relogio.passos_de(grupo.atraso + k * grupo.espacamento)
+			entrada.passo = inicio_do_bloco
 			entrada.onda = numero
 			entrada.grupo = g
 			entrada.k = k
 			entrada.ficha = grupo.inimigo
 			entrada.rota = grupo.rota
 			_fila.append(entrada)
+		proximo_k[g] = primeiro + int(bloco["quantidade"])
 	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
 	iniciadas = numero
 	_inicio_da_ultima = passo

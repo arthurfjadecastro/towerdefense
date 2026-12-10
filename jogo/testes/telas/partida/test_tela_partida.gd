@@ -101,7 +101,9 @@ func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	for _i in 5:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
-	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
+	# Mudou no #207: os dois inimigos da onda entram num bloco, no mesmo passo; antes 1 visível
+	# (o segundo entrava 1 s depois), depois 2.
+	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 2)
 
 
 func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
@@ -302,7 +304,8 @@ func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
 	tela._process(0.0)
 	assert_eq(tela.partida.relogio.passo, passo)
 	assert_eq(tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0), antes)
-	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
+	# Mudou no #207: os dois da onda entram juntos, num bloco; antes 1, depois 2.
+	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 2)
 
 
 func test_quadro_de_um_passo_roda_um_passo() -> void:
