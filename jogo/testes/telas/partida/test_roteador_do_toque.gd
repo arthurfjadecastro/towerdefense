@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Quem trata o toque no mapa e em que ordem (GDD §5.3, §9 e §13): o `RoteadorDoToque`.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const PONTO_DE_TORRE := Vector2(-10, -10)
@@ -25,7 +26,6 @@ func _montar() -> TelaPartida:
 	vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	return tela
 
 
@@ -40,9 +40,7 @@ func _cobrir_com_a_barra(tela: TelaPartida, ponto_da_tela: Vector2) -> void:
 
 func _tropa_selecionada(tela: TelaPartida) -> Tropa:
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	return tropa

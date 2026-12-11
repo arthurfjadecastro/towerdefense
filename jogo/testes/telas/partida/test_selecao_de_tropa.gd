@@ -2,10 +2,13 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Selecionar uma tropa com o dedo, ver o raio e mandá-la para um ponto (GDD §5.3, §5.4 e §11.1).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const AMARELO := Color(1, 0.9, 0.2)
+## Onde as tropas compradas pelos testes ficam paradas: rota 0, s = 10.
+const PONTO := Vector2(0, -15)
 
 var _vp: SubViewport
 
@@ -18,7 +21,6 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-## A bandeira fica na rota 0, s = 10 (ponto (0, -15)).
 func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
@@ -29,20 +31,19 @@ func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp.add_child(tela)
 	tela.set_process(false)
 	await wait_process_frames(2)
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	return tela
 
 
 ## Compra pelo preset (0: 2 infantarias; 1: 3 infantarias e 2 arqueiros) e põe a tropa parada no ponto.
+## Mudou no #252: antes a bandeira ficava no ponto desde a montagem da tela e a compra ia para lá; depois a
+## tropa comprada é posta parada no ponto (`TropaNoPonto.parar_no_ponto`), com as mesmas vagas.
 func _tropa_no_ponto(tela: TelaPartida, preset := 0) -> Tropa:
 	assert_eq(tela.partida.comprar_preset(preset), Recusa.NENHUMA)
 	return _parar(tela, tela.partida.tropas.em_campo.back())
 
 
 func _parar(tela: TelaPartida, tropa: Tropa) -> Tropa:
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
-	return tropa
+	return TropaNoPonto.parar_no_ponto(tela.partida, tropa, PONTO)
 
 
 func _centro(tela: TelaPartida, tropa: Tropa) -> Vector2:
@@ -484,8 +485,7 @@ func test_a_faixa_da_selecao_nao_engole_o_toque() -> void:
 func test_tropa_de_2_sozinha_e_selecionada_a_50_px_do_centro() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
-	# Sozinha: a bandeira, que também é alvo (#200) e ficou no ponto da tropa, vai para outra rota.
-	tela.partida.tropas.mover_bandeira(Vector2(-15, 0))
+	# Sozinha. Mudou no #252: antes a bandeira (alvo do toque até o #233) ia para outra rota.
 	var centro := _centro(tela, tropa)
 	for desvio in [Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50)]:
 		tela.tocar_no_mapa(centro + desvio)

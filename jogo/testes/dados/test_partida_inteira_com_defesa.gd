@@ -9,6 +9,7 @@ extends GutTest
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 const LIMITE_DE_PASSOS := 30000
 ## A primeira onda é chamada aos 30 s, com as tropas já a caminho dos pontos.
@@ -17,6 +18,8 @@ const PASSO_DA_PRIMEIRA_ONDA := 600
 const GASTAR_A_CADA := 100
 ## Para onde vai a tropa da ordem de movimento, se ela já não defende nessa rota (a rota C).
 const ROTA_DA_ORDEM := 2
+## As tropas compradas e mandadas na montagem da defesa: duas por rota do começo.
+const TROPAS_DA_MONTAGEM := 4
 # O resto do roteiro (onde ficam as tropas, ondas antecipadas, a ordem de movimento, as torres) é comum com o
 # teste da tela e mora em `Roteiro`.
 
@@ -77,6 +80,8 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 ## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
 ## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre fica recusada
 ## por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
+## Mudou no #252: antes a bandeira ia a cada ponto e a tropa era comprada; depois cada tropa é comprada e
+## mandada para o ponto no mesmo passo.
 func _montar_a_defesa(p: Partida) -> void:
 	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
 	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
@@ -84,17 +89,16 @@ func _montar_a_defesa(p: Partida) -> void:
 		assert_eq(p.evoluir_torre(primeira), Recusa.NENHUMA)
 	assert_eq(p.recusa_de_construir_torre(Roteiro.PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
 	for rota: int in Roteiro.ROTAS_DO_COMECO:
-		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
-		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
-		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
-		assert_eq(p.comprar_tropa(_lista([_arq(), _arq()])), Recusa.NENHUMA)
+		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_inf(), _inf(), _inf()]), Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
+		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_arq(), _arq()]), Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
 	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
 
 
 ## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
 ## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
-## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas, levando a
-## bandeira à frente dela.
+## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
+## reforço para a frente dela. Mudou no #252: antes a bandeira ia à frente dela (se já não estava lá) e
+## o reforço era comprado; depois o reforço é comprado e mandado, no mesmo passo.
 func _gastar(p: Partida) -> void:
 	var ponto := Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
 	while ponto >= 0:
@@ -106,12 +110,11 @@ func _gastar(p: Partida) -> void:
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
-	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(frente)):
-		assert_eq(p.mover_bandeira(frente), Recusa.NENHUMA)
 	if Roteiro.reforco_por_repetir(p):
 		assert_eq(p.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	else:
 		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.mandar_a_comprada(p, frente), Recusa.NENHUMA)
 
 
 ## Joga a praia até o fim (ou até o limite de passos). Sem defesa, só chama e antecipa as ondas nos
@@ -231,8 +234,11 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
 	assert_gt(r.compras_por_repetir, 0)
-	assert_gt(r.movimentos_da_bandeira, 0)
-	assert_eq(r.ordens_de_movimento, 1)
+	# Mudou no #252: o roteiro não move mais a bandeira; cada tropa que ele compra é mandada ao ponto dela.
+	# Antes movimentos da bandeira > 0 e ordens de movimento = 1 (só a da onda da ordem); depois uma ordem
+	# por tropa da montagem e por reforço, mais a da onda da ordem (a tropa comprada na hora para ela, se
+	# houver, recebe só essa).
+	assert_eq(r.ordens_de_movimento, TROPAS_DA_MONTAGEM + r.compras_por_preset + r.compras_por_repetir + 1)
 	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)
 

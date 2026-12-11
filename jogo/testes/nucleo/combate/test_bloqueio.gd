@@ -13,6 +13,7 @@ extends GutTest
 # 5 u pelo castelo, então a chegada, que era na chamada 400, passou para a 500 (25 u ÷ 0,05).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var partida: Partida
@@ -126,8 +127,7 @@ func test_tropa_andando_nao_bloqueia_quem_cruza_com_ela_e_ele_chega_ao_portao() 
 	# perto da 250, em (0;-12,5), e ninguém para. Na chegada ele está em s = 15, a 5 u a pé do ponto
 	# (raio 3): passa, chega ao portão (s = 25) na 500 e tira a vida. Quem passou por ela enquanto ela
 	# andava não conta em "passaram sem bloqueio".
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	var inimigo := _inimigo()
 	for n in range(1, 500):

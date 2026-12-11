@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # saiu no #225.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Painel := DonoDosPaineis.PainelAberto
 const PONTO_DE_TORRE := Vector2(-10, -10)
@@ -107,11 +108,8 @@ func test_o_castelo_da_ordem_e_nao_abre_em_pausa_nem_com_a_partida_encerrada() -
 ## conviviam com ela).
 func test_abrir_qualquer_painel_tira_a_selecao_de_tropa() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	var centro := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
 	for qual in DonoDosPaineis.PAINEIS:
 		tela.tocar_no_mapa(centro)
@@ -130,8 +128,8 @@ func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
 		tela._paineis.fechar_o_que_esta_aberto()
 		assert_eq(_visiveis(tela), [false, false, false] as Array[bool], Painel.find_key(qual))
 		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, Vector2(0, -15)), Recusa.NENHUMA)
 	tela._selecao.tropa = tela.partida.tropas.em_campo.back().id
 	tela._paineis.fechar_o_que_esta_aberto()
 	assert_eq(tela.tropa_selecionada, 0)

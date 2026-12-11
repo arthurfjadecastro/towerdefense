@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # a decisão do pedido #69: só olhar o mapa e tocar em tropas e torres para ver as informações).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
@@ -68,13 +69,10 @@ func _comandos(tela: TelaPartida, nome: StringName) -> Array[Comando]:
 	return lista
 
 
-## Compra um preset e põe a tropa parada onde a bandeira está, sem selecionar.
+## Compra um preset e põe a tropa parada na rota 0, s = 10, sem selecionar.
 func _tropa_parada(tela: TelaPartida) -> Tropa:
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	return tropa
 
 
@@ -82,7 +80,7 @@ func _tocar_na_tropa(tela: TelaPartida, tropa: Tropa) -> void:
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 
 
-## Compra um preset, põe a tropa parada onde a bandeira está e seleciona.
+## Compra um preset, põe a tropa parada na rota 0, s = 10 e seleciona.
 func _selecionar_uma_tropa(tela: TelaPartida) -> Tropa:
 	var tropa := _tropa_parada(tela)
 	_tocar_na_tropa(tela, tropa)

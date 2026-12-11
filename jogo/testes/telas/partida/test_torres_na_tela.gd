@@ -2,6 +2,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Construir e evoluir a torre tocando no ponto do mapa, e ver a torre e as flechas (GDD §9 e §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -78,13 +79,10 @@ func _clicar(posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-## Compra um preset e põe a tropa parada onde a bandeira está (rota 0, s = 10).
+## Compra um preset e põe a tropa parada na rota 0, s = 10.
 func _selecionar_uma_tropa(tela: TelaPartida) -> Tropa:
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	return tropa
@@ -214,8 +212,8 @@ func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_tira_a_selecao_
 
 func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	tela.partida.comprar_preset(0)
+	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa: Tropa = tela.partida.tropas.em_campo.back()
 	for unidade in tropa.unidades:
 		unidade.pos = PONTO_0

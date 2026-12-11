@@ -5,6 +5,7 @@ extends GutTest
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 
 ## Compra o preset 1 da fase de teste (duas infantarias) se a Comida der; devolve se comprou.
@@ -50,7 +51,6 @@ func test_sem_tropa_viva_e_sem_comida_a_ordem_nao_e_dada_e_fica_registrado() -> 
 
 func test_a_tropa_que_ja_defende_a_rota_preferida_vai_para_a_seguinte() -> void:
 	var p := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, 1, Roteiro.FRENTE)), Recusa.NENHUMA)
-	assert_eq(p.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.comprar_e_mandar(p, Fabrica.duas_infantarias(), Roteiro.ponto_da_rota(p, 1, Roteiro.FRENTE)), Recusa.NENHUMA)
 	var ordem := Roteiro.escolher_a_ordem(p, 1, _comprar_o_preset(p))
 	assert_eq(ordem.rota, 2, "o destino é sempre outra rota")

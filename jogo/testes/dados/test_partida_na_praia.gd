@@ -3,6 +3,7 @@ extends GutTest
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 
 func _praia_sem_defesa() -> Partida:
@@ -29,7 +30,10 @@ func test_praia_sem_defesa_mesmo_registro_e_mesmos_comandos() -> void:
 
 
 ## Duas compras de 3 infantarias e 2 arqueiros (o que o preset "Médio recurso" tinha quando vinha
-## pronto) com a bandeira no meio da rota do centro e a primeira onda chamada; 1500 passos.
+## pronto) mandadas para o meio da rota do centro e a primeira onda chamada; 1500 passos.
+## Mudou no #252: antes a bandeira ia para o meio da rota e as duas eram compradas; depois as duas são
+## compradas e mandadas para lá, no mesmo passo. As duas compras vêm antes das duas ordens para que
+## cada uma nasça no portão na mesma vaga que vai ocupar no ponto (0 e 1), como com a bandeira.
 func _praia_com_defesa() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -38,9 +42,10 @@ func _praia_com_defesa() -> Partida:
 	var arq := Catalogo.unidade(&"arqueiro")
 	var medio := Fabrica.lista([inf, inf, inf, arq, arq])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_tropa(1, meio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_tropa(2, meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 1500, acoes)
@@ -97,8 +102,9 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 
-## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) com a bandeira no meio da rota do centro
-## e a primeira onda chamada, até a partida acabar.
+## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) mandada para o meio da rota do centro e a
+## primeira onda chamada, até a partida acabar. Mudou no #252: antes comprada com a bandeira no meio da
+## rota; depois comprada e mandada para lá no mesmo passo.
 func _praia_com_tres_e_tres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -107,8 +113,7 @@ func _praia_com_tres_e_tres() -> Partida:
 	var arq := Catalogo.unidade(&"arqueiro")
 	var tropa := Fabrica.lista([inf, inf, inf, arq, arq, arq])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(tropa), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 20000, acoes)

@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
@@ -605,11 +606,8 @@ func test_abrir_o_castelo_esconde_o_tracejado() -> void:
 
 ## Compra um preset e põe a tropa parada fora do portão, sem selecionar.
 func _tropa_parada(tela: TelaPartida) -> Tropa:
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	return tropa
 
 

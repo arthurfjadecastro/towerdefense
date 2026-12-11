@@ -15,6 +15,7 @@ extends GutTest
 #   pelo golpe da bloqueadora. No um contra um morreria no 10º golpe, na 180 + 9 × 20 = 360.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 const BLOQUEIO := 141
@@ -142,8 +143,7 @@ func test_tropa_andando_nao_ajuda_e_passa_pelo_bloqueado() -> void:
 	# da travessia e 20 de rota, 400 chamadas; ela passa pelo bloqueado perto da 360 sem ajudar e
 	# chega na 400, quando ele já morreu.
 	var parada := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
-	partida.mover_bandeira(Vector2(0, -20))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -20)), Recusa.NENHUMA)
 	var andando := partida.tropas.em_campo[1]
 	var inimigo := _inimigo()
 	_ate_a_chamada(BLOQUEIO)

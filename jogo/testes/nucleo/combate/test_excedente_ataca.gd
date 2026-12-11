@@ -32,6 +32,7 @@ extends GutTest
 # passo a passo fora do jogo, que reproduz a regra.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var partida: Partida
@@ -373,8 +374,7 @@ func test_unidade_de_tropa_andando_nao_serve_de_presa() -> void:
 	# para o portão.
 	var ficha := Fabrica.inimigo()
 	ficha.raio = 5.0
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	var inimigo := _inimigo(ficha)
 	var no_raio := 0

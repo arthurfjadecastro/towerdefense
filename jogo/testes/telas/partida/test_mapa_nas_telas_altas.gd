@@ -6,6 +6,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # castelo maior vai mexer no enquadramento de novo.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ChaoNaTela := preload("res://testes/apoio/chao_na_tela.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
@@ -248,11 +249,8 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 		assert_true(com_torre.get_node("%CardDaTorre").visible, "ponto de torre em %d" % altura)
 		# Uma tropa tocada fica selecionada e vai para o chão tocado, com clique de verdade.
 		var com_tropa := await _montar(altura, _fase())
-		com_tropa.partida.tropas.mover_bandeira(Vector2(0, -15))
 		assert_eq(com_tropa.partida.comprar_preset(0), Recusa.NENHUMA)
-		var tropa: Tropa = com_tropa.partida.tropas.em_campo.back()
-		tropa.posicao = tropa.ponto_de_defesa.copia()
-		com_tropa.partida.tropas.colocar_no_lugar(tropa)
+		var tropa := TropaNoPonto.parar_no_ponto(com_tropa.partida, com_tropa.partida.tropas.em_campo.back(), Vector2(0, -15))
 		com_tropa.tocar_no_mapa(com_tropa.desenho_de_tropas.area_na_tela(tropa, com_tropa.vista.camera).get_center())
 		assert_eq(com_tropa.tropa_selecionada, tropa.id, "tropa em %d" % altura)
 		await _clicar(com_tropa.vista.na_tela(Vector2(-15, 1.5)))

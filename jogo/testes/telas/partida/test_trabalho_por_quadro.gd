@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # refazem texto nenhum e uma mudança refaz uma vez só. O molde é o `regeracoes()` do DesenhoDeTorres.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const BandeiraDoNucleo := preload("res://testes/apoio/bandeira_do_nucleo.gd")
@@ -105,11 +106,8 @@ func test_o_tracejado_nao_e_refeito_por_quadro() -> void:
 
 func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_mudam() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(1), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	_quadros(tela, 2)

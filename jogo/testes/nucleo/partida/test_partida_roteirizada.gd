@@ -3,6 +3,7 @@ extends GutTest
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 
 func _roteiro(passo_do_terceiro: int = 100) -> Array[Dictionary]:
@@ -102,9 +103,8 @@ func _partida_com_combate() -> Partida:
 	forte.vida = 150.0
 	var fortes: Array[FichaUnidade] = [forte, forte]
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(fracas) },
-		{ "passo": 1, "fazer": func(p: Partida) -> void: p.comprar_tropa(fortes) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, fracas, Vector2(0, -15)), Recusa.NENHUMA) },
+		{ "passo": 1, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, fortes, Vector2(0, -15)), Recusa.NENHUMA) },
 		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_tropa(2, Vector2(-15, 0)) },
 		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
 	]
@@ -209,10 +209,8 @@ func _partida_com_as_tres_linhas() -> Partida:
 	arqueiro.raio = 7.0
 	var tropa := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), arqueiro, arqueiro, Fabrica.cavalaria()])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(-15, 0)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, Vector2(0, -15)), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, Vector2(-15, 0)), Recusa.NENHUMA) },
 		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
 	]
 	Roteiro.rodar(partida, 5000, acoes)

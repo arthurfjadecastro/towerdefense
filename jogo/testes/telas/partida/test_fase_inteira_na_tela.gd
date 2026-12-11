@@ -3,10 +3,10 @@ extends "res://testes/apoio/base_de_tela.gd"
 # processamento automático, `_process` com um tempo de quadro fixo e em 2x. Todo comando entra pelos
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
 # toques no mapa entregues pelo viewport (desde o #200 também o castelo), nunca pela partida, menos a
-# bandeira: o Marco 1 não a mostra nem a move pela tela (#233), e ela é posta pela partida, no mesmo
-# ponto que o toque punha, como numa partida gravada (as compras vão direto para as rotas e o registro
-# não muda). Não fixa quem ganha: fixa que a fase chega ao resultado sem erro e que a tela fica limpa no
-# fim. A partida roda uma vez só no arquivo.
+# ordem que leva cada tropa comprada pelo roteiro ao ponto dela: ela é dada pela partida, no mesmo passo
+# da compra e no mesmo ponto que o toque punha a bandeira até o #233. Mudou no #252: antes a bandeira do
+# núcleo era posta pela partida antes da compra. Não fixa quem ganha: fixa que a fase chega ao resultado
+# sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
 # Mudou no #202: roda na fase de ensaio (`FaseDeEnsaio`, a praia com vidas que não acabam), para
 # atravessar as dez ondas qualquer que seja o equilíbrio; antes a fase real.
 
@@ -15,6 +15,7 @@ const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 ## Um quadro de 0,2 s em 2x: 8 passos por quadro (o teto do relógio em 2x é 16).
 const DELTA := 0.2
 const LIMITE_DE_QUADROS := 4000
@@ -152,6 +153,8 @@ class Jogo:
 	var amostras_com_mais_de_uma_torre := 0
 	var proxima_amostra := 0
 	var torres_sem_toque: PackedStringArray = []
+	## Reforços comprados e mandados pelo roteiro (#252: cada um recebe uma ordem de movimento).
+	var reforcos := 0
 
 
 static var _jogo: Jogo
@@ -223,11 +226,12 @@ func _visivel(tela: TelaPartida, nome: String) -> bool:
 	return (tela.get_node("%" + nome) as CanvasItem).visible
 
 
-## A bandeira no ponto do mapa, pela partida (#233: a tela não tem gesto para ela), como numa partida
-## gravada. O ponto passa pela tela e volta, como o toque fazia, para a partida receber o mesmo comando.
-func _por_a_bandeira(tela: TelaPartida, ponto: Vector2) -> void:
-	assert_eq(tela.partida.mover_bandeira(tela.vista.no_mapa(tela.vista.na_tela(ponto))), Recusa.NENHUMA,
-			"a bandeira foi para %s" % ponto)
+## A tropa comprada agora vai para o ponto do mapa, pela partida, no mesmo passo da compra. O ponto passa
+## pela tela e volta, como o toque fazia, para a partida receber o mesmo ponto. Mudou no #252: antes a
+## bandeira do núcleo ia para o ponto antes da compra (#233: a tela não tem gesto para ela).
+func _mandar_a_comprada(tela: TelaPartida, ponto: Vector2) -> void:
+	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, tela.vista.no_mapa(tela.vista.na_tela(ponto))), Recusa.NENHUMA,
+			"a tropa comprada foi mandada para %s" % ponto)
 
 
 ## O toque no castelo não pega nenhuma tropa: pela regra do toque (#200), a tropa que acaba de sair do
@@ -336,10 +340,10 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	assert_eq(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]).nivel, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "a primeira torre evoluiu pelo card")
 	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
 	for rota: int in ROTAS_DEFENDIDAS:
-		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
-		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.ATRAS))
+		_mandar_a_comprada(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
 		await _treinar(tela, [ARQUEIRO, ARQUEIRO])
+		_mandar_a_comprada(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.ATRAS))
 
 
 func _sinalizador(tela: TelaPartida) -> Button:
@@ -348,8 +352,10 @@ func _sinalizador(tela: TelaPartida) -> Button:
 
 ## Compra torre pelo card enquanto o Ouro dá (`Roteiro.torre_a_comprar`: constrói no ponto vazio ou evolui
 ## tocando no centro da torre, com as tropas onde estiverem); reforça (montando nas cartas ou por
-## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
-func _gastar(tela: TelaPartida) -> void:
+## Repetir, alternando) a rota com menos unidades vivas e manda o reforço para a frente dela. Mudou no
+## #252: antes a bandeira ia à frente dela (se já não estava lá) e o reforço era comprado; depois o
+## reforço é comprado e mandado, no mesmo passo. Devolve se comprou e mandou um reforço.
+func _gastar(tela: TelaPartida) -> bool:
 	var p := tela.partida
 	var ponto_da_torre := Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
 	while ponto_da_torre >= 0:
@@ -363,10 +369,9 @@ func _gastar(tela: TelaPartida) -> void:
 			break
 		ponto_da_torre = Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
 	if not _cabe_o_reforco(tela):
-		return
+		return false
 	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
-	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(ponto)):
-		_por_a_bandeira(tela, ponto)
+	var compradas := p.registro.tropas_compradas
 	await _abrir_o_castelo(tela)
 	# Repetir só carrega a montagem; a compra é pelo Comprar tropa (#203).
 	if _reforco_por_repetir(p):
@@ -375,6 +380,10 @@ func _gastar(tela: TelaPartida) -> void:
 	else:
 		MontagemPelaTela.montar_e_comprar(tela, REFORCO, _tocar_no_botao)
 	_apertar(tela, "BotaoFecharCastelo")
+	if p.registro.tropas_compradas == compradas:
+		return false
+	_mandar_a_comprada(tela, ponto)
+	return true
 
 
 ## A Comida paga o reforço (as fichas das cartas da tela).
@@ -481,7 +490,8 @@ func _jogar() -> Jogo:
 		_antecipar_se_for_a_hora(tela)
 		var iniciadas := tela.partida.ondas.iniciadas
 		if not deixou_aberto and j.quadros % GASTAR_A_CADA == 0:
-			await _gastar(tela)
+			if await _gastar(tela):
+				j.reforcos += 1
 		if not pausou and iniciadas == 2:
 			pausou = true
 			_parar_e_seguir(tela, "BotaoPausaTatica", "BotaoPausaTatica")
@@ -544,8 +554,12 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	assert_gt(r.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "torre evoluída durante a partida, além da montagem")
 	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)
-	assert_gt(r.movimentos_da_bandeira, 0)
-	assert_eq(r.ordens_de_movimento, 1)
+	# Mudou no #252: o roteiro não move mais a bandeira; cada tropa que ele compra é mandada ao ponto dela.
+	# Antes movimentos da bandeira > 0 e ordens de movimento = 1 (só a da onda da ordem, pela tela); depois
+	# uma ordem por tropa da defesa do começo e por reforço, mais a da onda da ordem (a tropa comprada na
+	# hora para ela, se houver, recebe só essa).
+	assert_gt(j.reforcos, 0, "houve reforço")
+	assert_eq(r.ordens_de_movimento, COMPRAS_DA_DEFESA + j.reforcos + 1)
 	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)
 	var medidas := j.tela._leituras.medidas
