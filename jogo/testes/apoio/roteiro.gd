@@ -113,6 +113,10 @@ const PONTOS_DE_TORRE := [2, 0, 1]
 ## com o dos abates. Antes 0 no começo (a evolução saía no primeiro gasto, com os 200 que sobravam);
 ## depois 2 (300 + 150 + 300 = 750, todo o Ouro inicial): a compra seguinte, a segunda torre, só sai com
 ## o Ouro dos abates e das antecipações, que é o que os testes de ponta a ponta querem provar.
+## Acoplada aos dados: construir (300) + as evoluções (150 + 300) = os 750 de Ouro iniciais da praia. Se o
+## Ouro inicial ou os custos da torre mudarem, os testes acusam: a montagem dos testes de ponta a ponta
+## afirma que a segunda torre é recusada por falta de Ouro logo depois dela, e `_praia_com_torres`, em
+## `test_partida_na_praia.gd`, afirma o Ouro em 0 e a mesma recusa.
 const EVOLUCOES_DA_PRIMEIRA_TORRE := 2
 ## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
 ## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930).

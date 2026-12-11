@@ -95,6 +95,8 @@ Calculado com as fórmulas da seção 1 a partir das tabelas da seção 3. Se um
 
 Mudou no #202: com metade do ataque, a torre leva cerca do dobro do tempo (antes, base 4, 8, 11, 3, 5, 8, 5, 9 e 14 s; 1ª evolução 3, 6, 9, 2, 4, 6, 4, 7 e 11 s). Na praia, um inimigo fica uns 4,7 s no raio da torre base (5,5 s no ponto 3): a torre base sozinha não mata um fraco de infantaria de nível 1 que passa por ela (sobram 32 de 100 de vida); com a 2ª evolução, mata.
 
+Mudou no #250: todos 40% mais rápidos; o inimigo fica uns 3,4 s no raio da torre base (cerca de 3,9 s no ponto 3), antes 4,7 s e 5,5 s. É conta (os valores de antes divididos por 1,4), não medida.
+
 Mudou no #209: com tropas mais fracas e inimigos mais fortes, todos os tempos subiram. Antes (depois do #202), por linha da tabela: infantaria 6, 11, 17, 4, 7, 11, 7, 13 e 20 s; arqueiro 8, 16, 23, 5, 9, 16, 10, 19 e 28 s; cavalaria 5, 9, 13, 3, 5, 9, 6, 10 e 16 s; torre base 8, 15, 22, 5, 9, 15, 10, 18 e 27 s; 1ª evolução 6, 12, 17, 4, 7, 12, 8, 14 e 21 s; 2ª evolução 4, 8, 12, 3, 5, 8, 5, 10 e 14 s. A torre base sozinha agora deixa o fraco de infantaria de nível 1 com cerca de 57 de 125 de vida.
 
 ### 4.2 Tempo para cada inimigo matar uma unidade (segundos)

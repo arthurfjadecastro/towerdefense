@@ -227,8 +227,9 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	var tela := await _montar(1920)
 	var p := tela.partida
 	p.chamar_primeira_onda()
-	while p.recusa_de_pedir_onda() != Recusa.NENHUMA:
+	while p.em_curso() and p.recusa_de_pedir_onda() != Recusa.NENHUMA:
 		p.avancar_passo()
+	assert_true(p.em_curso(), "a partida ainda corre no primeiro passo da janela (acabou no passo %d com %d vidas)" % [p.relogio.passo, p.vidas])
 	tela._process(0.0)
 	tela.tocar_sinalizador(0, 5000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
@@ -246,8 +247,9 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 ## Mudou no #250: com os inimigos 40% mais rápidos, sem defesa a onda 1 tira as 20 vidas no passo 1479,
 ## 21 passos antes do último passo da janela da onda 2 (antes chegava viva até lá, e o laço não tinha
 ## saída). Antes a praia do catálogo; depois a praia de ensaio (`FaseDeEnsaio`: as mesmas ondas, a
-## mesma economia e vidas que não acabam), e o laço para se a partida acabar.
-func test_na_praia_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero() -> void:
+## mesma economia e vidas que não acabam), e o laço para se a partida acabar. Antes
+## `test_na_praia_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero`.
+func test_na_praia_de_ensaio_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero() -> void:
 	var tela := await _montar(1920, FaseDeEnsaio.praia())
 	var p := tela.partida
 	p.chamar_primeira_onda()

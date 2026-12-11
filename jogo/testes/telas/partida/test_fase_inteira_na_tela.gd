@@ -29,11 +29,11 @@ const DESTINO_DA_ORDEM := 0.8
 ## de `Roteiro.ROTAS_DO_COMECO` (as rotas com tropa só no começo; lá o reforço pode ir para a C) e vai
 ## na ordem A, B (lá B, A): os ids das tropas, a ordem de movimento e o replay dependem dela.
 const ROTAS_DEFENDIDAS := [0, 1]
-## As torres nesta ordem, a primeira no começo (o Ouro inicial, 500, paga uma) e as outras quando o Ouro
-## der (`Roteiro.torre_a_comprar`); mudou no #208, antes as três no começo. Difere de propósito de
-## `Roteiro.PONTOS_DE_TORRE` no terceiro ponto: aqui o 3, que só alcança o fim da rota C, para ela
-## continuar deixando inimigos passarem; lá o 1, que defende a C. Com o Ouro de hoje a terceira torre
-## não chega a ser construída em nenhum dos dois.
+## As torres nesta ordem, a primeira no começo e as outras quando o Ouro der (`Roteiro.torre_a_comprar`);
+## mudou no #208, antes as três no começo. Difere de propósito de `Roteiro.PONTOS_DE_TORRE` no terceiro
+## ponto: aqui o 3, que só alcança o fim da rota C, para ela continuar deixando inimigos passarem; lá o
+## 1, que defende a C. No #208: o Ouro inicial, 500, pagava uma torre, e a terceira torre não chegava a
+## ser construída em nenhum dos dois.
 ## Mudou no #250: a primeira torre sai do começo evoluída duas vezes (os 750 do Ouro inicial,
 ## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE`), e com o abate em dobro a terceira torre passa a ser
 ## construída nos dois (aqui no ponto 3, no passo 6600).
@@ -541,7 +541,7 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	# inicial, para a segunda continuar vindo dos abates; antes ela saía no passo 8400, depois no 2600.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
-	assert_gt(r.evolucoes_de_torre, 0)
+	assert_gt(r.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "torre evoluída durante a partida, além da montagem")
 	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)
 	assert_gt(r.movimentos_da_bandeira, 0)

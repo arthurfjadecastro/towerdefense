@@ -246,12 +246,14 @@ func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
+	]
+	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+		acoes.append({ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) })
+	acoes.append_array([
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 0) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.SEM_OURO) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
-	]
+	])
 	Roteiro.rodar(partida, 2000, acoes)
 	return partida
 
@@ -268,7 +270,7 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	assert_gt(a.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0, "a torre fere")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
 	assert_eq(a.registro.valor_de("torres construídas"), "1")
-	assert_eq(a.registro.evolucoes_de_torre, 2)
+	assert_eq(a.registro.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE)
 	# Âncoras de regressão. Mudou no #202 (torre com metade do raio e do ataque, uma rota por torre):
 	# antes torres nos pontos 0 e 3, em curso no passo 2000 com 12 vidas, 16 abates da torre e
 	# chegadas "0, 8, 0"; depois uma torre no ponto 2 evoluída duas vezes: em curso no passo 2000, 4

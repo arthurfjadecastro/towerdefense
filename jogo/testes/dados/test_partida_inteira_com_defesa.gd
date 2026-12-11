@@ -227,7 +227,7 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	# terceira também sai (no 9000).
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
-	assert_gt(r.evolucoes_de_torre, 0)
+	assert_gt(r.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "torre evoluída durante a partida, além da montagem")
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
 	assert_gt(r.compras_por_repetir, 0)
