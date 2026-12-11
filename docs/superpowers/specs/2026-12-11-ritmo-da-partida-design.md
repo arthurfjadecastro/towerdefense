@@ -29,7 +29,7 @@
 ## Consequências que o John vê no teste (vão no PR)
 - A infantaria atravessa a rota em cerca de 30 s e chega ao portão em 36 a 38 s (antes 42 a 43 s e 51 a 54 s).
 - A torre e os arqueiros dão cerca de 29% menos tiros em quem só passa, porque o inimigo fica menos tempo no raio.
-- Com 750 de Ouro cabem a torre e as duas evoluções, ou duas torres e uma evolução, já no começo. Com 1050 de Comida cabem 21 infantarias, 15 arqueiros ou 9 cavalarias.
+- Com 750 de Ouro cabem a torre e as duas evoluções, ou duas torres e uma evolução, já no começo. Com 1050 de Comida cabem 15 infantarias, 21 arqueiros ou 9 cavalarias.
 - A fase inteira passa a render em abates 8928 de Comida e 4572 de Ouro (antes 4464 e 2286).
 - Os blocos ficam mais espaçados no mapa (de 15 para 21 unidades entre blocos de infantaria). Numa rota só de cavalaria, o último bloco chega ao portão quase junto com a onda seguinte.
 - O pé das unidades "patina" um pouco mais, porque a animação de andar não acompanha a velocidade. Só visual; fica anotado para avaliação.
