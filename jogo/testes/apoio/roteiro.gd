@@ -85,6 +85,9 @@ const ATRAS := 0.7
 ## torre nunca saiu). O extra da antecipação vem da ficha da onda (até 10% do que ela rende em abates),
 ## não do equilíbrio; com as ondas 2 a 9 a renda medida foi 132 + 187 = 319, e a segunda torre sai no
 ## passo 8700 (8000 na tela).
+## Conferido no #250 (abate em dobro, 750 de Ouro no começo): continua das ondas 2 a 9. O Ouro inicial
+## passa a pagar a primeira torre e as duas evoluções dela, e a segunda torre sai com o Ouro dos abates e
+## das antecipações (`EVOLUCOES_DA_PRIMEIRA_TORRE`).
 const ANTECIPADAS := { 2: &"botao", 3: &"botao", 4: &"botao", 5: &"botao", 6: &"toque_duplo", 7: &"botao", 8: &"botao", 9: &"botao" }
 ## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
 const ONDA_DA_ORDEM := 5
@@ -99,11 +102,22 @@ const TROPA_DA_ORDEM := [&"arqueiro", &"arqueiro"]
 ## Mudou no #208: o Ouro inicial (500) paga uma torre só, antes três no começo; depois a do ponto 2 no
 ## começo (a onda 1 vem pela rota B) e as outras quando o Ouro dos abates der (`torre_a_comprar`). Nas
 ## partidas de teste o Ouro da fase paga a segunda torre, não a terceira.
+## Mudou no #250: com o abate em dobro o Ouro da fase paga a segunda e a terceira torre (e a evolução
+## delas); antes só a segunda.
 ## O teste da tela usa outra lista de propósito (`PONTOS_DE_TORRE` em `test_fase_inteira_na_tela.gd`):
 ## lá o terceiro ponto é o 3, que só alcança o fim da rota C, para ela deixar inimigos passarem.
 const PONTOS_DE_TORRE := [2, 0, 1]
+## Quantas vezes a primeira torre evolui no começo, logo depois de construída, com o Ouro inicial.
+## Mudou no #250: o Ouro inicial passou de 500 para 750. Com a regra de antes (construir a primeira e
+## evoluí-la uma vez, 450) sobravam 300, e a segunda torre saía no passo 100 com o Ouro do começo, não
+## com o dos abates. Antes 0 no começo (a evolução saía no primeiro gasto, com os 200 que sobravam);
+## depois 2 (300 + 150 + 300 = 750, todo o Ouro inicial): a compra seguinte, a segunda torre, só sai com
+## o Ouro dos abates e das antecipações, que é o que os testes de ponta a ponta querem provar.
+const EVOLUCOES_DA_PRIMEIRA_TORRE := 2
 ## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
-## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930). A rota C, por onde a onda 2
+## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930).
+## Conferido no #250 (1050 de Comida no começo): continuam as duas rotas (620); os 430 que sobram pagam
+## o primeiro reforço no primeiro gasto. A rota C, por onde a onda 2
 ## também vem, pode receber reforço (`rota_mais_fraca`, entre todas as rotas). O teste da tela não usa
 ## esta lista de propósito: lá `ROTAS_DEFENDIDAS` são as únicas rotas com tropa, no começo e nos
 ## reforços (a C fica aberta), na ordem A, B.
@@ -193,9 +207,10 @@ static func ponto_sem_torre(p: Partida, pontos: Array) -> int:
 
 
 ## O ponto em que o roteiro compra torre agora, construindo ou evoluindo; -1 se nenhum (#208). Cada torre
-## construída evolui uma vez antes de a próxima ser construída (com 500 de Ouro cabem a primeira torre e
-## a evolução dela); depois constrói a seguinte dos `pontos`, na ordem; com todas construídas, evolui a de
-## menor nível. Se o Ouro não dá a compra da vez, espera juntar para ela (o Ouro vem dos abates).
+## construída evolui uma vez antes de a próxima ser construída; depois constrói a seguinte dos `pontos`,
+## na ordem; com todas construídas, evolui a de menor nível. Se o Ouro não dá a compra da vez, espera
+## juntar para ela (o Ouro vem dos abates). A primeira torre já sai do começo evoluída
+## (`EVOLUCOES_DA_PRIMEIRA_TORRE`, #250).
 static func torre_a_comprar(p: Partida, pontos: Array) -> int:
 	for torre in p.torres.construidas:
 		if torre.nivel == 0:

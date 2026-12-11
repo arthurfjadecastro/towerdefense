@@ -127,8 +127,10 @@ func test_pontos_das_rotas_dentro_dos_limites() -> void:
 			assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
 
 
+## Mudou no #250 (pedido do John): tropas e inimigos 40% mais rápidos pela base da fase; antes 1,2,
+## depois 1,68 unidade de mapa por segundo.
 func test_numeros_da_fase() -> void:
-	assert_almost_eq(ficha.velocidade_base, 1.2, 0.001)
+	assert_almost_eq(ficha.velocidade_base, 1.68, 0.001)
 	assert_almost_eq(ficha.raio_do_castelo, 20.0, 0.001)
 	assert_true(ficha.tem_centro_do_castelo)
 	assert_eq(ficha.centro_do_castelo, Vector2(0, 36))
@@ -137,17 +139,33 @@ func test_numeros_da_fase() -> void:
 	assert_almost_eq(ficha.largura_da_rota, 5.0, 0.001)
 
 
-func test_infantaria_atravessa_cada_rota_em_40_a_55_s() -> void:
+## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 41,8 a
+## 43,2 s na prática), depois de 28 a 40 s (cerca de 30 s).
+func test_infantaria_atravessa_cada_rota_em_28_a_40_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
-		assert_between(tempo, 40.0, 55.0, "tempo da rota %d" % i)
+		assert_between(tempo, 28.0, 40.0, "tempo da rota %d" % i)
 
 
-func test_infantaria_chega_ao_portao_em_40_a_55_s() -> void:
+## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 51,0 a
+## 53,7 s na prática), depois de 28 a 40 s (de 36 a 38 s).
+func test_infantaria_chega_ao_portao_em_28_a_40_s() -> void:
 	# Rota mais a travessia do castelo (#201: a meia-lua não pode tirar o tempo da faixa).
 	for i in mapa.rotas.size():
 		var tempo := mapa.comprimento_ate_o_portao(i) / ficha.velocidade_base
-		assert_between(tempo, 40.0, 55.0, "tempo até o portão da rota %d" % i)
+		assert_between(tempo, 28.0, 40.0, "tempo até o portão da rota %d" % i)
+
+
+## #250 (pedido do John): todos 40% mais rápidos. A velocidade em campo é o multiplicador da ficha vezes
+## a base da fase; as fichas não mudam (1,0 é a infantaria), só a base.
+func test_velocidades_em_campo_na_praia() -> void:
+	var esperado := {
+		&"infantaria": 1.68, &"arqueiro": 1.68, &"cavalaria": 2.688,
+		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
+	}
+	for id: StringName in esperado:
+		var em_campo := Catalogo.unidade(id).velocidade * ficha.velocidade_base
+		assert_almost_eq(em_campo, esperado[id], 0.001, "velocidade em campo de %s" % id)
 
 
 func test_vidas_e_estrelas_do_gdd() -> void:
@@ -160,9 +178,11 @@ func test_vidas_e_estrelas_do_gdd() -> void:
 ## Mudou no #208 (pedido do John): a partida começa com 700 de Comida e 500 de Ouro e não rende nada
 ## por segundo; antes 1000 e 1000, com 1 de cada por segundo depois da primeira onda. A renda continua
 ## no núcleo (pode voltar pelos dados); com 0, nada entra.
+## Mudou no #250 (pedido do John): o início sobe 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e
+## 750. A renda por segundo continua 0.
 func test_economia_da_praia() -> void:
-	assert_eq(ficha.comida_inicial, 700)
-	assert_eq(ficha.ouro_inicial, 500)
+	assert_eq(ficha.comida_inicial, 1050)
+	assert_eq(ficha.ouro_inicial, 750)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
 	assert_eq(ficha.retorno_por_unidade_morta, 0.15)

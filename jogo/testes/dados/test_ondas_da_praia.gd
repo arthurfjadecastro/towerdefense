@@ -189,6 +189,9 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 # da onda 10 (três grupos de cavalaria, 6 + 12 + 6) passa de 7 blocos (2 + 3 + 2) a 5; a última
 # entrada, antes 6 × 75 / 7 = 64,3 s, depois 4 × 75 / 5 = 60 s. O fim sem defesa, antes 13,0 min,
 # depois cerca de 12,9 min, continua entre 11 e 14.
+# Mudou no #250 (todos 40% mais rápidos): a infantaria atravessa a rota mais longa em 30,8 s (antes
+# 43,2 s); o fim sem defesa, antes 778 s (cerca de 13,0 min), depois 766 s (cerca de 12,8 min), continua
+# entre 11 e 14.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
 	assert_eq(inicio, 675.0)

@@ -49,7 +49,7 @@
 
 A rota da próxima onda não muda mais de cor: só o sinalizador mostra onde a onda entra. O tracejado fica enquanto o painel da onda está aberto e some quando ele fecha (**Fechar**, toque num lugar vazio, abrir o castelo ou um card de torre, tocar numa tropa, **Pausa**, a onda começar, o sinalizador sumir sozinho, o fim da partida). Some também quando a próxima onda muda e não usa mais aquela rota. Com uma onda em mais de uma rota, tocar no sinalizador de outra rota passa o tracejado para ela.
 
-Prepare a defesa antes: a partida começa com 700 de Comida e 500 de Ouro e não há ganho por segundo (#208). O saldo só cresce com os abates, com o retorno das unidades que morrem e com o prêmio de antecipar uma onda.
+Prepare a defesa antes: a partida começa com 1050 de Comida e 750 de Ouro e não há ganho por segundo (#208, #250). O saldo só cresce com os abates, com o retorno das unidades que morrem e com o prêmio de antecipar uma onda.
 
 ### Como os inimigos entram (#207)
 
@@ -116,7 +116,7 @@ O sinalizador da próxima onda só aparece nos últimos 15 segundos da espera.
 
 Ou toque duas vezes rápido no sinalizador: antecipa direto, sem o painel e sem sobrar tracejado.
 
-O prêmio é um extra de até 10% do que a onda rende em abates: o máximo quando o sinalizador aparece, e cai até zero no fim dos 15 segundos. Exemplo: a onda 2 rende 312 de Comida e 156 de Ouro em abates; antecipada assim que o sinalizador aparece, paga +31 Comida e +16 Ouro (#208: não há mais a parte dos segundos pulados, que vinha da renda por segundo).
+O prêmio é um extra de até 10% do que a onda rende em abates: o máximo quando o sinalizador aparece, e cai até zero no fim dos 15 segundos. Exemplo: a onda 2 rende 624 de Comida e 312 de Ouro em abates; antecipada assim que o sinalizador aparece, paga +62 Comida e +31 Ouro (#208: não há mais a parte dos segundos pulados, que vinha da renda por segundo; #250: com o abate em dobro, o prêmio dobrou junto, antes +31 e +16).
 
 ### Pausa tática
 
@@ -195,8 +195,9 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 - A seleção mostra um círculo só, o do maior alcance da tropa (#149).
 - A torre atira no mesmo ritmo do arqueiro; a vantagem dela são as flechas por disparo (#148).
 - **A torre ficou com metade do raio e do ataque, junto à borda da rota** (#202). Cada torre alcança uma rota só: um trecho de uns 6 u dela (8 u evoluída). A exceção: a torre evoluída do terceiro ponto (rota B) também alcança um trecho curto da rota A, cerca de 2,5 u. Sozinha, a torre base não mata um inimigo fraco que passa por ela; evoluída duas vezes, mata. As metas de tempo para matar são refeitas depois deste teste.
-- A fase dura uns 12 a 13 minutos, não 15 (#147).
+- A fase dura uns 12 a 13 minutos, não 15 (#147). Sem defesa, cerca de 12,8 min (#250; antes cerca de 13,0).
 - **Comida e Ouro mais apertados** (#208). A partida começa com 700 de Comida e 500 de Ouro (antes 1000 e 1000), não há mais ganho por segundo e cada abate rende a metade: 8 de Comida e 4 de Ouro (nível 1), 9 e 5 (nível 2), 10 e 5 (nível 3). Com 500 de Ouro cabem uma torre e a primeira evolução; a segunda torre vem com o Ouro dos abates. Com 700 de Comida cabem, por exemplo, 10 infantarias, 14 arqueiros ou 6 cavalarias.
+- **Partida mais rápida** (#250, pedido do John). Todos andam 40% mais rápido, tropas e inimigos: a infantaria atravessa uma rota em cerca de 30 s e chega ao portão em 36 a 38 s (antes 42 a 43 s e 51 a 54 s). Cada abate rende o dobro do que rendia: 16 de Comida e 8 de Ouro (nível 1), 18 e 10 (nível 2), 20 e 10 (nível 3). A partida começa com 1050 de Comida e 750 de Ouro (antes 700 e 500), ainda sem ganho por segundo. Com 750 de Ouro cabem a torre e as duas evoluções, ou duas torres e uma evolução. Com 1050 de Comida cabem, por exemplo, 15 infantarias, 21 arqueiros ou 9 cavalarias. A torre e os arqueiros dão menos tiros em quem só passa, porque o inimigo fica menos tempo no raio. O pé das unidades "patina" um pouco mais, porque a animação de andar não acelerou junto (só visual). Na partida de referência dos testes (o roteiro de defesa na fase real), continua derrota na onda 2, um pouco mais tarde: no passo 2881 (2 min 24 s), com 18 abates (antes no passo 2620, com 8).
 - **Tropas mais fracas e inimigos mais fortes** (#209). Vida e ataque das suas tropas caíram (infantaria e arqueiro −10%, cavalaria −20%) e os de todos os inimigos subiram 25%; a defesa de ninguém mudou. As cartas do castelo mostram: infantaria Vida 180 · Atq 18 · Def 20, arqueiro Vida 81 · Atq 13 · Def 0 (o ataque é 12,6, arredondado na carta), cavalaria Vida 256 · Atq 21 · Def 25 (ataque 20,8). As metas de tempo para matar são refeitas depois deste teste.
 
 ## Coisas conhecidas

@@ -34,6 +34,9 @@ const ROTAS_DEFENDIDAS := [0, 1]
 ## `Roteiro.PONTOS_DE_TORRE` no terceiro ponto: aqui o 3, que só alcança o fim da rota C, para ela
 ## continuar deixando inimigos passarem; lá o 1, que defende a C. Com o Ouro de hoje a terceira torre
 ## não chega a ser construída em nenhum dos dois.
+## Mudou no #250: a primeira torre sai do começo evoluída duas vezes (os 750 do Ouro inicial,
+## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE`), e com o abate em dobro a terceira torre passa a ser
+## construída nos dois (aqui no ponto 3, no passo 6600).
 const PONTOS_DE_TORRE := [2, 0, 3]
 ## Os passos entre duas conferências de que toda torre construída tem onde o dedo a toque.
 const AMOSTRA_A_CADA := 200
@@ -321,10 +324,17 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 
 ## A primeira torre (300 dos 500 de Ouro); nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás
 ## (620 dos 700 de Comida). Mudou no #208: antes as três torres (900 de Ouro, dos 1000).
+## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
+## pelo card `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre
+## fica recusada por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
 	assert_not_null(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]), "a primeira torre foi construída pelo card")
+	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+		await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
+	assert_eq(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]).nivel, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "a primeira torre evoluiu pelo card")
+	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
 	for rota: int in ROTAS_DEFENDIDAS:
 		_por_a_bandeira(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
@@ -527,6 +537,8 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
 	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
 	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
+	# Mudou no #250: com 750 de Ouro a primeira torre sai do começo evoluída duas vezes, todo o Ouro
+	# inicial, para a segunda continuar vindo dos abates; antes ela saía no passo 8400, depois no 2600.
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
@@ -604,6 +616,9 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 ## Mudou no #209: com tropas mais fracas e inimigos mais fortes o roteiro antecipa as ondas 2 a 9 para o
 ## Ouro pagar a segunda torre (`Roteiro.ANTECIPADAS`); ela sai no passo 8000. Antes 75
 ## amostras, 32 com duas torres e 107 pares; depois 68, 28 e 96. Os limites não mudam.
+## Mudou no #250: todos 40% mais rápidos, abate em dobro e a primeira torre evoluída duas vezes no
+## começo; a segunda torre sai no passo 2600 e a terceira no 6600. Antes (medido antes desta mudança) 67
+## amostras, 25 com mais de uma torre e 92 pares; depois 66, 53 e 152. Os limites não mudam.
 func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
 	var j: Jogo = await _jogo_pronto()
 	gut.p("amostras %d, com mais de uma torre %d, pares %d" % [j.amostras, j.amostras_com_mais_de_uma_torre, j.pares])

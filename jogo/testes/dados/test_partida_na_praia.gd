@@ -83,10 +83,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): os mesmos 20 abates e 15 vidas,
 	# mas a infantaria, que bloqueia, abate mais e os arqueiros menos: abates por fonte, antes "2, 18, 0,
 	# 0", depois "7, 13, 0, 0". Nenhuma unidade perdida e ninguém ataca nem passa sem bloqueio, como antes.
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): as tropas chegam antes à
+	# bandeira e a onda também desce mais depressa. Os mesmos 20 abates e 15 vidas, e ninguém ataca nem
+	# passa sem bloqueio, como antes; abates por fonte, antes "7, 13, 0, 0", depois "6, 14, 0, 0";
+	# unidades perdidas por linha, antes "0, 0, 0", depois "1, 0, 0" (uma infantaria, para a infantaria
+	# inimiga).
 	assert_eq(a.vidas, 15)
 	assert_eq(a.registro.abates, 20)
-	assert_eq(a.registro.valor_de("abates por fonte"), "7, 13, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "6, 14, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -143,10 +148,13 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# acabam mais cedo. Continua derrota: passo, antes 2874, depois 2270; abates, antes 25 ("4, 21, 0,
 	# 0"), depois 10 ("2, 8, 0, 0"); unidades perdidas por linha, antes "3, 2, 0", depois "3, 3, 0" (as
 	# seis); por linha do inimigo, antes "5, 0, 0", depois "6, 0, 0" (todas para a infantaria inimiga).
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): continua derrota, quase no
+	# mesmo passo, antes 2270, depois 2263; abates, antes 10 ("2, 8, 0, 0"), depois 11 ("0, 11, 0, 0":
+	# todos dos arqueiros); as seis unidades perdidas, todas para a infantaria inimiga, como antes.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 2270)
-	assert_eq(a.registro.abates, 10)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 8, 0, 0")
+	assert_eq(a.registro.passos, 2263)
+	assert_eq(a.registro.abates, 11)
+	assert_eq(a.registro.valor_de("abates por fonte"), "0, 11, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -212,11 +220,15 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): continuam cruzando sem parar e
 	# chegam no mesmo passo 1011, com derrota no mesmo passo 2568. Abates, antes 12, depois 11; chegadas
 	# por rota, antes "0, 18, 5", depois "0, 19, 5" (o inimigo que não morre chega pelo centro).
-	assert_eq(a[2], 1011, "e chega no passo 1011")
-	assert_eq(pa.registro.abates, 11)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 19, 5")
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): continuam cruzando a onda
+	# sem parar (0 passos sem andar) e chegam antes, no passo 780 (antes 1011). Abates, antes 11, depois
+	# 15; chegadas por rota, antes "0, 19, 5", depois "0, 15, 5"; derrota mais cedo, antes no passo 2568,
+	# depois no 2263 (os inimigos das rotas 0 e 2 também chegam antes).
+	assert_eq(a[2], 780, "e chega no passo 780")
+	assert_eq(pa.registro.abates, 15)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 15, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 2568)
+	assert_eq(pa.registro.passos, 2263)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -227,12 +239,17 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 ## vezes no começo (300 + 150 + 300 de Ouro, dos 1000 iniciais).
 ## Mudou no #208: com 500 de Ouro cabem a torre e uma evolução (300 + 150); antes evoluída duas vezes. A
 ## primeira onda chamada, sem tropas; 2000 passos ou até o fim.
+## Mudou no #250: com 750 de Ouro cabem a torre e as duas evoluções (300 + 150 + 300); antes evoluída uma
+## vez, com a segunda evolução recusada por falta de Ouro; depois evoluída duas vezes, com o Ouro em 0 e
+## outra torre (no ponto 0) recusada por falta de Ouro.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_evoluir_torre(2), Recusa.SEM_OURO) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 0) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.SEM_OURO) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 2000, acoes)
@@ -244,13 +261,14 @@ func _praia_com_torres() -> Partida:
 ## `nucleo/sistemas/test_disparo_da_torre.gd` (`test_cada_flecha_tira_10_e_o_inimigo_morre_com_a_decima`).
 ## Mudou no #209: antes `test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel`; com inimigos de 25%
 ## mais vida a torre evoluída uma vez não abate mais ninguém da onda 1.
+## Mudou no #250: com 750 de Ouro a torre evolui duas vezes e volta a abater (6 da onda 1).
 func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	var a := _praia_com_torres()
 	var b := _praia_com_torres()
 	assert_gt(a.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0, "a torre fere")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
 	assert_eq(a.registro.valor_de("torres construídas"), "1")
-	assert_eq(a.registro.evolucoes_de_torre, 1)
+	assert_eq(a.registro.evolucoes_de_torre, 2)
 	# Âncoras de regressão. Mudou no #202 (torre com metade do raio e do ataque, uma rota por torre):
 	# antes torres nos pontos 0 e 3, em curso no passo 2000 com 12 vidas, 16 abates da torre e
 	# chegadas "0, 8, 0"; depois uma torre no ponto 2 evoluída duas vezes: em curso no passo 2000, 4
@@ -262,11 +280,15 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# #208, com duas evoluções), depois 0 abates e 656,4 de dano. Sem abate, os 20 que chegam pela rota B
 	# tiram as 20 vidas: antes em curso no passo 2000 com 4 vidas e chegadas "0, 16, 0", depois derrota no
 	# passo 1770 com 0 vidas e chegadas "0, 20, 0".
+	# Mudou no #250: com 750 de Ouro a torre evolui duas vezes (a terceira flecha) e os inimigos passam
+	# 40% mais rápido pelo raio dela. Evoluções, antes 1, depois 2; abates da torre, antes 0, depois 6;
+	# dano da torre, antes 656,4, depois 750,0 (os 6 abatidos, 125 de vida cada); continua derrota com 0
+	# vidas e chegadas "0, 20, 0", mais cedo: antes no passo 1770, depois no 1729.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.relogio.passo, 1770)
+	assert_eq(a.relogio.passo, 1729)
 	assert_eq(a.vidas, 0)
-	assert_eq(a.registro.abates, 0)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 656.4")
+	assert_eq(a.registro.abates, 6)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 750.0")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 20, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ArteDeTeste := preload("res://testes/apoio/arte_de_teste.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
 var _vp: SubViewport
@@ -206,20 +207,22 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 
 ## #208: na praia a barra começa com 700 de Comida e 500 de Ouro e, sem abate, não muda com o tempo
 ## (sem renda por segundo), nem depois da primeira onda.
-func test_na_praia_a_barra_comeca_com_700_e_500_e_nao_muda_com_o_tempo() -> void:
+## Mudou no #250: o início subiu 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e 750.
+func test_na_praia_a_barra_comeca_com_1050_e_750_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
-	assert_eq(tela.get_node("%Comida").text, "Comida 700")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 500")
+	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
-	assert_eq(tela.get_node("%Comida").text, "Comida 700")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 500")
+	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
 
 
 ## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
-## extra (10% dos 312 de Comida e 156 de Ouro que a onda rende em abates), e a partida paga isso.
+## extra (10% dos 624 de Comida e 312 de Ouro que a onda rende em abates), e a partida paga isso.
+## Mudou no #250: o abate rende o dobro; antes "+31 Comida, +16 Ouro", depois "+62 Comida, +31 Ouro".
 func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mesmo() -> void:
 	var tela := await _montar(1920)
 	var p := tela.partida
@@ -229,23 +232,28 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	tela._process(0.0)
 	tela.tocar_sinalizador(0, 5000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+31 Comida, +16 Ouro)")
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+62 Comida, +31 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 31)
-	assert_eq(p.economia.ouro, ouro + 16)
+	assert_eq(p.economia.comida, comida + 62)
+	assert_eq(p.economia.ouro, ouro + 31)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
 ## botão mostra o que a partida paga também aí: "+0 Comida, +0 Ouro"; antecipando, o saldo não muda.
+## Mudou no #250: com os inimigos 40% mais rápidos, sem defesa a onda 1 tira as 20 vidas no passo 1479,
+## 21 passos antes do último passo da janela da onda 2 (antes chegava viva até lá, e o laço não tinha
+## saída). Antes a praia do catálogo; depois a praia de ensaio (`FaseDeEnsaio`: as mesmas ondas, a
+## mesma economia e vidas que não acabam), e o laço para se a partida acabar.
 func test_na_praia_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero() -> void:
-	var tela := await _montar(1920)
+	var tela := await _montar(1920, FaseDeEnsaio.praia())
 	var p := tela.partida
 	p.chamar_primeira_onda()
-	while p.recusa_de_pedir_onda() != Recusa.NENHUMA or p.ondas.passos_para_a_proxima(p.relogio.passo) > 1:
+	while p.em_curso() and (p.recusa_de_pedir_onda() != Recusa.NENHUMA or p.ondas.passos_para_a_proxima(p.relogio.passo) > 1):
 		p.avancar_passo()
+	assert_true(p.em_curso(), "a partida ainda corre no último passo da janela (acabou no passo %d com %d vidas)" % [p.relogio.passo, p.vidas])
 	assert_eq(p.ondas.passos_para_a_proxima(p.relogio.passo), 1, "último passo da janela")
 	tela._process(0.0)
 	tela.tocar_sinalizador(0, 5000)

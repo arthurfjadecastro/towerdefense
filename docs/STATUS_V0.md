@@ -135,7 +135,8 @@ Mudou no #209 (pedido do John): com tropas mais fracas e inimigos mais fortes, s
 - **Lista das 10 ondas** (quantos inimigos, de que nível, em que rota): não está aqui; é o item P0-03 do Marco 1.
 - **Medidas do mapa** (tamanho real dos raios, comprimento das rotas, pontos de torre): pendentes no GDD §19. O raio e a velocidade aqui são relativos.
 - **Efeito da 2ª evolução da torre:** pendente (seção 3.2).
-- **Recompensa por abate:** fica no GDD §4.2 (15 a 20 de Comida e 8 a 10 de Ouro por fraco). Desde o #208 os dados pagam a metade, arredondada para cima: 8 a 10 de Comida e 4 a 5 de Ouro por fraco.
+- **Recompensa por abate:** fica no GDD §4.2 (15 a 20 de Comida e 8 a 10 de Ouro por fraco). Desde o #208 os dados pagam a metade, arredondada para cima: 8 a 10 de Comida e 4 a 5 de Ouro por fraco. Mudou no #250 (pedido do John): o dobro disso, 16 a 20 de Comida e 8 a 10 de Ouro por fraco (16 e 8, 18 e 10, 20 e 10 por nível).
+- **Velocidade em campo:** a velocidade das tabelas é relativa; em campo ela é multiplicada pela base da fase. Mudou no #250 (pedido do John): na praia a base passou de 1,2 para 1,68 unidade de mapa por segundo (todos 40% mais rápidos; a tabela não muda). Com isso o inimigo fica uns 29% menos tempo no raio da torre: uns 3,4 s no raio da torre base (antes 4,7 s, seção 4.1). Os tempos da seção 4 não mudam: eles medem o duelo parado.
 
 ## 6. Para o John aprovar
 

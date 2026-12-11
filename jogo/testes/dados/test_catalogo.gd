@@ -186,8 +186,10 @@ func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
 
 ## #208 (pedido do John): o abate rende a metade do que rendia, arredondada para cima; antes 15 e 8
 ## (nível 1), 18 e 9 (nível 2), 20 e 10 (nível 3). Igual nas três linhas.
-func test_o_abate_rende_a_metade_arredondada_para_cima() -> void:
-	var por_nivel := { 1: [8, 4], 2: [9, 5], 3: [10, 5] }
+## Mudou no #250 (pedido do John): o abate rende o dobro do que rendia no pacote; antes 8 e 4, 9 e 5,
+## 10 e 5; depois 16 e 8, 18 e 10, 20 e 10. Igual nas três linhas.
+func test_o_abate_rende_o_dobro_do_pacote() -> void:
+	var por_nivel := { 1: [16, 8], 2: [18, 10], 3: [20, 10] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))

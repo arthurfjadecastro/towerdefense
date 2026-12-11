@@ -74,8 +74,15 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 ## A primeira torre (300 dos 500 de Ouro) e, nas rotas do começo, uma tropa de 3 infantarias na frente
 ## e uma de 2 arqueiros atrás (620 dos 700 de Comida); o reforço fica no preset 1. Mudou no #208: antes
 ## as três torres e as tropas nas três rotas (900 de Ouro e 930 de Comida, dos 1000 de cada).
+## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
+## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre fica recusada
+## por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
 func _montar_a_defesa(p: Partida) -> void:
-	assert_eq(p.construir_torre(Roteiro.PONTOS_DE_TORRE[0]), Recusa.NENHUMA)
+	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
+	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
+	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+		assert_eq(p.evoluir_torre(primeira), Recusa.NENHUMA)
+	assert_eq(p.recusa_de_construir_torre(Roteiro.PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
 	for rota: int in Roteiro.ROTAS_DO_COMECO:
 		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
@@ -215,6 +222,9 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
 	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
 	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
+	# Mudou no #250: com 750 de Ouro a primeira torre sai do começo evoluída duas vezes, todo o Ouro
+	# inicial, para a segunda continuar vindo dos abates; antes ela saía no passo 9800, depois no 4200, e a
+	# terceira também sai (no 9000).
 	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
 	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
 	assert_gt(r.evolucoes_de_torre, 0)
@@ -342,10 +352,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Conferido no #207 (decisão #240, opção C, blocos misturados na velocidade do mais lento): não
 	# muda, antes e depois derrota no passo 2620, 2 ondas, "2, 3, 0, 3" e "0, 20". A partida acaba na
 	# onda 2, e as ondas 1 e 2 têm um grupo por rota: os blocos delas são os mesmos de antes.
+	# Mudou no #250: todos 40% mais rápidos, abate em dobro e 1050 de Comida e 750 de Ouro no começo; o
+	# roteiro passou a evoluir a primeira torre duas vezes no começo (`Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE`),
+	# antes uma vez no passo 100. Continua derrota na onda 2, mais tarde: passo, antes 2620, depois 2881;
+	# abates, antes 8 ("2, 3, 0, 3": 3 da torre), depois 18 ("5, 7, 0, 6": 6 da torre); vidas perdidas por
+	# onda, antes "0, 20", depois "0, 19, 1" (a onda 2 tira a última); evoluções, antes 1, depois 2. Só com
+	# os dados novos, sem mexer no roteiro, dava derrota no passo 2579, com abates "6, 6, 0, 4" e 2
+	# evoluções (a segunda torre saía no passo 100 com o Ouro do começo).
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 2620)
+	assert_eq(r.passos, 2881)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(r.valor_de("abates por fonte"), "2, 3, 0, 3")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 20")
-	assert_eq(r.evolucoes_de_torre, 1)
+	assert_eq(r.valor_de("abates por fonte"), "5, 7, 0, 6")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 19, 1")
+	assert_eq(r.evolucoes_de_torre, 2)
