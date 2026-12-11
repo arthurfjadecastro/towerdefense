@@ -3,7 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
-## A segunda linha do Comprar tropa quando dá para comprar: fixa desde o #233 (sem bandeira no Marco 1).
+## A segunda linha do Comprar tropa quando dá para comprar: fixa desde o #233 (a tropa comprada espera no portão).
 const NO_PORTAO := "A tropa espera no portão"
 
 var _painel: PainelDoCastelo
@@ -277,14 +277,12 @@ func test_fechar_avisa() -> void:
 	assert_eq(_fechamentos, 1)
 
 
-## #225: o botão Bandeira saiu. O topo fica [Tropas] [Evoluções] [Fechar], nessa
-## ordem, e as três peças ocupam a largura do painel.
-func test_o_topo_tem_tropas_evolucoes_e_fechar_sem_bandeira() -> void:
+## #225: o botão do ponto de reunião saiu. O topo fica [Tropas] [Evoluções] [Fechar], nessa
+## ordem, e as três peças ocupam a largura do painel. Mudou no #252: o botão antigo e o texto dele
+## deixaram de ser conferidos aqui; a guarda da tela (`test_castelo_no_mapa.gd`) confere o painel aberto.
+func test_o_topo_tem_tropas_evolucoes_e_fechar() -> void:
 	_montar()
 	await wait_process_frames(2)
-	assert_null(_painel.find_child("BotaoBandeiraDoPainel", true, false))
-	for no in _painel.find_children("*", "Button", true, false):
-		assert_ne((no as Button).text, "Bandeira", "botão com o texto Bandeira: %s" % no.name)
 	var topo := _no("AbaTropas").get_parent() as Control
 	var nomes: Array[String] = []
 	for filho in topo.get_children():

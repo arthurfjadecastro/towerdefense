@@ -1,7 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # Como o toque chega ao mapa: só o clique esquerdo apertado, entregue pela raiz da tela, sem contar o
-# toque de tela duas vezes e sem vazar dos botões e painéis. Até o #225 isto se provava no modo bandeira
-# (o toque movia a bandeira); o modo saiu e os mesmos caminhos se provam agora no castelo (o toque abre
+# toque de tela duas vezes e sem vazar dos botões e painéis. Até o #225 isto se provava no modo do ponto
+# de reunião (o toque o movia); o modo saiu e os mesmos caminhos se provam agora no castelo (o toque abre
 # o painel) e na tropa selecionada (o toque é ordem).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -76,7 +76,7 @@ func _tropa_selecionada(tela: TelaPartida) -> Tropa:
 
 ## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo). Desde o #200 o
 ## castelo é tocado no mapa: a área de toque dele fica inteira na tela, abaixo da barra do topo e fora
-## dos sinalizadores. (A bandeira deixou de ser alvo de toque no #225.)
+## dos sinalizadores. (O ponto de reunião deixou de ser alvo de toque no #225.)
 func test_ao_entrar_o_castelo_cabe_em_toda_altura() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, true)

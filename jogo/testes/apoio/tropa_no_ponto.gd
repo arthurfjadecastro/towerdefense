@@ -1,7 +1,8 @@
 ## Para os testes que precisam de uma tropa comprada a caminho de um ponto (#252): compra e, no mesmo
 ## passo, dá a ordem de mover para o ponto, como o jogador faz (compra no castelo e manda a tropa). Até
-## o #252 os testes moviam a bandeira de reunião para o ponto antes de comprar. Com a tropa sozinha no
-## portão, os dois caminhos dão o mesmo movimento (`nucleo/partida/test_tropa_no_ponto.gd`).
+## o #252 os testes moviam o ponto de reunião para o ponto antes de comprar; com a tropa sozinha no
+## portão, os dois caminhos davam o mesmo movimento (comparados lado a lado antes de a regra sair; o teste
+## do ajudante é `nucleo/partida/test_tropa_no_ponto.gd`).
 
 
 ## Compra `unidades` pela partida e manda a tropa comprada para o ponto válido mais próximo de `ponto`.

@@ -11,7 +11,7 @@ func before_each() -> void:
 	partida = Partida.new(Fabrica.fase_de_teste())
 
 
-## Mudou no #252: antes as três compradas com a bandeira no ponto; depois cada uma comprada e mandada
+## Mudou no #252: antes as três compradas com o ponto de reunião no ponto; depois cada uma comprada e mandada
 ## para lá no mesmo passo. As vagas são as mesmas.
 func test_tres_compras_mandadas_ao_mesmo_ponto_ficam_nas_vagas_0_1_2() -> void:
 	for i in 3:

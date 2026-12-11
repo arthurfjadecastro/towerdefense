@@ -35,8 +35,9 @@ func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 
 
 ## Compra pelo preset (0: 2 infantarias; 1: 3 infantarias e 2 arqueiros) e põe a tropa parada no ponto.
-## Mudou no #252: antes a bandeira ficava no ponto desde a montagem da tela e a compra ia para lá; depois a
-## tropa comprada é posta parada no ponto (`TropaNoPonto.parar_no_ponto`), com as mesmas vagas.
+## Mudou no #252: antes o ponto de reunião ficava no ponto desde a montagem da tela e a compra ia para
+## lá; depois a tropa comprada é posta parada no ponto (`TropaNoPonto.parar_no_ponto`), com as mesmas
+## vagas.
 func _tropa_no_ponto(tela: TelaPartida, preset := 0) -> Tropa:
 	assert_eq(tela.partida.comprar_preset(preset), Recusa.NENHUMA)
 	return _parar(tela, tela.partida.tropas.em_campo.back())
@@ -485,7 +486,7 @@ func test_a_faixa_da_selecao_nao_engole_o_toque() -> void:
 func test_tropa_de_2_sozinha_e_selecionada_a_50_px_do_centro() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
-	# Sozinha. Mudou no #252: antes a bandeira (alvo do toque até o #233) ia para outra rota.
+	# Sozinha. Mudou no #252: antes o ponto de reunião (alvo do toque até o #233) ia para outra rota.
 	var centro := _centro(tela, tropa)
 	for desvio in [Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50)]:
 		tela.tocar_no_mapa(centro + desvio)

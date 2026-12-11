@@ -3,7 +3,7 @@ extends GutTest
 # mesmo que tenha inimigo no caminho, a tropa vai para o local ordenado"), #143, opção B ("Chegando
 # ao destino, a tropa ataca quem estiver dentro do seu raio") e #145, opção C ("andando, a tropa
 # não para por inimigo nenhum"). Em marcha é a tropa em campo fora do ponto de defesa, inclusive a
-# recém-comprada a caminho da bandeira. Ela anda todo passo e está fora do combate (decidido no
+# recém-comprada e mandada a um ponto, a caminho dele. Ela anda todo passo e está fora do combate (decidido no
 # #156, opção A): não bloqueia, não ajuda, não revida, não atira; nenhum inimigo a toma como presa,
 # mira nela ou para por ela; a torre continua atirando em quem passa por ela. Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
 # (`TROPA_CHEGOU` na chamada N), ela é uma tropa parada como outra qualquer a partir da decisão de
@@ -361,7 +361,7 @@ func test_a_tropa_parada_luta_igual_com_outra_passando_em_marcha() -> void:
 
 
 func test_a_recem_comprada_passa_pelos_inimigos_perto_do_portao_e_chega_ao_ponto() -> void:
-	# Comprada e mandada para s = 10, (0,-15) (até o #252, pela bandeira nesse ponto). A tropa nasce no
+	# Comprada e mandada para s = 10, (0,-15) (até o #252, pelo ponto de reunião nesse ponto). A tropa nasce no
 	# portão e anda até lá: 5 u da travessia e 10 de rota, 300 chamadas. Dois inimigos parados no
 	# caminho, em s = 17 e 18, (0,-8) e (0,-7). Ela passa por eles sem lutar e chega na 300, como sem
 	# eles; do ponto, eles ficam a mais de 3 u a pé.

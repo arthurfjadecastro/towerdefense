@@ -31,9 +31,9 @@ func test_praia_sem_defesa_mesmo_registro_e_mesmos_comandos() -> void:
 
 ## Duas compras de 3 infantarias e 2 arqueiros (o que o preset "Médio recurso" tinha quando vinha
 ## pronto) mandadas para o meio da rota do centro e a primeira onda chamada; 1500 passos.
-## Mudou no #252: antes a bandeira ia para o meio da rota e as duas eram compradas; depois as duas são
+## Mudou no #252: antes o ponto de reunião ia para o meio da rota e as duas eram compradas; depois as duas são
 ## compradas e mandadas para lá, no mesmo passo. As duas compras vêm antes das duas ordens para que
-## cada uma nasça no portão na mesma vaga que vai ocupar no ponto (0 e 1), como com a bandeira.
+## cada uma nasça no portão na mesma vaga que vai ocupar no ponto (0 e 1), como com o ponto de reunião.
 func _praia_com_defesa() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -64,20 +64,20 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
 	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
 	# Mudou na N9b: os arqueiros passaram a atirar. 18 vidas e 8 abates, 4 deles dos arqueiros.
-	# Mudou na N9c (retirada e luta no caminho): as tropas ainda andam para a bandeira quando a onda
+	# Mudou na N9c (retirada e luta no caminho): as tropas ainda andam para o ponto de reunião quando a onda
 	# chega; agora a unidade de tropa andando serve de presa e a tropa andando bloqueia, atira e para
 	# para lutar. Elas seguram a onda no caminho: 20 vidas e 10 abates, 8 deles dos arqueiros; 3
 	# atacaram sem bloqueio e nenhum passou.
-	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450, a caminho da bandeira, elas
+	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450, a caminho do ponto de reunião, elas
 	# não param mais para atirar na onda 1; chegam no passo 569, como sem inimigo, e lutam paradas no
 	# ponto. Os 2 primeiros da onda já tinham passado por elas andando: levam flechas depois da
 	# chegada, saem do alcance das duas sem bloqueio (4 passagens, uma por par) e tiram 2 vidas. 18
 	# vidas e 8 abates, 4 deles dos arqueiros; 4 atacaram sem bloqueio.
 	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
-	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica a
-	# bandeira, subiu 2 u no mapa: a tropa chega mais tarde e mais acima. 16 vidas e 6 abates, 2 deles
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica o
+	# ponto de reunião, subiu 2 u no mapa: a tropa chega mais tarde e mais acima. 16 vidas e 6 abates, 2 deles
 	# da infantaria e 4 dos arqueiros; 1 atacou sem bloqueio; nenhuma unidade perdida. Antes eram 18
-	# vidas, 8 abates ("4, 4, 0, 0") e 4 que atacaram sem bloqueio. Com a bandeira no mesmo ponto do
+	# vidas, 8 abates ("4, 4, 0, 0") e 4 que atacaram sem bloqueio. Com o ponto de reunião no mesmo ponto do
 	# mapa de antes, os números de antes voltam iguais: a diferença vem do ponto, não da regra.
 	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): a onda 1 passa de 10
 	# inimigos, um a cada 1,5 s, a 30 em 6 blocos de 5, um a cada 12,5 s, pela rota do centro. Os
@@ -88,8 +88,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): os mesmos 20 abates e 15 vidas,
 	# mas a infantaria, que bloqueia, abate mais e os arqueiros menos: abates por fonte, antes "2, 18, 0,
 	# 0", depois "7, 13, 0, 0". Nenhuma unidade perdida e ninguém ataca nem passa sem bloqueio, como antes.
-	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): as tropas chegam antes à
-	# bandeira e a onda também desce mais depressa. Os mesmos 20 abates e 15 vidas, e ninguém ataca nem
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): as tropas chegam antes ao
+	# ponto de reunião e a onda também desce mais depressa. Os mesmos 20 abates e 15 vidas, e ninguém ataca nem
 	# passa sem bloqueio, como antes; abates por fonte, antes "7, 13, 0, 0", depois "6, 14, 0, 0";
 	# unidades perdidas por linha, antes "0, 0, 0", depois "1, 0, 0" (uma infantaria, para a infantaria
 	# inimiga).
@@ -103,7 +103,7 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 
 
 ## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) mandada para o meio da rota do centro e a
-## primeira onda chamada, até a partida acabar. Mudou no #252: antes comprada com a bandeira no meio da
+## primeira onda chamada, até a partida acabar. Mudou no #252: antes comprada com o ponto de reunião no meio da
 ## rota; depois comprada e mandada para lá no mesmo passo.
 func _praia_com_tres_e_tres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
@@ -129,20 +129,20 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
-	# Mudou na N9c (retirada e luta no caminho): a tropa luta a caminho da bandeira, parada e com os
+	# Mudou na N9c (retirada e luta no caminho): a tropa luta a caminho do ponto de reunião, parada e com os
 	# arqueiros atirando, em vez de ser atacada andando. Derrota no passo 5280, com 27 abates (21 dos
 	# arqueiros) e só 2 unidades perdidas, para os arqueiros inimigos: a tropa sobrevive, mas os
 	# inimigos das outras rotas tiram as vidas.
 	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450 ela não para mais para atirar
-	# na onda 1; chega à bandeira no passo 569 e luta parada. Voltam os números da N9b: derrota no
+	# na onda 1; chega ao ponto de reunião no passo 569 e luta parada. Voltam os números da N9b: derrota no
 	# passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
 	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
-	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica a
-	# bandeira, subiu 2 u no mapa. Derrota no passo 3772, com os mesmos 16 abates (10 dos arqueiros)
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica o
+	# ponto de reunião, subiu 2 u no mapa. Derrota no passo 3772, com os mesmos 16 abates (10 dos arqueiros)
 	# e só 1 unidade perdida, uma infantaria, para os arqueiros inimigos: a tropa sobrevive, mas os
 	# inimigos das outras rotas tiram as vidas mais cedo.
-	# Antes: derrota no passo 4496, abates "5, 11, 0, 0", perdas "3, 3, 0", "2, 4, 0". Com a bandeira
+	# Antes: derrota no passo 4496, abates "5, 11, 0, 0", perdas "3, 3, 0", "2, 4, 0". Com o ponto de reunião
 	# no mesmo ponto do mapa de antes, os números de antes voltam iguais: a diferença vem do ponto.
 	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): com o triplo de inimigos as
 	# outras rotas tiram as vidas mais cedo, e a tropa do centro enfrenta mais inimigos. Continua
@@ -167,7 +167,7 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 
 
 ## A ordem inviolável (#157; era "retirada e luta no caminho", N9c): duas tropas de 3 infantarias e
-## 2 arqueiros compradas com a bandeira no portão, a primeira onda chamada e, só 10 s depois, as duas
+## 2 arqueiros compradas no portão, a primeira onda chamada e, só 10 s depois, as duas
 ## mandadas rota acima, para um quarto da rota do centro: no caminho elas cruzam a onda descendo.
 ## 3000 passos. Devolve a partida e, da primeira tropa, em quantos passos da marcha ela ficou sem
 ## andar e o passo em que chegou.
@@ -214,8 +214,8 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
 	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. Um quarto da rota fica 1 u
 	# mais acima: a caminhada tem 1 u a mais e a chegada passa do passo 995 para o 1011. As rotas 0 e
-	# 2 ficaram 0,45 s e 0,61 s mais curtas até o portão: derrota no passo 2694 em vez de 2703 (com a
-	# bandeira no mesmo ponto do mapa de antes, chega no 995 e perde no mesmo 2694).
+	# 2 ficaram 0,45 s e 0,61 s mais curtas até o portão: derrota no passo 2694 em vez de 2703 (com o
+	# ponto de reunião no mesmo ponto do mapa de antes, chega no 995 e perde no mesmo 2694).
 	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): continuam cruzando a onda
 	# sem parar e chegam no mesmo passo 1011. Mas a onda 1 (30 inimigos pela rota do centro) agora
 	# entra em 6 blocos ao longo de 75 s: os blocos que descem depois da chegada encontram as tropas

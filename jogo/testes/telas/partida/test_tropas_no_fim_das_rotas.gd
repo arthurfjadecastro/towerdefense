@@ -1,8 +1,8 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # As tropas paradas no fim das rotas e no portão ficam inteiras na tela e tocáveis. Vinha do T15 (#180),
-# que punha os botões de ação no canto de baixo do mapa, longe delas; desde o #200 não há mais os botões
-# Bandeira e Castelo, e o que fica é a guarda das tropas (agora também contra a etiqueta do castelo, no
-# portão; a bandeira, também lá, deixou de ser alvo de toque no #225). A faixa da rota é medida de
+# que punha os botões de ação no canto de baixo do mapa, longe delas; desde o #200 não há mais os dois
+# botões do canto, e o que fica é a guarda das tropas (agora também contra a etiqueta do castelo, no
+# portão; o ponto de reunião, também lá, deixou de ser alvo de toque no #225). A faixa da rota é medida de
 # verdade: o polígono de cada trecho, com a largura da fase, projetado pela câmera.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")

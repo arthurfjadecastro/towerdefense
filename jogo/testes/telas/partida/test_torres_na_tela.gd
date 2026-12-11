@@ -212,7 +212,7 @@ func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_tira_a_selecao_
 
 func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> void:
 	var tela := await _montar()
-	tela.partida.comprar_preset(0)
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA, "a compra foi aceita (o teste só vale assim)")
 	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa: Tropa = tela.partida.tropas.em_campo.back()
 	for unidade in tropa.unidades:

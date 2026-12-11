@@ -1,7 +1,7 @@
-## Para os testes da tela (#200): sem os botões Castelo e Bandeira do canto, o painel do castelo abre
+## Para os testes da tela (#200): sem os botões do canto, o painel do castelo abre
 ## tocando no corpo do castelo, como o jogador faz. Os toques passam pelo `RoteadorDoToque`, com as
 ## mesmas recusas (pausa tática, partida encerrada) e a mesma ordem: com uma tropa selecionada, o toque
-## no castelo tira a seleção e abre o painel (#225). Sem bandeira no Marco 1 (#233).
+## no castelo tira a seleção e abre o painel (#225).
 
 
 ## Onde, de baixo para cima, o toque cai na caixa do corpo do castelo: a um décimo da altura dela. É a
@@ -10,8 +10,8 @@
 ## alto da caixa; e ainda dentro dela, com folga para o arredondamento.
 const FRACAO_DA_ALTURA_DO_CASTELO := 0.1
 ## Quanto o ponto acima do chão sobe a partir do pé, em u ao longo dos eixos da câmera (x para a
-## direita, y para cima): a altura de uma tropa parada, onde ficava o centro do pano da bandeira até o
-## #233. Os testes do roteador medem com ele o mesmo trajeto de antes.
+## direita, y para cima): a altura de uma tropa parada, onde ficava o centro do pano do marcador de
+## reunião até o #233. Os testes do roteador medem com ele o mesmo trajeto de antes.
 const ACIMA_DO_CHAO := Vector2(0.95, 3.825)
 
 

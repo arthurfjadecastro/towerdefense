@@ -246,9 +246,9 @@ func test_toque_na_barra_do_topo_com_o_card_aberto_nao_fecha() -> void:
 	assert_true(tela.get_node("%CardDaTorre").visible)
 
 
-# --- Um ponto acima do chão ao lado não disputa o toque (#225; sem bandeira no Marco 1, #233) ---
+# --- Um ponto acima do chão ao lado não disputa o toque (#225, #233) ---
 
-## Ao longo da linha entre um ponto acima do chão (onde ficava o pano da bandeira até o #233) e o centro
+## Ao longo da linha entre um ponto acima do chão (onde ficava o pano do marcador de reunião até o #233) e o centro
 ## do ponto de torre, todo toque na área do ponto de torre abre o card; fora dela, o toque é vazio.
 func test_o_ponto_de_torre_ganha_o_toque_em_toda_a_area_dele() -> void:
 	var tela := await _montar()

@@ -1,6 +1,6 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# Um painel aberto de cada vez: castelo, card da torre e painel da onda (GDD §13). O modo bandeira
-# saiu no #225.
+# Um painel aberto de cada vez: castelo, card da torre e painel da onda (GDD §13). O modo do ponto de
+# reunião saiu no #225.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")

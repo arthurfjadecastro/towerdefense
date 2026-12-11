@@ -4,8 +4,8 @@ extends "res://testes/apoio/base_de_tela.gd"
 # nós da tela (botões da barra, painel do castelo, card da torre, sinalizadores, menu) e pelos
 # toques no mapa entregues pelo viewport (desde o #200 também o castelo), nunca pela partida, menos a
 # ordem que leva cada tropa comprada pelo roteiro ao ponto dela: ela é dada pela partida, no mesmo passo
-# da compra e no mesmo ponto que o toque punha a bandeira até o #233. Mudou no #252: antes a bandeira do
-# núcleo era posta pela partida antes da compra. Não fixa quem ganha: fixa que a fase chega ao resultado
+# da compra e no mesmo ponto que o toque punha o ponto de reunião até o #233. Mudou no #252: antes o ponto de
+# reunião do núcleo era posto pela partida antes da compra. Não fixa quem ganha: fixa que a fase chega ao resultado
 # sem erro e que a tela fica limpa no fim. A partida roda uma vez só no arquivo.
 # Mudou no #202: roda na fase de ensaio (`FaseDeEnsaio`, a praia com vidas que não acabam), para
 # atravessar as dez ondas qualquer que seja o equilíbrio; antes a fase real.
@@ -227,8 +227,8 @@ func _visivel(tela: TelaPartida, nome: String) -> bool:
 
 
 ## A tropa comprada agora vai para o ponto do mapa, pela partida, no mesmo passo da compra. O ponto passa
-## pela tela e volta, como o toque fazia, para a partida receber o mesmo ponto. Mudou no #252: antes a
-## bandeira do núcleo ia para o ponto antes da compra (#233: a tela não tem gesto para ela).
+## pela tela e volta, como o toque fazia, para a partida receber o mesmo ponto. Mudou no #252: antes o
+## ponto de reunião do núcleo ia para o ponto antes da compra (#233: a tela não tem gesto para ele).
 func _mandar_a_comprada(tela: TelaPartida, ponto: Vector2) -> void:
 	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, tela.vista.no_mapa(tela.vista.na_tela(ponto))), Recusa.NENHUMA,
 			"a tropa comprada foi mandada para %s" % ponto)
@@ -353,7 +353,7 @@ func _sinalizador(tela: TelaPartida) -> Button:
 ## Compra torre pelo card enquanto o Ouro dá (`Roteiro.torre_a_comprar`: constrói no ponto vazio ou evolui
 ## tocando no centro da torre, com as tropas onde estiverem); reforça (montando nas cartas ou por
 ## Repetir, alternando) a rota com menos unidades vivas e manda o reforço para a frente dela. Mudou no
-## #252: antes a bandeira ia à frente dela (se já não estava lá) e o reforço era comprado; depois o
+## #252: antes o ponto de reunião ia à frente dela (se já não estava lá) e o reforço era comprado; depois o
 ## reforço é comprado e mandado, no mesmo passo. Devolve se comprou e mandou um reforço.
 func _gastar(tela: TelaPartida) -> bool:
 	var p := tela.partida
@@ -554,8 +554,8 @@ func test_os_comandos_entraram_pela_tela() -> void:
 	assert_gt(r.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "torre evoluída durante a partida, além da montagem")
 	assert_gt(r.compras_por_montagem, COMPRAS_DA_DEFESA, "a defesa e reforços montados nas cartas")
 	assert_gt(r.compras_por_repetir, 0)
-	# Mudou no #252: o roteiro não move mais a bandeira; cada tropa que ele compra é mandada ao ponto dela.
-	# Antes movimentos da bandeira > 0 e ordens de movimento = 1 (só a da onda da ordem, pela tela); depois
+	# Mudou no #252: o roteiro não move mais o ponto de reunião; cada tropa que ele compra é mandada ao ponto dela.
+	# Antes movimentos do ponto de reunião > 0 e ordens de movimento = 1 (só a da onda da ordem, pela tela); depois
 	# uma ordem por tropa da defesa do começo e por reforço, mais a da onda da ordem (a tropa comprada na
 	# hora para ela, se houver, recebe só essa).
 	assert_gt(j.reforcos, 0, "houve reforço")

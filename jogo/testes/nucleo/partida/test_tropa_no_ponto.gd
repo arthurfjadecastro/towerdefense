@@ -1,17 +1,21 @@
 extends GutTest
-# O ajudante `TropaNoPonto` (#252): comprar e mandar no mesmo passo leva a tropa ao mesmo lugar, no
-# mesmo passo de chegada, que "mover a bandeira e comprar" levava. Os testes deixaram de usar a
-# bandeira como atalho para pôr uma tropa num ponto; enquanto a regra da bandeira existe, este arquivo
-# compara os dois caminhos lado a lado (a metade da bandeira sai junto com a regra).
+# O ajudante `TropaNoPonto` (#252): comprar e mandar no mesmo passo leva a tropa ao ponto pedido, na
+# vaga certa, e as unidades ficam no lugar do bloco depois da chegada; parar no ponto põe uma tropa que
+# já existe parada no ponto, sem ordem nem comando. Os passos e as posições abaixo são os que a tropa
+# levava até o #252, quando os testes punham o ponto de reunião no ponto antes de comprar (os dois
+# caminhos foram comparados lado a lado, passo a passo, antes de a regra sair).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 ## Rota 0, s = 10.
 const PONTO := Vector2(0, -15)
+## Passos depois da chegada em que as unidades já têm de estar no lugar do bloco (a segunda tropa
+## mandada ao mesmo ponto nasce no meio do portão e ainda se reagrupa 40 passos depois de chegar).
+const DEPOIS_DA_CHEGADA := 80
 
 
-## Onde a tropa e cada unidade estão: o retrato que os dois caminhos têm de dar igual.
+## Onde a tropa e cada unidade estão.
 func _retrato(partida: Partida, tropa: Tropa) -> String:
 	var partes: Array[String] = ["tropa em %s, defende %s, vaga %d" % [
 			partida.mapa.ponto_de(tropa.posicao), partida.mapa.ponto_de(tropa.ponto_de_defesa), tropa.vaga]]
@@ -33,63 +37,76 @@ func _caminho(partida: Partida, tropa: Tropa, maximo: int) -> Array[String]:
 	return retratos
 
 
-func test_comprar_e_mandar_faz_o_mesmo_caminho_que_mover_a_bandeira_e_comprar() -> void:
-	var pela_bandeira := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(pela_bandeira.mover_bandeira(PONTO), Recusa.NENHUMA)
-	assert_eq(pela_bandeira.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
-	var mandada := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(TropaNoPonto.comprar_e_mandar(mandada, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
-	var a := _caminho(pela_bandeira, pela_bandeira.tropas.em_campo[0], 400)
-	var b := _caminho(mandada, mandada.tropas.em_campo[0], 400)
-	assert_eq(b, a)
-	assert_eq(b.back(), "chegou no passo 300")
+func _rodar(partida: Partida, passos: int) -> void:
+	for _i in passos:
+		partida.avancar_passo()
 
 
-func test_mandar_a_comprada_depois_de_um_preset_faz_o_mesmo_caminho() -> void:
-	var pela_bandeira := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(pela_bandeira.mover_bandeira(PONTO), Recusa.NENHUMA)
-	assert_eq(pela_bandeira.comprar_preset(1), Recusa.NENHUMA)
-	var mandada := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(mandada.comprar_preset(1), Recusa.NENHUMA)
-	assert_eq(TropaNoPonto.mandar_a_comprada(mandada, PONTO), Recusa.NENHUMA)
-	var a := _caminho(pela_bandeira, pela_bandeira.tropas.em_campo[0], 400)
-	var b := _caminho(mandada, mandada.tropas.em_campo[0], 400)
-	assert_eq(b, a)
+## As posições das unidades, na ordem da tropa.
+func _posicoes(tropa: Tropa) -> Array[Vector2]:
+	var lista: Array[Vector2] = []
+	for unidade in tropa.unidades:
+		lista.append(unidade.pos)
+	return lista
 
 
-## Duas tropas para o mesmo ponto, compradas e mandadas uma de cada vez: a segunda pega a vaga 1 no
-## ponto e a tropa faz o mesmo caminho e chega no mesmo passo. As unidades, não: pela bandeira ela
-## nascia já na vaga 1 (ao lado do portão); comprada e mandada, nasce na vaga 0 do portão (a primeira
-## já saiu de lá) e as unidades vão para a vaga 1 andando. Por isso os testes com mais de uma tropa
-## para o mesmo ponto conferem os números deles depois da troca.
-func test_a_segunda_para_o_mesmo_ponto_faz_o_mesmo_caminho_mas_as_unidades_nascem_no_meio_do_portao() -> void:
-	var pela_bandeira := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(pela_bandeira.mover_bandeira(PONTO), Recusa.NENHUMA)
-	assert_eq(pela_bandeira.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
-	assert_eq(pela_bandeira.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
-	var mandada := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(TropaNoPonto.comprar_e_mandar(mandada, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
-	assert_eq(TropaNoPonto.comprar_e_mandar(mandada, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
-	var a := pela_bandeira.tropas.em_campo[1]
-	var b := mandada.tropas.em_campo[1]
-	assert_eq(b.vaga, 1)
-	assert_eq(b.vaga, a.vaga)
-	assert_eq(b.unidades[0].pos, Vector2(0.5, 0), "no meio do portão")
-	assert_eq(a.unidades[0].pos, Vector2(6.0, 0), "pela bandeira, na vaga do lado")
-	for n in 400:
-		pela_bandeira.avancar_passo()
-		mandada.avancar_passo()
-		assert_eq(mandada.mapa.ponto_de(b.posicao), pela_bandeira.mapa.ponto_de(a.posicao), "passo %d" % (n + 1))
-		assert_eq(mandada.tropas.esta_no_ponto(b), pela_bandeira.tropas.esta_no_ponto(a), "passo %d" % (n + 1))
+func test_comprar_e_mandar_leva_a_tropa_ao_ponto_no_passo_300_na_vaga_0() -> void:
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
+	var tropa := partida.tropas.em_campo[0]
+	assert_eq(_posicoes(tropa), [Vector2(0.5, 0), Vector2(-0.5, 0)] as Array[Vector2], "nasce no meio do portão")
+	assert_eq(tropa.ponto_de_defesa.rota, 0)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
+	assert_eq(tropa.vaga, 0)
+	var caminho := _caminho(partida, tropa, 400)
+	assert_eq(caminho.back(), "chegou no passo 300")
+	assert_eq(partida.mapa.ponto_de(tropa.posicao), PONTO)
+	_rodar(partida, DEPOIS_DA_CHEGADA)
+	assert_eq(partida.mapa.ponto_de(tropa.posicao), PONTO, "fica no ponto")
+	assert_eq(_posicoes(tropa), [Vector2(0.5, -15), Vector2(-0.5, -15)] as Array[Vector2], "as unidades no lugar do bloco")
 
 
-## O registro conta a ordem no lugar do movimento da bandeira, e a lista de comandos leva a compra e a
-## ordem, no mesmo passo.
+## Comprar por preset e mandar a comprada faz o mesmo caminho, passo a passo, que comprar a mesma
+## composição e mandar.
+func test_mandar_a_comprada_depois_de_um_preset_faz_o_mesmo_caminho_que_comprar_e_mandar() -> void:
+	var pelo_preset := Partida.new(Fabrica.fase_de_teste())
+	assert_eq(pelo_preset.comprar_preset(1), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.mandar_a_comprada(pelo_preset, PONTO), Recusa.NENHUMA)
+	var montada := Partida.new(Fabrica.fase_de_teste())
+	assert_eq(TropaNoPonto.comprar_e_mandar(montada, montada.tropas.composicao_do_preset(1), PONTO), Recusa.NENHUMA)
+	var a := _caminho(pelo_preset, pelo_preset.tropas.em_campo[0], 400)
+	var b := _caminho(montada, montada.tropas.em_campo[0], 400)
+	assert_eq(a, b)
+	assert_eq(a.back(), "chegou no passo 300")
+
+
+## Duas tropas compradas e mandadas ao mesmo ponto, uma de cada vez: a segunda nasce no meio do portão
+## (a primeira já saiu de lá), pega a vaga 1 no ponto e chega no mesmo passo. Depois da chegada, as
+## unidades das duas ficam cada uma no seu lugar, lado a lado, e não saem dele.
+func test_a_segunda_para_o_mesmo_ponto_fica_na_vaga_1_ao_lado_da_primeira() -> void:
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
+	var primeira := partida.tropas.em_campo[0]
+	var segunda := partida.tropas.em_campo[1]
+	assert_eq(primeira.vaga, 0)
+	assert_eq(segunda.vaga, 1)
+	assert_eq(_posicoes(segunda), [Vector2(0.5, 0), Vector2(-0.5, 0)] as Array[Vector2], "nasce no meio do portão")
+	assert_eq(_caminho(partida, segunda, 400).back(), "chegou no passo 300")
+	assert_true(partida.tropas.esta_no_ponto(primeira), "a primeira também chegou")
+	var esperadas_da_primeira: Array[Vector2] = [Vector2(0.5, -15), Vector2(-0.5, -15)]
+	var esperadas_da_segunda: Array[Vector2] = [Vector2(6.0, -15), Vector2(5.0, -15)]
+	for depois in [DEPOIS_DA_CHEGADA, DEPOIS_DA_CHEGADA * 2]:
+		_rodar(partida, DEPOIS_DA_CHEGADA)
+		assert_eq(_posicoes(primeira), esperadas_da_primeira, "a primeira, %d passos depois" % depois)
+		assert_eq(_posicoes(segunda), esperadas_da_segunda, "a segunda, %d passos depois" % depois)
+
+
+## O registro conta a ordem, e a lista de comandos leva a compra e a ordem, no mesmo passo.
 func test_conta_uma_ordem_de_movimento_e_grava_a_compra_e_a_ordem() -> void:
 	var partida := Partida.new(Fabrica.fase_de_teste())
 	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
 	assert_eq(partida.registro.ordens_de_movimento, 1)
-	assert_eq(partida.registro.movimentos_da_bandeira, 0)
 	assert_eq(partida.comandos_como_texto(), "0 comprar_tropa origem=montagem unidades=infantaria_de_teste,infantaria_de_teste\n0 mover_tropa tropa=1 x=0.0 y=-15.0")
 
 
@@ -108,24 +125,27 @@ func test_sem_tropa_em_campo_nao_ha_quem_mandar() -> void:
 	assert_eq(partida.registro.ordens_de_movimento, 0)
 
 
-## Os testes da tela punham a tropa comprada parada no ponto da bandeira (posição = ponto de defesa e
-## unidades no lugar). Parar no ponto dá o mesmo lugar, o mesmo ponto e as mesmas vagas, também com três
-## tropas no mesmo ponto, sem ordem nem comando a mais.
-func test_parar_no_ponto_da_o_mesmo_que_comprar_com_a_bandeira_e_por_no_ponto() -> void:
-	var pela_bandeira := Partida.new(Fabrica.fase_de_teste())
-	assert_eq(pela_bandeira.mover_bandeira(PONTO), Recusa.NENHUMA)
-	var parada := Partida.new(Fabrica.fase_de_teste())
+## Parar no ponto: três tropas compradas por preset e paradas no mesmo ponto ficam nele, nas vagas 0, 1
+## e 2, com as unidades no lugar do bloco, sem ordem nem comando a mais, e não saem de lá.
+func test_parar_no_ponto_poe_as_tropas_paradas_no_ponto_nas_vagas_0_1_e_2() -> void:
+	var partida := Partida.new(Fabrica.fase_de_teste())
+	var destino := partida.mapa.posicao_mais_proxima(PONTO)
 	for i in 3:
-		assert_eq(pela_bandeira.comprar_preset(0), Recusa.NENHUMA)
-		var a: Tropa = pela_bandeira.tropas.em_campo.back()
-		a.posicao = a.ponto_de_defesa.copia()
-		pela_bandeira.tropas.colocar_no_lugar(a)
-		assert_eq(parada.comprar_preset(0), Recusa.NENHUMA)
-		var b := TropaNoPonto.parar_no_ponto(parada, parada.tropas.em_campo.back(), PONTO)
-		assert_eq(b, parada.tropas.em_campo.back(), "devolve a tropa")
+		assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
+		var tropa := TropaNoPonto.parar_no_ponto(partida, partida.tropas.em_campo.back(), PONTO)
+		assert_eq(tropa, partida.tropas.em_campo.back(), "devolve a tropa")
+	var retratos: Array[String] = []
 	for i in 3:
-		assert_eq(_retrato(parada, parada.tropas.em_campo[i]), _retrato(pela_bandeira, pela_bandeira.tropas.em_campo[i]), "tropa %d" % (i + 1))
-	assert_true(parada.tropas.esta_no_ponto(parada.tropas.em_campo[2]))
-	assert_eq(parada.tropas.em_campo[2].vaga, 2)
-	assert_eq(parada.registro.ordens_de_movimento, 0)
-	assert_eq(parada.comandos.size(), 3, "só as três compras")
+		var tropa := partida.tropas.em_campo[i]
+		assert_eq(tropa.vaga, i)
+		assert_eq(tropa.ponto_de_defesa.rota, destino.rota)
+		assert_eq(tropa.ponto_de_defesa.s, destino.s)
+		assert_true(partida.tropas.esta_no_ponto(tropa), "tropa %d no ponto" % (i + 1))
+		assert_eq(PackedVector2Array(_posicoes(tropa)), partida.tropas.lugares(tropa), "tropa %d no lugar do bloco" % (i + 1))
+		retratos.append(_retrato(partida, tropa))
+	assert_eq(_posicoes(partida.tropas.em_campo[1]), [Vector2(6.0, -15), Vector2(5.0, -15)] as Array[Vector2], "a vaga 1 ao lado")
+	assert_eq(partida.registro.ordens_de_movimento, 0)
+	assert_eq(partida.comandos.size(), 3, "só as três compras")
+	_rodar(partida, DEPOIS_DA_CHEGADA)
+	for i in 3:
+		assert_eq(_retrato(partida, partida.tropas.em_campo[i]), retratos[i], "tropa %d parada" % (i + 1))
