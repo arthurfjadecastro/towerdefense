@@ -60,12 +60,19 @@ func test_desistir_no_meio() -> void:
 	assert_eq(partida.comandos[0].passo, 200)
 
 
+## A primeira tropa espera no portão; a segunda é comprada e mandada para a rota 0 e, depois, a
+## primeira é mandada para a rota 1.
+## Mudou no #252: antes o ponto de reunião ia para (0, -15) no passo 10 e a segunda compra ia para lá;
+## depois a segunda é comprada e mandada para lá no passo 20. Com a primeira esperando no portão (vaga
+## 0), a segunda nasce na vaga 1 do portão, ao lado (antes nascia na vaga 0, no meio); as posições e as
+## rotas no fim são as mesmas.
 func _roteiro_de_tropas() -> Array[Dictionary]:
 	var infantarias: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
-		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 20, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(infantarias), Recusa.NENHUMA) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(p.tropas.em_campo[1].vaga, 1, "nasce na vaga 1 do portão") },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.mandar_a_comprada(p, Vector2(0, -15)), Recusa.NENHUMA) },
 		{ "passo": 50, "fazer": func(p: Partida) -> void: p.mover_tropa(1, Vector2(-15, 0)) },
 	]
 	return acoes
@@ -76,8 +83,9 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	var b := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
-	assert_eq(a.registro.valor_de("movimentos da bandeira"), "1")
-	assert_eq(a.registro.valor_de("ordens de movimento"), "1")
+	# Mudou no #252: a linha da regra de reunião saiu do registro (antes "1"); ordens de movimento, antes
+	# 1, depois 2 (a segunda tropa é mandada).
+	assert_eq(a.registro.valor_de("ordens de movimento"), "2")
 	for i in 2:
 		var pa := a.tropas.em_campo[i].posicao
 		var pb := b.tropas.em_campo[i].posicao
@@ -88,7 +96,7 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	assert_eq(a.tropas.em_campo[1].posicao.rota, 0)
 
 
-## Duas ondas (rota 0 e depois rota 1), duas tropas compradas com a bandeira na rota 0 e uma
+## Duas ondas (rota 0 e depois rota 1), duas tropas compradas e mandadas para a rota 0 e uma
 ## delas mandada para a rota 1: há bloqueio, ajuda, inimigos que param para atacar, golpes e
 ## mortes. A mandada para a rota 1 tem infantaria de 150 de vida.
 func _partida_com_combate() -> Partida:

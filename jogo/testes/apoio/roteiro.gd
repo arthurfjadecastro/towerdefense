@@ -50,8 +50,6 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.comprar_tropa(_fichas(d["unidades"], ficha_de))
 		&"salvar_preset":
 			return p.salvar_preset(d["preset"], _fichas(d["unidades"], ficha_de))
-		&"mover_bandeira":
-			return p.mover_bandeira(Vector2(d["x"], d["y"]))
 		&"mover_tropa":
 			return p.mover_tropa(d["tropa"], Vector2(d["x"], d["y"]))
 		&"construir_torre":

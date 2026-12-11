@@ -34,10 +34,6 @@ var projeteis: Projeteis
 var castelo: Castelo
 ## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
 var era := 1
-## A bandeira de reunião, que é das tropas.
-var bandeira: Posicao:
-	get:
-		return tropas.bandeira
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
@@ -208,12 +204,6 @@ func ultima_tropa() -> Array[FichaUnidade]:
 ## preset intacto. Devolve uma `Recusa`.
 func comprar_a_ultima_tropa() -> StringName:
 	return _comandar(&"comprar_tropa", tropas.comprar_a_ultima, _dados_da_compra.bind(&"repetir"))
-
-
-## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
-## que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
-func mover_bandeira(ponto: Vector2) -> StringName:
-	return _comandar(&"mover_bandeira", tropas.mover_bandeira.bind(ponto), { "x": ponto.x, "y": ponto.y })
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3), em bloco: não existe

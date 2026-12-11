@@ -1,14 +1,12 @@
 class_name Tropas
 extends RefCounted
-## As tropas do jogador em campo, a bandeira de reunião, a última composição comprada e os
-## presets (GDD §5.1 a §5.3), e o lugar e o passo de cada unidade no bloco (GDD §5.4).
+## As tropas do jogador em campo, a última composição comprada e os presets (GDD §5.1 a §5.3), e o
+## lugar e o passo de cada unidade no bloco (GDD §5.4). A tropa comprada defende o portão (#252).
 
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
-## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
-var bandeira: Posicao
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
@@ -34,16 +32,6 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 	for preset in fase.presets:
 		_presets.append(preset.unidades.duplicate())
 		_nomes_dos_presets.append(preset.nome)
-	bandeira = Posicao.no_castelo(mapa.portao)
-
-
-## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
-## que já existem: só as próximas compras vão para o lugar novo. Sempre aceito: devolve
-## `Recusa.NENHUMA`.
-func mover_bandeira(ponto: Vector2) -> StringName:
-	bandeira = _mapa.posicao_mais_proxima(ponto)
-	_registro.registrar_movimento_da_bandeira()
-	return Recusa.NENHUMA
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
@@ -129,16 +117,18 @@ func comprar_a_ultima() -> StringName:
 	return _comprar(ultima_composicao, &"repetir")
 
 
-## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão,
-## manda para a bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
+## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão com o ponto
+## de defesa no portão (a menor vaga livre entre as que esperam ali, #252), põe as unidades nos lugares
+## do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	var custo := Composicao.custo_de(unidades)
 	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA
 	var pagou := _economia.pagar_comida(custo)
 	assert(pagou, "o saldo foi conferido antes: cobre o custo")
-	var tropa := criar(unidades, Posicao.no_castelo(_mapa.portao))
-	definir_ponto(tropa, bandeira)
+	var portao := Posicao.no_castelo(_mapa.portao)
+	var tropa := criar(unidades, portao)
+	definir_ponto(tropa, portao)
 	colocar_no_lugar(tropa)
 	_registro.registrar_compra(unidades, origem, custo)
 	_eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)

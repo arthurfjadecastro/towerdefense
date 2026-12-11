@@ -4,7 +4,6 @@ const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
-const BandeiraDoNucleo := preload("res://testes/apoio/bandeira_do_nucleo.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
@@ -151,9 +150,9 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
-## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233: sem bandeira no
-## Marco 1), também com a bandeira do núcleo movida por fora (como numa partida gravada) para os pontos
-## de `BandeiraDoNucleo` ou de volta ao portão, na fase de teste e no mapa da praia.
+## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
+## teste e no mapa da praia, também nos quadros seguintes.
+## Mudou no #252: antes conferia também com o ponto de reunião do núcleo movido por fora; a regra saiu.
 func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> void:
 	for praia in [false, true]:
 		var tela := await _montar(1920, praia)
@@ -161,11 +160,10 @@ func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> voi
 		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
 		_carta(tela, 0, 2)
 		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
-		for ponto in BandeiraDoNucleo.PONTOS + [tela.partida.mapa.portao]:
-			BandeiraDoNucleo.mover(self, tela, ponto)
+		for _quadro in 3:
 			tela._process(0.05)
 			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão",
-					"bandeira do núcleo em %s, praia %s" % [ponto, praia])
+					"nos quadros seguintes, praia %s" % praia)
 
 
 func test_o_saldo_nao_muda_durante_a_montagem() -> void:
@@ -274,7 +272,7 @@ func _clicar(posicao: Vector2) -> void:
 
 
 ## Um clique que vazasse do painel para o mapa seria um toque no chão: sem seleção, toque no vazio, que
-## fecha o painel (#200). Até o #225 isto se provava no modo bandeira (o vazamento movia a bandeira). Em
+## fecha o painel (#200). Até o #225 isto se provava no modo de reunião (o vazamento movia o ponto). Em
 ## 1440 de altura o painel cobre chão do mapa; nas telas altas ele fica todo abaixo do chão e nada
 ## vazaria.
 func _painel_aberto_em_1440() -> TelaPartida:
@@ -383,19 +381,6 @@ func test_o_aviso_nao_volta_ao_reabrir_o_painel() -> void:
 	assert_ne(_texto_do_alto(tela), AVISO)
 
 
-## #233: sem bandeira na tela, toda compra aceita mostra o aviso do portão, também com a bandeira do
-## núcleo movida por fora (como numa partida gravada) para uma rota ou para a meia-lua.
-func test_comprar_avisa_mesmo_com_a_bandeira_movida_no_nucleo() -> void:
-	for ponto in BandeiraDoNucleo.PONTOS:
-		var tela := await _montar()
-		BandeiraDoNucleo.mover(self, tela, ponto)
-		_comprar_duas_infantarias(tela)
-		assert_eq(tela.partida.tropas.em_campo.size(), 1)
-		assert_eq(_texto_do_alto(tela), AVISO, "%s" % ponto)
-		tela._process(0.05)
-		assert_eq(_texto_do_alto(tela), AVISO, "%s: nos quadros seguintes também" % ponto)
-
-
 ## Várias compras seguidas com o painel aberto: cada compra aceita traz o aviso, a montagem seguinte
 ## o troca pelo destino, e os dois ficam certos quadro a quadro.
 func test_compras_seguidas_com_o_painel_aberto_alternam_aviso_e_destino() -> void:
@@ -498,19 +483,6 @@ func test_repetir_mostra_o_aviso() -> void:
 	_repetir(tela)
 	assert_eq(tela.partida.tropas.em_campo.size(), 2)
 	assert_eq(_texto_do_alto(tela), AVISO)
-
-
-## #233: a bandeira do núcleo movida por fora não tira o aviso da compra por Repetir.
-func test_repetir_com_a_bandeira_movida_no_nucleo_mostra_o_aviso() -> void:
-	var tela := await _montar()
-	_comprar_duas_infantarias(tela)
-	assert_eq(_texto_do_alto(tela), AVISO)
-	for ponto in BandeiraDoNucleo.PONTOS:
-		BandeiraDoNucleo.mover(self, tela, ponto)
-		var antes := tela.partida.tropas.em_campo.size()
-		_repetir(tela)
-		assert_eq(tela.partida.tropas.em_campo.size(), antes + 1, "%s: Repetir e comprar" % ponto)
-		assert_eq(_texto_do_alto(tela), AVISO, "%s" % ponto)
 
 
 ## #203: Repetir só carrega (e, como toda ação no painel, tira o aviso); a compra recusada não o traz.

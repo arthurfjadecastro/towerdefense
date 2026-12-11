@@ -39,8 +39,8 @@ const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
 ## Com o resto do mínimo: "Escolha mais 1 unidade".
 const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
-## A segunda linha do Comprar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Sem
-## bandeira no Marco 1 (#233), toda tropa comprada nasce no portão e espera ali a ordem do jogador.
+## A segunda linha do Comprar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
+## tropa comprada nasce no portão e espera ali a ordem do jogador (#233, #252).
 const DESTINO_DA_TROPA := "A tropa espera no portão"
 const TEXTO_DAS_EVOLUCOES := "Evoluções das tropas: em breve."
 const ALTURA_DO_BOTAO := 120

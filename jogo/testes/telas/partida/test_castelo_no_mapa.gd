@@ -1,14 +1,12 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# #200: o castelo é tocado direto no mapa; saíram os botões Bandeira e Castelo do canto e a faixa do
-# modo. #225: a bandeira deixa de ser alvo de toque; saem o modo bandeira, o aviso dele na linha da onda
-# e o botão Bandeira do painel do castelo. #233: o Marco 1 fica sem bandeira na tela. A tropa comprada
-# nasce no portão e espera ali até o jogador mandá-la; a bandeira do núcleo continua (nasce no portão e
-# partidas gravadas ainda a movem), mas a tela não a desenha nem fala dela.
+# #200: o castelo é tocado direto no mapa; saíram os dois botões do canto e a faixa do modo. #225: o
+# ponto de reunião deixa de ser alvo de toque; saem o modo dele, o aviso dele na linha da onda e o botão
+# dele no painel do castelo. #233: a tela deixa de mostrá-lo; #252: a regra sai do núcleo. A tropa
+# comprada nasce no portão e espera ali até o jogador mandá-la.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
-const BandeiraDoNucleo := preload("res://testes/apoio/bandeira_do_nucleo.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Painel := DonoDosPaineis.PainelAberto
 const PASSO_DA_VARREDURA := 20
@@ -73,26 +71,25 @@ func _parada_no_portao(tela: TelaPartida, tropa: Tropa, contexto: String) -> boo
 	return no_portao
 
 
-## Os nós da tela com "bandeira" no nome (o desenho antigo era `DesenhoDaBandeira`, com Disco, Mastro e
-## Pano dentro).
-func _nos_da_bandeira(tela: TelaPartida) -> Array[String]:
+## Os nós da tela com `palavra` no nome, sem distinguir maiúsculas.
+func _nos_com_a_palavra(tela: TelaPartida, palavra: String) -> Array[String]:
 	var achados: Array[String] = []
 	for no in tela.find_children("*", "", true, false):
-		if str(no.name).to_lower().contains("andeira"):
+		if str(no.name).to_lower().contains(palavra):
 			achados.append(str(tela.get_path_to(no)))
 	return achados
 
 
-## Os textos à vista na tela (rótulos, botões e rótulos 3D) que falam em bandeira.
-func _textos_com_bandeira(tela: TelaPartida) -> Array[String]:
+## Os textos à vista na tela (rótulos, botões, rótulos 3D e o campo do registro) com `palavra`.
+func _textos_com_a_palavra(tela: TelaPartida, palavra: String) -> Array[String]:
 	var achados: Array[String] = []
 	for no in tela.find_children("*", "", true, false):
 		var texto := ""
-		if no is Label or no is Button or no is Label3D:
+		if no is Label or no is Button or no is Label3D or no is TextEdit:
 			texto = no.text
 		else:
 			continue
-		if (no as Node).is_visible_in_tree() and texto.to_lower().contains("andeira"):
+		if (no as Node).is_visible_in_tree() and texto.to_lower().contains(palavra):
 			achados.append("%s: %s" % [tela.get_path_to(no), texto])
 	return achados
 
@@ -101,32 +98,51 @@ func _textos_com_bandeira(tela: TelaPartida) -> Array[String]:
 
 func test_nao_ha_barra_de_acoes_nem_botoes_do_canto_nem_faixa_do_modo() -> void:
 	var tela := await _montar()
-	for nome in ["BarraDeAcoes", "GrupoDosComandos", "BotaoBandeira", "BotaoCastelo", "FaixaDoModo",
-			"TextoDoModo", "BotaoCancelarModo", "BotaoBandeiraDoPainel"]:
+	# Os dois botões antigos com a palavra da guarda no nome ficam com a guarda da tela, abaixo.
+	for nome in ["BarraDeAcoes", "GrupoDosComandos", "BotaoCastelo", "FaixaDoModo", "TextoDoModo",
+			"BotaoCancelarModo"]:
 		assert_null(tela.get_node_or_null("%" + nome), "%" + nome)
 		assert_null(tela.find_child(nome, true, false), nome)
 
 
-# --- #233: o Marco 1 sem bandeira ---
+# --- A guarda da tela: o Marco 1 sem bandeira (#233, #252) ---
 
-## A tela não tem nó da bandeira e nenhum rótulo, botão ou rótulo 3D à vista fala em bandeira, com o
-## painel do castelo fechado e aberto (com uma tropa montada, a segunda linha do Comprar tropa mostra o
-## destino; depois da compra, o aviso).
+## A guarda da tela (com a do núcleo, `test_partida_sem_bandeira.gd`, os únicos lugares de `jogo/` que
+## escrevem a palavra). Nenhum nó da tela tem a palavra no nome, e nenhum rótulo, botão, rótulo 3D ou
+## campo de texto à vista a mostra: com o painel do castelo fechado e aberto (com uma tropa montada, a
+## segunda linha do Comprar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada
+## para uma rota e, no fim da partida, na tela de resultado e no painel do registro.
 func test_a_tela_nao_tem_bandeira() -> void:
+	var palavra := "bandeira"
 	var tela := await _montar()
 	tela._process(0.0)
-	assert_eq(_nos_da_bandeira(tela), [] as Array[String], "nenhum nó da bandeira")
-	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel fechado")
+	assert_eq(_nos_com_a_palavra(tela, palavra), [] as Array[String], "nenhum nó")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "painel fechado")
 	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible, "o painel abriu (o teste só vale assim)")
 	tela._process(0.0)
-	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, montagem vazia")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "painel aberto, montagem vazia")
 	MontagemPelaTela.montar(tela, [0, 0])
 	tela._process(0.0)
-	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, com o destino à vista")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "painel aberto, com o destino à vista")
 	MontagemPelaTela.comprar(tela)
 	tela._process(0.0)
-	assert_eq(_textos_com_bandeira(tela), [] as Array[String], "painel aberto, com o aviso da compra")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "painel aberto, com o aviso da compra")
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	assert_eq(tela.partida.mover_tropa(tela.partida.tropas.em_campo[0].id, NA_ROTA_A), Recusa.NENHUMA)
+	for _quadro in 20:
+		tela._process(0.05)
+	assert_eq(_nos_com_a_palavra(tela, palavra), [] as Array[String], "com a tropa mandada")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "com a tropa mandada")
+	assert_eq(tela.partida.desistir(), Recusa.NENHUMA)
+	tela._process(0.016)
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "na tela de resultado")
+	tela.get_node("%BotaoRegistro").pressed.emit()
+	var registro: TextEdit = tela.get_node("%TextoDoRegistro")
+	assert_true(registro.is_visible_in_tree(), "o painel do registro abriu (o teste só vale assim)")
+	assert_string_contains(registro.text, "ordens de movimento: 1", false)
+	assert_eq(_nos_com_a_palavra(tela, palavra), [] as Array[String], "com o painel do registro")
+	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "no painel do registro")
 
 
 ## A tropa comprada pela tela nasce no portão e fica parada nele, passo a passo, por 200 passos; só a
@@ -173,7 +189,7 @@ func test_duas_compras_ficam_no_portao_e_sao_selecionaveis() -> void:
 			tela._process(0.0)
 
 
-## Sem bandeira, o jogador compra várias tropas seguidas e todas esperam no portão (revisão do #233).
+## O jogador compra várias tropas seguidas, sem mandá-las, e todas esperam no portão (revisão do #233).
 ## Na praia, em 1920 e 3000, compra pela tela 10 tropas de 2 infantarias sem mover nenhuma e, depois de
 ## 4, 5, 6, 8 e 10 compras, passa cada tropa a `conferir(tela, tropa, contexto)`, que devolve as falhas.
 func _ate_dez_tropas_no_portao(conferir: Callable) -> Array[String]:
@@ -238,29 +254,12 @@ func test_ate_dez_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> voi
 	pending("revisão do #233: o castelo cobre unidades das fileiras de trás do portão (em 1920 a partir de 5 tropas, em 3000 a partir de 6); %d casos, o primeiro: %s" % [falhas.size(), falhas[0]])
 
 
-## Uma partida gravada pode mover a bandeira no núcleo: a tela segue reproduzindo, sem erro e sem nó
-## da bandeira, e não passa a falar dela.
-func test_a_tela_reproduz_bandeira_movida_no_nucleo_sem_erro() -> void:
-	var tela := await _montar()
-	for ponto in BandeiraDoNucleo.PONTOS:
-		BandeiraDoNucleo.mover(self, tela, ponto)
-		var passo := tela.partida.relogio.passo
-		for _quadro in 50:
-			tela._process(0.05)
-		assert_gt(tela.partida.relogio.passo, passo, "%s: a partida andou" % ponto)
-		assert_eq(_nos_da_bandeira(tela), [] as Array[String], "%s" % ponto)
-	ToqueDireto.tocar_no_castelo(tela)
-	MontagemPelaTela.montar(tela, [0, 0])
-	tela._process(0.0)
-	assert_eq(_textos_com_bandeira(tela), [] as Array[String])
-
-
 # --- O portão, com a tropa parada nele e o castelo atrás ---
 
 ## De 1920 a 3000, de 20 em 20, na praia: uma tropa de 10 cavalarias (a mais alta) parada no portão, por
 ## cima do castelo. O centro das unidades seleciona a tropa e a muralha logo abaixo dela abre o castelo,
-## também com a tropa selecionada (tira a seleção, #225). (Até o #233 conferia também o pano da bandeira
-## acima da tropa.)
+## também com a tropa selecionada (tira a seleção, #225). (Até o #233 conferia também o pano do marcador
+## de reunião acima da tropa.)
 func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
@@ -325,7 +324,7 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 
 
 ## De 1920 a 3000: com três tropas de 10 cavalarias paradas no portão, a etiqueta não cobre tropa, rota
-## (com a travessia) nem sinalizador. (Até o #233 conferia também a bandeira no portão.)
+## (com a travessia) nem sinalizador. (Até o #233 conferia também o marcador de reunião no portão.)
 func test_a_etiqueta_nao_cobre_tropa_rota_nem_sinalizador_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):

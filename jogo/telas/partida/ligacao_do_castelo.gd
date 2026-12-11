@@ -94,8 +94,8 @@ func _ao_repetir() -> void:
 	painel.carregar_a_ultima(_partida.ultima_tropa())
 
 
-## O aviso de uma compra aceita: a tropa espera no portão e o painel diz o que fazer (#233: sempre, sem
-## bandeira no Marco 1). Recusada: nada muda.
+## O aviso de uma compra aceita: a tropa espera no portão e o painel diz o que fazer (sempre: a tropa
+## comprada espera no portão, #233 e #252). Recusada: nada muda.
 func _depois_da_compra(recusa: StringName) -> void:
 	if recusa == Recusa.NENHUMA:
 		painel.mostrar_aviso(AVISO_DA_TROPA_NO_PORTAO)

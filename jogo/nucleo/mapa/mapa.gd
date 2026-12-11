@@ -39,7 +39,7 @@ var raio_do_castelo: float
 ## A área do mapa, com as bordas: fora dela não há castelo.
 var limites: Rect2
 var pontos_de_torre: PackedVector2Array
-## No castelo, a tropa (e a bandeira) para a esta distância das laterais dos limites: meia largura da
+## No castelo, a tropa para a esta distância das laterais dos limites: meia largura da
 ## vaga de uma tropa (`Formacao`) mais `FOLGA_DAS_LATERAIS`, para o bloco caber no mapa e na tela.
 var margem_das_laterais: float
 
@@ -279,7 +279,7 @@ func _borda_do_castelo(p: Vector2) -> Vector2:
 ## Onde um toque no mapa cai. Dentro do castelo é o próprio ponto, no castelo. Fora, é o
 ## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota. No castelo, o
 ## ponto fica a meia largura da vaga de uma tropa das laterais dos limites (#201): o toque perto da
-## lateral é aceito e a tropa (ou a bandeira) para um pouco para dentro.
+## lateral é aceito e a tropa para um pouco para dentro.
 func posicao_mais_proxima(p: Vector2) -> Posicao:
 	if dentro_do_castelo(p):
 		return Posicao.no_castelo(_longe_das_laterais(p))

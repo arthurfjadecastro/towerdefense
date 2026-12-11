@@ -222,7 +222,7 @@ func _notification(o_que: int) -> void:
 		_pausas.perdeu_o_foco()
 
 
-## Sem bandeira no Marco 1 (#233): a tela não a desenha; a tropa comprada espera no portão.
+## A tropa comprada espera no portão (#233, #252).
 func _atualizar_tropas() -> void:
 	_selecao.atualizar()
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
