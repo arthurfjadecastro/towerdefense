@@ -245,15 +245,19 @@ func ancora(tropa: Tropa) -> Vector2:
 
 
 ## Numa rota estreita (decisão #232), a vaga da tropa parada num ponto de rota fica na própria rota,
-## seguindo o caminho dela: `Formacao.s_da_vaga_na_rota`. Em marcha, o bloco vai com ela, sem recuo
+## seguindo o caminho dela, e as que não cabem, abaixo, no campo do castelo: `Formacao.s_da_vaga_na_rota`. Em marcha, o bloco vai com ela, sem recuo
 ## (`_deslocamento_da_vaga`). Fora desse caso, null.
 func _lugar_na_fila(tropa: Tropa) -> Posicao:
 	if not _formacao.em_fila_na_rota() or tropa.ponto_de_defesa.esta_no_castelo() or tropa.posicao.esta_no_castelo():
 		return null
 	if not esta_no_ponto(tropa):
 		return null
-	var rota := _mapa.rotas[tropa.posicao.rota]
-	return Posicao.na_rota(tropa.posicao.rota, _formacao.s_da_vaga_na_rota(tropa.posicao.s, tropa.vaga, rota.comprimento))
+	var rota := tropa.posicao.rota
+	var s := _formacao.s_da_vaga_na_rota(tropa.posicao.s, tropa.vaga, _mapa.comprimento_ate_o_portao(rota))
+	if s <= _mapa.rotas[rota].comprimento:
+		return Posicao.na_rota(rota, s)
+	# Abaixo do fim da rota: no campo do castelo, no caminho até o portão.
+	return Posicao.no_castelo(_mapa.ponto_no_caminho(rota, s))
 
 
 ## Para quem espera no portão (o ponto de defesa é "o mesmo ponto" do portão, a regra que agrupa as

@@ -182,12 +182,22 @@ func test_numa_rota_nenhuma_tropa_fica_fora_da_rota() -> void:
 		assert_almost_eq(ancora.x, 0.0, 0.0001, "no eixo da rota 0 (x = 0): %s" % ancora)
 
 
-## Perto do fim da rota (rota 0 tem 20 u; ponto em s = 19), a fila não cabe atrás, rumo ao castelo: as
-## vagas seguintes vão para a frente do ponto, na rota, em s = 16,5 e 14, nunca dentro do castelo.
-func test_perto_do_fim_da_rota_a_fila_volta_para_a_frente_e_nao_entra_no_castelo() -> void:
+## Perto do fim da rota (rota 0 tem 20 u; ponto em s = 19), a fila não cabe toda na rota. Mudou em
+## 12/12/2026, pedido do John (#264): as que não cabem ficam abaixo, depois do fim da rota, no campo aberto
+## do castelo, no caminho até o portão (0; 0). Antes iam para a frente do ponto, em s = 16,5 e 14:
+## (0; −8,5) e (0; −11); depois s = 21,5 e 24, além dos 20 u da rota: (0; −3,5) e (0; −1).
+func test_perto_do_fim_da_rota_a_fila_continua_abaixo_no_campo_do_castelo() -> void:
 	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 19.0), 3), [
-		Vector2(0, -6), Vector2(0, -8.5), Vector2(0, -11),
+		Vector2(0, -6), Vector2(0, -3.5), Vector2(0, -1),
 	])
+
+
+## A fila no campo do castelo para no portão: as vagas que passariam dele ficam nele. Ponto em s = 19,
+## vaga 3 em s = 26,5, além dos 25 u até o portão: fica no portão.
+func test_a_fila_no_campo_do_castelo_nao_passa_do_portao() -> void:
+	var ancoras := _ancoras_no(Posicao.na_rota(0, 19.0), 4)
+	assert_almost_eq(ancoras[3].x, 0.0, 0.0001)
+	assert_almost_eq(ancoras[3].y, 0.0, 0.0001)
 
 
 ## Saindo do castelo rumo a um ponto de rota, a vaga só vale quando a tropa chega à rota: antes, em

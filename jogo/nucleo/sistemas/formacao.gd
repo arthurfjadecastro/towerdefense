@@ -67,17 +67,12 @@ func em_fila_na_rota() -> bool:
 	return _fase.vagas_por_fileira * _fase.largura_da_vaga > _fase.largura_da_rota
 
 
-## Em fila numa rota de `comprimento`, onde fica (distância percorrida) a vaga de quem está em `s`: cada
-## vaga `profundidade_da_vaga` mais para trás, rumo ao castelo, seguindo as curvas da rota. As que não
-## cabem antes do fim da rota vão para a frente do ponto, depois da vaga 0, sem sair da rota (#232).
-func s_da_vaga_na_rota(s: float, vaga: int, comprimento: float) -> float:
-	var passo := _fase.profundidade_da_vaga
-	if passo <= 0.0:
-		return s
-	var cabem_atras := floori(maxf(comprimento - s, 0.0) / passo + 0.000001)
-	if vaga <= cabem_atras:
-		return s + vaga * passo
-	return maxf(s - (vaga - cabem_atras) * passo, 0.0)
+## Em fila, onde fica (distância percorrida no caminho) a vaga de quem está em `s`: cada vaga
+## `profundidade_da_vaga` mais para trás, rumo ao castelo, seguindo as curvas da rota. Mudou em
+## 12/12/2026, pedido do John (#264): as que não cabem na rota ficam abaixo, no campo aberto do castelo,
+## no caminho até o portão (`fim`, o comprimento até ele), sem passar dele.
+func s_da_vaga_na_rota(s: float, vaga: int, fim: float) -> float:
+	return minf(s + vaga * maxf(_fase.profundidade_da_vaga, 0.0), maxf(fim, s))
 
 
 ## Deslocamento local da vaga de quem espera no portão do `mapa` (#252): as fileiras crescem para a frente
