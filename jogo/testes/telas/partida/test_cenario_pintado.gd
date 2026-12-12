@@ -7,7 +7,6 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
-const ChaoNaTela := preload("res://testes/apoio/chao_na_tela.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
@@ -19,8 +18,8 @@ const RETANGULO_DO_CHAO_DA_PRAIA := Rect2(-29.9032, -120.6106, 59.8238, 160.5798
 const Y_DO_CHAO_PINTADO := 0.001
 ## As formas lisas que o cenário substitui (escondidas com cenário) e as que ficam como estão. Os discos
 ## lisos dos pontos de torre dão lugar ao disco-sprite do cenário (tarefa 3).
-const ESCONDIDOS_COM_CENARIO := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias", "PontosDeTorre"]
-const VISIVEIS_SEMPRE := ["Chao", "Mar", "Castelo", "EtiquetaDoCastelo"]
+const ESCONDIDOS_COM_CENARIO := ["Chao", "Mar", "Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias", "PontosDeTorre"]
+const VISIVEIS_SEMPRE := ["Castelo", "EtiquetaDoCastelo"]
 ## As artes do castelo, do disco e dos enfeites da praia (tarefa 3, a tabela do plano).
 const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.png"
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
@@ -41,8 +40,6 @@ const ENFEITES_DA_PRAIA := [
 ## As alturas de tela da cobertura: as dos testes do enquadramento (`test_mapa_nas_telas_altas.gd`) e,
 ## abaixo de 1876, as de `test_tropas_no_fim_das_rotas.gd`.
 const ALTURAS_DA_COBERTURA := [1440, 1700, 1780, 1800, 1876, 1920, 1921, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 2900, 3000]
-## Da tela de referência para cima, a pintura cobre o meio da área de jogo.
-const ALTURA_DE_REFERENCIA := 1920
 ## O passo da varredura dos limites da fase, em u (o texel tem uns 0,08 u).
 const PASSO_DOS_LIMITES := 0.25
 
@@ -91,6 +88,13 @@ func _material_do_chao_pintado(vista: VistaDoMapa) -> StandardMaterial3D:
 	return chao.mesh.surface_get_material(0) as StandardMaterial3D
 
 
+## A cor de fundo do ambiente da vista (com cenário, a reserva).
+func _cor_do_fundo(vista: VistaDoMapa) -> Color:
+	var ambientes := vista.get_children().filter(func(c: Node) -> bool: return c is WorldEnvironment)
+	assert_eq(ambientes.size(), 1, "um ambiente")
+	return (ambientes[0] as WorldEnvironment).environment.background_color
+
+
 func _cor(vista: VistaDoMapa, nome: String) -> Color:
 	return ((vista.get_node(nome) as MeshInstance3D).mesh.material as StandardMaterial3D).albedo_color
 
@@ -107,6 +111,7 @@ func test_fase_de_fabrica_nao_tem_cenario_e_e_desenhada_lisa() -> void:
 			assert_true((vista.get_node(nome) as Node3D).visible, "%s visível em %s" % [nome, fase.id])
 		assert_eq(_cor(vista, "Chao"), VistaDoMapa.COR_DO_CHAO, "a areia de antes")
 		assert_eq(_cor(vista, "Mar"), VistaDoMapa.COR_DO_MAR, "o mar de antes")
+		assert_eq(_cor_do_fundo(vista), VistaDoMapa.COR_DO_FUNDO, "o fundo de antes")
 
 
 # --- Passo 2: a praia, com o chão pintado ---
@@ -176,7 +181,9 @@ func test_o_material_do_chao_pintado_e_sem_luz_sem_filtro_e_com_descarte_de_alfa
 	assert_same(material.albedo_texture, vista.cenario.textura_do_chao)
 
 
-func test_com_cenario_as_formas_lisas_da_pintura_ficam_escondidas_e_o_chao_liso_fica_na_cor_da_reserva() -> void:
+## A reserva é a cor de fundo, não um chão por baixo da pintura: um plano logo abaixo dela brigaria no
+## desenho longe da câmera (com profundidade de 16 bits, o degrau no alto da tela passa de 0,5 u).
+func test_com_cenario_as_formas_lisas_ficam_escondidas_e_a_reserva_e_a_cor_de_fundo() -> void:
 	var vista := _vista()
 	_montar_na(vista, _praia())
 	for nome in ESCONDIDOS_COM_CENARIO:
@@ -186,49 +193,20 @@ func test_com_cenario_as_formas_lisas_da_pintura_ficam_escondidas_e_o_chao_liso_
 			assert_false(no.visible, "%s escondido" % nome)
 	for nome in VISIVEIS_SEMPRE:
 		assert_true((vista.get_node(nome) as Node3D).visible, "%s visível" % nome)
-	assert_eq(_cor(vista, "Chao"), Color8(90, 122, 5), "a areia na cor da reserva")
-	assert_eq(_cor(vista, "Mar"), Color8(90, 122, 5), "o mar na cor da reserva")
+	assert_eq(_cor_do_fundo(vista), Color8(90, 122, 5), "o fundo na cor da reserva")
+	# Escondidos, não mudados: a areia e o mar de antes.
+	assert_eq(_cor(vista, "Chao"), VistaDoMapa.COR_DO_CHAO)
+	assert_eq(_cor(vista, "Mar"), VistaDoMapa.COR_DO_MAR)
 	assert_eq(vista.get_node("PontosDeTorre").get_child_count(), _praia().pontos_de_torre.size())
 
 
-## O chão liso (a reserva) fica abaixo do plano pintado, e o plano abaixo de tudo o que era desenhado
-## por cima do chão.
-func test_o_chao_pintado_fica_entre_a_reserva_e_o_que_se_desenha_por_cima() -> void:
+## O plano pintado fica abaixo de tudo o que se desenha no chão por cima dele.
+func test_o_chao_pintado_fica_abaixo_do_que_se_desenha_por_cima() -> void:
 	var vista := _vista()
 	_montar_na(vista, _praia())
-	assert_lt(_alto_da_reserva(vista), Y_DO_CHAO_PINTADO)
 	var ponto := vista.get_node("PontosDeTorre").get_child(0) as MeshInstance3D
 	assert_gt(ponto.position.y + VistaDoMapa.ALTURA_DO_PONTO_DE_TORRE / 2.0, Y_DO_CHAO_PINTADO, "o disco do ponto de torre por cima")
 	assert_gt(DesenhoDaRotaDaOnda.ALTURA - DesenhoDaRotaDaOnda.ESPESSURA / 2.0, Y_DO_CHAO_PINTADO, "a rota tracejada por cima")
-
-
-## O y do alto do chão liso (a areia e o mar), como foi montado.
-func _alto_da_reserva(vista: VistaDoMapa) -> float:
-	var alto := -INF
-	for nome in ["Chao", "Mar"]:
-		var no := vista.get_node(nome) as MeshInstance3D
-		alto = maxf(alto, no.position.y + (no.mesh as BoxMesh).size.y / 2.0)
-	return alto
-
-
-## A reserva não briga com a pintura no desenho, nem longe: na captura de 1920, com a reserva logo
-## abaixo (o alto a 0, a pintura a 0,001), o alto da tela, onde o chão fica a uns 190 u da câmera, saía
-## listrado (a água da pintura e a reserva se alternando). Em cada altura, no ponto do chão mais longe
-## que a área de jogo mostra (o meio da borda de cima), a distância entre os dois ao longo do raio da
-## câmera é pelo menos dez degraus do buffer de profundidade de 24 bits ali (d² / (near · 2²⁴), com o
-## far bem maior que o near).
-func test_a_reserva_fica_longe_o_bastante_da_pintura_para_nao_brigar_no_desenho() -> void:
-	for altura in [1440, 1920, 3000]:
-		var tela := await _tela(altura, _praia())
-		var vista := tela.vista
-		var topo: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
-		for ponto_da_tela in [Vector2(540, topo), Vector2(540, 0)]:
-			var origem := vista.camera.project_ray_origin(ponto_da_tela)
-			var direcao := vista.camera.project_ray_normal(ponto_da_tela)
-			var distancia := -origem.y / direcao.y
-			var degrau := distancia * distancia / (vista.camera.near * pow(2.0, 24))
-			var vao_no_raio := (Y_DO_CHAO_PINTADO - _alto_da_reserva(vista)) / absf(direcao.y)
-			assert_gt(vao_no_raio, 10.0 * degrau, "em %d, %s: a %.0f u da câmera" % [altura, ponto_da_tela, distancia])
 
 
 func test_um_teste_pode_anular_o_cenario_antes_de_montar() -> void:
@@ -240,6 +218,7 @@ func test_um_teste_pode_anular_o_cenario_antes_de_montar() -> void:
 	for nome in ESCONDIDOS_COM_CENARIO:
 		assert_true((vista.get_node(nome) as Node3D).visible, "%s visível sem cenário" % nome)
 	assert_eq(_cor(vista, "Chao"), VistaDoMapa.COR_DO_CHAO)
+	assert_eq(_cor_do_fundo(vista), VistaDoMapa.COR_DO_FUNDO)
 
 
 func test_um_teste_pode_trocar_o_cenario_antes_de_montar() -> void:
@@ -250,7 +229,39 @@ func test_um_teste_pode_trocar_o_cenario_antes_de_montar() -> void:
 	_montar_na(vista, Fabrica.fase_de_teste())
 	assert_same(vista.cenario, outro)
 	assert_not_null(vista.get_node_or_null("ChaoPintado"))
-	assert_eq(_cor(vista, "Chao"), Color(0.1, 0.2, 0.3))
+	assert_eq(_cor_do_fundo(vista), Color(0.1, 0.2, 0.3))
+	# O cenário dado à mão vale mesmo com a geometria da fábrica, que não é a da pintura: sem aviso.
+	assert_push_warning_count(0)
+
+
+## Na montagem, a vista confere a geometria do cenário achado pelo id contra a da fase: se não bate
+## (aqui, a praia com um ponto de rota deslocado e o mesmo id), avisa com a mensagem da trava e desenha
+## liso, inclusive o castelo, os pontos de torre e sem enfeites.
+func test_cenario_de_outra_geometria_e_recusado_e_a_fase_e_desenhada_lisa() -> void:
+	var fase := FaseDeEnsaio.praia()
+	var rotas := fase.rotas.duplicate()
+	var rota: PackedVector2Array = rotas[1]
+	rota[2] += Vector2(0.5, 0)
+	rotas[1] = rota
+	fase.rotas = rotas
+	assert_eq(fase.id, &"praia_de_troia")
+	var vista := _vista()
+	_montar_na(vista, fase)
+	assert_push_warning(CenarioPintado.MENSAGEM_DA_TRAVA.left(40))
+	assert_null(vista.cenario, "sem cenário")
+	assert_null(vista.get_node_or_null("ChaoPintado"))
+	for nome in ESCONDIDOS_COM_CENARIO + VISIVEIS_SEMPRE:
+		assert_true((vista.get_node(nome) as Node3D).visible, "%s visível" % nome)
+	assert_eq(_cor_do_fundo(vista), VistaDoMapa.COR_DO_FUNDO)
+	assert_eq((vista.get_node("Castelo") as Sprite3D).texture.resource_path, VistaDoMapa.ARTE_DO_CASTELO, "o castelo de antes")
+	assert_null(vista.get_node_or_null("DiscosDosPontosDeTorre"), "sem disco-sprite")
+	assert_null(vista.get_node_or_null("Enfeites"), "sem enfeite")
+	assert_not_null(vista.get_node_or_null("Travessias/MarcoDoPortao"), "o marco dentro das travessias")
+	# A praia de verdade, na mesma vista, continua com o cenário (e não avisa: o único aviso é o de cima).
+	_montar_na(vista, _praia())
+	assert_not_null(vista.cenario)
+	assert_not_null(vista.get_node_or_null("ChaoPintado"))
+	assert_push_warning_count(1)
 
 
 func test_montar_de_novo_escolhe_o_cenario_da_fase_nova() -> void:
@@ -585,9 +596,10 @@ func _pontos_da_area_de_jogo(tela: TelaPartida, altura: int) -> Dictionary:
 	}
 
 
-## Em cada altura, cada um dos oito pontos mostra a pintura opaca ou, onde ela não chega, a reserva (o
-## chão liso desenhado por baixo, visível); nunca o fundo vazio. Da altura de referência para cima, o
-## meio da área de jogo é pintura. A contagem por altura sai no registro do teste.
+## Em cada altura, cada um dos oito pontos mostra a pintura opaca ou, onde ela não chega, a reserva (a
+## cor de fundo, na cor da reserva, com o chão liso escondido); nunca o fundo escuro de antes. Em toda
+## altura o meio da área de jogo e os quatro cantos dos limites da fase são pintura. A contagem por altura
+## sai no registro do teste.
 func test_de_1440_a_3000_cada_canto_e_meio_de_borda_mostra_a_pintura_ou_a_reserva() -> void:
 	var linhas: Array[String] = []
 	for altura: int in ALTURAS_DA_COBERTURA:
@@ -596,8 +608,9 @@ func test_de_1440_a_3000_cada_canto_e_meio_de_borda_mostra_a_pintura_ou_a_reserv
 		assert_not_null(vista.cenario, "a praia tem cenário em %d" % altura)
 		if vista.cenario == null:
 			return
-		assert_true((vista.get_node("Chao") as Node3D).visible and (vista.get_node("Mar") as Node3D).visible,
-				"a reserva é desenhada em %d" % altura)
+		assert_eq(_cor_do_fundo(vista), vista.cenario.cor_da_reserva, "o fundo é a reserva em %d" % altura)
+		assert_false((vista.get_node("Chao") as Node3D).visible or (vista.get_node("Mar") as Node3D).visible,
+				"o chão liso escondido em %d" % altura)
 		var na_pintura: Array[String] = []
 		var na_reserva: Array[String] = []
 		var pontos := _pontos_da_area_de_jogo(tela, altura)
@@ -605,15 +618,18 @@ func test_de_1440_a_3000_cada_canto_e_meio_de_borda_mostra_a_pintura_ou_a_reserv
 			var ponto_da_tela: Vector2 = pontos[nome]
 			if _na_pintura(vista.cenario, _no_chao(vista, ponto_da_tela)):
 				na_pintura.append(nome)
-			elif ChaoNaTela.tem_chao_em(vista, ponto_da_tela):
-				na_reserva.append(nome)
 			else:
-				fail_test("%d: o %s (%s) não mostra nem a pintura nem a reserva" % [altura, nome, ponto_da_tela])
+				na_reserva.append(nome)
 		var topo: float = tela.get_node("%BarraDoTopo").get_global_rect().end.y
 		var meio_da_tela := Vector2(540, (topo + altura) / 2.0)
 		var meio_pintado := _na_pintura(vista.cenario, _no_chao(vista, meio_da_tela))
-		if altura >= ALTURA_DE_REFERENCIA:
-			assert_true(meio_pintado, "o meio da área de jogo é pintura em %d" % altura)
+		assert_true(meio_pintado, "o meio da área de jogo é pintura em %d" % altura)
+		var limites := tela.partida.fase.limites
+		for canto in [limites.position, Vector2(limites.end.x, limites.position.y), limites.end,
+				Vector2(limites.position.x, limites.end.y)]:
+			var na_tela := vista.na_tela(canto)
+			assert_true(Rect2(0, topo, 1080, altura - topo).grow(0.5).has_point(na_tela), "o canto %s na área em %d" % [canto, altura])
+			assert_true(_na_pintura(vista.cenario, _no_chao(vista, na_tela)), "o canto %s dos limites é pintura em %d" % [canto, altura])
 		linhas.append("%d: pintura %d, reserva %d%s; meio %s" % [altura, na_pintura.size(), na_reserva.size(),
 				(" (" + ", ".join(na_reserva) + ")") if not na_reserva.is_empty() else "",
 				"pintura" if meio_pintado else "reserva"])

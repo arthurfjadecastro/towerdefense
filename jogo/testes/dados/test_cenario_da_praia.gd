@@ -4,35 +4,12 @@ extends GutTest
 # este teste a compara com a ficha de verdade: mudou a ficha, a pintura fica errada e o teste avisa. Os
 # pontos de torre não entram: os discos são desenhados por cima, no lugar que a ficha disser.
 
-const MENSAGEM := "A pintura do cenário foi feita para outra geometria: refaça a pintura (veja jogo/arte/cenarios/praia_de_troia/LEIAME.md) ou atualize o cenário."
+## A comparação mora no recurso (`CenarioPintado.diferencas`): a vista usa a mesma ao montar.
+const MENSAGEM := CenarioPintado.MENSAGEM_DA_TRAVA
 
 
-## O que difere entre a geometria gravada no cenário e a da ficha; vazio se nada.
 static func diferencas(cenario: CenarioPintado, fase: FichaFase) -> Array[String]:
-	var lista: Array[String] = []
-	if cenario.rotas.size() != fase.rotas.size():
-		lista.append("rotas: %d no cenário, %d na fase" % [cenario.rotas.size(), fase.rotas.size()])
-	else:
-		for i in fase.rotas.size():
-			var pintada := cenario.rotas[i]
-			var da_fase := fase.rotas[i]
-			if pintada.size() != da_fase.size():
-				lista.append("rota %d: %d pontos no cenário, %d na fase" % [i, pintada.size(), da_fase.size()])
-				continue
-			for j in da_fase.size():
-				if pintada[j] != da_fase[j]:
-					lista.append("rota %d, ponto %d: %s no cenário, %s na fase" % [i, j, pintada[j], da_fase[j]])
-	if cenario.portao != fase.portao:
-		lista.append("portão: %s no cenário, %s na fase" % [cenario.portao, fase.portao])
-	if cenario.limites != fase.limites:
-		lista.append("limites: %s no cenário, %s na fase" % [cenario.limites, fase.limites])
-	if cenario.centro_do_castelo != fase.centro_do_castelo:
-		lista.append("centro do castelo: %s no cenário, %s na fase" % [cenario.centro_do_castelo, fase.centro_do_castelo])
-	if cenario.raio_do_castelo != fase.raio_do_castelo:
-		lista.append("raio do castelo: %s no cenário, %s na fase" % [cenario.raio_do_castelo, fase.raio_do_castelo])
-	if cenario.largura_da_rota != fase.largura_da_rota:
-		lista.append("largura da rota: %s no cenário, %s na fase" % [cenario.largura_da_rota, fase.largura_da_rota])
-	return lista
+	return cenario.diferencas(fase)
 
 
 func _cenario() -> CenarioPintado:
@@ -99,6 +76,18 @@ func test_a_trava_acusa_cada_campo_da_geometria() -> void:
 		var copia := _copia(_cenario())
 		(mudancas[nome] as Callable).call(copia)
 		assert_eq(diferencas(copia, fase).size(), 1, "a trava acusa: %s" % nome)
+
+
+## A trava compara o centro do castelo que vale de fato (o do `Mapa`): uma fase sem centro próprio usa
+## o portão, e isso não bate com a pintura, mesmo com o campo `centro_do_castelo` igual.
+func test_a_trava_compara_o_centro_que_o_mapa_usa() -> void:
+	var fase := Catalogo.fase(&"praia_de_troia").duplicate() as FichaFase
+	fase.tem_centro_do_castelo = false
+	assert_eq(fase.centro_do_castelo, _cenario().centro_do_castelo, "o campo continua igual")
+	var achadas := diferencas(_cenario(), fase)
+	assert_eq(achadas.size(), 1, str(achadas))
+	if achadas.size() == 1:
+		assert_string_contains(achadas[0], "centro do castelo")
 
 
 ## Os pontos de torre ficam fora da trava: mudar um não pede pintura nova.

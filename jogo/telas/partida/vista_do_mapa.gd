@@ -103,13 +103,12 @@ const Y_DO_MARCO_DO_PORTAO := 0.07
 const Y_DO_PONTO_DE_TORRE := 0.15
 ## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
 const Y_DO_CHAO_PINTADO := 0.001
-## Com cenário, quanto o chão liso (a reserva) desce: logo abaixo da pintura, a uns 190 u da câmera o
-## buffer de profundidade não separava os dois e o alto da tela saía listrado (medido na captura de
-## 1920). Com isto, o vão fica dezenas de degraus de profundidade acima do que a tela mais alta vê.
-const DESCIDA_DA_RESERVA := 0.25
 ## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O marco do
-## portão não vai junto: com cenário ele fica fora das travessias (mostra o alvo do inimigo, #83).
-const ESCONDIDOS_PELA_PINTURA := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias"]
+## portão não vai junto: com cenário ele fica fora das travessias (mostra o alvo do inimigo, #83). O chão
+## e o mar também somem: onde a pintura não chega, aparece a cor de fundo, que é a reserva. Um plano
+## liso logo abaixo da pintura brigaria com ela no desenho longe da câmera (o alto da tela saía listrado
+## em 1920; com profundidade de 16 bits, nenhum vão pequeno resolve).
+const ESCONDIDOS_PELA_PINTURA := ["Chao", "Mar", "Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias"]
 ## O disco de cada ponto de torre com cenário: deitado no chão, por cima da pintura e abaixo de tudo o
 ## que se desenha no chão por cima dela (o mais baixo é o véu do alcance da tropa, a 0,04 - 0,01).
 const Y_DO_DISCO_DO_PONTO_DE_TORRE := 0.03
@@ -117,10 +116,11 @@ const Y_DO_DISCO_DO_PONTO_DE_TORRE := 0.03
 const LIMIAR_DO_ALFA_DA_PINTURA := 0.5
 
 var camera: Camera3D
-## O cenário pintado da fase (#255): com ele, o chão é a pintura, as formas lisas que ela já traz ficam
-## escondidas e o chão liso fica por baixo, na cor da reserva. Nulo: o desenho liso. `montar` o escolhe
-## pelo id da fase (`CenarioPintado.da_fase`), a não ser que alguém o tenha dado antes: os testes trocam
-## ou anulam antes de `montar`, como fazem com `arte_do_castelo`.
+## O cenário pintado da fase (#255): com ele, o chão é a pintura, as formas lisas (e o chão liso) ficam
+## escondidas e o fundo fica na cor da reserva. Nulo: o desenho liso. `montar` o escolhe pelo id da fase
+## (`CenarioPintado.da_fase`) e confere a geometria dele contra a da fase: se não bate, avisa e desenha
+## liso. Quem o deu antes de `montar` (os testes trocam ou anulam, como com `arte_do_castelo`) fica com
+## o que deu, sem conferência.
 var cenario: CenarioPintado:
 	get:
 		return _cenario
@@ -153,22 +153,19 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	_fase = fase
 	_mapa = mapa
 	if not _cenario_dado_por_fora:
-		_cenario = CenarioPintado.da_fase(fase.id)
+		_cenario = _cenario_conferido(fase)
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR
-	ambiente.background_color = COR_DO_FUNDO
+	# Com cenário, o fundo é a reserva: aparece onde a pintura não chega.
+	ambiente.background_color = COR_DO_FUNDO if _cenario == null else _cenario.cor_da_reserva
 	var mundo := WorldEnvironment.new()
 	mundo.environment = ambiente
 	add_child(mundo)
 
 	var desenhado := cenario_desenhado()
-	if _cenario == null:
-		_plano(self, "Chao", desenhado[0], Y_DO_CHAO, COR_DO_CHAO)
-		_plano(self, "Mar", desenhado[1], Y_DO_MAR, COR_DO_MAR)
-	else:
-		# A reserva: o chão liso por baixo da pintura, na cor dela, para onde a pintura não chega.
-		_plano(self, "Chao", desenhado[0], Y_DO_CHAO - DESCIDA_DA_RESERVA, _cenario.cor_da_reserva)
-		_plano(self, "Mar", desenhado[1], Y_DO_MAR - DESCIDA_DA_RESERVA, _cenario.cor_da_reserva)
+	_plano(self, "Chao", desenhado[0], Y_DO_CHAO, COR_DO_CHAO)
+	_plano(self, "Mar", desenhado[1], Y_DO_MAR, COR_DO_MAR)
+	if _cenario != null:
 		_montar_o_chao_pintado()
 
 	var rotas := Node3D.new()
@@ -212,6 +209,19 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	camera.far = 1000.0
 	camera.current = true
 	add_child(camera)
+
+
+## O cenário da fase pelo id, se a geometria em que foi pintado é a da fase; senão, avisa (a mesma
+## mensagem da trava dos testes) e devolve nulo: a fase é desenhada lisa, sem pintura no lugar errado.
+func _cenario_conferido(fase: FichaFase) -> CenarioPintado:
+	var achado := CenarioPintado.da_fase(fase.id)
+	if achado == null:
+		return null
+	var diferencas := achado.diferencas(fase)
+	if not diferencas.is_empty():
+		push_warning("%s Fase %s: %s." % [CenarioPintado.MENSAGEM_DA_TRAVA, fase.id, "; ".join(diferencas)])
+		return null
+	return achado
 
 
 ## Enquadra o mapa (os cantos dos limites e o topo do castelo) em `area`. Se ela é mais alta que
@@ -583,11 +593,11 @@ static func _retangulo(area: Rect2) -> PackedVector2Array:
 ## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance).
 func _montar_o_chao_pintado() -> void:
 	var r := _cenario.retangulo_do_chao
-	var cantos := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var cantos := _retangulo(r)
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	for indice in [0, 1, 2, 0, 2, 3]:
-		var canto: Vector2 = cantos[indice]
+		var canto := cantos[indice]
 		vertices.append(Vector3(canto.x, 0, canto.y))
 		uvs.append((canto - r.position) / r.size)
 	var arrays := []

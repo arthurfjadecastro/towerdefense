@@ -13,8 +13,8 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 @export var textura_do_chao: Texture2D
 ## Onde o plano da pintura fica no chão, em x e z do mundo. O canto de x e z menores é a UV (0, 0).
 @export var retangulo_do_chao: Rect2
-## A cor do chão liso que continua por baixo da pintura, para as telas que enxergam além dela (tablet):
-## a grama média da pintura (na praia, `Color8(90, 122, 5)`).
+## A reserva: a cor de fundo da vista com cenário, que aparece onde a pintura não chega (as telas que
+## enxergam além dela, como o tablet): a grama média da pintura (na praia, `Color8(90, 122, 5)`).
 @export var cor_da_reserva: Color
 
 @export_group("Castelo")
@@ -37,15 +37,51 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 @export var enfeites: Array[EnfeiteDoCenario]
 
 @export_group("Geometria da pintura")
-## A geometria da fase em que a pintura foi feita: uma cópia, conferida contra a ficha da fase por um
-## teste (a trava de `testes/dados/`). Mudou a ficha, a pintura fica errada: refaça a pintura ou o
-## cenário. Os pontos de torre não entram: os discos são desenhados por cima, no lugar da ficha.
+## A geometria da fase em que a pintura foi feita: uma cópia, conferida contra a ficha da fase
+## (`diferencas`) por um teste (a trava de `testes/dados/`) e pela `VistaDoMapa` ao montar, que desenha
+## liso se não bate. Mudou a ficha, a pintura fica errada: refaça a pintura ou o cenário. Os pontos de
+## torre não entram: os discos são desenhados por cima, no lugar da ficha.
 @export var rotas: Array[PackedVector2Array]
 @export var portao: Vector2
 @export var limites: Rect2
 @export var centro_do_castelo: Vector2
 @export var raio_do_castelo: float
 @export var largura_da_rota: float
+
+
+## O que fazer quando a geometria gravada não é a da fase (a trava de `testes/dados/` e o aviso da vista).
+const MENSAGEM_DA_TRAVA := "A pintura do cenário foi feita para outra geometria: refaça a pintura (veja jogo/arte/cenarios/praia_de_troia/LEIAME.md) ou atualize o cenário."
+
+
+## O que difere entre a geometria em que a pintura foi feita e a da `fase`: as rotas ponto a ponto, o
+## portão, os limites, a largura da rota e o centro e o raio do castelo que valem de fato (os do `Mapa`
+## da fase: sem centro próprio, o centro é o portão). Vazio se tudo bate. Os pontos de torre não entram.
+func diferencas(fase: FichaFase) -> Array[String]:
+	var lista: Array[String] = []
+	if rotas.size() != fase.rotas.size():
+		lista.append("rotas: %d no cenário, %d na fase" % [rotas.size(), fase.rotas.size()])
+	else:
+		for i in fase.rotas.size():
+			var pintada := rotas[i]
+			var da_fase := fase.rotas[i]
+			if pintada.size() != da_fase.size():
+				lista.append("rota %d: %d pontos no cenário, %d na fase" % [i, pintada.size(), da_fase.size()])
+				continue
+			for j in da_fase.size():
+				if pintada[j] != da_fase[j]:
+					lista.append("rota %d, ponto %d: %s no cenário, %s na fase" % [i, j, pintada[j], da_fase[j]])
+	if portao != fase.portao:
+		lista.append("portão: %s no cenário, %s na fase" % [portao, fase.portao])
+	if limites != fase.limites:
+		lista.append("limites: %s no cenário, %s na fase" % [limites, fase.limites])
+	var mapa := Mapa.new(fase)
+	if centro_do_castelo != mapa.centro_do_castelo:
+		lista.append("centro do castelo: %s no cenário, %s na fase" % [centro_do_castelo, mapa.centro_do_castelo])
+	if raio_do_castelo != mapa.raio_do_castelo:
+		lista.append("raio do castelo: %s no cenário, %s na fase" % [raio_do_castelo, mapa.raio_do_castelo])
+	if largura_da_rota != fase.largura_da_rota:
+		lista.append("largura da rota: %s no cenário, %s na fase" % [largura_da_rota, fase.largura_da_rota])
+	return lista
 
 
 ## O cenário da fase de id `id_da_fase`, ou nulo se ela não tem um.
