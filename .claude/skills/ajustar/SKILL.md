@@ -11,7 +11,7 @@ Use o GitHub só por `gh api` (REST): `gh issue`, `gh pr` e `gh repo` usam Graph
 
 1. **Quem pede.** Se a pessoa é desconhecida, pergunte "Arthur ou John?" antes de tudo.
 2. **A linha do marco.** Leia em `docs/ROADMAP.md`, seção "Marco atual", os campos `Branch`, `PR`, `Link` e `Release`. Se faltar algum, pare e avise: não adivinhe a branch.
-3. **Trazer a branch.** Antes de trocar, anote a branch em que a sessão começou (`git branch --show-current`): é a "branch da sessão" do caminho por PR (passo 7). Depois `git fetch origin`, `git switch <Branch>` (cria a cópia local a partir da `origin` se ainda não existe) e `git pull --rebase`. Se houver mudança local que não é deste pedido, pare e pergunte o que fazer com ela.
+3. **Trazer a branch.** Antes de trocar, anote a branch em que a sessão começou (`git branch --show-current`): é a "branch da sessão" do caminho por PR (passo 7). Depois `git fetch origin`, `git switch <Branch>` (cria a cópia local a partir da `origin` se ainda não existe) e `git pull --rebase`. Se o `git switch` recusar porque a branch do marco já está aberta em outra pasta de trabalho (worktree, comum no PC), trabalhe nessa pasta em vez de trocar de branch aqui. Se houver mudança local que não é deste pedido, pare e pergunte o que fazer com ela.
 4. **Classificar o pedido** e dizer a classificação à pessoa em uma linha:
    - **Ajuste**: número, dado ou texto do que o jogo já tem ("aumente o ganho de ouro em 30%", "troque o nome da tropa"). Segue o caminho curto.
    - **Correção**: algo do que está em teste não funciona como deveria (bug do marco atual).
