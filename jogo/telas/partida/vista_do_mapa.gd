@@ -23,6 +23,11 @@ const LARGURA_DA_BORDA_DO_CASTELO := 0.35
 const LADOS_DA_AREA_DO_CASTELO := 128
 ## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
 const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
+## Com cenário (#255), o disco liso do marco destoava sobre o calçamento pintado e sumia sobre a terra: o
+## marco vira um aro no chão, no mesmo lugar e com o mesmo raio de fora, uma faixa na cor do portão entre
+## duas escuras (`ContornoEscuro`), que aparece sobre a terra e o calçamento claro. Larguras em u, de fora
+## para dentro: escura, a do portão, escura.
+const LARGURAS_DO_ARO_DO_MARCO := [0.12, 0.12, 0.12]
 ## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem e esperam
 ## as tropas) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
@@ -181,9 +186,13 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas.
-	_disco(travessias if _cenario == null else self, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
-			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
+	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas,
+	# em aro.
+	if _cenario == null:
+		_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
+				Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
+	else:
+		_montar_o_marco_em_aro(fase)
 
 	_montar_castelo(fase)
 
@@ -620,6 +629,24 @@ func _montar_o_chao_pintado() -> void:
 	chao.mesh = malha
 	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
 	add_child(chao)
+
+
+## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de
+## `RAIO_DO_MARCO_DO_PORTAO`, plano, na altura do marco. Uma malha com uma superfície por faixa.
+func _montar_o_marco_em_aro(fase: FichaFase) -> void:
+	var malha := ArrayMesh.new()
+	var escuro := ContornoEscuro.material()
+	var do_portao := ContornoEscuro.material(COR_DO_PORTAO)
+	var fora := RAIO_DO_MARCO_DO_PORTAO
+	for i in LARGURAS_DO_ARO_DO_MARCO.size():
+		var dentro: float = fora - LARGURAS_DO_ARO_DO_MARCO[i]
+		ContornoEscuro.acrescentar_anel(malha, dentro, fora, do_portao if i == 1 else escuro)
+		fora = dentro
+	var marco := MeshInstance3D.new()
+	marco.name = "MarcoDoPortao"
+	marco.mesh = malha
+	marco.position = Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y)
+	add_child(marco)
 
 
 ## O disco de arenito de cada ponto de torre da ficha (a pintura não os tem): um sprite deitado no chão

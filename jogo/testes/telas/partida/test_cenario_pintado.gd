@@ -24,8 +24,9 @@ const VISIVEIS_SEMPRE := ["Castelo", "EtiquetaDoCastelo"]
 const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.png"
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
 const ALTURA_DO_CASTELO_DESENHADO := 7.62
-## A linha da etiqueta na arte nova: a ponta do arco do portão (a 46 de 116 da arte de antes).
-const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 27
+## A linha da etiqueta na arte nova: logo abaixo do escudo azul do alto do arco do portão (tarefa 4: na
+## ponta do arco, a 27, a etiqueta encostava no escudo; `test_legibilidade_sobre_o_cenario.gd`).
+const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 32
 ## O portão do desenho do castelo da praia, em colunas e linhas de `castelo.png` (163 x 69): a madeira
 ## nas colunas 68 a 94, a moldura escura do arco nas colunas 64 e 98, o alto do arco nas linhas 26 e 27,
 ## até a base.
@@ -362,7 +363,7 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
 	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \
 			* (castelo.texture.get_height() - LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
-	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha 27 de 69")
+	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 69" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
 	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 
 
@@ -372,7 +373,7 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 func test_o_cenario_guarda_a_linha_da_etiqueta_e_o_portao_na_arte_do_castelo() -> void:
 	var cenario := CenarioPintado.da_fase(&"praia_de_troia")
 	assert_typeof(cenario.linha_da_etiqueta_no_castelo, TYPE_INT, "a linha é inteira")
-	assert_eq(cenario.linha_da_etiqueta_no_castelo, 27)
+	assert_eq(cenario.linha_da_etiqueta_no_castelo, LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
 	assert_typeof(cenario.portao_no_castelo, TYPE_RECT2I)
 	assert_eq(cenario.portao_no_castelo, PORTAO_NO_CASTELO_DA_PRAIA)
 	var tamanho := Vector2i(cenario.arte_do_castelo.get_size())
@@ -554,7 +555,9 @@ func test_com_cenario_o_que_se_desenha_no_ponto_de_torre_fica_por_cima_do_disco(
 
 
 ## Com cenário, as travessias ficam escondidas (a pintura traz o caminho), mas o marco do portão, que
-## mostra o alvo do inimigo (decisão #83), continua à vista, no portão.
+## mostra o alvo do inimigo (decisão #83), continua à vista, no portão. Com cenário ele é um aro (tarefa 4:
+## o disco liso destoava sobre o calçamento pintado): o mesmo raio de fora, a cor do portão entre duas
+## faixas escuras.
 func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	var vista := _vista()
 	var fase := _praia()
@@ -571,7 +574,15 @@ func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	assert_almost_eq(marco.global_position.x, fase.portao.x, 0.0001)
 	assert_almost_eq(marco.global_position.z, fase.portao.y, 0.0001)
 	assert_almost_eq(marco.global_position.y, VistaDoMapa.Y_DO_MARCO_DO_PORTAO, 0.00001)
-	assert_eq((marco.mesh.material as StandardMaterial3D).albedo_color, VistaDoMapa.COR_DO_PORTAO)
+	var cores: Array[Color] = []
+	var raio_de_fora := 0.0
+	for i in marco.mesh.get_surface_count():
+		cores.append((marco.mesh.surface_get_material(i) as StandardMaterial3D).albedo_color)
+		for vertice: Vector3 in marco.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			raio_de_fora = maxf(raio_de_fora, Vector2(vertice.x, vertice.z).length())
+	assert_eq(cores, [ContornoEscuro.COR, VistaDoMapa.COR_DO_PORTAO, ContornoEscuro.COR] as Array[Color],
+			"a cor do portão entre duas escuras")
+	assert_almost_eq(raio_de_fora, VistaDoMapa.RAIO_DO_MARCO_DO_PORTAO, 0.0001, "o raio de fora é o do marco")
 
 
 # --- Passo 3: de 1440 a 3000, nenhum canto da área de jogo mostra o fundo vazio ---

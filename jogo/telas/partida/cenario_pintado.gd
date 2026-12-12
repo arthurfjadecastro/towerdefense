@@ -21,8 +21,9 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## A arte do castelo no lugar da de antes: desenhada com as regras de sempre (`VistaDoMapa`: 18 u de
 ## largura, a altura na proporção da arte, a base no chão recuada do portão).
 @export var arte_do_castelo: Texture2D
-## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: a ponta do
-## arco do portão (na arte de antes, a 46 de 116).
+## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: perto da ponta
+## do arco do portão, sem encostar no que há acima dele (na arte de antes, a 46 de 116; na praia, a 32,
+## abaixo do escudo do arco).
 @export var linha_da_etiqueta_no_castelo: int
 ## O portão do desenho nessa arte, em colunas e linhas (de cima à esquerda, a partir de 0): a porta com
 ## a moldura do arco, até a base. Nenhum enfeite pode cobri-lo (o teste dos enfeites lê daqui).

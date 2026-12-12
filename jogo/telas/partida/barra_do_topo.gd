@@ -7,6 +7,10 @@ extends MarginContainer
 ## A linha da onda também mostra o aviso de modo (a pausa tática, #199), em destaque, no lugar do texto
 ## da onda, por `mostrar_o_aviso`; um aviso novo entra em `Aviso`, `PRIORIDADE_DOS_AVISOS` e
 ## `TEXTOS_DOS_AVISOS`.
+##
+## Atrás dos textos (Vidas, Comida, Ouro e a linha da onda) fica uma faixa escura (#255): sobre o mapa
+## pintado (a cachoeira branca, as pedras) o texto solto não se lia. Ela é desenhada no `_draw` da barra,
+## atrás dos filhos: não muda o tamanho de nada, não pega toque e não passa por baixo dos botões.
 
 ## Os toques em Pausa e na velocidade (#199).
 signal pausa_pedida
@@ -32,6 +36,14 @@ const TEXTOS_DOS_AVISOS := {
 }
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
+## A faixa atrás dos textos: a cor do botão pressionado do tema com a transparência do botão normal (0,94).
+## Com ela, o texto do tema, o vermelho das vidas e o amarelo do aviso ficam a 4,5 para 1 ou mais sobre
+## qualquer fundo do alto do mapa; com menos, o vermelho não chega lá sobre a cachoeira
+## (`test_legibilidade_sobre_o_cenario.gd`). O canto é o do botão; sem borda, porque não é botão.
+const COR_DA_FAIXA := Color(0.1, 0.09, 0.08, 0.94)
+const CANTO_DA_FAIXA := 14
+## Quanto a faixa passa da borda esquerda dos textos (dentro da margem lateral).
+const SOBRA_DA_FAIXA := 16
 
 var botao_menu: Button
 ## O texto da onda: sempre visível (a seleção de tropa tem a faixa dela, embaixo). Quebra em duas
@@ -64,6 +76,11 @@ var _ultimos: Array[int] = [-1, -1, -1]
 var _onda_comecou := -1
 var _onda_iniciadas := -1
 var _onda_segundos := -2
+## As linhas da barra (a dos números e Menu, a da onda e do tempo): a faixa segue a altura delas.
+var _linha: HBoxContainer
+var _linha_da_onda: HBoxContainer
+## Os estilos das duas partes da faixa (os cantos mudam com a largura de cada uma).
+var _estilos_da_faixa: Array[StyleBoxFlat] = []
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%Vidas`, `%BotaoMenu` etc.) valerem nela.
@@ -82,6 +99,7 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(coluna)
 	var linha := HBoxContainer.new()
+	_linha = linha
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha.add_theme_constant_override("separation", 24)
 	coluna.add_child(linha)
@@ -99,6 +117,7 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	botao_menu.owner = dono
 
 	var linha_da_onda := HBoxContainer.new()
+	_linha_da_onda = linha_da_onda
 	linha_da_onda.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha_da_onda.add_theme_constant_override("separation", SEPARACAO)
 	# A altura da linha não depende de Pausa e velocidade estarem à vista: a área do mapa não muda.
@@ -140,6 +159,13 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	medidas.visible = com_medidas
 	coluna.add_child(medidas)
 	medidas.owner = dono
+
+	for _parte in 2:
+		var estilo := StyleBoxFlat.new()
+		estilo.bg_color = COR_DA_FAIXA
+		_estilos_da_faixa.append(estilo)
+	for no: Control in [linha, linha_da_onda, _vidas, _ouro, onda]:
+		no.item_rect_changed.connect(queue_redraw)
 
 
 ## O texto do botão de pausa (`Pausa` ou `Continuar`) e o da velocidade atual (`1x` ou `2x`).
@@ -232,6 +258,55 @@ func mostrar_o_aviso(qual: Aviso, ligado: bool) -> void:
 ## O aviso que a linha da onda mostra agora (`NENHUM`: o texto da onda).
 func aviso_a_vista() -> Aviso:
 	return _aviso_mostrado
+
+
+## A cor da faixa atrás dos textos.
+func cor_da_faixa() -> Color:
+	return COR_DA_FAIXA
+
+
+## As duas partes da faixa, no espaço da barra: a de cima, da borda esquerda de Vidas à direita de Ouro, na
+## altura da linha de cima, até o alto da linha da onda (as duas se emendam); a de baixo, atrás da linha da
+## onda. Vazio antes de a barra ser montada.
+func faixas() -> Array[Rect2]:
+	if _linha == null:
+		return []
+	var de_cima := _no_meu_espaco(_linha)
+	var vidas := _no_meu_espaco(_vidas)
+	var ouro := _no_meu_espaco(_ouro)
+	var da_onda := _no_meu_espaco(_linha_da_onda)
+	var texto_da_onda := _no_meu_espaco(onda)
+	var esquerda := vidas.position.x - SOBRA_DA_FAIXA
+	var cima := Rect2(esquerda, de_cima.position.y, ouro.end.x - esquerda, da_onda.position.y - de_cima.position.y)
+	var baixo := Rect2(texto_da_onda.position.x - SOBRA_DA_FAIXA, da_onda.position.y,
+			texto_da_onda.end.x - texto_da_onda.position.x + SOBRA_DA_FAIXA, da_onda.size.y)
+	return [cima, baixo]
+
+
+func _draw() -> void:
+	var partes := faixas()
+	if partes.size() != 2:
+		return
+	var cima := partes[0]
+	var baixo := partes[1]
+	# As duas partes formam uma peça só: os cantos onde elas se emendam ficam retos.
+	var a_de_cima_passa := cima.end.x > baixo.end.x
+	_cantos(_estilos_da_faixa[0], true, true, a_de_cima_passa, false)
+	_cantos(_estilos_da_faixa[1], false, not a_de_cima_passa, true, true)
+	draw_style_box(_estilos_da_faixa[0], cima)
+	draw_style_box(_estilos_da_faixa[1], baixo)
+
+
+static func _cantos(estilo: StyleBoxFlat, cima_esquerda: bool, cima_direita: bool, baixo_direita: bool,
+		baixo_esquerda: bool) -> void:
+	estilo.corner_radius_top_left = CANTO_DA_FAIXA if cima_esquerda else 0
+	estilo.corner_radius_top_right = CANTO_DA_FAIXA if cima_direita else 0
+	estilo.corner_radius_bottom_right = CANTO_DA_FAIXA if baixo_direita else 0
+	estilo.corner_radius_bottom_left = CANTO_DA_FAIXA if baixo_esquerda else 0
+
+
+func _no_meu_espaco(no: Control) -> Rect2:
+	return Rect2(no.global_position - global_position, no.size)
 
 
 ## O texto da linha da onda. Antes da primeira onda convida a tocar no sinalizador; depois, a onda
