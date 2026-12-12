@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CenarioPintado" format=3]
+
+[ext_resource type="Script" path="res://telas/partida/cenario_pintado.gd" id="1_jcwnb"]
+[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/chao.png" id="2_8bc2c"]
+
+[resource]
+script = ExtResource("1_jcwnb")
+textura_do_chao = ExtResource("2_8bc2c")
+retangulo_do_chao = Rect2(-29.9032, -120.6106, 59.8238, 160.5798)
+cor_da_reserva = Color(0.3529412, 0.47843137, 0.019607844, 1)
+rotas = Array[PackedVector2Array]([PackedVector2Array(-15.5, -32, -16.2, -18, -11, -2, -12.4, 11, -8.8244, 18.052), PackedVector2Array(0, -32, 3.3, -20, -3.3, -4.5, 0, 9, 0, 16), PackedVector2Array(15.5, -32, 13.3, -20, 16.2, -4.5, 11, 11, 8.3105, 17.8084)])
+portao = Vector2(0, 27)
+limites = Rect2(-20, -36, 40, 72)
+centro_do_castelo = Vector2(0, 36)
+raio_do_castelo = 20.0
+largura_da_rota = 5.0

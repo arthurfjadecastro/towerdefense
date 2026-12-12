@@ -57,3 +57,9 @@ Todas as artes: `compress/mode=0` (sem perda), `mipmaps/generate=false`, `detect
 O teste `res://testes/arte/test_artes_do_cenario.gd` confere tudo isso: medidas, parâmetros dos `.import` e que a importação não muda pixel nenhum.
 
 Depois de trocar uma arte, rode `--import` (ou abra o projeto no Godot) e confira que os `.import` continuam com estes valores: eles entram no commit.
+
+## O recurso do cenário (`cenario.tres`)
+
+O `CenarioPintado` (`res://telas/partida/cenario_pintado.gd`) que a tela carrega pelo id da fase. Guarda a textura do chão, o retângulo do chão no mundo (de `lote6/textura_chao_lote6.png.json`: x de −29,9032 a 29,9206, z de −120,6106 a 39,9692), a cor da reserva (a grama média da pintura, `Color8(90, 122, 5)`) e uma cópia da geometria da fase em que a pintura foi feita (rotas, portão, limites, centro e raio do castelo, largura da rota).
+
+- **A trava:** `res://testes/dados/test_cenario_da_praia.gd` compara essa cópia com `res://dados/fases/praia_de_troia.tres`. Se uma rota, o portão, os limites, o castelo ou a largura da rota mudarem na fase, o teste falha: a pintura foi feita para a geometria antiga. Saídas: refazer a pintura (o comando da projeção está acima) e copiar a geometria nova para o `cenario.tres`; ou, se a mudança não aparece na pintura, só copiar a geometria nova. Os pontos de torre não entram na trava: os discos são desenhados por cima, no lugar da ficha.
