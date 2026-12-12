@@ -100,8 +100,28 @@ const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
 const Y_DO_MARCO_DO_PORTAO := 0.07
 const Y_DO_PONTO_DE_TORRE := 0.15
+## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
+const Y_DO_CHAO_PINTADO := 0.001
+## Com cenário, quanto o chão liso (a reserva) desce: logo abaixo da pintura, a uns 190 u da câmera o
+## buffer de profundidade não separava os dois e o alto da tela saía listrado (medido na captura de
+## 1920). Com isto, o vão fica dezenas de degraus de profundidade acima do que a tela mais alta vê.
+const DESCIDA_DA_RESERVA := 0.25
+## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas).
+const ESCONDIDOS_PELA_PINTURA := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias"]
+## O limiar do descarte de alfa da pintura: o texel com alfa menor não é desenhado (ali aparece a reserva).
+const LIMIAR_DO_ALFA_DA_PINTURA := 0.5
 
 var camera: Camera3D
+## O cenário pintado da fase (#255): com ele, o chão é a pintura, as formas lisas que ela já traz ficam
+## escondidas e o chão liso fica por baixo, na cor da reserva. Nulo: o desenho liso. `montar` o escolhe
+## pelo id da fase (`CenarioPintado.da_fase`), a não ser que alguém o tenha dado antes: os testes trocam
+## ou anulam antes de `montar`, como fazem com `arte_do_castelo`.
+var cenario: CenarioPintado:
+	get:
+		return _cenario
+	set(valor):
+		_cenario = valor
+		_cenario_dado_por_fora = true
 ## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
 var arte_do_castelo := ARTE_DO_CASTELO
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
@@ -110,17 +130,21 @@ var etiqueta_do_castelo: Label3D
 var _fase: FichaFase
 ## O mapa da partida: a área do castelo (centro, raio, limites) vem dele, a mesma da regra.
 var _mapa: Mapa
+var _cenario: CenarioPintado
+var _cenario_dado_por_fora := false
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
-## dessa ficha (a área do castelo desenhada é a dele). Montar de novo apaga o que a chamada anterior
-## criou.
+## dessa ficha (a área do castelo desenhada é a dele). Com cenário pintado, também o chão pintado, e
+## esconde o que a pintura já traz. Montar de novo apaga o que a chamada anterior criou.
 func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for filho in get_children():
 		remove_child(filho)
 		filho.queue_free()
 	_fase = fase
 	_mapa = mapa
+	if not _cenario_dado_por_fora:
+		_cenario = CenarioPintado.da_fase(fase.id)
 	var ambiente := Environment.new()
 	ambiente.background_mode = Environment.BG_COLOR
 	ambiente.background_color = COR_DO_FUNDO
@@ -128,9 +152,15 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	mundo.environment = ambiente
 	add_child(mundo)
 
-	var cenario := cenario_desenhado()
-	_plano(self, "Chao", cenario[0], Y_DO_CHAO, COR_DO_CHAO)
-	_plano(self, "Mar", cenario[1], Y_DO_MAR, COR_DO_MAR)
+	var desenhado := cenario_desenhado()
+	if _cenario == null:
+		_plano(self, "Chao", desenhado[0], Y_DO_CHAO, COR_DO_CHAO)
+		_plano(self, "Mar", desenhado[1], Y_DO_MAR, COR_DO_MAR)
+	else:
+		# A reserva: o chão liso por baixo da pintura, na cor dela, para onde a pintura não chega.
+		_plano(self, "Chao", desenhado[0], Y_DO_CHAO - DESCIDA_DA_RESERVA, _cenario.cor_da_reserva)
+		_plano(self, "Mar", desenhado[1], Y_DO_MAR - DESCIDA_DA_RESERVA, _cenario.cor_da_reserva)
+		_montar_o_chao_pintado()
 
 	var rotas := Node3D.new()
 	rotas.name = "Rotas"
@@ -156,6 +186,10 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for ponto in fase.pontos_de_torre:
 		_disco(torres, "PontoDeTorre", RAIO_DO_PONTO_DE_TORRE, ALTURA_DO_PONTO_DE_TORRE,
 				Vector3(ponto.x, Y_DO_PONTO_DE_TORRE, ponto.y), COR_DA_TORRE)
+
+	if _cenario != null:
+		for nome in ESCONDIDOS_PELA_PINTURA:
+			(get_node(nome) as Node3D).visible = false
 
 	camera = Camera3D.new()
 	camera.name = "Camera"
@@ -511,6 +545,41 @@ func _ponto_do_arco(raio: float, passo: int) -> Vector2:
 
 static func _retangulo(area: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)])
+
+
+## O chão pintado (#255): um plano no retângulo do cenário, a `Y_DO_CHAO_PINTADO`, com a textura da
+## pintura de ponta a ponta (a UV (0, 0) no canto de x e z menores). Sem luz, sem filtro, sem repetição
+## e com descarte de alfa: o plano fica no passo opaco, como o chão liso (com mistura de alfa ele iria
+## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance).
+func _montar_o_chao_pintado() -> void:
+	var r := _cenario.retangulo_do_chao
+	var cantos := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var vertices := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for indice in [0, 1, 2, 0, 2, 3]:
+		var canto: Vector2 = cantos[indice]
+		vertices.append(Vector3(canto.x, 0, canto.y))
+		uvs.append((canto - r.position) / r.size)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_texture = _cenario.textura_do_chao
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.texture_repeat = false
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = LIMIAR_DO_ALFA_DA_PINTURA
+	malha.surface_set_material(0, material)
+	var chao := MeshInstance3D.new()
+	chao.name = "ChaoPintado"
+	chao.mesh = malha
+	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
+	add_child(chao)
 
 
 ## Uma malha plana de triângulos (vértices no chão, de três em três) na altura `y`, visível dos dois
