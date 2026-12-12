@@ -135,6 +135,74 @@ else
 	ok "destino inválido recusado"
 fi
 
+echo "# 8. PR do marco publica em teste/ (só teste/ muda)"
+mkdir -p "$tmp/build-teste1" "$tmp/build-teste2"
+echo "teste v1" > "$tmp/build-teste1/index.html"
+echo "velho" > "$tmp/build-teste1/sobra.js"
+echo "teste v2" > "$tmp/build-teste2/index.html"
+bash "$script" "$remoto" "$tmp/build-teste1" teste "teste 1111111"
+atualiza_olhar
+confere_conteudo teste/index.html "teste v1" "teste/ publicado"
+confere_conteudo index.html "main v3" "raiz intacta pelo teste"
+confere_conteudo pr-8/index.html "pr8 v1" "pr-8/ intacto pelo teste"
+if [ "$(ultima_mensagem)" = "teste 1111111" ]; then ok "mensagem do commit do teste"; else falha "mensagem do commit do teste"; fi
+bash "$script" "$remoto" "$tmp/build-teste2" teste "teste 2222222"
+atualiza_olhar
+confere_conteudo teste/index.html "teste v2" "teste/ trocado pelo build novo"
+confere_ausente teste/sobra.js "arquivo antigo de teste/ apagado"
+confere_conteudo index.html "main v3" "raiz intacta pela troca do teste"
+
+echo "# 9. A raiz preserva teste/ e as pr-*/"
+mkdir -p "$tmp/build-main4"
+echo "main v4" > "$tmp/build-main4/index.html"
+bash "$script" "$remoto" "$tmp/build-main4" raiz "main 3333333"
+atualiza_olhar
+confere_conteudo index.html "main v4" "raiz com o build novo"
+confere_conteudo teste/index.html "teste v2" "teste/ preservado pela raiz"
+confere_conteudo pr-8/index.html "pr8 v1" "pr-8/ preservado pela raiz"
+
+echo "# 10. Publicar pr-7 não toca em teste/"
+bash "$script" "$remoto" "$tmp/build-pr1" pr-7 "pr-7 4444444"
+atualiza_olhar
+confere_conteudo pr-7/index.html "pr7 v1" "pr-7/ publicado"
+confere_conteudo teste/index.html "teste v2" "teste/ intacto pelo pr-7"
+
+echo "# 11. --remover teste apaga só teste/"
+bash "$script" --remover teste "$remoto" "teste removido"
+atualiza_olhar
+confere_ausente teste "teste/ apagado"
+confere_conteudo index.html "main v4" "raiz intacta pela remoção do teste"
+confere_conteudo pr-7/index.html "pr7 v1" "pr-7/ intacto pela remoção do teste"
+confere_conteudo pr-8/index.html "pr8 v1" "pr-8/ intacto pela remoção do teste"
+confere_existe .nojekyll ".nojekyll mantido"
+
+echo "# 12. Destinos parecidos com teste ou pr são recusados, citando os três"
+antes="$(git ls-remote "$remoto" gh-pages)"
+for errado in testes teste/x pr- ""; do
+	if bash "$script" "$remoto" "$tmp/build-pr2" "$errado" "x" 2>"$tmp/erro"; then
+		falha "publicar em '$errado' recusado"
+	else
+		ok "publicar em '$errado' recusado"
+	fi
+	if grep -qF "Destino inválido: '$errado' (esperado raiz, pr-<N> ou teste)" "$tmp/erro"; then
+		ok "mensagem de destino inválido para '$errado' cita os três"
+	else
+		falha "mensagem de destino inválido para '$errado' cita os três"
+	fi
+done
+for errado in testes raiz ""; do
+	if bash "$script" --remover "$errado" "$remoto" "x" 2>/dev/null; then
+		falha "--remover '$errado' recusado"
+	else
+		ok "--remover '$errado' recusado"
+	fi
+done
+if [ "$(git ls-remote "$remoto" gh-pages)" = "$antes" ]; then
+	ok "destinos recusados não mexem na gh-pages"
+else
+	falha "destinos recusados não mexem na gh-pages"
+fi
+
 if [ "$falhas" -ne 0 ]; then
 	echo "$falhas verificação(ões) falharam"
 	exit 1
