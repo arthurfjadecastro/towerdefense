@@ -16,7 +16,7 @@ LABELS_SINAL = frozenset({'decisao', 'bloqueado', 'aprovado-arthur'})
 LABELS_NIVEL = frozenset({'epico', 'historia', 'tarefa'})
 LABELS_PRIORIDADE = frozenset({'P0', 'P1', 'P2', 'P3'})
 LABELS_TAMANHO = frozenset({'tam-P', 'tam-M', 'tam-G'})
-LABELS_RESTRITOS = frozenset({'pronto-para-agente', 'aprovado-arthur', 'refazer'})
+LABELS_RESTRITOS = frozenset({'aprovado-arthur', 'refazer'})  # `pronto-para-agente` deixou de ser (#261)
 
 POSITIVOS = ('homologo', 'ressalvas')
 
@@ -35,6 +35,19 @@ def label_valido(label: str, actor: str, via_veredito_nao: bool = False) -> bool
     if label == 'refazer' and via_veredito_nao:
         return True
     return actor == ARTHUR
+
+
+# O PR do marco (#261): toda a linha do marco vai numa branch `versao-em-teste/<etiqueta do marco>`
+# com um PR só para a versão principal. É reconhecido pela branch de origem, não por número nem etiqueta.
+PREFIXO_DA_VERSAO_EM_TESTE = 'versao-em-teste/'
+
+
+def e_pr_do_marco(pr: dict | None) -> bool:
+    """Verdadeiro quando a branch de origem do PR (`head.ref`) começa com `versao-em-teste/`.
+
+    Sem o campo, não é: vale a regra de um PR comum."""
+    ref = ((pr or {}).get('head') or {}).get('ref')
+    return isinstance(ref, str) and ref.startswith(PREFIXO_DA_VERSAO_EM_TESTE)
 
 
 _TRAILER_JOHN = re.compile(r'^\s*feito-por:\s*john\b', re.I | re.M)
@@ -113,10 +126,13 @@ def ultimas_por_pessoa(homologacoes: list[Homologacao]) -> dict[str, Homologacao
 
 
 def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
-                     aprovado_por: str | None, verde: bool, *, head_sha: str) -> tuple[bool, str]:
+                     aprovado_por: str | None, verde: bool, *, head_sha: str,
+                     pr_do_marco: bool = False) -> tuple[bool, str]:
     """`head_sha` é a versão atual do PR: só contam homologações feitas nessa versão.
 
     `aprovado_por` deve vir já conferido contra a versão (aprovação depois do último commit).
+    `pr_do_marco` (#261, ver `e_pr_do_marco`): além do que já era exigido, a última homologação do
+    Arthur e a do John nessa versão têm de ser positivas; um "não homologo" de qualquer um bloqueia.
     """
     if not verde:
         return False, 'a suíte de testes ainda não está verde'
@@ -129,10 +145,13 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     ordenadas = sorted(homologacoes, key=lambda h: h.quando)  # estável: empate vale a última da lista
     if ordenadas and ordenadas[-1].veredito == 'nao':
         return False, 'a última homologação foi "não homologo"; falta nova homologação'
-    validas = [h for h in ultimas_por_pessoa(ordenadas).values() if h.veredito in POSITIVOS]
+    ultimas = ultimas_por_pessoa(ordenadas)
+    validas = [h for h in ultimas.values() if h.veredito in POSITIVOS]
     arthur_confirmado = any(h.autor_login == ARTHUR for h in validas
                             if h.pessoa == 'Arthur')
     arthur_aprovou = aprovado_por == ARTHUR
+    if pr_do_marco:
+        return _merge_do_pr_do_marco(ultimas, arthur_confirmado or arthur_aprovou)
     if origem == 'john':
         if arthur_confirmado or (arthur_aprovou and any(h.pessoa == 'Arthur' for h in validas)):
             return True, 'homologado pelo Arthur'
@@ -140,6 +159,23 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     if arthur_confirmado or (arthur_aprovou and validas):
         return True, 'homologado e aprovado'
     return False, 'falta a homologação do Arthur ou a aprovação dele'
+
+
+def _merge_do_pr_do_marco(ultimas: dict[str, Homologacao], arthur_conferido: bool) -> tuple[bool, str]:
+    """`ultimas`: a última homologação de cada pessoa na versão atual. `arthur_conferido`: a do Arthur
+    veio da conta dele, ou ele aprovou esta versão (o que já era exigido antes do #261)."""
+    for pessoa in ('Arthur', 'John'):
+        h = ultimas.get(pessoa)
+        if h is not None and h.veredito == 'nao':
+            return False, f'a última homologação do {pessoa} foi "não homologo"; falta nova homologação'
+    faltam = [p for p in ('Arthur', 'John') if p not in ultimas or ultimas[p].veredito not in POSITIVOS]
+    if len(faltam) == 2:
+        return False, 'faltam as homologações do Arthur e do John na versão atual'
+    if faltam:
+        return False, f'falta a homologação do {faltam[0]} na versão atual'
+    if not arthur_conferido:
+        return False, 'falta a homologação do Arthur ou a aprovação dele'
+    return True, 'homologado pelo Arthur e pelo John'
 
 
 # ---- camadas ágeis: nível, prioridade, tamanho ----

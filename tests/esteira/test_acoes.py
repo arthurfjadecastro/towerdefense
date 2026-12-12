@@ -315,6 +315,69 @@ class TestOrigemNoAprovar(unittest.TestCase):
         self.assertIn('falta a homologação do Arthur', r)
 
 
+class TestAprovarPrDoMarco(unittest.TestCase):
+    """#261: no PR do marco (branch `versao-em-teste/...`), o merge exige a homologação dos dois."""
+
+    def _gh(self, comentarios, conta=ARTHUR, ref='versao-em-teste/marco-1'):
+        resp = cenario(labels=(), comentarios=comentarios,
+                       commits=[commit('Claude'), {**commit('Claude'), 'commit': {
+                           **commit('Claude')['commit'], 'message': 'Ouro +30%\n\nFeito-por: John'}}])
+        resp[('GET', f'{R}/pulls/7')]['head']['ref'] = ref
+        resp[('GET', 'user')] = {'login': conta}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_as_duas_homologacoes_fazem_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', JOHN, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('Merge feito', r)
+        self.assertEqual(escritas(gh), [MERGE])
+
+    def test_so_a_do_arthur_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR)])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: falta a homologação do John na versão atual.')
+
+    def test_so_a_do_john_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('John', JOHN)])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do Arthur na versão atual', r)
+
+    def test_john_declarado_pela_conta_do_arthur_nao_conta_como_do_john(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', ARTHUR, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+
+    def test_conta_fora_da_equipe_nao_homologa_o_marco(self):
+        de_fora = comentario_hom('John', 'estranho', quando='2026-12-01T11:00:00')
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), de_fora])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe.', r)
+
+    def test_versao_antiga_de_um_dos_dois_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR),
+                       comentario_hom('John', JOHN, quando='2026-12-01T11:00:00', sha='velho')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+
+    def test_pr_comum_segue_a_regra_de_antes(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR)], ref='marco-1/a14-sem-bandeira-nas-regras')
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('Merge feito', r)
+
+    def test_agente_do_pc_nao_aprova_o_marco(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', JOHN, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={'TD_AGENTE': '1'})
+        self.assertIn('agente do PC', r)
+        self.assertEqual(escritas(gh), [])
+
+
 class TestVersaoDoAprovar(unittest.TestCase):
     """Achado 1: aprovação e homologação valem só para a versão testada; o merge fixa o sha."""
 

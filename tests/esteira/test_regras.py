@@ -18,8 +18,15 @@ class TestRegras(unittest.TestCase):
     def test_label_restrito_so_vale_do_arthur(self):
         self.assertTrue(label_valido('aprovado-arthur', 'arthurfjadecastro'))
         self.assertFalse(label_valido('aprovado-arthur', 'Johnmaycon15'))
-        self.assertFalse(label_valido('pronto-para-agente', 'Johnmaycon15'))
+        # #261: a autorização deixa de ser restrita; o John também pode pôr
+        self.assertTrue(label_valido('pronto-para-agente', 'Johnmaycon15'))
         self.assertTrue(label_valido('ideia', 'Johnmaycon15'))
+
+    def test_restritas_sao_so_aprovado_arthur_e_refazer(self):
+        from esteira.regras import LABELS_RESTRITOS
+        self.assertEqual(LABELS_RESTRITOS, frozenset({'aprovado-arthur', 'refazer'}))
+        self.assertTrue(label_valido('pronto-para-agente', ARTHUR))
+        self.assertFalse(label_valido('refazer', JOHN))
 
     def test_refazer_aceito_por_veredito_nao(self):
         self.assertTrue(label_valido('refazer', 'Johnmaycon15', via_veredito_nao=True))
@@ -174,6 +181,117 @@ class TestVersao(unittest.TestCase):
         self.assertEqual(ultimo_commit_em([c2, c1]).isoformat(), '2026-12-02T08:30:00+00:00')
         self.assertIsNone(ultimo_commit_em([]))
         self.assertIsNone(ultimo_commit_em([c1, sem]))  # data faltando: não dá para conferir
+
+
+class TestPrDoMarco(unittest.TestCase):
+    """#261: o PR do marco é reconhecido pela branch de origem (`versao-em-teste/...`)."""
+
+    def test_prefixo(self):
+        from esteira.regras import PREFIXO_DA_VERSAO_EM_TESTE
+        self.assertEqual(PREFIXO_DA_VERSAO_EM_TESTE, 'versao-em-teste/')
+
+    def test_branch_do_marco(self):
+        from esteira.regras import e_pr_do_marco
+        self.assertTrue(e_pr_do_marco({'head': {'ref': 'versao-em-teste/marco-1'}}))
+        self.assertTrue(e_pr_do_marco({'head': {'ref': 'versao-em-teste/marco-2'}}))
+
+    def test_outra_branch(self):
+        from esteira.regras import e_pr_do_marco
+        for ref in ('marco-1/a14-sem-bandeira-nas-regras', 'processo/marco-em-modo-livre',
+                    'main', 'x/versao-em-teste/marco-1'):
+            self.assertFalse(e_pr_do_marco({'head': {'ref': ref}}), ref)
+
+    def test_sem_a_barra_nao_e(self):
+        from esteira.regras import e_pr_do_marco
+        self.assertFalse(e_pr_do_marco({'head': {'ref': 'versao-em-teste'}}))
+        self.assertFalse(e_pr_do_marco({'head': {'ref': 'versao-em-teste-marco-1'}}))
+
+    def test_campo_faltando(self):
+        from esteira.regras import e_pr_do_marco
+        for pr in ({}, {'head': None}, {'head': {}}, {'head': {'ref': None}}, None):
+            self.assertFalse(e_pr_do_marco(pr), pr)
+
+
+A_OK = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-11T10:00:00Z')
+J_OK = Homologacao('John', JOHN, 'homologo', {}, '', '2026-12-11T11:00:00Z')
+
+
+def pode_marco(origem, homologacoes, aprovado_por=None, verde=True, head_sha='v1'):
+    """Merge do PR do marco; homologações sem versão ganham a versão atual (`v1`)."""
+    return pode_fazer_merge(origem, [h if h.sha else replace(h, sha='v1') for h in homologacoes],
+                            aprovado_por, verde, head_sha=head_sha, pr_do_marco=True)
+
+
+class TestMergeDoPrDoMarco(unittest.TestCase):
+    """#261: o merge do PR do marco exige a homologação positiva do Arthur e a do John na versão atual."""
+
+    def test_so_a_do_arthur_falta_a_do_john(self):
+        for origem in ('john', 'arthur', 'agente'):
+            self.assertEqual(pode_marco(origem, [A_OK], ARTHUR),
+                             (False, 'falta a homologação do John na versão atual'), origem)
+
+    def test_so_a_do_john_falta_a_do_arthur(self):
+        for origem in ('john', 'arthur', 'agente'):
+            self.assertEqual(pode_marco(origem, [J_OK], ARTHUR),
+                             (False, 'falta a homologação do Arthur na versão atual'), origem)
+
+    def test_sem_nenhuma_faltam_as_duas(self):
+        self.assertEqual(pode_marco('john', [], ARTHUR),
+                         (False, 'faltam as homologações do Arthur e do John na versão atual'))
+
+    def test_as_duas_positivas_na_versao_atual_pode(self):
+        for origem in ('john', 'arthur', 'agente'):
+            ok, motivo = pode_marco(origem, [A_OK, J_OK])
+            self.assertTrue(ok, origem)
+            self.assertEqual(motivo, 'homologado pelo Arthur e pelo John')
+
+    def test_ressalvas_conta_como_positiva(self):
+        self.assertTrue(pode_marco('john', [replace(A_OK, veredito='ressalvas'), J_OK])[0])
+        self.assertTrue(pode_marco('john', [A_OK, replace(J_OK, veredito='ressalvas')])[0])
+
+    def test_uma_de_versao_antiga_recusa(self):
+        self.assertEqual(pode_marco('john', [A_OK, replace(J_OK, sha='v0')]),
+                         (False, 'falta a homologação do John na versão atual'))
+        self.assertEqual(pode_marco('john', [replace(A_OK, sha='v0'), J_OK]),
+                         (False, 'falta a homologação do Arthur na versão atual'))
+
+    def test_as_duas_de_versao_antiga_recusa(self):
+        ok, motivo = pode_marco('john', [replace(A_OK, sha='v0'), replace(J_OK, sha='v0')])
+        self.assertFalse(ok)
+        self.assertIn('versão', motivo)
+
+    def test_nao_homologo_de_qualquer_um_recusa(self):
+        j_nao = replace(J_OK, veredito='nao')
+        a_nao = replace(A_OK, veredito='nao')
+        # o "não" é o mais recente
+        self.assertFalse(pode_marco('john', [A_OK, j_nao], ARTHUR)[0])
+        # o "não" veio antes da homologação do outro: continua bloqueando
+        ok, motivo = pode_marco('john', [replace(a_nao, quando='2026-12-11T09:00:00Z'), J_OK], ARTHUR)
+        self.assertFalse(ok)
+        self.assertEqual(motivo, 'a última homologação do Arthur foi "não homologo"; falta nova homologação')
+        ok, motivo = pode_marco('john', [replace(j_nao, quando='2026-12-11T09:00:00Z'), A_OK], ARTHUR)
+        self.assertFalse(ok)
+        self.assertEqual(motivo, 'a última homologação do John foi "não homologo"; falta nova homologação')
+
+    def test_nao_seguido_de_homologo_da_mesma_pessoa_libera(self):
+        a_nao = replace(A_OK, veredito='nao', quando='2026-12-11T08:00:00Z')
+        self.assertTrue(pode_marco('john', [a_nao, A_OK, J_OK])[0])
+
+    def test_suite_vermelha_recusa(self):
+        self.assertEqual(pode_marco('john', [A_OK, J_OK], ARTHUR, verde=False),
+                         (False, 'a suíte de testes ainda não está verde'))
+
+    def test_arthur_sem_conta_confirmada_precisa_da_aprovacao_dele(self):
+        a_nuvem = replace(A_OK, autor_login='claude-proxy')
+        self.assertFalse(pode_marco('john', [a_nuvem, J_OK])[0])
+        self.assertTrue(pode_marco('john', [a_nuvem, J_OK], ARTHUR)[0])
+
+    def test_pr_comum_nao_muda(self):
+        # sem o parâmetro, a regra é a de antes: no PR comum do John basta a do Arthur
+        self.assertEqual(pode('john', [A_OK], None, True), (True, 'homologado pelo Arthur'))
+        self.assertEqual(pode_fazer_merge('john', [replace(A_OK, sha='v1')], None, True, head_sha='v1',
+                                          pr_do_marco=False), (True, 'homologado pelo Arthur'))
+        self.assertFalse(pode('john', [J_OK], ARTHUR, True)[0])
 
 
 

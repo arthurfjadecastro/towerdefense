@@ -27,9 +27,12 @@ def hom(pessoa='Arthur', veredito='homologo', login='arthurfjadecastro', comenta
                        '2026-12-01T10:00:00Z')
 
 
-def gh_pr(extra=None, sha='abc123'):
-    """GitHub falso com o PR #7 existente (registrar lê a versão testada do PR)."""
-    r = {('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': sha}}}
+def gh_pr(extra=None, sha='abc123', ref=None):
+    """GitHub falso com o PR #7 existente (registrar lê a versão testada do PR).
+
+    `ref`: a branch de origem do PR (`head.ref`); sem ela, o campo não vem."""
+    head = {'sha': sha} if ref is None else {'sha': sha, 'ref': ref}
+    r = {('GET', f'{R}/pulls/7'): {'number': 7, 'head': head}}
     r.update(extra or {})
     return FakeGitHub(r)
 
@@ -228,6 +231,57 @@ class TestVersaoEIdentidade(unittest.TestCase):
         self.assertIn('agente do PC', acoes[0])
         registrar(gh, 7, hom(), 'agente', ambiente={})
         self.assertTrue(escritas(gh))
+
+
+MARCO = 'versao-em-teste/marco-1'
+HOMOLOGADO = ('POST', f'{R}/issues/7/labels', {'labels': ['homologado']})
+
+
+class TestPrDoMarco(unittest.TestCase):
+    """#261: no PR do marco (branch `versao-em-teste/...`), a homologação do Arthur e a do John
+    valem as duas, mesmo com trabalho do John no PR. Nos outros PRs, nada muda."""
+
+    def test_john_homologa_o_pr_do_marco_com_trabalho_dele(self):
+        gh = gh_pr(ref=MARCO)
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('Marcado como homologado.', acoes)
+        self.assertFalse([a for a in acoes if 'não vale' in a])
+
+    def test_arthur_homologa_o_pr_do_marco_com_trabalho_do_john(self):
+        gh = gh_pr(ref=MARCO)
+        acoes = registrar(gh, 7, hom(), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('Marcado como homologado.', acoes)
+
+    def test_ressalvas_do_john_no_marco_contam_e_viram_issue(self):
+        gh = gh_pr(ref=MARCO)
+        registrar(gh, 7, hom(pessoa='John', login=JOHN, veredito='ressalvas', comentario='ouro demais'), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertTrue([d for m, c, d in gh.chamadas if (m, c) == ('POST', f'{R}/issues')])
+
+    def test_pr_comum_do_john_continua_como_hoje(self):
+        for ref in ('marco-1/a14-sem-bandeira-nas-regras', 'versao-em-teste', None):
+            with self.subTest(ref=ref):
+                gh = gh_pr(ref=ref)
+                acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+                self.assertNotIn(HOMOLOGADO, gh.chamadas)
+                self.assertIn('Esta homologação não vale para este PR: só o Arthur homologa trabalho do John.',
+                              acoes)
+
+    def test_conta_conhecida_contradiz_pessoa_no_marco_recusa(self):
+        for login, pessoa in ((JOHN, 'Arthur'), (ARTHUR, 'John')):
+            with self.subTest(login=login):
+                gh = gh_pr({('GET', 'user'): {'login': login}}, ref=MARCO)
+                acoes = registrar(gh, 7, hom(pessoa=pessoa), 'john')
+                self.assertEqual(escritas(gh), [])
+                self.assertIn('Nada foi registrado', acoes[0])
+
+    def test_agente_do_pc_nao_homologa_o_pr_do_marco(self):
+        gh = gh_pr(ref=MARCO)
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john', ambiente={'TD_AGENTE': '1'})
+        self.assertEqual(gh.chamadas, [])
+        self.assertIn('agente do PC', acoes[0])
 
 
 def hom_bruta(dados, login, assoc=None):

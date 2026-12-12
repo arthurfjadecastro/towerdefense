@@ -618,6 +618,27 @@ class TestCli(unittest.TestCase):
         self.assertIn('só o Arthur homologa trabalho do John', out)
         self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
 
+    def test_homologar_pr_do_marco_com_trabalho_do_john_vale_para_os_dois(self):
+        """#261: no PR do marco, a homologação do John vale mesmo com commits `Feito-por: John`."""
+        for pessoa in ('John', 'Arthur'):
+            with self.subTest(pessoa=pessoa), tempfile.TemporaryDirectory() as d:
+                arq = os.path.join(d, 'r.json')
+                with open(arq, 'w', encoding='utf-8') as f:
+                    json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok',
+                               'veredito': 'homologo'}, f)
+                gh = FakeGitHub({
+                    ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1', 'ref': 'versao-em-teste/marco-1'},
+                                              'user': {'login': 'arthurfjadecastro'}},
+                    ('GET', f'{R}/pulls/7/commits?per_page=100'): [
+                        {'commit': {'author': {'name': 'Claude'}, 'message': 'Ouro +30%\n\nFeito-por: John'}}]},
+                    repo=REPO)
+                codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', pessoa, '--respostas', arq,
+                                     '--sha', 'abcdef1'], gh)
+                self.assertEqual(codigo, 0)
+                self.assertNotIn('não vale', out)
+                self.assertIn('Marcado como homologado.', out)
+                self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
     def test_homologar_recusado_para_o_agente_do_pc(self):
         with tempfile.TemporaryDirectory() as d:
             arq = os.path.join(d, 'r.json')

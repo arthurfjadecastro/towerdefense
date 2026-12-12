@@ -10,7 +10,7 @@ from tools.esteira.pedidos import (MARCADOR_DECISAO, Resposta, _canonico, depend
                                    formatar_registro, formatar_resposta, ler_pedido, ler_registros,
                                    ler_respostas)
 from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_ETAPA, LABELS_TAMANHO, LABELS_TIPO,
-                                  data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
+                                  data_iso, e_pr_do_marco, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
                                   ultimas_por_pessoa, ultimo_commit_em, validar_refino)
 
 LABEL_APROVADO = 'aprovado-arthur'
@@ -92,7 +92,8 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
     origem = origem_do_pr(commits, autor_pr=(dados.get('user') or {}).get('login'))
     avisos: list[str] = []  # homologações de conta fora da equipe não entram (R3)
     ok, motivo = pode_fazer_merge(origem, ler_homologacoes(comentarios, avisos),
-                                  aprovado_por, suite_verde(runs), head_sha=sha)
+                                  aprovado_por, suite_verde(runs), head_sha=sha,
+                                  pr_do_marco=e_pr_do_marco(dados))
     extra = ''.join(f' {a}' for a in avisos)
     if not ok:
         nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '

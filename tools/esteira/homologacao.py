@@ -5,7 +5,7 @@ import re
 from dataclasses import replace
 
 from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.regras import ARTHUR, JOHN, POSITIVOS, Homologacao
+from tools.esteira.regras import ARTHUR, JOHN, POSITIVOS, Homologacao, e_pr_do_marco
 
 # Conta do GitHub conhecida → pessoa. Conta desconhecida (ex.: sessão na nuvem) vale o declarado (R4).
 PESSOA_DA_CONTA = {ARTHUR: 'Arthur', JOHN: 'John'}
@@ -181,7 +181,8 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     if (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1':
         return ['O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.']
     base = f'repos/{gh.repo}/issues'
-    sha = ((gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}).get('head') or {}).get('sha')
+    dados_pr = gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}
+    sha = (dados_pr.get('head') or {}).get('sha')
     if not sha:
         return [f'Não encontrei o PR #{pr} nem a versão dele. Nada foi registrado.']
     if sha_testado and not sha.lower().startswith(sha_testado.strip().lower()):
@@ -208,7 +209,7 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
         else:
             gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
             acoes.append('Homologação registrada no PR.')
-            _veredito_positivo(gh, base, pr, h, origem, acoes)
+            _veredito_positivo(gh, base, pr, h, origem, acoes, do_marco=e_pr_do_marco(dados_pr))
     except Exception as erro:
         if not acoes:
             raise  # nada foi feito: o erro original basta
@@ -216,9 +217,13 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     return acoes
 
 
-def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str]) -> None:
+def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str],
+                       do_marco: bool = False) -> None:
+    """`do_marco`: no PR do marco (#261) a homologação do Arthur e a do John valem, qualquer que
+    seja a origem; nos outros PRs, só o Arthur homologa trabalho do John."""
     if h.veredito in POSITIVOS:
-        aceita = h.pessoa == 'Arthur' if origem == 'john' else h.pessoa in ('Arthur', 'John')
+        so_o_arthur = origem == 'john' and not do_marco
+        aceita = h.pessoa == 'Arthur' if so_o_arthur else h.pessoa in ('Arthur', 'John')
         if aceita:
             gh.post(f'{base}/{pr}/labels', {'labels': ['homologado']})
             acoes.append('Marcado como homologado.')

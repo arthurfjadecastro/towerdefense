@@ -183,11 +183,18 @@ class TestEsperando(unittest.TestCase):
             self.assertEqual(p.alertas, ['Label refazer no #7 foi colocado por Johnmaycon15 e será ignorado'])
 
     def test_ideia_nova_fora_do_marco_tambem_alerta(self):
-        ideia = issue(12, ['ideia', 'entrada', 'pronto-para-agente'])  # "novo": sem etiqueta de marco
+        ideia = issue(12, ['ideia', 'entrada', 'aprovado-arthur'])  # "novo": sem etiqueta de marco
+        p = coleta(extra={**com_label('aprovado-arthur', [ideia]),
+                          **eventos(12, ('aprovado-arthur', 'Johnmaycon15'))})
+        self.assertIn('Label aprovado-arthur no #12 foi colocado por Johnmaycon15 e será ignorado',
+                      p.alertas)
+
+    def test_autorizacao_do_john_nao_alerta(self):
+        # #261: `pronto-para-agente` deixou de ser restrita; posta pelo John, não vira alerta
+        ideia = issue(12, ['ideia', 'entrada', 'pronto-para-agente'])
         p = coleta(extra={**com_label('pronto-para-agente', [ideia]),
                           **eventos(12, ('pronto-para-agente', 'Johnmaycon15'))})
-        self.assertIn('Label pronto-para-agente no #12 foi colocado por Johnmaycon15 e será ignorado',
-                      p.alertas)
+        self.assertEqual(p.alertas, [])
 
     def test_uma_busca_por_label_restrito(self):
         gh = FakeGitHub(respostas())
@@ -195,7 +202,7 @@ class TestEsperando(unittest.TestCase):
         buscas = sorted(c for m, c, d in gh.chamadas
                         if '?labels=' in c and 'labels=decisao' not in c and 'labels=marco-' not in c)
         self.assertEqual(buscas, [f'{R}/issues?labels={l}&state=open&per_page=100'
-                                  for l in ('aprovado-arthur', 'pronto-para-agente', 'refazer')])
+                                  for l in ('aprovado-arthur', 'refazer')])  # #261: sem pronto-para-agente
 
     def test_pr_aberto_pelo_john_e_do_john(self):
         # commits feitos na nuvem com outro nome; o autor do PR é o John
@@ -906,21 +913,25 @@ class TestFilaPorEtapa(unittest.TestCase):
         extra = {ABERTAS: abertas, **com_label('pronto-para-agente', abertas), **eventos_extra}
         return coletar(FakeGitHub(respostas(extra=extra)), 'Arthur', False, dict(MARCO_1))
 
-    def test_autorizacao_do_john_nao_conta_na_proxima(self):
+    def test_autorizacao_do_john_conta_na_proxima(self):
+        # #261: `pronto-para-agente` deixou de ser restrita; a do John conta e não vira alerta
         p = self._autorizadas_por(self.AUTORIZADAS, {**eventos(40, ('pronto-para-agente', JOHN)),
                                                      **eventos(41, ('pronto-para-agente', ARTHUR))})
         self.assertEqual(p.faltou, [])
         texto = renderizar(p)
-        self.assertIn('PRÓXIMA DA FILA    #41 Issue 41', texto)
-        self.assertIn('Label pronto-para-agente no #40 foi colocado por Johnmaycon15 e será ignorado', texto)
+        self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', texto)
+        self.assertNotIn('será ignorado', texto)
 
-    def test_so_a_autorizacao_do_john_e_nenhuma_atividade_autorizada(self):
+    def test_so_a_autorizacao_do_john_tambem_e_a_proxima(self):
         p = self._autorizadas_por(self.AUTORIZADAS[:1], eventos(40, ('pronto-para-agente', JOHN)))
-        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
+        self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', renderizar(p))
 
     def test_sem_os_alertas_de_etiquetas_a_proxima_some_e_a_fila_fica(self):
-        lento = {('GET', f'{R}/issues/41/events?per_page=100'): GitHubLento('lento')}
-        p = self._autorizadas_por(self.AUTORIZADAS[1:], lento)
+        # #261: os alertas ficam de fora pela etiqueta que ainda é restrita (o `aprovado-arthur` da #41)
+        abertas = [issue(41, ['pronto-para-agente', 'P1', 'aprovado-arthur'])]
+        lento = {**com_label('aprovado-arthur', abertas),
+                 ('GET', f'{R}/issues/41/events?per_page=100'): GitHubLento('lento')}
+        p = self._autorizadas_por(abertas, lento)
         self.assertEqual(p.faltou, [ALERTAS_DE_ETIQUETAS])
         texto = renderizar(p)
         self.assertIn('FILA               pronto-para-agente 1', texto)
@@ -1395,8 +1406,7 @@ from tools.esteira.cli import _pendencias  # noqa: E402
 RUNS = f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'
 ETAPA_1 = [RUNS, f'{R}/pages', f'{R}/pulls?state=open&per_page=100', DECISAO[1], ABERTAS[1],
            f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100',
-           f'{R}/issues?labels=pronto-para-agente&state=open&per_page=100',
-           f'{R}/issues?labels=refazer&state=open&per_page=100', MARCO_PAG]
+           f'{R}/issues?labels=refazer&state=open&per_page=100', MARCO_PAG]  # #261: sem pronto-para-agente
 
 
 def _caminhos(gh):
@@ -1468,7 +1478,7 @@ class TestColetaEmDuasEtapas(unittest.TestCase):
         self.assertEqual(comentarios_de_pr, [f'{R}/issues/110/comments?per_page=100',
                                              f'{R}/issues/120/comments?per_page=100'])
         self.assertEqual(len([c for c in caminhos if '/commits' in c]), 50)
-        self.assertEqual(len(caminhos), 9 + 1 + 50 + 2)
+        self.assertEqual(len(caminhos), 8 + 1 + 50 + 2)  # #261: a Etapa 1 tem uma lista a menos
         primeira_de_pr = next(i for i, c in enumerate(caminhos) if _de_pr(c))
         for antes in (DECISAO[1], ABERTAS[1], f'{R}/issues/5/comments?per_page=100'):
             self.assertLess(caminhos.index(antes), primeira_de_pr)
