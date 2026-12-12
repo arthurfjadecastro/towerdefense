@@ -25,17 +25,21 @@ const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.pn
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
 const ALTURA_DO_CASTELO_DESENHADO := 7.62
 ## A linha da etiqueta na arte nova: a ponta do arco do portão (a 46 de 116 da arte de antes).
-const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 27.0
+const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 27
+## O portão do desenho do castelo da praia, em colunas e linhas de `castelo.png` (163 x 69): a madeira
+## nas colunas 68 a 94, a moldura escura do arco nas colunas 64 e 98, o alto do arco nas linhas 26 e 27,
+## até a base.
+const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(64, 26, 36, 43)
 const DIAMETRO_DO_DISCO := 3.0
 const Y_DO_DISCO := 0.03
 ## Tochas e tendas: o pixel da tocha (4,39 u para 40 px), o mesmo das tendas.
 const PIXEL_DOS_ENFEITES := 4.39 / 40.0
-## Nome, arte, x, z, linha da base (de cima, a partir de 0), espelhado.
+## Nome, arte, x, z, linha da base (de cima, a partir de 0), espelhado. A tenda A (em (16,5; 19)) saiu na
+## revisão: cobria tropas paradas no fim da rota da direita (o teste dos enfeites, em `test_castelo_no_mapa.gd`).
 const ENFEITES_DA_PRAIA := [
 	[&"TochaDaEsquerda", "res://arte/cenarios/praia_de_troia/tocha.png", -3.4, 37.1, 37, false],
 	[&"TochaDaDireita", "res://arte/cenarios/praia_de_troia/tocha.png", 3.4, 37.1, 37, true],
 	[&"TendaDaEsquerda", "res://arte/cenarios/praia_de_troia/tenda_b.png", -17.5, 20.0, 47, false],
-	[&"TendaDaDireita", "res://arte/cenarios/praia_de_troia/tenda_a.png", 16.5, 19.0, 49, false],
 ]
 ## As alturas de tela da cobertura: as dos testes do enquadramento (`test_mapa_nas_telas_altas.gd`) e,
 ## abaixo de 1876, as de `test_tropas_no_fim_das_rotas.gd`.
@@ -362,6 +366,22 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 
 
+## Os dados da arte do castelo moram no cenário, em linhas e colunas inteiras da arte: a linha da
+## etiqueta (a ponta do arco) e o retângulo do portão do desenho (a porta com a moldura do arco), que o
+## teste dos enfeites lê para saber o que não pode ser coberto.
+func test_o_cenario_guarda_a_linha_da_etiqueta_e_o_portao_na_arte_do_castelo() -> void:
+	var cenario := CenarioPintado.da_fase(&"praia_de_troia")
+	assert_typeof(cenario.linha_da_etiqueta_no_castelo, TYPE_INT, "a linha é inteira")
+	assert_eq(cenario.linha_da_etiqueta_no_castelo, 27)
+	assert_typeof(cenario.portao_no_castelo, TYPE_RECT2I)
+	assert_eq(cenario.portao_no_castelo, PORTAO_NO_CASTELO_DA_PRAIA)
+	var tamanho := Vector2i(cenario.arte_do_castelo.get_size())
+	assert_true(Rect2i(Vector2i.ZERO, tamanho).encloses(cenario.portao_no_castelo), "dentro da arte")
+	assert_eq(cenario.portao_no_castelo.end.y, tamanho.y, "o portão desce até a base")
+	for enfeite: EnfeiteDoCenario in cenario.enfeites:
+		assert_typeof(enfeite.linha_da_base, TYPE_INT, "a linha da base de %s é inteira" % enfeite.nome)
+
+
 ## Com cenário, cada ponto de torre da fase ganha o disco de arenito: um sprite deitado no chão (sem
 ## virar para a câmera), centrado no ponto, com 3 u de diâmetro, por cima da pintura; o disco liso some.
 func test_com_cenario_cada_ponto_de_torre_tem_o_disco_deitado_e_o_liso_some() -> void:
@@ -416,7 +436,7 @@ func test_os_discos_seguem_os_pontos_de_torre_da_fase() -> void:
 		assert_almost_eq(Vector2(disco.global_position.x, disco.global_position.z), pontos[i], Vector2(0.0001, 0.0001))
 
 
-## Os quatro enfeites (duas tochas ao lado do portão, duas tendas nas laterais) ficam nos lugares da
+## Os enfeites (duas tochas ao lado do portão e a tenda da esquerda) ficam nos lugares da
 ## tabela: sprites virados para a câmera, a base no chão, com descarte de alfa.
 func test_com_cenario_os_enfeites_ficam_nos_lugares_da_tabela() -> void:
 	var vista := _vista()

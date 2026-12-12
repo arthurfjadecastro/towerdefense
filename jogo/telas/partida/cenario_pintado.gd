@@ -23,7 +23,10 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 @export var arte_do_castelo: Texture2D
 ## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: a ponta do
 ## arco do portão (na arte de antes, a 46 de 116).
-@export var linha_da_etiqueta_no_castelo: float
+@export var linha_da_etiqueta_no_castelo: int
+## O portão do desenho nessa arte, em colunas e linhas (de cima à esquerda, a partir de 0): a porta com
+## a moldura do arco, até a base. Nenhum enfeite pode cobri-lo (o teste dos enfeites lê daqui).
+@export var portao_no_castelo: Rect2i
 
 @export_group("Pontos de torre")
 ## O disco de cada ponto de torre: deitado no chão, centrado no ponto da ficha (a pintura não tem os

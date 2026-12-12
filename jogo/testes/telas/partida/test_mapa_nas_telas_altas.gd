@@ -82,12 +82,30 @@ func _pontos_das_bordas(tela: TelaPartida, altura: int) -> Array[Vector2]:
 	return pontos
 
 
-## As propriedades do enquadramento numa tela já montada; devolve o que falhou.
+## A praia com outro id: a mesma geometria, sem cenário pintado (o chão e o mar lisos).
+func _praia_sem_cenario() -> FichaFase:
+	var fase: FichaFase = Catalogo.fase(&"praia_de_troia").duplicate()
+	fase.id = &"praia_sem_cenario"
+	return fase
+
+
+## As propriedades do enquadramento numa tela já montada; devolve o que falhou. Sem cenário, cada ponto
+## das bordas mostra o chão ou o mar lisos; com cenário (#255), o chão e o mar ficam escondidos, o fundo é
+## a cor da reserva e cada ponto mostra a pintura ou a reserva.
 func _falhas_do_enquadramento(tela: TelaPartida, altura: int) -> Array[String]:
 	var falhas: Array[String] = []
+	var vista := tela.vista
+	if vista.cenario != null:
+		if ChaoNaTela.cor_do_fundo(vista) != vista.cenario.cor_da_reserva:
+			falhas.append("%d: o fundo não é a reserva" % altura)
+		for nome in ["Chao", "Mar"]:
+			if (vista.get_node(nome) as Node3D).visible:
+				falhas.append("%d: %s liso à vista com o cenário" % [altura, nome])
+	var esperado := [ChaoNaTela.CHAO] if vista.cenario == null else [ChaoNaTela.PINTURA, ChaoNaTela.RESERVA]
 	for ponto in _pontos_das_bordas(tela, altura):
-		if not ChaoNaTela.tem_chao_em(tela.vista, ponto):
-			falhas.append("%d: fundo vazio em %s" % [altura, ponto])
+		var mostra := ChaoNaTela.o_que_mostra(vista, ponto)
+		if not mostra in esperado:
+			falhas.append("%d: %s em %s" % [altura, mostra, ponto])
 	var area := Rect2(0, _fim_da_barra(tela), 1080, altura - _fim_da_barra(tela))
 	for p in tela.vista.pontos_de_enquadramento():
 		var na_tela := tela.vista.camera.unproject_position(p)
@@ -98,24 +116,43 @@ func _falhas_do_enquadramento(tela: TelaPartida, altura: int) -> Array[String]:
 
 # --- Sem fundo vazio e o mapa inteiro na área ---
 
-## Em toda altura de 1440 a 3000: os cantos e as bordas da tela caem em chão ou mar desenhado, e os
-## 4 cantos dos limites e o topo da caixa do castelo caem entre a base da barra do topo e a borda de
-## baixo (nenhum sob a barra). Se o ajuste da câmera ficasse sem candidato ele avisaria com
-## `push_warning`, e o GUT falha o teste por isso.
+## Em toda altura de 1440 a 3000, na praia sem cenário e com ele: os cantos e as bordas da tela caem em
+## chão ou mar desenhado (sem cenário) ou na pintura ou na reserva (com cenário), e os 4 cantos dos
+## limites e o topo da caixa do castelo caem entre a base da barra do topo e a borda de baixo (nenhum sob
+## a barra). Se o ajuste da câmera ficasse sem candidato ele avisaria com `push_warning`, e o GUT falha o
+## teste por isso.
 func test_de_1440_a_3000_nao_ha_fundo_vazio_e_o_mapa_inteiro_fica_abaixo_da_barra() -> void:
 	var falhas: Array[String] = []
-	for altura in range(1440, 3001, PASSO_DA_VARREDURA):
-		var tela := await _montar(altura)
-		falhas.append_array(_falhas_do_enquadramento(tela, altura))
+	for fase in [_praia_sem_cenario(), null]:
+		for altura in range(1440, 3001, PASSO_DA_VARREDURA):
+			var tela := await _montar(altura, fase)
+			assert_eq(tela.vista.cenario == null, fase != null, "com cenário só a praia de verdade (%d)" % altura)
+			falhas.append_array(_falhas_do_enquadramento(tela, altura))
 	assert_eq(falhas, [] as Array[String], "alturas com fundo vazio ou mapa fora da área")
 
 
 func test_a_conferencia_do_chao_ve_o_fundo_vazio_longe_do_desenho() -> void:
-	var tela := await _montar(1920)
+	var tela := await _montar(1920, _praia_sem_cenario())
+	assert_null(tela.vista.cenario)
 	assert_false(ChaoNaTela.tem_chao_em(tela.vista, Vector2(540, -100000)), "acima do horizonte")
 	var longe := tela.vista.na_tela(Vector2(5000, 0))
 	assert_false(ChaoNaTela.tem_chao_em(tela.vista, longe), "chão muito além do desenho")
+	assert_eq(ChaoNaTela.o_que_mostra(tela.vista, longe), ChaoNaTela.VAZIO)
 	assert_true(ChaoNaTela.tem_chao_em(tela.vista, tela.vista.na_tela(Vector2(0, 0))), "o meio do mapa")
+	assert_eq(ChaoNaTela.o_que_mostra(tela.vista, tela.vista.na_tela(Vector2(0, 0))), ChaoNaTela.CHAO)
+
+
+## Com cenário (#255): o chão e o mar lisos ficam escondidos (a conferência do chão liso não os vê) e o
+## fundo é a reserva; o meio do mapa é pintura, e longe do desenho aparece a reserva, não o fundo vazio.
+func test_com_cenario_a_conferencia_ve_a_pintura_e_a_reserva() -> void:
+	var tela := await _montar(1920)
+	assert_not_null(tela.vista.cenario)
+	var meio := tela.vista.na_tela(Vector2(0, 0))
+	assert_false(ChaoNaTela.tem_chao_em(tela.vista, meio), "o chão liso escondido")
+	assert_eq(ChaoNaTela.o_que_mostra(tela.vista, meio), ChaoNaTela.PINTURA, "o meio do mapa")
+	assert_eq(ChaoNaTela.o_que_mostra(tela.vista, tela.vista.na_tela(Vector2(5000, 0))), ChaoNaTela.RESERVA, "longe")
+	assert_eq(ChaoNaTela.o_que_mostra(tela.vista, Vector2(540, -100000)), ChaoNaTela.RESERVA, "acima do horizonte")
+	assert_eq(ChaoNaTela.cor_do_fundo(tela.vista), tela.vista.cenario.cor_da_reserva)
 
 
 # --- O mapa maior e preso embaixo ---
@@ -203,7 +240,8 @@ func test_toque_no_chao_desenhado_fora_dos_limites_nao_vira_ponto_do_mapa() -> v
 			tela.vista.enquadrar(Rect2(0, 400, 1080, 900))
 			ponto = tela.vista.na_tela(Vector2(limites.get_center().x, limites.end.y))
 		assert_true(Rect2(0, 0, 1080, altura).has_point(ponto), "o ponto %s está na tela em %d" % [ponto, altura])
-		assert_true(ChaoNaTela.tem_chao_em(tela.vista, ponto), "o ponto %s mostra chão ou mar em %d" % [ponto, altura])
+		assert_ne(ChaoNaTela.o_que_mostra(tela.vista, ponto), ChaoNaTela.VAZIO,
+				"o ponto %s mostra a pintura ou a reserva em %d" % [ponto, altura])
 		assert_false(tela.vista.toca_o_chao(ponto), "mas não é chão do mapa em %d" % altura)
 		# Com uma tropa selecionada: nenhuma ordem.
 		var unidades: Array[FichaUnidade] = [Fabrica.infantaria()]

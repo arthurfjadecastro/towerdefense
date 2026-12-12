@@ -53,7 +53,7 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da
 ## câmera, a partir da base da muralha (da arte de antes; a da arte em uso é `altura_da_etiqueta()`).
 const TEXTO_DA_ETIQUETA := "Castelo"
-const LINHA_DA_ETIQUETA_NA_ARTE := 46.0
+const LINHA_DA_ETIQUETA_NA_ARTE := 46
 const ALTURA_DA_ETIQUETA := LARGURA_DO_CASTELO / TAMANHO_DA_ARTE.x * (TAMANHO_DA_ARTE.y - LINHA_DA_ETIQUETA_NA_ARTE)
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
@@ -139,7 +139,7 @@ var _cenario: CenarioPintado
 var _cenario_dado_por_fora := false
 ## O tamanho, em px, da arte do castelo em uso e a linha da etiqueta nela (sem arte, os da de antes).
 var _tamanho_da_arte := TAMANHO_DA_ARTE
-var _linha_da_etiqueta := LINHA_DA_ETIQUETA_NA_ARTE
+var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -654,15 +654,20 @@ func _montar_os_enfeites() -> void:
 	enfeites.name = "Enfeites"
 	add_child(enfeites)
 	for enfeite in _cenario.enfeites:
-		var sprite := Sprite3D.new()
-		sprite.name = enfeite.nome
-		sprite.texture = enfeite.textura
-		PecaDeArte.configurar(sprite)
-		sprite.pixel_size = enfeite.tamanho_do_pixel
-		sprite.offset = enfeite.deslocamento()
-		sprite.flip_h = enfeite.espelhado
-		sprite.position = Vector3(enfeite.posicao.x, 0, enfeite.posicao.y)
-		enfeites.add_child(sprite)
+		enfeites.add_child(sprite_do_enfeite(enfeite))
+
+
+## O sprite de um enfeite, no lugar dele (fora da árvore).
+static func sprite_do_enfeite(enfeite: EnfeiteDoCenario) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.name = enfeite.nome
+	sprite.texture = enfeite.textura
+	PecaDeArte.configurar(sprite)
+	sprite.pixel_size = enfeite.tamanho_do_pixel
+	sprite.offset = enfeite.deslocamento()
+	sprite.flip_h = enfeite.espelhado
+	sprite.position = Vector3(enfeite.posicao.x, 0, enfeite.posicao.y)
+	return sprite
 
 
 ## Uma malha plana de triângulos (vértices no chão, de três em três) na altura `y`, visível dos dois
