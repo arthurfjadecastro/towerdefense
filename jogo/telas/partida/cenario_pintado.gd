@@ -77,6 +77,16 @@ const FOLGA_DO_QUADRO := 0.0001
 ## Quanto o ladrilho anda por quadro, em px da pintura: o rio para a direita (x), a cachoeira (y) e o
 ## riacho (z) para baixo.
 @export var velocidade_da_agua: Vector3i
+## Quantas cores da rampa o ladrilho sobe ou desce em cada degrau (claro, brilho, sombra), por região:
+## dependem das rampas (o riacho tem uma cor a mais).
+@export var degraus_do_rio: Vector3i
+@export var degraus_da_cachoeira: Vector3i
+@export var degraus_do_riacho: Vector3i
+## A distância à margem (px, o canal G da máscara) a partir da qual o ladrilho vale.
+@export var distancia_minima_da_agua: int
+## A última linha da máscara (de cima, a partir de 0) com algum pixel de água: abaixo dela o shader nem
+## faz a conta (`linhas_do_chao_com_agua`). Calculada da máscara (um teste confere); muda com a máscara.
+@export var ultima_linha_com_agua: int
 
 @export_group("Geometria da pintura")
 ## A geometria da fase em que a pintura foi feita: uma cópia, conferida contra a ficha da fase
@@ -137,6 +147,56 @@ func tem_agua() -> bool:
 			and quadros_por_segundo_da_agua > 0.0 and laco_da_agua > 0)
 
 
+## O que `na_grade` e `pixel_da_pintura` devolvem quando o ponto cai acima ou abaixo da pintura: ali o
+## shader não lê a máscara e fica a cor da pintura projetada.
+const FORA_DA_GRADE := Vector2i(-1, -1)
+## Linhas da pintura projetada (texels do chão) somadas depois da última que pode ter água.
+const FOLGA_DAS_LINHAS_COM_AGUA := 2
+
+
+## O pixel da grade da pintura em `p` (px contínuos de `na_pintura`), como no shader: a coluna fora da
+## grade é espelhada (como `projetar.py --espelhar`) e presa a ela; a linha fora de [0, altura) dá
+## `FORA_DA_GRADE`.
+func na_grade(p: Vector2) -> Vector2i:
+	var pintura := medida_da_pintura()
+	if p.y < 0.0 or p.y >= pintura.y:
+		return FORA_DA_GRADE
+	var largura := pintura.x + 2.0 * pintura.z
+	var u := -p.x if p.x < 0.0 else p.x
+	u = 2.0 * largura - u if u >= largura else u
+	return Vector2i(clampi(floori(u), 0, int(largura) - 1), floori(p.y))
+
+
+## O centro do texel da pintura projetada (a textura do chão) em que o ponto do chão cai: é ele que o
+## shader leva à pintura.
+func centro_do_texel_do_chao(ponto: Vector2) -> Vector2:
+	var tamanho := Vector2(textura_do_chao.get_size())
+	var texel := ((ponto - retangulo_do_chao.position) / retangulo_do_chao.size * tamanho).floor()
+	texel = texel.clamp(Vector2.ZERO, tamanho - Vector2.ONE)
+	return retangulo_do_chao.position + (texel + Vector2(0.5, 0.5)) / tamanho * retangulo_do_chao.size
+
+
+## As linhas da pintura projetada (texels do chão, de cima, a partir de 0) em que o shader faz a conta da
+## água: da primeira que cai dentro da grade da pintura até a última que cai numa linha até
+## `ultima_linha_com_agua`, mais `FOLGA_DAS_LINHAS_COM_AGUA`. Fora delas, a cor é a da pintura sem
+## conta nenhuma. A linha da pintura só depende de z (a câmera de referência não gira de lado), e cresce
+## com ele: uma conta por linha do chão basta.
+func linhas_do_chao_com_agua() -> Vector2i:
+	var altura := textura_do_chao.get_height()
+	var primeira := altura
+	var ultima := -1
+	for j in altura:
+		var z := retangulo_do_chao.position.y + (j + 0.5) / altura * retangulo_do_chao.size.y
+		var v := na_pintura(Vector2(0.0, z)).y
+		if v < 0.0:
+			continue
+		primeira = mini(primeira, j)
+		if floori(v) > ultima_linha_com_agua:
+			break
+		ultima = j
+	return Vector2i(primeira, mini(ultima + FOLGA_DAS_LINHAS_COM_AGUA, altura - 1))
+
+
 ## O tamanho da pintura em px: largura do núcleo, altura e a margem espelhada (a máscara tem o núcleo
 ## mais as duas margens).
 func medida_da_pintura() -> Vector3:
@@ -162,15 +222,10 @@ func na_pintura(ponto_no_chao: Vector2) -> Vector2:
 	return Vector2((ndc.x * 0.5 + 0.5) * pintura.x + pintura.z, (0.5 - ndc.y * 0.5) * pintura.y)
 
 
-## O pixel da pintura (e da máscara) que um ponto do chão copia: `na_pintura` espelhado nas bordas e
-## preso à grade, como no shader.
+## O pixel da pintura (e da máscara) que um ponto do chão copia, pela conta do shader: o centro do texel
+## do chão, a câmera de referência e a grade (`FORA_DA_GRADE` acima ou abaixo da pintura).
 func pixel_da_pintura(ponto_no_chao: Vector2) -> Vector2i:
-	var p := na_pintura(ponto_no_chao)
-	var pintura := medida_da_pintura()
-	var largura := pintura.x + 2.0 * pintura.z
-	var u := -p.x if p.x < 0.0 else p.x
-	u = 2.0 * largura - u if u >= largura else u
-	return Vector2i(clampi(floori(u), 0, int(largura) - 1), clampi(floori(p.y), 0, int(pintura.y) - 1))
+	return na_grade(na_pintura(centro_do_texel_do_chao(ponto_no_chao)))
 
 
 ## O quadro da animação da água no tempo de jogo (s): `floor(tempo × quadros por segundo)` no laço. A

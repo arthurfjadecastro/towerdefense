@@ -39,6 +39,12 @@ func _init(cenario: CenarioPintado) -> void:
 	material.set_shader_parameter("pintura", cenario.medida_da_pintura())
 	material.set_shader_parameter("vista_ref", cenario.vista_de_referencia())
 	material.set_shader_parameter("velocidade", Vector3(cenario.velocidade_da_agua))
+	material.set_shader_parameter("linhas_com_agua", Vector2(cenario.linhas_do_chao_com_agua()))
+	material.set_shader_parameter("degraus_rio", cenario.degraus_do_rio)
+	material.set_shader_parameter("degraus_queda", cenario.degraus_da_cachoeira)
+	material.set_shader_parameter("degraus_riacho", cenario.degraus_do_riacho)
+	material.set_shader_parameter("distancia_minima", float(cenario.distancia_minima_da_agua))
+	material.set_shader_parameter("limiar_do_alfa", VistaDoMapa.LIMIAR_DO_ALFA_DA_PINTURA)
 	# As três rampas, cada uma completada até CORES_POR_RAMPA com preto (nunca lido: o índice para na
 	# última cor da região).
 	var cores := PackedVector3Array()

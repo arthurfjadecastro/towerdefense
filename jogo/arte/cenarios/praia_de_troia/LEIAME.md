@@ -71,7 +71,9 @@ E a água animada (tarefa 5; o shader é `res://telas/partida/agua_do_cenario.gd
 - `agua_mascara.png`, `agua_rio.png` e `agua_queda.png`;
 - as três rampas de cor (de `lote5/mascara_agua.json`): rio com 5 cores, cachoeira com 5, riacho com 6;
 - a câmera de referência (de `prototipo/camera_3000.json`): a posição e a base como `Transform3D`, campo de visão de 30°, tela de 1080×3000, perto 1 e longe 1000. É com ela que o shader leva cada texel do chão ao pixel da pintura e da máscara; a margem espelhada da pintura é de 24 px;
-- o ritmo (do `lote5/RELATORIO.md`): 6 quadros por segundo de jogo, laço de 64 quadros; o rio anda 1 px da pintura por quadro para a direita, a cachoeira 2 e o riacho 1 para baixo.
+- o ritmo (do `lote5/RELATORIO.md`): 6 quadros por segundo de jogo, laço de 64 quadros; o rio anda 1 px da pintura por quadro para a direita, a cachoeira 2 e o riacho 1 para baixo;
+- os degraus do ladrilho em passos da rampa (claro, brilho, sombra; do `lote5/RELATORIO.md`): rio +1, +2, −1; cachoeira +1, +1, −1; riacho +1, +2, −1; e a distância mínima à margem para o ladrilho valer, 2 px;
+- a última linha da máscara com água (419 de 956), calculada da máscara: abaixo dela o shader não faz a conta da água (a saída cedo). Trocou a máscara, recalcule (o teste avisa).
 - O teste `res://testes/telas/partida/test_agua_do_cenario.gd` confere esses números, as três regiões da máscara e que nenhuma água cai sobre rota, portão ou ponto de torre.
 
 - **A trava:** `res://testes/dados/test_cenario_da_praia.gd` compara essa cópia com `res://dados/fases/praia_de_troia.tres`. Se uma rota, o portão, os limites, o castelo ou a largura da rota mudarem na fase, o teste falha: a pintura foi feita para a geometria antiga. Saídas: refazer a pintura (o comando da projeção está acima) e copiar a geometria nova para o `cenario.tres`; ou, se a mudança não aparece na pintura, só copiar a geometria nova. Os pontos de torre não entram na trava: os discos são desenhados por cima, no lugar da ficha.

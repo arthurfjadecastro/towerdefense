@@ -110,6 +110,11 @@ func test_a_praia_tem_os_dados_da_agua_dentro_do_projeto() -> void:
 	assert_eq(cenario.quadros_por_segundo_da_agua, 6.0)
 	assert_eq(cenario.laco_da_agua, 64)
 	assert_eq(cenario.velocidade_da_agua, Vector3i(1, 2, 1), "px da pintura por quadro: rio, cachoeira, riacho")
+	# Degraus do ladrilho (claro, brilho, sombra) em passos da rampa de cada região, e a margem sem ladrilho.
+	assert_eq(cenario.degraus_do_rio, Vector3i(1, 2, -1))
+	assert_eq(cenario.degraus_da_cachoeira, Vector3i(1, 1, -1))
+	assert_eq(cenario.degraus_do_riacho, Vector3i(1, 2, -1))
+	assert_eq(cenario.distancia_minima_da_agua, DISTANCIA_MINIMA)
 
 
 func test_a_camera_de_referencia_e_a_da_tela_de_3000() -> void:
@@ -135,43 +140,88 @@ func test_um_ponto_do_chao_cai_no_pixel_da_pintura_que_a_camera_de_referencia_vi
 		assert_almost_eq(cenario.na_pintura(par[0]), esperado, Vector2.ONE * 0.01, "ponto %s" % par[0])
 
 
-func test_fora_do_nucleo_a_pintura_e_espelhada_e_presa_a_mascara() -> void:
+## A grade da pintura, como no shader: a coluna fora do núcleo e da margem é espelhada (como
+## `projetar.py --espelhar`); a linha fora de [0, altura) fica fora da grade, e a máscara não é lida.
+func test_na_grade_espelha_as_colunas_e_deixa_de_fora_as_linhas_que_saem() -> void:
 	var cenario := _cenario()
 	var largura := int(PINTURA.x + 2 * PINTURA.z)
-	for ponto in [Vector2(-60, -60), Vector2(60, -60), Vector2(0, -200), Vector2(0, 60)]:
-		var px := cenario.pixel_da_pintura(ponto)
-		assert_between(px.x, 0, largura - 1, "coluna de %s" % ponto)
-		assert_between(px.y, 0, int(PINTURA.y) - 1, "linha de %s" % ponto)
-	# Um ponto à esquerda da margem lê o pixel espelhado (como `projetar.py --espelhar`): 3,4 px antes da
-	# coluna 0 lê a coluna 3; 3,4 px depois da última, a última menos 3.
-	var esquerda := _ponto_com_pintura(cenario, Vector2(-3.4, 500.5))
-	assert_almost_eq(cenario.na_pintura(esquerda), Vector2(-3.4, 500.5), Vector2.ONE * 0.01)
-	assert_eq(cenario.pixel_da_pintura(esquerda), Vector2i(3, 500))
-	var direita := _ponto_com_pintura(cenario, Vector2(largura + 3.4, 500.5))
-	assert_eq(cenario.pixel_da_pintura(direita), Vector2i(largura - 4, 500))
+	assert_eq(cenario.na_grade(Vector2(10.5, 500.5)), Vector2i(10, 500))
+	assert_eq(cenario.na_grade(Vector2(-3.4, 500.5)), Vector2i(3, 500), "3,4 px antes da coluna 0: a 3")
+	assert_eq(cenario.na_grade(Vector2(largura + 3.4, 500.5)), Vector2i(largura - 4, 500), "depois da última")
+	assert_eq(cenario.na_grade(Vector2(10.5, 0.0)), Vector2i(10, 0))
+	assert_eq(cenario.na_grade(Vector2(10.5, PINTURA.y - 0.01)), Vector2i(10, int(PINTURA.y) - 1))
+	assert_eq(cenario.na_grade(Vector2(10.5, -0.01)), CenarioPintado.FORA_DA_GRADE, "acima da grade")
+	assert_eq(cenario.na_grade(Vector2(10.5, PINTURA.y)), CenarioPintado.FORA_DA_GRADE, "abaixo da grade")
 
 
-## O ponto do chão que cai em `alvo` (u, v contínuos da pintura), achado por busca na linha de z.
-func _ponto_com_pintura(cenario: CenarioPintado, alvo: Vector2) -> Vector2:
-	var z := 0.0
-	var baixo := -200.0
-	var alto := 60.0
-	for i in 60:
-		z = (baixo + alto) / 2.0
-		if cenario.na_pintura(Vector2(0, z)).y < alvo.y:
-			baixo = z
-		else:
-			alto = z
-	var esquerda := -200.0
-	var direita := 200.0
-	var x := 0.0
-	for i in 60:
-		x = (esquerda + direita) / 2.0
-		if cenario.na_pintura(Vector2(x, z)).x < alvo.x:
-			esquerda = x
-		else:
-			direita = x
-	return Vector2(x, z)
+## Como no shader, o ponto do chão vai primeiro ao centro do texel da pintura projetada em que cai.
+func test_o_ponto_do_chao_vai_ao_centro_do_texel_antes_de_ir_a_pintura() -> void:
+	var cenario := _cenario()
+	var r := cenario.retangulo_do_chao
+	var texel := r.size / Vector2(cenario.textura_do_chao.get_size())
+	var centro := r.position + texel * Vector2(400.5, 1500.5)
+	for desvio in [Vector2.ZERO, texel * 0.45, -texel * 0.45, Vector2(texel.x * 0.45, -texel.y * 0.45)]:
+		assert_almost_eq(cenario.centro_do_texel_do_chao(centro + desvio), centro, Vector2.ONE * 0.00001)
+		assert_eq(cenario.pixel_da_pintura(centro + desvio), cenario.na_grade(cenario.na_pintura(centro)))
+	# O alto da pintura projetada (z = -120) fica acima do que a câmera de referência via: fora da grade.
+	assert_eq(cenario.pixel_da_pintura(Vector2(0, -120.5)), CenarioPintado.FORA_DA_GRADE)
+
+
+func test_a_ultima_linha_com_agua_e_a_da_mascara() -> void:
+	var cenario := _cenario()
+	var linhas := _linhas_com_agua_na_mascara(cenario)
+	assert_eq(linhas.max(), cenario.ultima_linha_com_agua)
+	assert_eq(cenario.ultima_linha_com_agua, 419)
+
+
+## Linhas da máscara que têm algum pixel de água.
+func _linhas_com_agua_na_mascara(cenario: CenarioPintado) -> Array:
+	var imagem := cenario.mascara_da_agua.get_image()
+	var linhas := []
+	for y in imagem.get_height():
+		for x in imagem.get_width():
+			if imagem.get_pixel(x, y).r8 != 0:
+				linhas.append(y)
+				break
+	return linhas
+
+
+## A saída cedo do shader: as linhas da pintura projetada (texels do chão) fora de `linhas_do_chao_com_agua`
+## nem fazem a conta da câmera. Varrendo a máscara: nenhuma delas cai numa linha da pintura com água. A linha
+## da pintura só depende de z (a câmera de referência não gira de lado), então basta uma conta por linha.
+func test_as_linhas_do_chao_fora_da_saida_cedo_nao_tem_agua() -> void:
+	var cenario := _cenario()
+	var r := cenario.retangulo_do_chao
+	var altura := cenario.textura_do_chao.get_height()
+	var limites := cenario.linhas_do_chao_com_agua()
+	var com_agua := {}
+	for y in _linhas_com_agua_na_mascara(cenario):
+		com_agua[y] = true
+	var ultima_ate_a_agua := -1
+	var anterior := -INF
+	var problemas := []
+	for j in altura:
+		var z := r.position.y + (j + 0.5) / altura * r.size.y
+		var v := cenario.na_pintura(Vector2(0, z)).y
+		if v <= anterior:
+			problemas.append("linha %d: a linha da pintura não cresce com z" % j)
+		anterior = v
+		for x in [r.position.x + 0.01, -10.0, 10.0, r.end.x - 0.01]:
+			if absf(cenario.na_pintura(Vector2(x, z)).y - v) > 0.001:
+				problemas.append("linha %d: depende de x" % j)
+		if v >= 0.0 and floori(v) <= cenario.ultima_linha_com_agua:
+			ultima_ate_a_agua = j
+		var fora := j < limites.x or j > limites.y
+		if fora and v >= 0.0 and v < PINTURA.y and com_agua.has(floori(v)):
+			problemas.append("linha %d do chão: fora da conta, mas cai na linha %d da pintura, com água" % [j, floori(v)])
+		if j < limites.x and v >= 0.0:
+			problemas.append("linha %d do chão: antes da primeira, mas dentro da grade (%f)" % [j, v])
+	assert_eq(problemas, [], "%s" % [problemas.slice(0, 5)])
+	assert_eq(limites.y, ultima_ate_a_agua + CenarioPintado.FOLGA_DAS_LINHAS_COM_AGUA, "a última, com a folga")
+	assert_between(limites.x, 1, limites.y - 1)
+	# A conta para antes do alto da área de jogo: o mapa inteiro (a maior parte da tela) sai cedo.
+	var z_da_ultima := r.position.y + (limites.y + 1.0) / altura * r.size.y
+	assert_lt(z_da_ultima, cenario.limites.position.y, "a última linha com conta fica acima do mapa")
 
 
 func test_a_mascara_tem_as_tres_regioes_e_os_indices_cabem_nas_rampas() -> void:
@@ -198,7 +248,8 @@ func test_a_mascara_tem_as_tres_regioes_e_os_indices_cabem_nas_rampas() -> void:
 
 
 ## Nenhuma água da máscara cai sobre uma rota (na largura inteira), o portão ou um ponto de torre: o
-## chão é levado à máscara pela mesma conta do shader (a câmera de referência).
+## chão é levado à máscara pela mesma conta do shader (o centro do texel da pintura projetada, depois a
+## câmera de referência e a grade).
 func test_nenhuma_agua_cai_sobre_rota_portao_ou_ponto_de_torre() -> void:
 	var cenario := _cenario()
 	var fase := _praia()
@@ -225,18 +276,24 @@ func test_nenhuma_agua_cai_sobre_rota_portao_ou_ponto_de_torre() -> void:
 					amostras.append(centro + p)
 	var pixels := {}
 	var na_agua: Array[Vector2] = []
+	var fora_da_grade := 0
 	for p in amostras:
 		var px := cenario.pixel_da_pintura(p)
+		if px == CenarioPintado.FORA_DA_GRADE:
+			fora_da_grade += 1
+			continue
 		pixels[px] = true
 		if imagem.get_pixelv(px).r8 != 0:
 			na_agua.append(p)
+	assert_eq(fora_da_grade, 0, "a geometria inteira fica dentro da grade da pintura")
 	assert_gt(pixels.size(), 2000, "as amostras cobrem a rota inteira na pintura")
 	assert_eq(na_agua.size(), 0, "água sobre a geometria: %s" % [na_agua.slice(0, 5)])
 	# Controle: a mesma conta acha água acima do mapa (o rio corre além do alto da área de jogo).
 	var agua_acima := 0
 	var z := -36.0
-	while z > -120.0:
-		if imagem.get_pixelv(cenario.pixel_da_pintura(Vector2(0, z))).r8 != 0:
+	while z > -118.0:
+		var px := cenario.pixel_da_pintura(Vector2(0, z))
+		if px != CenarioPintado.FORA_DA_GRADE and imagem.get_pixelv(px).r8 != 0:
 			agua_acima += 1
 		z -= 0.25
 	assert_gt(agua_acima, 0, "a conta acha o rio acima do mapa")
@@ -308,18 +365,31 @@ func test_o_shader_da_agua_carrega_sem_erro() -> void:
 	for uniform in shader.get_shader_uniform_list():
 		nomes.append(uniform["name"])
 	for nome in ["chao", "mascara", "ladrilho_rio", "ladrilho_queda", "quadro", "vista_ref", "retangulo",
-			"tamanho_chao", "pintura", "velocidade", "rampa", "cores_na_rampa"]:
+			"tamanho_chao", "pintura", "velocidade", "rampa", "cores_na_rampa", "degraus_rio", "degraus_queda",
+		"degraus_riacho", "distancia_minima", "limiar_do_alfa", "linhas_com_agua"]:
 		assert_has(nomes, nome, "uniform %s" % nome)
 
 
-## O que o texto do shader tem de garantir: sem luz, sem tempo próprio, descarte de alfa (passo opaco:
-## nada escreve ALPHA), a máscara e os ladrilhos sem tratamento de cor e sem filtro, a pintura como cor.
+## O que o texto do shader tem de garantir: o que o material simples também tem (sem luz, as duas faces,
+## descarte de alfa no limiar da vista; nada escreve ALPHA, então fica no passo opaco), sem tempo próprio,
+## a máscara e os ladrilhos sem tratamento de cor e sem filtro, a pintura como cor.
 func test_o_shader_e_sem_luz_sem_tempo_proprio_e_le_a_mascara_como_dados() -> void:
 	var codigo := (load(SHADER_DA_AGUA) as Shader).code
-	assert_string_contains(codigo, "unshaded")
+	var modos := RegEx.create_from_string("render_mode\\s+([^;]*);").search(codigo)
+	assert_not_null(modos, "render_mode")
+	if modos != null:
+		var lista := Array(modos.get_string(1).split(",")).map(func(m: String) -> String: return m.strip_edges())
+		assert_has(lista, "unshaded", "sem luz, como SHADING_MODE_UNSHADED")
+		assert_has(lista, "cull_disabled", "as duas faces, como CULL_DISABLED")
 	assert_false(codigo.contains("TIME"), "o tempo vem do quadro, não do relógio do shader")
 	assert_false(codigo.contains("ALPHA"), "nada escreve ALPHA: o chão fica no passo opaco")
-	assert_string_contains(codigo, "discard")
+	var descarte := RegEx.create_from_string("if\\s*\\(\\s*base\\.a\\s*<\\s*limiar_do_alfa\\s*\\)\\s*\\{\\s*discard;").search(codigo)
+	assert_not_null(descarte, "descarta o texel com alfa abaixo do limiar (o do material simples)")
+	for nome in ["degraus_rio", "degraus_queda", "degraus_riacho", "distancia_minima", "limiar_do_alfa"]:
+		var declaracao := _declaracao_de(codigo, "\\w+", nome)
+		assert_false(declaracao.contains("="), "%s vem do cenário, sem valor no shader: %s" % [nome, declaracao])
+	for nome in ["vista_ref", "retangulo", "tamanho_chao", "pintura", "linhas_com_agua"]:
+		assert_string_contains(_declaracao_de(codigo, "\\w+", nome), "highp", false)
 	assert_true(_declaracao(codigo, "chao").contains("source_color"), "a pintura é cor")
 	for nome in ["mascara", "ladrilho_rio", "ladrilho_queda"]:
 		var declaracao := _declaracao(codigo, nome)
@@ -329,7 +399,12 @@ func test_o_shader_e_sem_luz_sem_tempo_proprio_e_le_a_mascara_como_dados() -> vo
 
 
 func _declaracao(codigo: String, nome: String) -> String:
-	var regex := RegEx.create_from_string("uniform\\s+sampler2D\\s+%s\\b[^;]*;" % nome)
+	return _declaracao_de(codigo, "sampler2D", nome)
+
+
+## A declaração do uniform `nome` de tipo `tipo` (expressão regular), com a precisão, se houver.
+func _declaracao_de(codigo: String, tipo: String, nome: String) -> String:
+	var regex := RegEx.create_from_string("uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?%s\\s+%s\\b[^;]*;" % [tipo, nome])
 	var achado := regex.search(codigo)
 	assert_not_null(achado, "uniform %s" % nome)
 	return achado.get_string() if achado != null else ""
@@ -369,6 +444,14 @@ func test_com_a_agua_ligada_o_chao_pintado_usa_o_shader_com_os_dados_do_cenario(
 			assert_almost_eq(rampa[regiao * 8 + i], esperada, Vector3.ONE * 0.0001, "rampa %d, cor %d" % [regiao, i])
 	assert_eq(material.get_shader_parameter("quadro"), 0.0, "começa no quadro 0")
 	assert_eq(material.render_priority, 0)
+	assert_eq(material.get_shader_parameter("degraus_rio"), cenario.degraus_do_rio)
+	assert_eq(material.get_shader_parameter("degraus_queda"), cenario.degraus_da_cachoeira)
+	assert_eq(material.get_shader_parameter("degraus_riacho"), cenario.degraus_do_riacho)
+	assert_eq(material.get_shader_parameter("distancia_minima"), float(cenario.distancia_minima_da_agua))
+	assert_eq(material.get_shader_parameter("limiar_do_alfa"), VistaDoMapa.LIMIAR_DO_ALFA_DA_PINTURA,
+			"o descarte do material simples")
+	assert_eq(material.get_shader_parameter("linhas_com_agua"), Vector2(cenario.linhas_do_chao_com_agua()),
+			"só essas linhas da pintura projetada fazem a conta da água")
 
 
 func test_com_a_agua_desligada_o_chao_pintado_usa_o_material_simples() -> void:
