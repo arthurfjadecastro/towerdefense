@@ -16,7 +16,7 @@
 - Tudo em português. A palavra que nomeia ciclos com prazo, proibida pelo teste de guarda (`tests/esteira/test_sem_sprint.py`), não aparece em nenhum arquivo vivo.
 - TDD: cada teste novo ou alterado é visto falhando antes do código. Suíte: `python -m unittest discover -s tests -t .`, inteira e verde ao fim de cada tarefa.
 - Só biblioteca padrão; nenhuma dependência nova.
-- Prefixo da branch do marco: `versao-em-teste/` (uma constante só, em `regras.py`). Valores de hoje, que entram só no roadmap: branch `versao-em-teste/marco-1`, PR `#265`, link `https://arthurfjadecastro.github.io/towerdefense/pr-265/`, issue da release `#264`.
+- Prefixo da branch do marco: `versao-em-teste/` (uma constante só, em `regras.py`). Valores de hoje, que entram só no roadmap: branch `versao-em-teste/marco-1`, PR `#265`, link `https://arthurfjadecastro.github.io/towerdefense/teste/`, issue da release `#264`.
 - Etiquetas restritas depois da mudança: `aprovado-arthur` e `refazer`. `pronto-para-agente` deixa de ser restrita.
 - Para PR que NÃO é o do marco, as regras de homologação e de merge ficam exatamente como estão hoje.
 - Não mudam: `aprovar` só do Arthur e só no PC, as travas `TD_AGENTE`, pedidos de resposta, `configurar`, o fluxo de publicação (`.github/`), o hook de briefing.
@@ -73,7 +73,24 @@
 - [ ] **Step 4: implemente**; atualize a fotografia conferindo cada linha que mudou e diga no relatório quais mudaram.
 - [ ] **Step 5: suíte inteira; commit** `Esteira: o painel mostra a versão em teste do marco e para de cobrar autorização (#261)`.
 
-### Task 3: textos, roadmap e a skill `ajustar`
+### Task 3: link de teste fixo e genérico (`teste/`)
+
+**Pedido do Arthur (11/12/2026):** o link do marco não deve levar o número do PR. O PR do marco passa a publicar na pasta `teste/` do site, e o endereço fica o mesmo em qualquer marco.
+
+**Files:**
+- Modify: `.github/workflows/jogo.yml`, `.github/scripts/publicar-pages.sh`, `.github/scripts/testar-publicar-pages.sh`
+- Modify: `tools/esteira/` só se algum texto ou teste da tarefa 2 supuser `pr-N` no link do marco (o painel lê o link do roadmap; não monta o endereço)
+
+**Interfaces:**
+- Produces: `publicar-pages.sh` aceita três destinos: `raiz`, `pr-<N>` e `teste`. A publicação da raiz preserva `teste/` além de `pr-*/`. `--remover teste` apaga só a pasta `teste/`. No fluxo, para PR cuja branch de origem começa com `versao-em-teste/`, `DESTINO` é `teste` e `ROTULO` é `teste` (no job de publicar e no de limpar, e nos grupos de concorrência); para os outros PRs e para a versão principal, tudo como hoje.
+
+- [ ] **Step 1: testes do script que falham** (`testar-publicar-pages.sh`, no estilo dos casos que já existem): publicar em `teste` cria e troca só `teste/`; publicar a raiz depois preserva `teste/` e as `pr-*/`; publicar `pr-7` não toca em `teste/`; `--remover teste` apaga só `teste/`; destino inválido (`testes`, `teste/x`, `pr-`, vazio) continua recusado com a mensagem de destino inválido, agora citando os três destinos.
+- [ ] **Step 2: implemente** no script e rode os testes do script.
+- [ ] **Step 3: fluxo.** Em `jogo.yml`, as expressões de `DESTINO`, `ROTULO` e dos grupos de concorrência usam `startsWith(github.head_ref, 'versao-em-teste/')` para escolher `teste`; no job `limpar`, o mesmo. Não mude gatilhos, permissões nem a ordem `publicar` depois de `testes`. Confira a sintaxe do YAML (por exemplo carregando o arquivo com um leitor de YAML, se houver um disponível sem instalar nada; senão, releia com cuidado e diga no relatório que não foi validado por máquina).
+- [ ] **Step 4: o rodapé do jogo.** O texto do rodapé vem do terceiro argumento do script (`"$ROTULO ${COMMIT::7}"`) ou de outro lugar? Descubra e diga no relatório o que o rodapé vai mostrar na pasta `teste/` (o esperado é a versão e o código curto do commit, como hoje).
+- [ ] **Step 5: suíte da esteira inteira e os testes dos scripts; commit** `Publicação: o PR do marco publica no link fixo teste/ (#261)`.
+
+### Task 4: textos, roadmap e a skill `ajustar`
 
 **Levantamento:** seções A (inteira), E e F(i), F(iii).
 
@@ -84,7 +101,7 @@
 
 **Interfaces:**
 - Consumes: a linha `VERSÃO EM TESTE` do painel e o comportamento das tarefas 1 e 2 (os textos descrevem o que a ferramenta faz de verdade).
-- Produces: em `docs/ROADMAP.md`, seção "Marco atual", os campos `- Branch: versao-em-teste/marco-1`, `- PR: #265`, `- Link: https://arthurfjadecastro.github.io/towerdefense/pr-265/`, `- Release: #264`.
+- Produces: em `docs/ROADMAP.md`, seção "Marco atual", os campos `- Branch: versao-em-teste/marco-1`, `- PR: #265`, `- Link: https://arthurfjadecastro.github.io/towerdefense/teste/`, `- Release: #264`.
 
 - [ ] **Step 1: testes que falham.** A skill `ajustar` existe, com `name: ajustar`, descrição entre aspas simples com os gatilhos ("ajustar", "ajuste", "aumente", "diminua", "mude", "troque", "deixe mais", "pode mudar"), sem `disable-model-invocation`, e o corpo cita a seção "Marco atual" do roadmap e `git pull --rebase`. O roadmap tem os quatro campos novos em "Marco atual". O `CLAUDE.md` tem `ajustar` na tabela de comandos. Nenhum arquivo vivo contém mais "Só o Arthur autoriza" nem manda pôr ou esperar `pronto-para-agente` para executar dentro do marco (teste de guarda novo, com a lista de frases proibidas).
 - [ ] **Step 2: `ajustar/SKILL.md`.** Passos, nesta ordem: (1) quem está pedindo (Arthur ou John); (2) ler Branch, PR, Link e Release em "Marco atual"; (3) trazer a branch do marco (`git fetch`, ir para ela, `git pull --rebase`); (4) classificar o pedido: ajuste de número, dado ou texto; mecânica nova; ou fora do marco (aí é a skill `novo`, como futuro); na dúvida entre as duas primeiras, mecânica nova; (5) caminho curto: mudar o teste, ver falhar, mudar o dado, rodar a suíte (onde houver Godot; na nuvem a prova é a checagem do GitHub); mecânica nova: desenho de poucas linhas no chat, confirmado por quem pediu, testes primeiro, uma revisão; (6) commit em palavras de jogador, com `Pedido de: <pessoa>`, citando a issue da release, e `Feito-por:` na nuvem; (7) `git pull --rebase` e push, sem push forçado; conflito que não souber resolver: parar e avisar; se o push direto for recusado na nuvem, enviar para a branch da sessão, abrir pela API um PR para a branch do marco e fazer o merge dele quando a checagem passar; (8) esperar a checagem do commit (`gh api repos/<repo>/commits/<sha>/check-runs`) e dizer: passou e o link está atualizado (com o código da versão que aparece no rodapé), ou falhou e o link continua na versão anterior (e consertar ou desfazer); (9) dizer o que foi testado e como, e o que não foi. Número e regra de jogo pedidos pelo Arthur que mudem decisão do John: executar e avisar o John no commit (a voz final das regras é dele).
