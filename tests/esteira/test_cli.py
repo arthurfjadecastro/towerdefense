@@ -1134,8 +1134,14 @@ class TestRegraNovaNosTextos(unittest.TestCase):
         marco = ler_marco(os.path.join(RAIZ, 'docs', 'ROADMAP.md'))
         self.assertEqual(marco.get('Branch'), 'versao-em-teste/marco-1')
         self.assertEqual(marco.get('PR'), '#265')
-        self.assertEqual(marco.get('Link'), 'https://arthurfjadecastro.github.io/towerdefense/pr-265/')
+        self.assertEqual(marco.get('Link'), 'https://arthurfjadecastro.github.io/towerdefense/teste/')
         self.assertEqual(marco.get('Release'), '#264')
+
+    def test_nenhum_texto_vivo_cita_o_link_com_o_numero_do_pr_do_marco(self):
+        # #267: o PR do marco publica no link fixo teste/; o endereço pr-265/ ficou para trás.
+        achados = [f'{nome}:{n}' for nome, texto in self._vivos()
+                   for n, linha in enumerate(texto.splitlines(), 1) if 'towerdefense/pr-265' in linha]
+        self.assertEqual(achados, [], '\n' + '\n'.join(achados))
 
     def test_claude_md_tem_ajustar_na_tabela_de_comandos(self):
         with open(os.path.join(RAIZ, 'CLAUDE.md'), encoding='utf-8') as f:

@@ -53,12 +53,12 @@ A esteira é um Kanban: uma fila de atividades, sempre andando. Não há ciclo c
 | Etiqueta do marco | `marco-1`, `marco-2` ou `marco-3`. É ela que diz de qual marco é a issue |
 | Branch do marco | A linha única de trabalho do marco (hoje `versao-em-teste/marco-1`). Todo pedido do marco vai para ela |
 | PR do marco | O único PR do marco para a versão principal (hoje o #265). Só entra no jogo principal na release |
-| Link do marco | O endereço para jogar a última versão do marco. Cada envio que passa nos testes atualiza o mesmo link |
+| Link do marco | O endereço para jogar a última versão do marco: fixo, `https://arthurfjadecastro.github.io/towerdefense/teste/`, sem o número do PR e o mesmo em todo marco. Cada envio que passa nos testes atualiza o mesmo link, e ele continua no ar depois da release, até o marco seguinte publicar |
 | Release | A issue da release do marco (hoje a #264). O PR do marco fecha só ela, e os commits de ajuste citam ela |
 | Fila | As issues abertas, por etapa. O `oi` mostra a linha `FILA` com quantas há em cada etapa |
 | Próxima da fila | A issue que alguém marcou como a próxima a fazer. O `oi` mostra na linha `PRÓXIMA DA FILA` |
 
-A branch, o PR, o link e a release do marco atual estão na seção "Marco atual" do `docs/ROADMAP.md`.
+A branch, o PR, o link e a release do marco atual estão na seção "Marco atual" do `docs/ROADMAP.md`. O painel (`oi`) e o comando `testar` mostram o link e o estado da última checagem.
 
 A fila não é porta de entrada: para mudar o jogo do marco, basta pedir no chat. A regra da próxima da fila:
 
@@ -148,6 +148,7 @@ Se já estiver tudo ativo, pule.
 
 ```
 Olá, John · Marco 1 · Núcleo
+VERSÃO EM TESTE    https://arthurfjadecastro.github.io/towerdefense/teste/ · testes passando
 ESPERANDO VOCÊ     2 itens
 FILA               entrada 3 · refinando 13 · homologacao 5 · futuro 3
 PRÓXIMA DA FILA    #7 Exportar o jogo para a web
@@ -163,7 +164,7 @@ ANDAMENTO          12 de 20 histórias do Marco 1
 ...
 ```
 
-`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). O painel ainda pode mostrar linhas do jeito antigo, como `nenhuma atividade autorizada`, `Autorizar` ou `Revisar o PR do John`: dentro do marco, nada disso trava um pedido seu. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`VERSÃO EM TESTE` é o link fixo do marco (`https://arthurfjadecastro.github.io/towerdefense/teste/`) e o estado da última checagem: `testes passando`; `testes falhando: o link está na versão anterior`; `publicando`; `sem checagem da versão atual: o link pode estar na versão anterior`; `sem checagem concluída`; `estado não pôde ser buscado`. `FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`; sem nenhuma marcada, ela diz `nenhuma atividade marcada (dentro do marco, é só pedir)`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -190,7 +191,7 @@ Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisã
 | `tive uma ideia` (ou `novo`) | Registra como issue uma ideia para outro marco ou para depois |
 | `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
 | `responder a D10` | Responde a um pedido |
-| `testar` | Mostra o que há para jogar e o link. O link do marco está na seção "Marco atual" do `docs/ROADMAP.md` |
+| `testar` | Mostra o que há para jogar e o link. Começa pela versão em teste do marco: o link fixo (`…/towerdefense/teste/`, seção "Marco atual" do `docs/ROADMAP.md`) e o estado da última checagem |
 | `homologar` | Conduz a homologação da release do marco (ou de um PR da esteira) e registra o resultado |
 | `rastrear o #N` | Mostra de onde veio uma issue e o que a liga a outras |
 | `ajuda` | Diz onde você está e o próximo passo |
@@ -201,7 +202,7 @@ O que você **não** pode fazer: `aprovar`. Por quê: o merge na versão princip
 
 | O que você fez | Para onde vai |
 |---|---|
-| Pedido do marco (ajuste, correção, mecânica nova) | O Claude faz um commit e envia para a branch do marco. Ela tem um PR só, o PR do marco, que entra no jogo principal na release. Quando os testes do GitHub passam, o link do marco mostra a versão nova: o Claude espera essa checagem e avisa. O link está na seção "Marco atual" do `docs/ROADMAP.md` |
+| Pedido do marco (ajuste, correção, mecânica nova) | O Claude faz um commit e envia para a branch do marco. Ela tem um PR só, o PR do marco, que entra no jogo principal na release. Quando os testes do GitHub passam, o link do marco mostra a versão nova: o Claude espera essa checagem e avisa. O link está na seção "Marco atual" do `docs/ROADMAP.md`; o painel e o `testar` mostram o link e o estado da última checagem |
 | Ideia, resposta a um pedido, homologação | Direto para issues e comentários no GitHub. Não precisa de PR |
 | Mudança na própria esteira (ferramenta, skills, documentos de processo) | Vai para uma branch própria e vira um **PR** para o jogo principal, que o Arthur aprova. Você nunca manda nada direto para o `main` |
 
@@ -271,9 +272,9 @@ O `oi` e o comando `pendencias` mostram o que espera a pessoa numa tabela pronta
 |---|---|
 | Issue | O número, com o link para a issue, o PR ou o pedido |
 | Atividade | O que a pessoa faz, começando pelo verbo, e o título. Nos pedidos, termina com as opções e a recomendação, que nunca são cortadas; o título é cortado com `…` para a célula caber em 80 caracteres |
-| Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (issue do marco atual, PRs e pedidos), `Sem marco` (issue sem a etiqueta do marco atual) ou `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
+| Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (issue do marco atual, PRs e pedidos), `Sem marco` (issue sem a etiqueta do marco atual) ou `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do marco`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
 
-Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Autorizar, Fazer (issues). Dentro do marco, `Autorizar` e `Revisar o PR do John` não travam nada: pedido do marco é executado na hora (veja "Regra de ouro").
+Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Fazer (issues). Nenhum verbo libera pedido do marco: ele é executado na hora (veja "Regra de ouro"). `Revisar o PR do John` vale só para PR comum (da esteira); o PR do marco aparece como `Homologar`, para os dois, na release.
 
 Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem marco · entrada`, `Futuro`, `Agora · PR em homologação`.
 
@@ -427,7 +428,7 @@ Oito situações comuns, prontas para seguir.
 | Quem | Arthur ou John, no PC ou no celular |
 | O que dizer | O pedido, direto: `aumente o ganho de ouro em 30%`, `troque o nome da tropa`, `deixe a torre mais rápida`, `conserte a torre que não atira` (ou `ajustar`) |
 | O que acontece | O Claude diz se é um ajuste (número, dado ou texto), uma correção (algo que não funciona como deveria) ou uma mecânica nova. Correção: ele reproduz o defeito com um teste antes de consertar. Ajuste: ele muda o teste, muda o jogo, roda os testes, faz o commit com `Pedido de: <seu nome>` e envia para a branch do marco. Mecânica nova: antes ele mostra um desenho de poucas linhas e só segue com o seu "sim". Depois espera os testes do GitHub e diz se passaram. |
-| Onde olhar | O link do marco (seção "Marco atual" do `docs/ROADMAP.md`). O rodapé do jogo mostra `v<versão> · <código>`: o Claude diz qual código você deve ver. Se os testes falharam, o link continua na versão anterior e o Claude conserta ou desfaz. |
+| Onde olhar | O link do marco (seção "Marco atual" do `docs/ROADMAP.md`; o painel e o `testar` mostram o link e o estado da última checagem). O rodapé do jogo mostra `v<versão> · <código>`: o Claude diz qual código você deve ver. Se os testes falharam, o link continua na versão anterior e o Claude conserta ou desfaz. |
 
 Não precisa de issue, etiqueta nem autorização. Se o pedido for para outro marco ou para depois, o Claude usa o roteiro 2 em vez deste.
 
@@ -476,7 +477,7 @@ Quando o PC 24h existir, o passo 4 passa a ser dele.
 | | |
 |---|---|
 | Quem | Na release do marco, o Arthur e o John, cada um no PR do marco. Em PR da esteira, Arthur ou John (trabalho do John: quem homologa é o Arthur) |
-| O que dizer | `testar` para ver o link (o do marco está na seção "Marco atual" do `docs/ROADMAP.md`); depois `homologar` (ou `testei o #N`) |
+| O que dizer | `testar` para ver o link (o do marco, fixo, está na seção "Marco atual" do `docs/ROADMAP.md`, e o `testar` mostra também o estado da última checagem); depois `homologar` (ou `testei o #N`) |
 | O que acontece | O Claude começa mostrando "Versão em teste: <código> (último commit em <data hora> Brasília)" e pergunta "Você testou essa versão?". O código curto é a versão; a hora é a do último commit. Se você testou antes dessa hora, teste de novo. Depois faz **uma pergunta por vez**: cada critério de aceite (sim, não ou parcial), como foi jogar, se funcionou no seu celular, um comentário livre e o veredito. Mostra o resumo e só registra com o seu sim. |
 | Onde olhar | Um comentário no PR, com o seu nome e a data. Comentário solto no PR **não vale** como homologação. |
 
@@ -600,8 +601,8 @@ Limites para não esperar o que não existe:
 | Homologação "não vale" para o PR | Num PR da esteira com trabalho do John, quem homologou não foi o Arthur | Nesses PRs, quem homologa o trabalho do John é o Arthur. No PR do marco valem as duas |
 | O merge do PR do marco é recusado | Falta a homologação de um dos dois na versão atual, chegou envio novo depois do teste, ou as duas vieram da mesma conta do GitHub | Os dois homologam a última versão, cada um com a sua conta |
 | Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
-| O Claude diz que precisa de autorização para mudar o jogo do marco | Ele seguiu uma linha antiga do painel (`nenhuma atividade autorizada`, `Autorizar`) | Diga `ajustar` e o pedido: dentro do marco ninguém espera autorização |
-| O link do marco não mudou depois do pedido | Os testes do GitHub ainda estão rodando ou falharam, ou o PR do marco está em conflito com a versão principal (aí o GitHub nem roda os testes) | Pergunte ao Claude pela checagem: com falha, ele conserta ou desfaz; com conflito, avise o Arthur |
+| O Claude diz que precisa de autorização para mudar o jogo do marco | Ele seguiu a regra antiga, de antes do marco livre: o painel não tem mais linha de liberação (sem nada marcado, a fila diz `nenhuma atividade marcada (dentro do marco, é só pedir)`) | Diga `ajustar` e o pedido: dentro do marco ninguém espera autorização |
+| O link do marco não mudou depois do pedido | Os testes do GitHub ainda estão rodando ou falharam, ou o PR do marco está em conflito com a versão principal (aí o GitHub nem roda os testes) | Veja o estado na linha `VERSÃO EM TESTE` do painel ou no `testar` (`publicando`, `testes falhando: o link está na versão anterior`...). Com falha, o Claude conserta ou desfaz; com conflito, avise o Arthur |
 | Nada acontece com `pronto-para-agente` | Ela só marca a próxima da fila, e o PC 24h ainda não existe | Peça no chat (roteiro 1) ou desenvolva numa sessão sua (roteiro 4) |
 | Sem link de teste | Ainda não há projeto Godot e publicação | Será a primeira issue da esteira |
 
