@@ -21,7 +21,7 @@ Comece cumprimentando a pessoa pelo nome. Depois, nesta ordem, só com as seçõ
 
 1. **Onde estamos** — uma linha: o marco atual, o objetivo e o "sai quando" (seção "Marco" dos dados), mais a próxima da fila do painel. A fila não é porta de entrada: dentro do marco, os dois pedem no chat e o agente executa (skill `ajustar`).
 2. **Desde a sua última visita** — o que avançou, agrupado por pessoa: *Arthur fez…*, *John fez…* (commits, issues fechadas, PRs). Traduza mensagens técnicas para linguagem simples. Se nada mudou, diga isso em uma linha.
-3. **Para testar no celular** — o link do marco (campo `Link` da seção "Marco atual" do `docs/ROADMAP.md`), os outros links dos dados (versão web, APK) e se o último build passou. Se não há link, diga o que falta para ter.
+3. **Para testar no celular** — o link do marco (fixo, `https://arthurfjadecastro.github.io/towerdefense/teste/`, campo `Link` da seção "Marco atual" do `docs/ROADMAP.md`; o painel e o `testar` mostram também o estado da última checagem), os outros links dos dados (versão web, APK) e se o último build passou. Se não há link, diga o que falta para ter.
 4. **O que precisa fazer** — os itens abertos de quem está falando primeiro, depois os do outro, cada um com o link da issue.
 5. **Pendências e alertas** — decisões aguardando, bloqueios, alertas calculados. Diga quem destrava cada um.
 6. **Sugestão para hoje** — no máximo 3 itens, priorizando o que destrava o outro.

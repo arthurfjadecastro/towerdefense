@@ -1,5 +1,6 @@
 """Cenário rico da coleta do painel (#194): pedidos, PRs do John (pelo autor e pela marca),
 homologação, etiquetas restritas, comentário de fora da equipe, estrutura e dependências.
+Desde o #261, a linha do marco (`Branch` e `Link`) e a última execução do jogo nela.
 Desde o #211, o marco atual (Marco 1, etiqueta `marco-1`) no lugar da sprint: as issues do marco
 vêm pela consulta por etiqueta, que também traz um PR (ignorado) e uma história fechada.
 
@@ -17,7 +18,8 @@ from tools.esteira.pedidos import MARCADOR_RESPOSTA
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
 ARTHUR, JOHN = 'arthurfjadecastro', 'Johnmaycon15'
-MARCO = {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1', 'Objetivo': 'núcleo jogável'}
+MARCO = {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1', 'Objetivo': 'núcleo jogável',
+         'Branch': 'versao-em-teste/marco-1', 'Link': 'https://x/teste/'}  # #261: a linha do marco
 HOJE = date(2026, 12, 2)
 CRITERIOS = '## Critérios de aceite\n- [ ] funciona\n'
 
@@ -96,12 +98,13 @@ def respostas_do_cenario() -> dict:
         ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
             {'workflow_runs': [{'conclusion': 'failure', 'html_url': 'https://x/run'}]},
         ('GET', f'{R}/pages'): {'html_url': 'https://site'},
+        ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=versao-em-teste/marco-1'):
+            {'workflow_runs': [{'status': 'completed', 'conclusion': 'success', 'html_url': 'https://x/run/2'}]},
         ('GET', f'{R}/issues?labels=marco-1&state=all&per_page=100'): do_marco,
         ('GET', f'{R}/pulls?state=open&per_page=100'): prs,
         ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'): [p5, i11, p6],
         ('GET', f'{R}/issues?state=open&per_page=100'): abertas,
         ('GET', f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100'): [prs[4]],
-        ('GET', f'{R}/issues?labels=pronto-para-agente&state=open&per_page=100'): [i35],
         ('GET', f'{R}/issues?labels=refazer&state=open&per_page=100'): [prs[1]],
         ('GET', f'{R}/issues/5/comments?per_page=100'): [_resposta('Arthur', ARTHUR)],
         ('GET', f'{R}/issues/6/comments?per_page=100'): [_resposta('Arthur', 'estranho', assoc='NONE')],
@@ -125,7 +128,6 @@ def respostas_do_cenario() -> dict:
         ('GET', f'{R}/issues/35/sub_issues?per_page=100'): [],
         ('GET', f'{R}/issues/21/events?per_page=100'): _eventos(('refazer', JOHN)),
         ('GET', f'{R}/issues/24/events?per_page=100'): _eventos(('aprovado-arthur', JOHN)),
-        ('GET', f'{R}/issues/35/events?per_page=100'): _eventos(('pronto-para-agente', ARTHUR)),
     }
     return r
 

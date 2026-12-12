@@ -61,9 +61,12 @@ Use o GitHub só por `gh api` (REST): `gh issue`, `gh pr` e `gh repo` usam Graph
    gh api repos/<dono>/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
    ```
 
+   O estado da versão em teste também aparece no painel (linha `VERSÃO EM TESTE <link> · <estado>`) e no `testar`: diga isso à pessoa, para ela conferir sozinha depois. Isso não troca a espera abaixo: o link só está atualizado com a `publicar` em `success`.
+
    Consulte de novo a cada 30 a 60 segundos, por no máximo **20 minutos**. Duas checagens se chamam `testes`: a da esteira (rápida) e a do jogo (alguns minutos). A `publicar` só aparece depois que a `testes` do jogo termina, e só depende dela: ver tudo `completed` não basta.
    - **O link só está atualizado quando existe, para esse commit, a checagem de nome `publicar` com `conclusion` `success`.** Aí diga que passou e mostre o endereço (campo `Link`) e o código curto da versão: o rodapé da tela inicial mostra `v<versão> · <código curto>`. Depois do `success`, o site pode levar um ou dois minutos para mostrar a versão nova.
    - A `testes` do jogo com `failure`: a `publicar` nem roda (fica `skipped` ou não aparece) e o link continua na versão anterior. Diga isso. Leia o erro, conserte com um commit novo ou desfaça com `git revert <sha>`, envie e confira de novo. Nunca push forçado.
+   - A `testes` do jogo passou e a `publicar` terminou com `failure`: o defeito é da publicação, não do pedido. Não desfaça nem mexa no pedido. Diga à pessoa que o link continua na versão anterior e avise o Arthur. Causa conhecida: o fluxo de publicação mudou na versão principal e a branch do marco ainda não a recebeu (a saída da checagem diz "Destino inválido"); o conserto é trazer a versão principal para a branch do marco, pelo Arthur ou pelo agente do PC.
    - A `testes` da esteira com `failure`: não segura a publicação, mas precisa ser consertada também, com um commit novo.
    - Passaram 20 minutos sem `publicar` em `success`: pare de esperar e diga isso à pessoa, com o estado de cada checagem que você viu.
    - `cancelled` porque chegou um envio mais novo: confira o commit mais novo da branch do marco.
