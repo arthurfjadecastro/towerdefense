@@ -22,7 +22,7 @@
 - Jogar a fase "Praia de Troia" inteira: 3 rotas (A, B e C), 10 ondas, uns 13 minutos.
 - Treinar tropas de 2 a 10 unidades no castelo: infantaria, arqueiro e cavalaria.
 - Carregar de novo a última tropa (Repetir). Os presets saíram do Marco 1 (decisão do pedido #221).
-- A tropa comprada nasce no portão do castelo e espera ali até você mandá-la para outro lugar. Não há bandeira nesta versão (#233; veja "Onde a tropa nova fica", abaixo).
+- A tropa comprada espera na frente do castelo, a partir do portão, até você mandá-la para outro lugar. No Marco 1 não há bandeira nem regra de bandeira (#233, #252; veja "Onde a tropa nova fica", abaixo).
 - Selecionar uma tropa e mandá-la para outro lugar.
 - Construir torres nos 4 pontos de torre e evoluir cada uma duas vezes.
 - Começar a primeira onda e antecipar as seguintes.
@@ -37,7 +37,7 @@
 - O mapa vai até a borda de baixo da tela: não há mais faixa preta embaixo.
 - O castelo fica embaixo, no fim das três rotas, com a etiqueta **Castelo** na muralha, acima do portão. Toque no castelo para abrir o painel de treinar (a etiqueta some enquanto o painel está aberto).
 - A área do castelo é a meia-lua mais escura, com a borda clara, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. As tropas podem ficar nela; perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela (#201). Tocar no corpo do castelo (a muralha desenhada) abre o painel do castelo, mesmo com uma tropa selecionada (#225).
-- Não há bandeira no mapa nesta versão (#233). As tropas novas esperam no portão do castelo.
+- Não há bandeira nem regra de bandeira nesta versão (#233, #252). As tropas novas esperam na frente do castelo, a partir do portão.
 - Não há botão de castelo: o castelo é tocado direto no mapa.
 - Tocar num lugar vazio do mapa (a areia entre as rotas, o mar) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
 
@@ -65,7 +65,9 @@ Prepare a defesa antes: a partida começa com 1050 de Comida e 750 de Ouro e nã
 
 ### Onde a tropa nova fica
 
-Toda tropa comprada nasce no portão do castelo e fica parada ali até você mandá-la para algum lugar (veja "Mandar uma tropa para outro lugar"). Nesta versão não há bandeira (#233, pedido do John para simplificar o teste); se ela volta, depende da avaliação com outros jogadores.
+Toda tropa comprada espera na frente do castelo, a partir do portão, até você mandá-la para algum lugar (veja "Mandar uma tropa para outro lugar"). As que esperam ficam em fileiras de três lado a lado, que crescem para a frente, na direção das rotas. Cabem 15 tropas em cinco fileiras de três; da 16ª em diante, uma por fileira, pela coluna do meio. Cabem 19 esperando; a 20ª fica com duas unidades um pouco fora da rota do meio (caso raro, aceito). O castelo não cobre nenhuma tropa que espera. As fileiras para a frente valem só para quem espera no portão: tropa mandada para outro ponto da área do castelo se arruma como antes.
+
+No Marco 1 não há bandeira nem regra de bandeira (#252; a tela já não a mostrava desde o #233, pedido do John para simplificar o teste), e o registro da partida não tem mais a linha de movimentos da bandeira.
 
 ### Treinar uma tropa
 
@@ -187,7 +189,8 @@ Ao colar o registro, não precisa explicar nada: o número já diz. Anote só em
 ## O que mudou por último e pode surpreender
 
 - **A tropa em marcha não luta até chegar.** Andando, ela não ataca e não é atacada. As torres continuam atirando. Chegando, luta com quem estiver no alcance dela, o círculo que aparece ao selecioná-la (#142, #143, #145, #156).
-- **A tropa recém-comprada fica parada no portão** até você mandá-la (#233). Mandada, ela está em marcha até chegar: não defende no caminho.
+- **A tropa recém-comprada espera na frente do castelo, a partir do portão,** até você mandá-la (#233, #252). Mandada, ela está em marcha até chegar: não defende no caminho.
+- **Aviso para o teste: tropas esperando no portão e o alcance.** O alcance de uma tropa é medido do ponto que ela defende, que para todas as que esperam é o portão. Com quatro ou mais tropas esperando, as da frente ficam adiante desse alcance: a infantaria inimiga para na tropa da frente do meio e só ela luta. Na simulação (tropas de 10 infantarias, 5 infantarias inimigas pela rota do meio), essa tropa vence mas perde 7 ou 8 das 10 unidades e a luta dura cerca de três vezes mais; com as fileiras para trás, as tropas do portão lutavam juntas e não perdiam ninguém. A decisão sobre isso é do John (pedido #259).
 - **O arqueiro alcançado segura o inimigo** que encostou nele, um por arqueiro (#146).
 - **O inimigo sem bloqueio para e ataca** a unidade sua que estiver perto dele (#64). As lutas ficam mais duras.
 - **O arqueiro inimigo atira de longe**: tão longe quanto os seus arqueiros, mais que o dobro do alcance da sua infantaria. Tropa só de infantaria ou cavalaria, parada, apanha sem responder.
