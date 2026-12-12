@@ -35,6 +35,9 @@ var tropa_selecionada: int:
 		return _selecao.tropa
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
+## A água animada do cenário pintado (#255). Definir antes de entrar na árvore; `?agua=0` no link (ou
+## `--agua=0` no PC) também desliga. Fase sem cenário não tem água.
+var agua_ligada := true
 ## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
 var caminho_do_registro := ""
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
@@ -98,6 +101,7 @@ func _ready() -> void:
 
 	vista = VistaDoMapa.new()
 	vista.name = "Vista"
+	vista.agua_ligada = agua_ligada and AguaDoCenario.pedida()
 	add_child(vista)
 	vista.montar(_fase, partida.mapa)
 	folhas.carregar_todas()
@@ -193,9 +197,12 @@ func _process(delta: float) -> void:
 	desenho_de_tropas.receber_eventos(eventos)
 	desenho.receber_flechas(partida.projeteis.em_voo)
 	desenho_de_tropas.receber_flechas(partida.projeteis.em_voo)
+	var tempo_de_jogo := AnimacaoDaUnidade.tempo_de_jogo(partida.relogio)
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base,
-			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), delta)
+			tempo_de_jogo, delta)
+	# A água do cenário anda com o mesmo tempo das unidades: para na pausa, dobra em 2x.
+	vista.atualizar_cenario(tempo_de_jogo)
 	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)

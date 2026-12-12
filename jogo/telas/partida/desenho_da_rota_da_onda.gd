@@ -4,7 +4,8 @@ extends Node3D
 ## (a rota e a travessia do castelo), no eixo dela. Só desenha: quem decide quando mostrar e esconder é
 ## a tela. No molde do caminho da `DesenhoDaSelecao`: uma caixa por traço, criadas no primeiro uso e
 ## reaproveitadas, com a malha e o material (opaco e sem luz, como as rotas) compartilhados. Parado, sem
-## MultiMesh e sem trabalho por quadro.
+## MultiMesh e sem trabalho por quadro. Cada traço tem um contorno escuro fino, na mesma malha
+## (`ContornoEscuro`, #255): o creme some sobre a terra do mapa pintado.
 
 ## Comprimento de um traço e o vão entre dois seguidos, em u.
 const TRACO := 1.5
@@ -12,7 +13,7 @@ const VAO := 1.0
 const LARGURA := 0.6
 const ESPESSURA := 0.02
 ## A altura do centro dos traços: acima das rotas e das travessias, abaixo do caminho da seleção (0,06)
-## e do marco do portão (0,07).
+## e do marco do portão (0,07; em aro, com cenário, 0,075).
 const ALTURA := 0.045
 const COR := Color(0.93, 0.89, 0.72)
 
@@ -20,7 +21,7 @@ const COR := Color(0.93, 0.89, 0.72)
 var tracos_refeitos := 0
 
 var _mapa: Mapa
-var _malha: BoxMesh
+var _malha: ArrayMesh
 var _material: StandardMaterial3D
 var _tracos: Array[MeshInstance3D] = []
 ## A rota à vista (-1: nada à vista).
@@ -32,11 +33,8 @@ var _quantos := 0
 
 
 func _init() -> void:
-	_malha = BoxMesh.new()
-	_malha.size = Vector3(LARGURA, ESPESSURA, TRACO)
-	_material = StandardMaterial3D.new()
-	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_material.albedo_color = COR
+	_malha = ContornoEscuro.caixa_com_moldura(Vector3(LARGURA, ESPESSURA, TRACO), COR)
+	_material = ContornoEscuro.material()
 
 
 ## O mapa da partida: as rotas e o portão vêm dele. Montar de novo esquece a rota que estava à vista.

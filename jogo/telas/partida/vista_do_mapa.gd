@@ -23,6 +23,11 @@ const LARGURA_DA_BORDA_DO_CASTELO := 0.35
 const LADOS_DA_AREA_DO_CASTELO := 128
 ## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
 const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
+## Com cenário (#255), o disco liso do marco destoava sobre o calçamento pintado e sumia sobre a terra: o
+## marco vira um aro no chão, no mesmo lugar e com o mesmo raio de fora, uma faixa na cor do portão entre
+## duas escuras (`ContornoEscuro`), que aparece sobre a terra e o calçamento claro. Larguras em u, de fora
+## para dentro: escura, a do portão, escura.
+const LARGURAS_DO_ARO_DO_MARCO := [0.12, 0.12, 0.12]
 ## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem e esperam
 ## as tropas) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
@@ -50,11 +55,9 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## desenho, logo abaixo das tropas paradas no portão do jogo. Mostra que o castelo é
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
 ## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
-## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da
-## câmera, a partir da base da muralha (da arte de antes; a da arte em uso é `altura_da_etiqueta()`).
+## cobriria a ponta das travessias. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
 const TEXTO_DA_ETIQUETA := "Castelo"
 const LINHA_DA_ETIQUETA_NA_ARTE := 46
-const ALTURA_DA_ETIQUETA := LARGURA_DO_CASTELO / TAMANHO_DA_ARTE.x * (TAMANHO_DA_ARTE.y - LINHA_DA_ETIQUETA_NA_ARTE)
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -99,7 +102,11 @@ const Y_DA_BORDA_DO_CASTELO := 0.026
 ## onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
+## O marco: o disco liso (sem cenário) tem o centro em 0,07 e o alto em 0,08; o aro (com cenário) é plano,
+## em 0,075. Os dois ficam acima do alto da travessia vermelha dos avisos e do caminho da ordem (0,07) e
+## abaixo do marcador de vida (de 0,075 a 0,095), que o cobre quando aparece.
 const Y_DO_MARCO_DO_PORTAO := 0.07
+const Y_DO_ARO_DO_MARCO_DO_PORTAO := 0.075
 const Y_DO_PONTO_DE_TORRE := 0.15
 ## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
 const Y_DO_CHAO_PINTADO := 0.001
@@ -129,6 +136,12 @@ var cenario: CenarioPintado:
 		_cenario_dado_por_fora = true
 ## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
 var arte_do_castelo := ARTE_DO_CASTELO
+## A chave da água animada do cenário (#255), lida em `montar`: ligada, o chão pintado usa o shader da
+## água (se o cenário tem os dados dela); desligada, o material simples, sem shader. A tela a desliga com
+## `?agua=0` no link. Sem cenário, não faz nada.
+var agua_ligada := true
+## A água do chão pintado, ou nulo (água desligada, cenário sem água ou fase sem cenário).
+var agua: AguaDoCenario
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
 var etiqueta_do_castelo: Label3D
 
@@ -152,6 +165,7 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 		filho.queue_free()
 	_fase = fase
 	_mapa = mapa
+	agua = null
 	if not _cenario_dado_por_fora:
 		_cenario = _cenario_conferido(fase)
 	var ambiente := Environment.new()
@@ -181,9 +195,13 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas.
-	_disco(travessias if _cenario == null else self, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
-			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
+	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas,
+	# em aro.
+	if _cenario == null:
+		_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
+				Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
+	else:
+		_montar_o_marco_em_aro(fase)
 
 	_montar_castelo(fase)
 
@@ -209,6 +227,13 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	camera.far = 1000.0
 	camera.current = true
 	add_child(camera)
+
+
+## A tela chama a cada quadro com o tempo de jogo das unidades (`AnimacaoDaUnidade.tempo_de_jogo`): a
+## água anda com ele. Sem água, nada.
+func atualizar_cenario(tempo_de_jogo: float) -> void:
+	if agua != null:
+		agua.atualizar(tempo_de_jogo)
 
 
 ## O cenário da fase pelo id, se a geometria em que foi pintado é a da fase; senão, avisa (a mesma
@@ -424,7 +449,7 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 
 
 ## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
-## cima da câmera, a partir da base da muralha (`ALTURA_DA_ETIQUETA` na arte de antes).
+## cima da câmera, a partir da base da muralha (na arte de antes, sem cenário: 18 / 274 · (116 - 46)).
 func altura_da_etiqueta() -> float:
 	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
 
@@ -590,7 +615,10 @@ static func _retangulo(area: Rect2) -> PackedVector2Array:
 ## O chão pintado (#255): um plano no retângulo do cenário, a `Y_DO_CHAO_PINTADO`, com a textura da
 ## pintura de ponta a ponta (a UV (0, 0) no canto de x e z menores). Sem luz, sem filtro, sem repetição
 ## e com descarte de alfa: o plano fica no passo opaco, como o chão liso (com mistura de alfa ele iria
-## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance).
+## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance). Com a água ligada e
+## os dados dela no cenário, o material é o shader da água (`AguaDoCenario`), que dá a mesma cor fora da
+## água; senão, o material simples. O chão aparece desde o primeiro quadro, então o shader da água
+## compila ao abrir a partida, não no meio dela (não precisa do `AquecimentoDosMateriais`).
 func _montar_o_chao_pintado() -> void:
 	var r := _cenario.retangulo_do_chao
 	var cantos := _retangulo(r)
@@ -606,6 +634,21 @@ func _montar_o_chao_pintado() -> void:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var malha := ArrayMesh.new()
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if agua_ligada and _cenario.tem_agua():
+		agua = AguaDoCenario.new(_cenario)
+		malha.surface_set_material(0, agua.material)
+	else:
+		malha.surface_set_material(0, _material_simples_do_chao_pintado())
+	var chao := MeshInstance3D.new()
+	chao.name = "ChaoPintado"
+	chao.mesh = malha
+	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
+	add_child(chao)
+
+
+## O material do chão pintado sem a água: a pintura sem luz, sem filtro, sem repetição, com descarte de
+## alfa.
+func _material_simples_do_chao_pintado() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -614,12 +657,25 @@ func _montar_o_chao_pintado() -> void:
 	material.texture_repeat = false
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = LIMIAR_DO_ALFA_DA_PINTURA
-	malha.surface_set_material(0, material)
-	var chao := MeshInstance3D.new()
-	chao.name = "ChaoPintado"
-	chao.mesh = malha
-	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
-	add_child(chao)
+	return material
+
+
+## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de
+## `RAIO_DO_MARCO_DO_PORTAO`, plano, a `Y_DO_ARO_DO_MARCO_DO_PORTAO`. Uma malha, uma superfície, a cor por
+## vértice (`ContornoEscuro`).
+func _montar_o_marco_em_aro(fase: FichaFase) -> void:
+	var faixas := []
+	var fora := RAIO_DO_MARCO_DO_PORTAO
+	for i in LARGURAS_DO_ARO_DO_MARCO.size():
+		var dentro: float = fora - LARGURAS_DO_ARO_DO_MARCO[i]
+		faixas.append([dentro, fora, COR_DO_PORTAO if i == 1 else ContornoEscuro.COR])
+		fora = dentro
+	var marco := MeshInstance3D.new()
+	marco.name = "MarcoDoPortao"
+	marco.mesh = ContornoEscuro.aneis(faixas)
+	marco.material_override = ContornoEscuro.material()
+	marco.position = Vector3(fase.portao.x, Y_DO_ARO_DO_MARCO_DO_PORTAO, fase.portao.y)
+	add_child(marco)
 
 
 ## O disco de arenito de cada ponto de torre da ficha (a pintura não os tem): um sprite deitado no chão

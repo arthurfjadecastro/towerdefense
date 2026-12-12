@@ -795,7 +795,7 @@ func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> v
 	assert_gt(_cobertos_por_alvo(tocha_na_torre, alvos)["torre"], 0, "a tocha à frente do ponto de torre")
 	var tocha_no_portao := _enfeite_de_teste(tela, "tocha.png", 37, Vector2(0, 37.1))
 	assert_gt(_cobertos_por_alvo(tocha_no_portao, alvos)["portão do castelo"], 0, "a tocha no portão do desenho")
-	var tenda_na_etiqueta := _enfeite_de_teste(tela, "tenda_a.png", 49, Vector2(0, 37.2))
+	var tenda_na_etiqueta := _enfeite_de_teste(tela, "tenda_b.png", 47, Vector2(0, 37.2))
 	assert_gt(_cobertos_por_alvo(tenda_na_etiqueta, alvos)["etiqueta"], 0, "a tenda sobre a etiqueta")
 	# As tropas paradas no portão: a tenda à frente delas cobre; atrás, na tela também, mas não cobre.
 	var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(fase.portao))

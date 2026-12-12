@@ -61,6 +61,9 @@ const QUADROS_PARADO := 5
 ## ficam fora desta conta: são uma reserva que cresce até o pico de uso, e o pico muda com o equilíbrio;
 ## o teste soma as criadas e confere que não passam do pico amostrado (`Picos.linhas_ate_o_atirador`). Um
 ## nó a mais do que isso no fim é nó sem dono.
+## No #255 (legibilidade sobre o mapa pintado) o traço, a faixa e a linha ganharam um contorno escuro, mas
+## na mesma malha da peça (`ContornoEscuro`, cor por vértice): cada um continua sendo um nó, e a conta
+## continua 26 + 6 - 1 = 31.
 const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 31
 
 var _vp: SubViewport

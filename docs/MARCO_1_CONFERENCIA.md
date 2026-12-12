@@ -142,7 +142,7 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 | Torre contra arqueiro | A torre ataca mais rápido (§9) | Mesmo intervalo; a vantagem são as flechas por disparo | Decisão #148 |
 | 2ª evolução da torre | Exige a 2ª era; efeito pendente (§9) | Sem era no Marco 1; terceira flecha | Decisões #68 e #58 |
 | Ordem de mover | Tropa pode lutar no caminho (§5.3, §11.5) | Vai até o destino sem lutar; chegando, luta | Decisões #142, #143, #145, #156 |
-| Arte e som | Personagens, cenário, som | Formas simples, sem som | Fora do Marco 1 (`MVP_ESCOPO.md`, seção 5) |
+| Arte e som | Personagens, cenário, som | Personagens e castelo com arte provisória (#197); mapa pintado (#255, seção 6); torres construídas em formas simples; sem som | Fora do Marco 1 (`MVP_ESCOPO.md`, seção 5) |
 | Ficha sem uso | — | `fraco_arqueiro_3` existe e nenhuma onda usa | Lista das ondas do #80 |
 
 ---
@@ -170,3 +170,32 @@ O GDD que está no repositório é a v0.10 sem as decisões de dezembro. O GDD c
 | `Projeteis.avancar` devolve uma lista que só os testes usam | **Já não vale:** desde a T7 a partida usa essa lista para avisar as flechadas de longe |
 | Arqueiro com vida 90 | É o número da tabela de status v0 (PR #55); não há diferença entre os dados e a tabela. Mudou no #209: 81 (−10%), nos dados e na tabela |
 | Efeitos de jogo para avaliar no teste | Dá para "bater e sair" com ordens repetidas (aceito no #143 e no #156); a tropa recém-comprada espera no portão até ser mandada e, mandada, não defende até chegar; o #64 deixou as lutas mais difíceis; o arqueiro inimigo (7 u em linha reta) castiga tropa corpo a corpo parada |
+
+---
+
+## 6. O cenário pintado da Praia de Troia (#255)
+
+O mapa da fase de verdade passou a ser um cenário pintado. Nenhuma regra de jogo mudou. Os caminhos de teste são relativos a `jogo/testes/`, e todo arquivo citado existe nesta branch.
+
+- **O que foi construído:**
+  - o chão pintado no lugar do chão, do mar, das rotas, da área do castelo e das travessias lisos (ficam escondidos; o fundo é a cor de reserva, a grama média da pintura, que aparece nas laterais de tela larga);
+  - o castelo novo, com a etiqueta **Castelo** na muralha;
+  - o disco de arenito em cada ponto de torre, no lugar da ficha;
+  - os enfeites: duas tochas ao lado do portão e uma tenda à esquerda. A tenda da direita saiu porque cobria uma tropa parada no fim da rota da direita; a arte dela não entrou no projeto;
+  - a água animada do rio, da cachoeira e do riacho, que acompanha o relógio da partida (para na pausa, anda em dobro no 2x) e pode ser desligada com `?agua=0` no link;
+  - contorno e faixa nos textos da barra do topo, contorno na rota tracejada do chamador da onda, nos círculos de alcance e nos avisos, e o marco do portão em aro.
+- **Decisões que valem:**
+  - o desenho e o registro de origem das artes estão em `docs/superpowers/specs/2026-12-12-mapa-pintado-design.md` e em `jogo/arte/cenarios/praia_de_troia/LEIAME.md`;
+  - a pintura vale para a geometria de hoje (rotas, portão, limites, castelo e largura da rota): se algo disso mudar, a trava avisa e a pintura precisa ser refeita. Os pontos de torre não entram na trava, porque os discos são sprites desenhados por cima;
+  - se a geometria da fase não bate com a do cenário, a vista avisa e desenha a fase lisa, como antes;
+  - as fases dos testes automáticos continuam com o desenho liso;
+  - em tablet, as laterais mostram o verde liso de reserva, com a emenda visível (polimento no #222);
+  - as torres construídas e as tropas não mudaram; a torre de nível 1, marrom, some um pouco sobre a terra.
+- **Testes:**
+  - `arte/test_artes_do_cenario.gd`: medidas, importação e que a importação não muda pixel;
+  - `dados/test_cenario_da_praia.gd`: a trava da geometria;
+  - `telas/partida/test_cenario_pintado.gd`: o chão pintado, a reserva, a cobertura de 1440 a 3000 e a recusa do cenário que não bate;
+  - `telas/partida/test_castelo_no_mapa.gd`: o castelo, os discos e que os enfeites não cobrem tropas, rotas nem pontos de torre;
+  - `telas/partida/test_agua_do_cenario.gd`: o shader, os dados da água, o ritmo, a chave `?agua=0` e que a água não cai sobre rota, portão ou ponto de torre;
+  - `telas/partida/test_legibilidade_sobre_o_cenario.gd`: o contraste do que se desenha por cima da pintura, o marco do portão e a barra do topo.
+- **Não medido:** o custo da água num celular de verdade. O guia de teste diz como medir: uma partida com água, outra com `?agua=0`, e comparar os quadros por segundo do registro.

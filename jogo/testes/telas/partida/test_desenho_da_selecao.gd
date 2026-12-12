@@ -29,7 +29,8 @@ func test_o_raio_e_um_disco_translucido_no_chao() -> void:
 	assert_eq(disco.position.z, -4.0)
 	assert_gt(disco.position.y, VistaDoMapa.Y_DA_BORDA_DO_CASTELO, "acima da área do castelo e da borda dela")
 	var material := disco.material_override as StandardMaterial3D
-	assert_eq(material.albedo_color, Color(1, 1, 1, 0.22))
+	# O véu é o miolo da malha (com o aro, #255), a cor por vértice.
+	assert_true(ContornoEscuro.cor_do_miolo(disco.mesh).is_equal_approx(ContornoEscuro.em_8_bits(Color(1, 1, 1, 0.22))))
 	assert_eq(material.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED)
 	assert_ne(material.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED)
 
@@ -44,10 +45,15 @@ func test_o_caminho_vira_uma_faixa_de_0_4_entre_os_pontos() -> void:
 		if filho.visible and filho.name.begins_with("Faixa"):
 			faixas.append(filho)
 	assert_eq(faixas.size(), 2)
-	assert_almost_eq((faixas[0].mesh as BoxMesh).size, Vector3(0.4, 0.02, 2.0), Vector3.ONE * 0.001)
+	# A malha tem 1 u de comprimento (e o contorno dos lados, #255); a faixa a estica pela escala.
+	var caixa := faixas[0].mesh.get_aabb()
+	assert_almost_eq(caixa.size.x, 0.4 + 2.0 * ContornoEscuro.LARGURA, 0.001, "0,4 e o contorno dos dois lados")
+	assert_almost_eq(caixa.size.y, 0.02, 0.001)
+	assert_almost_eq(caixa.size.z * faixas[0].scale.z, 2.0, 0.001)
 	assert_almost_eq(faixas[0].position.x, 0.0, 0.001)
 	assert_almost_eq(faixas[0].position.z, -6.0, 0.001)
-	assert_eq((faixas[0].material_override as StandardMaterial3D).albedo_color, Color(1, 0.9, 0.2, 0.8))
+	assert_true(ContornoEscuro.cor_do_miolo(faixas[0].mesh).is_equal_approx(ContornoEscuro.em_8_bits(Color(1, 0.9, 0.2, 0.8))),
+			"o amarelo translúcido de sempre")
 
 
 func test_esconder_o_caminho_e_mostrar_outro_menor_reaproveita_as_pecas() -> void:

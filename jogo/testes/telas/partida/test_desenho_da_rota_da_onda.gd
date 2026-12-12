@@ -110,7 +110,8 @@ func test_cada_traco_segue_a_direcao_do_trecho_e_cabe_na_faixa_da_rota() -> void
 			var direcao := linha[trecho].direction_to(linha[trecho + 1])
 			var ao_longo := traco.global_basis.z
 			assert_almost_eq(absf(Vector2(ao_longo.x, ao_longo.z).normalized().dot(direcao)), 1.0, 0.0001, "rota %d, traço %d alinhado" % [rota, k])
-			var tamanho := (traco.mesh as BoxMesh).size
+			# O miolo do traço (o contorno, #255, fica por fora, na mesma malha).
+			var tamanho := Vector3(DesenhoDaRotaDaOnda.LARGURA, DesenhoDaRotaDaOnda.ESPESSURA, DesenhoDaRotaDaOnda.TRACO)
 			for canto in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
 				var no_mundo: Vector3 = traco.global_transform * (canto * tamanho / 2.0)
 				var ponto := Vector2(no_mundo.x, no_mundo.z)
