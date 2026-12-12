@@ -7,7 +7,8 @@ from tools.esteira.homologacao import (
     RegistroParcial, questionario, registrar)
 from tools.esteira.regras import Homologacao
 
-R = 'repos/arthurfjadecastro/towerdefense'
+REPO = 'arthurfjadecastro/towerdefense'
+R = f'repos/{REPO}'
 ARTHUR = 'arthurfjadecastro'
 JOHN = 'Johnmaycon15'
 
@@ -27,9 +28,15 @@ def hom(pessoa='Arthur', veredito='homologo', login='arthurfjadecastro', comenta
                        '2026-12-01T10:00:00Z')
 
 
-def gh_pr(extra=None, sha='abc123'):
-    """GitHub falso com o PR #7 existente (registrar lê a versão testada do PR)."""
-    r = {('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': sha}}}
+def gh_pr(extra=None, sha='abc123', ref=None):
+    """GitHub falso com o PR #7 existente (registrar lê a versão testada do PR).
+
+    `ref`: a branch de origem do PR (`head.ref`), vinda deste repositório; sem ela, o campo não vem."""
+    dados = {'number': 7, 'head': {'sha': sha}}
+    if ref is not None:
+        dados = {'number': 7, 'head': {'sha': sha, 'ref': ref, 'repo': {'full_name': REPO}},
+                 'base': {'repo': {'full_name': REPO}}}
+    r = {('GET', f'{R}/pulls/7'): dados}
     r.update(extra or {})
     return FakeGitHub(r)
 
@@ -228,6 +235,138 @@ class TestVersaoEIdentidade(unittest.TestCase):
         self.assertIn('agente do PC', acoes[0])
         registrar(gh, 7, hom(), 'agente', ambiente={})
         self.assertTrue(escritas(gh))
+
+
+MARCO = 'versao-em-teste/marco-1'
+HOMOLOGADO = ('POST', f'{R}/issues/7/labels', {'labels': ['homologado']})
+COMENTARIOS = ('GET', f'{R}/issues/7/comments?per_page=100')
+
+
+def no_pr(pessoa, login, veredito='homologo', sha='abc123'):
+    """Comentário de homologação já registrado no PR #7."""
+    return {'body': formatar_comentario(Homologacao(pessoa, login, veredito, {}, '', '2026-12-01T09:00:00Z', sha)),
+            'user': {'login': login}}
+
+
+def gh_marco(extra=None, conta=JOHN):
+    """O PR #7 do marco, numa sessão com a conta `conta` (no PR do marco, a etiqueta exige a conta conferida)."""
+    return gh_pr({('GET', 'user'): {'login': conta}, **(extra or {})}, ref=MARCO)
+
+
+class TestPrDoMarco(unittest.TestCase):
+    """#261: no PR do marco (branch `versao-em-teste/...` do próprio repositório), a homologação do Arthur
+    e a do John valem as duas, mesmo com trabalho do John no PR; a marca `homologado` só entra com as
+    duas positivas na versão atual. Nos outros PRs, nada muda."""
+
+    def test_john_homologa_o_pr_do_marco_com_trabalho_dele(self):
+        gh = gh_marco({COMENTARIOS: [no_pr('Arthur', ARTHUR)]})
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('Marcado como homologado.', acoes)
+        self.assertFalse([a for a in acoes if 'não vale' in a])
+
+    def test_arthur_homologa_o_pr_do_marco_com_trabalho_do_john(self):
+        gh = gh_marco({COMENTARIOS: [no_pr('John', JOHN)]}, conta=ARTHUR)
+        acoes = registrar(gh, 7, hom(), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('Marcado como homologado.', acoes)
+
+    def test_so_uma_registra_e_diz_quem_falta(self):
+        for pessoa, login, falta in (('John', JOHN, 'Arthur'), ('Arthur', ARTHUR, 'John')):
+            with self.subTest(pessoa=pessoa):
+                gh = gh_marco(conta=login)
+                acoes = registrar(gh, 7, hom(pessoa=pessoa, login=login), 'john')
+                self.assertNotIn(HOMOLOGADO, gh.chamadas)
+                self.assertEqual(acoes, ['Homologação registrada no PR.',
+                                         f'A marca de homologado entra quando as duas homologações estiverem na '
+                                         f'versão atual: falta a homologação do {falta} na versão atual.'])
+
+    def test_a_do_outro_de_versao_antiga_nao_conta(self):
+        gh = gh_marco({COMENTARIOS: [no_pr('Arthur', ARTHUR, sha='velha')]})
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertNotIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('falta a homologação do Arthur na versão atual', acoes[-1])
+
+    def test_nao_do_outro_na_versao_atual_nao_marca(self):
+        gh = gh_marco({COMENTARIOS: [no_pr('Arthur', ARTHUR, veredito='nao')]})
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertNotIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('o Arthur não homologou a versão atual', acoes[-1])
+
+    def test_a_do_outro_na_segunda_pagina_dos_comentarios_conta(self):
+        comuns = [{'body': 'comentário', 'user': {'login': ARTHUR}}] * 100
+        gh = gh_marco({COMENTARIOS: comuns, ('GET', f'{COMENTARIOS[1]}&page=2'): [no_pr('Arthur', ARTHUR)]})
+        registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+
+    def test_ressalvas_do_john_no_marco_contam_e_viram_issue(self):
+        gh = gh_marco({COMENTARIOS: [no_pr('Arthur', ARTHUR)]})
+        registrar(gh, 7, hom(pessoa='John', login=JOHN, veredito='ressalvas', comentario='ouro demais'), 'john')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+        self.assertTrue([d for m, c, d in gh.chamadas if (m, c) == ('POST', f'{R}/issues')])
+
+    def test_pr_comum_do_john_continua_como_hoje(self):
+        for ref in ('marco-1/a14-sem-bandeira-nas-regras', 'versao-em-teste', None):
+            with self.subTest(ref=ref):
+                gh = gh_pr(ref=ref)
+                acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+                self.assertNotIn(HOMOLOGADO, gh.chamadas)
+                self.assertIn('Esta homologação não vale para este PR: só o Arthur homologa trabalho do John.',
+                              acoes)
+                self.assertNotIn(COMENTARIOS[:2], [c[:2] for c in gh.chamadas])  # PR comum: não lê comentários
+
+    def test_pr_comum_do_agente_marca_com_uma_so(self):
+        gh = gh_pr(ref='processo/x')
+        registrar(gh, 7, hom(pessoa='John', login=JOHN), 'agente')
+        self.assertIn(HOMOLOGADO, gh.chamadas)
+
+    def test_pr_de_fork_com_a_branch_do_marco_e_comum(self):
+        gh = gh_pr(ref=MARCO)
+        gh.respostas[('GET', f'{R}/pulls/7')]['head']['repo'] = {'full_name': 'estranho/towerdefense'}
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertNotIn(HOMOLOGADO, gh.chamadas)
+        self.assertIn('Esta homologação não vale para este PR: só o Arthur homologa trabalho do John.', acoes)
+
+    def test_conta_conhecida_contradiz_pessoa_no_marco_recusa(self):
+        for login, pessoa in ((JOHN, 'Arthur'), (ARTHUR, 'John')):
+            with self.subTest(login=login):
+                gh = gh_pr({('GET', 'user'): {'login': login}}, ref=MARCO)
+                acoes = registrar(gh, 7, hom(pessoa=pessoa), 'john')
+                self.assertEqual(escritas(gh), [])
+                self.assertIn('Nada foi registrado', acoes[0])
+
+    def test_sem_conferir_a_conta_registra_mas_nao_marca(self):
+        for resposta in (GitHubIndisponivel('sem rede'), None, {}):
+            with self.subTest(resposta=resposta):
+                gh = gh_pr({('GET', 'user'): resposta, COMENTARIOS: [no_pr('Arthur', ARTHUR)]}, ref=MARCO)
+                acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+                self.assertTrue([c for c in gh.chamadas if c[:2] == ('POST', f'{R}/issues/7/comments')])
+                self.assertNotIn(HOMOLOGADO, gh.chamadas)
+                self.assertEqual(acoes, [
+                    'Homologação registrada no PR.',
+                    'A marca de homologado não entrou: não deu para conferir a conta do GitHub desta sessão. '
+                    'Ela entra quando o outro homologar ou numa próxima tentativa.'])
+
+    def test_comentarios_no_teto_registra_mas_nao_marca(self):
+        from tools.esteira.github import TETO_DE_PAGINAS
+        comum = {'body': 'comentário', 'user': {'login': ARTHUR}}
+        extra = {COMENTARIOS: [no_pr('Arthur', ARTHUR)] + [comum] * 99}
+        for n in range(2, TETO_DE_PAGINAS + 1):
+            extra[('GET', f'{COMENTARIOS[1]}&page={n}')] = [comum] * 100
+        gh = gh_marco(extra)
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john')
+        self.assertTrue([c for c in gh.chamadas if c[:2] == ('POST', f'{R}/issues/7/comments')])
+        self.assertNotIn(HOMOLOGADO, gh.chamadas)
+        self.assertEqual(acoes, [
+            'Homologação registrada no PR.',
+            'A marca de homologado não entrou: não deu para ler todos os comentários do PR. '
+            'Ela entra quando o outro homologar ou numa próxima tentativa.'])
+
+    def test_agente_do_pc_nao_homologa_o_pr_do_marco(self):
+        gh = gh_pr(ref=MARCO)
+        acoes = registrar(gh, 7, hom(pessoa='John', login=JOHN), 'john', ambiente={'TD_AGENTE': '1'})
+        self.assertEqual(gh.chamadas, [])
+        self.assertIn('agente do PC', acoes[0])
 
 
 def hom_bruta(dados, login, assoc=None):

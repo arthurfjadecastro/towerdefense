@@ -12,10 +12,10 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from tools.esteira.acoes import (PedidoRecusado, RefinoRecusado, aprovar, criar_issue, pedir, refinar,
+from tools.esteira.acoes import (PedidoRecusado, RefinoRecusado, aprovar, criar_issue, data_da_cabeca, pedir, refinar,
                                  registrar_decisao, responder)
 from tools.esteira.configurar import configurar
-from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
+from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto, todos_os_commits_do_pr
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (AVISO_SEM_BUILD, AVISO_SEM_LINK, alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
@@ -24,7 +24,7 @@ from tools.esteira.painel import (AVISO_SEM_BUILD, AVISO_SEM_LINK, alertas_de_pr
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
-from tools.esteira.regras import ETAPAS, LABELS_MARCO, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, nome_do_marco, origem_do_pr, ultimo_commit_em
+from tools.esteira.regras import ETAPAS, LABELS_MARCO, Homologacao, chave_prioridade, UmaHistoriaPorPR, issues_citadas, nivel_de, nome_do_marco, origem_do_pr
 
 RAIZ = Path(__file__).resolve().parents[2]
 ROADMAP = RAIZ / 'docs' / 'ROADMAP.md'
@@ -169,8 +169,7 @@ BRASILIA = timezone(timedelta(hours=-3), 'Brasília')  # fixo: a nuvem roda em U
 
 def _linha_versao(gh, n: int) -> str:
     sha = ((gh.get(f'repos/{gh.repo}/pulls/{n}') or {}).get('head') or {}).get('sha') or ''
-    commits = gh.get(f'repos/{gh.repo}/pulls/{n}/commits?per_page=100') or []
-    quando = ultimo_commit_em(commits)
+    quando = data_da_cabeca(gh, sha)  # #261: a lista de commits pode parar nos 250 primeiros
     hora = quando.astimezone(BRASILIA).strftime('%Y-%m-%d %H:%M (Brasília)') if quando else 'data desconhecida'
     return f'Versão em teste: {sha[:7] or "desconhecida"} (último commit em {hora})'
 
@@ -228,8 +227,9 @@ def _cmd_homologar(gh, args) -> int:
     try:
         historia_do_pr(gh, args.pr)  # recusa PR com mais de uma história, antes de qualquer escrita
         dados_pr = gh.get(f'repos/{gh.repo}/pulls/{args.pr}') or {}
-        origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits?per_page=100') or [],
-                              autor_pr=(dados_pr.get('user') or {}).get('login'))
+        origem = origem_do_pr(todos_os_commits_do_pr(gh, args.pr),
+                              autor_pr=(dados_pr.get('user') or {}).get('login'),
+                              head_sha=(dados_pr.get('head') or {}).get('sha'))
         h = Homologacao(pessoa, '', veredito, criterios, comentario,
                         datetime.now(timezone.utc).isoformat())
         acoes = registrar(gh, args.pr, h, origem, sha_testado=args.sha.strip())

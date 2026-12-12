@@ -3,20 +3,21 @@ import os
 import re
 from datetime import datetime, timezone
 
-from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.github import GitHubIndisponivel, ListaIncompleta, todas_as_paginas, todos_os_commits_do_pr
 from tools.esteira.homologacao import (PESSOA_DA_CONTA, RegistroParcial, _conta_atual, _remover_label,
                                        da_equipe, dados_da_equipe, ler_homologacoes, login_do_autor)
 from tools.esteira.pedidos import (MARCADOR_DECISAO, Resposta, _canonico, dependencias, estado,
                                    formatar_registro, formatar_resposta, ler_pedido, ler_registros,
                                    ler_respostas)
 from tools.esteira.regras import (ARTHUR, LABELS_NIVEL, LABELS_PRIORIDADE, LABELS_ETAPA, LABELS_TAMANHO, LABELS_TIPO,
-                                  data_iso, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
+                                  data_iso, e_pr_do_marco, nivel_de, origem_do_pr, pode_fazer_merge, suite_verde,
                                   ultimas_por_pessoa, ultimo_commit_em, validar_refino)
 
 LABEL_APROVADO = 'aprovado-arthur'
 AVISO_SEM_MARCAS = ('O GitHub não aplicou as marcas (decisao/prioridade): confira se a conta tem '
                     'acesso de escrita')
 MARCADO = "Marcado. Para concluir o merge, diga 'aprovar' no PC."
+NAO_LEU_TUDO = 'Ainda não dá para fazer o merge: não deu para ler todos os {} do PR; nada foi alterado.'
 
 
 def criar_issue(gh, tipo: str, titulo: str, descricao: str, criterios: list[str],
@@ -47,7 +48,7 @@ def quem_aprovou(gh, pr: int, labels_atuais: set[str] | None = None,
     if LABEL_APROVADO not in labels_atuais:
         return None
     ultimo = None
-    for e in gh.get(f'{base}/issues/{pr}/events?per_page=100') or []:
+    for e in todas_as_paginas(gh, f'{base}/issues/{pr}/events?per_page=100'):  # #261: o marco é longo
         if e.get('event') == 'labeled' and (e.get('label') or {}).get('name') == LABEL_APROVADO:
             ultimo = e
     if ultimo is None:
@@ -57,6 +58,13 @@ def quem_aprovou(gh, pr: int, labels_atuais: set[str] | None = None,
         if quando is None or quando <= depois_de:
             return None
     return (ultimo.get('actor') or {}).get('login')
+
+
+def data_da_cabeca(gh, sha: str) -> datetime | None:
+    """Data (do committer) do commit `sha`, a cabeça do PR; None se não vier ou não tiver data."""
+    if not sha:
+        return None
+    return ultimo_commit_em([gh.get(f'repos/{gh.repo}/commits/{sha}') or {}])
 
 
 def _login_confirmado(gh) -> bool:
@@ -80,19 +88,27 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
         return f'Não encontrei o PR #{pr}.'
     sha = (dados.get('head') or {}).get('sha', '')
     runs = (gh.get(f'{base}/commits/{sha}/check-runs') or {}).get('check_runs', [])
-    commits = gh.get(f'{base}/pulls/{pr}/commits?per_page=100') or []
-    comentarios = gh.get(f'{base}/issues/{pr}/comments?per_page=100') or []
+    commits = todos_os_commits_do_pr(gh, pr)
+    try:
+        comentarios = todas_as_paginas(gh, f'{base}/issues/{pr}/comments?per_page=100')
+    except ListaIncompleta:  # um "não homologo" depois do teto não seria visto (#261)
+        return NAO_LEU_TUDO.format('comentários')
     labels = {l.get('name') for l in dados.get('labels', [])}
-    # A marca só vale se veio depois do commit mais novo; sem datas, não dá para conferir.
-    commit_mais_novo = ultimo_commit_em(commits)
-    aprovado_por = quem_aprovou(gh, pr, labels, commit_mais_novo) if commit_mais_novo else None
+    # A marca só vale se veio depois do commit da cabeça do PR (a lista de commits pode parar nos 250
+    # primeiros, #261); sem a data dele, não dá para conferir.
+    commit_mais_novo = data_da_cabeca(gh, sha)
+    try:
+        aprovado_por = quem_aprovou(gh, pr, labels, commit_mais_novo) if commit_mais_novo else None
+    except ListaIncompleta:
+        return NAO_LEU_TUDO.format('eventos')
     identidade = _login_confirmado(gh)
     if identidade:  # o "ok" do Arthur na conversa vale, com a conta conferida
         aprovado_por = ARTHUR
-    origem = origem_do_pr(commits, autor_pr=(dados.get('user') or {}).get('login'))
+    origem = origem_do_pr(commits, autor_pr=(dados.get('user') or {}).get('login'), head_sha=sha)
     avisos: list[str] = []  # homologações de conta fora da equipe não entram (R3)
     ok, motivo = pode_fazer_merge(origem, ler_homologacoes(comentarios, avisos),
-                                  aprovado_por, suite_verde(runs), head_sha=sha)
+                                  aprovado_por, suite_verde(runs), head_sha=sha,
+                                  pr_do_marco=e_pr_do_marco(dados))
     extra = ''.join(f' {a}' for a in avisos)
     if not ok:
         nota = '' if identidade else (' Não consegui confirmar que esta conta do GitHub é a do Arthur, '

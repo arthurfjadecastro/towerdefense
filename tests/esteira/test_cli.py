@@ -512,12 +512,71 @@ class TestCli(unittest.TestCase):
             ('GET', f'{R}/pulls/7/commits?per_page=100'): [
                 {'commit': {'committer': {'date': '2026-12-01T10:00:00Z'}}},
                 {'commit': {'committer': {'date': '2026-12-01T12:30:00Z'}}}],
+            ('GET', f'{R}/commits/abcdef1234567'): {'commit': {'committer': {'date': '2026-12-01T12:30:00Z'}}},
             ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
         codigo, out = rodar(['questionario', '--pr', '7'], gh)
         self.assertEqual(codigo, 0)
         # 12:30 UTC = 09:30 em Brasília, qualquer que seja o fuso da máquina
         self.assertIn('Versão em teste: abcdef1 (último commit em 2026-12-01 09:30 (Brasília))', out)
         self.assertLess(out.index('Versão em teste'), out.index('Torre atira'))
+
+    def test_questionario_versao_em_teste_e_a_data_da_cabeca_do_pr(self):
+        """#261: o GitHub lista só os 250 primeiros commits; a data vem do commit da cabeça do PR."""
+        def c(dia, hora):
+            return {'commit': {'committer': {'date': f'2026-12-{dia:02d}T{hora:02d}:00:00Z'}}}
+        commits = f'{R}/pulls/7/commits?per_page=100'
+        gh = FakeGitHub({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'closes #12', 'head': {'sha': 'abcdef1234567'}},
+            ('GET', commits): [c(1, 10)] * 100,
+            ('GET', f'{commits}&page=2'): [c(2, 10)] * 100,
+            ('GET', f'{commits}&page=3'): [c(2, 11)] * 50,
+            ('GET', f'{R}/commits/abcdef1234567'): c(3, 15),
+            ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Versão em teste: abcdef1 (último commit em 2026-12-03 12:00 (Brasília))', out)
+        self.assertFalse([c for _, c, _ in gh.chamadas if '/pulls/7/commits' in c])  # a lista não é lida
+
+    def test_homologar_lista_de_commits_incompleta_faz_o_pr_ser_do_john(self):
+        """#261: PR comum com 300 commits do Arthur; a lista para nos 250 e não chega à cabeça."""
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok', 'veredito': 'homologo'}, f)
+            commits = f'{R}/pulls/7/commits?per_page=100'
+            def cs(inicio, n):
+                return [{'sha': f'c{k}', 'commit': {'author': {'name': 'ravin'}, 'message': 'x'}}
+                        for k in range(inicio, inicio + n)]
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1', 'ref': 'processo/x'},
+                                          'user': {'login': 'arthurfjadecastro'}},
+                ('GET', commits): cs(0, 100), ('GET', f'{commits}&page=2'): cs(100, 100),
+                ('GET', f'{commits}&page=3'): cs(200, 50)}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq,
+                                 '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('só o Arthur homologa trabalho do John', out)
+        self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def test_homologar_origem_enxerga_o_john_na_segunda_pagina(self):
+        """#261: num PR comum, um `Feito-por: John` na página 2 dos commits faz o PR ser do John."""
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok', 'veredito': 'homologo'}, f)
+            commits = f'{R}/pulls/7/commits?per_page=100'
+            arthur = {'commit': {'author': {'name': 'ravin'}, 'message': 'x'}}
+            john = {'commit': {'author': {'name': 'Claude'}, 'message': 'x\n\nFeito-por: John'}}
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1', 'ref': 'processo/x'},
+                                          'user': {'login': 'arthurfjadecastro'}},
+                ('GET', commits): [arthur] * 100,
+                ('GET', f'{commits}&page=2'): [arthur] * 49 + [john]}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq,
+                                 '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('só o Arthur homologa trabalho do John', out)
+        self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
 
     def test_homologar_arquivo_ruim(self):
         gh = FakeGitHub({}, repo=REPO)
@@ -583,6 +642,52 @@ class TestCli(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn('só o Arthur homologa trabalho do John', out)
         self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def _homologar_o_marco(self, pessoa, ja_no_pr):
+        """Homologa o PR do marco (commits `Feito-por: John`) com `ja_no_pr` já registradas: (pessoa, login)."""
+        from tools.esteira.homologacao import formatar_comentario
+        from tools.esteira.regras import Homologacao
+        comentarios = [{'body': formatar_comentario(Homologacao(p, l, 'homologo', {}, '', '2026-12-01T09:00:00Z',
+                                                                'abcdef1')), 'user': {'login': l}}
+                       for p, l in ja_no_pr]
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok', 'veredito': 'homologo'}, f)
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'user': {'login': 'arthurfjadecastro'},
+                                          'head': {'sha': 'abcdef1', 'ref': 'versao-em-teste/marco-1',
+                                                   'repo': {'full_name': REPO}},
+                                          'base': {'repo': {'full_name': REPO}}},
+                ('GET', f'{R}/pulls/7/commits?per_page=100'): [
+                    {'commit': {'author': {'name': 'Claude'}, 'message': 'Ouro +30%\n\nFeito-por: John'}}],
+                ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios,
+                ('GET', 'user'): {'login': {'Arthur': 'arthurfjadecastro', 'John': 'Johnmaycon15'}[pessoa]}},
+                repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', pessoa, '--respostas', arq,
+                                 '--sha', 'abcdef1'], gh)
+        return codigo, out, gh
+
+    def test_homologar_pr_do_marco_com_trabalho_do_john_vale_para_os_dois(self):
+        """#261: no PR do marco, a homologação do John vale mesmo com commits `Feito-por: John`."""
+        for pessoa, outro in (('John', ('Arthur', 'arthurfjadecastro')), ('Arthur', ('John', 'Johnmaycon15'))):
+            with self.subTest(pessoa=pessoa):
+                codigo, out, gh = self._homologar_o_marco(pessoa, [outro])
+                self.assertEqual(codigo, 0)
+                self.assertNotIn('não vale', out)
+                self.assertIn('Marcado como homologado.', out)
+                self.assertIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
+    def test_homologar_pr_do_marco_so_com_uma_diz_quem_falta(self):
+        for pessoa, falta in (('John', 'Arthur'), ('Arthur', 'John')):
+            with self.subTest(pessoa=pessoa):
+                codigo, out, gh = self._homologar_o_marco(pessoa, [])
+                self.assertEqual(codigo, 0)
+                self.assertEqual(out.splitlines(), [
+                    'Homologação registrada no PR.',
+                    'A marca de homologado entra quando as duas homologações estiverem na versão atual: '
+                    f'falta a homologação do {falta} na versão atual.'])
+                self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
 
     def test_homologar_recusado_para_o_agente_do_pc(self):
         with tempfile.TemporaryDirectory() as d:
@@ -825,6 +930,143 @@ class TestSkills(unittest.TestCase):
         cab = texto.split('---')[1].lower()
         for g in ('fechar marco', 'fechar o marco', 'fim do marco'):
             self.assertIn(g, cab)
+
+    def test_ajustar_atende_por_palavras_e_usa_a_linha_do_marco(self):
+        """#261: o pedido direto dentro do marco tem skill própria, que trabalha na branch do marco."""
+        texto = dict(self._skills()).get('ajustar')
+        self.assertIsNotNone(texto, 'falta .claude/skills/ajustar/SKILL.md')
+        self.assertNotIn('disable-model-invocation', texto)
+        cab = texto.split('---')[1]
+        self.assertRegex(cab, r'(?m)^name: ajustar$')
+        self.assertRegex(cab, r"(?m)^description: '.*'$")
+        for g in ('ajustar', 'ajuste', 'aumente', 'diminua', 'mude', 'troque', 'deixe mais', 'pode mudar',
+                  'corrija', 'conserte', 'achei um bug no que está em teste'):
+            self.assertIn(f'"{g}', cab)
+        corpo = texto.split('---', 2)[2]
+        self.assertIn('Marco atual', corpo)
+        self.assertIn('git pull --rebase', corpo)
+        self.assertIn('check-runs', corpo)
+        self.assertIn('Pedido de:', corpo)
+        self.assertIn('**Correção**', corpo)  # bug do que está em teste tem caminho próprio
+        self.assertIn('`publicar`', corpo)  # o link só vale com a publicação em success
+        self.assertIn('/branches/', corpo)  # no caminho por PR, a checagem é a do commit da branch do marco
+        self.assertIn('Nunca apague nem afrouxe um teste', corpo)
+
+
+# Os únicos jeitos aceitos de falar em autorização nos textos vivos (#261): negando-a ou citando as
+# linhas antigas do painel. Qualquer outro "autoriz" na linha é tratado como mandar esperar por ela.
+TRECHOS_ACEITOS_DE_AUTORIZACAO = (
+    'sem esperar autorização',
+    'sem etiqueta de autorização',
+    'não espere etiqueta de autorização',
+    'nem autorização',
+    'não cobre autorização',
+    'ninguém espera autorização',
+    'ninguém precisa autorizar',
+    'o claude diz que precisa de autorização',  # o sintoma em "Problemas comuns"
+    'nenhuma atividade autorizada',  # linha antiga do painel, citada
+    'autorizada, mas depende de #n',  # alerta antigo do painel, citado
+    'história autorizada que depende de algo aberto',  # idem
+    'decidir, autorizar, fazer',  # os verbos do painel, citados
+    '`autorizar`',
+    '"autorizar"',
+)
+
+
+def manda_esperar_autorizacao(linha: str) -> bool:
+    """Verdadeiro se, tirando os trechos aceitos, ainda sobra "autoriz" na linha."""
+    resto = linha.lower()
+    for trecho in TRECHOS_ACEITOS_DE_AUTORIZACAO:
+        resto = resto.replace(trecho, '')
+    return 'autoriz' in resto
+
+
+class TestMandaEsperarAutorizacao(unittest.TestCase):
+    def test_pega_a_regra_antiga_com_outra_redacao(self):
+        for linha in ('não esqueça de esperar a autorização do Arthur',
+                      'sem a autorização do Arthur, não comece',
+                      'o agente não começa até o Arthur autorizar',
+                      'nada entra no marco sem estar autorizado',
+                      'espere a autorização do Arthur antes de executar',
+                      'só execute o que o Arthur autorizou'):
+            self.assertTrue(manda_esperar_autorizacao(linha), linha)
+
+    def test_deixa_passar_a_regra_nova(self):
+        for linha in ('Dentro do marco, sem esperar autorização, etiqueta nem homologação por item.',
+                      'Ninguém precisa autorizar um pedido do marco.',
+                      'O painel ainda pode mostrar "nenhuma atividade autorizada", "Autorizar" ou "Revisar o PR do John".',
+                      'O merge é só do Arthur (`aprovar`), na release.',
+                      'O agente do PC nunca aprova.'):
+            self.assertFalse(manda_esperar_autorizacao(linha), linha)
+
+
+class TestRegraNovaNosTextos(unittest.TestCase):
+    """#261: dentro do marco, o Arthur e o John pedem e o agente executa; a aprovação fica na release.
+
+    Nenhum arquivo vivo pode mandar esperar autorização para executar dentro do marco.
+    """
+
+    # Frases da regra antiga (levantamento da #261, seção A), comparadas sem diferenciar maiúsculas.
+    PROIBIDAS = (
+        'só o arthur autoriza',
+        'nunca colocam `pronto-para-agente`',
+        'nunca direto na ' + 'sp' + 'rint',  # montada: a palavra não pode aparecer nem aqui
+        'só é executada com `pronto-para-agente`',
+        'só é executado com `pronto-para-agente`',
+        'só o arthur põe `pronto-para-agente`',
+        'autorizada pelo arthur',
+        'o arthur autoriza com',
+        'o john pede ao arthur',
+        'só o que o arthur autorizou',
+        'direto para a execução',
+        'a próxima atividade é a autorizada',
+        'só entra issue aberta e autorizada',
+        'só conta a autorização do arthur',
+        'o arthur diz "pode fazer"',
+    )
+    # `pronto-para-agente` e "só o Arthur" na mesma linha: a etiqueta voltando a ser dele.
+    PROIBIDA_NA_LINHA = re.compile(r'`pronto-para-agente`.*só o arthur|só o arthur.*`pronto-para-agente`')
+
+    def _vivos(self):
+        for nome in ('CLAUDE.md', 'docs/TUTORIAL.md'):
+            with open(os.path.join(RAIZ, *nome.split('/')), encoding='utf-8') as f:
+                yield nome, f.read()
+        with open(os.path.join(RAIZ, 'docs', 'ROADMAP.md'), encoding='utf-8') as f:
+            roadmap = f.read()
+        self.assertIn('## Histórico de ajustes', roadmap)
+        yield 'docs/ROADMAP.md', roadmap.split('## Histórico de ajustes')[0]
+        pasta = os.path.join(RAIZ, '.claude', 'skills')
+        for nome in sorted(os.listdir(pasta)):
+            caminho = os.path.join(pasta, nome, 'SKILL.md')
+            if os.path.exists(caminho):
+                with open(caminho, encoding='utf-8') as f:
+                    yield f'.claude/skills/{nome}/SKILL.md', f.read()
+
+    def test_nenhum_texto_vivo_manda_esperar_autorizacao(self):
+        achados = []
+        for nome, texto in self._vivos():
+            for n, linha in enumerate(texto.splitlines(), 1):
+                baixa = linha.lower()
+                achados += [f'{nome}:{n}: "{frase}"' for frase in self.PROIBIDAS if frase in baixa]
+                if self.PROIBIDA_NA_LINHA.search(baixa):
+                    achados.append(f'{nome}:{n}: `pronto-para-agente` como etiqueta só do Arthur')
+                if manda_esperar_autorizacao(linha):
+                    achados.append(f'{nome}:{n}: fala em autorização fora dos trechos aceitos')
+        self.assertEqual(achados, [], '\n' + '\n'.join(achados))
+
+    def test_o_roadmap_diz_a_linha_do_marco(self):
+        from tools.esteira.painel import ler_marco
+        marco = ler_marco(os.path.join(RAIZ, 'docs', 'ROADMAP.md'))
+        self.assertEqual(marco.get('Branch'), 'versao-em-teste/marco-1')
+        self.assertEqual(marco.get('PR'), '#265')
+        self.assertEqual(marco.get('Link'), 'https://arthurfjadecastro.github.io/towerdefense/pr-265/')
+        self.assertEqual(marco.get('Release'), '#264')
+
+    def test_claude_md_tem_ajustar_na_tabela_de_comandos(self):
+        with open(os.path.join(RAIZ, 'CLAUDE.md'), encoding='utf-8') as f:
+            texto = f.read()
+        self.assertRegex(texto, r'(?m)^\| `ajustar` \|')
+        self.assertIn('docs/TUTORIAL.md#regra-de-ouro', texto)
 
 
 class TestPacote(unittest.TestCase):

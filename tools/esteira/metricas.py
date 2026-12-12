@@ -9,13 +9,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from statistics import median
 
+from tools.esteira.github import POR_PAGINA, TETO_DE_PAGINAS
 from tools.esteira.regras import (ARTHUR, data_iso, issues_citadas, nivel_de, tamanho_de)
 
 PESOS = {'tam-P': 1, 'tam-M': 2, 'tam-G': 3}
 _RELACIONADA = re.compile(r'^\s*Relacionada:\s*#(\d+)', re.I | re.M)
 _FALHAS = ('failure', 'timed_out', 'cancelled')
-POR_PAGINA = 100
-TETO_DE_PAGINAS = 20  # no máximo 20 páginas por lista: passando disso, fica o que veio e um aviso diz
+# POR_PAGINA e TETO_DE_PAGINAS vêm de github.py: passando do teto, fica o que veio e um aviso diz
 
 
 @dataclass

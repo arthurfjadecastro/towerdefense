@@ -30,12 +30,15 @@ def commit(nome='Arthur', quando='2026-12-01T09:00:00Z'):
 
 
 def cenario(verde=True, comentarios=None, eventos=None, labels=('aprovado-arthur',), commits=None):
+    """O PR #7 na versão `abc`. O commit da cabeça (`commits/abc`) é o último da lista (#261)."""
     run = {'name': 'testes', 'status': 'completed', 'conclusion': 'success' if verde else 'failure'}
+    commits = commits if commits is not None else [commit()]
     return {
+        ('GET', f'{R}/commits/abc'): commits[-1] if commits else None,
         ('GET', f'{R}/pulls/7'): {'head': {'sha': 'abc'}, 'labels': [{'name': n} for n in labels],
                                   'html_url': 'https://github.com/x/pull/7'},
         ('GET', f'{R}/commits/abc/check-runs'): {'check_runs': [run]},
-        ('GET', f'{R}/pulls/7/commits?per_page=100'): commits if commits is not None else [commit()],
+        ('GET', f'{R}/pulls/7/commits?per_page=100'): commits,
         ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios or [],
         ('GET', f'{R}/issues/7/events?per_page=100'): eventos or [],
     }
@@ -265,6 +268,12 @@ class TestAprovar(unittest.TestCase):
         acoes.aprovar(gh, 7, 'Arthur', True)
         self.assertEqual(len(escritas(gh)), 1)
 
+    def test_aprovacao_na_segunda_pagina_dos_eventos_e_enxergada(self):
+        outros = [evento(JOHN, label='bug')] * 100
+        resp = cenario(eventos=outros)
+        resp[('GET', f'{R}/issues/7/events?per_page=100&page=2')] = outros[:49] + [evento(ARTHUR)]
+        self.assertEqual(acoes.quem_aprovou(FakeGitHub(resp, repo=REPO), 7), ARTHUR)
+
     def test_label_removido_nao_conta(self):
         gh = FakeGitHub(cenario(labels=(), eventos=[evento(ARTHUR)]), repo=REPO)
         self.assertIsNone(acoes.quem_aprovou(gh, 7))
@@ -302,6 +311,52 @@ class TestAprovar(unittest.TestCase):
         self.assertEqual(escritas(gh), [])
 
 
+def _paginas_cheias(resp, caminho, item, ultima=100):
+    """Páginas 1 a 19 cheias de `item`; a 20ª (o teto) com `ultima` itens."""
+    from tools.esteira.github import TETO_DE_PAGINAS
+    resp[('GET', caminho)] = [item] * 100
+    for n in range(2, TETO_DE_PAGINAS):
+        resp[('GET', f'{caminho}&page={n}')] = [item] * 100
+    resp[('GET', f'{caminho}&page={TETO_DE_PAGINAS}')] = [item] * ultima
+
+
+class TestAprovarComListaNoTeto(unittest.TestCase):
+    """#261: se os comentários ou os eventos do PR não puderam ser lidos inteiros, o merge é recusado."""
+    COMUM = {'body': 'comentário', 'user': {'login': ARTHUR}}
+
+    def test_comentarios_no_teto_recusam_o_merge(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        _paginas_cheias(resp, f'{R}/issues/7/comments?per_page=100', self.COMUM)
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: não deu para ler todos os comentários do PR; '
+                            'nada foi alterado.')
+        self.assertEqual(escritas(gh), [])
+
+    def test_eventos_no_teto_recusam_o_merge(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        _paginas_cheias(resp, f'{R}/issues/7/events?per_page=100', evento(JOHN, label='bug'))
+        resp[('GET', 'user')] = {'login': ARTHUR}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: não deu para ler todos os eventos do PR; '
+                            'nada foi alterado.')
+        self.assertEqual(escritas(gh), [])
+
+    def test_logo_abaixo_do_teto_faz_o_merge(self):
+        resp = cenario()
+        caminho = f'{R}/issues/7/comments?per_page=100'
+        _paginas_cheias(resp, caminho, self.COMUM, ultima=99)
+        resp[('GET', f'{caminho}&page=20')] = [self.COMUM] * 98 + [comentario_hom('Arthur', ARTHUR)]
+        _paginas_cheias(resp, f'{R}/issues/7/events?per_page=100', evento(JOHN, label='bug'), ultima=99)
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        self.assertIn('Merge feito', acoes.aprovar(gh, 7, 'Arthur', True, ambiente={}))
+        self.assertEqual(escritas(gh), [MERGE])
+
+
 class TestOrigemNoAprovar(unittest.TestCase):
     def test_pr_aberto_pelo_john_exige_o_arthur(self):
         # commits com outro nome, mas o PR é do John: homologação do John + marca não bastam
@@ -313,6 +368,100 @@ class TestOrigemNoAprovar(unittest.TestCase):
         r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
         self.assertEqual(escritas(gh), [])
         self.assertIn('falta a homologação do Arthur', r)
+
+
+class TestAprovarPrDoMarco(unittest.TestCase):
+    """#261: no PR do marco (branch `versao-em-teste/...`), o merge exige a homologação dos dois."""
+
+    def _gh(self, comentarios, conta=ARTHUR, ref='versao-em-teste/marco-1'):
+        resp = cenario(labels=(), comentarios=comentarios,
+                       commits=[commit('Claude'), {**commit('Claude'), 'commit': {
+                           **commit('Claude')['commit'], 'message': 'Ouro +30%\n\nFeito-por: John'}}])
+        resp[('GET', f'{R}/pulls/7')]['head'].update(ref=ref, repo={'full_name': REPO})
+        resp[('GET', f'{R}/pulls/7')]['base'] = {'repo': {'full_name': REPO}}
+        resp[('GET', 'user')] = {'login': conta}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_as_duas_homologacoes_fazem_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', JOHN, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('Merge feito', r)
+        self.assertEqual(escritas(gh), [MERGE])
+
+    def test_so_a_do_arthur_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR)])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: falta a homologação do John na versão atual.')
+
+    def test_so_a_do_john_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('John', JOHN)])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do Arthur na versão atual', r)
+
+    def test_john_declarado_pela_conta_do_arthur_nao_conta_como_do_john(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', ARTHUR, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+
+    def test_conta_fora_da_equipe_nao_homologa_o_marco(self):
+        de_fora = comentario_hom('John', 'estranho', quando='2026-12-01T11:00:00')
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), de_fora])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+        self.assertIn('Ignorei 1 comentário(s) de conta fora da equipe.', r)
+
+    def test_versao_antiga_de_um_dos_dois_nao_faz_o_merge(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR),
+                       comentario_hom('John', JOHN, quando='2026-12-01T11:00:00', sha='velho')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do John na versão atual', r)
+
+    def test_pr_comum_segue_a_regra_de_antes(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR)], ref='marco-1/a14-sem-bandeira-nas-regras')
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn('Merge feito', r)
+
+    def test_nao_homologo_do_john_na_segunda_pagina_dos_comentarios_bloqueia(self):
+        comuns = [{'body': 'comentário', 'user': {'login': ARTHUR}}] * 98
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', JOHN, quando='2026-12-01T11:00:00')]
+                      + comuns)
+        gh.respostas[('GET', f'{R}/issues/7/comments?per_page=100&page=2')] = (
+            comuns[:49] + [comentario_hom('John', JOHN, 'nao', '2026-12-01T12:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: o John não homologou a versão atual.')
+
+    def test_mesma_conta_da_equipe_declarando_os_dois_nao_faz_o_merge(self):
+        def da_equipe(pessoa, quando):
+            return {**comentario_hom(pessoa, 'claude-bot', quando=quando), 'author_association': 'COLLABORATOR'}
+        gh = self._gh([da_equipe('Arthur', '2026-12-01T10:00:00'), da_equipe('John', '2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: as homologações do Arthur e do John vieram da mesma '
+                            'conta do GitHub; cada um homologa com a sua.')
+
+    def test_conta_do_arthur_e_conta_da_equipe_declarando_john_faz_o_merge(self):
+        john_nuvem = {**comentario_hom('John', 'claude-bot', quando='2026-12-01T11:00:00'),
+                      'author_association': 'COLLABORATOR'}
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), john_nuvem])
+        self.assertIn('Merge feito', acoes.aprovar(gh, 7, 'Arthur', True, ambiente={}))
+
+    def test_pr_de_fork_com_a_branch_do_marco_segue_a_regra_comum(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR)])
+        gh.respostas[('GET', f'{R}/pulls/7')]['head']['repo'] = {'full_name': 'estranho/towerdefense'}
+        self.assertIn('Merge feito', acoes.aprovar(gh, 7, 'Arthur', True, ambiente={}))
+
+    def test_agente_do_pc_nao_aprova_o_marco(self):
+        gh = self._gh([comentario_hom('Arthur', ARTHUR), comentario_hom('John', JOHN, quando='2026-12-01T11:00:00')])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={'TD_AGENTE': '1'})
+        self.assertIn('agente do PC', r)
+        self.assertEqual(escritas(gh), [])
 
 
 class TestVersaoDoAprovar(unittest.TestCase):
@@ -335,6 +484,65 @@ class TestVersaoDoAprovar(unittest.TestCase):
         gh = FakeGitHub(resp, repo=REPO)
         acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
         self.assertEqual(escritas(gh), [MERGE])
+
+    def _com_150_commits(self, quando_aprovou):
+        """#261: 150 commits em duas páginas; o mais novo (12:00, a cabeça) está na segunda."""
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)],
+                       eventos=[evento(ARTHUR, quando=quando_aprovou)],
+                       commits=[commit(quando='2026-12-01T07:00:00Z')] * 100)
+        resp[('GET', f'{R}/pulls/7/commits?per_page=100&page=2')] = (
+            [commit(quando='2026-12-01T08:00:00Z')] * 49 + [commit(quando='2026-12-01T12:00:00Z')])
+        resp[('GET', f'{R}/commits/abc')] = commit(quando='2026-12-01T12:00:00Z')
+        resp[('GET', 'user')] = {'login': JOHN}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_aprovacao_antes_do_commit_mais_novo_da_pagina_2_nao_vale(self):
+        gh = self._com_150_commits('2026-12-01T09:00:00Z')  # depois da página 1, antes do mais novo
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_aprovacao_depois_do_commit_mais_novo_da_pagina_2_vale(self):
+        gh = self._com_150_commits('2026-12-01T12:00:01Z')
+        acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn(f'{R}/pulls/7/commits?per_page=100&page=2', [c for _, c, _ in gh.chamadas])
+        self.assertEqual(escritas(gh), [MERGE])
+
+    def _com_300_commits(self, quando_aprovou, comentarios):
+        """#261: o PR tem 300 commits, mas o GitHub lista só os 250 primeiros (07:00); a cabeça `abc`
+        (12:00) não está na lista."""
+        def c(k):
+            return {**commit(quando='2026-12-01T07:00:00Z'), 'sha': f'c{k}'}
+        caminho = f'{R}/pulls/7/commits?per_page=100'
+        resp = cenario(comentarios=comentarios, eventos=[evento(ARTHUR, quando=quando_aprovou)],
+                       commits=[c(k) for k in range(100)])
+        resp[('GET', f'{caminho}&page=2')] = [c(k) for k in range(100, 200)]
+        resp[('GET', f'{caminho}&page=3')] = [c(k) for k in range(200, 250)]
+        resp[('GET', f'{R}/commits/abc')] = {**commit(quando='2026-12-01T12:00:00Z'), 'sha': 'abc'}
+        resp[('GET', 'user')] = {'login': JOHN}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_aprovacao_antes_da_cabeca_fora_da_lista_nao_vale(self):
+        arthur_nuvem = {**comentario_hom('Arthur', 'claude-bot'), 'author_association': 'COLLABORATOR'}
+        gh = self._com_300_commits('2026-12-01T09:00:00Z', [arthur_nuvem])  # depois dos 250, antes da cabeça
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_aprovacao_depois_da_cabeca_fora_da_lista_vale(self):
+        arthur_nuvem = {**comentario_hom('Arthur', 'claude-bot'), 'author_association': 'COLLABORATOR'}
+        gh = self._com_300_commits('2026-12-01T12:00:01Z', [arthur_nuvem])
+        acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [MERGE])
+
+    def test_lista_incompleta_faz_o_pr_ser_do_john(self):
+        # commits do Arthur, mas a lista não chega à cabeça: só a homologação do John + a marca não bastam
+        gh = self._com_300_commits('2026-12-01T12:00:01Z', [comentario_hom('John', JOHN)])
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta a homologação do Arthur', r)
 
     def test_commit_sem_data_nao_confirma_aprovacao(self):
         sem_data = {'commit': {'author': {'name': 'Arthur'}, 'message': 'x'}}
