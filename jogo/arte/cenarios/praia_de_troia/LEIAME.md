@@ -2,7 +2,7 @@
 
 As artes do mapa pintado da fase `praia_de_troia` (o nome da pasta é o `id` da fase). Arte aprovada em 11/12/2026, feita no PixelLab e por roteiros, em seis lotes.
 
-- **As fontes e os roteiros ficam fora do repositório**, em `C:/sistemas/arte-pixellab/mapa-vale/` na máquina do Arthur: um diretório por lote (`lote1/` a `lote6/`), os relatórios de cada lote (`loteN/RELATORIO.md`), o registro de cada chamada ao PixelLab, com o prompt, o job e o custo (`t00/registro-de-geracao.md`), e a câmera de referência (`prototipo/camera_3000.json`).
+- **As fontes e os roteiros ficam fora do repositório**, em `C:/sistemas/arte-pixellab/mapa-vale/` na máquina de quem gera a arte: um diretório por lote (`lote1/` a `lote6/`), os relatórios de cada lote (`loteN/RELATORIO.md`), o registro de cada chamada ao PixelLab, com o prompt, o job e o custo (`t00/registro-de-geracao.md`), e a câmera de referência (`prototipo/camera_3000.json`).
 - Aqui ficam só as cópias que o jogo lê. Os arquivos foram copiados sem mudança: o md5 de cada um é o mesmo da fonte.
 - Os `.json` das fontes não entram no projeto. Os números deles vão para o recurso do cenário: `lote6/textura_chao_lote6.png.json` (o retângulo do chão), `lote5/mascara_agua.json` (as três rampas da água), `prototipo/camera_3000.json` (a câmera do shader da água), `lote4/enfeites_lote3.json` (os enfeites) e `lote6/disco_sprite.json` (o disco).
 
@@ -22,7 +22,7 @@ As artes do mapa pintado da fase `praia_de_troia` (o nome da pasta é o `id` da 
 
 ## De onde veio cada arquivo
 
-Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`.
+Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`. A cadeia de chamadas que formaram o chão e a origem do disco, abaixo, foram **reconstituídas pelos relatórios dos lotes**, não conferidas pixel a pixel.
 
 - **`chao.png`** (lote 6; gerado e projetado por roteiro). É a pintura `lote6/pintura_lote6_392x956.png`, vista pela câmera de 3000 de altura, levada ao chão por `projetar.py`. A pintura saiu destas chamadas, em ordem, cada uma colada de volta no mesmo lugar e conferida (fora da máscara, 100 % idêntica):
   - lote 2: L2-B2 (pedaço de baixo, base do B3), L2-B3 (1º disco e o arco), L2-C2 (pedaço de cima), L2-E1 (emenda);
@@ -40,7 +40,7 @@ Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`.
 - **`castelo.png`** (lote 6; gerado). L6-K4: `edit_image` em modo referência sobre um esboço feito por roteiro (`esboco_k4.py`), com o castelo K3 (L2-K3) como referência; recortado de 171×77 para 163×69 (`crop((4,4,167,73))`).
 - **`disco_do_ponto_de_torre.png`** (lote 6; feito por roteiro). `disco_sprite.py` recortou o disco 2 da pintura do lote 4 (caixa x 248-274, y 575-594) e o esticou num círculo de 38×38, com fundo transparente. O disco pintado veio do L2-B2. Nenhuma geração nova.
 - **`tocha.png`** (lote 3; gerado). L3-T1 (`create_object_pro_flash`).
-- **`tenda_a.png`** (lote 3; gerado). L3-T2 (`create_object_pro_flash`).
+- **`tenda_a.png`** (lote 3; gerado). L3-T2 (`create_object_pro_flash`). **Saiu do cenário** (cobria uma tropa parada no fim da rota da direita): o arquivo ficou na pasta, sem uso.
 - **`tenda_b.png`** (lote 3; gerado). L3-T3 (`create_object_pro_flash`).
 - **`agua_mascara.png`** (lote 5; feito por roteiro, sem geração). `mascara_agua.py`, sobre a pintura do lote 4 (o L6-D1 não tocou em nenhum pixel de água, então a máscara continua valendo).
 - **`agua_rio.png`, `agua_queda.png`** (lote 5; feitos por roteiro, sem geração). `gerar_ladrilho.py`, semente 7 (`python gerar_ladrilho.py 7`).
