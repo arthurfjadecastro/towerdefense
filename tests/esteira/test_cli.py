@@ -27,6 +27,14 @@ def rodar(argv, gh):
     return codigo, saida.getvalue()
 
 
+class ForaDoAr(FakeGitHub):
+    """Sem rede: toda chamada falha."""
+
+    def _chamar(self, metodo, caminho, dados=None):
+        self.chamadas.append((metodo, caminho, dados))
+        raise GitHubIndisponivel('sem rede')
+
+
 def base(extra=None):
     r = {
         ('GET', f'{R}/pulls?state=open&per_page=100'): [],
@@ -173,8 +181,7 @@ class TestCli(unittest.TestCase):
         self.assertNotIn('|---', out)
 
     def test_pendencias_com_erro_do_github_nao_tem_tabela_vazia(self):
-        gh = FakeGitHub({('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
-                         GitHubIndisponivel('sem rede')}, repo=REPO)
+        gh = ForaDoAr(repo=REPO)  # desde o #228, só o último build recusado não derruba o painel
         _, out = rodar(['pendencias', '--pessoa', 'Arthur'], gh)
         self.assertIn('GitHub indisponível', out)
         self.assertNotIn('| Issue', out)
@@ -201,6 +208,66 @@ class TestCli(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertIn('Para testar', out)
         self.assertIn('https://site/jogo', out)
+
+    # #228: na nuvem, o proxy recusa a consulta das páginas de teste (HTTP 403)
+    def _com_pages_recusada(self, comando, pessoa='John', recusada=True):
+        from tests.esteira import cenario_coleta
+        r = cenario_coleta.respostas_do_cenario()
+        if recusada:
+            r[('GET', f'{R}/pages')] = GitHubIndisponivel('gh: Resource not accessible by integration (HTTP 403)')
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(cenario_coleta.MARCO)):
+            return rodar([comando, '--pessoa', pessoa], FakeGitHub(r, repo=REPO))
+
+    def test_testar_com_pages_recusada_avisa_e_mostra_o_resto(self):
+        codigo, out = self._com_pages_recusada('testar')
+        self.assertEqual(codigo, 0)
+        self.assertEqual(out.splitlines(), [
+            'Para testar',
+            'Link de teste não pôde ser buscado.',
+            '- PR #22 Briefing → https://x/pull/22',
+            '- Último build: failure · https://x/run'])
+
+    def test_testar_com_pages_recusada_e_nada_mais_nao_diz_que_nao_ha_nada(self):
+        r = base({('GET', f'{R}/pages'): GitHubIndisponivel('gh: HTTP 403')})
+        codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(r, repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertEqual(out.splitlines(), ['Para testar', 'Link de teste não pôde ser buscado.'])
+
+    def test_testar_com_ultimo_build_recusado_ou_lento_avisa_no_lugar_do_build(self):
+        from tests.esteira import cenario_coleta
+        from tools.esteira.github import GitHubLento
+        runs = ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main')
+        for falha in (GitHubIndisponivel('gh: HTTP 403'), GitHubLento('GitHub lento; tente de novo')):
+            for com_link in (True, False):
+                with self.subTest(falha=type(falha).__name__, com_link=com_link):
+                    r = {**cenario_coleta.respostas_do_cenario(), runs: falha}
+                    if not com_link:
+                        r[('GET', f'{R}/pages')] = GitHubIndisponivel('gh: HTTP 403')
+                    with mock.patch.object(cli, 'ler_marco', return_value=dict(cenario_coleta.MARCO)):
+                        codigo, out = rodar(['testar', '--pessoa', 'John'], FakeGitHub(r, repo=REPO))
+                    self.assertEqual(codigo, 0)
+                    link = ['- Versão do dia: https://site'] if com_link else ['Link de teste não pôde ser buscado.']
+                    self.assertEqual(out.splitlines(), ['Para testar', *link, '- PR #22 Briefing → https://x/pull/22',
+                                                        'Último build não pôde ser buscado.'])
+
+    def test_ajuda_com_pages_recusada_nao_fala_em_github_indisponivel(self):
+        r = base({('GET', f'{R}/pages'): GitHubIndisponivel('gh: HTTP 403')})
+        codigo, out = rodar(['ajuda', '--pessoa', 'John'], FakeGitHub(r, repo=REPO))
+        self.assertEqual(codigo, 0)
+        self.assertNotIn('GitHub indisponível', out)
+        self.assertIn('Onde você está: Nada está esperando você agora.', out)
+
+    def test_pendencias_e_ajuda_com_pages_recusada_saem_como_sem_a_recusa(self):
+        _, pend = self._com_pages_recusada('pendencias')
+        self.assertNotIn('GitHub indisponível', pend)
+        self.assertIn('| [#5](https://x/issues/5) | Responder: D5 · Cor da torre · opções: A, B · recomendação: A '
+                      '| Agora · Marco 1 · pedido de resposta |', pend)
+        self.assertIn('Fila do Marco 1, por etapa:', pend)
+        for comando in ('pendencias', 'ajuda'):
+            for pessoa in ('Arthur', 'John'):
+                with self.subTest(comando=comando, pessoa=pessoa):
+                    self.assertEqual(self._com_pages_recusada(comando, pessoa),
+                                     self._com_pages_recusada(comando, pessoa, recusada=False))
 
     def test_ajuda_com_link_do_tutorial(self):
         codigo, out = rodar(['ajuda', '--pessoa', 'Arthur'], FakeGitHub(base(), repo=REPO))
@@ -320,8 +387,7 @@ class TestCli(unittest.TestCase):
             self.assertEqual(gh.chamadas, [])
 
     def test_github_fora_do_ar_nao_quebra(self):
-        gh = FakeGitHub({('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=main'):
-                         GitHubIndisponivel('sem rede')}, repo=REPO)
+        gh = ForaDoAr(repo=REPO)  # desde o #228, só o último build recusado não derruba o painel
         for sub in ('painel', 'pendencias', 'testar', 'ajuda'):
             codigo, out = rodar([sub, '--pessoa', 'Arthur'], gh)
             self.assertEqual(codigo, 0)

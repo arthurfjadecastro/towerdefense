@@ -296,8 +296,67 @@ class TestGetVarios(unittest.TestCase):
                 gh.get_varios(['a', 'b', 'c', 'd'])
         self.assertEqual(getattr(e.exception, 'parcial', None), {0: 'a', 1: None})
 
+    # #228: a consulta opcional recusada (erro que não é lentidão) não derruba o lote
+    def test_opcional_recusada_vem_como_erro_e_o_lote_segue(self):
+        gh = self._gh(lambda c: (1, 'gh: HTTP 403') if c == 'b' else (0, f'"{c}"'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):  # ordem fixa: 'c' e 'd' depois de 'b'
+            r = gh.get_varios(['a', 'b', 'c', 'd'], opcionais={'b'})
+        self.assertEqual(self.chamadas, ['a', 'b', 'c', 'd'])
+        self.assertEqual([r[0], r[2], r[3]], ['a', 'c', 'd'])
+        self.assertIsInstance(r[1], GitHubIndisponivel)
+        self.assertEqual(str(r[1]), 'gh: HTTP 403')
+
+    def test_opcional_lenta_tambem_vem_como_erro_e_o_lote_segue(self):
+        gh = self._gh(lambda c: (CODIGO_LENTO, LENTO) if c == 'b' else (0, f'"{c}"'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            r = gh.get_varios(['a', 'b', 'c'], opcionais={'b'})
+        self.assertEqual(self.chamadas, ['a', 'b', 'c'])
+        self.assertEqual([r[0], r[2]], ['a', 'c'])
+        self.assertIsInstance(r[1], GitHubLento)
+
+    def test_prazo_acabado_ainda_levanta_lento_mesmo_com_opcional(self):
+        """O opcional lento não esconde o fim do prazo: a primeira não opcional já levanta."""
+        agora = [0.0]
+        gh = self._gh(lambda c: (0, '{}'), timeout=10, prazo=5, relogio=lambda: agora[0])
+        agora[0] = 6.0
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            with self.assertRaises(GitHubLento) as e:
+                gh.get_varios(['a', 'b', 'c'], opcionais={'a'})
+        self.assertEqual(self.chamadas, [])
+        self.assertIsInstance(e.exception.parcial[0], GitHubLento)
+
+    def test_outra_falha_com_opcional_recusada_leva_o_erro_da_opcional_no_parcial(self):
+        gh = self._gh(lambda c: (1, f'gh: HTTP 403 em {c}') if c in ('b', 'c') else (0, f'"{c}"'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            with self.assertRaises(GitHubIndisponivel) as e:
+                gh.get_varios(['a', 'b', 'c', 'd'], opcionais={'b'})
+        self.assertEqual(str(e.exception), 'gh: HTTP 403 em c')
+        self.assertEqual(sorted(e.exception.parcial), [0, 1])
+        self.assertIsInstance(e.exception.parcial[1], GitHubIndisponivel)
+
+    def test_sem_opcionais_a_recusa_derruba_o_lote_como_antes(self):
+        gh = self._gh(lambda c: (1, 'gh: HTTP 403') if c == 'b' else (0, '{}'))
+        with mock.patch.object(github_mod, 'CHAMADAS_EM_PARALELO', 1):
+            with self.assertRaises(GitHubIndisponivel):
+                gh.get_varios(['a', 'b', 'c'])
+        self.assertEqual(self.chamadas, ['a', 'b'])
+
 
 class TestFakeGitHub(unittest.TestCase):
+    def test_get_varios_com_opcional_recusada_segue_como_o_cliente(self):
+        # as classes que a coleta do painel usa (`tools.esteira`), não as de `esteira.github` deste arquivo
+        from tools.esteira.github import GitHubIndisponivel, GitHubLento
+        f = FakeGitHub({('GET', 'a'): [1], ('GET', 'b'): GitHubIndisponivel('gh: HTTP 403'), ('GET', 'c'): [3]})
+        r = f.get_varios(['a', 'b', 'c'], opcionais={'b'})
+        self.assertEqual([r[0], r[2]], [[1], [3]])
+        self.assertIsInstance(r[1], GitHubIndisponivel)
+        f2 = FakeGitHub({('GET', 'b'): GitHubLento('lento')})
+        r2 = f2.get_varios(['a', 'b', 'c'], opcionais={'b'})
+        self.assertIsInstance(r2[1], GitHubLento)
+        self.assertEqual([c[1] for c in f2.chamadas], ['a', 'b', 'c'])
+        with self.assertRaises(GitHubLento):  # lentidão de quem não é opcional continua parando
+            f2.get_varios(['a', 'b', 'c'])
+
     def test_get_varios_em_serie_e_registrado(self):
         f = FakeGitHub({('GET', 'a'): [1], ('GET', 'c'): [3]})
         self.assertEqual(f.get_varios(['a', 'b', 'c']), [[1], None, [3]])

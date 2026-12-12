@@ -1,4 +1,7 @@
+from collections.abc import Collection
 from typing import Any
+
+from tools.esteira.github import GitHubIndisponivel
 
 
 class FakeGitHub:
@@ -23,9 +26,11 @@ class FakeGitHub:
         self.limites[caminho] = limite
         return self._chamar('GET', caminho)
 
-    def get_varios(self, caminhos: list[str], limite: float | None = None) -> list[Any]:
+    def get_varios(self, caminhos: list[str], limite: float | None = None,
+                   opcionais: Collection[str] = ()) -> list[Any]:
         """Em série, na ordem; cada chamada registrada como no `get`. Na primeira exceção, para
-        e a levanta com `parcial` ({índice: resposta}), como o cliente de verdade."""
+        e a levanta com `parcial` ({índice: resposta}), como o cliente de verdade. A falha de um
+        caminho `opcionais` (recusa ou lentidão) vem no lugar da resposta, e o lote segue."""
         if caminhos:
             self.lotes.append(list(caminhos))
         respostas: list[Any] = []
@@ -33,6 +38,9 @@ class FakeGitHub:
             try:
                 respostas.append(self.get(c, limite))
             except Exception as erro:
+                if c in opcionais and isinstance(erro, GitHubIndisponivel):
+                    respostas.append(erro)
+                    continue
                 erro.parcial = dict(enumerate(respostas))
                 raise
         return respostas
