@@ -39,7 +39,7 @@
 - A área do castelo é a meia-lua de chão na frente do castelo, que vai de uma lateral do mapa à outra; as três rotas terminam na borda dela. Com o mapa pintado (veja "O que olhar no mapa novo") ela não tem cor nem borda próprias: a pintura a mostra como chão, e o limite continua valendo para as tropas. As tropas podem ficar nela; perto das laterais a tropa para um pouco para dentro, para caber inteira no mapa e na tela (#201). Tocar no corpo do castelo (a muralha desenhada) abre o painel do castelo, mesmo com uma tropa selecionada (#225).
 - Não há bandeira nem regra de bandeira nesta versão (#233, #252). As tropas novas esperam na frente do castelo, a partir do portão.
 - Não há botão de castelo: o castelo é tocado direto no mapa.
-- Tocar num lugar vazio do mapa (a areia entre as rotas, o mar) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
+- Tocar num lugar vazio do mapa (a grama entre as rotas, o rio no alto) fecha o que estiver aberto: o painel do castelo, o card de uma torre, o painel da onda ou a tropa selecionada. Tocar na barra do alto ou dentro de um painel aberto não fecha nada.
 
 ### Começar a primeira onda
 
@@ -97,7 +97,7 @@ O toque no castelo abre o painel também com uma tropa selecionada: a seleção 
 2. Toque no lugar para onde ela deve ir: numa rota (vale até um pouco além da beira) ou dentro da meia-lua do castelo. Perto da lateral, a tropa para um pouco para dentro, para caber inteira no mapa. Tocar no corpo do castelo não manda a tropa: tira a seleção e abre o painel do castelo; para levá-la ao castelo, toque no chão da meia-lua, fora da muralha.
 3. A tropa vai até lá sem parar.
 
-Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lugar (a areia entre as rotas, o mar) também tira, sem mandar a tropa.
+Tocar de novo na tropa selecionada tira a seleção. Tocar em qualquer outro lugar (a grama entre as rotas, o rio no alto) também tira, sem mandar a tropa.
 
 ### Construir e evoluir uma torre
 
@@ -185,9 +185,18 @@ O mapa da fase agora é um cenário pintado (#255). Nenhuma regra de jogo mudou.
 
 - **O desenho do mapa:** grama, três rotas de terra, o rio, a cachoeira, o castelo novo, duas tochas ao lado do portão e uma tenda à esquerda. A tenda da direita saiu porque cobria uma tropa parada no fim da rota da direita.
 - **Pontos de torre:** são discos de arenito, no mesmo lugar de antes. As torres construídas continuam as caixas de antes, ainda sem arte própria; a de nível 1, marrom, some um pouco sobre a terra.
-- **A água anima:** o rio, a cachoeira e o riacho se mexem. Na pausa (a tática e a do menu) a água para; no 2x ela anda em dobro.
+- **A água anima:** o rio e a cachoeira se mexem (o riacho, mais acima, só aparece em telas mais altas; numa tela de proporção comum de celular aparecem o rio e a cachoeira). Na pausa (a tática e a do menu) a água para; no 2x ela anda em dobro.
 - **A barra do topo e os avisos:** os textos têm contorno escuro e uma faixa leve atrás. A rota tracejada do chamador da onda, os círculos de alcance e os avisos têm contorno. O marco do portão virou um aro.
 - **Tablet:** numa tela mais larga em relação à altura (tablet), as laterais mostram um verde liso onde a pintura acaba. É esperado; o polimento de tablet está no backlog (#222).
+
+O que observar no celular, e anotar se acontecer:
+
+- a partida demora para abrir ou congela ao abrir;
+- a água tem listras, treme ou mostra faixas fora do lugar;
+- os discos de arenito dos pontos de torre ou o aro do portão piscam;
+- aparece uma faixa verde lisa nas laterais (acontece em telas mais largas, ou com a barra do navegador à vista);
+- tropas parecem andar por cima de árvores perto das bordas do mapa;
+- o jogo perde fluidez com muitas tropas e barras de vida na tela.
 
 ### Medir a água no celular
 
@@ -199,6 +208,8 @@ A água custa desempenho, e só um celular de verdade diz quanto. Para comparar:
 4. Diga ao Claude: o aparelho, o número com água e o número sem água. Se ficar lento, diga também em que onda.
 
 Dica: use o mesmo modo de jogo nas duas partidas (as duas só em 1x, por exemplo), para a comparação valer.
+
+Essa comparação, com e sem `?agua=0`, mede só o custo da **água**. Para saber o custo do mapa pintado inteiro, compare com um registro de partida anterior ao mapa novo, do mesmo aparelho, se você tiver um guardado (os quadros por segundo aparecem no registro da partida). Diga ao Claude o aparelho e os números dos dois registros.
 
 ### Se uma regra mudar
 

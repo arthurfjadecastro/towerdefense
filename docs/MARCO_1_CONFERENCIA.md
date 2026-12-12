@@ -181,7 +181,7 @@ O mapa da fase de verdade passou a ser um cenário pintado. Nenhuma regra de jog
   - o chão pintado no lugar do chão, do mar, das rotas, da área do castelo e das travessias lisos (ficam escondidos; o fundo é a cor de reserva, a grama média da pintura, que aparece nas laterais de tela larga);
   - o castelo novo, com a etiqueta **Castelo** na muralha;
   - o disco de arenito em cada ponto de torre, no lugar da ficha;
-  - os enfeites: duas tochas ao lado do portão e uma tenda à esquerda. A tenda da direita (`tenda_a.png`) saiu porque cobria uma tropa parada no fim da rota da direita; o arquivo ficou na pasta, sem uso;
+  - os enfeites: duas tochas ao lado do portão e uma tenda à esquerda. A tenda da direita saiu porque cobria uma tropa parada no fim da rota da direita; a arte dela não entrou no projeto;
   - a água animada do rio, da cachoeira e do riacho, que acompanha o relógio da partida (para na pausa, anda em dobro no 2x) e pode ser desligada com `?agua=0` no link;
   - contorno e faixa nos textos da barra do topo, contorno na rota tracejada do chamador da onda, nos círculos de alcance e nos avisos, e o marco do portão em aro.
 - **Decisões que valem:**
