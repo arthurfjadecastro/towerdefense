@@ -17,7 +17,6 @@ const ARTES := {
 	"castelo.png": {"medida": Vector2i(163, 69), "tipo": "sprite"},
 	"disco_do_ponto_de_torre.png": {"medida": Vector2i(38, 38), "tipo": "sprite"},
 	"tocha.png": {"medida": Vector2i(24, 40), "tipo": "sprite"},
-	"tenda_a.png": {"medida": Vector2i(64, 52), "tipo": "sprite"},
 	"tenda_b.png": {"medida": Vector2i(64, 52), "tipo": "sprite"},
 	"agua_mascara.png": {"medida": Vector2i(392, 956), "tipo": "dados"},
 	"agua_rio.png": {"medida": Vector2i(64, 32), "tipo": "ladrilho"},

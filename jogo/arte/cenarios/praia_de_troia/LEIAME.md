@@ -14,11 +14,12 @@ As artes do mapa pintado da fase `praia_de_troia` (o nome da pasta é o `id` da 
 | `castelo.png` | 163×69 | RGBA | 14.885 B | `3fed1cd3b4c642afbe26c40394ad8a58` | `lote6/K4_castelo_163x69.png` |
 | `disco_do_ponto_de_torre.png` | 38×38 | RGBA | 834 B | `f898b4e388c487e2148e37f54b7254eb` | `lote6/disco_ponto_de_torre_chao_38x38.png` |
 | `tocha.png` | 24×40 | RGBA | 797 B | `5ef61205ab0545b3207e5cb31870a6d6` | `lote3/T1_tocha_24x40.png` |
-| `tenda_a.png` | 64×52 | RGBA | 3.132 B | `352b28fdf91b84924abc8a350a13ec4c` | `lote3/T2_tenda_a_64x52.png` |
 | `tenda_b.png` | 64×52 | RGBA | 4.336 B | `da3bef2556286c6763d83efb1045c0ac` | `lote3/T3_tenda_b_64x52.png` |
 | `agua_mascara.png` | 392×956 | RGB (dados) | 8.629 B | `c69697d7872b16b57bb13b448c7c6148` | `lote5/mascara_agua_392x956.png` |
 | `agua_rio.png` | 64×32 | cinza (L) | 369 B | `e7c55ef6be2590877123b8558ea3538c` | `lote5/agua_rio_64x32.png` |
 | `agua_queda.png` | 32×64 | cinza (L) | 397 B | `490f224898f24ef301cf2843bd9bf464` | `lote5/agua_queda_32x64.png` |
+
+A tenda da direita (`lote3/T2_tenda_a_64x52.png`, 64×52, L3-T2) foi produzida e **não entrou**: saiu do cenário por cobrir tropas (ver abaixo). A fonte continua fora do repositório.
 
 ## De onde veio cada arquivo
 
@@ -40,7 +41,7 @@ Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`. A c
 - **`castelo.png`** (lote 6; gerado). L6-K4: `edit_image` em modo referência sobre um esboço feito por roteiro (`esboco_k4.py`), com o castelo K3 (L2-K3) como referência; recortado de 171×77 para 163×69 (`crop((4,4,167,73))`).
 - **`disco_do_ponto_de_torre.png`** (lote 6; feito por roteiro). `disco_sprite.py` recortou o disco 2 da pintura do lote 4 (caixa x 248-274, y 575-594) e o esticou num círculo de 38×38, com fundo transparente. O disco pintado veio do L2-B2. Nenhuma geração nova.
 - **`tocha.png`** (lote 3; gerado). L3-T1 (`create_object_pro_flash`).
-- **`tenda_a.png`** (lote 3; gerado). L3-T2 (`create_object_pro_flash`). **Saiu do cenário** (cobria uma tropa parada no fim da rota da direita): o arquivo ficou na pasta, sem uso.
+- **A tenda da direita não entrou.** Foi produzida no lote 3 (L3-T2, `create_object_pro_flash`, `lote3/T2_tenda_a_64x52.png`, md5 `352b28fd…`) para ficar em (16,5; 19), mas cobria até 1550 px de uma unidade parada no fim da rota da direita e saiu do cenário. A arte não está no projeto; a fonte continua fora do repositório, na pasta do lote 3.
 - **`tenda_b.png`** (lote 3; gerado). L3-T3 (`create_object_pro_flash`).
 - **`agua_mascara.png`** (lote 5; feito por roteiro, sem geração). `mascara_agua.py`, sobre a pintura do lote 4 (o L6-D1 não tocou em nenhum pixel de água, então a máscara continua valendo).
 - **`agua_rio.png`, `agua_queda.png`** (lote 5; feitos por roteiro, sem geração). `gerar_ladrilho.py`, semente 7 (`python gerar_ladrilho.py 7`).
@@ -49,7 +50,7 @@ Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`. A c
 
 Todas as artes: `compress/mode=0` (sem perda), `mipmaps/generate=false`, `detect_3d/compress_to=0` e nenhum lado maior que 2048. O `compress_to=0` tem de ser explícito: o padrão (1) troca a textura para compressão de GPU quando ela aparece num material 3D salvo, e isso estraga as cores da pintura e os números da máscara.
 
-- **Sprites** (`castelo`, `disco_do_ponto_de_torre`, `tocha`, `tenda_a`, `tenda_b`): `process/fix_alpha_border=true`, como as artes de `unidades/` e `castelo/`. Ele só muda a cor escondida dos pixels transparentes; nenhum pixel visível muda.
+- **Sprites** (`castelo`, `disco_do_ponto_de_torre`, `tocha`, `tenda_b`): `process/fix_alpha_border=true`, como as artes de `unidades/` e `castelo/`. Ele só muda a cor escondida dos pixels transparentes; nenhum pixel visível muda.
 - **`chao.png`, `agua_mascara.png`, `agua_rio.png`, `agua_queda.png`**: `process/fix_alpha_border=false`. A imagem importada é igual ao PNG em todos os bytes. No chão, com o ajuste ligado, 17.916 pixels transparentes mudavam de cor (o descarte de alfa os esconde, mas não há por que mudar).
 - **A máscara da água guarda números nos canais, não cor.** No Godot 4 isso não é parâmetro da importação, é do uso: o shader **não pode** declarar essa textura com `source_color` (nem `hint_default_white` ou outro hint de cor). Ela também precisa de filtro `nearest`.
 - **Os ladrilhos da água** guardam degraus no canal de cinza (0, 85, 170, 255), não cor. A repetição e o filtro `nearest` são do uso (no shader, `repeat_enable` e `filter_nearest`), não da importação.
@@ -65,7 +66,7 @@ O `CenarioPintado` (`res://telas/partida/cenario_pintado.gd`) que a tela carrega
 Guarda também (tarefa 3):
 - o castelo: `castelo.png` e a linha da etiqueta `Castelo` nele (32 de 69, logo abaixo do escudo azul do alto do arco; a ponta do arco, a 27 de `lote6/RELATORIO.md`, deixava a etiqueta encostada no escudo). Largura, recuo e posição são as regras de sempre da `VistaDoMapa`;
 - o disco dos pontos de torre: `disco_do_ponto_de_torre.png` e o diâmetro (3,0 u). Um por ponto de torre da ficha, deitado no chão;
-- os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): duas tochas em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37; a tenda B em (−17,5; 20), base na 47; pixel de 0,109756 u. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as tropas paradas nas rotas (3 tropas de 10 no mesmo ponto, em 7 pontos de cada rota), as rotas, os pontos de torre (com a torre), o portão do desenho do castelo (`portao_no_castelo`) nem a etiqueta. Enfeite que cobrir sai da lista: a tenda A (`tenda_a.png`, em (16,5; 19), base na 49) saiu porque cobria até 1550 px de uma unidade parada no fim da rota da direita. A arte continua na pasta, sem uso.
+- os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): duas tochas em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37; a tenda B em (−17,5; 20), base na 47; pixel de 0,109756 u. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as tropas paradas nas rotas (3 tropas de 10 no mesmo ponto, em 7 pontos de cada rota), as rotas, os pontos de torre (com a torre), o portão do desenho do castelo (`portao_no_castelo`) nem a etiqueta. Enfeite que cobrir sai da lista: a tenda da direita (L3-T2, em (16,5; 19), base na 49) saiu porque cobria até 1550 px de uma unidade parada no fim da rota da direita; a arte dela não entrou no projeto.
 
 E a água animada (tarefa 5; o shader é `res://telas/partida/agua_do_cenario.gdshader`, montado por `AguaDoCenario`):
 - `agua_mascara.png`, `agua_rio.png` e `agua_queda.png`;

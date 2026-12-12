@@ -7,8 +7,6 @@ extends Resource
 
 ## Onde fica o cenário de cada fase; `%s` é o id da fase.
 const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
-## Folga na conta do quadro da água, em quadros (`quadro_da_agua`).
-const FOLGA_DO_QUADRO := 0.0001
 
 ## A pintura do chão, projetada no plano do chão (vista de cima, x para a direita, z para a câmera).
 ## Os texels fora do que a câmera de referência via são transparentes: ali aparece a reserva.
@@ -185,9 +183,10 @@ func linhas_do_chao_com_agua() -> Vector2i:
 	var altura := textura_do_chao.get_height()
 	var primeira := altura
 	var ultima := -1
+	var vista := vista_de_referencia()
 	for j in altura:
 		var z := retangulo_do_chao.position.y + (j + 0.5) / altura * retangulo_do_chao.size.y
-		var v := na_pintura(Vector2(0.0, z)).y
+		var v := _na_pintura_pela(vista, Vector2(0.0, z)).y
 		if v < 0.0:
 			continue
 		primeira = mini(primeira, j)
@@ -216,7 +215,13 @@ func vista_de_referencia() -> Projection:
 ## Onde um ponto do chão (x, z do mundo) cai na pintura, em px contínuos (coluna com a margem, linha),
 ## sem espelho: a conta do shader e do `projetar.py`.
 func na_pintura(ponto_no_chao: Vector2) -> Vector2:
-	var clip := vista_de_referencia() * Vector4(ponto_no_chao.x, 0.0, ponto_no_chao.y, 1.0)
+	return _na_pintura_pela(vista_de_referencia(), ponto_no_chao)
+
+
+## `na_pintura` com a vista de referência já calculada (`vista_de_referencia()`), para os laços que fazem
+## a conta em muitos pontos: a vista é calculada uma vez por chamada do laço, nunca guardada.
+func _na_pintura_pela(vista: Projection, ponto_no_chao: Vector2) -> Vector2:
+	var clip := vista * Vector4(ponto_no_chao.x, 0.0, ponto_no_chao.y, 1.0)
 	var ndc := Vector2(clip.x, clip.y) / clip.w
 	var pintura := medida_da_pintura()
 	return Vector2((ndc.x * 0.5 + 0.5) * pintura.x + pintura.z, (0.5 - ndc.y * 0.5) * pintura.y)
@@ -229,9 +234,10 @@ func pixel_da_pintura(ponto_no_chao: Vector2) -> Vector2i:
 
 
 ## O quadro da animação da água no tempo de jogo (s): `floor(tempo × quadros por segundo)` no laço. A
-## folga (um décimo de milésimo de quadro) evita que um sexto de segundo somado em passos vire 0,9999.
+## folga é a das unidades (`AnimacaoDaUnidade.FOLGA`, um décimo de milésimo de quadro): evita que um sexto
+## de segundo somado em passos vire 0,9999.
 func quadro_da_agua(tempo_de_jogo: float) -> int:
-	return posmod(floori(tempo_de_jogo * quadros_por_segundo_da_agua + FOLGA_DO_QUADRO), laco_da_agua)
+	return posmod(floori(tempo_de_jogo * quadros_por_segundo_da_agua + AnimacaoDaUnidade.FOLGA), laco_da_agua)
 
 
 ## O cenário da fase de id `id_da_fase`, ou nulo se ela não tem um.

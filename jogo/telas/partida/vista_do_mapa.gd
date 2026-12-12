@@ -55,11 +55,9 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## desenho, logo abaixo das tropas paradas no portão do jogo. Mostra que o castelo é
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
 ## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
-## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da
-## câmera, a partir da base da muralha (da arte de antes; a da arte em uso é `altura_da_etiqueta()`).
+## cobriria a ponta das travessias. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
 const TEXTO_DA_ETIQUETA := "Castelo"
 const LINHA_DA_ETIQUETA_NA_ARTE := 46
-const ALTURA_DA_ETIQUETA := LARGURA_DO_CASTELO / TAMANHO_DA_ARTE.x * (TAMANHO_DA_ARTE.y - LINHA_DA_ETIQUETA_NA_ARTE)
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -451,7 +449,7 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 
 
 ## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
-## cima da câmera, a partir da base da muralha (`ALTURA_DA_ETIQUETA` na arte de antes).
+## cima da câmera, a partir da base da muralha (na arte de antes, sem cenário: 18 / 274 · (116 - 46)).
 func altura_da_etiqueta() -> float:
 	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
 

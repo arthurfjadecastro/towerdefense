@@ -17,20 +17,22 @@ const TEXTURA_DO_CHAO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/chao.png"
 const RETANGULO_DO_CHAO_DA_PRAIA := Rect2(-29.9032, -120.6106, 59.8238, 160.5798)
 const Y_DO_CHAO_PINTADO := 0.001
 ## As formas lisas que o cenário substitui (escondidas com cenário) e as que ficam como estão. Os discos
-## lisos dos pontos de torre dão lugar ao disco-sprite do cenário (tarefa 3).
+## lisos dos pontos de torre dão lugar ao disco-sprite do cenário.
 const ESCONDIDOS_COM_CENARIO := ["Chao", "Mar", "Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias", "PontosDeTorre"]
 const VISIVEIS_SEMPRE := ["Castelo", "EtiquetaDoCastelo"]
-## As artes do castelo, do disco e dos enfeites da praia (tarefa 3, a tabela do plano).
+## As artes do castelo e do disco da praia.
 const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.png"
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
 const ALTURA_DO_CASTELO_DESENHADO := 7.62
-## A linha da etiqueta na arte nova: logo abaixo do escudo azul do alto do arco do portão (tarefa 4: na
-## ponta do arco, a 27, a etiqueta encostava no escudo; `test_legibilidade_sobre_o_cenario.gd`).
+## A linha da etiqueta na arte nova: logo abaixo do escudo azul do alto do arco do portão (na ponta do
+## arco, a 27, ela encostaria no escudo; `test_legibilidade_sobre_o_cenario.gd`).
 const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 32
 ## O portão do desenho do castelo da praia, em colunas e linhas de `castelo.png` (163 x 69): a madeira
 ## nas colunas 68 a 94, a moldura escura do arco nas colunas 64 e 98, o alto do arco nas linhas 26 e 27,
 ## até a base.
 const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(64, 26, 36, 43)
+## A altura da etiqueta na arte de antes (274 x 116, a linha 46), com 18 u de largura.
+const ALTURA_DA_ETIQUETA_NA_ARTE_DE_ANTES := 18.0 * (116.0 - 46.0) / 274.0
 const DIAMETRO_DO_DISCO := 3.0
 const Y_DO_DISCO := 0.03
 ## Tochas e tendas: o pixel da tocha (4,39 u para 40 px), o mesmo das tendas.
@@ -104,7 +106,7 @@ func _cor(vista: VistaDoMapa, nome: String) -> Color:
 	return ((vista.get_node(nome) as MeshInstance3D).mesh.material as StandardMaterial3D).albedo_color
 
 
-# --- Passo 1: sem cenário, o desenho liso de antes ---
+# --- Sem cenário, o desenho liso de antes ---
 
 func test_fase_de_fabrica_nao_tem_cenario_e_e_desenhada_lisa() -> void:
 	for fase in [Fabrica.fase_de_teste(), MapaDaPraia.aplicar(Fabrica.fase_de_teste())]:
@@ -119,7 +121,7 @@ func test_fase_de_fabrica_nao_tem_cenario_e_e_desenhada_lisa() -> void:
 		assert_eq(_cor_do_fundo(vista), VistaDoMapa.COR_DO_FUNDO, "o fundo de antes")
 
 
-# --- Passo 2: a praia, com o chão pintado ---
+# --- A praia, com o chão pintado ---
 
 func test_a_praia_acha_o_cenario_pelo_id_da_fase() -> void:
 	var vista := _vista()
@@ -166,8 +168,7 @@ func test_o_chao_pintado_cobre_o_retangulo_do_cenario_um_fio_acima_do_chao() -> 
 
 ## Sem luz, sem filtro, sem repetição e com descarte de alfa: o plano fica no passo opaco (com mistura
 ## de alfa ele iria para o transparente e mudaria a ordem com os corpos e os véus de alcance). É o
-## material simples, o da água desligada (tarefa 5: ligada, o chão usa o shader da água,
-## `test_agua_do_cenario.gd`).
+## material simples, o da água desligada (ligada, o chão usa o shader da água: `test_agua_do_cenario.gd`).
 func test_o_material_do_chao_pintado_e_sem_luz_sem_filtro_e_com_descarte_de_alfa() -> void:
 	var vista := _vista()
 	vista.agua_ligada = false
@@ -342,7 +343,7 @@ func _toques(altura: int, fase: FichaFase) -> Dictionary:
 	return resultado
 
 
-# --- Tarefa 3: o castelo novo, o disco dos pontos de torre e os enfeites ---
+# --- O castelo do cenário, o disco dos pontos de torre e os enfeites ---
 
 ## Com cenário, o castelo é a arte do cenário, com as regras de hoje: 18 u de largura, a altura na
 ## proporção da arte (7,62, a mesma da arte de antes), a base no chão, recuada do portão, virado para a
@@ -490,9 +491,9 @@ func test_sem_cenario_o_castelo_e_os_pontos_de_torre_sao_os_de_antes() -> void:
 		var castelo := vista.get_node("Castelo") as Sprite3D
 		assert_eq(castelo.texture.resource_path, VistaDoMapa.ARTE_DO_CASTELO, "a arte de antes (%s)" % nome)
 		assert_almost_eq(castelo.pixel_size, VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width(), 0.000001)
-		assert_almost_eq(vista.altura_da_etiqueta(), VistaDoMapa.ALTURA_DA_ETIQUETA, 0.000001, nome)
+		assert_almost_eq(vista.altura_da_etiqueta(), ALTURA_DA_ETIQUETA_NA_ARTE_DE_ANTES, 0.0001, nome)
 		assert_eq(vista.etiqueta_do_castelo.offset,
-				Vector2(0, VistaDoMapa.ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL), nome)
+				Vector2(0, vista.altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL), nome)
 		assert_true((vista.get_node("PontosDeTorre") as Node3D).is_visible_in_tree(), "o disco liso (%s)" % nome)
 		assert_null(vista.get_node_or_null("DiscosDosPontosDeTorre"), "sem disco-sprite (%s)" % nome)
 		assert_null(vista.get_node_or_null("Enfeites"), "sem enfeite (%s)" % nome)
@@ -558,8 +559,8 @@ func test_com_cenario_o_que_se_desenha_no_ponto_de_torre_fica_por_cima_do_disco(
 
 
 ## Com cenário, as travessias ficam escondidas (a pintura traz o caminho), mas o marco do portão, que
-## mostra o alvo do inimigo (decisão #83), continua à vista, no portão. Com cenário ele é um aro (tarefa 4:
-## o disco liso destoava sobre o calçamento pintado): o mesmo raio de fora, a cor do portão entre duas
+## mostra o alvo do inimigo (decisão #83), continua à vista, no portão. Com cenário ele é um aro (o disco
+## liso destoaria sobre o calçamento pintado): o mesmo raio de fora, a cor do portão entre duas
 ## faixas escuras.
 func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	var vista := _vista()
@@ -596,7 +597,7 @@ func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	assert_almost_eq(raio_de_fora, VistaDoMapa.RAIO_DO_MARCO_DO_PORTAO, 0.0001, "o raio de fora é o do marco")
 
 
-# --- Passo 3: de 1440 a 3000, nenhum canto da área de jogo mostra o fundo vazio ---
+# --- De 1440 a 3000, nenhum canto da área de jogo mostra o fundo vazio ---
 
 ## O ponto do chão (x, z) que a câmera enxerga no ponto da tela; `Vector2.INF` se o raio não chega
 ## ao chão.

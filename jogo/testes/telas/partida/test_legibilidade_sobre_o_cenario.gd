@@ -1,5 +1,5 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# O que se desenha por cima do mapa pintado continua legível (#255, tarefa 4). A regra: a cor que carrega
+# O que se desenha por cima do mapa pintado continua legível (#255). A regra: a cor que carrega
 # a informação, ou o contorno dela, tem razão de contraste de pelo menos 3 para 1 (WCAG 2) contra cada
 # fundo de referência da pintura; o texto da barra do topo, 4,5 para 1 contra o contorno dele (que o isola
 # de qualquer fundo; a faixa atrás é só apoio). Uma peça translúcida (véu) vale pela mistura dela sobre o
@@ -26,6 +26,17 @@ const FUNDOS_DO_TOPO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "cachoei
 const MINIMO := 3.0
 const MINIMO_DO_TEXTO := 4.5
 ## O escudo azul no alto do arco do portão, em linhas de `castelo.png` (de cima, a partir de 0): da 18 à 25.
+## A tinta da etiqueta `Castelo` não pode subir nele.
+const ULTIMA_LINHA_DO_ESCUDO := 25
+## Folga, em linhas da arte, entre o escudo e o alto da tinta da etiqueta.
+const FOLGA_DO_ESCUDO := 1.0
+## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
+## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
+const FOLGA_DE_ALTURA := 0.001
+
+var _vp: SubViewport
+
+
 ## O marco do portão fica por cima do alto da travessia vermelha do aviso e do caminho da ordem, que passam
 ## por ele: com cenário (o aro, plano) e sem cenário (o disco liso). Lido das constantes e do nó montado.
 func test_o_marco_do_portao_fica_acima_da_travessia_do_aviso_e_do_caminho() -> void:
@@ -46,17 +57,6 @@ func test_o_marco_do_portao_fica_acima_da_travessia_do_aviso_e_do_caminho() -> v
 		gut.p("marco %s: alto %.3f; travessia %.3f; caminho %.3f" % [nome, alto, travessia, caminho])
 		assert_gt(alto, travessia + FOLGA_DE_ALTURA, "o marco (%s) acima da travessia do aviso" % nome)
 		assert_gt(alto, caminho + FOLGA_DE_ALTURA, "o marco (%s) acima do caminho da ordem" % nome)
-
-
-## A tinta da etiqueta `Castelo` não pode subir nele.
-const ULTIMA_LINHA_DO_ESCUDO := 25
-## Folga, em linhas da arte, entre o escudo e o alto da tinta da etiqueta.
-const FOLGA_DO_ESCUDO := 1.0
-## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
-## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
-const FOLGA_DE_ALTURA := 0.001
-
-var _vp: SubViewport
 
 
 # --- O ajudante do contraste: três pares conhecidos ---
@@ -252,9 +252,6 @@ func _conferir_o_texto(nome: String, rotulo: Label, faixa: Color) -> String:
 func test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	assert_true(barra.has_method("faixas"), "a barra tem faixa")
-	if not barra.has_method("faixas"):
-		return
 	var faixas: Array[Rect2] = []
 	for faixa: Rect2 in barra.faixas():
 		faixas.append(Rect2(faixa.position + barra.global_position, faixa.size))

@@ -517,4 +517,4 @@ func test_o_castelo_tem_18_u_na_proporcao_da_arte_e_a_base_logo_abaixo_da_borda_
 	assert_between(castelo.position.z, fase.limites.end.y, fase.limites.end.y + 1.0)
 	# A caixa (toque e enquadramento) e a etiqueta saem da mesma largura.
 	assert_eq(VistaDoMapa.CASTELO, Vector3(18.0, 18.0 * 5.0 / 14.0, VistaDoMapa.RECUO_DA_MURALHA))
-	assert_almost_eq(VistaDoMapa.ALTURA_DA_ETIQUETA, 18.0 * (116.0 - 46.0) / 274.0, 0.0001)
+	assert_almost_eq(vista.altura_da_etiqueta(), 18.0 * (116.0 - 46.0) / 274.0, 0.0001)
