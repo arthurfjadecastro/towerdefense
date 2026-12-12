@@ -402,3 +402,16 @@ class TestCli(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestConstantesDePaginacao(unittest.TestCase):
+    """#261: as métricas usam POR_PAGINA e TETO_DE_PAGINAS de github.py, sem cópia própria."""
+
+    def test_metricas_importa_as_constantes_do_github(self):
+        import ast
+        import inspect
+        from tools.esteira import github, metricas
+        definidas = {alvo.id for no in ast.walk(ast.parse(inspect.getsource(metricas))) if isinstance(no, ast.Assign)
+                     for alvo in no.targets if isinstance(alvo, ast.Name)}
+        self.assertFalse({'POR_PAGINA', 'TETO_DE_PAGINAS'} & definidas)
+        self.assertEqual((metricas.POR_PAGINA, metricas.TETO_DE_PAGINAS), (github.POR_PAGINA, github.TETO_DE_PAGINAS))

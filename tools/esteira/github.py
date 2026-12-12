@@ -27,6 +27,18 @@ class GitHubLento(GitHubIndisponivel):
     """Uma chamada passou do limite de tempo, ou acabou o prazo total da coleta."""
 
 
+class ListaIncompleta(Exception):
+    """A leitura de uma lista parou no teto de páginas com a última página cheia: pode haver mais.
+
+    `caminho`: a primeira página da lista; `itens`: o que veio até o teto. Não é falha do GitHub:
+    quem decide algo com a lista (merge, etiqueta) recusa; quem só mostra pode usar `itens` (#261)."""
+
+    def __init__(self, caminho: str, itens: list):
+        super().__init__(f'a lista passou de {TETO_DE_PAGINAS} páginas: {caminho}')
+        self.caminho = caminho
+        self.itens = itens
+
+
 def executar_gh(args: list[str], entrada: str | None = None,
                 timeout: float = 60) -> tuple[int, str]:
     try:
@@ -163,22 +175,29 @@ def todas_as_paginas(gh, caminho: str, primeira_pagina: list | None = None) -> l
     teto de páginas. Serve para commits, comentários e eventos (#261: o PR do marco dura o marco inteiro).
 
     `primeira_pagina`: a página 1, quando quem chama já a buscou (o painel busca em lote); aí só as
-    seguintes são buscadas. Lentidão ou falha numa página sobe para quem chamou.
+    seguintes são buscadas. Lentidão ou falha numa página sobe para quem chamou. Se a página do teto
+    vier cheia, levanta `ListaIncompleta` (com o que veio): nunca corta em silêncio.
     """
     pagina = list((gh.get(caminho) if primeira_pagina is None else primeira_pagina) or [])
     itens = list(pagina)
     for numero in range(2, TETO_DE_PAGINAS + 1):
         if len(pagina) < POR_PAGINA:
-            break
+            return itens
         pagina = list(gh.get(f'{caminho}&page={numero}') or [])
         itens += pagina
+    if len(pagina) >= POR_PAGINA:
+        raise ListaIncompleta(caminho, itens)
     return itens
 
 
 def todos_os_commits_do_pr(gh, pr: int, primeira_pagina: list | None = None) -> list[dict]:
     """Os commits do PR, do mais antigo ao mais novo (`todas_as_paginas`). O GitHub lista no máximo os
-    250 primeiros: quem precisa da versão atual usa `head.sha` (ver `regras.origem_do_pr`)."""
-    return todas_as_paginas(gh, caminho_dos_commits(gh, pr), primeira_pagina)
+    250 primeiros: quem precisa da versão atual usa `head.sha` (ver `regras.origem_do_pr`), que
+    também cobre o teto de páginas: aqui ele não levanta, fica o que veio."""
+    try:
+        return todas_as_paginas(gh, caminho_dos_commits(gh, pr), primeira_pagina)
+    except ListaIncompleta as e:
+        return e.itens
 
 
 def repo_do_remoto(url: str) -> str | None:

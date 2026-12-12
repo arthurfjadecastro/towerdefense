@@ -661,7 +661,9 @@ class TestCli(unittest.TestCase):
                                           'base': {'repo': {'full_name': REPO}}},
                 ('GET', f'{R}/pulls/7/commits?per_page=100'): [
                     {'commit': {'author': {'name': 'Claude'}, 'message': 'Ouro +30%\n\nFeito-por: John'}}],
-                ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios}, repo=REPO)
+                ('GET', f'{R}/issues/7/comments?per_page=100'): comentarios,
+                ('GET', 'user'): {'login': {'Arthur': 'arthurfjadecastro', 'John': 'Johnmaycon15'}[pessoa]}},
+                repo=REPO)
             codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', pessoa, '--respostas', arq,
                                  '--sha', 'abcdef1'], gh)
         return codigo, out, gh

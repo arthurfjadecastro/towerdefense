@@ -513,3 +513,37 @@ class TestTodasAsPaginas(unittest.TestCase):
         import inspect
         from esteira import github
         self.assertIn('todas_as_paginas(', inspect.getsource(github.todos_os_commits_do_pr))
+
+
+class TestTetoDePaginas(unittest.TestCase):
+    """#261: chegar ao teto de páginas não corta em silêncio: `todas_as_paginas` levanta `ListaIncompleta`."""
+
+    CAMINHO = 'repos/a/b/issues/7/comments?per_page=100'
+
+    def _gh(self, ultima):
+        """Páginas 1 a 19 cheias; a 20ª com `ultima` itens."""
+        from esteira.github import TETO_DE_PAGINAS
+        r = {('GET', self.CAMINHO): [{'id': 0}] * 100}
+        for n in range(2, TETO_DE_PAGINAS):
+            r[('GET', f'{self.CAMINHO}&page={n}')] = [{'id': n}] * 100
+        r[('GET', f'{self.CAMINHO}&page={TETO_DE_PAGINAS}')] = [{'id': TETO_DE_PAGINAS}] * ultima
+        return FakeGitHub(r, repo='a/b')
+
+    def test_teto_atingido_levanta_com_o_que_veio(self):
+        from esteira.github import ListaIncompleta, todas_as_paginas
+        with self.assertRaises(ListaIncompleta) as e:
+            todas_as_paginas(self._gh(100), self.CAMINHO)
+        self.assertEqual(len(e.exception.itens), 2000)
+        self.assertEqual(e.exception.caminho, self.CAMINHO)
+
+    def test_logo_abaixo_do_teto_le_tudo(self):
+        from esteira.github import todas_as_paginas
+        self.assertEqual(len(todas_as_paginas(self._gh(99), self.CAMINHO)), 1999)
+
+    def test_commits_no_teto_seguem_como_antes(self):
+        from esteira.github import TETO_DE_PAGINAS, todos_os_commits_do_pr
+        caminho = 'repos/a/b/pulls/7/commits?per_page=100'
+        r = {('GET', caminho): [{'sha': 'x'}] * 100}
+        for n in range(2, TETO_DE_PAGINAS + 1):
+            r[('GET', f'{caminho}&page={n}')] = [{'sha': 'x'}] * 100
+        self.assertEqual(len(todos_os_commits_do_pr(FakeGitHub(r, repo='a/b'), 7)), 2000)

@@ -311,6 +311,52 @@ class TestAprovar(unittest.TestCase):
         self.assertEqual(escritas(gh), [])
 
 
+def _paginas_cheias(resp, caminho, item, ultima=100):
+    """Páginas 1 a 19 cheias de `item`; a 20ª (o teto) com `ultima` itens."""
+    from tools.esteira.github import TETO_DE_PAGINAS
+    resp[('GET', caminho)] = [item] * 100
+    for n in range(2, TETO_DE_PAGINAS):
+        resp[('GET', f'{caminho}&page={n}')] = [item] * 100
+    resp[('GET', f'{caminho}&page={TETO_DE_PAGINAS}')] = [item] * ultima
+
+
+class TestAprovarComListaNoTeto(unittest.TestCase):
+    """#261: se os comentários ou os eventos do PR não puderam ser lidos inteiros, o merge é recusado."""
+    COMUM = {'body': 'comentário', 'user': {'login': ARTHUR}}
+
+    def test_comentarios_no_teto_recusam_o_merge(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        _paginas_cheias(resp, f'{R}/issues/7/comments?per_page=100', self.COMUM)
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: não deu para ler todos os comentários do PR; '
+                            'nada foi alterado.')
+        self.assertEqual(escritas(gh), [])
+
+    def test_eventos_no_teto_recusam_o_merge(self):
+        resp = cenario(comentarios=[comentario_hom('Arthur', ARTHUR)])
+        _paginas_cheias(resp, f'{R}/issues/7/events?per_page=100', evento(JOHN, label='bug'))
+        resp[('GET', 'user')] = {'login': ARTHUR}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(r, 'Ainda não dá para fazer o merge: não deu para ler todos os eventos do PR; '
+                            'nada foi alterado.')
+        self.assertEqual(escritas(gh), [])
+
+    def test_logo_abaixo_do_teto_faz_o_merge(self):
+        resp = cenario()
+        caminho = f'{R}/issues/7/comments?per_page=100'
+        _paginas_cheias(resp, caminho, self.COMUM, ultima=99)
+        resp[('GET', f'{caminho}&page=20')] = [self.COMUM] * 98 + [comentario_hom('Arthur', ARTHUR)]
+        _paginas_cheias(resp, f'{R}/issues/7/events?per_page=100', evento(JOHN, label='bug'), ultima=99)
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        gh = FakeGitHub(resp, repo=REPO)
+        self.assertIn('Merge feito', acoes.aprovar(gh, 7, 'Arthur', True, ambiente={}))
+        self.assertEqual(escritas(gh), [MERGE])
+
+
 class TestOrigemNoAprovar(unittest.TestCase):
     def test_pr_aberto_pelo_john_exige_o_arthur(self):
         # commits com outro nome, mas o PR é do John: homologação do John + marca não bastam
