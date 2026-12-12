@@ -380,10 +380,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# 0, 140": os arqueiros, que agora atiram andando e de trás da linha, dão 324); vidas perdidas por
 	# onda, antes "0, 9, 11", depois "0, 2"; evoluções, antes 3, depois 6. O ramo da derrota do
 	# registro segue conferido nas partidas sem defesa (test_o_registro_e_coerente_na_partida_sem_defesa).
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Continua vitória nas 10 ondas, mas apertada: passo, antes 13362, depois 13249; vidas, antes 18,
+	# depois 2; abates, antes 535 ("71, 324, 0, 140"), depois 519 ("64, 271, 0, 184"); vidas perdidas
+	# por onda, antes "0, 2", depois "0, 6, 8, 4". Evoluções, 6, não mudam.
 	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 13362)
-	assert_eq(p.vidas, 18)
+	assert_eq(r.passos, 13249)
+	assert_eq(p.vidas, 2)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "71, 324, 0, 140")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 2")
+	assert_eq(r.valor_de("abates por fonte"), "64, 271, 0, 184")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 6, 8, 4")
 	assert_eq(r.evolucoes_de_torre, 6)

@@ -36,7 +36,8 @@ func test_m1_infantaria_mata_o_caso_base_em_5_a_7_s() -> void:
 func test_m2_arqueiro_mata_o_caso_base_em_7_a_9_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(&"arqueiro"), Catalogo.unidade(BASE))
 	# Mudou no #209: arqueiro com −10% de ataque e caso base com +25% de vida; antes 8 s, depois 11 s.
-	_meta_a_refazer(tempo, 11.0, "7 a 9 s", 209)
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8). Antes 11 s, depois 16 s.
+	_meta_a_refazer(tempo, 16.0, "7 a 9 s", 209)
 
 
 ## Meta M3: a cavalaria mata o caso base em 4 a 5 s. Suspensa no #209.

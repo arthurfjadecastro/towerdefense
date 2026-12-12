@@ -40,10 +40,12 @@ Por que essas faixas: o inimigo de nível 3 leva mais tempo para morrer do que l
 | Unidade | Custo (GDD §4.1) | Vida | Ataque | Defesa | Intervalo | Raio | Velocidade | Bloqueia (GDD §5.6) |
 |---|---|---|---|---|---|---|---|---|
 | Infantaria | 70 de Comida | 180 | 18 | 20 | 1 s | 3 | 1,0 | 1 |
-| Arqueiro | 50 de Comida | 81 | 12,6 | 0 | 1 s | 7 | 1,0 | 0 |
+| Arqueiro | 50 de Comida | 81 | 8,8 | 0 | 1 s | 7 | 1,0 | 0 |
 | Cavalaria | 110 de Comida | 256 | 20,8 | 25 | 1 s | 3 | 1,6 | 1 |
 
 Mudou no #209 (pedido do John): vida e ataque da infantaria e do arqueiro −10% e da cavalaria −20%, sem arredondar; a defesa e o resto não mudaram. Antes: infantaria 200 e 20, arqueiro 90 e 14, cavalaria 320 e 26. A carta do painel do castelo mostra o número arredondado (o ataque 12,6 do arqueiro aparece como 13 e o 20,8 da cavalaria como 21).
+
+Mudou em 12/12/2026 (pedido do John, #264): ataque do arqueiro −30%, de 12,6 para 8,8 (30% a menos dá 8,82; uma casa decimal, como na ficha). A carta mostra 9.
 
 ### 3.2 Torre
 
@@ -83,15 +85,17 @@ Calculado com as fórmulas da seção 1 a partir das tabelas da seção 3. Se um
 
 | Inimigo | Infantaria | Arqueiro | Cavalaria | Torre | Torre, 1ª evolução | Torre, 2ª evolução |
 |---|---|---|---|---|---|---|
-| Fraco de infantaria, nível 1 | 8 | 11 | 7 | 10 | 8 | 5 |
-| Fraco de infantaria, nível 2 | 15 | 22 | 13 | 18 | 14 | 10 |
-| Fraco de infantaria, nível 3 | 23 | 32 | 20 | 27 | 22 | 15 |
-| Fraco arqueiro, nível 1 | 5 | 7 | 5 | 6 | 5 | 4 |
-| Fraco arqueiro, nível 2 | 9 | 13 | 8 | 11 | 8 | 6 |
-| Fraco arqueiro, nível 3 | 15 | 22 | 13 | 18 | 15 | 10 |
-| Fraco de cavalaria, nível 1 | 10 | 14 | 9 | 12 | 10 | 7 |
-| Fraco de cavalaria, nível 2 | 19 | 26 | 16 | 22 | 18 | 12 |
-| Fraco de cavalaria, nível 3 | 28 | 39 | 24 | 33 | 26 | 18 |
+| Fraco de infantaria, nível 1 | 8 | 16 | 7 | 10 | 8 | 5 |
+| Fraco de infantaria, nível 2 | 15 | 31 | 13 | 18 | 14 | 10 |
+| Fraco de infantaria, nível 3 | 23 | 46 | 20 | 27 | 22 | 15 |
+| Fraco arqueiro, nível 1 | 5 | 10 | 5 | 6 | 5 | 4 |
+| Fraco arqueiro, nível 2 | 9 | 18 | 8 | 11 | 8 | 6 |
+| Fraco arqueiro, nível 3 | 15 | 31 | 13 | 18 | 15 | 10 |
+| Fraco de cavalaria, nível 1 | 10 | 20 | 9 | 12 | 10 | 7 |
+| Fraco de cavalaria, nível 2 | 19 | 37 | 16 | 22 | 18 | 12 |
+| Fraco de cavalaria, nível 3 | 28 | 56 | 24 | 33 | 26 | 18 |
+
+Mudou em 12/12/2026 (pedido do John, #264): ataque do arqueiro de 12,6 para 8,8; a coluna do arqueiro, antes 11, 22, 32, 7, 13, 22, 14, 26 e 39 s.
 
 Mudou no #202: com metade do ataque, a torre leva cerca do dobro do tempo (antes, base 4, 8, 11, 3, 5, 8, 5, 9 e 14 s; 1ª evolução 3, 6, 9, 2, 4, 6, 4, 7 e 11 s). Na praia, um inimigo fica uns 4,7 s no raio da torre base (5,5 s no ponto 3): a torre base sozinha não mata um fraco de infantaria de nível 1 que passa por ela (sobram 32 de 100 de vida); com a 2ª evolução, mata.
 

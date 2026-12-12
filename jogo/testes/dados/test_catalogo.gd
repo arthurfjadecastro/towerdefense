@@ -81,8 +81,10 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 
 ## #209 (pedido do John): vida e ataque das tropas reduzidos, sem arredondar. Antes: infantaria 200 e 20
 ## (−10%), arqueiro 90 e 14 (−10%), cavalaria 320 e 26 (−20%).
+## Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30%, antes 12,6, depois 8,8 (30% a
+## menos sobre 12,6 dá 8,82; a ficha usa uma casa decimal, ficou 8,8).
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
-	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 12.6], &"cavalaria": [256.0, 20.8] }
+	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 8.8], &"cavalaria": [256.0, 20.8] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)

@@ -105,11 +105,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# depois "11, 11, 0, 0"; atacaram sem bloqueio por onda, antes nenhum, depois "0, 3" (os que
 	# chegam aos arqueiros com a infantaria viva batem neles sem bloqueio, opção B). Ninguém passa
 	# sem bloqueio e as perdas "2, 0, 0" não mudam.
-	assert_eq(a.vidas, 17)
-	assert_eq(a.registro.abates, 22)
-	assert_eq(a.registro.valor_de("abates por fonte"), "11, 11, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "2, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3")
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Vidas, antes 17, depois 16; abates, antes 22 ("11, 11, 0, 0"), depois 21 ("4, 17, 0, 0");
+	# unidades perdidas por linha, antes "2, 0, 0", depois "1, 0, 0"; atacaram sem bloqueio por
+	# onda, antes "0, 3", depois "0, 4".
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.abates, 21)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 17, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -173,10 +177,12 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
 	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
 	# Abates, antes 11 ("0, 11, 0, 0"), depois 12 ("0, 12, 0, 0"); o resto não muda.
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Passo, antes 2263, depois 1979; abates, antes 12 ("0, 12, 0, 0"), depois 8 ("1, 7, 0, 0").
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 2263)
-	assert_eq(a.registro.abates, 12)
-	assert_eq(a.registro.valor_de("abates por fonte"), "0, 12, 0, 0")
+	assert_eq(a.registro.passos, 1979)
+	assert_eq(a.registro.abates, 8)
+	assert_eq(a.registro.valor_de("abates por fonte"), "1, 7, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -253,8 +259,10 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 2263, depois
 	# no 2267.
 	assert_eq(a[2], 780, "e chega no passo 780")
-	assert_eq(pa.registro.abates, 20)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
+	assert_eq(pa.registro.abates, 19)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 11, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
 	assert_eq(pa.registro.passos, 2267)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
