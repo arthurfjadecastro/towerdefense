@@ -19,7 +19,7 @@
 - **Arrumação na frente do castelo** [proposta, pedido #259 ao John]: fileiras de 3 para a frente (a opção A do pedido). É a mudança menor, mantém a decisão #179 (3 por fileira no portão) e acaba com o defeito do castelo. A fila dentro da rota, acompanhando a curva, é o assunto da história do movimento (#204) e não é construída aqui. Se o John escolher a fileira larga com fila na rota do meio, a regra de vagas é refeita.
 - **Alcance da retirada** [pedido #260 ao John]: Marco 1 ou MVP inteiro. Enquanto ele não responde, os textos dizem "no Marco 1 não há bandeira" e **o GDD e o escopo do MVP não são editados**: a mudança de escopo do MVP só entra com o "ok" registrado, e os três PRs antigos do GDD (#126, #127, #134), homologados e esperando aprovação, mexem nas mesmas seções.
 - **Partidas gravadas:** o jogo não salva nem carrega comandos, e não há gravação no repositório. Tirar o comando não quebra nada salvo. [construtor]
-- **Efeito de jogo que o John vê:** as tropas que esperam passam a ficar de 0 a 10 unidades à frente do portão, sobre as travessias do castelo. Elas encontram os inimigos mais cedo, e as das fileiras da frente apanham primeiro.
+- **Efeito de jogo que o John vê:** as tropas que esperam passam a ficar de 0 a 10 unidades à frente do portão, sobre as travessias do castelo. Elas encontram os inimigos mais cedo. Medido na construção: contra a infantaria que desce pelo meio, só a tropa da frente do meio luta (ver "O que mudou na construção").
 
 ## O que não muda
 - Compra, custos, tamanho da tropa, toque, seleção e ordem de mover.
@@ -38,3 +38,9 @@
 - O agrupamento (em bloco ao lado; sem espaço, em fila na rota) vale na frente do castelo.
 - O GDD e os testes deixam de falar em bandeira. (O GDD espera o pedido #260.)
 - O John testa no celular e confirma.
+
+## O que mudou na construção
+- **As fileiras para a frente valem só para o grupo que espera no portão** (o ponto de defesa a menos da distância de mesmo ponto do portão, a regra que agrupa as vagas). Nos outros pontos da área do castelo a arrumação é a de antes: fileiras de 3 crescendo para trás.
+- **Cabem 19 tropas esperando.** O número de fileiras de 3 vem do mapa (5 na praia, y 27 a 17); da 16ª à 19ª, a coluna do meio sobre a rota do meio. A 20ª fica com duas unidades cerca de meio passo fora da faixa da rota do meio, onde ela vira; caso raro, aceito.
+- **Fato medido de combate:** com 6 ou com 10 tropas de 10 infantarias esperando, contra 5 infantarias inimigas descendo pelo meio, só a tropa da frente do meio luta (o alcance é medido do portão, e os inimigos param na frente dela); ela vence, mas perde 7 ou 8 das 10 unidades, e a luta dura cerca de três vezes mais. Com as fileiras para trás, as tropas do portão lutavam juntas, sem perdas. A decisão é do John (pedido #259).
+- **Caso conhecido:** uma tropa mandada pelo jogador para a meia-lua, longe do portão, fica fora do grupo de quem espera, e uma compra posterior pode nascer em cima dela (com 7 ou mais esperando e uma tropa perto de (0; 22)). Efeito visual e de toque, registrado para a história do movimento (#204).
