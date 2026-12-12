@@ -4,8 +4,9 @@ import os
 import re
 from dataclasses import replace
 
-from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.regras import ARTHUR, JOHN, POSITIVOS, Homologacao
+from tools.esteira.github import GitHubIndisponivel, ListaIncompleta, todas_as_paginas
+from tools.esteira.regras import (ARTHUR, JOHN, POSITIVOS, Homologacao, e_pr_do_marco, falta_no_pr_do_marco,
+                                  ultimas_por_pessoa)
 
 # Conta do GitHub conhecida → pessoa. Conta desconhecida (ex.: sessão na nuvem) vale o declarado (R4).
 PESSOA_DA_CONTA = {ARTHUR: 'Arthur', JOHN: 'John'}
@@ -181,17 +182,24 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     if (os.environ if ambiente is None else ambiente).get('TD_AGENTE') == '1':
         return ['O agente do PC não pode homologar; só o Arthur ou o John. Nada foi registrado.']
     base = f'repos/{gh.repo}/issues'
-    sha = ((gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}).get('head') or {}).get('sha')
+    dados_pr = gh.get(f'repos/{gh.repo}/pulls/{pr}') or {}
+    sha = (dados_pr.get('head') or {}).get('sha')
     if not sha:
         return [f'Não encontrei o PR #{pr} nem a versão dele. Nada foi registrado.']
     if sha_testado and not sha.lower().startswith(sha_testado.strip().lower()):
         return [f'O PR mudou depois do seu teste (testado: {sha_testado.strip()[:7]}, atual: {sha[:7]}). '
                 'Teste a versão nova e homologue de novo.']
-    dono = PESSOA_DA_CONTA.get(_conta_atual(gh) or '')
+    conta = _conta_atual(gh)
+    dono = PESSOA_DA_CONTA.get(conta or '')
     if dono and dono != h.pessoa:
         return [f'Esta sessão usa a conta do GitHub do {dono}, mas a homologação foi informada como '
                 f'de {h.pessoa}. Nada foi registrado; confirme quem está homologando.']
     h = replace(h, sha=sha)
+    do_marco = e_pr_do_marco(dados_pr)
+    # PR do marco (#261): a marca `homologado` só entra com as duas homologações valendo. Lido antes de
+    # qualquer escrita: se a leitura falhar, nada foi feito.
+    pendente = (_pendente_no_marco(gh, base, pr, h, conta)
+                if do_marco and h.veredito in POSITIVOS else None)
     acoes: list[str] = []
     try:
         if h.veredito == 'nao':
@@ -208,7 +216,7 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
         else:
             gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
             acoes.append('Homologação registrada no PR.')
-            _veredito_positivo(gh, base, pr, h, origem, acoes)
+            _veredito_positivo(gh, base, pr, h, origem, acoes, do_marco=do_marco, pendente=pendente)
     except Exception as erro:
         if not acoes:
             raise  # nada foi feito: o erro original basta
@@ -216,10 +224,40 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     return acoes
 
 
-def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str]) -> None:
+_SEM_A_MARCA = ('A marca de homologado não entrou: não deu para {}. '
+                'Ela entra quando o outro homologar ou numa próxima tentativa.')
+
+
+def _pendente_no_marco(gh, base: str, pr: int, h: Homologacao, conta: str | None) -> str | None:
+    """A linha da resposta quando a marca `homologado` do PR do marco ainda não entra, contando com `h`
+    (a que está sendo registrada, na versão atual, pela `conta` desta sessão); None se, com ela, as
+    duas valem. Lê todos os comentários do PR. Sem a conta conferida ou sem ler todos os comentários,
+    não dá para saber se valem (#261): a marca não entra."""
+    if not conta:
+        return _SEM_A_MARCA.format('conferir a conta do GitHub desta sessão')
+    try:
+        comentarios = todas_as_paginas(gh, f'{base}/{pr}/comments?per_page=100')
+    except ListaIncompleta:
+        return _SEM_A_MARCA.format('ler todos os comentários do PR')
+    ultimas = ultimas_por_pessoa([x for x in ler_homologacoes(comentarios) if x.sha == h.sha])
+    ultimas[h.pessoa] = replace(h, autor_login=conta)  # a desta vez é a mais nova
+    falta = falta_no_pr_do_marco(ultimas)
+    if falta:
+        return f'A marca de homologado entra quando as duas homologações estiverem na versão atual: {falta}.'
+    return None
+
+
+def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str],
+                       do_marco: bool = False, pendente: str | None = None) -> None:
+    """`do_marco`: no PR do marco (#261) a homologação do Arthur e a do John valem, qualquer que
+    seja a origem; nos outros PRs, só o Arthur homologa trabalho do John. `pendente` (só no PR do
+    marco): a linha que explica por que a marca `homologado` ainda não entra."""
     if h.veredito in POSITIVOS:
-        aceita = h.pessoa == 'Arthur' if origem == 'john' else h.pessoa in ('Arthur', 'John')
-        if aceita:
+        so_o_arthur = origem == 'john' and not do_marco
+        aceita = h.pessoa == 'Arthur' if so_o_arthur else h.pessoa in ('Arthur', 'John')
+        if aceita and pendente:
+            acoes.append(pendente)
+        elif aceita:
             gh.post(f'{base}/{pr}/labels', {'labels': ['homologado']})
             acoes.append('Marcado como homologado.')
         else:

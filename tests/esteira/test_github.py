@@ -425,3 +425,125 @@ class TestLimiteDeLista(unittest.TestCase):
         f.get_varios(['b', 'c'], limite=25)
         f.get('d')
         self.assertEqual(getattr(f, 'limites', None), {'a': 25, 'b': 25, 'c': 25, 'd': None})
+
+
+COMMITS = 'repos/a/b/pulls/7/commits?per_page=100'
+
+
+def _commits(n, inicio=0):
+    return [{'sha': f'c{k}', 'commit': {'message': 'x'}} for k in range(inicio, inicio + n)]
+
+
+class TestTodosOsCommitsDoPr(unittest.TestCase):
+    """#261: o PR do marco passa de 100 commits; a leitura pagina de 100 em 100 (`&page=N`)."""
+
+    def _gh(self, paginas):
+        r = {('GET', COMMITS): paginas[0]}
+        for n, pagina in enumerate(paginas[1:], 2):
+            r[('GET', f'{COMMITS}&page={n}')] = pagina
+        return FakeGitHub(r, repo='a/b')
+
+    def test_menos_de_100_le_uma_pagina_so(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(99)])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7)), 99)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS])
+
+    def test_150_commits_em_duas_paginas(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), _commits(50, 100)])
+        todos = todos_os_commits_do_pr(gh, 7)
+        self.assertEqual([c['sha'] for c in todos], [f'c{k}' for k in range(150)])
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS, f'{COMMITS}&page=2'])
+
+    def test_pagina_cheia_segue_e_vazia_para(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), _commits(100, 100), []])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7)), 200)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS, f'{COMMITS}&page=2', f'{COMMITS}&page=3'])
+
+    def test_sem_resposta_e_lista_vazia(self):
+        from esteira.github import todos_os_commits_do_pr
+        self.assertEqual(todos_os_commits_do_pr(FakeGitHub(repo='a/b'), 7), [])
+
+    def test_primeira_pagina_ja_lida_nao_e_buscada_de_novo(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([None, _commits(50, 100)])
+        todos = todos_os_commits_do_pr(gh, 7, primeira_pagina=_commits(100))
+        self.assertEqual(len(todos), 150)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [f'{COMMITS}&page=2'])
+        gh = self._gh([None])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7, primeira_pagina=_commits(3))), 3)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_lentidao_na_pagina_seguinte_sobe(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), GitHubLento(LENTO)])
+        with self.assertRaises(GitHubLento):
+            todos_os_commits_do_pr(gh, 7)
+
+
+class TestTodasAsPaginas(unittest.TestCase):
+    """#261: uma leitura paginada só, para qualquer lista (comentários, eventos, commits)."""
+
+    CAMINHO = 'repos/a/b/issues/7/comments?per_page=100'
+
+    def test_150_comentarios_em_duas_paginas(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', self.CAMINHO): [{'id': k} for k in range(100)],
+                         ('GET', f'{self.CAMINHO}&page=2'): [{'id': k} for k in range(100, 150)]}, repo='a/b')
+        self.assertEqual([c['id'] for c in todas_as_paginas(gh, self.CAMINHO)], list(range(150)))
+        self.assertEqual([c for _, c, _ in gh.chamadas], [self.CAMINHO, f'{self.CAMINHO}&page=2'])
+
+    def test_menos_de_100_uma_pagina_e_sem_resposta_lista_vazia(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', self.CAMINHO): [{'id': 1}]}, repo='a/b')
+        self.assertEqual(todas_as_paginas(gh, self.CAMINHO), [{'id': 1}])
+        self.assertEqual(len(gh.chamadas), 1)
+        self.assertEqual(todas_as_paginas(FakeGitHub(repo='a/b'), self.CAMINHO), [])
+
+    def test_primeira_pagina_ja_lida(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', f'{self.CAMINHO}&page=2'): [{'id': 100}]}, repo='a/b')
+        todos = todas_as_paginas(gh, self.CAMINHO, primeira_pagina=[{'id': k} for k in range(100)])
+        self.assertEqual(len(todos), 101)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [f'{self.CAMINHO}&page=2'])
+
+    def test_os_commits_usam_a_mesma_leitura(self):
+        import inspect
+        from esteira import github
+        self.assertIn('todas_as_paginas(', inspect.getsource(github.todos_os_commits_do_pr))
+
+
+class TestTetoDePaginas(unittest.TestCase):
+    """#261: chegar ao teto de páginas não corta em silêncio: `todas_as_paginas` levanta `ListaIncompleta`."""
+
+    CAMINHO = 'repos/a/b/issues/7/comments?per_page=100'
+
+    def _gh(self, ultima):
+        """Páginas 1 a 19 cheias; a 20ª com `ultima` itens."""
+        from esteira.github import TETO_DE_PAGINAS
+        r = {('GET', self.CAMINHO): [{'id': 0}] * 100}
+        for n in range(2, TETO_DE_PAGINAS):
+            r[('GET', f'{self.CAMINHO}&page={n}')] = [{'id': n}] * 100
+        r[('GET', f'{self.CAMINHO}&page={TETO_DE_PAGINAS}')] = [{'id': TETO_DE_PAGINAS}] * ultima
+        return FakeGitHub(r, repo='a/b')
+
+    def test_teto_atingido_levanta_com_o_que_veio(self):
+        from esteira.github import ListaIncompleta, todas_as_paginas
+        with self.assertRaises(ListaIncompleta) as e:
+            todas_as_paginas(self._gh(100), self.CAMINHO)
+        self.assertEqual(len(e.exception.itens), 2000)
+        self.assertEqual(e.exception.caminho, self.CAMINHO)
+
+    def test_logo_abaixo_do_teto_le_tudo(self):
+        from esteira.github import todas_as_paginas
+        self.assertEqual(len(todas_as_paginas(self._gh(99), self.CAMINHO)), 1999)
+
+    def test_commits_no_teto_seguem_como_antes(self):
+        from esteira.github import TETO_DE_PAGINAS, todos_os_commits_do_pr
+        caminho = 'repos/a/b/pulls/7/commits?per_page=100'
+        r = {('GET', caminho): [{'sha': 'x'}] * 100}
+        for n in range(2, TETO_DE_PAGINAS + 1):
+            r[('GET', f'{caminho}&page={n}')] = [{'sha': 'x'}] * 100
+        self.assertEqual(len(todos_os_commits_do_pr(FakeGitHub(r, repo='a/b'), 7)), 2000)

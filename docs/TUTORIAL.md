@@ -15,13 +15,27 @@ Quatro palavras que aparecem aqui:
 
 ## A esteira
 
-Todo trabalho anda por 7 etapas, sempre nesta ordem.
+Há dois caminhos, conforme o pedido.
+
+**Pedido do marco atual: o dia a dia.** O Arthur ou o John pedem no chat, por exemplo "aumente o ganho de ouro em 30%", e o Claude executa na hora (comando `ajustar`). Sem etiqueta de autorização, sem pedido de resposta e sem homologação por item. Vale igual no celular.
+
+| # | Etapa | O que acontece |
+|---|---|---|
+| 1 | Pedir | O Arthur ou o John dizem no chat o que querem mudar no jogo do marco. |
+| 2 | Executar | O Claude muda o teste, muda o jogo e roda os testes. Mecânica nova (uma regra que o jogo ainda não tem) ganha antes um desenho de poucas linhas, que quem pediu confirma no chat. |
+| 3 | Enviar | O Claude envia para a branch do marco. Cada envio é um commit no PR do marco, que diz o que mudou e quem pediu. |
+| 4 | Testes automáticos | Os testes rodam no GitHub. Passaram: o link do marco mostra a versão nova. Falharam: o link continua na versão anterior, e o Claude conserta ou desfaz. |
+| 5 | Jogar | Vocês jogam no link do marco e pedem o próximo ajuste. |
+
+**A release do marco: o fim.** Nada do marco entra na versão principal antes dela. Quando os dois acham que o marco chegou lá, o Arthur e o John jogam a última versão e cada um faz a homologação (`homologar`) no PR do marco. Com as duas positivas, o Arthur aprova (`aprovar`) e o marco entra no jogo principal (merge). Veja o roteiro 7.
+
+**Ideia para outro marco ou para depois, e mudança na própria esteira.** Seguem as etapas de sempre:
 
 | # | Etapa | O que acontece | Etiqueta |
 |---|---|---|---|
 | 1 | Entrada | Alguém conta uma ideia ou bug. Vira uma issue. | `entrada` (ou `futuro`) |
 | 2 | Refinar | Escrevemos o que é e como saber que ficou pronto (critérios de aceite). | `refinando` |
-| 3 | Autorizar | O Arthur diz "pode fazer". | `pronto-para-agente` |
+| 3 | Próxima | Opcional: o Arthur ou o John marcam a issue como a próxima da fila. | `pronto-para-agente` |
 | 4 | Executar | Alguém desenvolve (hoje: Arthur ou John, em sessão própria). | `em-andamento` |
 | 5 | Testes automáticos | Os testes do projeto rodam sozinhos. Falhou? Volta para a etapa 4. | `testes-automaticos` |
 | 6 | Homologar | Um de nós joga e responde um questionário. | `homologacao`, depois `homologado` |
@@ -37,32 +51,44 @@ A esteira é um Kanban: uma fila de atividades, sempre andando. Não há ciclo c
 |---|---|
 | Marco | Um pedaço grande do jogo (1 Núcleo, 2 Eras, 3 MVP completo). O marco atual está escrito num lugar só: a seção "Marco atual" do `docs/ROADMAP.md`. Só se passa para o marco seguinte quando o "Sai quando" dele está cumprido |
 | Etiqueta do marco | `marco-1`, `marco-2` ou `marco-3`. É ela que diz de qual marco é a issue |
+| Branch do marco | A linha única de trabalho do marco (hoje `versao-em-teste/marco-1`). Todo pedido do marco vai para ela |
+| PR do marco | O único PR do marco para a versão principal (hoje o #265). Só entra no jogo principal na release |
+| Link do marco | O endereço para jogar a última versão do marco. Cada envio que passa nos testes atualiza o mesmo link |
+| Release | A issue da release do marco (hoje a #264). O PR do marco fecha só ela, e os commits de ajuste citam ela |
 | Fila | As issues abertas, por etapa. O `oi` mostra a linha `FILA` com quantas há em cada etapa |
-| Próxima da fila | A próxima atividade a fazer. O `oi` mostra na linha `PRÓXIMA DA FILA` |
+| Próxima da fila | A issue que alguém marcou como a próxima a fazer. O `oi` mostra na linha `PRÓXIMA DA FILA` |
 
-A regra da próxima da fila:
+A branch, o PR, o link e a release do marco atual estão na seção "Marco atual" do `docs/ROADMAP.md`.
 
-1. Só entra issue aberta e autorizada pelo Arthur (`pronto-para-agente`).
+A fila não é porta de entrada: para mudar o jogo do marco, basta pedir no chat. A regra da próxima da fila:
+
+1. Só entra issue aberta com `pronto-para-agente`, posta pelo Arthur ou pelo John.
 2. Não entra issue `bloqueado`, nem a que depende de issue ainda aberta ("bloqueada por #n").
 3. Não entram épico (`epico`) nem pedido de resposta (`decisao`).
 4. Vem primeiro a de maior prioridade: P0, depois P1, P2, P3. Sem prioridade, vem por último.
 5. No empate, vem a mais antiga (a de menor número).
 
-Vale para toda issue autorizada, do marco atual ou sem marco. Fechar um marco é raro e precisa do "ok" dos dois (comando `fechar-marco`).
+Vale para toda issue marcada assim, do marco atual ou sem marco. Fechar um marco é raro e precisa do "ok" dos dois (comando `fechar-marco`).
 
 ---
 
 ## Regra de ouro
 
-**Só o Arthur autoriza e aprova.**
+**Dentro do marco atual, o Arthur e o John pedem e o Claude executa na hora. A aprovação fica só na release.**
+
+Decisão do Arthur em 11/12/2026, a pedido do John (#261).
 
 | Quem | Pode | Não pode |
 |---|---|---|
-| Arthur | Tudo: autorizar, homologar, aprovar, fazer merge | — |
-| John | Ter ideias, refinar, desenvolver, homologar (trabalho do Arthur ou do PC) | Autorizar, aprovar, fazer merge. Trabalho do John só o Arthur homologa |
-| PC 24h (quando existir) | Desenvolver só o que o Arthur autorizou | Autorizar, aprovar, fazer merge sozinho |
+| Arthur | Pedir e executar no marco, homologar, aprovar e fazer o merge da release, aprovar mudanças na esteira | — |
+| John | Pedir e executar no marco (também pelo celular), ter ideias, refinar, marcar a próxima da fila, homologar a release do marco | Aprovar e fazer merge na versão principal |
+| PC 24h (quando existir) | Desenvolver a próxima da fila | Aprovar, fazer merge sozinho |
 
-Se o John colocar uma etiqueta que é só do Arthur (`pronto-para-agente`, `aprovado-arthur`, `refazer`), ela é ignorada e aparece como alerta no menu do Arthur. Isso é conferido por máquina, não por confiança.
+Os limites:
+
+1. **Nada vai para a versão principal antes da release.** A release é a homologação final dos dois no PR do marco, na última versão, e o merge é só do Arthur. O merge exige a homologação positiva do Arthur e a do John, na versão atual, feitas por contas diferentes do GitHub.
+2. **Mudança na própria esteira** (ferramenta, skills, documentos de processo) vai para a versão principal por PR próprio, com a aprovação do Arthur. Nesses PRs vale a regra de antes: o trabalho do John é homologado pelo Arthur.
+3. **`aprovado-arthur` e `refazer` continuam do Arthur.** Postas por outra conta, são ignoradas e aparecem como alerta no menu (o `refazer` também entra por uma homologação "não"). Isso é conferido por máquina, não por confiança. A `pronto-para-agente` não é mais restrita: qualquer um dos dois pode pôr, e ninguém precisa esperar por ela para executar um pedido do marco.
 
 ### Voz final por área
 
@@ -73,7 +99,7 @@ Combinado em 2026-12-03: quando vocês dois discordam, a palavra final depende d
 | Técnica | Godot, renderizador, ferramentas, arquitetura, build e publicação, esteira | Arthur |
 | Negócio e regras do jogo | Regras e números do GDD, escopo de produto, ondas, economia, testadores | John |
 
-Vocês continuam decidindo juntos: a voz final só desempata. Para desempatar, quem ficou com a outra opção muda a própria resposta (`responder a D10`), e o pedido fica pronto para registrar. Ela não muda quem autoriza e aprova (sempre o Arthur). Quando o assunto mistura as duas áreas (por exemplo a D10, 2D ou 3D, que afeta arte e técnica), o Claude pergunta aos dois qual área pesa mais, em vez de supor.
+Vocês continuam decidindo juntos: a voz final só desempata. Para desempatar, quem ficou com a outra opção muda a própria resposta (`responder a D10`), e o pedido fica pronto para registrar. Ela não muda quem aprova a release (sempre o Arthur). Se o Arthur pede um número ou uma regra de jogo que muda uma decisão do John, o Claude executa e avisa o John no commit. Quando o assunto mistura as duas áreas (por exemplo a D10, 2D ou 3D, que afeta arte e técnica), o Claude pergunta aos dois qual área pesa mais, em vez de supor.
 
 ---
 
@@ -137,7 +163,7 @@ ANDAMENTO          12 de 20 histórias do Marco 1
 ...
 ```
 
-`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima atividade autorizada. Só conta a autorização do Arthur: `pronto-para-agente` posto por outra conta é ignorado. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). O painel ainda pode mostrar linhas do jeito antigo, como `nenhuma atividade autorizada`, `Autorizar` ou `Revisar o PR do John`: dentro do marco, nada disso trava um pedido seu. `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -160,32 +186,36 @@ Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisã
 |---|---|
 | `menu` ou `oi` | Mostra o seu dia e as opções |
 | `pendências` | Lista o que espera por você numa tabela (Issue, Atividade, Onde fica), com links |
-| `tive uma ideia` (ou `novo`) | Registra a ideia como issue. Não vai sozinha para a execução |
+| `aumente o ouro em 30%` (qualquer pedido do marco, ou `ajustar`) | O Claude executa na hora, envia para a branch do marco e avisa quando o link do marco estiver atualizado |
+| `tive uma ideia` (ou `novo`) | Registra como issue uma ideia para outro marco ou para depois |
 | `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
 | `responder a D10` | Responde a um pedido |
-| `testar` | Mostra o que há para jogar e o link |
-| `homologar` | Conduz o teste do trabalho do Arthur e registra o resultado |
+| `testar` | Mostra o que há para jogar e o link. O link do marco está na seção "Marco atual" do `docs/ROADMAP.md` |
+| `homologar` | Conduz a homologação da release do marco (ou de um PR da esteira) e registra o resultado |
 | `rastrear o #N` | Mostra de onde veio uma issue e o que a liga a outras |
 | `ajuda` | Diz onde você está e o próximo passo |
 
-O que você **não** pode fazer: `aprovar` e colocar a etiqueta `pronto-para-agente`. Por quê: só o Arthur autoriza e aprova (veja "Regra de ouro"). Se a etiqueta for colocada por você, ela é ignorada.
+O que você **não** pode fazer: `aprovar`. Por quê: o merge na versão principal é só do Arthur, na release (veja "Regra de ouro"). A etiqueta `pronto-para-agente` você pode pôr, para marcar a próxima da fila, mas nenhum pedido do marco precisa dela.
 
 ### 6. Como o seu trabalho chega ao GitHub
 
 | O que você fez | Para onde vai |
 |---|---|
+| Pedido do marco (ajuste, correção, mecânica nova) | O Claude faz um commit e envia para a branch do marco. Ela tem um PR só, o PR do marco, que entra no jogo principal na release. Quando os testes do GitHub passam, o link do marco mostra a versão nova: o Claude espera essa checagem e avisa. O link está na seção "Marco atual" do `docs/ROADMAP.md` |
 | Ideia, resposta a um pedido, homologação | Direto para issues e comentários no GitHub. Não precisa de PR |
-| Mudança em arquivos do projeto | Vai para uma branch (linha de trabalho separada) e vira um **PR** (pedido para juntar o trabalho ao jogo). Em palavras simples: suas mudanças vão para uma cópia separada e o Arthur aprova antes de entrar no jogo. Você nunca manda nada direto para o `main` |
+| Mudança na própria esteira (ferramenta, skills, documentos de processo) | Vai para uma branch própria e vira um **PR** para o jogo principal, que o Arthur aprova. Você nunca manda nada direto para o `main` |
 
-Os commits dessas sessões levam a linha `Feito-por: John`. É assim que o resumo sabe quem fez o quê.
+Na sua sessão, na nuvem, não há Godot: os testes do jogo rodam no GitHub, e o Claude espera o resultado antes de dizer que a versão está no link. Se o GitHub não deixar a sessão enviar direto para a branch do marco, o Claude envia para a branch da sessão, abre um PR para a branch do marco e junta quando os testes passarem. Você não precisa fazer nada.
+
+Os commits dessas sessões levam a linha `Feito-por: John`, e os de pedido do marco levam também `Pedido de:` com o nome de quem pediu. É assim que o resumo e o PR do marco mostram quem fez e quem pediu o quê.
 
 ### 7. Como tirar o melhor da esteira
 
 1. Comece todo dia com `oi`.
 2. Responda primeiro os pedidos que esperam você: eles destravam o resto.
-3. Registre toda ideia com `tive uma ideia`, em vez de mandar no WhatsApp.
+3. Para mudar o jogo do marco, peça direto no chat ("aumente o ouro em 30%"). Ideia para depois: `tive uma ideia`, em vez de mandar no WhatsApp.
 4. Seja específico nos critérios de aceite: "a torre atira a cada 2 segundos" vale mais que "atira bem".
-5. Teste pelo link no celular e depois faça a homologação (`homologar`). Comentário solto não vale.
+5. Teste pelo link do marco no celular e peça o próximo ajuste. A homologação (`homologar`) é na release do marco; comentário solto não vale.
 6. Na dúvida, diga `ajuda`.
 7. Uma coisa por mensagem.
 
@@ -199,12 +229,13 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 |---|---|---|---|---|
 | `menu` | oi, bom dia, e aí, menu, o que tem pra hoje | Todos | Mostra o dia e as opções numeradas | Não |
 | `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo: marco atual, o que mudou, o que testar e o que falta | Não |
-| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Pergunta o essencial e cria a issue | Cria issue |
+| `ajustar` | ajustar, ajuste, aumente, diminua, mude, troque, deixe mais, pode mudar | Arthur e John | Executa na hora um pedido do marco atual, na branch do marco, e confere os testes do GitHub e o link | Commit e envio para a branch do marco |
+| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança | Todos | Para outro marco, para depois ou fora do MVP: pergunta o essencial e cria a issue | Cria issue |
 | `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, numa tabela (Issue, Atividade, Onde fica), com links | Não |
 | `progresso` | progresso, como estamos no marco, em que pé estamos, barras | Todos | Barras e percentuais do marco: histórias entregues, homologação, decisões e PRs com testes verdes; mais o que falta | Não |
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
-| `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR | Comentário e etiqueta |
-| `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR (veja abaixo) | Etiqueta ou merge |
+| `homologar` | homologar, testei o #N, homologação | Arthur e John (regra de ouro) | Conduz o questionário e registra no PR: na release do marco, os dois homologam o PR do marco; em PR da esteira, como sempre | Comentário e etiqueta |
+| `aprovar` | aprovar, pode fazer merge, ok no #N | **Só o Arthur** | Aprova o PR do marco, na release, ou um PR da esteira (veja abaixo) | Etiqueta ou merge |
 | `refinar` | refinar, refinar o #N, detalhar | Arthur e John | Define nível, prioridade, tamanho, pai e hipótese da issue (veja "Níveis e prioridades") | Etiquetas e vínculo de pai, só após o seu sim |
 | `rastrear` | rastrear, de onde veio, o que liga o #N | Todos | Mostra de onde o item veio: hipótese, épico, história, tarefas, PR e homologação | Não |
 | `metricas` | métricas, como estamos indo (sem skill própria: o Claude roda o comando a partir de `pendencias`; também aparecem ao `fechar marco`) | Todos | Velocidade, tempo de fluxo, homologação de primeira, bugs escapados e build verde | Não |
@@ -222,9 +253,11 @@ Como o `aprovar` funciona:
 | PC do Arthur | Faz o merge (também ao repetir `aprovar` depois da marca do celular), se os testes estão verdes e a homologação vale. O seu "ok" dito na conversa conta, depois de o Claude conferir que o GitHub é a sua conta. Quando o PC 24h chegar (próximo plano), ele fará esse merge sozinho. |
 | Agente do PC | Nunca aprova. |
 
+No PR do marco, o merge exige também a homologação positiva do Arthur e a do John, na versão atual, feitas por contas diferentes do GitHub. A etiqueta `homologado` só entra com as duas.
+
 Comandos que só leem (`menu`, `briefing`, `pendencias`, `progresso`, `testar`, `ajuda`, `rastrear`, `metricas`) nunca mudam nada no GitHub. Se o GitHub estiver fora do ar, eles avisam e mostram o resto.
 
-Regra de ouro das ideias: o `novo` **nunca** manda nada direto para a execução. A issue entra como `entrada` (ou `futuro`, se for para depois) e só é executada depois de refinada e autorizada pelo Arthur.
+`ajustar` ou `novo`? Pedido do marco atual (ajuste, correção, mudança no que está em teste) é `ajustar`: o Claude executa na hora. Ideia para outro marco, para depois ou fora do MVP é `novo`: vira issue `futuro`, que é refinada e entra num marco quando chegar a vez.
 
 ---
 
@@ -240,7 +273,7 @@ O `oi` e o comando `pendencias` mostram o que espera a pessoa numa tabela pronta
 | Atividade | O que a pessoa faz, começando pelo verbo, e o título. Nos pedidos, termina com as opções e a recomendação, que nunca são cortadas; o título é cortado com `…` para a célula caber em 80 caracteres |
 | Onde fica | Quando, o marco e o que é, separados por ` · `. Quando: `Agora` (issue do marco atual, PRs e pedidos), `Sem marco` (issue sem a etiqueta do marco atual) ou `Futuro`. Depois `Marco N`, se a issue tem a etiqueta. Depois o que é: `PR em homologação`, `PR do John`, `PR em ajuste`, `pedido de resposta` ou a etapa da issue (`entrada`, `refinando`...). No fim, `bloqueada por #5, #6` quando depende de algo ainda aberto |
 
-Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Autorizar, Fazer (issues).
+Os verbos, nesta ordem: Responder, Registrar, Resolver o conflito (pedidos); Homologar, Revisar o PR do John, Ajustar o seu PR (PRs); Decidir, Autorizar, Fazer (issues). Dentro do marco, `Autorizar` e `Revisar o PR do John` não travam nada: pedido do marco é executado na hora (veja "Regra de ouro").
 
 Exemplos de "Onde fica": `Agora · Marco 1 · refinando`, `Sem marco · entrada`, `Futuro`, `Agora · PR em homologação`.
 
@@ -257,11 +290,11 @@ Cada issue tem **uma** etiqueta de etapa por vez.
 | `entrada` | Registrada, ainda não refinada | O comando `novo` |
 | `futuro` | Fora da fila; fica guardada para depois | `novo`, Arthur ou John |
 | `refinando` | Escrevendo o que é e os critérios | Quem refina |
-| `pronto-para-agente` | Autorizada para desenvolver | **Só o Arthur** |
+| `pronto-para-agente` | Marcada como a próxima da fila. Opcional: nenhum pedido do marco espera por ela | Arthur ou John |
 | `em-andamento` | Alguém está fazendo | Quem desenvolve |
 | `testes-automaticos` | PR aberto, testes rodando | Quem desenvolve |
-| `homologacao` | Testes verdes; esperando alguém jogar | Quem desenvolve, só com testes verdes |
-| `homologado` | Homologação concluída | O comando `homologar` |
+| `homologacao` | Testes verdes; esperando alguém jogar. No PR do marco, só na release | Quem desenvolve, só com testes verdes |
+| `homologado` | Homologação concluída. No PR do marco, só com a do Arthur e a do John | O comando `homologar` |
 | `refazer` | Voltou para a etapa 4, com o motivo | Arthur, ou uma homologação "não" |
 
 Tipo (independente da etapa): `ideia`, `bug`, `mudanca`, `definicao`, `hipotese`, `processo`.
@@ -322,6 +355,8 @@ Se uma história parece grande demais, divida em duas.
 
 Cada história vira **um** PR, que também fecha as tarefas dela. O PR cita cada issue com a sua própria palavra, por exemplo `Closes #7, closes #8, closes #9`: o GitHub só fecha o número que vem logo depois de cada `Closes`. Um PR que cita duas histórias é recusado: o Claude recusa o questionário e a homologação de um PR que cite duas histórias. Abra um PR para cada.
 
+O PR do marco é o único que junta tudo: ele cita só a issue da release (`Closes #264` no Marco 1), cujos critérios de aceite são os da homologação final. As histórias contidas no marco são fechadas à mão, na release.
+
 ### Como refinar
 
 Diga `refinar o #N`. O Claude pergunta, uma coisa por vez: nível, prioridade, tamanho, pai e hipótese (qual `H-xx` a issue ajuda a testar). Mostra o resumo e só grava com o seu sim. Se o pai ainda não foi refinado, ele pede para refinar o pai primeiro e não grava nada.
@@ -346,7 +381,7 @@ Uma issue com a etiqueta `decisao` é uma pergunta que alguém precisa responder
 
 ## Pedidos de resposta
 
-Um **pedido de resposta** é uma pergunta com opções, feita a quem precisa decidir. Ele é uma issue com a etiqueta `decisao` e fica no GitHub.
+Um **pedido de resposta** é uma pergunta com opções, feita a quem precisa decidir. Ele é uma issue com a etiqueta `decisao` e fica no GitHub. Pedido do marco atual não precisa de pedido de resposta: o Claude executa (veja "Regra de ouro"). O pedido de resposta é para a decisão que alguém queira registrar.
 
 Um pedido tem sempre estas partes: pergunta, opções (A, B, C), recomendação, quem responde (Arthur, John ou os dois), a regra e, se houver, o que ele destrava.
 
@@ -383,16 +418,27 @@ Quando você diz `oi`, o Claude age como **Scrum Master**: o facilitador entre q
 
 ## Roteiros
 
-Sete situações comuns, prontas para seguir.
+Oito situações comuns, prontas para seguir.
 
-### 1. "Tive uma ideia"
+### 1. "Aumente o ouro em 30%" (pedido do marco)
+
+| | |
+|---|---|
+| Quem | Arthur ou John, no PC ou no celular |
+| O que dizer | O pedido, direto: `aumente o ganho de ouro em 30%`, `troque o nome da tropa`, `deixe a torre mais rápida`, `conserte a torre que não atira` (ou `ajustar`) |
+| O que acontece | O Claude diz se é um ajuste (número, dado ou texto), uma correção (algo que não funciona como deveria) ou uma mecânica nova. Correção: ele reproduz o defeito com um teste antes de consertar. Ajuste: ele muda o teste, muda o jogo, roda os testes, faz o commit com `Pedido de: <seu nome>` e envia para a branch do marco. Mecânica nova: antes ele mostra um desenho de poucas linhas e só segue com o seu "sim". Depois espera os testes do GitHub e diz se passaram. |
+| Onde olhar | O link do marco (seção "Marco atual" do `docs/ROADMAP.md`). O rodapé do jogo mostra `v<versão> · <código>`: o Claude diz qual código você deve ver. Se os testes falharam, o link continua na versão anterior e o Claude conserta ou desfaz. |
+
+Não precisa de issue, etiqueta nem autorização. Se o pedido for para outro marco ou para depois, o Claude usa o roteiro 2 em vez deste.
+
+### 2. "Tive uma ideia"
 
 | | |
 |---|---|
 | Quem | Arthur ou John |
 | O que dizer | `tive uma ideia` |
-| O que acontece | O Claude pergunta, uma coisa por vez: o que é, por que importa, como saber que ficou pronto. Mostra o resumo e pede confirmação. Só grava se você disser sim. Pergunta se é para agora ou para depois. |
-| Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `entrada` (ou `futuro`), **nunca direto para a execução**. |
+| O que acontece | Se a ideia é do marco atual, o Claude propõe executar agora (roteiro 1). Senão, pergunta, uma coisa por vez: o que é, por que importa, como saber que ficou pronto. Mostra o resumo e pede confirmação. Só grava se você disser sim. |
+| Onde olhar | O Claude devolve o número e o link da issue. Ela entra como `futuro` (ou `entrada`) e espera o marco dela. |
 
 Depois, para ela entrar no trabalho:
 
@@ -400,37 +446,37 @@ Depois, para ela entrar no trabalho:
 |---|---|
 | 1 | Diga `refinar o #N`: nível, prioridade, tamanho, pai e hipótese (veja "Níveis e prioridades"). |
 | 2 | Uma história precisa de "Critérios de aceite". Tarefas ficam sob uma história. |
-| 3 | O Arthur autoriza com `pronto-para-agente`. |
+| 3 | Quando ela for do marco atual, basta pedir no chat (roteiro 1). Para marcá-la como a próxima da fila, o Arthur ou o John põem `pronto-para-agente`. |
 | 4 | Para ver onde ela se encaixa, diga `rastrear o #N`. |
 
-### 2. "Achei um bug"
+### 3. "Achei um bug"
 
 | | |
 |---|---|
 | Quem | Arthur ou John |
 | O que dizer | `achei um bug` |
-| O que acontece | Igual à ideia, mas o tipo é `bug`. Conte o que você fez, o que esperava e o que aconteceu. |
-| Onde olhar | Número e link da issue, com a etiqueta `bug`. |
+| O que acontece | Bug do que está em teste no marco atual é pedido direto (roteiro 1): o Claude reproduz o defeito com um teste, conserta e envia para a branch do marco. Bug de outra coisa, ou para depois: igual à ideia, mas o tipo é `bug`. Conte o que você fez, o que esperava e o que aconteceu. |
+| Onde olhar | Bug do marco: o link do marco, como no roteiro 1. Bug registrado: número e link da issue, com a etiqueta `bug`. |
 
-### 3. "Quero que o PC desenvolva X"
+### 4. "Quero que o PC desenvolva X"
 
-Hoje o PC 24h ainda não funciona (veja a seção abaixo). Enquanto isso, quem desenvolve é você mesmo, numa sessão com o Claude.
+Hoje o PC 24h ainda não funciona (veja a seção abaixo). Enquanto isso, quem desenvolve é você mesmo, numa sessão com o Claude. Se X é do marco atual, não precisa deste roteiro: peça no chat (roteiro 1).
 
 | Passo | Quem | O que fazer |
 |---|---|---|
 | 1 | Qualquer um | Registrar com `tive uma ideia` |
 | 2 | Qualquer um | Refinar: a issue precisa da seção "Critérios de aceite". Peça ao Claude: "vamos refinar a #N" (etiqueta `refinando`) |
-| 3 | **Arthur** | Colocar `pronto-para-agente`. O John pede ao Arthur |
+| 3 | Arthur ou John | Colocar `pronto-para-agente`, para marcar como a próxima da fila |
 | 4 | Quem desenvolve | Desenvolver com o Claude, abrir o PR citando `Closes #N` (uma palavra por issue) |
 
 Quando o PC 24h existir, o passo 4 passa a ser dele.
 
-### 4. "Chegou algo para testar"
+### 5. "Chegou algo para testar"
 
 | | |
 |---|---|
-| Quem | Arthur ou John (trabalho do John: só o Arthur homologa) |
-| O que dizer | `testar` para ver o link; depois `homologar` (ou `testei o #N`) |
+| Quem | Na release do marco, o Arthur e o John, cada um no PR do marco. Em PR da esteira, Arthur ou John (trabalho do John: quem homologa é o Arthur) |
+| O que dizer | `testar` para ver o link (o do marco está na seção "Marco atual" do `docs/ROADMAP.md`); depois `homologar` (ou `testei o #N`) |
 | O que acontece | O Claude começa mostrando "Versão em teste: <código> (último commit em <data hora> Brasília)" e pergunta "Você testou essa versão?". O código curto é a versão; a hora é a do último commit. Se você testou antes dessa hora, teste de novo. Depois faz **uma pergunta por vez**: cada critério de aceite (sim, não ou parcial), como foi jogar, se funcionou no seu celular, um comentário livre e o veredito. Mostra o resumo e só registra com o seu sim. |
 | Onde olhar | Um comentário no PR, com o seu nome e a data. Comentário solto no PR **não vale** como homologação. |
 
@@ -446,13 +492,15 @@ Depois da homologação:
 
 | Trabalho de | Quem homologou | Falta |
 |---|---|---|
+| PR do marco (release) | Só um dos dois | A homologação do outro, na mesma versão |
+| PR do marco (release) | Arthur e John, os dois positivos, na versão atual | O `aprovar` do Arthur no PC faz o merge |
 | Arthur ou PC | Arthur | Nada: o veredito dele já vale como ok |
 | Arthur ou PC | John | O ok do Arthur: `aprovar` no PC faz o merge. `aprovar` no celular só marca, e o merge fica para o PC (veja "Como o `aprovar` funciona") |
 | John | Arthur | Nada: o veredito dele já vale como ok |
 
 Se não houver testes verdes, nada disso libera. O Claude avisa.
 
-### 5. "O PC travou"
+### 6. "O PC travou"
 
 Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 
@@ -464,18 +512,18 @@ Hoje não há PC 24h rodando, então este roteiro é para quando ele existir.
 | 4 | Se falhou 2 vezes (`bloqueado`): o Arthur olha o erro. Para tentar de novo, o Arthur coloca `refazer`. |
 | 5 | Se o PC nem iniciou: o Arthur confere se o PC está ligado e a vigia rodando (veja "Problemas comuns"). |
 
-### 6. "Fim do marco"
+### 7. "Fim do marco"
 
 | | |
 |---|---|
 | Quem | Arthur e John (os dois dão o "ok") |
 | O que dizer | `fechar marco` (a opção "Fechar o marco" aparece no menu quando o marco atual não tem issue aberta) |
-| O que acontece | O Claude confere o "Sai quando" do marco, lista o que fechou e o que ficou aberto e mostra as métricas do marco (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Propõe numa tabela o marco seguinte e o destino de cada issue aberta (fica, passa para o marco seguinte ou vai para `futuro`), sem executar. Quem está na sessão dá o seu ok; o do outro vem de um pedido de resposta para os dois ("Fechar o Marco N?"). Só com os dois ok ele faz o que propôs e atualiza o `docs/ROADMAP.md`. |
+| O que acontece | Primeiro a release: o PR do marco recebe `homologacao`, vocês dois jogam a última versão e homologam (roteiro 5), e o Arthur diz `aprovar` no PC; o PR do marco entra no jogo principal e fecha a issue da release, e as histórias contidas são fechadas à mão. Depois o Claude confere o "Sai quando" do marco, lista o que fechou e o que ficou aberto e mostra as métricas do marco (velocidade, tempo de fluxo, homologação de primeira, bugs escapados, build verde). Depois faz as perguntas da retrospectiva: o que atrapalhou o processo? O que aprendemos? Algum teste mudou o que achávamos? Propõe numa tabela o marco seguinte e o destino de cada issue aberta (fica, passa para o marco seguinte ou vai para `futuro`), sem executar. Quem está na sessão dá o seu ok; o do outro vem de um pedido de resposta para os dois ("Fechar o Marco N?"). Só com os dois ok ele faz o que propôs e atualiza o `docs/ROADMAP.md`. |
 | Onde olhar | `docs/ROADMAP.md` (marco atual, marcos do MVP e histórico de ajustes). |
 
-Fechar um marco é raro: o trabalho do dia a dia só anda pela fila.
+Fechar um marco é raro: o trabalho do dia a dia anda pelos pedidos no chat (roteiro 1) e pela fila.
 
-### 7. "Uma decisão a dois"
+### 8. "Uma decisão a dois"
 
 | | |
 |---|---|
@@ -496,7 +544,7 @@ O que ele **vai fazer**:
 
 | Ação |
 |---|
-| Pegar **uma** issue por vez, a próxima da fila: a autorizada pelo Arthur (`pronto-para-agente`) de maior prioridade e, no empate, a mais antiga; épico e pedido de resposta não entram (veja [O marco e a fila](#o-marco-e-a-fila)) |
+| Pegar **uma** issue por vez, a próxima da fila: a marcada com `pronto-para-agente` de maior prioridade e, no empate, a mais antiga; épico e pedido de resposta não entram (veja [O marco e a fila](#o-marco-e-a-fila)) |
 | Desenvolver com o processo completo: plano, testes primeiro, verificação, revisão e PR com `Closes #N` |
 | Corrigir sozinho testes que falharam (até 2 tentativas) |
 | Retomar o trabalho quando o Arthur ou uma homologação "não" colocar `refazer` |
@@ -508,13 +556,13 @@ O que ele **nunca** fará:
 
 | Nunca |
 |---|
-| Autorizar (`pronto-para-agente`), aprovar (`aprovado-arthur`), marcar `homologado` ou usar `refazer` por conta própria |
+| Aprovar (`aprovado-arthur`), marcar `homologado` ou usar `refazer` por conta própria |
 | Fazer merge sem aprovação do Arthur |
 | Mexer direto no `main`, forçar envio, apagar histórico ou ler senhas |
 | Tocar na pasta em que o Arthur trabalha (ele usa uma cópia só dele) |
-| Obedecer comentários soltos: só etiquetas postas pelo Arthur contam |
+| Obedecer comentários soltos: só etiquetas contam, e `aprovado-arthur` e `refazer` só valem postas pelo Arthur |
 
-O PC usa a conta do Arthur no GitHub. Por isso uma trava bloqueia, nas sessões dele, qualquer comando que use as etiquetas de autorização ou faça merge. Os commits dele aparecem como "Agente PC".
+O PC usa a conta do Arthur no GitHub. Por isso uma trava (`TD_AGENTE=1`) faz as sessões dele recusarem aprovar, homologar, refinar, responder e registrar decisões. Os commits dele aparecem como "Agente PC".
 
 ---
 
@@ -522,9 +570,9 @@ O PC usa a conta do Arthur no GitHub. Por isso uma trava bloqueia, nas sessões 
 
 1. Abra uma sessão e diga `oi`.
 2. Leia o menu (cabeçalho com o que espera você) e escolha pelo número ou por palavras.
-3. Ideia no meio do caminho? `tive uma ideia`. Ela entra na fila como `entrada`, não vai direto para a execução.
+3. Quer mudar algo no jogo do marco? Peça no chat: o Claude executa e avisa quando o link do marco atualizar. Ideia para outro marco ou para depois? `tive uma ideia`: vira issue `futuro`.
 4. Travou? Coloque `bloqueado` com um comentário. Precisa de decisão? `decisao`.
-5. Terminou? Abra o PR citando a issue. Os testes rodam; depois peça `homologar`.
+5. Terminou uma mudança na esteira? Abra o PR citando a issue. Os testes rodam; depois peça `homologar`. Pedido do marco não abre PR próprio: vai para o PR do marco.
 
 Limites para não esperar o que não existe:
 
@@ -549,9 +597,12 @@ Limites para não esperar o que não existe:
 | `aprovar` diz que não pode | Testes não verdes, falta homologação válida, a homologação ou a aprovação é de uma versão anterior do PR (chegou commit novo), ou você está na nuvem | Veja a mensagem; na nuvem só marca a aprovação, e o merge é feito depois no PC dizendo `aprovar` de novo |
 | O PR mudou depois do seu teste | Alguém enviou algo novo depois de você testar | Abra o link de novo, teste a versão nova e homologue outra vez |
 | Parei no meio | O GitHub falhou no meio do registro | Diga "homologar" de novo para o mesmo PR; repetir é seguro |
-| Homologação "não vale" para o PR | O PR é do John e quem homologou não foi o Arthur | Só o Arthur homologa trabalho do John |
-| Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `pronto-para-agente`, `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
-| Nada acontece com `pronto-para-agente` | O PC 24h ainda não existe | Desenvolva numa sessão sua (roteiro 3) |
+| Homologação "não vale" para o PR | Num PR da esteira com trabalho do John, quem homologou não foi o Arthur | Nesses PRs, quem homologa o trabalho do John é o Arthur. No PR do marco valem as duas |
+| O merge do PR do marco é recusado | Falta a homologação de um dos dois na versão atual, chegou envio novo depois do teste, ou as duas vieram da mesma conta do GitHub | Os dois homologam a última versão, cada um com a sua conta |
+| Etiqueta ignorada, com alerta no menu | Alguém sem permissão colocou `aprovado-arthur` ou `refazer` | O Arthur coloca de novo, se for o caso |
+| O Claude diz que precisa de autorização para mudar o jogo do marco | Ele seguiu uma linha antiga do painel (`nenhuma atividade autorizada`, `Autorizar`) | Diga `ajustar` e o pedido: dentro do marco ninguém espera autorização |
+| O link do marco não mudou depois do pedido | Os testes do GitHub ainda estão rodando ou falharam, ou o PR do marco está em conflito com a versão principal (aí o GitHub nem roda os testes) | Pergunte ao Claude pela checagem: com falha, ele conserta ou desfaz; com conflito, avise o Arthur |
+| Nada acontece com `pronto-para-agente` | Ela só marca a próxima da fila, e o PC 24h ainda não existe | Peça no chat (roteiro 1) ou desenvolva numa sessão sua (roteiro 4) |
 | Sem link de teste | Ainda não há projeto Godot e publicação | Será a primeira issue da esteira |
 
 Ainda perdido? Diga `ajuda`: o Claude diz onde você está e qual é o próximo passo.
@@ -567,5 +618,5 @@ Ainda perdido? Diga `ajuda`: o Claude diz onde você está e qual é o próximo 
 | `tools/esteira/` | Os programas que falam com o GitHub |
 | `.claude/hooks/briefing.py` | Coleta os dados do resumo no início da sessão |
 | `.claude/briefing.json` | Quem é quem: nomes no Git e contas no GitHub |
-| `docs/ROADMAP.md` | Marcos, marco atual, a fila e ajustes |
+| `docs/ROADMAP.md` | Marcos, marco atual (com a branch, o PR, o link e a release do marco), a fila e ajustes |
 | `docs/MVP_ESCOPO.md` | O que entra e o que fica fora do MVP |
