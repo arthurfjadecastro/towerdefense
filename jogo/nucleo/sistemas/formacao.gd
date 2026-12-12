@@ -39,6 +39,43 @@ func lugares(quantidade: int) -> PackedVector2Array:
 	return pontos
 
 
+## Lugar local de cada unidade, linha a linha (pedido do John, 12/12/2026, #264): a cavalaria nas fileiras
+## da frente, a infantaria nas do meio e os arqueiros nas de trás. `postos[i]` é a ordem da linha da
+## unidade i (0 vai na frente); cada linha começa fileira nova, de `unidades_por_fileira` em
+## `unidades_por_fileira`, centrada em x = 0, na ordem das unidades. Devolve na ordem de `postos`.
+func lugares_por_linha(postos: PackedInt32Array) -> PackedVector2Array:
+	var por_fileira := _fase.unidades_por_fileira
+	var espaco := _fase.espaco_entre_unidades
+	var pontos := PackedVector2Array()
+	pontos.resize(postos.size())
+	var fileira := 0
+	var maior := -1
+	for posto in postos:
+		maior = maxi(maior, posto)
+	for posto in range(maior + 1):
+		var da_linha: Array[int] = []
+		for i in postos.size():
+			if postos[i] == posto:
+				da_linha.append(i)
+		var locais := lugares(da_linha.size())
+		for k in da_linha.size():
+			var local := locais[k]
+			pontos[da_linha[k]] = Vector2(local.x, local.y + fileira * espaco)
+		if not da_linha.is_empty():
+			fileira += (da_linha.size() + por_fileira - 1) / por_fileira
+	return pontos
+
+
+## A ordem da linha no bloco: cavalaria 0 (frente), infantaria 1, arqueiro 2 (atrás).
+static func posto_da_linha(ficha: FichaUnidade) -> int:
+	match ficha.linha:
+		FichaUnidade.Linha.CAVALARIA:
+			return 0
+		FichaUnidade.Linha.ARQUEIRO:
+			return 2
+	return 1
+
+
 ## Deslocamento local da vaga nas rotas e nos pontos do castelo fora do portão: 0 no meio, 1 de um lado
 ## (x negativo), 2 do outro; 3, 4 e 5 na fileira de trás; etc. O grupo do portão usa
 ## `deslocamento_da_vaga_no_portao`, que cresce para a frente.

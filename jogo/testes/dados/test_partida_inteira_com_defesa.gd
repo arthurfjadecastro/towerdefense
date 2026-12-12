@@ -332,8 +332,8 @@ func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
 
 
 ## O equilíbrio é âncora, não estrutura (#202): o mesmo roteiro na fase REAL. Regrave a cada história
-## que mexer em números (torre, economia, ondas, tropas, inimigos). Esta partida também confere o ramo
-## da derrota do registro.
+## que mexer em números (torre, economia, ondas, tropas, inimigos). Desde 12/12/2026 (#264) ela termina em
+## vitória e confere o ramo da vitória do registro; o da derrota fica com a partida sem defesa.
 func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
 	var p := j.partida
@@ -372,10 +372,18 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# onda 3: passo, antes 2881, depois 3167; ondas, antes 2, depois 3; abates, antes 18 ("5, 7, 0, 6": 6
 	# da torre), depois 41 ("7, 9, 0, 25": 25 da torre); vidas perdidas por onda, antes "0, 19, 1", depois
 	# "0, 9, 11"; evoluções, antes 2, depois 3.
-	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3167)
-	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "7, 9, 0, 25")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 9, 11")
-	assert_eq(r.evolucoes_de_torre, 3)
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Passa de derrota a vitória: resultado, antes derrota no passo 3167, na onda 3, depois vitória no
+	# passo 13362, com as 10 ondas e 18 vidas; abates, antes 41 ("7, 9, 0, 25"), depois 535 ("71, 324,
+	# 0, 140": os arqueiros, que agora atiram andando e de trás da linha, dão 324); vidas perdidas por
+	# onda, antes "0, 9, 11", depois "0, 2"; evoluções, antes 3, depois 6. O ramo da derrota do
+	# registro segue conferido nas partidas sem defesa (test_o_registro_e_coerente_na_partida_sem_defesa).
+	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	assert_eq(r.passos, 13362)
+	assert_eq(p.vidas, 18)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "71, 324, 0, 140")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 2")
+	assert_eq(r.evolucoes_de_torre, 6)

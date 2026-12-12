@@ -128,9 +128,12 @@ func test_arqueiros_nao_viram_ajudantes() -> void:
 	var inimigo := _inimigo()
 	inimigo.s = 8.0
 	Ajuda.rodar(partida, 1)
-	# Em (0,-17): as infantarias em x = 1,5 e 0,5; bloqueia a de x = 0,5 e a outra ajuda.
-	assert_eq(inimigo.bloqueador, tropa.unidades[1].id)
-	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	# Mudou em 12/12/2026, pedido do John (#264): no bloco as infantarias ficam na frente, em
+	# (±0,5;-15), e os arqueiros atrás. As duas empatam na distância e bloqueia a de menor id, a
+	# primeira; a outra ajuda. Antes, os quatro lado a lado: as infantarias em x = 1,5 e 0,5, e
+	# bloqueava a de x = 0,5, a segunda.
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(tropa.unidades[1].alvo, inimigo.id)
 	assert_eq(tropa.unidades[2].alvo, 0, "arqueiro não ajuda corpo a corpo")
 	assert_eq(tropa.unidades[3].alvo, 0, "arqueiro não ajuda corpo a corpo")
 

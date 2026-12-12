@@ -98,11 +98,18 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# (#237). Os mesmos 20 abates e 15 vidas, e ninguém ataca nem passa sem bloqueio; abates por fonte,
 	# antes "6, 14, 0, 0", depois "11, 9, 0, 0";
 	# unidades perdidas por linha, antes "1, 0, 0", depois "2, 0, 0".
-	assert_eq(a.vidas, 15)
-	assert_eq(a.registro.abates, 20)
-	assert_eq(a.registro.valor_de("abates por fonte"), "11, 9, 0, 0")
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Vidas, antes 15, depois 17; abates, antes 20, depois 22; abates por fonte, antes "11, 9, 0, 0",
+	# depois "11, 11, 0, 0"; atacaram sem bloqueio por onda, antes nenhum, depois "0, 3" (os que
+	# chegam aos arqueiros com a infantaria viva batem neles sem bloqueio, opção B). Ninguém passa
+	# sem bloqueio e as perdas "2, 0, 0" não mudam.
+	assert_eq(a.vidas, 17)
+	assert_eq(a.registro.abates, 22)
+	assert_eq(a.registro.valor_de("abates por fonte"), "11, 11, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "2, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -162,10 +169,14 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): continua derrota, quase no
 	# mesmo passo, antes 2270, depois 2263; abates, antes 10 ("2, 8, 0, 0"), depois 11 ("0, 11, 0, 0":
 	# todos dos arqueiros); as seis unidades perdidas, todas para a infantaria inimiga, como antes.
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Abates, antes 11 ("0, 11, 0, 0"), depois 12 ("0, 12, 0, 0"); o resto não muda.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
 	assert_eq(a.registro.passos, 2263)
-	assert_eq(a.registro.abates, 11)
-	assert_eq(a.registro.valor_de("abates por fonte"), "0, 11, 0, 0")
+	assert_eq(a.registro.abates, 12)
+	assert_eq(a.registro.valor_de("abates por fonte"), "0, 12, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -235,11 +246,17 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# sem parar (0 passos sem andar) e chegam antes, no passo 780 (antes 1011). Abates, antes 11, depois
 	# 15; chegadas por rota, antes "0, 19, 5", depois "0, 15, 5"; derrota mais cedo, antes no passo 2568,
 	# depois no 2263 (os inimigos das rotas 0 e 2 também chegam antes).
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Continuam cruzando sem parar e chegam no mesmo passo 780. Abates, antes 15, depois 20;
+	# chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 2263, depois
+	# no 2267.
 	assert_eq(a[2], 780, "e chega no passo 780")
-	assert_eq(pa.registro.abates, 15)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 15, 5")
+	assert_eq(pa.registro.abates, 20)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 2263)
+	assert_eq(pa.registro.passos, 2267)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

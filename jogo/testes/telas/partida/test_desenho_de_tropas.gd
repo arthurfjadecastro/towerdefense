@@ -268,12 +268,15 @@ func test_so_a_linha_sem_folha_fica_caixa() -> void:
 
 ## O número fica 5 u acima do topo da caixa da unidade mais alta, acima das barras de vida (que
 ## ficam acima da cabeça do sprite): infantaria e arqueiro 1,2 + 5 = 6,2.
+## Mudou em 12/12/2026, pedido do John (#264): com cada linha nas suas fileiras, o número vai na
+## fileira de trás (menor y, -13), no x do centro; antes ia no centro das unidades (y = -11), que
+## caía entre as fileiras, em cima das barras de vida de trás.
 func test_o_numero_fica_acima_do_centro_das_unidades() -> void:
 	var tropa := _tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
 	_pos(tropa, [Vector2(0, -10), Vector2(3, -10), Vector2(0, -13)])
 	desenho.atualizar(partida.tropas.em_campo, 0.0)
 	assert_eq(desenho.numeros_visiveis(), PackedStringArray(["1"]))
-	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 6.2, -11), Vector3.ONE * 0.001)
+	assert_almost_eq(desenho.posicao_do_numero(0), Vector3(1, 6.2, -13), Vector3.ONE * 0.001)
 
 
 func test_unidade_tirada_da_tropa_some_no_proximo_quadro() -> void:

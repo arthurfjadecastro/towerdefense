@@ -84,7 +84,10 @@ func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_atingida_vai_ate_
 	assert_eq(tropa.unidades[0].vida, 90.0, "a flecha da 62 chega na 68")
 	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "contra-ataca")
 	_ate_a_chamada(69)
-	assert_almost_eq(arqueiro.s, 3.1, 0.0001, "a tropa em marcha não é alvo: ele volta a andar")
+	# Mudou em 12/12/2026, pedido do John (#264): o arqueiro inimigo atira em tropa em marcha no
+	# raio. Antes, a tropa em marcha não era alvo e ele voltava a andar (s = 3,1 na 69); agora ela
+	# vem na direção dele, segue no raio e ele fica parado atirando (s = 3,05).
+	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a tropa em marcha segue alvo: ele fica parado")
 	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa saiu rumo a ele")
 	assert_lt(tropa.posicao.s, 10.0)
 

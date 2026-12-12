@@ -94,12 +94,16 @@ func atualizar(tropas: Array[Tropa], agora: float) -> void:
 			continue
 		var soma := Vector2.ZERO
 		var mais_alta := 0.0
+		var fundo := INF
 		for unidade in tropa.unidades:
 			soma += unidade.pos
+			fundo = minf(fundo, unidade.pos.y)
 			mais_alta = maxf(mais_alta, (TAMANHOS[unidade.ficha.linha] as Vector3).y)
 			_desenhar_unidade(unidade, agora, tamanho_do_pixel)
 		var centro := soma / tropa.unidades.size()
-		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, centro.y))
+		# Na fileira de trás (a de menor y, a mais alta na tela): com cada linha nas suas fileiras
+		# (#264), o centro cai entre elas e o número ficava em cima das barras de vida de trás.
+		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, fundo))
 	_lado.terminar_quadro(agora, tamanho_do_pixel)
 	_esconder_a_partir(_sprites, _sprites_usados)
 	_esconder_a_partir(_caixas, _caixas_usadas)

@@ -283,7 +283,10 @@ func lugares(tropa: Tropa) -> PackedVector2Array:
 	var eixos := Formacao.eixos(tropa.posicao if na_fila == null else na_fila, _mapa)
 	var centro := ancora(tropa)
 	var pontos := PackedVector2Array()
-	for local in _formacao.lugares(tropa.unidades.size()):
+	var postos := PackedInt32Array()
+	for unidade in tropa.unidades:
+		postos.append(Formacao.posto_da_linha(unidade.ficha))
+	for local in _formacao.lugares_por_linha(postos):
 		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
 	return pontos
 
@@ -306,6 +309,9 @@ func mover_unidades(inimigo_por_id: Dictionary) -> void:
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+			# O arqueiro da tropa em marcha com inimigo no raio para e atira (`Arqueiros`).
+			if unidade.atirando_parado:
+				continue
 			if inimigo_por_id.has(unidade.alvo):
 				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:

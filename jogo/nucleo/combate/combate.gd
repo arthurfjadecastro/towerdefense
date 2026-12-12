@@ -42,7 +42,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 	_bloquear_livres(medidas, indices.inimigo_por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, indices.unidade_por_id)
-	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id)
+	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id, tropas)
 	_passagens.acompanhar(medidas)
 
 
@@ -203,7 +203,12 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 		unidade.espera = maxi(0, unidade.espera - 1)
 	for inimigo in inimigos:
 		inimigo.espera = maxi(0, inimigo.espera - 1)
-	_revidar(inimigos, unidade_por_id)
+	# Tropas com corpo a corpo vivo: o arqueiro delas não bloqueia quem o alcança (opção B do John).
+	var com_corpo_a_corpo: Dictionary = {}
+	for unidade in unidades:
+		if unidade.vida > 0.0 and unidade.ficha.e_corpo_a_corpo():
+			com_corpo_a_corpo[unidade.tropa] = true
+	_revidar(inimigos, unidade_por_id, com_corpo_a_corpo)
 	for unidade in unidades:
 		var alvo: Inimigo = inimigo_por_id.get(unidade.alvo)
 		# O arqueiro que bloqueia não golpeia: atira no que segura (`Arqueiros`), com o ataque e o
@@ -232,7 +237,11 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 ## mira do alcançado [C]: em geral, o que ele já mirava; quando não é (a mira olha o contato no
 ## começo do passo, e o revide, depois do movimento), a mira passa para o que ele bloqueia no
 ## passo seguinte.
-func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
+## Mudou em 12/12/2026, pedido do John (#264; opção B): o arqueiro só bloqueia quem o alcançou quando a
+## tropa dele não tem mais corpo a corpo vivo (`com_corpo_a_corpo`, ids das tropas que têm). Com corpo a
+## corpo vivo, quem o alcançou bate nele sem ficar bloqueado e ele continua atirando, até a infantaria
+## ou a cavalaria bloquear.
+func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary, com_corpo_a_corpo: Dictionary = {}) -> void:
 	var encostados: Array[Inimigo] = []
 	var nos_arqueiros: Array[Inimigo] = []
 	for inimigo in inimigos:
@@ -243,7 +252,7 @@ func _revidar(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 			continue
 		if _pode_bloquear(presa):
 			encostados.append(inimigo)
-		elif _e_arqueiro_vivo(presa):
+		elif _e_arqueiro_vivo(presa) and not com_corpo_a_corpo.has(presa.tropa):
 			nos_arqueiros.append(inimigo)
 	if encostados.size() > 1:
 		encostados = _do_mais_avancado(encostados, false)
