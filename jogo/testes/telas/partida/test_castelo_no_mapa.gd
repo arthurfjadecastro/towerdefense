@@ -192,17 +192,18 @@ func test_duas_compras_ficam_no_portao_e_sao_selecionaveis() -> void:
 
 
 ## O jogador compra várias tropas seguidas, sem mandá-las, e todas esperam no portão (revisão do #233).
-## Na praia, em 1920 e 3000, compra pela tela 10 tropas de 2 infantarias sem mover nenhuma e, depois de
-## 4, 5, 6, 8 e 10 compras, passa cada tropa a `conferir(tela, tropa, contexto)`, que devolve as falhas.
-func _ate_dez_tropas_no_portao(conferir: Callable) -> Array[String]:
+## Na praia, em 1920, 2340 e 3000, compra pela tela 15 tropas de 2 infantarias sem mover nenhuma e,
+## depois de 4, 5, 6, 8, 10 e 15 compras, passa cada tropa a `conferir(tela, tropa, contexto)`, que devolve
+## as falhas. Com 15, as cinco fileiras de 3 na frente do portão estão cheias (#252).
+func _ate_quinze_tropas_no_portao(conferir: Callable) -> Array[String]:
 	var falhas: Array[String] = []
-	for altura in [1920, 3000]:
+	for altura in [1920, 2340, 3000]:
 		var tela := await _montar(altura, true)
 		tela.partida.economia.comida = 100000
 		var tropas: Array[Tropa] = []
-		for quantas in range(1, 11):
+		for quantas in range(1, 16):
 			tropas.append(_comprar_pela_tela(tela))
-			if not (quantas in [4, 5, 6, 8, 10]):
+			if not (quantas in [4, 5, 6, 8, 10, 15]):
 				continue
 			for tropa in tropas:
 				var contexto := "%d, %d tropas, tropa %d (vaga %d, ponto %s)" % [altura, quantas, tropa.id, tropa.vaga,
@@ -213,8 +214,8 @@ func _ate_dez_tropas_no_portao(conferir: Callable) -> Array[String]:
 
 ## Cada tropa fica nos limites do mapa (o ponto e cada unidade), inteira na tela abaixo da barra do
 ## topo, e o toque no centro dela a seleciona.
-func test_ate_dez_tropas_esperando_no_portao_ficam_dentro_do_mapa_e_tocaveis() -> void:
-	var falhas := await _ate_dez_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
+func test_ate_quinze_tropas_esperando_no_portao_ficam_dentro_do_mapa_e_tocaveis() -> void:
+	var falhas := await _ate_quinze_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
 		var achadas: Array[String] = []
 		var mapa := tela.partida.mapa
 		if not mapa.nos_limites(mapa.ponto_de(tropa.posicao)):
@@ -236,24 +237,19 @@ func test_ate_dez_tropas_esperando_no_portao_ficam_dentro_do_mapa_e_tocaveis() -
 	assert_eq(falhas, [] as Array[String])
 
 
-## Nenhum pixel opaco do desenho do castelo cobre as unidades das tropas que esperam no portão.
-## PENDENTE (revisão do #233): falha com o código atual e o conserto (formação no portão ou castelo) não
-## é desta história. As vagas do portão vão para trás em fileiras de 3 (y 27; 29,5; 32; 34,5), por trás
-## da muralha. Em 1920 falha a partir de 5 tropas (vaga 4, unidade em (6, 29,5): 20 px); em 3000, a
-## partir de 6 (vaga 5, unidades em (-5 e -6, 29,5): 76 e 400 px); da vaga 6 em diante (y 32 e 34,5),
-## de 680 a 792 px por unidade, nas duas alturas. Limites do mapa, tela e toque estão certos (teste acima).
-func test_ate_dez_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> void:
-	var falhas := await _ate_dez_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
+## Nenhum pixel opaco do desenho do castelo cobre as unidades das tropas que esperam no portão. Era
+## pendente desde a revisão do #233: as fileiras do portão iam para trás (y 27; 29,5; 32; 34,5), por trás da
+## muralha, e o castelo cobria de 20 a 792 px por unidade a partir de 5 tropas em 1920 e de 6 em 3000.
+## Desde o #252 elas vão para a frente (y 27; 24,5; 22; 19,5; 17), e ninguém fica atrás do portão.
+func test_ate_quinze_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> void:
+	var falhas := await _ate_quinze_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
 		var achadas: Array[String] = []
 		for unidade in tropa.unidades:
 			var cobertos := _pixels_opacos_do_castelo(tela, _caixa_da_unidade(unidade, tela.vista.camera))
 			if cobertos > 0:
 				achadas.append("%s: o castelo cobre %d px da unidade %d em %s" % [contexto, cobertos, unidade.id, unidade.pos])
 		return achadas)
-	if falhas.is_empty():
-		assert_eq(falhas, [] as Array[String])
-		return
-	pending("revisão do #233: o castelo cobre unidades das fileiras de trás do portão (em 1920 a partir de 5 tropas, em 3000 a partir de 6); %d casos, o primeiro: %s" % [falhas.size(), falhas[0]])
+	assert_eq(falhas, [] as Array[String])
 
 
 # --- O portão, com a tropa parada nele e o castelo atrás ---

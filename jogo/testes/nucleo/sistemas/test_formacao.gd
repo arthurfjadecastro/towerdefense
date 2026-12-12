@@ -66,6 +66,57 @@ func test_deslocamento_das_vagas() -> void:
 	assert_eq(formacao.deslocamento_da_vaga(6), Vector2(0, 5))
 
 
+## #252: no castelo as fileiras crescem para a frente (y local negativo, rumo às rotas): vagas 0, 1 e 2
+## na fileira do ponto, 3 a 5 uma fileira à frente, e assim até as `fileiras` que cabem; depois delas,
+## coluna do meio, uma vaga por fileira, seguindo para a frente.
+func test_deslocamento_das_vagas_no_castelo_vai_para_a_frente() -> void:
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(0, 5), Vector2(0, 0))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(1, 5), Vector2(-5.5, 0))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(2, 5), Vector2(5.5, 0))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(3, 5), Vector2(0, -2.5))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(4, 5), Vector2(-5.5, -2.5))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(5, 5), Vector2(5.5, -2.5))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(14, 5), Vector2(5.5, -10))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(15, 5), Vector2(0, -12.5), "a primeira depois das fileiras de 3")
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(16, 5), Vector2(0, -15))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(19, 5), Vector2(0, -22.5))
+
+
+func test_no_castelo_a_coluna_do_meio_comeca_depois_das_fileiras_que_cabem() -> void:
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(8, 3), Vector2(5.5, -5))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(9, 3), Vector2(0, -7.5))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(10, 3), Vector2(0, -10))
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(2, 1), Vector2(5.5, 0), "só a fileira do ponto cabe")
+	assert_eq(formacao.deslocamento_da_vaga_no_castelo(3, 1), Vector2(0, -2.5))
+
+
+func test_no_castelo_nenhuma_vaga_fica_atras_do_ponto() -> void:
+	for vaga in 30:
+		assert_true(formacao.deslocamento_da_vaga_no_castelo(vaga, 5).y <= 0.0, "vaga %d" % vaga)
+
+
+## #252: as fileiras que cabem na frente do portão vêm do mapa: do portão para a frente, a cada
+## `profundidade_da_vaga`, enquanto o meio da fileira fica na área do castelo. Na fase de teste (portão
+## (0, 0), raio 5): 0; −2,5; −5 (na borda, que é castelo). Na praia (portão (0, 27), centro (0, 36), raio
+## 20): 27; 24,5; 22; 19,5; 17 (o arco passa em 16).
+func test_as_fileiras_na_frente_do_portao_vem_do_mapa() -> void:
+	assert_eq(formacao.fileiras_na_frente_do_portao(_mapa()), 3)
+	var praia := Catalogo.fase(&"praia_de_troia")
+	assert_eq(Formacao.new(praia).fileiras_na_frente_do_portao(Mapa.new(praia)), 5)
+	var maior := Fabrica.fase_de_teste()
+	maior.raio_do_castelo = 10.0
+	assert_eq(Formacao.new(maior).fileiras_na_frente_do_portao(Mapa.new(maior)), 5, "raio 10: até −10")
+	var funda := Fabrica.fase_de_teste()
+	funda.profundidade_da_vaga = 6.0
+	assert_eq(Formacao.new(funda).fileiras_na_frente_do_portao(Mapa.new(funda)), 1, "a 6 u já sai do raio 5")
+
+
+func test_sem_profundidade_so_a_fileira_do_portao() -> void:
+	var rasa := Fabrica.fase_de_teste()
+	rasa.profundidade_da_vaga = 0.0
+	assert_eq(Formacao.new(rasa).fileiras_na_frente_do_portao(Mapa.new(rasa)), 1)
+
+
 func test_eixos_na_rota_0() -> void:
 	for s in [0.0, 10.0, 20.0]:
 		var eixos := Formacao.eixos(Posicao.na_rota(0, s), _mapa())

@@ -36,8 +36,8 @@ func lugares(quantidade: int) -> PackedVector2Array:
 	return pontos
 
 
-## Deslocamento local da vaga: 0 no meio, 1 de um lado (x negativo), 2 do outro; 3, 4 e 5 na
-## fileira de trás; etc.
+## Deslocamento local da vaga num ponto das rotas: 0 no meio, 1 de um lado (x negativo), 2 do outro;
+## 3, 4 e 5 na fileira de trás; etc.
 func deslocamento_da_vaga(vaga: int) -> Vector2:
 	var fileira := vaga / _fase.vagas_por_fileira
 	var coluna := vaga % _fase.vagas_por_fileira
@@ -47,6 +47,31 @@ func deslocamento_da_vaga(vaga: int) -> Vector2:
 	elif coluna == 2:
 		lado = _fase.largura_da_vaga
 	return Vector2(lado, fileira * _fase.profundidade_da_vaga)
+
+
+## Deslocamento local da vaga num ponto do castelo (#252): as fileiras crescem para a frente (y local
+## negativo, rumo às rotas), porque atrás do portão fica o castelo. As vagas das `fileiras` primeiras
+## ficam como nas rotas, de `vagas_por_fileira` em `vagas_por_fileira`; depois delas, coluna do meio,
+## uma vaga por fileira, seguindo para a frente.
+func deslocamento_da_vaga_no_castelo(vaga: int, fileiras: int) -> Vector2:
+	var nas_fileiras := fileiras * _fase.vagas_por_fileira
+	if vaga < nas_fileiras:
+		var atras := deslocamento_da_vaga(vaga)
+		return Vector2(atras.x, -atras.y)
+	return Vector2(0, -(fileiras + vaga - nas_fileiras) * _fase.profundidade_da_vaga)
+
+
+## Quantas fileiras de vagas cabem na frente do portão do mapa (#252): da fileira do portão para a frente,
+## a cada `profundidade_da_vaga`, enquanto o meio da fileira fica na área do castelo (a mesma regra do
+## ponto onde a tropa mandada ao castelo para). A do portão conta sempre.
+func fileiras_na_frente_do_portao(mapa: Mapa) -> int:
+	if _fase.profundidade_da_vaga <= 0.0:
+		return 1
+	var frente := -Formacao.eixos(Posicao.no_castelo(mapa.portao), mapa)[0]
+	var fileiras := 1
+	while mapa.dentro_do_castelo(mapa.portao + frente * fileiras * _fase.profundidade_da_vaga):
+		fileiras += 1
+	return fileiras
 
 
 ## Eixos do mapa num ponto: [para trás, para o lado]. Na rota, "para trás" é a direção da rota

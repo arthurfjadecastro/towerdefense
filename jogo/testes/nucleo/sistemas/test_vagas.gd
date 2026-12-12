@@ -131,6 +131,77 @@ func test_ordem_para_perto_de_outra_tropa_troca_a_vaga() -> void:
 	assert_eq(c.vaga, 0)
 
 
+## As âncoras de `quantas` tropas mandadas, uma a uma, ao mesmo ponto.
+func _ancoras_no(ponto: Posicao, quantas: int) -> Array[Vector2]:
+	var ancoras: Array[Vector2] = []
+	for _i in quantas:
+		var tropa := _mandar(ponto)
+		tropa.posicao = ponto.copia()
+		ancoras.append(tropas.ancora(tropa))
+	return ancoras
+
+
+func _assert_ancoras(obtidas: Array[Vector2], esperadas: Array) -> void:
+	assert_eq(obtidas.size(), esperadas.size())
+	for i in mini(obtidas.size(), esperadas.size()):
+		var esperada: Vector2 = esperadas[i]
+		assert_almost_eq(obtidas[i].x, esperada.x, 0.0001, "vaga %d, x" % i)
+		assert_almost_eq(obtidas[i].y, esperada.y, 0.0001, "vaga %d, y" % i)
+
+
+## #252: no portão (0, 0) da fase de teste, as vagas 0, 1 e 2 ficam na linha do portão (meio, x positivo,
+## x negativo: o "lado" do castelo é (−1, 0)), 3 a 5 uma fileira à frente (y menor), 6 a 8 mais uma; cabem
+## 3 fileiras (a área do castelo vai até y −5), e a 9 e a 10 seguem pela coluna do meio.
+func test_no_portao_as_fileiras_crescem_para_a_frente() -> void:
+	_assert_ancoras(_ancoras_no(Posicao.no_castelo(mapa.portao), 11), [
+		Vector2(0, 0), Vector2(5.5, 0), Vector2(-5.5, 0),
+		Vector2(0, -2.5), Vector2(5.5, -2.5), Vector2(-5.5, -2.5),
+		Vector2(0, -5), Vector2(5.5, -5), Vector2(-5.5, -5),
+		Vector2(0, -7.5), Vector2(0, -10),
+	])
+
+
+func test_no_portao_nenhuma_vaga_fica_atras_dele() -> void:
+	for ancora in _ancoras_no(Posicao.no_castelo(mapa.portao), 20):
+		assert_true(ancora.y <= mapa.portao.y, "âncora %s" % ancora)
+
+
+## Numa rota nada muda: as fileiras seguem para trás, rumo ao castelo (na rota 0 da fase de teste, y maior).
+func test_numa_rota_as_fileiras_continuam_para_tras() -> void:
+	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 10.0), 7), [
+		Vector2(0, -15), Vector2(5.5, -15), Vector2(-5.5, -15),
+		Vector2(0, -12.5), Vector2(5.5, -12.5), Vector2(-5.5, -12.5),
+		Vector2(0, -10),
+	])
+
+
+## Quem sai do portão libera a vaga, e a próxima mandada para lá pega a menor livre, na fileira dela.
+func test_no_portao_quem_sai_libera_a_vaga_e_a_proxima_pega_a_menor_livre() -> void:
+	var portao := Posicao.no_castelo(mapa.portao)
+	var esperando: Array[Tropa] = []
+	for _i in 5:
+		esperando.append(_mandar(portao))
+	tropas.definir_ponto(esperando[1], Posicao.na_rota(0, 10.0))
+	var nova := _mandar(portao)
+	nova.posicao = portao.copia()
+	assert_eq(nova.vaga, 1)
+	assert_eq(tropas.ancora(nova), Vector2(5.5, 0))
+	assert_eq(esperando[4].vaga, 4, "as outras não trocam")
+
+
+## A tropa mandada de volta ao portão entra na mesma arrumação de quem foi comprado: com as vagas 0 a 3
+## ocupadas, ela fica com a 4, uma fileira à frente.
+func test_tropa_mandada_de_volta_ao_portao_entra_na_arrumacao() -> void:
+	var portao := Posicao.no_castelo(mapa.portao)
+	var na_rota := _mandar(Posicao.na_rota(0, 10.0))
+	for _i in 4:
+		_mandar(portao)
+	tropas.mandar(na_rota.id, mapa.portao)
+	na_rota.posicao = na_rota.ponto_de_defesa.copia()
+	assert_eq(na_rota.vaga, 4)
+	assert_eq(tropas.ancora(na_rota), Vector2(5.5, -2.5))
+
+
 func test_a_largura_da_vaga_vem_da_fase() -> void:
 	var fase := Fabrica.fase_de_teste()
 	fase.largura_da_vaga = 8.0

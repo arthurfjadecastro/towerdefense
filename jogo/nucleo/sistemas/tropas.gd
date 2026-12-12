@@ -16,6 +16,8 @@ var _proximo_id_de_unidade := 1
 var _fase: FichaFase
 var _mapa: Mapa
 var _formacao: Formacao
+## Quantas fileiras de vagas cabem na frente do portão (#252), medido uma vez no mapa.
+var _fileiras_no_castelo: int
 var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
@@ -26,6 +28,7 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 	_fase = fase
 	_mapa = mapa
 	_formacao = Formacao.new(fase)
+	_fileiras_no_castelo = _formacao.fileiras_na_frente_do_portao(mapa)
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
@@ -197,7 +200,15 @@ func no_mesmo_ponto(a: Posicao, b: Posicao) -> bool:
 ## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
 func ancora(tropa: Tropa) -> Vector2:
 	var eixos := Formacao.eixos(tropa.posicao, _mapa)
-	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _formacao.deslocamento_da_vaga(tropa.vaga))
+	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _deslocamento_da_vaga(tropa))
+
+
+## Com o ponto de defesa no castelo, as fileiras de vagas crescem para a frente, rumo às rotas (#252);
+## numa rota, para trás, ao longo dela. Vale para a comprada e para a mandada ao castelo.
+func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
+	if tropa.ponto_de_defesa.esta_no_castelo():
+		return _formacao.deslocamento_da_vaga_no_castelo(tropa.vaga, _fileiras_no_castelo)
+	return _formacao.deslocamento_da_vaga(tropa.vaga)
 
 
 ## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas

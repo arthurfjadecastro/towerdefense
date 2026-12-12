@@ -40,6 +40,17 @@ func test_compras_no_portao_nao_dividem_vaga() -> void:
 	assert_eq(partida.tropas.em_campo[1].vaga, 1)
 
 
+## #252: compradas quatro, a quarta (vaga 3) espera uma fileira à frente do portão (0, 0), rumo às rotas,
+## e nasce lá: as unidades dela em y −2,5, nenhuma atrás do portão.
+func test_a_quarta_comprada_espera_uma_fileira_a_frente_do_portao() -> void:
+	for _i in 4:
+		assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	var quarta := partida.tropas.em_campo[3]
+	assert_eq(quarta.vaga, 3)
+	for unidade in quarta.unidades:
+		assert_almost_eq(unidade.pos.y, -2.5, 0.0001, "unidade %d em %s" % [unidade.id, unidade.pos])
+
+
 ## Quem sai do portão libera a vaga, e a próxima comprada pega a menor livre: compradas duas (vagas 0 e
 ## 1 no portão), a da vaga 0 é mandada para a rota A; a terceira comprada fica com a vaga 0 do portão e
 ## a da vaga 1 continua nela.
