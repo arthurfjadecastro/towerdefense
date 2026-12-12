@@ -17,9 +17,27 @@ const TEXTURA_DO_CHAO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/chao.png"
 ## O plano do chão pintado no mundo (do `.json` da textura, lote 6).
 const RETANGULO_DO_CHAO_DA_PRAIA := Rect2(-29.9032, -120.6106, 59.8238, 160.5798)
 const Y_DO_CHAO_PINTADO := 0.001
-## As formas lisas que a pintura substitui (escondidas com cenário) e as que ficam como estão.
-const ESCONDIDOS_COM_CENARIO := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias"]
-const VISIVEIS_SEMPRE := ["Chao", "Mar", "PontosDeTorre", "Castelo", "EtiquetaDoCastelo"]
+## As formas lisas que o cenário substitui (escondidas com cenário) e as que ficam como estão. Os discos
+## lisos dos pontos de torre dão lugar ao disco-sprite do cenário (tarefa 3).
+const ESCONDIDOS_COM_CENARIO := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias", "PontosDeTorre"]
+const VISIVEIS_SEMPRE := ["Chao", "Mar", "Castelo", "EtiquetaDoCastelo"]
+## As artes do castelo, do disco e dos enfeites da praia (tarefa 3, a tabela do plano).
+const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.png"
+const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
+const ALTURA_DO_CASTELO_DESENHADO := 7.62
+## A linha da etiqueta na arte nova: a ponta do arco do portão (a 46 de 116 da arte de antes).
+const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 27.0
+const DIAMETRO_DO_DISCO := 3.0
+const Y_DO_DISCO := 0.03
+## Tochas e tendas: o pixel da tocha (4,39 u para 40 px), o mesmo das tendas.
+const PIXEL_DOS_ENFEITES := 4.39 / 40.0
+## Nome, arte, x, z, linha da base (de cima, a partir de 0), espelhado.
+const ENFEITES_DA_PRAIA := [
+	[&"TochaDaEsquerda", "res://arte/cenarios/praia_de_troia/tocha.png", -3.4, 37.1, 37, false],
+	[&"TochaDaDireita", "res://arte/cenarios/praia_de_troia/tocha.png", 3.4, 37.1, 37, true],
+	[&"TendaDaEsquerda", "res://arte/cenarios/praia_de_troia/tenda_b.png", -17.5, 20.0, 47, false],
+	[&"TendaDaDireita", "res://arte/cenarios/praia_de_troia/tenda_a.png", 16.5, 19.0, 49, false],
+]
 ## As alturas de tela da cobertura: as dos testes do enquadramento (`test_mapa_nas_telas_altas.gd`) e,
 ## abaixo de 1876, as de `test_tropas_no_fim_das_rotas.gd`.
 const ALTURAS_DA_COBERTURA := [1440, 1700, 1780, 1800, 1876, 1920, 1921, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 2900, 3000]
@@ -257,9 +275,10 @@ func test_o_toque_da_o_mesmo_resultado_com_e_sem_cenario() -> void:
 			resultados.append(await _toques(altura, fase))
 		assert_true(resultados[0]["com_cenario"], "a praia tem cenário em %d" % altura)
 		assert_false(resultados[1]["com_cenario"], "a cópia de outro id não tem em %d" % altura)
-		for chave in ["torres", "castelo", "ordem"]:
+		for chave in ["torres", "torre construída", "castelo", "ordem"]:
 			assert_eq(resultados[0][chave], resultados[1][chave], "%s em %d" % [chave, altura])
 		assert_eq(resultados[0]["torres"], [0, 1, 2, 3], "cada ponto de torre abre o card dele em %d" % altura)
+		assert_eq(resultados[0]["torre construída"], [1, 1], "o corpo e o chão da torre abrem o card dela em %d" % altura)
 		assert_true(resultados[0]["castelo"], "o castelo abre o painel em %d" % altura)
 		assert_eq(resultados[0]["ordem"].get("nome"), &"mover_tropa", "a ordem para a rota em %d" % altura)
 
@@ -276,6 +295,17 @@ func _toques(altura: int, fase: FichaFase) -> Dictionary:
 		torres.append(tela._torres._ponto if tela.get_node("%CardDaTorre").visible else -1)
 		tela._torres.fechar()
 	resultado["torres"] = torres
+	# Com a torre construída no ponto 1: o toque no corpo dela e no chão do ponto abrem o card dela.
+	tela.partida.economia.ouro = 100000
+	assert_eq(tela.partida.construir_torre(1), Recusa.NENHUMA, "a torre construída em %d" % altura)
+	tela._process(0.0)
+	var construida := []
+	for ponto_da_tela in [tela.vista.centro_da_torre_na_tela(tela.partida.torres.no_ponto(1)),
+			tela.vista.na_tela(fase.pontos_de_torre[1])]:
+		tela.tocar_no_mapa(ponto_da_tela)
+		construida.append(tela._torres._ponto if tela.get_node("%CardDaTorre").visible else -1)
+		tela._torres.fechar()
+	resultado["torre construída"] = construida
 	ToqueDireto.tocar_no_castelo(tela)
 	resultado["castelo"] = tela.get_node("%PainelDoCastelo").visible
 	var com_tropa := await _tela(altura, fase)
@@ -291,6 +321,226 @@ func _toques(altura: int, fase: FichaFase) -> Dictionary:
 		ordem = {"nome": comando.nome, "dados": comando.dados}
 	resultado["ordem"] = ordem
 	return resultado
+
+
+# --- Tarefa 3: o castelo novo, o disco dos pontos de torre e os enfeites ---
+
+## Com cenário, o castelo é a arte do cenário, com as regras de hoje: 18 u de largura, a altura na
+## proporção da arte (7,62, a mesma da arte de antes), a base no chão, recuada do portão, virado para a
+## câmera e com descarte de alfa. A etiqueta sobe até a ponta do arco do portão da arte nova.
+func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura_de_hoje() -> void:
+	var vista := _vista()
+	var fase := _praia()
+	_montar_na(vista, fase)
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	assert_not_null(castelo, "o castelo é um sprite")
+	if castelo == null:
+		return
+	assert_same(castelo.texture, load(ARTE_DO_CASTELO_DA_PRAIA), "a arte do cenário")
+	assert_same(castelo.texture, vista.cenario.arte_do_castelo)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), VistaDoMapa.LARGURA_DO_CASTELO, 0.001)
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), ALTURA_DO_CASTELO_DESENHADO, 0.01)
+	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, 0), "a base na última linha, no meio")
+	assert_false(castelo.centered)
+	assert_eq(castelo.position, Vector3(fase.portao.x, 0, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA))
+	assert_eq(castelo.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
+	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \
+			* (castelo.texture.get_height() - LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
+	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha 27 de 69")
+	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
+
+
+## Com cenário, cada ponto de torre da fase ganha o disco de arenito: um sprite deitado no chão (sem
+## virar para a câmera), centrado no ponto, com 3 u de diâmetro, por cima da pintura; o disco liso some.
+func test_com_cenario_cada_ponto_de_torre_tem_o_disco_deitado_e_o_liso_some() -> void:
+	var vista := _vista()
+	var fase := _praia()
+	_montar_na(vista, fase)
+	assert_false((vista.get_node("PontosDeTorre") as Node3D).visible, "o disco liso escondido")
+	var discos := vista.get_node_or_null("DiscosDosPontosDeTorre")
+	assert_not_null(discos)
+	if discos == null:
+		return
+	assert_eq(discos.get_child_count(), fase.pontos_de_torre.size(), "um por ponto de torre")
+	for i in mini(discos.get_child_count(), fase.pontos_de_torre.size()):
+		var disco := discos.get_child(i) as Sprite3D
+		var ponto := fase.pontos_de_torre[i]
+		assert_not_null(disco, "o disco %d é um sprite" % i)
+		if disco == null:
+			continue
+		assert_true(disco.is_visible_in_tree(), "disco %d à vista" % i)
+		assert_same(disco.texture, load(ARTE_DO_DISCO_DA_PRAIA))
+		assert_eq(disco.axis, Vector3.AXIS_Y, "deitado no chão")
+		assert_eq(disco.billboard, BaseMaterial3D.BILLBOARD_DISABLED, "não vira para a câmera")
+		assert_true(disco.centered, "centrado no ponto")
+		assert_almost_eq(disco.pixel_size * disco.texture.get_width(), DIAMETRO_DO_DISCO, 0.0001)
+		assert_almost_eq(disco.pixel_size * disco.texture.get_height(), DIAMETRO_DO_DISCO, 0.0001)
+		assert_almost_eq(disco.global_position.x, ponto.x, 0.0001)
+		assert_almost_eq(disco.global_position.z, ponto.y, 0.0001)
+		assert_almost_eq(disco.global_position.y, Y_DO_DISCO, 0.00001)
+		assert_false(disco.shaded)
+		assert_eq(disco.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST)
+		assert_eq(disco.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
+	assert_eq(vista.cenario.diametro_do_disco, DIAMETRO_DO_DISCO)
+
+
+## Os discos saem dos pontos de torre da fase (das regras), não do cenário: mudou um ponto, o disco vai
+## junto, sem mexer na pintura.
+func test_os_discos_seguem_os_pontos_de_torre_da_fase() -> void:
+	var fase := FaseDeEnsaio.praia()
+	var pontos := PackedVector2Array(fase.pontos_de_torre)
+	pontos[0] += Vector2(1.5, -2.0)
+	pontos.append(Vector2(0, 0))
+	fase.pontos_de_torre = pontos
+	var vista := _vista()
+	_montar_na(vista, fase)
+	var discos := vista.get_node_or_null("DiscosDosPontosDeTorre")
+	assert_not_null(discos)
+	if discos == null:
+		return
+	assert_eq(discos.get_child_count(), pontos.size())
+	for i in mini(discos.get_child_count(), pontos.size()):
+		var disco := discos.get_child(i) as Node3D
+		assert_almost_eq(Vector2(disco.global_position.x, disco.global_position.z), pontos[i], Vector2(0.0001, 0.0001))
+
+
+## Os quatro enfeites (duas tochas ao lado do portão, duas tendas nas laterais) ficam nos lugares da
+## tabela: sprites virados para a câmera, a base no chão, com descarte de alfa.
+func test_com_cenario_os_enfeites_ficam_nos_lugares_da_tabela() -> void:
+	var vista := _vista()
+	_montar_na(vista, _praia())
+	assert_eq(vista.cenario.enfeites.size(), ENFEITES_DA_PRAIA.size(), "os enfeites do cenário")
+	var enfeites := vista.get_node_or_null("Enfeites")
+	assert_not_null(enfeites)
+	if enfeites == null:
+		return
+	assert_eq(enfeites.get_child_count(), ENFEITES_DA_PRAIA.size())
+	for linha: Array in ENFEITES_DA_PRAIA:
+		var sprite := enfeites.get_node_or_null(String(linha[0])) as Sprite3D
+		assert_not_null(sprite, "o enfeite %s" % linha[0])
+		if sprite == null:
+			continue
+		var textura := sprite.texture
+		assert_same(textura, load(linha[1]), "a arte de %s" % linha[0])
+		assert_eq(sprite.position, Vector3(linha[2], 0, linha[3]), "o lugar de %s" % linha[0])
+		assert_almost_eq(sprite.pixel_size, PIXEL_DOS_ENFEITES, 0.0001, "o pixel de %s" % linha[0])
+		var base: int = linha[4]
+		assert_eq(sprite.offset, Vector2(-textura.get_width() / 2.0, -(textura.get_height() - 1 - base)),
+				"a linha %d da arte no chão, no meio (%s)" % [base, linha[0]])
+		assert_eq(sprite.flip_h, linha[5], "espelhado (%s)" % linha[0])
+		assert_false(sprite.centered)
+		assert_eq(sprite.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+		assert_false(sprite.shaded)
+		assert_eq(sprite.texture_filter, BaseMaterial3D.TEXTURE_FILTER_NEAREST)
+		assert_eq(sprite.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
+		assert_true(sprite.is_visible_in_tree())
+	# As tochas medem 4,39 u de altura.
+	var tocha := enfeites.get_node_or_null("TochaDaEsquerda") as Sprite3D
+	if tocha != null:
+		assert_almost_eq(tocha.pixel_size * tocha.texture.get_height(), 4.39, 0.001)
+
+
+## Sem cenário (a fábrica, a praia dos testes com o id da fábrica e a praia com o cenário anulado), o
+## castelo e os pontos de torre são os de antes: a arte de antes, a etiqueta na linha 46 de 116, o disco
+## liso à vista, sem disco-sprite e sem enfeite.
+func test_sem_cenario_o_castelo_e_os_pontos_de_torre_sao_os_de_antes() -> void:
+	var casos := {"fábrica": Fabrica.fase_de_teste(), "MapaDaPraia": MapaDaPraia.aplicar(Fabrica.fase_de_teste()),
+			"praia anulada": _praia()}
+	for nome: String in casos:
+		var vista := _vista()
+		if nome == "praia anulada":
+			vista.cenario = null
+		_montar_na(vista, casos[nome])
+		var castelo := vista.get_node("Castelo") as Sprite3D
+		assert_eq(castelo.texture.resource_path, VistaDoMapa.ARTE_DO_CASTELO, "a arte de antes (%s)" % nome)
+		assert_almost_eq(castelo.pixel_size, VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width(), 0.000001)
+		assert_almost_eq(vista.altura_da_etiqueta(), VistaDoMapa.ALTURA_DA_ETIQUETA, 0.000001, nome)
+		assert_eq(vista.etiqueta_do_castelo.offset,
+				Vector2(0, VistaDoMapa.ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL), nome)
+		assert_true((vista.get_node("PontosDeTorre") as Node3D).is_visible_in_tree(), "o disco liso (%s)" % nome)
+		assert_null(vista.get_node_or_null("DiscosDosPontosDeTorre"), "sem disco-sprite (%s)" % nome)
+		assert_null(vista.get_node_or_null("Enfeites"), "sem enfeite (%s)" % nome)
+		assert_not_null(vista.get_node_or_null("Travessias/MarcoDoPortao"), "o marco dentro das travessias (%s)" % nome)
+
+
+## O que se desenha no ponto de torre continua no lugar e por cima do disco-sprite, que fica embaixo em
+## todos os estados (vazio; card de construir aberto; torre construída; torre evoluída): o véu do alcance
+## (e o do próximo nível) e a torre, de raio menor que o do disco (sobra o anel do disco à vista). O
+## disco está no passo opaco (descarte) e mais baixo que os véus; a torre fica de pé sobre ele. Também
+## ficam acima dele o véu da tropa, o caminho da ordem, a rota tracejada e os avisos.
+func test_com_cenario_o_que_se_desenha_no_ponto_de_torre_fica_por_cima_do_disco() -> void:
+	var tela := await _tela(1920, FaseDeEnsaio.praia())
+	var vista := tela.vista
+	var i := 2
+	var ponto := tela.partida.fase.pontos_de_torre[i]
+	var discos := vista.get_node_or_null("DiscosDosPontosDeTorre")
+	assert_not_null(discos)
+	if discos == null:
+		return
+	var disco := discos.get_child(i) as Sprite3D
+	var y_do_disco := disco.global_position.y
+	var desenho := tela.desenho_de_torres
+	var card := tela.get_node("%CardDaTorre") as Control
+	# Vazio: só o disco.
+	assert_true(disco.is_visible_in_tree(), "vazio: o disco à vista")
+	assert_eq(desenho.pecas_visiveis(), 0, "vazio: nenhuma torre")
+	assert_false(desenho.raio_visivel(), "vazio: sem véu")
+	# O card de construir aberto: o véu do alcance da torre base, centrado no ponto, acima do disco.
+	tela.tocar_no_mapa(vista.na_tela(ponto))
+	assert_true(card.visible, "o card de construir abriu")
+	assert_true(desenho.raio_visivel(), "o véu do alcance")
+	assert_almost_eq(desenho.centro_do_raio(), ponto, Vector2(0.0001, 0.0001), "o véu no ponto")
+	assert_gt(DesenhoDeTorres.Y_DO_RAIO - DesenhoDeTorres.ESPESSURA / 2.0, y_do_disco, "o véu acima do disco")
+	assert_true(disco.is_visible_in_tree(), "com o card: o disco embaixo")
+	# A torre construída (com o card aberto): a peça no ponto, de pé no chão, mais alta que o disco e
+	# mais estreita que ele.
+	tela.partida.economia.ouro = 100000
+	assert_eq(tela.partida.construir_torre(i), Recusa.NENHUMA)
+	tela._process(0.0)
+	assert_eq(desenho.pecas_visiveis(), 1, "a torre à vista")
+	assert_almost_eq(desenho.posicao_da_peca(0), ponto, Vector2(0.0001, 0.0001), "a torre no ponto")
+	assert_gt(desenho.altura_da_peca(0), y_do_disco, "a torre acima do disco")
+	assert_lt(desenho.raio_da_peca(0), vista.cenario.diametro_do_disco / 2.0, "sobra o anel do disco")
+	assert_true(desenho.raio_visivel(), "o véu da torre construída")
+	assert_true(disco.is_visible_in_tree(), "com a torre: o disco embaixo, como base")
+	# A torre evoluída: mais alta, no mesmo ponto; o véu do próximo nível, se houver, também acima do disco.
+	tela.partida.era = 99
+	var altura_antes := desenho.altura_da_peca(0)
+	assert_eq(tela.partida.evoluir_torre(i), Recusa.NENHUMA)
+	tela._process(0.0)
+	assert_gt(desenho.altura_da_peca(0), altura_antes, "a torre evoluída mais alta")
+	assert_almost_eq(desenho.posicao_da_peca(0), ponto, Vector2(0.0001, 0.0001))
+	assert_gt(DesenhoDeTorres.Y_DO_RAIO_DO_PROXIMO - DesenhoDeTorres.ESPESSURA / 2.0, y_do_disco, "o véu do próximo acima do disco")
+	assert_true(disco.is_visible_in_tree(), "com a torre evoluída: o disco embaixo")
+	# O resto do que se desenha no chão, também acima do disco.
+	for nome_e_y in [["véu da tropa", DesenhoDaSelecao.Y_DO_RAIO - DesenhoDaSelecao.ESPESSURA / 2.0],
+			["caminho da ordem", DesenhoDaSelecao.Y_DO_CAMINHO - DesenhoDaSelecao.ESPESSURA / 2.0],
+			["rota tracejada", DesenhoDaRotaDaOnda.ALTURA - DesenhoDaRotaDaOnda.ESPESSURA / 2.0],
+			["travessia que pisca", DesenhoDosAvisos.Y_DA_TRAVESSIA - DesenhoDosAvisos.ESPESSURA / 2.0]]:
+		assert_gt(nome_e_y[1], y_do_disco, "%s acima do disco" % nome_e_y[0])
+	assert_gt(y_do_disco, Y_DO_CHAO_PINTADO, "o disco acima da pintura")
+
+
+## Com cenário, as travessias ficam escondidas (a pintura traz o caminho), mas o marco do portão, que
+## mostra o alvo do inimigo (decisão #83), continua à vista, no portão.
+func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
+	var vista := _vista()
+	var fase := _praia()
+	_montar_na(vista, fase)
+	var travessias := vista.get_node("Travessias") as Node3D
+	assert_false(travessias.visible)
+	for faixa: Node3D in travessias.get_children():
+		assert_false(faixa.is_visible_in_tree(), "%s escondida" % faixa.name)
+	var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
+	assert_not_null(marco)
+	if marco == null:
+		return
+	assert_true(marco.is_visible_in_tree(), "o marco do portão à vista")
+	assert_almost_eq(marco.global_position.x, fase.portao.x, 0.0001)
+	assert_almost_eq(marco.global_position.z, fase.portao.y, 0.0001)
+	assert_almost_eq(marco.global_position.y, VistaDoMapa.Y_DO_MARCO_DO_PORTAO, 0.00001)
+	assert_eq((marco.mesh.material as StandardMaterial3D).albedo_color, VistaDoMapa.COR_DO_PORTAO)
 
 
 # --- Passo 3: de 1440 a 3000, nenhum canto da área de jogo mostra o fundo vazio ---

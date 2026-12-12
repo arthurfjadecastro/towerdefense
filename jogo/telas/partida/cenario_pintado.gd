@@ -17,6 +17,25 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## a grama média da pintura (na praia, `Color8(90, 122, 5)`).
 @export var cor_da_reserva: Color
 
+@export_group("Castelo")
+## A arte do castelo no lugar da de antes: desenhada com as regras de sempre (`VistaDoMapa`: 18 u de
+## largura, a altura na proporção da arte, a base no chão recuada do portão).
+@export var arte_do_castelo: Texture2D
+## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: a ponta do
+## arco do portão (na arte de antes, a 46 de 116).
+@export var linha_da_etiqueta_no_castelo: float
+
+@export_group("Pontos de torre")
+## O disco de cada ponto de torre: deitado no chão, centrado no ponto da ficha (a pintura não tem os
+## discos: mudou um ponto, o disco vai junto).
+@export var arte_do_disco: Texture2D
+## O diâmetro do disco no chão, em u.
+@export var diametro_do_disco: float
+
+@export_group("Enfeites")
+## Tochas, tendas: artes em pé no chão, só de enfeite.
+@export var enfeites: Array[EnfeiteDoCenario]
+
 @export_group("Geometria da pintura")
 ## A geometria da fase em que a pintura foi feita: uma cópia, conferida contra a ficha da fase por um
 ## teste (a trava de `testes/dados/`). Mudou a ficha, a pintura fica errada: refaça a pintura ou o

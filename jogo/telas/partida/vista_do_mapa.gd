@@ -30,6 +30,7 @@ const ALFA_DO_CASTELO := 0.45
 ## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
 ## da largura da caixa `CASTELO`. Tudo do castelo sai daqui: a largura (18 u desde o #201, 29 % mais que
 ## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 116 px).
+## Com cenário pintado, a arte (e a linha da etiqueta nela) vem do cenário (#255); o resto, daqui.
 const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
 const TAMANHO_DA_ARTE := Vector2(274, 116)
 const LARGURA_DO_CASTELO := 18.0
@@ -50,7 +51,7 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
 ## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
 ## cobriria a ponta das travessias. `ALTURA_DA_ETIQUETA` é essa linha em u, ao longo do eixo de cima da
-## câmera, a partir da base da muralha.
+## câmera, a partir da base da muralha (da arte de antes; a da arte em uso é `altura_da_etiqueta()`).
 const TEXTO_DA_ETIQUETA := "Castelo"
 const LINHA_DA_ETIQUETA_NA_ARTE := 46.0
 const ALTURA_DA_ETIQUETA := LARGURA_DO_CASTELO / TAMANHO_DA_ARTE.x * (TAMANHO_DA_ARTE.y - LINHA_DA_ETIQUETA_NA_ARTE)
@@ -106,8 +107,12 @@ const Y_DO_CHAO_PINTADO := 0.001
 ## buffer de profundidade não separava os dois e o alto da tela saía listrado (medido na captura de
 ## 1920). Com isto, o vão fica dezenas de degraus de profundidade acima do que a tela mais alta vê.
 const DESCIDA_DA_RESERVA := 0.25
-## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas).
+## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O marco do
+## portão não vai junto: com cenário ele fica fora das travessias (mostra o alvo do inimigo, #83).
 const ESCONDIDOS_PELA_PINTURA := ["Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias"]
+## O disco de cada ponto de torre com cenário: deitado no chão, por cima da pintura e abaixo de tudo o
+## que se desenha no chão por cima dela (o mais baixo é o véu do alcance da tropa, a 0,04 - 0,01).
+const Y_DO_DISCO_DO_PONTO_DE_TORRE := 0.03
 ## O limiar do descarte de alfa da pintura: o texel com alfa menor não é desenhado (ali aparece a reserva).
 const LIMIAR_DO_ALFA_DA_PINTURA := 0.5
 
@@ -132,11 +137,15 @@ var _fase: FichaFase
 var _mapa: Mapa
 var _cenario: CenarioPintado
 var _cenario_dado_por_fora := false
+## O tamanho, em px, da arte do castelo em uso e a linha da etiqueta nela (sem arte, os da de antes).
+var _tamanho_da_arte := TAMANHO_DA_ARTE
+var _linha_da_etiqueta := LINHA_DA_ETIQUETA_NA_ARTE
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
-## dessa ficha (a área do castelo desenhada é a dele). Com cenário pintado, também o chão pintado, e
-## esconde o que a pintura já traz. Montar de novo apaga o que a chamada anterior criou.
+## dessa ficha (a área do castelo desenhada é a dele). Com cenário pintado, também o chão pintado, o
+## castelo do cenário, o disco de cada ponto de torre (no lugar do liso) e os enfeites, e esconde o que a
+## pintura já traz. Montar de novo apaga o que a chamada anterior criou.
 func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for filho in get_children():
 		remove_child(filho)
@@ -175,7 +184,8 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-	_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
+	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas.
+	_disco(travessias if _cenario == null else self, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
 			Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
 
 	_montar_castelo(fase)
@@ -190,6 +200,10 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	if _cenario != null:
 		for nome in ESCONDIDOS_PELA_PINTURA:
 			(get_node(nome) as Node3D).visible = false
+		# O disco liso dá lugar ao disco do cenário.
+		torres.visible = false
+		_montar_os_discos_dos_pontos_de_torre(fase)
+		_montar_os_enfeites()
 
 	camera = Camera3D.new()
 	camera.name = "Camera"
@@ -378,11 +392,11 @@ func area_do_castelo_na_tela() -> Rect2:
 
 ## O retângulo, na tela, do desenho da muralha (o sprite inteiro, com o transparente): o sprite fica
 ## virado para a câmera, da base (no chão, no meio) para cima, com a largura do castelo e a altura na
-## proporção da arte.
+## proporção da arte em uso.
 func area_da_muralha_na_tela() -> Rect2:
 	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + RECUO_DA_MURALHA)
 	var meia := camera.global_basis.x * LARGURA_DO_CASTELO / 2.0
-	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * TAMANHO_DA_ARTE.y / TAMANHO_DA_ARTE.x
+	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * _tamanho_da_arte.y / _tamanho_da_arte.x
 	var area := Rect2(camera.unproject_position(base - meia), Vector2.ZERO)
 	for ponto in [base + meia, base - meia + alto, base + meia + alto]:
 		area = area.expand(camera.unproject_position(ponto))
@@ -397,6 +411,12 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 		circulo.append(_ponto_do_arco(_mapa.raio_do_castelo, passo))
 	var cortes := Geometry2D.intersect_polygons(circulo, _retangulo(_mapa.limites))
 	return cortes[0] if not cortes.is_empty() else PackedVector2Array()
+
+
+## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
+## cima da câmera, a partir da base da muralha (`ALTURA_DA_ETIQUETA` na arte de antes).
+func altura_da_etiqueta() -> float:
+	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
 
 
 ## O retângulo, na tela, do texto da etiqueta `Castelo` (a mesma conta dos números das tropas).
@@ -474,12 +494,22 @@ func _altura_da_travessia(indice: int) -> float:
 	return Y_DA_TRAVESSIA + indice * DEGRAU_DA_TRAVESSIA
 
 
-## O corpo do castelo: a arte, se existe; senão a caixa translúcida. O toque e o enquadramento usam
-## a caixa `CASTELO` nos dois casos. A etiqueta `Castelo` vai junto, nos dois.
+## O corpo do castelo: a arte (a do cenário, se ele tem uma; senão `arte_do_castelo`), se existe; senão
+## a caixa translúcida. O toque e o enquadramento usam a caixa `CASTELO` nos três casos. A etiqueta
+## `Castelo` vai junto, na linha dela na arte em uso.
 func _montar_castelo(fase: FichaFase) -> void:
+	_tamanho_da_arte = TAMANHO_DA_ARTE
+	_linha_da_etiqueta = LINHA_DA_ETIQUETA_NA_ARTE
+	var textura: Texture2D = null
+	if _cenario != null and _cenario.arte_do_castelo != null:
+		textura = _cenario.arte_do_castelo
+		_linha_da_etiqueta = _cenario.linha_da_etiqueta_no_castelo
+	elif ResourceLoader.exists(arte_do_castelo):
+		textura = load(arte_do_castelo) as Texture2D
+	if textura != null:
+		_tamanho_da_arte = Vector2(textura.get_size())
 	_montar_a_etiqueta(fase)
-	if ResourceLoader.exists(arte_do_castelo):
-		var textura := load(arte_do_castelo) as Texture2D
+	if textura != null:
 		var muralha := Sprite3D.new()
 		muralha.name = "Castelo"
 		muralha.texture = textura
@@ -507,7 +537,7 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.font_size = DesenhoDeTropas.TAMANHO_DA_FONTE
 	etiqueta_do_castelo.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
 	etiqueta_do_castelo.outline_size = DesenhoDeTropas.CONTORNO
-	etiqueta_do_castelo.offset = Vector2(0, ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL)
+	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
 	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 	add_child(etiqueta_do_castelo)
 
@@ -580,6 +610,49 @@ func _montar_o_chao_pintado() -> void:
 	chao.mesh = malha
 	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
 	add_child(chao)
+
+
+## O disco de arenito de cada ponto de torre da ficha (a pintura não os tem): um sprite deitado no chão
+## (no plano x-z, sem virar para a câmera), centrado no ponto, com o diâmetro do cenário, a
+## `Y_DO_DISCO_DO_PONTO_DE_TORRE`. Sem luz, sem filtro e com descarte de alfa: fica no passo opaco,
+## como a pintura, e tudo o que se desenha no chão por cima dela (véus, caminho, torre) fica por cima dele.
+func _montar_os_discos_dos_pontos_de_torre(fase: FichaFase) -> void:
+	var discos := Node3D.new()
+	discos.name = "DiscosDosPontosDeTorre"
+	add_child(discos)
+	var textura := _cenario.arte_do_disco
+	for ponto in fase.pontos_de_torre:
+		var disco := Sprite3D.new()
+		disco.name = "DiscoDoPontoDeTorre"
+		disco.texture = textura
+		disco.axis = Vector3.AXIS_Y
+		disco.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		disco.shaded = false
+		disco.double_sided = true
+		disco.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		disco.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		disco.centered = true
+		disco.pixel_size = _cenario.diametro_do_disco / textura.get_width()
+		disco.position = Vector3(ponto.x, Y_DO_DISCO_DO_PONTO_DE_TORRE, ponto.y)
+		discos.add_child(disco)
+
+
+## Os enfeites do cenário (tochas, tendas): virados para a câmera como o castelo (descarte de alfa,
+## sem mistura), com a linha da base no chão, no ponto dado.
+func _montar_os_enfeites() -> void:
+	var enfeites := Node3D.new()
+	enfeites.name = "Enfeites"
+	add_child(enfeites)
+	for enfeite in _cenario.enfeites:
+		var sprite := Sprite3D.new()
+		sprite.name = enfeite.nome
+		sprite.texture = enfeite.textura
+		PecaDeArte.configurar(sprite)
+		sprite.pixel_size = enfeite.tamanho_do_pixel
+		sprite.offset = enfeite.deslocamento()
+		sprite.flip_h = enfeite.espelhado
+		sprite.position = Vector3(enfeite.posicao.x, 0, enfeite.posicao.y)
+		enfeites.add_child(sprite)
 
 
 ## Uma malha plana de triângulos (vértices no chão, de três em três) na altura `y`, visível dos dois

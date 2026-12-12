@@ -240,15 +240,27 @@ func test_ate_quinze_tropas_esperando_no_portao_ficam_dentro_do_mapa_e_tocaveis(
 ## Nenhum pixel opaco do desenho do castelo cobre as unidades das tropas que esperam no portão. Era
 ## pendente desde a revisão do #233: as fileiras do portão iam para trás (y 27; 29,5; 32; 34,5), por trás da
 ## muralha, e o castelo cobria de 20 a 792 px por unidade a partir de 5 tropas em 1920 e de 6 em 3000.
-## Desde o #252 elas vão para a frente (y 27; 24,5; 22; 19,5; 17), e ninguém fica atrás do portão.
+## Desde o #252 elas vão para a frente (y 27; 24,5; 22; 19,5; 17), e ninguém fica atrás do portão. Com a
+## arte do cenário pintado da praia (#255). O registro do teste mostra, por altura, o maior número de px
+## cobertos e a menor folga, na tela, da base das unidades até o alto do desenho.
 func test_ate_quinze_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> void:
+	var maior := {}
+	var folga := {}
 	var falhas := await _ate_quinze_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
 		var achadas: Array[String] = []
+		_com_a_arte_do_cenario(tela)
+		var altura := int(tela.get_viewport_rect().size.y)
+		var alto_do_desenho := tela.vista.area_da_muralha_na_tela().position.y
 		for unidade in tropa.unidades:
-			var cobertos := _pixels_opacos_do_castelo(tela, _caixa_da_unidade(unidade, tela.vista.camera))
+			var caixa := _caixa_da_unidade(unidade, tela.vista.camera)
+			var cobertos := _pixels_opacos_do_castelo(tela, caixa)
+			maior[altura] = maxi(maior.get(altura, 0), cobertos)
+			folga[altura] = minf(folga.get(altura, INF), alto_do_desenho - caixa.end.y)
 			if cobertos > 0:
 				achadas.append("%s: o castelo cobre %d px da unidade %d em %s" % [contexto, cobertos, unidade.id, unidade.pos])
 		return achadas)
+	for altura in maior:
+		gut.p("%d: o castelo cobre no máximo %d px de uma unidade; folga mínima %.1f px" % [altura, maior[altura], folga[altura]])
 	assert_eq(falhas, [] as Array[String])
 
 
@@ -297,10 +309,12 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	assert_eq(etiqueta.outline_size, DesenhoDeTropas.CONTORNO)
 	assert_eq(etiqueta.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
 	assert_true(etiqueta.is_visible_in_tree(), "à vista na árvore")
-	# A posição: na base da muralha (no portão, recuada para o lado da câmera) e subida pelo offset.
+	_com_a_arte_do_cenario(tela)
+	# A posição: na base da muralha (no portão, recuada para o lado da câmera) e subida pelo offset, até
+	# a linha da etiqueta na arte em uso.
 	var portao := tela.partida.mapa.portao
 	assert_eq(etiqueta.position, Vector3(portao.x, 0, portao.y + VistaDoMapa.RECUO_DA_MURALHA))
-	assert_eq(etiqueta.offset, Vector2(0, VistaDoMapa.ALTURA_DA_ETIQUETA / DesenhoDeTropas.TAMANHO_DO_PIXEL))
+	assert_eq(etiqueta.offset, Vector2(0, tela.vista.altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 	var area := tela.vista.area_da_etiqueta_do_castelo_na_tela()
 	var castelo := tela.vista.area_do_castelo_na_tela()
 	assert_true(castelo.encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
@@ -350,16 +364,32 @@ func test_a_etiqueta_nao_cobre_tropa_rota_nem_sinalizador_de_1920_a_3000() -> vo
 
 # --- #201: o castelo maior e a meia-lua ---
 
-var _arte_do_castelo: Image
+## As imagens das artes já lidas, por textura.
+var _imagens := {}
+
+
+## A praia tem o cenário pintado, e o castelo desenhado é a arte dele (#255): os testes do castelo
+## medem a arte em uso.
+func _com_a_arte_do_cenario(tela: TelaPartida) -> void:
+	assert_not_null(tela.vista.cenario, "a praia com o cenário pintado")
+	if tela.vista.cenario != null:
+		assert_same((tela.vista.get_node("Castelo") as Sprite3D).texture, tela.vista.cenario.arte_do_castelo,
+				"o castelo é a arte do cenário")
+
+
+func _imagem(textura: Texture2D) -> Image:
+	if not _imagens.has(textura):
+		var imagem := textura.get_image()
+		if imagem.is_compressed():
+			imagem.decompress()
+		_imagens[textura] = imagem
+	return _imagens[textura]
 
 
 ## Quantos pixels da tela, dentro de `area`, mostram um pixel opaco da arte do castelo (o desenho é um
 ## retângulo virado para a câmera, então cada ponto dele cai num pixel da arte por regra de três).
 func _pixels_opacos_do_castelo(tela: TelaPartida, area: Rect2) -> int:
-	if _arte_do_castelo == null:
-		_arte_do_castelo = (tela.vista.get_node("Castelo") as Sprite3D).texture.get_image()
-		if _arte_do_castelo.is_compressed():
-			_arte_do_castelo.decompress()
+	var arte := _imagem((tela.vista.get_node("Castelo") as Sprite3D).texture)
 	var muralha := tela.vista.area_da_muralha_na_tela()
 	var corte := area.intersection(muralha)
 	if corte.size.x <= 0.0 or corte.size.y <= 0.0:
@@ -367,12 +397,24 @@ func _pixels_opacos_do_castelo(tela: TelaPartida, area: Rect2) -> int:
 	var opacos := 0
 	for y in range(floori(corte.position.y), ceili(corte.end.y)):
 		for x in range(floori(corte.position.x), ceili(corte.end.x)):
-			var u := floori((x + 0.5 - muralha.position.x) / muralha.size.x * _arte_do_castelo.get_width())
-			var v := floori((y + 0.5 - muralha.position.y) / muralha.size.y * _arte_do_castelo.get_height())
-			if u >= 0 and u < _arte_do_castelo.get_width() and v >= 0 and v < _arte_do_castelo.get_height() \
-					and _arte_do_castelo.get_pixel(u, v).a > 0.0:
+			if _opaco(arte, muralha, Vector2(x + 0.5, y + 0.5)):
 				opacos += 1
 	return opacos
+
+
+## O pixel da arte (desenhada no retângulo `na_tela`, virado para a câmera) sob o ponto da tela é opaco?
+## `espelhada`: desenhada espelhada na horizontal. `ate_a_linha`: as linhas da arte abaixo desta ficam
+## sob o chão e não contam (-1: contam todas).
+func _opaco(arte: Image, na_tela: Rect2, ponto: Vector2, espelhada := false, ate_a_linha := -1) -> bool:
+	var u := floori((ponto.x - na_tela.position.x) / na_tela.size.x * arte.get_width())
+	var v := floori((ponto.y - na_tela.position.y) / na_tela.size.y * arte.get_height())
+	if u < 0 or u >= arte.get_width() or v < 0 or v >= arte.get_height():
+		return false
+	if ate_a_linha >= 0 and v > ate_a_linha:
+		return false
+	if espelhada:
+		u = arte.get_width() - 1 - u
+	return arte.get_pixel(u, v).a > 0.0
 
 
 ## O retângulo, na tela, da caixa de uma unidade (a mesma caixa de `DesenhoDeTropas.area_na_tela`).
@@ -401,13 +443,16 @@ func _caixa_do_poligono(poligono: PackedVector2Array) -> Rect2:
 ## fileira de trás: nenhum pixel opaco do desenho do castelo cobre unidade, o portão nem o fim de rota
 ## (os trechos e as juntas; a travessia vai até o portão e passa por trás da muralha). O alto do
 ## desenho não passa da linha do portão, a base não passa da borda de baixo da tela, a etiqueta fica no
-## mesmo ponto do desenho (a linha 46 de 116 da arte, no meio) e a caixa de toque do corpo não pega rota
-## nenhuma, fora a travessia. (Com 18 u e a base na borda do mapa, recuo 9, as torres da arte cobriam até
-## 837 px da fileira de trás; com 14 u, até 1457.)
+## mesmo ponto do desenho (a linha dela na arte em uso, no meio: a 27 de 69 na arte do cenário da praia,
+## a 46 de 116 na de antes) e a caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18
+## u e a base na borda do mapa, recuo 9, as torres da arte de antes cobriam até 837 px da fileira de
+## trás; com 14 u, até 1457.)
 func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_de_rota() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
 		var tela := await _montar(altura, true)
+		if altura == 1920:
+			_com_a_arte_do_cenario(tela)
 		var portao := tela.partida.mapa.portao
 		var camera := tela.vista.camera
 		var obstaculos := {}
@@ -437,7 +482,9 @@ func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_d
 			falhas.append("%d: a base da muralha (%.1f) passa da borda de baixo da tela" % [altura, muralha.end.y])
 		var etiqueta := tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center()
 		var linha := (muralha.end.y - etiqueta.y) / muralha.size.y
-		if absf(linha - 70.0 / 116.0) > 0.03 or absf(etiqueta.x - muralha.get_center().x) > 2.0:
+		var arte := (tela.vista.get_node("Castelo") as Sprite3D).texture
+		var linha_na_arte := tela.vista.altura_da_etiqueta() / (VistaDoMapa.LARGURA_DO_CASTELO * arte.get_height() / arte.get_width())
+		if absf(linha - linha_na_arte) > 0.03 or absf(etiqueta.x - muralha.get_center().x) > 2.0:
 			falhas.append("%d: a etiqueta saiu do lugar no desenho (%.3f da base, x %.1f)" % [altura, linha, etiqueta.x])
 	assert_eq(falhas, [] as Array[String])
 
@@ -453,6 +500,221 @@ func test_a_meia_lua_desenhada_toca_as_duas_laterais_da_tela() -> void:
 				xs.append(tela.vista.camera.unproject_position(area.position + v).x)
 		assert_almost_eq(xs.min(), 0.0, 4.0, "a lateral esquerda em %d" % altura)
 		assert_almost_eq(xs.max(), 1080.0, 4.0, "a lateral direita em %d" % altura)
+
+
+# --- #255: os enfeites do cenário pintado (tochas e tendas) não cobrem o que importa ---
+
+const ALTURAS_DOS_ENFEITES := [1920, 2340, 3000]
+## O portão do desenho do castelo da praia, em colunas e linhas de `castelo.png` (163 x 69): a porta
+## (a madeira, colunas 68 a 94) e o arco de pedra em volta (colunas 64 a 99, da ponta, na linha 26, até a
+## base).
+const PORTAO_NA_ARTE_DO_CASTELO := Rect2i(64, 26, 36, 43)
+## A amostragem do eixo das rotas e das travessias: um ponto a cada `PASSO_NO_EIXO` u, e o alvo de cada
+## ponto é um quadrado de 6 px em volta dele na tela (como o do portão, acima).
+const PASSO_NO_EIXO := 0.5
+const MEIO_ALVO_DO_EIXO := 3.0
+
+
+## Os enfeites montados e o que a conta precisa de cada um: o nome, o sprite, a imagem da arte, a linha da
+## base e o retângulo dele na tela.
+func _enfeites(tela: TelaPartida) -> Array[Dictionary]:
+	var lista: Array[Dictionary] = []
+	for enfeite: EnfeiteDoCenario in tela.vista.cenario.enfeites:
+		var sprite := tela.vista.get_node("Enfeites/" + String(enfeite.nome)) as Sprite3D
+		lista.append({"nome": String(enfeite.nome), "sprite": sprite, "arte": _imagem(sprite.texture),
+				"base": enfeite.linha_da_base, "area": _area_do_sprite_na_tela(sprite, tela.vista.camera)})
+	return lista
+
+
+## O retângulo, na tela, de um sprite virado para a câmera e sem centralizar (o castelo, os enfeites):
+## do `offset` ao `offset` mais o tamanho da arte, em pixels da arte, nos eixos da câmera.
+func _area_do_sprite_na_tela(sprite: Sprite3D, camera: Camera3D) -> Rect2:
+	var tamanho := Vector2(sprite.texture.get_size())
+	var eixo_x := camera.global_basis.x * sprite.pixel_size
+	var eixo_y := camera.global_basis.y * sprite.pixel_size
+	var area := Rect2()
+	var primeiro := true
+	for canto: Vector2 in [sprite.offset, sprite.offset + Vector2(tamanho.x, 0), sprite.offset + Vector2(0, tamanho.y),
+			sprite.offset + tamanho]:
+		var ponto := camera.unproject_position(sprite.global_position + eixo_x * canto.x + eixo_y * canto.y)
+		area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+		primeiro = false
+	return area
+
+
+## Quantos pixels da tela, dentro de `area`, mostram um pixel opaco do enfeite (só as linhas da arte até
+## a base: as de baixo ficam sob o chão). Com `tambem`, só os pontos em que `tambem.call(ponto)` é verdade.
+func _pixels_opacos_do_enfeite(enfeite: Dictionary, area: Rect2, tambem := Callable()) -> int:
+	var no_enfeite: Rect2 = enfeite["area"]
+	var corte := area.intersection(no_enfeite)
+	if corte.size.x <= 0.0 or corte.size.y <= 0.0:
+		return 0
+	var sprite: Sprite3D = enfeite["sprite"]
+	var opacos := 0
+	for y in range(floori(corte.position.y), ceili(corte.end.y)):
+		for x in range(floori(corte.position.x), ceili(corte.end.x)):
+			var ponto := Vector2(x + 0.5, y + 0.5)
+			if _opaco(enfeite["arte"], no_enfeite, ponto, sprite.flip_h, enfeite["base"]) \
+					and (tambem.is_null() or tambem.call(ponto)):
+				opacos += 1
+	return opacos
+
+
+## A distância de um ponto do mundo à câmera, ao longo do eixo dela (a profundidade que ordena o desenho).
+func _profundidade(camera: Camera3D, ponto: Vector3) -> float:
+	return -(camera.global_transform.affine_inverse() * ponto).z
+
+
+## Nas três alturas, na praia, com até 15 tropas compradas esperando no portão: nenhum pixel opaco de
+## tocha ou tenda cobre unidade nenhuma. O registro do teste mostra o maior número de px por enfeite e
+## altura.
+func test_os_enfeites_nao_cobrem_as_tropas_que_esperam_no_portao() -> void:
+	var maior := {}
+	var falhas := await _ate_quinze_tropas_no_portao(func(tela: TelaPartida, tropa: Tropa, contexto: String) -> Array[String]:
+		var achadas: Array[String] = []
+		var altura := int(tela.get_viewport_rect().size.y)
+		for enfeite in _enfeites(tela):
+			var chave := "%s em %d" % [enfeite["nome"], altura]
+			maior[chave] = maior.get(chave, 0)
+			for unidade in tropa.unidades:
+				var cobertos := _pixels_opacos_do_enfeite(enfeite, _caixa_da_unidade(unidade, tela.vista.camera))
+				maior[chave] = maxi(maior[chave], cobertos)
+				if cobertos > 0:
+					achadas.append("%s: %s cobre %d px da unidade %d em %s" % [contexto, enfeite["nome"], cobertos,
+							unidade.id, unidade.pos])
+		return achadas)
+	assert_eq(maior.size(), 4 * ALTURAS_DOS_ENFEITES.size(), "os quatro enfeites medidos nas três alturas")
+	var linhas: Array[String] = []
+	for chave in maior:
+		linhas.append("%s: no máximo %d px de uma unidade" % [chave, maior[chave]])
+	gut.p("Enfeites sobre as unidades do portão:\n" + "\n".join(linhas))
+	assert_eq(falhas, [] as Array[String])
+
+
+## Nas três alturas, na praia: nenhum pixel opaco de tocha ou tenda cobre um ponto do eixo de rota ou de
+## travessia (o caminho inteiro, a cada 0,5 u, até o portão), um ponto de torre com a torre mais alta de
+## pé nele, o portão do desenho do castelo (a porta e o arco) nem a etiqueta `Castelo`. O registro do
+## teste mostra os números por enfeite e altura, e também quantos px de cada um ficam por cima da
+## muralha: as tochas ficam ao lado do portão, à frente da base da muralha (z 37,1 contra 36,75), e
+## são desenhadas por cima dela (estão mais perto da câmera). Isso é a arte aprovada, e não conta como
+## cobrir o castelo; o que não pode é cobrir o portão do desenho ou a etiqueta.
+func test_os_enfeites_nao_cobrem_rota_ponto_de_torre_nem_o_portao_e_a_etiqueta_do_castelo() -> void:
+	var falhas: Array[String] = []
+	var linhas: Array[String] = []
+	for altura in ALTURAS_DOS_ENFEITES:
+		var tela := await _montar(altura, true)
+		_com_a_arte_do_cenario(tela)
+		var vista := tela.vista
+		var camera := vista.camera
+		var castelo := vista.get_node("Castelo") as Sprite3D
+		var muralha := vista.area_da_muralha_na_tela()
+		# A conta do retângulo dos sprites é a mesma da vista, no castelo.
+		var conferida := _area_do_sprite_na_tela(castelo, camera)
+		assert_almost_eq(conferida.position, muralha.position, Vector2(0.5, 0.5), "a conta do sprite em %d" % altura)
+		assert_almost_eq(conferida.size, muralha.size, Vector2(0.5, 0.5), "a conta do sprite em %d" % altura)
+		var arte_do_castelo := _imagem(castelo.texture)
+		var alvos := _alvos_dos_enfeites(tela)
+		var profundidade_do_castelo := _profundidade(camera, castelo.global_position)
+		for enfeite in _enfeites(tela):
+			var contas: Array[String] = []
+			var cobertos_por_alvo := _cobertos_por_alvo(enfeite, alvos)
+			for alvo: String in cobertos_por_alvo:
+				var cobertos: int = cobertos_por_alvo[alvo]
+				contas.append("%s %d" % [alvo, cobertos])
+				if cobertos > 0:
+					falhas.append("%d: %s cobre %d px de %s" % [altura, enfeite["nome"], cobertos, alvo])
+			var sobre_a_muralha := _pixels_opacos_do_enfeite(enfeite, muralha,
+					func(ponto: Vector2) -> bool: return _opaco(arte_do_castelo, muralha, ponto))
+			var sprite: Sprite3D = enfeite["sprite"]
+			var na_frente := _profundidade(camera, sprite.global_position) < profundidade_do_castelo
+			if sobre_a_muralha > 0 and not na_frente:
+				falhas.append("%d: %s fica atrás da muralha (escondido por ela)" % [altura, enfeite["nome"]])
+			linhas.append("%d, %s: %s; sobre a muralha %d px (%s dela)" % [altura, enfeite["nome"], ", ".join(contas),
+					sobre_a_muralha, "à frente" if na_frente else "atrás"])
+	gut.p("Enfeites, px cobertos por alvo:\n" + "\n".join(linhas))
+	assert_eq(falhas, [] as Array[String])
+
+
+## A conta acusa: com os enfeites mudados de lugar à mão (só na tela, depois de montar), uma tenda sobre
+## o eixo da rota 0, uma tocha à frente do ponto de torre 3, uma tocha no meio do portão do desenho, uma
+## tenda sobre a etiqueta e, depois, uma tenda à frente das tropas paradas no portão, cada número dá mais
+## que zero. Sem isso, os zeros dos testes acima não provariam nada.
+func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> void:
+	var tela := await _montar(1920, true)
+	var fase := tela.partida.fase
+	var enfeites := tela.vista.get_node("Enfeites")
+	var ponto_3 := fase.pontos_de_torre[3]
+	(enfeites.get_node("TendaDaEsquerda") as Node3D).position = Vector3(fase.rotas[0][3].x, 0, fase.rotas[0][3].y + 1.0)
+	(enfeites.get_node("TochaDaDireita") as Node3D).position = Vector3(ponto_3.x, 0, ponto_3.y + 1.0)
+	(enfeites.get_node("TochaDaEsquerda") as Node3D).position = Vector3(0, 0, 37.1)
+	(enfeites.get_node("TendaDaDireita") as Node3D).position = Vector3(0, 0, 37.2)
+	var alvos := _alvos_dos_enfeites(tela)
+	var contas := {}
+	for enfeite in _enfeites(tela):
+		contas[enfeite["nome"]] = _cobertos_por_alvo(enfeite, alvos)
+	gut.p("Enfeites fora do lugar: %s" % [contas])
+	assert_gt(contas["TendaDaEsquerda"]["rota"], 0, "a tenda sobre a rota")
+	assert_gt(contas["TochaDaDireita"]["torre"], 0, "a tocha à frente do ponto de torre")
+	assert_gt(contas["TochaDaEsquerda"]["portão do castelo"], 0, "a tocha no portão do desenho")
+	assert_gt(contas["TendaDaDireita"]["etiqueta"], 0, "a tenda sobre a etiqueta")
+	var tropa := Fabrica.tropa_parada(tela.partida, _unidades(10, Fabrica.cavalaria()), Posicao.no_castelo(fase.portao))
+	(enfeites.get_node("TendaDaEsquerda") as Node3D).position = Vector3(fase.portao.x, 0, fase.portao.y + 2.0)
+	var tenda: Dictionary = _enfeites(tela).filter(func(e: Dictionary) -> bool: return e["nome"] == "TendaDaEsquerda")[0]
+	var nas_unidades := 0
+	for unidade in tropa.unidades:
+		nas_unidades += _pixels_opacos_do_enfeite(tenda, _caixa_da_unidade(unidade, tela.vista.camera))
+	assert_gt(nas_unidades, 0, "a tenda à frente das tropas do portão")
+
+
+## Os alvos que os enfeites não podem cobrir, como retângulos da tela, por nome: os pontos do eixo das
+## rotas e das travessias, os pontos de torre (com a torre mais alta), o portão do desenho do castelo e a
+## etiqueta `Castelo`.
+func _alvos_dos_enfeites(tela: TelaPartida) -> Dictionary:
+	var vista := tela.vista
+	var fase := tela.partida.fase
+	var alvos := {"rota": [], "torre": [], "portão do castelo": [], "etiqueta": []}
+	for rota in fase.rotas.size():
+		var pontos := fase.rotas[rota].duplicate()
+		pontos.append(fase.portao)
+		for k in range(pontos.size() - 1):
+			var passos := ceili(pontos[k].distance_to(pontos[k + 1]) / PASSO_NO_EIXO)
+			for passo in passos + 1:
+				var ponto := vista.na_tela(pontos[k].lerp(pontos[k + 1], float(passo) / passos))
+				alvos["rota"].append(Rect2(ponto - Vector2.ONE * MEIO_ALVO_DO_EIXO, Vector2.ONE * 2.0 * MEIO_ALVO_DO_EIXO))
+	for i in fase.pontos_de_torre.size():
+		alvos["torre"].append(vista.area_do_ponto_de_torre_na_tela(i).merge(
+				_caixa_da_torre_mais_alta(fase.pontos_de_torre[i], vista.camera)))
+	var muralha := vista.area_da_muralha_na_tela()
+	var escala := muralha.size / Vector2((vista.get_node("Castelo") as Sprite3D).texture.get_size())
+	alvos["portão do castelo"].append(Rect2(muralha.position + Vector2(PORTAO_NA_ARTE_DO_CASTELO.position) * escala,
+			Vector2(PORTAO_NA_ARTE_DO_CASTELO.size) * escala))
+	alvos["etiqueta"].append(vista.area_da_etiqueta_do_castelo_na_tela())
+	return alvos
+
+
+## Os px opacos do enfeite sobre cada alvo (somados nos retângulos dele).
+func _cobertos_por_alvo(enfeite: Dictionary, alvos: Dictionary) -> Dictionary:
+	var contas := {}
+	for alvo: String in alvos:
+		var cobertos := 0
+		for area: Rect2 in alvos[alvo]:
+			cobertos += _pixels_opacos_do_enfeite(enfeite, area)
+		contas[alvo] = cobertos
+	return contas
+
+
+## O retângulo, na tela, do corpo da torre mais alta (a do último nível) de pé no ponto de torre.
+func _caixa_da_torre_mais_alta(ponto: Vector2, camera: Camera3D) -> Rect2:
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, DesenhoDeTorres.ALTURAS.max()]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var canto := camera.unproject_position(Vector3(ponto.x + lado * DesenhoDeTorres.RAIO_DA_TORRE, altura,
+						ponto.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
+				area = Rect2(canto, Vector2.ZERO) if primeiro else area.expand(canto)
+				primeiro = false
+	return area
 
 
 func _cruza(poligono: PackedVector2Array, rect: Rect2) -> bool:

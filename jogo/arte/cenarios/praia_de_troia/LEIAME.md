@@ -62,4 +62,9 @@ Depois de trocar uma arte, rode `--import` (ou abra o projeto no Godot) e confir
 
 O `CenarioPintado` (`res://telas/partida/cenario_pintado.gd`) que a tela carrega pelo id da fase. Guarda a textura do chão, o retângulo do chão no mundo (de `lote6/textura_chao_lote6.png.json`: x de −29,9032 a 29,9206, z de −120,6106 a 39,9692), a cor da reserva (a grama média da pintura, `Color8(90, 122, 5)`) e uma cópia da geometria da fase em que a pintura foi feita (rotas, portão, limites, centro e raio do castelo, largura da rota).
 
+Guarda também (tarefa 3):
+- o castelo: `castelo.png` e a linha da etiqueta `Castelo` nele (27 de 69, a ponta do arco do portão; de `lote6/RELATORIO.md`). Largura, recuo e posição são as regras de sempre da `VistaDoMapa`;
+- o disco dos pontos de torre: `disco_do_ponto_de_torre.png` e o diâmetro (3,0 u). Um por ponto de torre da ficha, deitado no chão;
+- os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): duas tochas em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37; a tenda B em (−17,5; 20), base na 47; a tenda A em (16,5; 19), base na 49; pixel de 0,109756 u. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as rotas, os pontos de torre (com a torre), o portão do desenho do castelo nem a etiqueta. Enfeite que cobrir sai da lista.
+
 - **A trava:** `res://testes/dados/test_cenario_da_praia.gd` compara essa cópia com `res://dados/fases/praia_de_troia.tres`. Se uma rota, o portão, os limites, o castelo ou a largura da rota mudarem na fase, o teste falha: a pintura foi feita para a geometria antiga. Saídas: refazer a pintura (o comando da projeção está acima) e copiar a geometria nova para o `cenario.tres`; ou, se a mudança não aparece na pintura, só copiar a geometria nova. Os pontos de torre não entram na trava: os discos são desenhados por cima, no lugar da ficha.
