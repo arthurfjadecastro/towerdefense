@@ -16,10 +16,6 @@ var _proximo_id_de_unidade := 1
 var _fase: FichaFase
 var _mapa: Mapa
 var _formacao: Formacao
-## Quantas fileiras de vagas cabem na frente do portão (#252), medido uma vez no mapa.
-var _fileiras_no_castelo: int
-## O portão como ponto de defesa: de quem espera nele.
-var _portao: Posicao
 var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
@@ -30,8 +26,6 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 	_fase = fase
 	_mapa = mapa
 	_formacao = Formacao.new(fase)
-	_fileiras_no_castelo = _formacao.fileiras_na_frente_do_portao(mapa)
-	_portao = Posicao.no_castelo(mapa.portao)
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
@@ -211,8 +205,8 @@ func ancora(tropa: Tropa) -> Vector2:
 ## a comprada e para a mandada de volta ao portão. Em qualquer outro ponto, do castelo ou de uma rota, para
 ## trás, como sempre.
 func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
-	if no_mesmo_ponto(tropa.ponto_de_defesa, _portao):
-		return _formacao.deslocamento_da_vaga_no_castelo(tropa.vaga, _fileiras_no_castelo)
+	if no_mesmo_ponto(tropa.ponto_de_defesa, Posicao.no_castelo(_mapa.portao)):
+		return _formacao.deslocamento_da_vaga_no_portao(tropa.vaga, _mapa)
 	return _formacao.deslocamento_da_vaga(tropa.vaga)
 
 

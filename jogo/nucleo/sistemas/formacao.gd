@@ -1,7 +1,9 @@
 class_name Formacao
 extends RefCounted
 ## Geometria das tropas no mapa (GDD §5.4). Tudo em unidades de mapa; as medidas vêm da fase.
-## "Local" quer dizer: x = para o lado (atravessado na rota), y = para trás (na direção do castelo).
+## "Local" quer dizer: x = para o lado (atravessado na rota), y = para trás (na direção do castelo). As
+## vagas crescem para trás nas rotas e nos pontos do castelo fora do portão; o grupo que espera no portão
+## cresce para a frente, y local negativo (#252, `deslocamento_da_vaga_no_portao`).
 
 var _fase: FichaFase
 
@@ -22,7 +24,8 @@ func meia_largura_da_vaga() -> float:
 
 
 ## Lugar local de cada unidade de um bloco de `quantidade` unidades. A fileira da frente
-## fica em y = 0 e as de trás em y = 1, 2…; cada fileira é centrada em x = 0.
+## fica em y = 0 e as de trás em y = 1, 2…; cada fileira é centrada em x = 0. Vale em todo ponto, no
+## portão também: lá o que cresce para a frente são as vagas, não as unidades do bloco.
 func lugares(quantidade: int) -> PackedVector2Array:
 	var por_fileira := _fase.unidades_por_fileira
 	var espaco := _fase.espaco_entre_unidades
@@ -36,8 +39,9 @@ func lugares(quantidade: int) -> PackedVector2Array:
 	return pontos
 
 
-## Deslocamento local da vaga num ponto das rotas: 0 no meio, 1 de um lado (x negativo), 2 do outro;
-## 3, 4 e 5 na fileira de trás; etc.
+## Deslocamento local da vaga nas rotas e nos pontos do castelo fora do portão: 0 no meio, 1 de um lado
+## (x negativo), 2 do outro; 3, 4 e 5 na fileira de trás; etc. O grupo do portão usa
+## `deslocamento_da_vaga_no_portao`, que cresce para a frente.
 func deslocamento_da_vaga(vaga: int) -> Vector2:
 	var fileira := vaga / _fase.vagas_por_fileira
 	var coluna := vaga % _fase.vagas_por_fileira
@@ -49,11 +53,12 @@ func deslocamento_da_vaga(vaga: int) -> Vector2:
 	return Vector2(lado, fileira * _fase.profundidade_da_vaga)
 
 
-## Deslocamento local da vaga de quem espera no portão (#252): as fileiras crescem para a frente (y local
-## negativo, rumo às rotas), porque atrás do portão fica o castelo. As vagas das `fileiras` primeiras
-## ficam como nas rotas, de `vagas_por_fileira` em `vagas_por_fileira`; depois delas, coluna do meio,
-## uma vaga por fileira, seguindo para a frente.
-func deslocamento_da_vaga_no_castelo(vaga: int, fileiras: int) -> Vector2:
+## Deslocamento local da vaga de quem espera no portão do `mapa` (#252): as fileiras crescem para a frente
+## (y local negativo, rumo às rotas), porque atrás do portão fica o castelo. As vagas das fileiras que cabem
+## na frente do portão (`fileiras_na_frente_do_portao`) ficam como nas rotas, de `vagas_por_fileira` em
+## `vagas_por_fileira`; depois delas, coluna do meio, uma vaga por fileira, seguindo para a frente.
+func deslocamento_da_vaga_no_portao(vaga: int, mapa: Mapa) -> Vector2:
+	var fileiras := fileiras_na_frente_do_portao(mapa)
 	var nas_fileiras := fileiras * _fase.vagas_por_fileira
 	if vaga < nas_fileiras:
 		var atras := deslocamento_da_vaga(vaga)

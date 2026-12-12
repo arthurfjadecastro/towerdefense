@@ -66,33 +66,42 @@ func test_deslocamento_das_vagas() -> void:
 	assert_eq(formacao.deslocamento_da_vaga(6), Vector2(0, 5))
 
 
-## #252: no castelo as fileiras crescem para a frente (y local negativo, rumo às rotas): vagas 0, 1 e 2
-## na fileira do ponto, 3 a 5 uma fileira à frente, e assim até as `fileiras` que cabem; depois delas,
-## coluna do meio, uma vaga por fileira, seguindo para a frente.
-func test_deslocamento_das_vagas_no_castelo_vai_para_a_frente() -> void:
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(0, 5), Vector2(0, 0))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(1, 5), Vector2(-5.5, 0))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(2, 5), Vector2(5.5, 0))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(3, 5), Vector2(0, -2.5))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(4, 5), Vector2(-5.5, -2.5))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(5, 5), Vector2(5.5, -2.5))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(14, 5), Vector2(5.5, -10))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(15, 5), Vector2(0, -12.5), "a primeira depois das fileiras de 3")
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(16, 5), Vector2(0, -15))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(19, 5), Vector2(0, -22.5))
+## O deslocamento da vaga no portão (0, 0) da fase de teste com o castelo de raio `raio`: cabem
+## raio / 2,5 + 1 fileiras na frente do portão (10 → 5, 5 → 3, 2 → 1).
+func _no_portao(vaga: int, raio: float) -> Vector2:
+	var fase := Fabrica.fase_de_teste()
+	fase.raio_do_castelo = raio
+	return Formacao.new(fase).deslocamento_da_vaga_no_portao(vaga, Mapa.new(fase))
 
 
-func test_no_castelo_a_coluna_do_meio_comeca_depois_das_fileiras_que_cabem() -> void:
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(8, 3), Vector2(5.5, -5))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(9, 3), Vector2(0, -7.5))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(10, 3), Vector2(0, -10))
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(2, 1), Vector2(5.5, 0), "só a fileira do ponto cabe")
-	assert_eq(formacao.deslocamento_da_vaga_no_castelo(3, 1), Vector2(0, -2.5))
+## #252: no portão as fileiras crescem para a frente (y local negativo, rumo às rotas): vagas 0, 1 e 2
+## na fileira do ponto, 3 a 5 uma fileira à frente, e assim até as fileiras que cabem (5, com raio 10);
+## depois delas, coluna do meio, uma vaga por fileira, seguindo para a frente.
+func test_deslocamento_das_vagas_no_portao_vai_para_a_frente() -> void:
+	assert_eq(_no_portao(0, 10.0), Vector2(0, 0))
+	assert_eq(_no_portao(1, 10.0), Vector2(-5.5, 0))
+	assert_eq(_no_portao(2, 10.0), Vector2(5.5, 0))
+	assert_eq(_no_portao(3, 10.0), Vector2(0, -2.5))
+	assert_eq(_no_portao(4, 10.0), Vector2(-5.5, -2.5))
+	assert_eq(_no_portao(5, 10.0), Vector2(5.5, -2.5))
+	assert_eq(_no_portao(14, 10.0), Vector2(5.5, -10))
+	assert_eq(_no_portao(15, 10.0), Vector2(0, -12.5), "a primeira depois das fileiras de 3")
+	assert_eq(_no_portao(16, 10.0), Vector2(0, -15))
+	assert_eq(_no_portao(19, 10.0), Vector2(0, -22.5))
 
 
-func test_no_castelo_nenhuma_vaga_fica_atras_do_ponto() -> void:
+## Com raio 5 cabem 3 fileiras; com raio 2, só a do portão.
+func test_no_portao_a_coluna_do_meio_comeca_depois_das_fileiras_que_cabem() -> void:
+	assert_eq(_no_portao(8, 5.0), Vector2(5.5, -5))
+	assert_eq(_no_portao(9, 5.0), Vector2(0, -7.5))
+	assert_eq(_no_portao(10, 5.0), Vector2(0, -10))
+	assert_eq(_no_portao(2, 2.0), Vector2(5.5, 0), "só a fileira do ponto cabe")
+	assert_eq(_no_portao(3, 2.0), Vector2(0, -2.5))
+
+
+func test_no_portao_nenhuma_vaga_fica_atras_do_ponto() -> void:
 	for vaga in 30:
-		assert_true(formacao.deslocamento_da_vaga_no_castelo(vaga, 5).y <= 0.0, "vaga %d" % vaga)
+		assert_true(_no_portao(vaga, 10.0).y <= 0.0, "vaga %d" % vaga)
 
 
 ## #252: as fileiras que cabem na frente do portão vêm do mapa: do portão para a frente, a cada
@@ -109,6 +118,9 @@ func test_as_fileiras_na_frente_do_portao_vem_do_mapa() -> void:
 	var funda := Fabrica.fase_de_teste()
 	funda.profundidade_da_vaga = 6.0
 	assert_eq(Formacao.new(funda).fileiras_na_frente_do_portao(Mapa.new(funda)), 1, "a 6 u já sai do raio 5")
+	var pequena := Fabrica.fase_de_teste()
+	pequena.raio_do_castelo = 2.0
+	assert_eq(Formacao.new(pequena).fileiras_na_frente_do_portao(Mapa.new(pequena)), 1, "raio 2: a −2,5 já sai")
 
 
 func test_sem_profundidade_so_a_fileira_do_portao() -> void:
