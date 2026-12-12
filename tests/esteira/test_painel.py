@@ -240,22 +240,23 @@ class TestEsperando(unittest.TestCase):
         self.assertIn('Revisar PR do John', montar_menu(p))
         self.assertTrue(any('#7' in i.texto for i in esperando(p)))
 
-    def test_so_historia_e_oferecida_para_autorizar(self):
+    def test_nenhuma_issue_refinando_e_oferecida_para_autorizar(self):
+        # #261: dentro do marco, pedir e executar; ninguém precisa autorizar uma história
         corpo = '## Critérios de aceite\n- [ ] algo\n'
-        p = coleta(issues=[issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
-                           issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
-                           issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo)])
-        textos = [x.texto for x in esperando(p)]
-        self.assertEqual([t for t in textos if 'Autorizar' in t],
-                         ['Autorizar: #9 Issue 9'])
+        itens = [issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
+                 issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
+                 issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo),
+                 issue(10, ['refinando', 'historia', 'P1', 'tam-M', 'marco-1'], corpo=corpo)]
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = coleta(pessoa, issues=itens, extra={ABERTAS: itens})
+                self.assertFalse([x.texto for x in esperando(p) if 'Autorizar' in x.texto])
 
-    def test_arthur_issue_refinando_com_criterios(self):
+    def test_arthur_issue_refinando_com_criterios_nao_espera_por_ele(self):
         corpo = '## Critérios de aceite\n- [ ] funciona\n'
         p = coleta(issues=[issue(6, ['refinando'], corpo=corpo),
                            issue(8, ['refinando'], corpo='sem nada')])
-        textos = [i.texto for i in esperando(p)]
-        self.assertEqual(len(textos), 1)
-        self.assertIn('#6', textos[0])
+        self.assertEqual(esperando(p), [])
 
     def test_john_espera(self):
         d = issue(5, ['decisao'])
@@ -268,6 +269,75 @@ class TestEsperando(unittest.TestCase):
         for n in ('#2', '#5', '#7'):
             self.assertIn(n, textos)
         self.assertNotIn('#3', textos)
+
+
+def pr_do_marco(n=265, labels=(), sha='cabeca', repo_de_origem=REPO, ref='versao-em-teste/marco-1'):
+    """O PR do marco (#261): a branch `versao-em-teste/...` do próprio repositório."""
+    return {**pr(n, labels, titulo='Marco 1', sha=sha),
+            'head': {'sha': sha, 'ref': ref, 'repo': {'full_name': repo_de_origem}},
+            'base': {'ref': 'main', 'repo': {'full_name': REPO}}}
+
+
+class TestPrDoMarco(unittest.TestCase):
+    """#261: o PR do marco junta o trabalho dos dois. Não vira "Revisar o PR do John" nem "Ver o que
+    espera o Arthur"; com a etiqueta `homologacao` (a release), cada um homologa a versão atual."""
+
+    def _coleta(self, pessoa, pr_, comentarios=()):
+        n = pr_['number']
+        extra = {('GET', f'{R}/pulls/{n}/commits?per_page=100'): [
+                     commit('Claude', 'Ouro +30%\n\nPedido de: John\nFeito-por: John')],
+                 ('GET', f'{R}/issues/{n}/comments?per_page=100'): list(comentarios)}
+        return coleta(pessoa, prs=[pr_], extra=extra)
+
+    def _itens(self, p):
+        return [(i.numero, i.atividade, i.onde) for i in esperando(p) if i.numero is not None]
+
+    def test_com_trabalho_do_john_nao_vira_revisao_do_arthur(self):
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = self._coleta(pessoa, pr_do_marco())
+                self.assertEqual(p.prs[0]['_origem'], 'john')
+                self.assertEqual(self._itens(p), [])
+                menu = montar_menu(p)
+                self.assertNotIn('Revisar PR do John', menu)
+                self.assertNotIn('Ver o que espera o Arthur', menu)
+
+    def test_pr_comum_do_john_continua_na_revisao_do_arthur(self):
+        for nome, comum in (('outra branch', pr_do_marco(ref='torre-do-john')),
+                            ('fork com o mesmo prefixo', pr_do_marco(repo_de_origem='outro/towerdefense'))):
+            with self.subTest(caso=nome):
+                p = self._coleta('Arthur', comum)
+                self.assertEqual(self._itens(p), [(265, 'Revisar o PR do John: Marco 1', 'Agora · PR do John')])
+                self.assertIn('Revisar PR do John', montar_menu(p))
+                self.assertIn('Ver o que espera o Arthur', montar_menu(self._coleta('John', comum)))
+
+    def test_em_homologacao_os_dois_recebem_homologar(self):
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = self._coleta(pessoa, pr_do_marco(labels=['homologacao']))
+                self.assertEqual(self._itens(p), [(265, 'Homologar: Marco 1', 'Agora · PR do marco')])
+                self.assertNotIn('Revisar PR do John', montar_menu(p))
+
+    def test_quem_ja_homologou_a_versao_atual_nao_ve_mais(self):
+        em_homologacao = pr_do_marco(labels=['homologacao'])
+        do_arthur = comentario_hom('Arthur', ARTHUR, sha='cabeca')
+        do_john = comentario_hom('John', JOHN, sha='cabeca', veredito='ressalvas')
+        casos = {'só o Arthur': ([do_arthur], {'Arthur': False, 'John': True}),
+                 'só o John': ([do_john], {'Arthur': True, 'John': False}),
+                 'os dois': ([do_arthur, do_john], {'Arthur': False, 'John': False})}
+        for caso, (comentarios, ve) in casos.items():
+            for pessoa, deve_ver in ve.items():
+                with self.subTest(caso=caso, pessoa=pessoa):
+                    itens = self._itens(self._coleta(pessoa, em_homologacao, comentarios))
+                    self.assertEqual(itens, [(265, 'Homologar: Marco 1', 'Agora · PR do marco')] if deve_ver else [])
+
+    def test_versao_anterior_ou_nao_homologo_nao_tiram_o_item(self):
+        em_homologacao = pr_do_marco(labels=['homologacao'])
+        for nome, comentario in (('versão anterior', comentario_hom('John', JOHN, sha='antiga')),
+                                 ('não homologo', comentario_hom('John', JOHN, sha='cabeca', veredito='nao'))):
+            with self.subTest(caso=nome):
+                p = self._coleta('John', em_homologacao, [comentario])
+                self.assertEqual(self._itens(p), [(265, 'Homologar: Marco 1', 'Agora · PR do marco')])
 
 
 class TestResiliencia(unittest.TestCase):
@@ -584,14 +654,17 @@ class TestDependencias(unittest.TestCase):
         p, _ = self._p()
         self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
-    def test_sem_dependencia_aberta_e_oferecida(self):
+    def test_sem_dependencia_aberta_tambem_nao_e_oferecida(self):
+        # #261: não há mais o item "Autorizar", com ou sem dependência
         p, _ = self._p(aberto_dep=False)
-        self.assertTrue(any('Autorizar' in i.texto for i in esperando(p)))
+        self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
-    def test_historia_autorizada_com_dependencia_aberta_alerta(self):
+    def test_historia_marcada_com_dependencia_aberta_alerta(self):
         p, _ = self._p(labels=('historia', 'P1', 'tam-P', 'pronto-para-agente'))
-        self.assertTrue(any('#8' in i.texto and 'depende de #5' in i.texto.lower() for i in esperando(p)))
-        self.assertIn('depende de #5', renderizar(p).lower())
+        alerta = '#8 Issue 8: marcada como próxima, mas depende de #5, que ainda está aberto'
+        self.assertIn(alerta, [i.texto for i in esperando(p)])
+        self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
+        self.assertNotIn('autorizada', renderizar(p))
 
     def test_bloqueios_exposto(self):
         from tools.esteira.painel import bloqueios
@@ -709,9 +782,10 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
         # todas as listas do lote começam: só a de abertas fica lenta, as issues do marco chegam
         return coletar(TodasNoLote(respostas(issues=[hist], extra={ABERTAS: abertas})), 'Arthur', False, dict(MARCO_1))
 
-    def test_controle_com_dependencia_fechada_oferece(self):
+    def test_controle_com_dependencia_fechada_tambem_nao_oferece(self):
+        # #261: nada é oferecido para autorizar, nem com a dependência conferida e fechada
         p = self._p([])
-        self.assertTrue(any('Autorizar: #9' in i.texto for i in esperando(p)))
+        self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
     def test_lista_de_abertas_lenta_nao_oferece(self):
         p = self._p(GitHubLento('lento'))
@@ -725,10 +799,12 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
         self.assertEqual(bloqueios(p, p.issues_marco[0]), [4])
         self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
 
-    def test_autorizada_com_lista_lenta_alerta(self):
+    def test_marcada_com_lista_lenta_alerta(self):
         p = self._p(GitHubLento('lento'), labels=('historia', 'pronto-para-agente', 'P0', 'tam-M'))
-        self.assertTrue(any('#9' in i.texto and 'depende de #4' in i.texto.lower() for i in esperando(p)))
-        self.assertIn('depende de #4', renderizar(p).lower())
+        alerta = ('#9 Issue 9: marcada como próxima, mas depende de #4, '
+                  'que pode ainda estar aberto (não consegui conferir)')
+        self.assertIn(alerta, [i.texto for i in esperando(p)])
+        self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
 
 
 class TestCorrecoesPosPublicacao(unittest.TestCase):
@@ -870,16 +946,21 @@ class TestFilaPorEtapa(unittest.TestCase):
         longa = {**issue(40, ['pronto-para-agente']), 'title': 'T' * 60}
         self.assertIn(f"PRÓXIMA DA FILA    #40 {'T' * 39}…", self._texto([longa]))
 
-    def test_painel_sem_autorizada_diz_nenhuma_atividade_autorizada(self):
-        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([issue(1, ['entrada'])]))
-        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([]))
+    NENHUMA = 'PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)'
+
+    def test_painel_sem_marcada_diz_que_dentro_do_marco_e_so_pedir(self):
+        for abertas in ([issue(1, ['entrada'])], []):
+            with self.subTest(abertas=len(abertas)):
+                texto = self._texto(abertas)
+                self.assertIn(self.NENHUMA, texto.splitlines())
+                self.assertNotIn('autorizada', texto)
 
     def test_linhas_vem_depois_de_esperando_e_antes_de_andamento(self):
         itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['historia', 'marco-1'])]
-        para_autorizar = issue(3, ['historia', 'refinando', 'P1'], corpo='## Critérios de aceite\n- [ ] x\n')
-        linhas = self._texto([para_autorizar, issue(4, ['pronto-para-agente', 'P2'])], issues=itens).splitlines()
-        self.assertIn('Autorizar: #3 Issue 3', [i.texto for i in esperando(coleta(
-            extra={ABERTAS: [para_autorizar]}))])
+        para_fazer = issue(3, ['historia', 'refinando', 'P1'], assignee=ARTHUR)
+        linhas = self._texto([para_fazer, issue(4, ['pronto-para-agente', 'P2'])], issues=itens).splitlines()
+        self.assertIn('Fazer: #3 Issue 3', [i.texto for i in esperando(coleta(
+            extra={ABERTAS: [para_fazer]}))])
         inicio = lambda prefixo: next(n for n, l in enumerate(linhas) if l.startswith(prefixo))
         ordem = [inicio(x) for x in ('ESPERANDO VOCÊ', 'FILA ', 'PRÓXIMA DA FILA', 'ANDAMENTO')]
         self.assertEqual(ordem, list(range(ordem[0], ordem[0] + 4)), '\n'.join(linhas))
@@ -905,7 +986,7 @@ class TestFilaPorEtapa(unittest.TestCase):
                 self.assertIn('FILA               entrada 1 · pronto-para-agente 1', texto)
                 self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', texto)
                 p = self._com_falta([issue(3, ['entrada'])], extra)
-                self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
+                self.assertIn(self.NENHUMA, renderizar(p).splitlines())
 
     AUTORIZADAS = [issue(40, ['pronto-para-agente', 'P0']), issue(41, ['pronto-para-agente', 'P1'])]
 
@@ -926,8 +1007,13 @@ class TestFilaPorEtapa(unittest.TestCase):
         p = self._autorizadas_por(self.AUTORIZADAS[:1], eventos(40, ('pronto-para-agente', JOHN)))
         self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', renderizar(p))
 
-    def test_sem_os_alertas_de_etiquetas_a_proxima_some_e_a_fila_fica(self):
-        # #261: os alertas ficam de fora pela etiqueta que ainda é restrita (o `aprovado-arthur` da #41)
+    def test_o_painel_nao_guarda_mais_autorizacoes_ignoradas(self):
+        # #261: `pronto-para-agente` não é mais ignorada de ninguém; o campo que a guardava saiu
+        self.assertFalse(hasattr(self._painel([]), 'autorizacoes_ignoradas'))
+
+    def test_sem_os_alertas_de_etiquetas_a_proxima_continua(self):
+        # #261: a próxima não depende mais de quem pôs `pronto-para-agente`; os alertas ficam de fora
+        # pela etiqueta que ainda é restrita (o `aprovado-arthur` da #41), e a próxima continua
         abertas = [issue(41, ['pronto-para-agente', 'P1', 'aprovado-arthur'])]
         lento = {**com_label('aprovado-arthur', abertas),
                  ('GET', f'{R}/issues/41/events?per_page=100'): GitHubLento('lento')}
@@ -935,7 +1021,7 @@ class TestFilaPorEtapa(unittest.TestCase):
         self.assertEqual(p.faltou, [ALERTAS_DE_ETIQUETAS])
         texto = renderizar(p)
         self.assertIn('FILA               pronto-para-agente 1', texto)
-        self.assertNotIn('PRÓXIMA DA FILA', texto)
+        self.assertIn('PRÓXIMA DA FILA    #41 Issue 41', texto)
 
     def test_proxima_some_se_a_dependencia_nao_deu_para_conferir(self):
         """Com outra parte faltando, a dependência conta como aberta (falha fechado): a #40 pode ser
@@ -1159,10 +1245,11 @@ class TestItensComCamposDaTabela(unittest.TestCase):
                           [{'body': '@arthurfjadecastro qual?', 'user': {'login': 'x'}}]})
         self.assertEqual(self._campos(p), [(5, 'Decidir: Issue 5', 'Agora · Marco 1', AGORA)])
 
-    def test_pronta_para_autorizar_traz_o_onde_da_issue(self):
+    def test_historia_refinada_do_marco_nao_vira_item(self):
+        # #261: antes era "Autorizar: Issue 9"; dentro do marco, ninguém precisa autorizar
         corpo = '## Critérios de aceite\n- [ ] x\n'
         p = coleta(issues=[issue(9, ['refinando', 'historia', 'P1', 'tam-M', 'marco-1'], corpo=corpo)])
-        self.assertEqual(self._campos(p), [(9, 'Autorizar: Issue 9', 'Agora · Marco 1 · refinando', AGORA)])
+        self.assertEqual(self._campos(p), [])
 
     def test_pr_do_john_com_ajustes(self):
         p = coleta('John', prs=[pr(7, ['refazer'], titulo='Torre')], extra=PR_JOHN)
@@ -1244,11 +1331,12 @@ class TestAtribuidas(unittest.TestCase):
         self.assertEqual([i.atividade for i in esperando(p) if i.numero is not None],
                          ['Responder: D11 · Versão do Godot · opções: A, B · recomendação: A'])
 
-    def test_pronta_para_autorizar_e_atribuida_aparece_uma_vez(self):
+    def test_historia_refinada_e_atribuida_e_fazer_uma_vez(self):
+        # #261: antes era "Autorizar"; atribuída ao Arthur, é dele para fazer
         corpo = '## Critérios de aceite\n- [ ] x\n'
         i = issue(9, ['refinando', 'historia', 'P1', 'tam-M'], assignee=ARTHUR, corpo=corpo)
         p = coleta('Arthur', issues=[i], extra={ABERTAS: [i], **subs(9)})
-        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 9], ['Autorizar: Issue 9'])
+        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 9], ['Fazer: Issue 9'])
 
     def test_decisao_citada_e_atribuida_aparece_uma_vez(self):
         i = issue(5, ['decisao'], assignee=ARTHUR)
@@ -1948,18 +2036,20 @@ class TestConsultaDoMarco(unittest.TestCase):
 class TestEsperandoOlhaTodasAsAbertas(unittest.TestCase):
     CORPO = '## Critérios de aceite\n- [ ] x\n'
 
-    def test_historia_refinada_sem_marco_aparece_em_autorizar(self):
-        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando'])
+    # #261: estes dois usavam o item "Autorizar", que saiu; a história atribuída ao Arthur (Fazer)
+    # mostra o mesmo: as abertas sem marco entram, e a do marco que também vem nas abertas não repete
+    def test_historia_refinada_sem_marco_aparece(self):
+        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando'], assignee=ARTHUR)
         h['body'] = self.CORPO
         p = coleta('Arthur', issues=[], extra={ABERTAS: [h], **subs(9)})
         self.assertEqual([(i.atividade, i.onde, i.grupo) for i in esperando(p) if i.numero == 9],
-                         [('Autorizar: Issue 9', 'Sem marco · refinando', SEM_MARCO)])
+                         [('Fazer: Issue 9', 'Sem marco · refinando', SEM_MARCO)])
 
     def test_issue_do_marco_e_das_abertas_nao_repete(self):
-        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando', 'marco-1'])
+        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando', 'marco-1'], assignee=ARTHUR)
         h['body'] = self.CORPO
         p = coleta('Arthur', issues=[h], extra={ABERTAS: [dict(h)], **subs(9)})
-        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 9], ['Autorizar: Issue 9'])
+        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 9], ['Fazer: Issue 9'])
 
     def test_decisao_sem_marco_citando_o_arthur_aparece_em_decidir(self):
         d = aberta(6, ['decisao'])
@@ -2300,3 +2390,240 @@ class TestUltimoBuildNaoBuscado(unittest.TestCase):
         self.assertFalse(p.build_falhou)
         self.assertIn(LINHA_DO_BUILD, renderizar(p).splitlines())
         self.assertNotIn('Último build', renderizar(p))
+
+
+# ---------- #261: a versão em teste do marco (link fixo e estado da última execução do jogo) ----------
+LINK_DO_MARCO = 'https://arthurfjadecastro.github.io/towerdefense/teste/'
+BRANCH_DO_MARCO = 'versao-em-teste/marco-1'
+MARCO_COM_A_LINHA = {**MARCO_1, 'Branch': BRANCH_DO_MARCO, 'PR': '#265', 'Link': LINK_DO_MARCO, 'Release': '#264'}
+RUNS_DO_MARCO = ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch={BRANCH_DO_MARCO}')
+
+
+def execucao(status='completed', conclusao=None):
+    return {'workflow_runs': [{'status': status, 'conclusion': conclusao, 'html_url': 'https://x/run/9'}]}
+
+
+class TestVersaoEmTeste(unittest.TestCase):
+    """A linha `VERSÃO EM TESTE` logo depois de `NOVO PARA TESTAR`: o `Link` de "Marco atual" e o estado
+    da última execução do fluxo do jogo na `Branch` do marco. A consulta é opcional, como a do #228."""
+
+    def _linhas(self, resposta, marco=MARCO_COM_A_LINHA, cliente=FakeGitHub, **kw):
+        p = coletar(cliente(respostas(extra={RUNS_DO_MARCO: resposta}, **kw)), 'Arthur', False, dict(marco))
+        return p, renderizar(p).splitlines()
+
+    def _versao(self, linhas):
+        return [l for l in linhas if l.startswith('VERSÃO EM TESTE')]
+
+    def test_os_quatro_estados(self):
+        casos = {'sucesso': (execucao('completed', 'success'), 'testes passando'),
+                 'falha': (execucao('completed', 'failure'), 'testes falhando: o link está na versão anterior'),
+                 'em andamento': (execucao('in_progress'), 'publicando'),
+                 'na fila': (execucao('queued'), 'publicando'),
+                 'recusada (HTTP 403)': (GitHubIndisponivel(RECUSA), 'estado não pôde ser buscado'),
+                 'lenta': (GitHubLento(LENTO), 'estado não pôde ser buscado')}
+        for caso, (resposta, estado) in casos.items():
+            with self.subTest(caso=caso):
+                p, linhas = self._linhas(resposta)
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {estado}'])
+
+    def test_consulta_a_branch_do_marco_no_lote_da_etapa_1_como_opcional(self):
+        gh = FakeGitHub(respostas(extra={RUNS_DO_MARCO: execucao('completed', 'success')}))
+        coletar(gh, 'Arthur', False, dict(MARCO_COM_A_LINHA))
+        self.assertIn(RUNS_DO_MARCO[1], gh.lotes[0])
+        self.assertEqual(_caminhos(gh).count(RUNS_DO_MARCO[1]), 1)
+
+    def test_logo_depois_de_novo_para_testar(self):
+        extra = {('GET', f'{R}/pulls/22/commits?per_page=100'): [commit('Agente PC')],
+                 ('GET', f'{R}/issues/22/comments?per_page=100'): []}
+        p = coletar(FakeGitHub(respostas(prs=[pr(22, ['homologacao'], titulo='Briefing')], pages={'html_url': 'https://site'},
+                                         extra={RUNS_DO_MARCO: execucao('completed', 'success'), **extra})),
+                    'John', False, dict(MARCO_COM_A_LINHA))
+        linhas = renderizar(p).splitlines()
+        self.assertEqual(linhas[1:4], ['NOVO PARA TESTAR   https://site',
+                                       'NOVO PARA TESTAR   #22 Briefing → https://x/pull/22',
+                                       f'VERSÃO EM TESTE    {LINK_DO_MARCO} · testes passando'])
+
+    def test_sem_link_no_roadmap_a_linha_nao_aparece_e_nada_e_consultado(self):
+        sem_link = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Link'}
+        for marco in (sem_link, MARCO_1, {}):
+            with self.subTest(marco=sorted(marco)):
+                gh = FakeGitHub(respostas(extra={RUNS_DO_MARCO: execucao('completed', 'success')}))
+                p = coletar(gh, 'Arthur', False, dict(marco))
+                self.assertFalse([l for l in renderizar(p).splitlines() if 'VERSÃO EM TESTE' in l])
+                self.assertNotIn(RUNS_DO_MARCO[1], _caminhos(gh))
+
+    def test_sem_branch_mostra_so_o_link(self):
+        sem_branch = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Branch'}
+        gh = FakeGitHub(respostas())
+        p = coletar(gh, 'Arthur', False, sem_branch)
+        self.assertEqual(self._versao(renderizar(p).splitlines()), [f'VERSÃO EM TESTE    {LINK_DO_MARCO}'])
+        self.assertFalse([c for c in _caminhos(gh) if 'branch=versao-em-teste' in c])
+
+    def test_recusa_de_verdade_nao_derruba_nada(self):
+        """O proxy da nuvem recusa com HTTP 403 (#228): o resto do painel sai como sem a recusa."""
+        clientes = {'TodasNoLote': lambda r: TodasNoLote({**r, RUNS_DO_MARCO: GitHubIndisponivel(RECUSA)}),
+                    'GitHub, uma chamada por vez': GhDeVerdade({RUNS_DO_MARCO: (1, RECUSA)}, paralelo=1),
+                    'GitHub, em paralelo': GhDeVerdade({RUNS_DO_MARCO: (1, RECUSA)})}
+        controle = coletar(FakeGitHub(respostas(pages={'html_url': 'https://site'})), 'Arthur', False, dict(MARCO_1))
+        for nome, cliente in clientes.items():
+            with self.subTest(cliente=nome):
+                p = coletar(cliente(respostas(pages={'html_url': 'https://site'})), 'Arthur', False,
+                            dict(MARCO_COM_A_LINHA))
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertEqual(p.link_dia, 'https://site')
+                linhas = renderizar(p).splitlines()
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+                self.assertEqual([l for l in linhas if not l.startswith('VERSÃO EM TESTE')],
+                                 renderizar(controle).splitlines())
+
+    def test_github_fora_do_ar_ainda_mostra_o_link_do_roadmap(self):
+        class Fora(FakeGitHub):
+            def _chamar(self, *a, **k):
+                raise GitHubIndisponivel('sem rede')
+        p = coletar(Fora(), 'John', False, dict(MARCO_COM_A_LINHA))
+        self.assertTrue(p.erro)
+        self.assertEqual(self._versao(renderizar(p).splitlines()),
+                         [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+
+    def test_consulta_respondida_sem_execucao_concluida(self):
+        # revisão da #267: a busca funcionou; só não há checagem concluída (nenhuma, cancelada, pulada)
+        for resposta in ({'workflow_runs': []}, None, [], execucao('completed', 'cancelled'),
+                         execucao('completed', 'skipped'), execucao('completed', 'neutral')):
+            with self.subTest(resposta=resposta):
+                p, linhas = self._linhas(resposta)
+                self.assertIsNone(p.erro)
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · sem checagem concluída'])
+
+    def test_testar_entra_no_menu_com_o_link_do_marco(self):
+        p, _ = self._linhas(execucao('completed', 'success'))
+        self.assertIn('Testar', montar_menu(p))
+        self.assertNotIn('Testar', montar_menu(coleta()))  # sem link nenhum, como antes
+
+
+# ---------- revisão da tarefa 2 (#267) ----------
+COMENTARIOS_265 = f'{R}/issues/265/comments?per_page=100'
+
+
+def _com_quando(comentario, quando):
+    """Um comentário de homologação com a data escrita no próprio registro (a ordem das regras)."""
+    corpo = comentario['body']
+    dados = json.loads(corpo.split('<!--json:', 1)[1].rsplit('-->', 1)[0])
+    dados['quando'] = quando
+    return {**comentario, 'body': f'{MARCADOR}\n<!--json:' + json.dumps(dados) + '-->'}
+
+
+def _coleta_do_marco(pessoa, pr_=None, comentarios=(), runs=None, extra=None, marco=MARCO_COM_A_LINHA):
+    pr_ = pr_ if pr_ is not None else pr_do_marco(labels=['homologacao'])
+    r = {('GET', f'{R}/pulls/265/commits?per_page=100'): [commit('Claude', 'x\n\nFeito-por: John')],
+         ('GET', COMENTARIOS_265): list(comentarios), **(extra or {})}
+    if runs is not None:
+        r[RUNS_DO_MARCO] = runs
+    p = coletar(FakeGitHub(respostas(prs=[pr_], extra=r)), pessoa, False, dict(marco))
+    p.hoje = date(2026, 12, 11)
+    return p
+
+
+def _versao_de(p):
+    return [l for l in renderizar(p).splitlines() if l.startswith('VERSÃO EM TESTE')]
+
+
+def _execucao_do(sha, status='completed', conclusao='success'):
+    return {'workflow_runs': [{'status': status, 'conclusion': conclusao, 'head_sha': sha}]}
+
+
+class TestEstadoDaVersaoAtual(unittest.TestCase):
+    """Revisão da #267: o estado só vale se a execução é do commit atual do PR do marco. Com o PR em
+    conflito, o GitHub não dispara mais nada, e "testes passando" ficaria para sempre sobre um commit antigo."""
+
+    ANTIGA = 'sem checagem da versão atual: o link pode estar na versão anterior'
+
+    def test_execucao_do_commit_atual(self):
+        for conclusao, estado in (('success', 'testes passando'),
+                                  ('failure', 'testes falhando: o link está na versão anterior')):
+            with self.subTest(conclusao=conclusao):
+                p = _coleta_do_marco('Arthur', pr_do_marco(), runs=_execucao_do('cabeca', conclusao=conclusao))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {estado}'])
+
+    def test_execucao_de_um_commit_anterior(self):
+        for status, conclusao in (('completed', 'success'), ('completed', 'failure'), ('in_progress', None)):
+            with self.subTest(status=status, conclusao=conclusao):
+                p = _coleta_do_marco('John', pr_do_marco(), runs=_execucao_do('antiga', status, conclusao))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {self.ANTIGA}'])
+
+    def test_sem_o_pr_do_marco_aberto_fica_sem_comparar(self):
+        outro_marco = pr_do_marco(ref='versao-em-teste/marco-2')  # outra branch: não é o PR deste marco
+        for nome, prs in (('sem PR', []), ('PR de outra branch', [outro_marco])):
+            with self.subTest(caso=nome):
+                extra = {RUNS_DO_MARCO: _execucao_do('antiga'),
+                         ('GET', f'{R}/pulls/265/commits?per_page=100'): [commit('Arthur')]}
+                p = coletar(FakeGitHub(respostas(prs=prs, extra=extra)), 'Arthur', False, dict(MARCO_COM_A_LINHA))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · testes passando'])
+
+
+class TestComentariosDoPrDoMarco(unittest.TestCase):
+    """Revisão da #267: o PR do marco dura o marco inteiro; as homologações novas vêm depois do 100º comentário."""
+
+    def test_homologacao_na_segunda_pagina_tira_o_item_de_quem_homologou(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        extra = {('GET', f'{COMENTARIOS_265}&page=2'): [comentario_hom('John', JOHN, sha='cabeca')]}
+        itens = {pessoa: [i.atividade for i in esperando(_coleta_do_marco(pessoa, comentarios=cheia, extra=extra))
+                          if i.numero == 265] for pessoa in ('Arthur', 'John')}
+        self.assertEqual(itens, {'Arthur': ['Homologar: Marco 1'], 'John': []})
+
+    def test_lista_incompleta_mantem_o_item_e_avisa(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        segunda = cheia[:99] + [comentario_hom('John', JOHN, sha='cabeca')]
+        extra = {('GET', f'{COMENTARIOS_265}&page=2'): segunda}
+        from tools.esteira.painel import AVISO_COMENTARIOS_DO_MARCO
+        with mock.patch('tools.esteira.github.TETO_DE_PAGINAS', 2):
+            p = _coleta_do_marco('John', comentarios=cheia, extra=extra)
+        self.assertIsNone(p.erro)
+        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 265], ['Homologar: Marco 1'])
+        self.assertEqual(AVISO_COMENTARIOS_DO_MARCO, 'Não deu para ler todos os comentários do PR do marco')
+        self.assertIn(AVISO_COMENTARIOS_DO_MARCO, p.alertas)
+        self.assertIn(f'ALERTA             {AVISO_COMENTARIOS_DO_MARCO}', renderizar(p).splitlines())
+
+    def test_pr_comum_le_so_a_primeira_pagina_como_antes(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        gh = FakeGitHub(respostas(prs=[pr(9, ['homologacao'])], extra={
+            ('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
+            ('GET', f'{R}/issues/9/comments?per_page=100'): cheia}))
+        coletar(gh, 'Arthur', False, dict(MARCO_1))
+        self.assertNotIn(f'{R}/issues/9/comments?per_page=100&page=2', _caminhos(gh))
+
+
+class TestHomologacaoDoMarcoPelasRegras(unittest.TestCase):
+    """Revisão da #267: a mesma fonte de verdade da aprovação (a última de cada pessoa na versão atual)."""
+
+    def test_homologo_seguido_de_nao_homologo_volta_a_esperar(self):
+        sim = lambda hora: _com_quando(comentario_hom('John', JOHN, sha='cabeca'), f'2026-12-11T{hora}:00:00+00:00')
+        nao = lambda hora: _com_quando(comentario_hom('John', JOHN, sha='cabeca', veredito='nao'),
+                                       f'2026-12-11T{hora}:00:00+00:00')
+        for nome, comentarios, espera in (('sim e depois não', [sim(10), nao(11)], True),
+                                          ('não e depois sim', [nao(10), sim(11)], False)):
+            with self.subTest(caso=nome):
+                p = _coleta_do_marco('John', comentarios=comentarios)
+                itens = [i.atividade for i in esperando(p) if i.numero == 265]
+                self.assertEqual(itens, ['Homologar: Marco 1'] if espera else [])
+
+    def test_duas_positivas_que_ainda_nao_valem_viram_alerta(self):
+        conta = 'claude-bot'  # da equipe, desconhecida: vale o nome declarado, mas é a mesma conta nos dois
+        comentarios = [dict(comentario_hom('Arthur', conta, sha='cabeca'), author_association='COLLABORATOR'),
+                       dict(comentario_hom('John', conta, sha='cabeca'), author_association='COLLABORATOR')]
+        alerta = ('#265 Marco 1: as duas homologações ainda não valem: as homologações do Arthur e do John '
+                  'vieram da mesma conta do GitHub; cada um homologa com a sua')
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = _coleta_do_marco(pessoa, comentarios=comentarios)
+                self.assertEqual([i for i in esperando(p) if i.numero == 265], [])
+                self.assertIn(alerta, [i.texto for i in esperando(p)])
+                self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
+
+    def test_duas_positivas_que_valem_nao_alertam(self):
+        comentarios = [comentario_hom('Arthur', ARTHUR, sha='cabeca'), comentario_hom('John', JOHN, sha='cabeca')]
+        p = _coleta_do_marco('Arthur', comentarios=comentarios)
+        self.assertFalse([l for l in renderizar(p).splitlines() if 'ainda não valem' in l])
+        self.assertEqual([i for i in esperando(p) if i.numero == 265], [])

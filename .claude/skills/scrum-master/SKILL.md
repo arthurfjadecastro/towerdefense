@@ -15,8 +15,8 @@ Em até cerca de 25 linhas, nesta ordem:
 2. **O que está travado e por quem** (histórias "bloqueada por #n", itens `bloqueado`).
 3. **Pedidos de resposta desta pessoa**, uma linha cada. Se ela quiser responder, mostre a mensagem completa (pergunta, opções, recomendação) pela skill `responder`.
 4. **Alertas** do painel (itens sem prioridade ou mal montados, P0 sem responsável, pedido parado há mais de 2 dias). Lembre a regra de ouro quando fizer diferença: dentro do marco, os dois pedem e o agente executa; a aprovação fica só na release.
-   O painel ainda pode mostrar linhas do jeito antigo, como "nenhuma atividade autorizada", "Autorizar" ou "Revisar o PR do John". Dentro do marco elas não são porta de entrada: não cobre autorização e não espere por elas para executar um pedido.
-4b. **A versão em teste:** o link do marco (campo `Link` da seção "Marco atual" do `docs/ROADMAP.md`), para a pessoa jogar e pedir o próximo ajuste.
+   Sem nada marcado como próximo, o painel diz `PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)`: não cobre autorização e não espere nada para executar um pedido do marco. "Revisar o PR do John" só aparece para PR comum (da esteira), nunca para o PR do marco.
+4b. **A versão em teste:** a linha `VERSÃO EM TESTE <link> · <estado>` do painel, para a pessoa jogar e pedir o próximo ajuste. O link é fixo (`https://arthurfjadecastro.github.io/towerdefense/teste/`, campo `Link` da seção "Marco atual" do `docs/ROADMAP.md`). Diga o estado como veio; se for `testes falhando: o link está na versão anterior` ou `sem checagem da versão atual: o link pode estar na versão anterior`, avise que o link ainda não mostra o último envio.
 5. **Proposta do dia**: até 3 itens, priorizando o que destrava o outro.
 
 ## Durante o dia
