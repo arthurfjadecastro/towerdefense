@@ -11,12 +11,13 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
-from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, caminho_dos_commits,
-                                  todos_os_commits_do_pr)
+from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, ListaIncompleta,
+                                  caminho_dos_commits, todas_as_paginas, todos_os_commits_do_pr)
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
-                                  Homologacao, Problema, chave_prioridade, e_pr_do_marco, issues_citadas,
+                                  Homologacao, Problema, chave_prioridade, e_pr_do_marco, falta_no_pr_do_marco,
+                                  issues_citadas, ultimas_por_pessoa,
                                   label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
@@ -53,6 +54,7 @@ class Painel:
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
     faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
+    comentarios_incompletos: set[int] = field(default_factory=set)  # PR do marco sem todos os comentários lidos
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
@@ -145,7 +147,9 @@ def nome_do_marco_atual(p: Painel) -> str | None:
 ESTADO_PASSANDO = 'testes passando'
 ESTADO_FALHANDO = 'testes falhando: o link está na versão anterior'
 ESTADO_PUBLICANDO = 'publicando'
-ESTADO_SEM_BUSCA = 'estado não pôde ser buscado'
+ESTADO_SEM_BUSCA = 'estado não pôde ser buscado'  # só para consulta recusada ou erro
+ESTADO_SEM_CHECAGEM = 'sem checagem concluída'  # a consulta respondeu, mas não há execução concluída
+ESTADO_VERSAO_ANTERIOR = 'sem checagem da versão atual: o link pode estar na versão anterior'
 _CONCLUSOES_DE_FALHA = frozenset({'failure', 'timed_out', 'startup_failure'})
 
 
@@ -163,21 +167,32 @@ def branch_do_marco(marco: dict) -> str | None:
     return _campo(marco, 'Branch')
 
 
-def estado_da_execucao(execucao: dict | None) -> str:
+def estado_da_execucao(execucao: dict | None, cabeca: str | None = None) -> str:
     """O estado da versão em teste pela última execução do fluxo do jogo na branch do marco.
 
+    `cabeca`: o commit atual do PR do marco (None sem o PR aberto: não compara). Execução de outro
+    commit: não há checagem da versão atual (com o PR em conflito, o GitHub não dispara mais nada).
     Em andamento ou na fila: publicando. Concluída: sucesso, testes passando; falha, testes falhando
-    (o link fica na versão anterior). Sem execução, ou concluída de outro jeito (cancelada etc.):
-    não há estado a dizer."""
+    (o link fica na versão anterior). Sem execução, ou concluída de outro jeito (cancelada, pulada):
+    sem checagem concluída."""
     if not isinstance(execucao, dict):
-        return ESTADO_SEM_BUSCA
+        return ESTADO_SEM_CHECAGEM
+    sha = execucao.get('head_sha')
+    if cabeca and sha and sha != cabeca:
+        return ESTADO_VERSAO_ANTERIOR
     if execucao.get('status') != 'completed':
-        return ESTADO_PUBLICANDO if execucao.get('status') else ESTADO_SEM_BUSCA
+        return ESTADO_PUBLICANDO if execucao.get('status') else ESTADO_SEM_CHECAGEM
     if execucao.get('conclusion') == 'success':
         return ESTADO_PASSANDO
     if execucao.get('conclusion') in _CONCLUSOES_DE_FALHA:
         return ESTADO_FALHANDO
-    return ESTADO_SEM_BUSCA
+    return ESTADO_SEM_CHECAGEM
+
+
+def pr_do_marco_aberto(p: Painel) -> dict | None:
+    """O PR do marco entre os PRs abertos já lidos: `e_pr_do_marco` e a branch do campo `Branch`."""
+    branch = branch_do_marco(p.marco)
+    return next((pr for pr in p.prs if e_pr_do_marco(pr) and (pr.get('head') or {}).get('ref') == branch), None)
 
 
 def versao_em_teste(p: Painel) -> str | None:
@@ -187,8 +202,11 @@ def versao_em_teste(p: Painel) -> str | None:
         return None
     if not branch_do_marco(p.marco):
         return link
-    estado = ESTADO_SEM_BUSCA if p.build_do_marco_falhou else estado_da_execucao(p.build_do_marco)
-    return f'{link} · {estado}'
+    if p.build_do_marco_falhou:
+        return f'{link} · {ESTADO_SEM_BUSCA}'
+    pr = pr_do_marco_aberto(p)
+    cabeca = (pr.get('head') or {}).get('sha') if pr else None
+    return f'{link} · {estado_da_execucao(p.build_do_marco, cabeca)}'
 
 
 def coletar(gh, pessoa: str, local: bool, marco: dict) -> Painel:
@@ -222,6 +240,7 @@ _ESSENCIAIS = ('prs',)
 # no lote como opcionais: recusada ou lenta, só a parte dela fica de fora, com um aviso (#228).
 AVISO_SEM_LINK = 'Link de teste não pôde ser buscado'
 AVISO_SEM_BUILD = 'Último build não pôde ser buscado'
+AVISO_COMENTARIOS_DO_MARCO = 'Não deu para ler todos os comentários do PR do marco'  # revisão da #267
 
 
 @dataclass
@@ -499,9 +518,27 @@ def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:
     avisos_r3: dict[int, list[str]] = {}
     for pr, comentarios in zip(precisam, cs or []):
         avisos: list[str] = []
+        incompleta = False
+        if e_pr_do_marco(pr):  # dura o marco inteiro: as homologações novas vêm depois do 100º comentário
+            comentarios, incompleta = _todos_os_comentarios(gh, base, p, pr['number'], comentarios or [])
         p.homologacoes[pr['number']] = ler_homologacoes(comentarios or [], avisos)
-        avisos_r3[pr['number']] = _avisos(avisos, pr['number'])
+        avisos_r3[pr['number']] = _avisos(avisos, pr['number']) + ([AVISO_COMENTARIOS_DO_MARCO] if incompleta else [])
     return avisos_r3
+
+
+def _todos_os_comentarios(gh, base: str, p: Painel, numero: int, primeira: list) -> tuple[list, bool]:
+    """Os comentários do PR do marco, todas as páginas. No teto de páginas (`ListaIncompleta`) ou com o
+    GitHub lento, fica o que veio, o PR é anotado como incompleto (o "Homologar" continua) e o
+    segundo valor é True quando cabe o aviso (na lentidão, o aviso de coleta já diz)."""
+    try:
+        return todas_as_paginas(gh, f'{base}/issues/{numero}/comments?per_page=100', primeira), False
+    except ListaIncompleta as e:
+        p.comentarios_incompletos.add(numero)
+        return e.itens, True
+    except GitHubLento:
+        p.comentarios_incompletos.add(numero)
+        _anotar_falta(p, HOMOLOGACOES)
+        return primeira, False
 
 
 def _pode_ter_filhos(issue: dict) -> bool:
@@ -608,26 +645,56 @@ def _citado(texto: str, pessoa: str) -> bool:
     return bool(re.search(rf'@{login}\b|\b{nome}\b', texto or '', re.I))
 
 
-def homologou_a_versao_atual(p: Painel, pr: dict, pessoa: str) -> bool:
-    """A pessoa tem uma homologação positiva nesta versão do PR (a de versão anterior não conta)."""
+def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
+    """PR comum: nenhuma homologação positiva do Arthur nesta versão (a regra de antes, sem mudar)."""
     hs = p.homologacoes.get(pr['number'], [])
+    versao = (pr.get('head') or {}).get('sha')  # homologação de versão anterior não conta
+    return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS and versao and h.sha == versao
+                   for h in hs)
+
+
+def _ultimas_da_versao_atual(p: Painel, pr: dict) -> dict[str, Homologacao]:
+    """A última homologação de cada pessoa nesta versão do PR (`ultimas_por_pessoa`, como as regras)."""
     versao = (pr.get('head') or {}).get('sha')
-    return any(h.pessoa == pessoa and h.veredito in POSITIVOS and versao and h.sha == versao for h in hs)
+    if not versao:
+        return {}
+    return ultimas_por_pessoa([h for h in p.homologacoes.get(pr['number'], []) if h.sha == versao])
+
+
+def homologou_a_versao_atual(p: Painel, pr: dict, pessoa: str) -> bool:
+    """A última homologação da pessoa nesta versão do PR é positiva (um "não" depois do "sim" vale)."""
+    h = _ultimas_da_versao_atual(p, pr).get(pessoa)
+    return h is not None and h.veredito in POSITIVOS
 
 
 def _prs_do_john_esperando(p: Painel) -> list[dict]:
     """PRs comuns com trabalho do John sem a homologação do Arthur na versão atual. O PR do marco
     junta o trabalho dos dois e é homologado pelos dois na release: não entra (#261)."""
     return [pr for pr in p.prs
-            if pr.get('_origem') == 'john' and not e_pr_do_marco(pr)
-            and not homologou_a_versao_atual(p, pr, 'Arthur')]
+            if pr.get('_origem') == 'john' and not e_pr_do_marco(pr) and _sem_homologacao_do_arthur(p, pr)]
 
 
 def _pr_do_marco_para_homologar(p: Painel) -> list[dict]:
-    """O PR do marco em homologação (a release) que esta pessoa ainda não homologou na versão atual (#261)."""
+    """O PR do marco em homologação (a release) que esta pessoa ainda não homologou na versão atual
+    (#261). Sem todos os comentários lidos, não dá para saber: continua."""
     return [pr for pr in p.prs
             if e_pr_do_marco(pr) and 'homologacao' in _labels(pr)
-            and not homologou_a_versao_atual(p, pr, p.pessoa)]
+            and (pr['number'] in p.comentarios_incompletos or not homologou_a_versao_atual(p, pr, p.pessoa))]
+
+
+def _alertas_do_pr_do_marco(p: Painel) -> list[str]:
+    """As duas homologações positivas na versão atual que ainda não valem para o merge (por exemplo,
+    da mesma conta do GitHub): o motivo de `falta_no_pr_do_marco`, para ninguém achar que está pronto."""
+    out = []
+    for pr in p.prs:
+        if not e_pr_do_marco(pr) or pr['number'] in p.comentarios_incompletos:
+            continue
+        ultimas = _ultimas_da_versao_atual(p, pr)
+        if all(x in ultimas and ultimas[x].veredito in POSITIVOS for x in ('Arthur', 'John')):
+            motivo = falta_no_pr_do_marco(ultimas)
+            if motivo:
+                out.append(f"#{pr['number']} {pr.get('title', '')}: as duas homologações ainda não valem: {motivo}")
+    return out
 
 
 def _por_numero(p: Painel) -> dict[int, dict]:
@@ -725,7 +792,7 @@ def _alertas_de_pedidos_parados(p: Painel) -> list[str]:
 
 
 def alertas_extras(p: Painel) -> list[str]:
-    return _alertas_de_pedidos_parados(p) + _alertas_de_dependencia(p)
+    return _alertas_de_pedidos_parados(p) + _alertas_de_dependencia(p) + _alertas_do_pr_do_marco(p)
 
 
 def _ainda_nao_respondeu(p: Painel, pedido: Pedido) -> bool:

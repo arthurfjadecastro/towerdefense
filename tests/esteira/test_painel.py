@@ -2488,14 +2488,142 @@ class TestVersaoEmTeste(unittest.TestCase):
         self.assertEqual(self._versao(renderizar(p).splitlines()),
                          [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
 
-    def test_sem_execucao_ou_resposta_estranha_nao_quebra(self):
-        for resposta in ({'workflow_runs': []}, None, [], {'workflow_runs': [{'status': 'completed', 'conclusion': 'cancelled'}]}):
+    def test_consulta_respondida_sem_execucao_concluida(self):
+        # revisão da #267: a busca funcionou; só não há checagem concluída (nenhuma, cancelada, pulada)
+        for resposta in ({'workflow_runs': []}, None, [], execucao('completed', 'cancelled'),
+                         execucao('completed', 'skipped'), execucao('completed', 'neutral')):
             with self.subTest(resposta=resposta):
                 p, linhas = self._linhas(resposta)
                 self.assertIsNone(p.erro)
-                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · sem checagem concluída'])
 
     def test_testar_entra_no_menu_com_o_link_do_marco(self):
         p, _ = self._linhas(execucao('completed', 'success'))
         self.assertIn('Testar', montar_menu(p))
         self.assertNotIn('Testar', montar_menu(coleta()))  # sem link nenhum, como antes
+
+
+# ---------- revisão da tarefa 2 (#267) ----------
+COMENTARIOS_265 = f'{R}/issues/265/comments?per_page=100'
+
+
+def _com_quando(comentario, quando):
+    """Um comentário de homologação com a data escrita no próprio registro (a ordem das regras)."""
+    corpo = comentario['body']
+    dados = json.loads(corpo.split('<!--json:', 1)[1].rsplit('-->', 1)[0])
+    dados['quando'] = quando
+    return {**comentario, 'body': f'{MARCADOR}\n<!--json:' + json.dumps(dados) + '-->'}
+
+
+def _coleta_do_marco(pessoa, pr_=None, comentarios=(), runs=None, extra=None, marco=MARCO_COM_A_LINHA):
+    pr_ = pr_ if pr_ is not None else pr_do_marco(labels=['homologacao'])
+    r = {('GET', f'{R}/pulls/265/commits?per_page=100'): [commit('Claude', 'x\n\nFeito-por: John')],
+         ('GET', COMENTARIOS_265): list(comentarios), **(extra or {})}
+    if runs is not None:
+        r[RUNS_DO_MARCO] = runs
+    p = coletar(FakeGitHub(respostas(prs=[pr_], extra=r)), pessoa, False, dict(marco))
+    p.hoje = date(2026, 12, 11)
+    return p
+
+
+def _versao_de(p):
+    return [l for l in renderizar(p).splitlines() if l.startswith('VERSÃO EM TESTE')]
+
+
+def _execucao_do(sha, status='completed', conclusao='success'):
+    return {'workflow_runs': [{'status': status, 'conclusion': conclusao, 'head_sha': sha}]}
+
+
+class TestEstadoDaVersaoAtual(unittest.TestCase):
+    """Revisão da #267: o estado só vale se a execução é do commit atual do PR do marco. Com o PR em
+    conflito, o GitHub não dispara mais nada, e "testes passando" ficaria para sempre sobre um commit antigo."""
+
+    ANTIGA = 'sem checagem da versão atual: o link pode estar na versão anterior'
+
+    def test_execucao_do_commit_atual(self):
+        for conclusao, estado in (('success', 'testes passando'),
+                                  ('failure', 'testes falhando: o link está na versão anterior')):
+            with self.subTest(conclusao=conclusao):
+                p = _coleta_do_marco('Arthur', pr_do_marco(), runs=_execucao_do('cabeca', conclusao=conclusao))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {estado}'])
+
+    def test_execucao_de_um_commit_anterior(self):
+        for status, conclusao in (('completed', 'success'), ('completed', 'failure'), ('in_progress', None)):
+            with self.subTest(status=status, conclusao=conclusao):
+                p = _coleta_do_marco('John', pr_do_marco(), runs=_execucao_do('antiga', status, conclusao))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {self.ANTIGA}'])
+
+    def test_sem_o_pr_do_marco_aberto_fica_sem_comparar(self):
+        outro_marco = pr_do_marco(ref='versao-em-teste/marco-2')  # outra branch: não é o PR deste marco
+        for nome, prs in (('sem PR', []), ('PR de outra branch', [outro_marco])):
+            with self.subTest(caso=nome):
+                extra = {RUNS_DO_MARCO: _execucao_do('antiga'),
+                         ('GET', f'{R}/pulls/265/commits?per_page=100'): [commit('Arthur')]}
+                p = coletar(FakeGitHub(respostas(prs=prs, extra=extra)), 'Arthur', False, dict(MARCO_COM_A_LINHA))
+                self.assertEqual(_versao_de(p), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · testes passando'])
+
+
+class TestComentariosDoPrDoMarco(unittest.TestCase):
+    """Revisão da #267: o PR do marco dura o marco inteiro; as homologações novas vêm depois do 100º comentário."""
+
+    def test_homologacao_na_segunda_pagina_tira_o_item_de_quem_homologou(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        extra = {('GET', f'{COMENTARIOS_265}&page=2'): [comentario_hom('John', JOHN, sha='cabeca')]}
+        itens = {pessoa: [i.atividade for i in esperando(_coleta_do_marco(pessoa, comentarios=cheia, extra=extra))
+                          if i.numero == 265] for pessoa in ('Arthur', 'John')}
+        self.assertEqual(itens, {'Arthur': ['Homologar: Marco 1'], 'John': []})
+
+    def test_lista_incompleta_mantem_o_item_e_avisa(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        segunda = cheia[:99] + [comentario_hom('John', JOHN, sha='cabeca')]
+        extra = {('GET', f'{COMENTARIOS_265}&page=2'): segunda}
+        from tools.esteira.painel import AVISO_COMENTARIOS_DO_MARCO
+        with mock.patch('tools.esteira.github.TETO_DE_PAGINAS', 2):
+            p = _coleta_do_marco('John', comentarios=cheia, extra=extra)
+        self.assertIsNone(p.erro)
+        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 265], ['Homologar: Marco 1'])
+        self.assertEqual(AVISO_COMENTARIOS_DO_MARCO, 'Não deu para ler todos os comentários do PR do marco')
+        self.assertIn(AVISO_COMENTARIOS_DO_MARCO, p.alertas)
+        self.assertIn(f'ALERTA             {AVISO_COMENTARIOS_DO_MARCO}', renderizar(p).splitlines())
+
+    def test_pr_comum_le_so_a_primeira_pagina_como_antes(self):
+        cheia = [{'body': f'comentário {n}', 'user': {'login': ARTHUR}} for n in range(100)]
+        gh = FakeGitHub(respostas(prs=[pr(9, ['homologacao'])], extra={
+            ('GET', f'{R}/pulls/9/commits?per_page=100'): [commit('Arthur')],
+            ('GET', f'{R}/issues/9/comments?per_page=100'): cheia}))
+        coletar(gh, 'Arthur', False, dict(MARCO_1))
+        self.assertNotIn(f'{R}/issues/9/comments?per_page=100&page=2', _caminhos(gh))
+
+
+class TestHomologacaoDoMarcoPelasRegras(unittest.TestCase):
+    """Revisão da #267: a mesma fonte de verdade da aprovação (a última de cada pessoa na versão atual)."""
+
+    def test_homologo_seguido_de_nao_homologo_volta_a_esperar(self):
+        sim = lambda hora: _com_quando(comentario_hom('John', JOHN, sha='cabeca'), f'2026-12-11T{hora}:00:00+00:00')
+        nao = lambda hora: _com_quando(comentario_hom('John', JOHN, sha='cabeca', veredito='nao'),
+                                       f'2026-12-11T{hora}:00:00+00:00')
+        for nome, comentarios, espera in (('sim e depois não', [sim(10), nao(11)], True),
+                                          ('não e depois sim', [nao(10), sim(11)], False)):
+            with self.subTest(caso=nome):
+                p = _coleta_do_marco('John', comentarios=comentarios)
+                itens = [i.atividade for i in esperando(p) if i.numero == 265]
+                self.assertEqual(itens, ['Homologar: Marco 1'] if espera else [])
+
+    def test_duas_positivas_que_ainda_nao_valem_viram_alerta(self):
+        conta = 'claude-bot'  # da equipe, desconhecida: vale o nome declarado, mas é a mesma conta nos dois
+        comentarios = [dict(comentario_hom('Arthur', conta, sha='cabeca'), author_association='COLLABORATOR'),
+                       dict(comentario_hom('John', conta, sha='cabeca'), author_association='COLLABORATOR')]
+        alerta = ('#265 Marco 1: as duas homologações ainda não valem: as homologações do Arthur e do John '
+                  'vieram da mesma conta do GitHub; cada um homologa com a sua')
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = _coleta_do_marco(pessoa, comentarios=comentarios)
+                self.assertEqual([i for i in esperando(p) if i.numero == 265], [])
+                self.assertIn(alerta, [i.texto for i in esperando(p)])
+                self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
+
+    def test_duas_positivas_que_valem_nao_alertam(self):
+        comentarios = [comentario_hom('Arthur', ARTHUR, sha='cabeca'), comentario_hom('John', JOHN, sha='cabeca')]
+        p = _coleta_do_marco('Arthur', comentarios=comentarios)
+        self.assertFalse([l for l in renderizar(p).splitlines() if 'ainda não valem' in l])
+        self.assertEqual([i for i in esperando(p) if i.numero == 265], [])

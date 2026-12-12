@@ -201,8 +201,9 @@ class TestCli(unittest.TestCase):
             gh = PrazoAcabaEm('/sub_issues', cenario_coleta.respostas_do_cenario(), repo=REPO)
             with mock.patch.object(cli, 'ler_marco', return_value=dict(cenario_coleta.MARCO)):
                 saidas[comando] = rodar([comando, '--pessoa', 'Arthur'], gh)[1].splitlines()
-        self.assertEqual(saidas['pendencias'][:2], [
+        self.assertEqual(saidas['pendencias'][:3], [
             'O que está com você',
+            'Versão em teste do marco: https://x/teste/ · testes passando',  # revisão da #267
             'Coleta incompleta (GitHub lento): ficou de fora estrutura das issues, alertas de etiquetas.'])
         self.assertIn('ALERTA             Coleta incompleta (GitHub lento): ficou de fora estrutura das issues, '
                       'alertas de etiquetas', saidas['painel'])
@@ -287,6 +288,19 @@ class TestCli(unittest.TestCase):
         codigo, out = self._testar_com_a_linha('Arthur', marco=sem_branch)
         self.assertEqual(out.splitlines()[:3], ['Para testar', f'- Versão em teste do marco: {LINK_DO_MARCO}',
                                                 f'  {SEMPRE_A_ULTIMA}'])
+
+    def test_pendencias_comecam_pela_versao_em_teste(self):
+        # revisão da #267: a mesma informação do painel, logo abaixo do cabeçalho, para os dois
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                gh = FakeGitHub(base({RUNS_DO_MARCO: {'workflow_runs': [{'status': 'queued'}]}}), repo=REPO)
+                with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_COM_A_LINHA)):
+                    _, out = rodar(['pendencias', '--pessoa', pessoa], gh)
+                self.assertEqual(out.splitlines()[:3], ['O que está com você',
+                                                        f'Versão em teste do marco: {LINK_DO_MARCO} · publicando',
+                                                        'Nada esperando você agora.'])
+        self.assertEqual(self._pendencias_de('Arthur').splitlines()[:2],  # sem `Link`: como antes
+                         ['O que está com você', 'Nada esperando você agora.'])
 
     def test_testar_sem_link_no_roadmap_fica_como_antes(self):
         sem_link = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Link'}

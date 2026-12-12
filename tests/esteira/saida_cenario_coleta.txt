@@ -40,6 +40,7 @@ ALERTA             #35 Issue 35: marcada como próxima, mas depende de #11, que 
 10. Ajuda
 ===== pendencias Arthur
 O que está com você
+Versão em teste do marco: https://x/teste/ · testes passando
 - Ignorei 1 comentário(s) de conta fora da equipe no #22
 - Ignorei 1 comentário(s) de conta fora da equipe no #6
 - Label aprovado-arthur no #24 foi colocado por Johnmaycon15 e será ignorado
@@ -107,6 +108,7 @@ ALERTA             #35 Issue 35: marcada como próxima, mas depende de #11, que 
 9. Ajuda
 ===== pendencias John
 O que está com você
+Versão em teste do marco: https://x/teste/ · testes passando
 - #12 Issue 12: Tarefa sem história-pai
 - #13 Issue 13: P0 aberto sem responsável
 - #30 Soltinha do John: Tarefa sem história-pai

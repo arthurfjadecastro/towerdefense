@@ -67,7 +67,11 @@ def _aviso_erro(p) -> list[str]:
 
 
 def _pendencias(p) -> str:
-    linhas = ['O que está com você'] + _aviso_erro(p)
+    linhas = ['O que está com você']
+    versao = versao_em_teste(p)  # revisão da #267: a mesma informação do painel, no começo
+    if versao:
+        linhas.append(f'Versão em teste do marco: {versao}')
+    linhas += _aviso_erro(p)
     aviso = aviso_de_coleta(p)
     if aviso:
         linhas.append(f'{aviso}.')
