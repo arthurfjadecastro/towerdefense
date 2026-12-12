@@ -929,6 +929,89 @@ class TestSkills(unittest.TestCase):
         for g in ('fechar marco', 'fechar o marco', 'fim do marco'):
             self.assertIn(g, cab)
 
+    def test_ajustar_atende_por_palavras_e_usa_a_linha_do_marco(self):
+        """#261: o pedido direto dentro do marco tem skill própria, que trabalha na branch do marco."""
+        texto = dict(self._skills()).get('ajustar')
+        self.assertIsNotNone(texto, 'falta .claude/skills/ajustar/SKILL.md')
+        self.assertNotIn('disable-model-invocation', texto)
+        cab = texto.split('---')[1]
+        self.assertRegex(cab, r'(?m)^name: ajustar$')
+        self.assertRegex(cab, r"(?m)^description: '.*'$")
+        for g in ('ajustar', 'ajuste', 'aumente', 'diminua', 'mude', 'troque', 'deixe mais', 'pode mudar'):
+            self.assertIn(f'"{g}', cab)
+        corpo = texto.split('---', 2)[2]
+        self.assertIn('Marco atual', corpo)
+        self.assertIn('git pull --rebase', corpo)
+        self.assertIn('check-runs', corpo)
+        self.assertIn('Pedido de:', corpo)
+
+
+class TestRegraNovaNosTextos(unittest.TestCase):
+    """#261: dentro do marco, o Arthur e o John pedem e o agente executa; a aprovação fica na release.
+
+    Nenhum arquivo vivo pode mandar esperar autorização para executar dentro do marco.
+    """
+
+    # Frases da regra antiga (levantamento da #261, seção A), comparadas sem diferenciar maiúsculas.
+    PROIBIDAS = (
+        'só o arthur autoriza',
+        'nunca colocam `pronto-para-agente`',
+        'nunca direto na ' + 'sp' + 'rint',  # montada: a palavra não pode aparecer nem aqui
+        'só é executada com `pronto-para-agente`',
+        'só é executado com `pronto-para-agente`',
+        'só o arthur põe `pronto-para-agente`',
+        'autorizada pelo arthur',
+        'o arthur autoriza com',
+        'o john pede ao arthur',
+        'só o que o arthur autorizou',
+        'direto para a execução',
+        'a próxima atividade é a autorizada',
+        'só entra issue aberta e autorizada',
+        'só conta a autorização do arthur',
+        'o arthur diz "pode fazer"',
+    )
+    # `pronto-para-agente` e "só o Arthur" na mesma linha: a etiqueta voltando a ser dele.
+    PROIBIDA_NA_LINHA = re.compile(r'`pronto-para-agente`.*só o arthur|só o arthur.*`pronto-para-agente`')
+
+    def _vivos(self):
+        for nome in ('CLAUDE.md', 'docs/TUTORIAL.md'):
+            with open(os.path.join(RAIZ, *nome.split('/')), encoding='utf-8') as f:
+                yield nome, f.read()
+        with open(os.path.join(RAIZ, 'docs', 'ROADMAP.md'), encoding='utf-8') as f:
+            roadmap = f.read()
+        self.assertIn('## Histórico de ajustes', roadmap)
+        yield 'docs/ROADMAP.md', roadmap.split('## Histórico de ajustes')[0]
+        pasta = os.path.join(RAIZ, '.claude', 'skills')
+        for nome in sorted(os.listdir(pasta)):
+            caminho = os.path.join(pasta, nome, 'SKILL.md')
+            if os.path.exists(caminho):
+                with open(caminho, encoding='utf-8') as f:
+                    yield f'.claude/skills/{nome}/SKILL.md', f.read()
+
+    def test_nenhum_texto_vivo_manda_esperar_autorizacao(self):
+        achados = []
+        for nome, texto in self._vivos():
+            for n, linha in enumerate(texto.splitlines(), 1):
+                baixa = linha.lower()
+                achados += [f'{nome}:{n}: "{frase}"' for frase in self.PROIBIDAS if frase in baixa]
+                if self.PROIBIDA_NA_LINHA.search(baixa):
+                    achados.append(f'{nome}:{n}: `pronto-para-agente` como etiqueta só do Arthur')
+        self.assertEqual(achados, [], '\n' + '\n'.join(achados))
+
+    def test_o_roadmap_diz_a_linha_do_marco(self):
+        from tools.esteira.painel import ler_marco
+        marco = ler_marco(os.path.join(RAIZ, 'docs', 'ROADMAP.md'))
+        self.assertEqual(marco.get('Branch'), 'versao-em-teste/marco-1')
+        self.assertEqual(marco.get('PR'), '#265')
+        self.assertEqual(marco.get('Link'), 'https://arthurfjadecastro.github.io/towerdefense/pr-265/')
+        self.assertEqual(marco.get('Release'), '#264')
+
+    def test_claude_md_tem_ajustar_na_tabela_de_comandos(self):
+        with open(os.path.join(RAIZ, 'CLAUDE.md'), encoding='utf-8') as f:
+            texto = f.read()
+        self.assertRegex(texto, r'(?m)^\| `ajustar` \|')
+        self.assertIn('docs/TUTORIAL.md#regra-de-ouro', texto)
+
 
 class TestPacote(unittest.TestCase):
     def test_tools_e_pacote_comum(self):
