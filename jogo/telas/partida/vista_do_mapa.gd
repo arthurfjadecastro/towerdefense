@@ -794,4 +794,11 @@ func area_da_torre_na_tela(torre: Torre) -> Rect2:
 						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
 				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
 				primeiro = false
+	# A torre desenhada (#264) é um sprite virado para a câmera: sobe no "para cima" dela, com o
+	# arqueiro acima do topo, e o nível 3 é mais largo que o cilindro.
+	var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
+	var cima := camera.global_basis.y * (DesenhoDeTorres.altura_do_nivel(torre.nivel) + DesenhoDeTorres.ARQUEIRO_ACIMA_DO_TOPO)
+	var lado := camera.global_basis.x * DesenhoDeTorres.meia_largura_desenhada(torre.nivel)
+	for canto in [chao - lado, chao + lado, chao - lado + cima, chao + lado + cima]:
+		area = area.expand(camera.unproject_position(canto))
 	return area

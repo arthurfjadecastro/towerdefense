@@ -64,7 +64,10 @@ const QUADROS_PARADO := 5
 ## No #255 (legibilidade sobre o mapa pintado) o traço, a faixa e a linha ganharam um contorno escuro, mas
 ## na mesma malha da peça (`ContornoEscuro`, cor por vértice): cada um continua sendo um nó, e a conta
 ## continua 26 + 6 - 1 = 31.
+## Mudou em 12/12/2026, pedido do John (#264): com a arte das torres, cada torre construída são 3 nós
+## (o corpo, o arqueiro do topo e o parapeito da frente), antes 1 (o cilindro).
 const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 31
+const NOS_POR_TORRE := 3
 
 var _vp: SubViewport
 
@@ -657,7 +660,7 @@ func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() ->
 func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var linhas := j.avisos_no_fim - j.avisos_no_comeco
-	var crescimento := CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES + j.tela.partida.registro.torres_construidas
+	var crescimento := CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES + NOS_POR_TORRE * j.tela.partida.registro.torres_construidas
 	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + crescimento + linhas,
 			"nós fora das reservas: %d no começo, %d no fim, %d linhas até o atirador" % [j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim, linhas])
 	assert_lte(linhas, j.picos.linhas_ate_o_atirador, "linhas até o atirador até o pico de linhas visíveis")

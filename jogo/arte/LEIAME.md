@@ -24,3 +24,15 @@ O cenário pintado de uma fase, numa pasta com o `id` dela. Hoje só a Praia de 
 ## `provisoria/`
 
 Ver `provisoria/LEIAME.md`.
+
+## `torres/` e `projeteis/` (#264)
+
+Arte **provisória**, desenhada por script em 2026-12-12 (pedido do John), no estilo do castelo, até a arte final do PixelLab:
+
+- `torres/torre_<nível>.png`: o corpo da torre em cada nível (1 = base, 2 e 3 = evoluções), cada um mais alto e mais largo. A altura em px vezes o tamanho do pixel das unidades dá a altura da torre no jogo (3, 4 e 5 u).
+- `torres/torre_<nível>_frente.png`: só o parapeito da frente, desenhado por cima do arqueiro do topo, que fica atrás dele.
+- `torres/torres.json`: por nível, a largura, a altura, o meio da base (`base_x`) e os pés do arqueiro (`pes_do_arqueiro`), em px a partir do canto de cima à esquerda.
+- `projeteis/flecha.png`: a flecha, com a ponta para a direita.
+- O arqueiro do topo usa a folha `unidades/troia_arqueiro.png`.
+
+Para trocar pela arte final, basta gravar PNGs com os mesmos nomes e acertar as medidas no `torres.json`. A importação segue a mesma regra das unidades.

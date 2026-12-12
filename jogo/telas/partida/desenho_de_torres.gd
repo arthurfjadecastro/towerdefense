@@ -5,6 +5,10 @@ extends Node3D
 ## do `DesenhoDeTropas`: uma peça por torre, reaproveitada; as que sobram ficam escondidas. Sem
 ## MultiMesh (ver `DesenhoDeInimigos`); materiais sem luz.
 ##
+## Com a `arte` (#264, provisória), cada torre é um sprite do nível, com um arqueiro no topo, atrás do
+## parapeito da frente: ele olha para o alvo da torre e faz o `atacar` a cada disparo (a tela vê a
+## `espera` da torre subir, como nas unidades). Sem a arte, o cilindro de antes.
+##
 ## Sobre o mapa pintado (#255) o véu do raio sozinho some: a borda de cada véu ganha um aro opaco, na cor
 ## dele, na mesma malha do véu, como o raio da tropa (`DesenhoDaSelecao`, `ContornoEscuro`).
 
@@ -22,8 +26,29 @@ const Y_DO_RAIO := 0.05
 const SEGMENTOS_DO_DISCO := 48
 const COR_DO_ARO := Color(COR_DO_RAIO, 1.0)
 const COR_DO_ARO_DO_PROXIMO := Color(COR_DO_RAIO_DO_PROXIMO, 1.0)
+## O arqueiro e o parapeito da frente vão um pouco na direção da câmera, para ficarem na frente do corpo
+## (os três são sprites virados para ela, no mesmo ponto).
+const AVANCO_DO_ARQUEIRO := 0.15
+const AVANCO_DA_FRENTE := 0.3
+## Para o toque (`VistaDoMapa.area_da_torre_na_tela`): a meia largura do desenho de cada nível (a das
+## ameias, de `arte/torres/`) e quanto o arqueiro passa do topo, em unidades do mapa.
+const MEIAS_LARGURAS_DESENHADAS := [1.05, 1.2, 1.85]
+const ARQUEIRO_ACIMA_DO_TOPO := 1.3
+## Vida que a animação do arqueiro do topo vê: fixa (ele não toma dano).
+const VIDA_DO_ARQUEIRO := 1.0
+
+## A arte das torres e das unidades (o arqueiro do topo); sem a das torres, os cilindros.
+var arte: ArteDasTorres
+var folhas: FolhasDasUnidades
+## Para virar o arqueiro do topo para a peça desenhada do alvo.
+var desenho_de_inimigos: DesenhoDeInimigos
 
 var _pecas: Array[MeshInstance3D] = []
+## Com a arte: por torre, o corpo, o arqueiro e o parapeito da frente; e a animação do arqueiro, por id.
+var _corpos: Array[Sprite3D] = []
+var _arqueiros: Array[Sprite3D] = []
+var _frentes: Array[Sprite3D] = []
+var _animacoes: Dictionary = {}
 var _alturas: Array[float] = []
 ## O nível e o ponto em que cada peça foi pintada, para só mexer no que mudou.
 var _niveis: Array[int] = []
@@ -50,13 +75,21 @@ func _init() -> void:
 	_raio_do_proximo = _nova_peca("RaioDoProximo", null, ContornoEscuro.material(true))
 
 
+static func meia_largura_desenhada(nivel: int) -> float:
+	return MEIAS_LARGURAS_DESENHADAS[clampi(nivel, 0, MEIAS_LARGURAS_DESENHADAS.size() - 1)]
+
+
 ## Altura da torre no nível; acima do último, a do último.
 static func altura_do_nivel(nivel: int) -> float:
 	return ALTURAS[clampi(nivel, 0, ALTURAS.size() - 1)]
 
 
-## Só mexe na peça (e na malha dela) quando a torre mudou de nível ou de ponto.
-func atualizar(torres: Array[Torre]) -> void:
+## Só mexe na peça (e na malha dela) quando a torre mudou de nível ou de ponto. `agora` é o tempo de
+## jogo das animações (`AnimacaoDaUnidade.tempo_de_jogo`).
+func atualizar(torres: Array[Torre], agora := 0.0) -> void:
+	if arte != null:
+		_atualizar_com_arte(torres, agora)
+		return
 	for i in torres.size():
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, ALTURAS.size() - 1)
@@ -106,11 +139,34 @@ func pecas_visiveis() -> int:
 	for peca in _pecas:
 		if peca.visible:
 			total += 1
+	for corpo in _corpos:
+		if corpo.visible:
+			total += 1
 	return total
 
 
 func posicao_da_peca(indice: int) -> Vector2:
+	if arte != null:
+		return _pontos[indice]
 	return Vector2(_pecas[indice].position.x, _pecas[indice].position.z)
+
+
+## Com a arte: o sprite do corpo, do arqueiro do topo e do parapeito da torre `indice`.
+func corpo_da_peca(indice: int) -> Sprite3D:
+	return _corpos[indice]
+
+
+func arqueiro_da_peca(indice: int) -> Sprite3D:
+	return _arqueiros[indice]
+
+
+func frente_da_peca(indice: int) -> Sprite3D:
+	return _frentes[indice]
+
+
+## A animação do arqueiro do topo da torre de id `id_da_torre`, ou nula.
+func animacao_do_arqueiro(id_da_torre: int) -> AnimacaoDaUnidade:
+	return _animacoes.get(id_da_torre)
 
 
 func altura_da_peca(indice: int) -> float:
@@ -121,7 +177,11 @@ func cor_da_peca(indice: int) -> Color:
 	return (_pecas[indice].material_override as StandardMaterial3D).albedo_color
 
 
+## O meio da largura da torre: o raio do cilindro ou, com a arte, metade da largura do corpo desenhado.
 func raio_da_peca(indice: int) -> float:
+	if arte != null:
+		var corpo := _corpos[indice]
+		return corpo.texture.get_width() * corpo.pixel_size / 2.0
 	return (_pecas[indice].mesh as CylinderMesh).top_radius
 
 
@@ -168,6 +228,96 @@ func _peca(indice: int) -> MeshInstance3D:
 		_niveis.append(-1)
 		_pontos.append(Vector2.INF)
 	return _pecas[indice]
+
+
+func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
+	var tamanho := folhas.tamanho_do_pixel_da_arte() if folhas != null else \
+			FolhasDasUnidades.ALTURA_DA_INFANTARIA / FolhasDasUnidades.ALTURA_VISIVEL_DE_RESERVA
+	var arte_do_arqueiro := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.ARQUEIRO) \
+			if folhas != null else null
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var para_a_camera := Vector3(0, 0, 1)
+	# O sprite virado para a câmera sobe no "para cima" dela, não no do mundo: o topo da torre
+	# desenhada fica ali (com a câmera inclinada, subir no mundo dá menos na tela).
+	var para_cima := Vector3.UP
+	if camera != null:
+		para_a_camera = camera.global_basis.z
+		para_cima = camera.global_basis.y
+	for i in torres.size():
+		var torre := torres[i]
+		var nivel := clampi(torre.nivel, 0, arte.niveis() - 1)
+		_garantir_sprites(i)
+		while _alturas.size() <= i:
+			_alturas.append(0.0)
+			_niveis.append(-1)
+			_pontos.append(Vector2.INF)
+		_niveis[i] = nivel
+		_alturas[i] = altura_do_nivel(nivel)
+		_pontos[i] = torre.pos
+		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
+		var corpo := _corpos[i]
+		var frente := _frentes[i]
+		_pintar_sprite(corpo, arte.corpos[nivel], arte.base_x[nivel], tamanho)
+		_pintar_sprite(frente, arte.frentes[nivel], arte.base_x[nivel], tamanho)
+		if corpo.position != chao:
+			corpo.position = chao
+		var na_frente := chao + para_a_camera * AVANCO_DA_FRENTE
+		if frente.position != na_frente:
+			frente.position = na_frente
+		var arqueiro := _arqueiros[i]
+		if arte_do_arqueiro == null:
+			arqueiro.visible = false
+			continue
+		var pes := arte.pes_do_arqueiro[nivel]
+		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho
+		var no_topo := chao + Vector3((pes.x - arte.base_x[nivel]) * tamanho, 0.0, 0.0) + para_cima * altura_dos_pes
+		var para_o_alvo := Vector2.ZERO
+		if torre.alvo != 0 and desenho_de_inimigos != null:
+			para_o_alvo = AnimacaoDoLado.para_o_ponto(torre.pos, desenho_de_inimigos.ponto_desenhado(torre.alvo))
+		var animacao: AnimacaoDaUnidade = _animacoes.get(torre.id)
+		if animacao == null:
+			animacao = AnimacaoDaUnidade.new(torre.id, arte_do_arqueiro, agora, torre.pos, torre.espera,
+					VIDA_DO_ARQUEIRO, DirecaoDaArte.NORTE)
+			_animacoes[torre.id] = animacao
+		else:
+			animacao.observar(agora, torre.pos, para_o_alvo, torre.espera, VIDA_DO_ARQUEIRO)
+		PecaDeArte.pintar(arqueiro, arte_do_arqueiro, animacao, agora, tamanho)
+		var posicao := no_topo + para_a_camera * AVANCO_DO_ARQUEIRO
+		if arqueiro.position != posicao:
+			arqueiro.position = posicao
+		if not arqueiro.visible:
+			arqueiro.visible = true
+	for i in range(torres.size(), _corpos.size()):
+		_corpos[i].visible = false
+		_arqueiros[i].visible = false
+		_frentes[i].visible = false
+
+
+## Só grava o que mudou.
+func _pintar_sprite(sprite: Sprite3D, textura: Texture2D, base_x: float, tamanho: float) -> void:
+	if sprite.texture != textura:
+		sprite.texture = textura
+		sprite.offset = Vector2(-base_x, 0.0)
+		_regeracoes += 1
+	if not is_equal_approx(sprite.pixel_size, tamanho):
+		sprite.pixel_size = tamanho
+	if not sprite.visible:
+		sprite.visible = true
+
+
+func _garantir_sprites(indice: int) -> void:
+	while _corpos.size() <= indice:
+		var n := _corpos.size()
+		for lista: Array[Sprite3D] in [_corpos, _arqueiros, _frentes]:
+			var sprite := Sprite3D.new()
+			PecaDeArte.configurar(sprite)
+			sprite.visible = false
+			add_child(sprite)
+			lista.append(sprite)
+		_corpos[n].name = "CorpoDaTorre%d" % n
+		_arqueiros[n].name = "ArqueiroDaTorre%d" % n
+		_arqueiros[n].region_enabled = true
+		_frentes[n].name = "FrenteDaTorre%d" % n
 
 
 func _nova_peca(nome: String, malha: Mesh, material: Material) -> MeshInstance3D:

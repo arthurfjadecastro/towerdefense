@@ -60,6 +60,15 @@ func _centro_da_torre(tela: TelaPartida, ponto: int) -> Vector2:
 						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
 				area = Rect2(canto, Vector2.ZERO) if primeiro else area.expand(canto)
 				primeiro = false
+	# Mudou em 12/12/2026, pedido do John (#264): o corpo da torre desenhada também conta, um sprite
+	# que sobe no "para cima" da câmera com o arqueiro acima do topo e a largura do desenho do nível.
+	# Antes, só a caixa do cilindro.
+	var camera := tela.vista.camera
+	var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
+	var cima := camera.global_basis.y * (DesenhoDeTorres.altura_do_nivel(torre.nivel) + DesenhoDeTorres.ARQUEIRO_ACIMA_DO_TOPO)
+	var lado := camera.global_basis.x * DesenhoDeTorres.meia_largura_desenhada(torre.nivel)
+	for canto in [chao - lado, chao + lado, chao - lado + cima, chao + lado + cima]:
+		area = area.expand(camera.unproject_position(canto))
 	return area.get_center()
 
 

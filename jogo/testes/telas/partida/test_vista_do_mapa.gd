@@ -372,6 +372,21 @@ func test_torre_na_tela_acha_a_torre_pelo_topo_projetado() -> void:
 	assert_eq(vista.torre_na_tela(topo, [] as Array[Torre]), -1, "sem torre construída, nada")
 
 
+## #264 (arte das torres, pedido do John): a torre desenhada é um sprite virado para a câmera, que sobe no
+## "para cima" dela, com o arqueiro no topo e o nível 3 mais largo. O toque no alto do desenho, no
+## arqueiro e na borda das ameias também abre a torre.
+func test_torre_na_tela_acha_o_alto_do_desenho_o_arqueiro_e_a_borda() -> void:
+	var vista := _vista_enquadrada()
+	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
+	var chao := Vector3(10, 0, -10)
+	var cima := vista.camera.global_basis.y
+	var direita := vista.camera.global_basis.x
+	var arqueiro := vista.camera.unproject_position(chao + cima * (DesenhoDeTorres.altura_do_nivel(2) + 0.8))
+	assert_eq(vista.torre_na_tela(arqueiro, torres), 1, "o arqueiro no topo")
+	var borda := vista.camera.unproject_position(chao + cima * (DesenhoDeTorres.altura_do_nivel(2) - 0.5) + direita * 1.7)
+	assert_eq(vista.torre_na_tela(borda, torres), 1, "a borda das ameias do nível 3")
+
+
 func test_torre_na_tela_ignora_o_toque_fora_do_corpo() -> void:
 	var vista := _vista_enquadrada()
 	var torres: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
@@ -392,7 +407,12 @@ func test_torre_na_tela_corpo_mais_alto_cobre_mais_tela() -> void:
 	var vista := _vista_enquadrada()
 	var baixa: Array[Torre] = [_torre(1, 0, Vector2(10, -10))]
 	var alta: Array[Torre] = [_torre(1, 2, Vector2(10, -10))]
-	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 5.4, -10))
+	# Mudou em 12/12/2026, pedido do John (#264): a torre desenhada sobe no "para cima" da câmera,
+	# com o arqueiro acima do topo; o ponto acima da baixa vai nesse eixo, 0,4 u acima do arqueiro
+	# dela. Antes, 5,4 u na vertical do mundo, que agora cai dentro do desenho da torre baixa.
+	var cima := vista.camera.global_basis.y
+	var acima_da_baixa := vista.camera.unproject_position(Vector3(10, 0, -10)
+			+ cima * (DesenhoDeTorres.altura_do_nivel(0) + DesenhoDeTorres.ARQUEIRO_ACIMA_DO_TOPO + 0.4))
 	assert_eq(vista.torre_na_tela(acima_da_baixa, baixa), -1)
 	assert_eq(vista.torre_na_tela(acima_da_baixa, alta), 1)
 

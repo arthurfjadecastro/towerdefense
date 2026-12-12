@@ -3,23 +3,45 @@ extends Node3D
 ## Mostra as flechas em voo (GDD §11.7): uma caixa fina por projétil, virada para o alvo. Não há
 ## evento de flecha: a tela lê `partida.projeteis.em_voo` a cada quadro e reposiciona tudo. Peças
 ## reaproveitadas; as que sobram ficam escondidas. Sem MultiMesh (ver `DesenhoDeInimigos`).
+## Com a `textura` (#264, provisória: `arte/projeteis/flecha.png`, ponta para a direita), a flecha é
+## um plano deitado com o desenho, no lugar da caixa; o comprimento continua no eixo z da peça.
 
 const TAMANHO := Vector3(0.3, 0.3, 1.8)
 const COR := Color(1, 0.95, 0.6)
 ## Altura do centro da flecha: no ar, acima das cabeças dos inimigos (1,5 u no maior).
 const ALTURA := 1.5
+const ARTE_DA_FLECHA := "res://arte/projeteis/flecha.png"
+## O plano da flecha desenhada: largura e comprimento, em unidades do mapa.
+const TAMANHO_DA_ARTE := Vector2(0.3, 1.4)
+
+## A arte da flecha; nula, a caixa de antes (os testes montam sem ela).
+var textura: Texture2D
 
 var _pecas: Array[MeshInstance3D] = []
-var _malha: BoxMesh
+var _malha: Mesh
 var _material: StandardMaterial3D
 
 
 func montar() -> void:
-	_malha = BoxMesh.new()
-	_malha.size = TAMANHO
 	_material = StandardMaterial3D.new()
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_material.albedo_color = COR
+	if textura == null:
+		var caixa := BoxMesh.new()
+		caixa.size = TAMANHO
+		_malha = caixa
+		_material.albedo_color = COR
+		return
+	# Plano deitado (normal para cima): x é a largura, z o comprimento. A arte tem a ponta para a
+	# direita; girada aqui, a ponta vai para +z, para onde a peça aponta.
+	var plano := PlaneMesh.new()
+	plano.size = TAMANHO_DA_ARTE
+	_malha = plano
+	var imagem := textura.get_image()
+	imagem.rotate_90(CLOCKWISE)
+	_material.albedo_texture = ImageTexture.create_from_image(imagem)
+	_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 
 ## Uma peça por flecha em voo, virada para o `ponto_do_alvo` que a partida gravou no passo. A partida

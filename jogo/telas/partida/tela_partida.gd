@@ -19,6 +19,10 @@ var partida: Partida
 ## As folhas de sprites das unidades, carregadas todas ao montar (os testes trocam antes de entrar na
 ## árvore).
 var folhas := FolhasDasUnidades.padrao()
+## A arte provisória das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam
+## antes de entrar na árvore).
+var arte_das_torres := ArteDasTorres.carregar()
+var arte_da_flecha: Texture2D = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA)
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
@@ -129,6 +133,7 @@ func _ready() -> void:
 	desenho_da_rota_da_onda.montar(partida.mapa)
 	desenho_de_flechas = DesenhoDeFlechas.new()
 	desenho_de_flechas.name = "DesenhoDeFlechas"
+	desenho_de_flechas.textura = arte_da_flecha
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
 	var aquecimento := AquecimentoDosMateriais.new()
@@ -436,6 +441,9 @@ func _montar_interface() -> void:
 	_castelo.etiqueta = vista.etiqueta_do_castelo
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
+	_torres.desenho_de_torres.arte = arte_das_torres
+	_torres.desenho_de_torres.folhas = folhas
+	_torres.desenho_de_torres.desenho_de_inimigos = desenho
 	_torres.aberto.connect(_ao_abrir_o_card)
 
 	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
