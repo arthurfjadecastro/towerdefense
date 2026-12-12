@@ -53,10 +53,10 @@ As cenas que mostram que o marco chegou lá.
 - Sai quando: o Arthur e o John disserem que os ajustes do núcleo se esgotaram e o teste do Marco 1 tiver veredito
 - Branch: versao-em-teste/marco-1
 - PR: #265
-- Link: https://arthurfjadecastro.github.io/towerdefense/pr-265/
+- Link: https://arthurfjadecastro.github.io/towerdefense/teste/
 - Release: #264
 
-`Branch` é a linha única do marco: todo pedido do marco vai para ela (skill `ajustar`). `PR` é o único PR do marco para a versão principal; cada envio para a branch atualiza o `Link`, se os testes passarem. `Release` é a issue que o PR do marco fecha: os commits de ajuste citam ela.
+`Branch` é a linha única do marco: todo pedido do marco vai para ela (skill `ajustar`). `PR` é o único PR do marco para a versão principal; cada envio para a branch atualiza o `Link`, se os testes passarem. O `Link` é fixo (pasta `teste/`, sem o número do PR): é o mesmo em todo marco e continua no ar depois da release, até o marco seguinte publicar por cima. O painel e o comando `testar` mostram o link e o estado da última checagem. `Release` é a issue que o PR do marco fecha: os commits de ajuste citam ela.
 
 ---
 
@@ -105,7 +105,7 @@ Fechar um marco é raro e só acontece com o "ok" do Arthur e do John. O fechame
 1. **Release.** O PR do marco recebe a etiqueta `homologacao`. O Arthur e o John jogam a última versão no link e cada um faz a homologação (`homologar`) no PR do marco. O merge exige as duas positivas, na versão atual, de contas diferentes do GitHub; qualquer envio novo pede homologar de novo. Com as duas, o Arthur diz `aprovar` no PC e o PR do marco entra na versão principal. Ele fecha a issue da release (campo `Release`); as histórias contidas no marco são fechadas à mão, uma a uma.
 2. Confere o "Sai quando" do marco atual e o que ficou aberto: cada issue aberta fica (e o marco não fecha), passa para o marco seguinte ou vai para `futuro`, com o motivo.
 3. Registra o que se aprendeu (testes, surpresas) e o que atrapalhou, que vira issue `processo`.
-4. Atualiza a seção "Marco atual" com o marco seguinte (inclusive a branch, o PR, o link e a issue da release novos) e o status na tabela "Marcos do MVP".
+4. Atualiza a seção "Marco atual" com o marco seguinte (inclusive a branch, o PR e a issue da release novos; o link é fixo e continua o mesmo) e o status na tabela "Marcos do MVP".
 5. Acrescenta uma linha no histórico abaixo.
 
 **Regra dos testes de marco:** se um teste derruba uma hipótese principal (H-01 a H-03), o próximo marco **não começa**. O trabalho volta ao núcleo.

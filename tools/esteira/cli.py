@@ -20,7 +20,7 @@ from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (AVISO_SEM_BUILD, AVISO_SEM_LINK, alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
                                   ler_marco, nome_do_marco_atual, pedidos_para_responder,
-                                  renderizar, tabela)
+                                  renderizar, tabela, versao_em_teste)
 from tools.esteira.progresso import coletar as coletar_progresso, montar_texto as texto_do_progresso
 from tools.esteira.pedidos import estado, ler_pedido, ler_respostas
 from tools.esteira.rastreio import rastrear
@@ -67,7 +67,11 @@ def _aviso_erro(p) -> list[str]:
 
 
 def _pendencias(p) -> str:
-    linhas = ['O que está com você'] + _aviso_erro(p)
+    linhas = ['O que está com você']
+    versao = versao_em_teste(p)  # revisão da #267: a mesma informação do painel, no começo
+    if versao:
+        linhas.append(f'Versão em teste do marco: {versao}')
+    linhas += _aviso_erro(p)
     aviso = aviso_de_coleta(p)
     if aviso:
         linhas.append(f'{aviso}.')
@@ -98,11 +102,18 @@ def _pendencias(p) -> str:
     return '\n'.join(linhas)
 
 
+SEMPRE_A_ULTIMA = 'É sempre a última versão do marco: o link só muda quando os testes passam.'
+
+
 def _testar(p) -> str:
-    linhas = ['Para testar'] + _aviso_erro(p)
+    linhas = ['Para testar']
+    versao = versao_em_teste(p)  # #261: a versão em teste do marco vem primeiro, para os dois
+    if versao:
+        linhas += [f'- Versão em teste do marco: {versao}', f'  {SEMPRE_A_ULTIMA}']
+    linhas += _aviso_erro(p)
     if p.link_falhou:  # #228: na nuvem, a consulta do link pode ser recusada; o resto aparece
         linhas.append(f'{AVISO_SEM_LINK}.')
-    achou = False
+    achou = bool(versao)
     if p.link_dia:
         linhas.append(f'- Versão do dia: {p.link_dia}')
         achou = True

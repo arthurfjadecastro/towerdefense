@@ -70,15 +70,19 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    # Um grupo por destino: a raiz e cada PR publicam em paralelo; o script
-    # resolve a corrida no push da gh-pages.
+    # Um grupo por destino: a raiz, o PR do marco (pasta teste/) e cada outro
+    # PR publicam em paralelo; o script resolve a corrida no push da gh-pages.
+    # O PR do marco é o que sai de uma branch versao-em-teste/...: publica no
+    # link fixo teste/, sem o número do PR. github.head_ref é vazio no push.
+    # A escolha de teste/ também exige PR do próprio repositório (não só o if
+    # do job): um fork com branch versao-em-teste/... nunca vira teste/.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'pages-raiz' || format('pages-pr-{0}', github.event.pull_request.number) }}
+      group: ${{ github.event_name == 'push' && 'pages-raiz' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'versao-em-teste/') && 'pages-teste' || format('pages-pr-{0}', github.event.pull_request.number)) }}
       cancel-in-progress: false
     env:
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-      DESTINO: ${{ github.event_name == 'push' && 'raiz' || format('pr-{0}', github.event.pull_request.number) }}
-      ROTULO: ${{ github.event_name == 'push' && 'main' || format('pr-{0}', github.event.pull_request.number) }}
+      DESTINO: ${{ github.event_name == 'push' && 'raiz' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'versao-em-teste/') && 'teste' || format('pr-{0}', github.event.pull_request.number)) }}
+      ROTULO: ${{ github.event_name == 'push' && 'main' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'versao-em-teste/') && 'teste' || format('pr-{0}', github.event.pull_request.number)) }}
     steps:
       # No PR, o build usa o commit da cabeça do PR (não o merge com o main),
       # para o rodapé mostrar exatamente o código publicado.
@@ -151,10 +155,14 @@ jobs:
           "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           build/web "$DESTINO" "$ROTULO ${COMMIT::7}"
 
+  # O PR do marco (branch versao-em-teste/...) não passa por aqui: o link
+  # teste/ continua no ar depois da release, até o marco seguinte publicar
+  # por cima. Para apagar teste/ à mão: publicar-pages.sh --remover teste.
   limpar:
     if: >-
       github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.head_ref, 'versao-em-teste/')
     runs-on: ubuntu-latest
     permissions:
       contents: write

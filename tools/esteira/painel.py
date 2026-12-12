@@ -9,13 +9,15 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
-from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, caminho_dos_commits,
-                                  todos_os_commits_do_pr)
+from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, ListaIncompleta,
+                                  caminho_dos_commits, todas_as_paginas, todos_os_commits_do_pr)
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
-                                  Homologacao, Problema, chave_prioridade, issues_citadas,
+                                  Homologacao, Problema, chave_prioridade, e_pr_do_marco, falta_no_pr_do_marco,
+                                  issues_citadas, ultimas_por_pessoa,
                                   label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
@@ -45,12 +47,14 @@ class Painel:
     link_falhou: bool = False  # a consulta do link de teste foi recusada ou lenta: só ele ficou de fora (#228)
     ultimo_build: dict | None = None
     build_falhou: bool = False  # a consulta do último build foi recusada ou lenta: só ele ficou de fora (#228)
+    build_do_marco: dict | None = None  # a última execução do jogo na branch do marco (#261)
+    build_do_marco_falhou: bool = False  # a consulta dela não veio (recusada, lenta ou a coleta caiu)
     erro: str | None = None
     abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
     faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
-    autorizacoes_ignoradas: set[int] = field(default_factory=set)  # `pronto-para-agente` de outra conta
+    comentarios_incompletos: set[int] = field(default_factory=set)  # PR do marco sem todos os comentários lidos
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
@@ -139,6 +143,72 @@ def nome_do_marco_atual(p: Painel) -> str | None:
     return nome_do_marco(etiqueta) if etiqueta else None
 
 
+# ---- a versão em teste do marco (#261): o link fixo e o estado da última execução do jogo ----
+ESTADO_PASSANDO = 'testes passando'
+ESTADO_FALHANDO = 'testes falhando: o link está na versão anterior'
+ESTADO_PUBLICANDO = 'publicando'
+ESTADO_SEM_BUSCA = 'estado não pôde ser buscado'  # só para consulta recusada ou erro
+ESTADO_SEM_CHECAGEM = 'sem checagem concluída'  # a consulta respondeu, mas não há execução concluída
+ESTADO_VERSAO_ANTERIOR = 'sem checagem da versão atual: o link pode estar na versão anterior'
+_CONCLUSOES_DE_FALHA = frozenset({'failure', 'timed_out', 'startup_failure'})
+
+
+def _campo(marco: dict, nome: str) -> str | None:
+    return str((marco or {}).get(nome) or '').strip() or None
+
+
+def link_do_marco(marco: dict) -> str | None:
+    """O campo `Link` de "Marco atual" no roadmap: lido do arquivo, vale até sem o GitHub (nuvem)."""
+    return _campo(marco, 'Link')
+
+
+def branch_do_marco(marco: dict) -> str | None:
+    """O campo `Branch` de "Marco atual" no roadmap (a linha única do marco)."""
+    return _campo(marco, 'Branch')
+
+
+def estado_da_execucao(execucao: dict | None, cabeca: str | None = None) -> str:
+    """O estado da versão em teste pela última execução do fluxo do jogo na branch do marco.
+
+    `cabeca`: o commit atual do PR do marco (None sem o PR aberto: não compara). Execução de outro
+    commit: não há checagem da versão atual (com o PR em conflito, o GitHub não dispara mais nada).
+    Em andamento ou na fila: publicando. Concluída: sucesso, testes passando; falha, testes falhando
+    (o link fica na versão anterior). Sem execução, ou concluída de outro jeito (cancelada, pulada):
+    sem checagem concluída."""
+    if not isinstance(execucao, dict):
+        return ESTADO_SEM_CHECAGEM
+    sha = execucao.get('head_sha')
+    if cabeca and sha and sha != cabeca:
+        return ESTADO_VERSAO_ANTERIOR
+    if execucao.get('status') != 'completed':
+        return ESTADO_PUBLICANDO if execucao.get('status') else ESTADO_SEM_CHECAGEM
+    if execucao.get('conclusion') == 'success':
+        return ESTADO_PASSANDO
+    if execucao.get('conclusion') in _CONCLUSOES_DE_FALHA:
+        return ESTADO_FALHANDO
+    return ESTADO_SEM_CHECAGEM
+
+
+def pr_do_marco_aberto(p: Painel) -> dict | None:
+    """O PR do marco entre os PRs abertos já lidos: `e_pr_do_marco` e a branch do campo `Branch`."""
+    branch = branch_do_marco(p.marco)
+    return next((pr for pr in p.prs if e_pr_do_marco(pr) and (pr.get('head') or {}).get('ref') == branch), None)
+
+
+def versao_em_teste(p: Painel) -> str | None:
+    """`<link> · <estado>` da versão em teste do marco; só o link sem o campo `Branch`; None sem `Link`."""
+    link = link_do_marco(p.marco)
+    if not link:
+        return None
+    if not branch_do_marco(p.marco):
+        return link
+    if p.build_do_marco_falhou:
+        return f'{link} · {ESTADO_SEM_BUSCA}'
+    pr = pr_do_marco_aberto(p)
+    cabeca = (pr.get('head') or {}).get('sha') if pr else None
+    return f'{link} · {estado_da_execucao(p.build_do_marco, cabeca)}'
+
+
 def coletar(gh, pessoa: str, local: bool, marco: dict) -> Painel:
     p = Painel(pessoa=pessoa, local=local, marco=marco or {})
     base = f'repos/{gh.repo}'
@@ -170,6 +240,7 @@ _ESSENCIAIS = ('prs',)
 # no lote como opcionais: recusada ou lenta, só a parte dela fica de fora, com um aviso (#228).
 AVISO_SEM_LINK = 'Link de teste não pôde ser buscado'
 AVISO_SEM_BUILD = 'Último build não pôde ser buscado'
+AVISO_COMENTARIOS_DO_MARCO = 'Não deu para ler todos os comentários do PR do marco'  # revisão da #267
 
 
 @dataclass
@@ -231,18 +302,23 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     fim: não são essenciais); depois as páginas seguintes das listas que vieram cheias."""
     restritos = sorted(LABELS_RESTRITOS)
     etiqueta = etiqueta_do_marco(p.marco)
-    caminhos = {'runs': f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main',
+    runs = f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch='
+    branch = branch_do_marco(p.marco) if link_do_marco(p.marco) else None  # sem `Link`, não há linha
+    caminhos = {'runs': f'{runs}main',
                 'pages': f'{base}/pages',
+                # a versão em teste do marco (#261): opcional, como o build da `main`
+                **({'runs_do_marco': f"{runs}{quote(branch, safe='/')}"} if branch else {}),
                 'prs': f'{base}/pulls?state=open&per_page=100',
                 'decisao': f'{base}/issues?labels=decisao&state=open&per_page=100',
                 'abertas': f'{base}/issues?state=open&per_page=100',
                 **{label: f'{base}/issues?labels={label}&state=open&per_page=100' for label in restritos}}
     if etiqueta:  # sem etiqueta de marco no roadmap: nada a consultar, a lista fica vazia
         caminhos['marco'] = f'{base}/issues?labels={etiqueta}&state=all&per_page=100'
+    opcionais = {caminhos[nome] for nome in ('pages', 'runs', 'runs_do_marco') if nome in caminhos}
     nomes = list(caminhos)
     try:
         vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA,
-                                                      opcionais={caminhos['pages'], caminhos['runs']}))), None
+                                                      opcionais=opcionais))), None
     except GitHubIndisponivel as e:
         vieram, falha = {nomes[i]: r for i, r in getattr(e, 'parcial', {}).items()}, e
     if isinstance(vieram.get('runs'), GitHubIndisponivel):  # recusada ou lenta: só o build fica de fora (#228)
@@ -250,6 +326,11 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     elif 'runs' in vieram:
         execucoes = (vieram['runs'] or {}).get('workflow_runs') or []
         p.ultimo_build = execucoes[0] if execucoes else None
+    if branch:  # recusada, lenta ou não veio (a coleta caiu antes): só o estado fica de fora
+        if isinstance(vieram.get('runs_do_marco'), GitHubIndisponivel) or 'runs_do_marco' not in vieram:
+            p.build_do_marco_falhou = True
+        else:
+            p.build_do_marco = _ultima_execucao(vieram['runs_do_marco'])
     if isinstance(vieram.get('pages'), GitHubIndisponivel):  # recusada ou lenta: só o link fica de fora (#228)
         p.link_falhou = True
     elif 'pages' in vieram:
@@ -288,6 +369,12 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     return _DaEtapa1(decisoes=listas['decisao'].itens if 'decisao' in listas else None,
                      etiquetas=({label: listas[label].itens for label in restritos}
                                 if all(label in listas for label in restritos) else None))
+
+
+def _ultima_execucao(resposta) -> dict | None:
+    """A primeira de `workflow_runs` (a mais nova); None sem execução ou com resposta estranha."""
+    execucoes = (resposta.get('workflow_runs') if isinstance(resposta, dict) else None) or []
+    return execucoes[0] if isinstance(execucoes, list) and execucoes else None
 
 
 def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
@@ -431,9 +518,27 @@ def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:
     avisos_r3: dict[int, list[str]] = {}
     for pr, comentarios in zip(precisam, cs or []):
         avisos: list[str] = []
+        incompleta = False
+        if e_pr_do_marco(pr):  # dura o marco inteiro: as homologações novas vêm depois do 100º comentário
+            comentarios, incompleta = _todos_os_comentarios(gh, base, p, pr['number'], comentarios or [])
         p.homologacoes[pr['number']] = ler_homologacoes(comentarios or [], avisos)
-        avisos_r3[pr['number']] = _avisos(avisos, pr['number'])
+        avisos_r3[pr['number']] = _avisos(avisos, pr['number']) + ([AVISO_COMENTARIOS_DO_MARCO] if incompleta else [])
     return avisos_r3
+
+
+def _todos_os_comentarios(gh, base: str, p: Painel, numero: int, primeira: list) -> tuple[list, bool]:
+    """Os comentários do PR do marco, todas as páginas. No teto de páginas (`ListaIncompleta`) ou com o
+    GitHub lento, fica o que veio, o PR é anotado como incompleto (o "Homologar" continua) e o
+    segundo valor é True quando cabe o aviso (na lentidão, o aviso de coleta já diz)."""
+    try:
+        return todas_as_paginas(gh, f'{base}/issues/{numero}/comments?per_page=100', primeira), False
+    except ListaIncompleta as e:
+        p.comentarios_incompletos.add(numero)
+        return e.itens, True
+    except GitHubLento:
+        p.comentarios_incompletos.add(numero)
+        _anotar_falta(p, HOMOLOGACOES)
+        return primeira, False
 
 
 def _pode_ter_filhos(issue: dict) -> bool:
@@ -500,8 +605,6 @@ def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> 
             via_nao = any(h.veredito == 'nao' and h.autor_login == q for h in hs)
         if not label_valido(label, q, via_veredito_nao=via_nao):
             alertas.append(f'Label {label} no #{n} foi colocado por {q} e será ignorado')
-            if label == 'pronto-para-agente':  # a mesma decisão do alerta tira a issue da fila
-                p.autorizacoes_ignoradas.add(n)
     return alertas
 
 
@@ -543,24 +646,55 @@ def _citado(texto: str, pessoa: str) -> bool:
 
 
 def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
+    """PR comum: nenhuma homologação positiva do Arthur nesta versão (a regra de antes, sem mudar)."""
     hs = p.homologacoes.get(pr['number'], [])
     versao = (pr.get('head') or {}).get('sha')  # homologação de versão anterior não conta
     return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS and versao and h.sha == versao
                    for h in hs)
 
 
+def _ultimas_da_versao_atual(p: Painel, pr: dict) -> dict[str, Homologacao]:
+    """A última homologação de cada pessoa nesta versão do PR (`ultimas_por_pessoa`, como as regras)."""
+    versao = (pr.get('head') or {}).get('sha')
+    if not versao:
+        return {}
+    return ultimas_por_pessoa([h for h in p.homologacoes.get(pr['number'], []) if h.sha == versao])
+
+
+def homologou_a_versao_atual(p: Painel, pr: dict, pessoa: str) -> bool:
+    """A última homologação da pessoa nesta versão do PR é positiva (um "não" depois do "sim" vale)."""
+    h = _ultimas_da_versao_atual(p, pr).get(pessoa)
+    return h is not None and h.veredito in POSITIVOS
+
+
 def _prs_do_john_esperando(p: Painel) -> list[dict]:
+    """PRs comuns com trabalho do John sem a homologação do Arthur na versão atual. O PR do marco
+    junta o trabalho dos dois e é homologado pelos dois na release: não entra (#261)."""
     return [pr for pr in p.prs
-            if pr.get('_origem') == 'john' and _sem_homologacao_do_arthur(p, pr)]
+            if pr.get('_origem') == 'john' and not e_pr_do_marco(pr) and _sem_homologacao_do_arthur(p, pr)]
 
 
-def _tem_criterios(corpo: str) -> bool:
-    from tools.esteira.homologacao import criterios_da_issue
-    try:
-        criterios_da_issue(corpo)
-        return True
-    except ValueError:
-        return False
+def _pr_do_marco_para_homologar(p: Painel) -> list[dict]:
+    """O PR do marco em homologação (a release) que esta pessoa ainda não homologou na versão atual
+    (#261). Sem todos os comentários lidos, não dá para saber: continua."""
+    return [pr for pr in p.prs
+            if e_pr_do_marco(pr) and 'homologacao' in _labels(pr)
+            and (pr['number'] in p.comentarios_incompletos or not homologou_a_versao_atual(p, pr, p.pessoa))]
+
+
+def _alertas_do_pr_do_marco(p: Painel) -> list[str]:
+    """As duas homologações positivas na versão atual que ainda não valem para o merge (por exemplo,
+    da mesma conta do GitHub): o motivo de `falta_no_pr_do_marco`, para ninguém achar que está pronto."""
+    out = []
+    for pr in p.prs:
+        if not e_pr_do_marco(pr) or pr['number'] in p.comentarios_incompletos:
+            continue
+        ultimas = _ultimas_da_versao_atual(p, pr)
+        if all(x in ultimas and ultimas[x].veredito in POSITIVOS for x in ('Arthur', 'John')):
+            motivo = falta_no_pr_do_marco(ultimas)
+            if motivo:
+                out.append(f"#{pr['number']} {pr.get('title', '')}: as duas homologações ainda não valem: {motivo}")
+    return out
 
 
 def _por_numero(p: Painel) -> dict[int, dict]:
@@ -628,7 +762,7 @@ def _alertas_de_dependencia(p: Painel) -> list[str]:
         if (i.get('state', 'open') == 'open' and nivel_de(i) == 'historia'
                 and 'pronto-para-agente' in _labels(i)):
             for n in bloqueios(p, i):
-                out.append(f"#{i['number']} {i.get('title', '')}: autorizada, mas depende de #{n}, {situacao}")
+                out.append(f"#{i['number']} {i.get('title', '')}: marcada como próxima, mas depende de #{n}, {situacao}")
     return out
 
 
@@ -658,7 +792,7 @@ def _alertas_de_pedidos_parados(p: Painel) -> list[str]:
 
 
 def alertas_extras(p: Painel) -> list[str]:
-    return _alertas_de_pedidos_parados(p) + _alertas_de_dependencia(p)
+    return _alertas_de_pedidos_parados(p) + _alertas_de_dependencia(p) + _alertas_do_pr_do_marco(p)
 
 
 def _ainda_nao_respondeu(p: Painel, pedido: Pedido) -> bool:
@@ -776,16 +910,15 @@ def _esperando(p: Painel) -> list[Item]:
         for pr in _prs_do_john_esperando(p):
             itens.append(_item_de_pr(p, 'Revisar o PR do John', pr, 'PR do John'))
         for pr in p.prs:
-            if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john':
+            if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john' and not e_pr_do_marco(pr):
                 itens.append(_item_de_pr(p, 'Homologar', pr, 'PR em homologação'))
+        for pr in _pr_do_marco_para_homologar(p):
+            itens.append(_item_de_pr(p, 'Homologar', pr, 'PR do marco'))
         for i in abertas:
             if i['number'] in numeros_de_pedidos(p):
                 continue
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
                 itens.append(_item_de_issue(p, 'Decidir', i))
-            if ('refinando' in _labels(i) and nivel_de(i) in ('historia', None)
-                    and _tem_criterios(i.get('body') or '') and not bloqueios(p, i)):
-                itens.append(_item_de_issue(p, 'Autorizar', i))
     elif p.pessoa == 'John':
         for i in abertas:
             if i['number'] in _pedidos_lidos_do_john(p) or _atribuida_a(p, i):
@@ -793,6 +926,8 @@ def _esperando(p: Painel) -> list[Item]:
             if (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
                     and _citado(i.get('_ultimo_comentario', ''), 'John')):
                 itens.append(_item_de_issue(p, 'Decidir', i))
+        for pr in _pr_do_marco_para_homologar(p):
+            itens.append(_item_de_pr(p, 'Homologar', pr, 'PR do marco'))
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
                 itens.append(_item_de_pr(p, 'Ajustar o seu PR', pr, 'PR em ajuste'))
@@ -800,8 +935,10 @@ def _esperando(p: Painel) -> list[Item]:
 
 
 def _para_testar(p: Painel) -> bool:
-    # link não buscado (#228): "Testar" continua, e o `testar` diz que o link não pôde ser buscado
-    return bool(p.link_dia) or p.link_falhou or any('homologacao' in _labels(pr) for pr in p.prs)
+    # link não buscado (#228): "Testar" continua, e o `testar` diz que o link não pôde ser buscado.
+    # Com o `Link` do marco no roadmap (#261), sempre há a versão em teste.
+    return (bool(p.link_dia) or p.link_falhou or bool(link_do_marco(p.marco))
+            or any('homologacao' in _labels(pr) for pr in p.prs))
 
 
 def _marco_pode_fechar(p: Painel) -> bool:
@@ -847,30 +984,32 @@ def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
     return [(e, contagem[e]) for e in [*ETAPAS, 'sem etapa'] if e in contagem]
 
 
-def _autorizadas_da_fila(p: Painel) -> list[dict]:
-    """As issues abertas autorizadas (`pronto-para-agente` posto pelo Arthur), sem `epico`, `decisao`
-    nem `bloqueado`. Autorização ignorada (posta por outra conta, como diz o alerta) não conta."""
+def _marcadas_da_fila(p: Painel) -> list[dict]:
+    """As issues abertas marcadas como próximas (`pronto-para-agente`, posta por qualquer um desde o
+    #261), sem `epico`, `decisao` nem `bloqueado`."""
     return [i for i in p.abertas
             if 'pull_request' not in i and i.get('state', 'open') == 'open'
             and 'pronto-para-agente' in _labels(i)
-            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
-            and i.get('number') not in p.autorizacoes_ignoradas]
+            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}]
 
 
 def proxima_da_fila(p: Painel) -> dict | None:
-    """A próxima atividade: a issue aberta autorizada (`pronto-para-agente`), sem `epico`, `decisao`,
+    """A próxima atividade: a issue aberta marcada (`pronto-para-agente`), sem `epico`, `decisao`,
     `bloqueado` nem dependência aberta, de maior prioridade; no empate, a de menor número (#211)."""
-    candidatas = [i for i in _autorizadas_da_fila(p) if not bloqueios(p, i)]
+    candidatas = [i for i in _marcadas_da_fila(p) if not bloqueios(p, i)]
     return min(candidatas, key=chave_prioridade, default=None)
 
 
 def _proxima_confiavel(p: Painel) -> bool:
-    """A próxima da fila só sai com quem autorizou e as dependências conferidos. Sem os alertas de
-    etiquetas, não dá para saber quem pôs `pronto-para-agente`: não sai. Se faltou outra parte da
-    coleta, `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
-    if p.erro or ALERTAS_DE_ETIQUETAS in p.faltou:
+    """A próxima da fila só sai com as dependências conferidas. Se faltou alguma parte da coleta,
+    `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma marcada tem dependência.
+    Quem pôs a etiqueta não importa mais (#261): os alertas de etiquetas não pesam aqui."""
+    if p.erro:
         return False
-    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _autorizadas_da_fila(p))
+    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _marcadas_da_fila(p))
+
+
+SEM_PROXIMA = 'nenhuma atividade marcada (dentro do marco, é só pedir)'  # #261
 
 
 def _curto(titulo: str, limite: int = 40) -> str:
@@ -899,6 +1038,9 @@ def renderizar(p: Painel) -> str:
     for pr in p.prs:
         if 'homologacao' in _labels(pr):
             linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
+    versao = versao_em_teste(p)
+    if versao:  # #261: o link fixo do marco e o estado da última execução do jogo na branch dele
+        linhas.append(f'VERSÃO EM TESTE    {versao}')
     itens = esperando(p)
     numerados = [i for i in itens if i.numero is not None]
     if numerados:
@@ -910,7 +1052,7 @@ def renderizar(p: Painel) -> str:
         if _proxima_confiavel(p):
             proxima = proxima_da_fila(p)
             texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
-                     else 'nenhuma atividade autorizada')
+                     else SEM_PROXIMA)
             linhas.append(f'PRÓXIMA DA FILA    {texto}')
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
     if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
