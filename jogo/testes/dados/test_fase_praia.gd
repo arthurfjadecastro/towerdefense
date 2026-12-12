@@ -81,12 +81,6 @@ func _ao_eixo(p: Vector2, rota: int) -> float:
 	return p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
 
 
-## A menor distância de `p` ao caminho do inimigo da rota: o eixo dela e a travessia até o portão.
-func _ao_caminho(p: Vector2, rota: int) -> float:
-	var fim := mapa.rotas[rota].fim()
-	return minf(_ao_eixo(p, rota), p.distance_to(Geometry2D.get_closest_point_to_segment(p, fim, ficha.portao)))
-
-
 func test_cada_ponto_de_torre_fica_junto_a_borda_da_rota_alvo() -> void:
 	assert_eq(ficha.pontos_de_torre.size(), ROTA_ALVO_DE_CADA_PONTO.size())
 	for k in ficha.pontos_de_torre.size():
@@ -109,16 +103,16 @@ func test_cada_ponto_de_torre_ficou_do_mesmo_lado_da_rota_alvo_em_que_estava() -
 		assert_eq(_lado(ficha.pontos_de_torre[k], alvo), _lado(antes, alvo), "ponto %d do mesmo lado da rota %d" % [k, alvo])
 
 
-func test_a_torre_base_alcanca_a_rota_alvo_e_so_ela() -> void:
+## Mudou em 12/12/2026, pedido do John (#264): o raio da torre cresceu 50% (4,5 para 6,75) e o John
+## decidiu no chat que a torre pode alcançar 2 rotas. Antes "alcança a rota alvo e só ela"; depois só
+## "alcança a rota alvo".
+func test_a_torre_base_alcanca_a_rota_alvo() -> void:
 	# O núcleo mede o alcance em linha reta, do ponto da torre ao inimigo, com o raio do nível.
 	var raio := ficha.torre.niveis[0].raio
 	for k in ficha.pontos_de_torre.size():
 		var p := ficha.pontos_de_torre[k]
 		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
 		assert_lte(_ao_eixo(p, alvo), raio, "ponto %d alcança o eixo da rota %d" % [k, alvo])
-		for rota in mapa.rotas.size():
-			if rota != alvo:
-				assert_gt(_ao_caminho(p, rota), raio, "ponto %d não alcança o caminho da rota %d" % [k, rota])
 
 
 func test_pontos_das_rotas_dentro_dos_limites() -> void:

@@ -248,11 +248,17 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# abates por fonte, antes "4, 5, 2, 0", depois "3, 5, 2, 0"; dano por fonte, antes "240.0,
 	# 890.0, 130.0, 0.0", depois "210.0, 840.0, 110.0, 0.0"; perdidas por linha do inimigo, antes
 	# "0, 6, 1", depois "0, 5, 2". Vitória e "3, 3, 1" não mudam.
+	# Mudou em 12/12/2026, pedido do John (#264): contra-ataque (#237), a tropa de corpo a corpo atingida
+	# de longe vai até o arqueiro inimigo, e vagas em fila na rota (decisão #232). Vidas, antes 17,
+	# depois 16; passos, antes 1234, depois 1044; abates, antes 10, depois 9; abates por fonte, antes
+	# "3, 5, 2, 0", depois "5, 1, 3, 0"; dano por fonte, antes "210.0, 840.0, 110.0, 0.0", depois
+	# "390.0, 510.0, 190.0, 0.0"; perdidas por linha, antes "3, 3, 1", depois "3, 2, 1"; perdidas por
+	# linha do inimigo, antes "0, 5, 2", depois "1, 3, 2". Vitória não muda.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
-	assert_eq(a.vidas, 17)
-	assert_eq(a.registro.passos, 1234)
-	assert_eq(a.registro.abates, 10)
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 5, 2, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "210.0, 840.0, 110.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 1")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 5, 2")
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.passos, 1044)
+	assert_eq(a.registro.abates, 9)
+	assert_eq(a.registro.valor_de("abates por fonte"), "5, 1, 3, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "390.0, 510.0, 190.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 2, 1")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 3, 2")

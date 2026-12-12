@@ -166,12 +166,47 @@ func test_no_portao_nenhuma_vaga_fica_atras_dele() -> void:
 		assert_true(ancora.y <= mapa.portao.y, "âncora %s" % ancora)
 
 
-## Numa rota nada muda: as fileiras seguem para trás, rumo ao castelo (na rota 0 da fase de teste, y maior).
-func test_numa_rota_as_fileiras_continuam_para_tras() -> void:
-	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 10.0), 7), [
-		Vector2(0, -15), Vector2(5.5, -15), Vector2(-5.5, -15),
-		Vector2(0, -12.5), Vector2(5.5, -12.5), Vector2(-5.5, -12.5),
-		Vector2(0, -10),
+## Mudou em 12/12/2026, pedido do John (#264; decisão #232, opção B: "sem espaço para distribuir na
+## rota, a tropa vai logo atrás; nunca pode ficar fora da rota"). Antes, numa rota, as vagas 1 e 2
+## ficavam ao lado da 0, a 5,5 u, numa rota de 2 u de largura: fora dela. Agora, quando as vagas de uma
+## fileira não cabem na largura da rota, cada tropa fica logo atrás da anterior, rumo ao castelo (na
+## rota 0 da fase de teste, y maior), no meio da rota.
+func test_numa_rota_estreita_as_tropas_ficam_uma_atras_da_outra() -> void:
+	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 10.0), 4), [
+		Vector2(0, -15), Vector2(0, -12.5), Vector2(0, -10), Vector2(0, -7.5),
+	])
+
+
+func test_numa_rota_nenhuma_tropa_fica_fora_da_rota() -> void:
+	for ancora in _ancoras_no(Posicao.na_rota(0, 10.0), 4):
+		assert_almost_eq(ancora.x, 0.0, 0.0001, "no eixo da rota 0 (x = 0): %s" % ancora)
+
+
+## Perto do fim da rota (rota 0 tem 20 u; ponto em s = 19), a fila não cabe atrás, rumo ao castelo: as
+## vagas seguintes vão para a frente do ponto, na rota, em s = 16,5 e 14, nunca dentro do castelo.
+func test_perto_do_fim_da_rota_a_fila_volta_para_a_frente_e_nao_entra_no_castelo() -> void:
+	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 19.0), 3), [
+		Vector2(0, -6), Vector2(0, -8.5), Vector2(0, -11),
+	])
+
+
+## Saindo do castelo rumo a um ponto de rota, a vaga só vale quando a tropa chega à rota: antes, em
+## fila, uma vaga alta poria o bloco dentro do castelo (vaga 11 = 27,5 u para trás).
+func test_em_fila_quem_ainda_anda_no_castelo_nao_recua_pela_vaga() -> void:
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.no_castelo(mapa.portao))
+	tropas.definir_ponto(tropa, Posicao.na_rota(0, 10.0))
+	tropa.vaga = 11
+	assert_eq(tropas.ancora(tropa), mapa.portao)
+
+
+## Com rota larga o bastante para a fileira inteira de vagas, elas continuam lado a lado.
+func test_numa_rota_larga_as_vagas_ficam_lado_a_lado() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_rota = 20.0
+	mapa = Mapa.new(fase)
+	tropas = Fabrica.tropas_sobre(fase, mapa)
+	_assert_ancoras(_ancoras_no(Posicao.na_rota(0, 10.0), 4), [
+		Vector2(0, -15), Vector2(5.5, -15), Vector2(-5.5, -15), Vector2(0, -12.5),
 	])
 
 
@@ -241,6 +276,9 @@ func test_tropa_mandada_perto_do_portao_entra_na_arrumacao_do_portao() -> void:
 func test_a_largura_da_vaga_vem_da_fase() -> void:
 	var fase := Fabrica.fase_de_teste()
 	fase.largura_da_vaga = 8.0
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): numa rota estreita as vagas ficam em fila;
+	# a rota passa a ter largura para três vagas de 8 u lado a lado. Antes 2 u (padrão), depois 24 u.
+	fase.largura_da_rota = 24.0
 	var mapa_largo := Mapa.new(fase)
 	var largas := Fabrica.tropas_sobre(fase, mapa_largo)
 	var ponto := Posicao.na_rota(0, 10.0)

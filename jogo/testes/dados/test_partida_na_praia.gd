@@ -94,10 +94,14 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# passa sem bloqueio, como antes; abates por fonte, antes "7, 13, 0, 0", depois "6, 14, 0, 0";
 	# unidades perdidas por linha, antes "0, 0, 0", depois "1, 0, 0" (uma infantaria, para a infantaria
 	# inimiga).
+	# Mudou em 12/12/2026, pedido do John (#264): vagas em fila na rota (decisão #232) e contra-ataque
+	# (#237). Os mesmos 20 abates e 15 vidas, e ninguém ataca nem passa sem bloqueio; abates por fonte,
+	# antes "6, 14, 0, 0", depois "11, 9, 0, 0";
+	# unidades perdidas por linha, antes "1, 0, 0", depois "2, 0, 0".
 	assert_eq(a.vidas, 15)
 	assert_eq(a.registro.abates, 20)
-	assert_eq(a.registro.valor_de("abates por fonte"), "6, 14, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "11, 9, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "2, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -293,12 +297,16 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# 40% mais rápido pelo raio dela. Evoluções, antes 1, depois 2; abates da torre, antes 0, depois 6;
 	# dano da torre, antes 656,4, depois 750,0 (os 6 abatidos, 125 de vida cada); continua derrota com 0
 	# vidas e chegadas "0, 20, 0", mais cedo: antes no passo 1770, depois no 1729.
-	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.relogio.passo, 1729)
-	assert_eq(a.vidas, 0)
-	assert_eq(a.registro.abates, 6)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 750.0")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 20, 0")
+	# Mudou em 12/12/2026, pedido do John (#264): torre com ataque e raio 50% maiores (11,25 por flecha,
+	# raio 6,75 na base). Deixa de ser derrota: antes derrota no passo 1729 com 0 vidas, depois em curso no
+	# passo 2000 (fim do roteiro) com 2 vidas; abates da torre, antes 6, depois 14; dano da torre, antes
+	# 750,0, depois 1983,2; chegadas, antes "0, 20, 0", depois "0, 18, 0".
+	assert_eq(a.estado, Partida.Estado.EM_CURSO)
+	assert_eq(a.relogio.passo, 2000)
+	assert_eq(a.vidas, 2)
+	assert_eq(a.registro.abates, 14)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1983.2")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

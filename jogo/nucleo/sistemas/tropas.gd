@@ -59,6 +59,30 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 	return Recusa.NENHUMA
 
 
+## Contra-ataque (#237): a tropa parada, atingida de longe pelo `atirador`, vai sozinha até ele, como na
+## ordem de ataque, mas dada pelo jogo: não conta como ordem do jogador. Só quem tem corpo a corpo vivo,
+## parada num ponto de rota, sem unidade de corpo a corpo já em luta, e com o atirador na mesma rota, no
+## trecho da rota (nunca sai da própria rota). Devolve se ela foi.
+func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
+	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
+		return false
+	var ponto := tropa.ponto_de_defesa
+	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
+		return false
+	var comprimento := _mapa.rotas[ponto.rota].comprimento
+	if atirador.s > comprimento:
+		return false
+	for unidade in tropa.unidades:
+		if unidade.alvo != 0 and unidade.ficha.e_corpo_a_corpo():
+			return false
+	var encontro := PontoDeEncontro.calcular(_mapa, tropa, atirador, _fase.velocidade_base)
+	if encontro.esta_no_castelo() or encontro.rota != ponto.rota:
+		encontro = Posicao.na_rota(ponto.rota, comprimento)
+	definir_ponto(tropa, encontro)
+	tropa.alvo_da_ordem = atirador.id
+	return true
+
+
 func quantidade_de_presets() -> int:
 	return _presets.size()
 
@@ -210,24 +234,43 @@ func no_mesmo_ponto(a: Posicao, b: Posicao) -> bool:
 ## Centro da fileira da frente da tropa no mapa: o ponto da posição atual dela mais o
 ## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
 func ancora(tropa: Tropa) -> Vector2:
+	var na_fila := _lugar_na_fila(tropa)
+	if na_fila != null:
+		return _mapa.ponto_de(na_fila)
 	var eixos := Formacao.eixos(tropa.posicao, _mapa)
 	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _deslocamento_da_vaga(tropa))
 
 
+## Numa rota estreita (decisão #232), a vaga da tropa de um ponto de rota fica na própria rota, seguindo
+## o caminho dela: `Formacao.s_da_vaga_na_rota`. Fora desse caso, null.
+func _lugar_na_fila(tropa: Tropa) -> Posicao:
+	if not _formacao.em_fila_na_rota() or tropa.ponto_de_defesa.esta_no_castelo() or tropa.posicao.esta_no_castelo():
+		return null
+	var rota := _mapa.rotas[tropa.posicao.rota]
+	return Posicao.na_rota(tropa.posicao.rota, _formacao.s_da_vaga_na_rota(tropa.posicao.s, tropa.vaga, rota.comprimento))
+
+
 ## Para quem espera no portão (o ponto de defesa é "o mesmo ponto" do portão, a regra que agrupa as
 ## vagas), as fileiras crescem para a frente, rumo às rotas, porque atrás fica o castelo (#252). Vale para
-## a comprada e para a mandada de volta ao portão. Em qualquer outro ponto, do castelo ou de uma rota, para
-## trás, como sempre.
+## a comprada e para a mandada de volta ao portão. Numa rota, nunca fora dela (decisão #232):
+## `deslocamento_da_vaga_na_rota`. Em outro ponto do castelo, para trás, como sempre.
 func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
 	if no_mesmo_ponto(tropa.ponto_de_defesa, Posicao.no_castelo(_mapa.portao)):
 		return _formacao.deslocamento_da_vaga_no_portao(tropa.vaga, _mapa)
+	if not tropa.ponto_de_defesa.esta_no_castelo():
+		# Em fila, a vaga só vale na rota (`_lugar_na_fila`); até chegar nela, o bloco anda sem recuo,
+		# senão as vagas altas ficariam dentro do castelo.
+		if _formacao.em_fila_na_rota():
+			return Vector2.ZERO
+		return _formacao.deslocamento_da_vaga_na_rota(tropa.vaga)
 	return _formacao.deslocamento_da_vaga(tropa.vaga)
 
 
 ## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas
 ## unidades que existem agora.
 func lugares(tropa: Tropa) -> PackedVector2Array:
-	var eixos := Formacao.eixos(tropa.posicao, _mapa)
+	var na_fila := _lugar_na_fila(tropa)
+	var eixos := Formacao.eixos(tropa.posicao if na_fila == null else na_fila, _mapa)
 	var centro := ancora(tropa)
 	var pontos := PackedVector2Array()
 	for local in _formacao.lugares(tropa.unidades.size()):

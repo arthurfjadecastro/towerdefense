@@ -83,8 +83,10 @@ func test_mandar_a_comprada_depois_de_um_preset_faz_o_mesmo_caminho_que_comprar_
 
 ## Duas tropas compradas e mandadas ao mesmo ponto, uma de cada vez: a segunda nasce no meio do portão
 ## (a primeira já saiu de lá), pega a vaga 1 no ponto e chega no mesmo passo. Depois da chegada, as
-## unidades das duas ficam cada uma no seu lugar, lado a lado, e não saem dele.
-func test_a_segunda_para_o_mesmo_ponto_fica_na_vaga_1_ao_lado_da_primeira() -> void:
+## unidades das duas ficam cada uma no seu lugar, uma atrás da outra na rota, e não saem dele.
+## Mudou em 12/12/2026, pedido do John (#264; decisão #232): a rota não tem largura para vagas lado a
+## lado; a vaga 1 fica logo atrás, na rota. Antes (6;−15) e (5;−15), depois (0,5;−12,5) e (−0,5;−12,5).
+func test_a_segunda_para_o_mesmo_ponto_fica_na_vaga_1_logo_atras_da_primeira() -> void:
 	var partida := Partida.new(Fabrica.fase_de_teste())
 	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
 	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), PONTO), Recusa.NENHUMA)
@@ -96,7 +98,7 @@ func test_a_segunda_para_o_mesmo_ponto_fica_na_vaga_1_ao_lado_da_primeira() -> v
 	assert_eq(_caminho(partida, segunda, 400).back(), "chegou no passo 300")
 	assert_true(partida.tropas.esta_no_ponto(primeira), "a primeira também chegou")
 	var esperadas_da_primeira: Array[Vector2] = [Vector2(0.5, -15), Vector2(-0.5, -15)]
-	var esperadas_da_segunda: Array[Vector2] = [Vector2(6.0, -15), Vector2(5.0, -15)]
+	var esperadas_da_segunda: Array[Vector2] = [Vector2(0.5, -12.5), Vector2(-0.5, -12.5)]
 	for depois in [DEPOIS_DA_CHEGADA, DEPOIS_DA_CHEGADA * 2]:
 		_rodar(partida, DEPOIS_DA_CHEGADA)
 		assert_eq(_posicoes(primeira), esperadas_da_primeira, "a primeira, %d passos depois" % depois)
@@ -144,7 +146,9 @@ func test_parar_no_ponto_poe_as_tropas_paradas_no_ponto_nas_vagas_0_1_e_2() -> v
 		assert_true(partida.tropas.esta_no_ponto(tropa), "tropa %d no ponto" % (i + 1))
 		assert_eq(PackedVector2Array(_posicoes(tropa)), partida.tropas.lugares(tropa), "tropa %d no lugar do bloco" % (i + 1))
 		retratos.append(_retrato(partida, tropa))
-	assert_eq(_posicoes(partida.tropas.em_campo[1]), [Vector2(6.0, -15), Vector2(5.0, -15)] as Array[Vector2], "a vaga 1 ao lado")
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): antes (6;−15) e (5;−15), ao lado; depois
+	# logo atrás, na rota.
+	assert_eq(_posicoes(partida.tropas.em_campo[1]), [Vector2(0.5, -12.5), Vector2(-0.5, -12.5)] as Array[Vector2], "a vaga 1 logo atrás")
 	assert_eq(partida.registro.ordens_de_movimento, 0)
 	assert_eq(partida.comandos.size(), 3, "só as três compras")
 	_rodar(partida, DEPOIS_DA_CHEGADA)

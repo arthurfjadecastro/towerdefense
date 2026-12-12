@@ -167,6 +167,11 @@ func test_tropa_no_castelo_longe_a_pe_nao_bloqueia() -> void:
 
 
 func test_tropa_na_vaga_do_lado_bloqueia_igual() -> void:
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): numa rota estreita as vagas ficam em fila;
+	# a vaga do lado só existe numa rota larga. Antes rota de 2 u, depois 20 u.
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_rota = 20.0
+	partida = Partida.new(fase)
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros())
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	assert_eq(tropa.vaga, 1)

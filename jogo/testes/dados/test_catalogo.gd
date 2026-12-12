@@ -146,11 +146,13 @@ func test_torre_do_gdd() -> void:
 	assert_eq(torre.niveis[2].custo_ouro, 300)
 
 
-func test_a_torre_tem_metade_do_raio_e_do_ataque_em_todos_os_niveis() -> void:
-	# #202 (pedido do John): metade dos valores de antes, sem arredondar. Base 15 e 9, evoluções 19 e
-	# 10,5; flechas, intervalo e custos não mudam.
+func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
+	# #202 (pedido do John): metade dos valores de antes, sem arredondar (7,5 e 4,5; evoluções 9,5 e
+	# 5,25). Mudou em 12/12/2026, pedido do John (#264): 50% a mais no ataque e no raio, sem arredondar
+	# (a ficha usa casas decimais): 7,5 x 1,5 = 11,25; 4,5 x 1,5 = 6,75; 9,5 x 1,5 = 14,25;
+	# 5,25 x 1,5 = 7,875. Flechas, intervalo e custos não mudam.
 	var niveis := Catalogo.torre().niveis
-	var esperado := [[7.5, 4.5, 2], [9.5, 5.25, 2], [9.5, 5.25, 3]]
+	var esperado := [[11.25, 6.75, 2], [14.25, 7.875, 2], [14.25, 7.875, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
@@ -188,8 +190,11 @@ func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
 ## (nível 1), 18 e 9 (nível 2), 20 e 10 (nível 3). Igual nas três linhas.
 ## Mudou no #250 (pedido do John): o abate rende o dobro do que rendia no pacote; antes 8 e 4, 9 e 5,
 ## 10 e 5; depois 16 e 8, 18 e 10, 20 e 10. Igual nas três linhas.
-func test_o_abate_rende_o_dobro_do_que_rendia_no_208() -> void:
-	var por_nivel := { 1: [16, 8], 2: [18, 10], 3: [20, 10] }
+func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
+	# Antes (#250, o dobro do #208): 16 e 8, 18 e 10, 20 e 10. Mudou em 12/12/2026, pedido do John
+	# (#264): 50% a mais, sem sobra a arredondar: 16 x 1,5 = 24, 8 x 1,5 = 12, 18 x 1,5 = 27,
+	# 10 x 1,5 = 15, 20 x 1,5 = 30.
+	var por_nivel := { 1: [24, 12], 2: [27, 15], 3: [30, 15] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))

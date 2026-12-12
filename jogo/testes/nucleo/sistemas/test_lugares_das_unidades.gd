@@ -29,21 +29,25 @@ func test_tropa_de_2_parada_na_vaga_0() -> void:
 	Ajuda.assert_pontos(self, tropas.lugares(tropa), [Vector2(0.5, -15), Vector2(-0.5, -15)])
 
 
-func test_vaga_1_fica_para_o_lado() -> void:
+func test_vaga_1_fica_logo_atras_na_rota() -> void:
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): a rota não tem largura para vagas lado
+	# a lado, então a vaga seguinte fica logo atrás, nunca fora da rota. Antes âncora (5,5; −15), depois (0; −12,5).
 	var tropa := _tropa_de(2, Posicao.na_rota(0, 10.0))
 	tropa.vaga = 1
 	var ancora := tropas.ancora(tropa)
-	assert_almost_eq(ancora.x, 5.5, 0.001)
-	assert_almost_eq(ancora.y, -15.0, 0.001)
-	Ajuda.assert_pontos(self, tropas.lugares(tropa), [Vector2(6, -15), Vector2(5, -15)])
+	assert_almost_eq(ancora.x, 0.0, 0.001)
+	assert_almost_eq(ancora.y, -12.5, 0.001)
+	Ajuda.assert_pontos(self, tropas.lugares(tropa), [Vector2(0.5, -12.5), Vector2(-0.5, -12.5)])
 
 
 func test_vaga_3_fica_atras() -> void:
 	var tropa := _tropa_de(2, Posicao.na_rota(0, 10.0))
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): a rota não tem largura para vagas lado
+	# a lado, então a vaga seguinte fica logo atrás, nunca fora da rota. Antes y −12,5, depois y −7,5 (três vagas de 2,5 atrás).
 	tropa.vaga = 3
 	var ancora := tropas.ancora(tropa)
 	assert_almost_eq(ancora.x, 0.0, 0.001)
-	assert_almost_eq(ancora.y, -12.5, 0.001)
+	assert_almost_eq(ancora.y, -7.5, 0.001)
 
 
 func test_tropa_de_7_tem_duas_fileiras() -> void:
@@ -92,13 +96,15 @@ func test_duas_tropas_de_10_no_mesmo_ponto_nao_se_sobrepoem() -> void:
 	assert_gt(menor, 0.4)
 
 
-func test_vaga_1_na_rota_1_fica_para_o_lado_do_eixo() -> void:
+func test_vaga_1_na_rota_1_fica_logo_atras_no_eixo() -> void:
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): a rota não tem largura para vagas lado
+	# a lado, então a vaga seguinte fica logo atrás, nunca fora da rota. Antes âncora (−15; −5,5), depois (−12,5; 0).
 	var tropa := _tropa_de(2, Posicao.na_rota(1, 10.0))
 	tropa.vaga = 1
 	var ancora := tropas.ancora(tropa)
-	assert_almost_eq(ancora.x, -15.0, 0.001)
-	assert_almost_eq(ancora.y, -5.5, 0.001)
-	Ajuda.assert_pontos(self, tropas.lugares(tropa), [Vector2(-15, -6), Vector2(-15, -5)])
+	assert_almost_eq(ancora.x, -12.5, 0.001)
+	assert_almost_eq(ancora.y, 0.0, 0.001)
+	Ajuda.assert_pontos(self, tropas.lugares(tropa), [Vector2(-12.5, -0.5), Vector2(-12.5, 0.5)])
 
 
 func test_blocos_de_10_nas_vagas_0_e_3_nao_se_sobrepoem() -> void:

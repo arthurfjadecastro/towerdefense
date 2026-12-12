@@ -421,7 +421,9 @@ func _rodar_como_a_tela(partida: Partida, id: int, quadros: int) -> Array[Dictio
 func test_o_arqueiro_inimigo_parado_atirando_na_rota_nao_treme_nem_anda() -> void:
 	var partida := Partida.new(fase)
 	desenho.montar(partida.mapa, fase.largura_da_rota)
-	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	# Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): infantaria atingida agora vai até
+	# ele; antes duas infantarias, depois dois arqueiros (raio 3, ele fica fora: não contra-atacam).
+	Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]), Posicao.na_rota(0, 10.0))
 	var ficha := Fabrica.inimigo(1.0)
 	ficha.linha = ARQUEIRO
 	ficha.a_distancia = true

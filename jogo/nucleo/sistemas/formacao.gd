@@ -53,6 +53,33 @@ func deslocamento_da_vaga(vaga: int) -> Vector2:
 	return Vector2(lado, fileira * _fase.profundidade_da_vaga)
 
 
+## Deslocamento local da vaga num ponto de rota (decisão #232, opção B: "sem espaço para distribuir na
+## rota, a tropa vai logo atrás; nunca pode ficar fora da rota"). Se a fileira inteira de vagas cabe na
+## largura da rota, como `deslocamento_da_vaga`; senão, uma tropa atrás da outra, no meio da rota.
+func deslocamento_da_vaga_na_rota(vaga: int) -> Vector2:
+	if not em_fila_na_rota():
+		return deslocamento_da_vaga(vaga)
+	return Vector2(0, vaga * _fase.profundidade_da_vaga)
+
+
+## A fileira inteira de vagas não cabe na largura da rota: as tropas de um ponto de rota ficam em fila.
+func em_fila_na_rota() -> bool:
+	return _fase.vagas_por_fileira * _fase.largura_da_vaga > _fase.largura_da_rota
+
+
+## Em fila numa rota de `comprimento`, onde fica (distância percorrida) a vaga de quem está em `s`: cada
+## vaga `profundidade_da_vaga` mais para trás, rumo ao castelo, seguindo as curvas da rota. As que não
+## cabem antes do fim da rota vão para a frente do ponto, depois da vaga 0, sem sair da rota (#232).
+func s_da_vaga_na_rota(s: float, vaga: int, comprimento: float) -> float:
+	var passo := _fase.profundidade_da_vaga
+	if passo <= 0.0:
+		return s
+	var cabem_atras := floori(maxf(comprimento - s, 0.0) / passo + 0.000001)
+	if vaga <= cabem_atras:
+		return s + vaga * passo
+	return maxf(s - (vaga - cabem_atras) * passo, 0.0)
+
+
 ## Deslocamento local da vaga de quem espera no portão do `mapa` (#252): as fileiras crescem para a frente
 ## (y local negativo, rumo às rotas), porque atrás do portão fica o castelo. As vagas das fileiras que cabem
 ## na frente do portão (`fileiras_na_frente_do_portao`) ficam como nas rotas, de `vagas_por_fileira` em

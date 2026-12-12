@@ -54,7 +54,9 @@ func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	# Mudou no #202: torre com metade do ataque; antes 4,0 s, depois 8,0 s.
 	# Mudou no #209: a torre não muda, mas o caso base ganhou +25% de vida (100 para 125); antes 8,0 s,
 	# depois 10,0 s.
-	_meta_a_refazer(tempo, 10.0, "3 a 4 s", 202)
+	# Mudou em 12/12/2026, pedido do John (#264): ataque da torre 50% maior (7,5 para 11,25 por flecha);
+	# antes 10,0 s, depois 7,0 s.
+	_meta_a_refazer(tempo, 7.0, "3 a 4 s", 202)
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:

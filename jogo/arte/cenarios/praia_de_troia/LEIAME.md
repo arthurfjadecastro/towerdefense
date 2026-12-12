@@ -3,14 +3,14 @@
 As artes do mapa pintado da fase `praia_de_troia` (o nome da pasta é o `id` da fase). Arte aprovada em 11/12/2026, feita no PixelLab e por roteiros, em seis lotes.
 
 - **As fontes e os roteiros ficam fora do repositório**, em `C:/sistemas/arte-pixellab/mapa-vale/` na máquina de quem gera a arte: um diretório por lote (`lote1/` a `lote6/`), os relatórios de cada lote (`loteN/RELATORIO.md`), o registro de cada chamada ao PixelLab, com o prompt, o job e o custo (`t00/registro-de-geracao.md`), e a câmera de referência (`prototipo/camera_3000.json`).
-- Aqui ficam só as cópias que o jogo lê. Os arquivos foram copiados sem mudança: o md5 de cada um é o mesmo da fonte.
+- Aqui ficam só as cópias que o jogo lê. Os arquivos foram copiados sem mudança: o md5 de cada um é o mesmo da fonte. A exceção é o `chao.png`, repintado aqui em 12/12/2026 (seção "Campo aberto do castelo"); o md5 da fonte, antes da repintura, era `f2089170a3d2b96f0f06948e8c035ce5` (741.193 B).
 - Os `.json` das fontes não entram no projeto. Os números deles vão para o recurso do cenário: `lote6/textura_chao_lote6.png.json` (o retângulo do chão), `lote5/mascara_agua.json` (as três rampas da água), `prototipo/camera_3000.json` (a câmera do shader da água), `lote4/enfeites_lote3.json` (os enfeites) e `lote6/disco_sprite.json` (o disco).
 
 ## Arquivos
 
 | Arquivo | Medida | Formato do PNG | Disco | md5 | Fonte |
 |---|---|---|---|---|---|
-| `chao.png` | 760×2040 | RGBA | 741.193 B | `f2089170a3d2b96f0f06948e8c035ce5` | `lote6/textura_chao_lote6.png` |
+| `chao.png` | 760×2040 | RGBA | 786.051 B | `47f04bc29a17597a0d92f2493ae4646d` | `lote6/textura_chao_lote6.png`, repintada no campo do castelo (abaixo) |
 | `castelo.png` | 163×69 | RGBA | 14.885 B | `3fed1cd3b4c642afbe26c40394ad8a58` | `lote6/K4_castelo_163x69.png` |
 | `disco_do_ponto_de_torre.png` | 38×38 | RGBA | 834 B | `f898b4e388c487e2148e37f54b7254eb` | `lote6/disco_ponto_de_torre_chao_38x38.png` |
 | `tocha.png` | 24×40 | RGBA | 797 B | `5ef61205ab0545b3207e5cb31870a6d6` | `lote3/T1_tocha_24x40.png` |
@@ -46,7 +46,17 @@ Os códigos (L6-K4 e outros) são as linhas de `t00/registro-de-geracao.md`. A c
 - **`agua_mascara.png`** (lote 5; feito por roteiro, sem geração). `mascara_agua.py`, sobre a pintura do lote 4 (o L6-D1 não tocou em nenhum pixel de água, então a máscara continua valendo).
 - **`agua_rio.png`, `agua_queda.png`** (lote 5; feitos por roteiro, sem geração). `gerar_ladrilho.py`, semente 7 (`python gerar_ladrilho.py 7`).
 
-## Importação
+## Campo aberto do castelo (12/12/2026, pedido do John, #264)
+
+Pedido: a área do raio do castelo é um campo aberto; as rotas terminam na borda do raio (a regra já valia: `test_fase_praia.gd` confere que o fim de cada rota fica no círculo de raio 20 em volta de (0; 36)). A pintura tinha as três estradas entrando no círculo até o portão; elas foram trocadas por grama, só dentro do círculo. Nenhuma geração nova no PixelLab: foi feito por roteiro, sobre o `chao.png` do lote 6, e a fonte fora do repositório **não** tem esta mudança (quem refizer a projeção precisa repetir a repintura).
+
+Como foi feito (Python com Pillow):
+- o círculo no `chao.png`: 12,704 px por u nos dois eixos (760 px por 59,8238 u; 2040 px por 160,5798 u), centro (379,89; 1989,58) px, raio 254,08 px;
+- a terra: pixel com R − B > 55, G < 0,78 × R e R > 120, dentro do círculo e fora do calçamento do portão (x de 266 a 492, y a partir de 1899); fica só o maior pedaço ligado (as três estradas e a junção), sem pedrinhas e flores soltas;
+- a máscara cresce 7 px, encolhe 5 e cresce 5 (fecha os sulcos e pega a borda escura da estrada), e é cortada de novo no círculo e no calçamento;
+- cada pixel da máscara recebe a grama de um retalho de 84×84 da própria pintura, de (168; 1892), dentro do círculo, repetido em espelho (sem emenda entre os retalhos): 26.955 pixels trocados.
+
+
 
 Todas as artes: `compress/mode=0` (sem perda), `mipmaps/generate=false`, `detect_3d/compress_to=0` e nenhum lado maior que 2048. O `compress_to=0` tem de ser explícito: o padrão (1) troca a textura para compressão de GPU quando ela aparece num material 3D salvo, e isso estraga as cores da pintura e os números da máscara.
 

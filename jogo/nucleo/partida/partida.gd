@@ -91,7 +91,9 @@ func avancar_passo() -> void:
 	torres.disparar()
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
-	_avisar_as_flechadas(projeteis.avancar(_indices))
+	var chegaram := projeteis.avancar(_indices)
+	_avisar_as_flechadas(chegaram)
+	_contra_atacar(chegaram)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
@@ -110,6 +112,21 @@ func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 		var atirador: int = projetil.atirador if _indices.inimigo_por_id.has(projetil.atirador) else 0
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
 		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
+
+
+## Contra-ataque (#237): a tropa da unidade atingida por flecha de arqueiro inimigo vivo vai até ele
+## (`Tropas.contra_atacar`) e deixa a luta de antes, como na ordem de ataque. Não é comando do jogador.
+func _contra_atacar(chegaram: Array[Projetil]) -> void:
+	for projetil in chegaram:
+		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
+			continue
+		var atirador: Inimigo = _indices.inimigo_por_id.get(projetil.atirador)
+		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
+		if atirador == null or atirador.vida <= 0.0 or unidade == null:
+			continue
+		var tropa := tropas.por_id(unidade.tropa)
+		if tropa != null and tropas.contra_atacar(tropa, atirador):
+			combate.soltar_tropa(tropa, inimigos)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:

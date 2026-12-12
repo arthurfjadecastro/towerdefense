@@ -103,13 +103,8 @@ func atualizar(avisos: AvisosDoCombate, partida: Partida, desenho_de_inimigos: D
 		if _travessias[rota].visible != acesa:
 			_travessias[rota].visible = acesa
 			visibilidades_gravadas += 1
-	var pontos := avisos.linhas(partida, desenho_de_inimigos)
-	_em_uso = pontos.size() / 2
-	for i in _em_uso:
-		_posicionar(_linha(i), pontos[2 * i], pontos[2 * i + 1])
-	for i in range(_em_uso, _linhas.size()):
-		if _linhas[i].visible:
-			_linhas[i].visible = false
+	# A linha até o atirador saiu (pedido do John, 12/12/2026, #264): o aviso da tropa sob flechas é o
+	# número dela em vermelho (`DesenhoDeTropas`).
 
 
 func marcador_visivel() -> bool:

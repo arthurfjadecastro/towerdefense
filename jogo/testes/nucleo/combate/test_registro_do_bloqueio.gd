@@ -20,7 +20,12 @@ var partida: Partida
 
 
 func before_each() -> void:
-	partida = Partida.new(Fabrica.fase_de_teste())
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): numa rota estreita as vagas de um ponto ficam
+	# em fila, na rota. Estas cenas põem tropas "na vaga do lado", fora do caminho de quem passa: a rota de
+	# teste passa a ter largura para três vagas lado a lado. Antes 2 u, depois 20 u.
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_rota = 20.0
+	partida = Partida.new(fase)
 
 
 func _ate_a_chamada(chamada: int) -> void:
