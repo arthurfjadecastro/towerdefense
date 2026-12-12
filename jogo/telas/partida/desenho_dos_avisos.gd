@@ -7,14 +7,16 @@ extends Node3D
 ## Sem MultiMesh (ver `DesenhoDeInimigos`).
 ##
 ## O vermelho tem quase a luminância da terra do mapa pintado (#255): o marcador, a travessia e a linha
-## ganham uma borda vermelho-escura de fora (`ContornoEscuro`), que aparece sobre a grama, a terra e a água.
+## ganham uma borda vermelho-escura de fora, na mesma malha da peça (`ContornoEscuro`), que aparece sobre
+## a grama, a terra e a água.
 
 const COR := Color(1, 0.3, 0.25)
 const COR_DA_TRAVESSIA := Color(1, 0.3, 0.25, 0.85)
 const RAIO_DO_MARCADOR := 2.0
 const ESPESSURA := 0.02
-## Alturas do centro das peças: a travessia acima das faixas das rotas e abaixo do marco do portão
-## (0,07); o marcador e a linha acima dele.
+## Alturas do centro das peças: a travessia acima das faixas das rotas e, com o alto em 0,07, abaixo do
+## marco do portão (o disco liso tem o alto em 0,08; o aro, com cenário, fica em 0,075); o marcador e a
+## linha acima dele.
 const Y_DA_TRAVESSIA := 0.06
 const Y_DO_MARCADOR := 0.085
 const Y_DA_LINHA := 0.09
@@ -33,10 +35,8 @@ var _marcador: MeshInstance3D
 var _texto: Label3D
 var _travessias: Array[MeshInstance3D] = []
 var _linhas: Array[MeshInstance3D] = []
-var _malha_da_linha: BoxMesh
+var _malha_da_linha: ArrayMesh
 var _material_da_linha: StandardMaterial3D
-var _malha_da_borda_da_linha: ArrayMesh
-var _material_da_borda: StandardMaterial3D
 var _versao_vista := -1
 ## Quantas linhas estão em uso e quantas posições de linha foram gravadas (os testes conferem).
 var _em_uso := 0
@@ -54,16 +54,14 @@ func montar(fase: FichaFase) -> void:
 	_linhas.clear()
 	_versao_vista = -1
 	_em_uso = 0
-	_material_da_borda = ContornoEscuro.material(COR_DA_BORDA)
 	var disco := CylinderMesh.new()
 	disco.top_radius = RAIO_DO_MARCADOR
 	disco.bottom_radius = RAIO_DO_MARCADOR
 	disco.height = ESPESSURA
 	disco.radial_segments = 32
 	disco.rings = 1
-	_marcador = _peca("MarcadorDeVida", disco, COR, Vector3(fase.portao.x, Y_DO_MARCADOR, fase.portao.y))
-	ContornoEscuro.em(_marcador, ContornoEscuro.anel(RAIO_DO_MARCADOR, RAIO_DO_MARCADOR + ContornoEscuro.LARGURA),
-			_material_da_borda, ESPESSURA / 2.0)
+	_marcador = _peca("MarcadorDeVida", ContornoEscuro.disco_com_borda(disco, COR, COR_DA_BORDA), false,
+			Vector3(fase.portao.x, Y_DO_MARCADOR, fase.portao.y))
 	_texto = Label3D.new()
 	_texto.name = "TextoDoMarcador"
 	_texto.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -79,18 +77,15 @@ func montar(fase: FichaFase) -> void:
 	add_child(_texto)
 	for rota in fase.rotas.size():
 		var fim := fase.rotas[rota][fase.rotas[rota].size() - 1]
-		var faixa := BoxMesh.new()
-		faixa.size = Vector3(fase.largura_da_rota, ESPESSURA, fim.distance_to(fase.portao))
-		var peca := _peca("TravessiaVermelha%d" % rota, faixa, COR_DA_TRAVESSIA,
+		var faixa := ContornoEscuro.caixa_com_trilhos(
+				Vector3(fase.largura_da_rota, ESPESSURA, fim.distance_to(fase.portao)), COR_DA_TRAVESSIA, COR_DA_BORDA)
+		var peca := _peca("TravessiaVermelha%d" % rota, faixa, true,
 				Vector3((fim.x + fase.portao.x) / 2.0, Y_DA_TRAVESSIA, (fim.y + fase.portao.y) / 2.0))
 		peca.rotation.y = atan2(fase.portao.x - fim.x, fase.portao.y - fim.y)
-		ContornoEscuro.em(peca, ContornoEscuro.trilhos(faixa.size.x, faixa.size.z), _material_da_borda, ESPESSURA / 2.0)
 		_travessias.append(peca)
-	_malha_da_linha = BoxMesh.new()
-	_malha_da_linha.size = Vector3(LARGURA_DA_LINHA, ESPESSURA, 1.0)
-	_material_da_linha = material_sem_luz(COR)
-	# Com 1 u de comprimento, como a malha da linha: a escala de cada linha estica a borda junto.
-	_malha_da_borda_da_linha = ContornoEscuro.trilhos(LARGURA_DA_LINHA, 1.0)
+	# 1 u de comprimento: cada linha estica a malha (e a borda junto) pela escala.
+	_malha_da_linha = ContornoEscuro.caixa_com_trilhos(Vector3(LARGURA_DA_LINHA, ESPESSURA, 1.0), COR, COR_DA_BORDA)
+	_material_da_linha = ContornoEscuro.material()
 
 
 ## O marcador, o texto e as travessias só mudam quando um aviso nasce ou some; as linhas seguem a
@@ -161,28 +156,25 @@ func _linha(indice: int) -> MeshInstance3D:
 		nova.material_override = _material_da_linha
 		nova.visible = false
 		add_child(nova)
-		ContornoEscuro.em(nova, _malha_da_borda_da_linha, _material_da_borda, ESPESSURA / 2.0)
 		_linhas.append(nova)
 	return _linhas[indice]
 
 
-func _peca(nome: String, malha: PrimitiveMesh, cor: Color, posicao: Vector3) -> MeshInstance3D:
+func _peca(nome: String, malha: Mesh, translucida: bool, posicao: Vector3) -> MeshInstance3D:
 	var no := MeshInstance3D.new()
 	no.name = nome
 	no.mesh = malha
-	no.material_override = material_sem_luz(cor)
+	no.material_override = ContornoEscuro.material(translucida)
 	no.position = posicao
 	no.visible = false
 	add_child(no)
 	return no
 
 
-## O material dos avisos: sem luz e, com alfa abaixo de 1, transparente. O `AquecimentoDosMateriais`
-## usa o mesmo, para compilar o shader da travessia antes da luta.
+## O material dos avisos (o das peças com contorno, `ContornoEscuro.material`) com a `cor` de albedo e,
+## com alfa abaixo de 1, transparente. O `AquecimentoDosMateriais` usa o mesmo, para compilar o shader da
+## travessia antes da luta.
 static func material_sem_luz(cor: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var material := ContornoEscuro.material(cor.a < 1.0)
 	material.albedo_color = cor
-	if cor.a < 1.0:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return material

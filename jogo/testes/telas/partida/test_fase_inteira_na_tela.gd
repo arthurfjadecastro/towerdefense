@@ -61,12 +61,10 @@ const QUADROS_PARADO := 5
 ## ficam fora desta conta: são uma reserva que cresce até o pico de uso, e o pico muda com o equilíbrio;
 ## o teste soma as criadas e confere que não passam do pico amostrado (`Picos.linhas_ate_o_atirador`). Um
 ## nó a mais do que isso no fim é nó sem dono.
-## Mudou no #255 (tarefa 4, legibilidade sobre o mapa pintado): cada traço, cada faixa do caminho e cada
-## linha até o atirador ganhou um filho, o contorno escuro dele (`ContornoEscuro`), criado junto e
-## reaproveitado junto. Antes 26 + 6 - 1 = 31; agora 2 × 26 + 2 × 6 - 1 = 63, e cada linha conta 2 nós.
-const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 63
-## Os nós de cada linha até o atirador: ela e a borda dela.
-const NOS_POR_LINHA_ATE_O_ATIRADOR := 2
+## No #255 (legibilidade sobre o mapa pintado) o traço, a faixa e a linha ganharam um contorno escuro, mas
+## na mesma malha da peça (`ContornoEscuro`, cor por vértice): cada um continua sendo um nó, e a conta
+## continua 26 + 6 - 1 = 31.
+const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 31
 
 var _vp: SubViewport
 
@@ -660,7 +658,7 @@ func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> 
 	var j: Jogo = await _jogo_pronto()
 	var linhas := j.avisos_no_fim - j.avisos_no_comeco
 	var crescimento := CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES + j.tela.partida.registro.torres_construidas
-	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + crescimento + linhas * NOS_POR_LINHA_ATE_O_ATIRADOR,
+	assert_lte(j.fora_das_reservas_no_fim, j.fora_das_reservas_no_comeco + crescimento + linhas,
 			"nós fora das reservas: %d no começo, %d no fim, %d linhas até o atirador" % [j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim, linhas])
 	assert_lte(linhas, j.picos.linhas_ate_o_atirador, "linhas até o atirador até o pico de linhas visíveis")
 	assert_gt(j.picos.limite_dos_inimigos(), 0, "a partida teve inimigos")

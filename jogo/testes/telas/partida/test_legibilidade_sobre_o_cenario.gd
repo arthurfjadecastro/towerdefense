@@ -1,11 +1,13 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # O que se desenha por cima do mapa pintado continua legível (#255, tarefa 4). A regra: a cor que carrega
 # a informação, ou o contorno dela, tem razão de contraste de pelo menos 3 para 1 (WCAG 2) contra cada
-# fundo de referência da pintura; o texto da barra do topo, 4,5 para 1 contra a faixa dele sobre cada
-# fundo. Uma peça translúcida (véu) vale pela mistura dela sobre o fundo, ou pelo aro dela. As cores são
-# lidas do código (constantes e nós montados), não digitadas aqui.
+# fundo de referência da pintura; o texto da barra do topo, 4,5 para 1 contra o contorno dele (que o isola
+# de qualquer fundo; a faixa atrás é só apoio). Uma peça translúcida (véu) vale pela mistura dela sobre o
+# fundo, ou pelo aro dela. As cores são lidas do código (constantes, nós montados e as cores por vértice
+# das malhas), não digitadas aqui.
 
 const Contraste := preload("res://testes/apoio/contraste.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 ## Os fundos de referência da pintura (levantamento, seção C; a cachoeira e a pedra do alto do mapa, para a
@@ -24,10 +26,35 @@ const FUNDOS_DO_TOPO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "cachoei
 const MINIMO := 3.0
 const MINIMO_DO_TEXTO := 4.5
 ## O escudo azul no alto do arco do portão, em linhas de `castelo.png` (de cima, a partir de 0): da 18 à 25.
+## O marco do portão fica por cima do alto da travessia vermelha do aviso e do caminho da ordem, que passam
+## por ele: com cenário (o aro, plano) e sem cenário (o disco liso). Lido das constantes e do nó montado.
+func test_o_marco_do_portao_fica_acima_da_travessia_do_aviso_e_do_caminho() -> void:
+	var travessia := DesenhoDosAvisos.Y_DA_TRAVESSIA + DesenhoDosAvisos.ESPESSURA / 2.0
+	var caminho := DesenhoDaSelecao.Y_DO_CAMINHO + DesenhoDaSelecao.ESPESSURA / 2.0
+	var sem_cenario := FaseDeEnsaio.praia()
+	sem_cenario.id = &"praia_sem_cenario"
+	for fase: FichaFase in [_fase(), sem_cenario]:
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1080, 1920)
+		add_child_autofree(vp)
+		var vista := VistaDoMapa.new()
+		vp.add_child(vista)
+		vista.montar(fase, Mapa.new(fase))
+		var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
+		var alto := marco.global_position.y + marco.mesh.get_aabb().end.y
+		var nome := "com cenário" if vista.cenario != null else "sem cenário"
+		gut.p("marco %s: alto %.3f; travessia %.3f; caminho %.3f" % [nome, alto, travessia, caminho])
+		assert_gt(alto, travessia + FOLGA_DE_ALTURA, "o marco (%s) acima da travessia do aviso" % nome)
+		assert_gt(alto, caminho + FOLGA_DE_ALTURA, "o marco (%s) acima do caminho da ordem" % nome)
+
+
 ## A tinta da etiqueta `Castelo` não pode subir nele.
 const ULTIMA_LINHA_DO_ESCUDO := 25
 ## Folga, em linhas da arte, entre o escudo e o alto da tinta da etiqueta.
 const FOLGA_DO_ESCUDO := 1.0
+## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
+## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
+const FOLGA_DE_ALTURA := 0.001
 
 var _vp: SubViewport
 
@@ -72,33 +99,20 @@ func _tela() -> TelaPartida:
 	return tela
 
 
-## A cor do material de uma peça (o do nó ou o da malha).
-func _cor_do_material(no: MeshInstance3D) -> Color:
-	var material := no.material_override as StandardMaterial3D
-	if material == null and no.mesh is PrimitiveMesh:
-		material = (no.mesh as PrimitiveMesh).material as StandardMaterial3D
-	if material == null and no.mesh != null and no.mesh.get_surface_count() > 0:
-		material = no.mesh.surface_get_material(0) as StandardMaterial3D
-	return material.albedo_color
-
-
-## As cores de uma peça: a dela e as do contorno e do aro, se ela tem.
+## As cores de uma peça, como aparecem: a albedo do material vezes cada cor por vértice da malha (o miolo,
+## o contorno, o aro: `ContornoEscuro`); sem cor por vértice, só a albedo. Uma malha pronta do Godot
+## (`PrimitiveMesh`) pode trazer o material nela.
 func _cores_da_peca(peca: MeshInstance3D) -> Array[Color]:
-	var cores: Array[Color] = [_cor_do_material(peca)]
-	for nome in ["Contorno", "Aro"]:
-		var filho := peca.get_node_or_null(nome) as MeshInstance3D
-		if filho != null:
-			cores.append(_cor_do_material(filho))
-	return cores
-
-
-## As cores de todas as superfícies da malha (o marco do portão em aro tem mais de uma).
-func _cores_das_superficies(peca: MeshInstance3D) -> Array[Color]:
-	if peca.mesh is PrimitiveMesh:
-		return [_cor_do_material(peca)]
+	var material := peca.material_override as StandardMaterial3D
+	if material == null and peca.mesh is PrimitiveMesh:
+		material = (peca.mesh as PrimitiveMesh).material as StandardMaterial3D
+	var albedo := material.albedo_color
+	var arrays := peca.mesh.surface_get_arrays(0) if peca.mesh is ArrayMesh else []
+	if arrays.is_empty() or arrays[Mesh.ARRAY_COLOR] == null or not material.vertex_color_use_as_albedo:
+		return [albedo]
 	var cores: Array[Color] = []
-	for i in peca.mesh.get_surface_count():
-		cores.append((peca.mesh.surface_get_material(i) as StandardMaterial3D).albedo_color)
+	for cor in ContornoEscuro.cores(peca.mesh):
+		cores.append(albedo * cor)
 	return cores
 
 
@@ -154,14 +168,9 @@ func _elementos_do_mapa() -> Array:
 	lista.append(["travessia que pisca", _cores_da_peca(avisos.get_node("TravessiaVermelha0")), FUNDOS_DO_CHAO])
 	lista.append(["linha até o atirador", _cores_da_peca(avisos._linha(0)), FUNDOS_DO_CHAO])
 
-	var constantes := BarrasDeVida.new()
-	var mapa_de_constantes: Dictionary = constantes.get_script().get_script_constant_map()
-	constantes.free()
-	var contorno_da_barra: Array[Color] = []
-	if mapa_de_constantes.has("COR_DO_CONTORNO"):
-		contorno_da_barra.append(mapa_de_constantes["COR_DO_CONTORNO"])
-	lista.append(["barra de vida do jogador", [BarrasDeVida.COR_DO_JOGADOR] + contorno_da_barra, FUNDOS_DO_CHAO])
-	lista.append(["barra de vida do inimigo", [BarrasDeVida.COR_DO_INIMIGO] + contorno_da_barra, FUNDOS_DO_CHAO])
+	assert_gt(BarrasDeVida.LARGURA_DO_CONTORNO, 0.0, "a barra de vida tem contorno")
+	lista.append(["barra de vida do jogador", [BarrasDeVida.COR_DO_JOGADOR, BarrasDeVida.COR_DO_CONTORNO], FUNDOS_DO_CHAO])
+	lista.append(["barra de vida do inimigo", [BarrasDeVida.COR_DO_INIMIGO, BarrasDeVida.COR_DO_CONTORNO], FUNDOS_DO_CHAO])
 	return lista
 
 
@@ -197,39 +206,46 @@ func test_o_marco_do_portao_e_a_etiqueta_castelo_aparecem_sobre_a_pintura() -> v
 	assert_not_null(vista.cenario, "a praia tem cenário")
 	var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
 	var tabela := PackedStringArray()
-	tabela.append(_conferir("marco do portão", _cores_das_superficies(marco), FUNDOS_DO_MARCO, MINIMO))
+	tabela.append(_conferir("marco do portão", _cores_da_peca(marco), FUNDOS_DO_MARCO, MINIMO))
 	tabela.append(_conferir("etiqueta Castelo", _cores_do_rotulo(vista.etiqueta_do_castelo), FUNDOS_DO_CHAO, MINIMO))
 	gut.p("\n".join(tabela))
 
 
-## A barra do topo: o texto (normal, as vidas em vermelho e o aviso da pausa tática) sobre a faixa dela, e
-## a faixa sobre cada fundo do alto do mapa. Sem faixa, o texto fica direto sobre o fundo.
-func test_o_texto_da_barra_do_topo_aparece_sobre_a_faixa_dela() -> void:
+## A barra do topo: cada texto (Vidas, Comida, Ouro, a linha da onda, as vidas em vermelho e o aviso da
+## pausa tática) tem contorno, e a cor dele contra a do contorno dá 4,5 para 1 ou mais: o contorno o isola
+## de qualquer fundo do alto do mapa. A faixa atrás é só apoio (a tabela mostra, para informação, o texto
+## sobre a faixa misturada a cada fundo).
+func test_o_texto_da_barra_do_topo_tem_contorno_que_o_separa_do_fundo() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	var faixa := Color(0, 0, 0, 0)
-	if barra.has_method("cor_da_faixa"):
-		faixa = barra.cor_da_faixa()
-	assert_gt(faixa.a, 0.0, "a barra tem faixa")
+	var faixa := barra.cor_da_faixa()
 	var onda := tela.get_node("%Onda") as Label
-	var textos := {
-		"Vidas, Comida e Ouro": (tela.get_node("%Vidas") as Label).get_theme_color("font_color"),
-		"linha da onda": onda.get_theme_color("font_color"),
-	}
-	barra.destacar_vidas(true)
-	textos["vidas que caíram"] = barra.cor_das_vidas()
-	barra.mostrar_o_aviso(BarraDoTopo.Aviso.PAUSA_TATICA, true)
-	textos["aviso da pausa tática"] = onda.get_theme_color("font_color")
+	var rotulos := {}
+	for nome in ["Vidas", "Comida", "Ouro"]:
+		rotulos[nome] = tela.get_node("%" + nome) as Label
+	rotulos["linha da onda"] = onda
 	var tabela := PackedStringArray()
-	for nome: String in textos:
-		var linha := "%-30s" % nome
-		for chave: String in FUNDOS_DO_TOPO:
-			var por_tras := Contraste.sobre(faixa, FUNDOS_DO_TOPO[chave])
-			var valor := Contraste.razao(textos[nome], por_tras)
-			linha += "  %s %5.2f" % [chave, valor]
-			assert_true(valor >= MINIMO_DO_TEXTO, "%s sobre %s: %.2f (mínimo 4,5)" % [nome, chave, valor])
-		tabela.append(linha)
-	gut.p("Texto da barra do topo sobre a faixa:\n" + "\n".join(tabela))
+	for nome: String in rotulos:
+		tabela.append(_conferir_o_texto(nome, rotulos[nome], faixa))
+	barra.destacar_vidas(true)
+	tabela.append(_conferir_o_texto("vidas que caíram", rotulos["Vidas"], faixa))
+	barra.mostrar_o_aviso(BarraDoTopo.Aviso.PAUSA_TATICA, true)
+	tabela.append(_conferir_o_texto("aviso da pausa tática", onda, faixa))
+	gut.p("Texto da barra do topo (contra o contorno; sobre a faixa em cada fundo, só informação):\n"
+			+ "\n".join(tabela))
+
+
+func _conferir_o_texto(nome: String, rotulo: Label, faixa: Color) -> String:
+	var cor := rotulo.get_theme_color("font_color")
+	var contorno := rotulo.get_theme_color("font_outline_color")
+	var largura := rotulo.get_theme_constant("outline_size")
+	assert_gt(largura, 0, "%s tem contorno" % nome)
+	var valor := Contraste.razao(cor, contorno)
+	assert_true(valor >= MINIMO_DO_TEXTO, "%s contra o contorno: %.2f (mínimo 4,5)" % [nome, valor])
+	var linha := "%-26s contorno %2d px %5.2f |" % [nome, largura, valor]
+	for chave: String in FUNDOS_DO_TOPO:
+		linha += "  %s %5.2f" % [chave, Contraste.razao(cor, Contraste.sobre(faixa, FUNDOS_DO_TOPO[chave]))]
+	return linha
 
 
 ## A faixa cobre os textos, fica dentro da barra (não cresce sobre o mapa) e não passa por baixo dos botões.

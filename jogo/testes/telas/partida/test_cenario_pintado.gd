@@ -576,15 +576,23 @@ func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	assert_true(marco.is_visible_in_tree(), "o marco do portão à vista")
 	assert_almost_eq(marco.global_position.x, fase.portao.x, 0.0001)
 	assert_almost_eq(marco.global_position.z, fase.portao.y, 0.0001)
-	assert_almost_eq(marco.global_position.y, VistaDoMapa.Y_DO_MARCO_DO_PORTAO, 0.00001)
-	var cores: Array[Color] = []
+	assert_almost_eq(marco.global_position.y, VistaDoMapa.Y_DO_ARO_DO_MARCO_DO_PORTAO, 0.00001)
+	assert_eq(marco.mesh.get_surface_count(), 1, "uma superfície, a cor por vértice")
+	# As faixas de fora para dentro: a cor muda duas vezes.
+	var faixas: Array[Color] = []
 	var raio_de_fora := 0.0
-	for i in marco.mesh.get_surface_count():
-		cores.append((marco.mesh.surface_get_material(i) as StandardMaterial3D).albedo_color)
-		for vertice: Vector3 in marco.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-			raio_de_fora = maxf(raio_de_fora, Vector2(vertice.x, vertice.z).length())
-	assert_eq(cores, [ContornoEscuro.COR, VistaDoMapa.COR_DO_PORTAO, ContornoEscuro.COR] as Array[Color],
-			"a cor do portão entre duas escuras")
+	var arrays := marco.mesh.surface_get_arrays(0)
+	for cor: Color in arrays[Mesh.ARRAY_COLOR]:
+		if faixas.is_empty() or faixas.back() != cor:
+			faixas.append(cor)
+	for vertice: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		raio_de_fora = maxf(raio_de_fora, Vector2(vertice.x, vertice.z).length())
+	var esperadas: Array[Color] = []
+	for cor in [ContornoEscuro.COR, VistaDoMapa.COR_DO_PORTAO, ContornoEscuro.COR]:
+		esperadas.append(ContornoEscuro.em_8_bits(cor))
+	assert_eq(faixas.size(), 3, "a cor do portão entre duas escuras")
+	for i in mini(faixas.size(), 3):
+		assert_true(faixas[i].is_equal_approx(esperadas[i]), "faixa %d: %s" % [i, faixas[i]])
 	assert_almost_eq(raio_de_fora, VistaDoMapa.RAIO_DO_MARCO_DO_PORTAO, 0.0001, "o raio de fora é o do marco")
 
 

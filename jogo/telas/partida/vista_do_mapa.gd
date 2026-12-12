@@ -104,7 +104,11 @@ const Y_DA_BORDA_DO_CASTELO := 0.026
 ## onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
+## O marco: o disco liso (sem cenário) tem o centro em 0,07 e o alto em 0,08; o aro (com cenário) é plano,
+## em 0,075. Os dois ficam acima do alto da travessia vermelha dos avisos e do caminho da ordem (0,07) e
+## abaixo do marcador de vida (de 0,075 a 0,095), que o cobre quando aparece.
 const Y_DO_MARCO_DO_PORTAO := 0.07
+const Y_DO_ARO_DO_MARCO_DO_PORTAO := 0.075
 const Y_DO_PONTO_DE_TORRE := 0.15
 ## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
 const Y_DO_CHAO_PINTADO := 0.001
@@ -659,20 +663,20 @@ func _material_simples_do_chao_pintado() -> StandardMaterial3D:
 
 
 ## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de
-## `RAIO_DO_MARCO_DO_PORTAO`, plano, na altura do marco. Uma malha com uma superfície por faixa.
+## `RAIO_DO_MARCO_DO_PORTAO`, plano, a `Y_DO_ARO_DO_MARCO_DO_PORTAO`. Uma malha, uma superfície, a cor por
+## vértice (`ContornoEscuro`).
 func _montar_o_marco_em_aro(fase: FichaFase) -> void:
-	var malha := ArrayMesh.new()
-	var escuro := ContornoEscuro.material()
-	var do_portao := ContornoEscuro.material(COR_DO_PORTAO)
+	var faixas := []
 	var fora := RAIO_DO_MARCO_DO_PORTAO
 	for i in LARGURAS_DO_ARO_DO_MARCO.size():
 		var dentro: float = fora - LARGURAS_DO_ARO_DO_MARCO[i]
-		ContornoEscuro.acrescentar_anel(malha, dentro, fora, do_portao if i == 1 else escuro)
+		faixas.append([dentro, fora, COR_DO_PORTAO if i == 1 else ContornoEscuro.COR])
 		fora = dentro
 	var marco := MeshInstance3D.new()
 	marco.name = "MarcoDoPortao"
-	marco.mesh = malha
-	marco.position = Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y)
+	marco.mesh = ContornoEscuro.aneis(faixas)
+	marco.material_override = ContornoEscuro.material()
+	marco.position = Vector3(fase.portao.x, Y_DO_ARO_DO_MARCO_DO_PORTAO, fase.portao.y)
 	add_child(marco)
 
 

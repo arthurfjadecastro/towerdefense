@@ -8,9 +8,10 @@ extends MarginContainer
 ## da onda, por `mostrar_o_aviso`; um aviso novo entra em `Aviso`, `PRIORIDADE_DOS_AVISOS` e
 ## `TEXTOS_DOS_AVISOS`.
 ##
-## Atrás dos textos (Vidas, Comida, Ouro e a linha da onda) fica uma faixa escura (#255): sobre o mapa
-## pintado (a cachoeira branca, as pedras) o texto solto não se lia. Ela é desenhada no `_draw` da barra,
-## atrás dos filhos: não muda o tamanho de nada, não pega toque e não passa por baixo dos botões.
+## Sobre o mapa pintado (a cachoeira branca, as pedras) o texto solto não se lia (#255). Os textos (Vidas,
+## Comida, Ouro e a linha da onda) ganham um contorno escuro, que os separa de qualquer fundo; atrás deles,
+## uma faixa escura leve só apoia a leitura, sem esconder a pintura. A faixa é desenhada no `_draw` da
+## barra, atrás dos filhos: não muda o tamanho de nada, não pega toque e não passa por baixo dos botões.
 
 ## Os toques em Pausa e na velocidade (#199).
 signal pausa_pedida
@@ -36,11 +37,15 @@ const TEXTOS_DOS_AVISOS := {
 }
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
-## A faixa atrás dos textos: a cor do botão pressionado do tema com a transparência do botão normal (0,94).
-## Com ela, o texto do tema, o vermelho das vidas e o amarelo do aviso ficam a 4,5 para 1 ou mais sobre
-## qualquer fundo do alto do mapa; com menos, o vermelho não chega lá sobre a cachoeira
-## (`test_legibilidade_sobre_o_cenario.gd`). O canto é o do botão; sem borda, porque não é botão.
-const COR_DA_FAIXA := Color(0.1, 0.09, 0.08, 0.94)
+## O contorno dos textos: a cor escura dos nomes da montagem (`LugaresDaMontagem`), a mesma dos contornos
+## do chão. O texto do tema, o vermelho das vidas e o amarelo do aviso ficam a 4,5 para 1 ou mais contra
+## ele (`test_legibilidade_sobre_o_cenario.gd`): o contorno isola o texto de qualquer fundo.
+const COR_DO_CONTORNO_DO_TEXTO := ContornoEscuro.COR
+const CONTORNO_DO_TEXTO := 8
+## A faixa atrás dos textos: a cor do botão pressionado do tema, translúcida o bastante para a pintura (a
+## cachoeira) aparecer por trás. Ela só apoia: quem garante o contraste é o contorno. O canto é o do
+## botão; sem borda, porque não é botão.
+const COR_DA_FAIXA := Color(0.1, 0.09, 0.08, 0.55)
 const CANTO_DA_FAIXA := 14
 ## Quanto a faixa passa da borda esquerda dos textos (dentro da margem lateral).
 const SOBRA_DA_FAIXA := 16
@@ -128,6 +133,7 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	onda.name = "Onda"
 	onda.unique_name_in_owner = true
 	onda.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	_contornar(onda)
 	onda.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	onda.size_flags_vertical = Control.SIZE_FILL
 	onda.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -327,6 +333,12 @@ func _texto(nome: String, linha: HBoxContainer, dono: Node) -> Label:
 	texto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	texto.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
+	_contornar(texto)
 	linha.add_child(texto)
 	texto.owner = dono
 	return texto
+
+
+static func _contornar(texto: Label) -> void:
+	texto.add_theme_color_override("font_outline_color", COR_DO_CONTORNO_DO_TEXTO)
+	texto.add_theme_constant_override("outline_size", CONTORNO_DO_TEXTO)

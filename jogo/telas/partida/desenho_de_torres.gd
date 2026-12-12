@@ -6,7 +6,7 @@ extends Node3D
 ## MultiMesh (ver `DesenhoDeInimigos`); materiais sem luz.
 ##
 ## Sobre o mapa pintado (#255) o véu do raio sozinho some: a borda de cada véu ganha um aro opaco, na cor
-## dele, como o raio da tropa (`DesenhoDaSelecao`).
+## dele, na mesma malha do véu, como o raio da tropa (`DesenhoDaSelecao`, `ContornoEscuro`).
 
 const RAIO_DA_TORRE := 1.2
 ## Altura e cor por nível (base, 1ª e 2ª evolução). Nível acima do último usa o último.
@@ -35,26 +35,19 @@ var _raio_pintado := 0.0
 var _raio_do_proximo_pintado := 0.0
 var _materiais: Array[StandardMaterial3D] = []
 var _raio: MeshInstance3D
+## As formas dos discos (raio, espessura, lados); a malha desenhada é a forma com o aro.
 var _malha_do_raio: CylinderMesh
 var _raio_do_proximo: MeshInstance3D
 var _malha_do_raio_do_proximo: CylinderMesh
-var _material_do_raio: StandardMaterial3D
-var _material_do_raio_do_proximo: StandardMaterial3D
 
 
 func _init() -> void:
 	for nivel in ALTURAS.size():
 		_materiais.append(_material(CORES[nivel]))
-	_material_do_raio = _material(COR_DO_RAIO, true)
-	_material_do_raio_do_proximo = _material(COR_DO_RAIO_DO_PROXIMO, true)
 	_malha_do_raio = _novo_disco()
-	_raio = _nova_peca("Raio", _malha_do_raio, _material_do_raio)
+	_raio = _nova_peca("Raio", null, ContornoEscuro.material(true))
 	_malha_do_raio_do_proximo = _novo_disco()
-	_raio_do_proximo = _nova_peca("RaioDoProximo", _malha_do_raio_do_proximo, _material_do_raio_do_proximo)
-	for par in [[_raio, COR_DO_ARO], [_raio_do_proximo, COR_DO_ARO_DO_PROXIMO]]:
-		var aro := ContornoEscuro.em(par[0], null, ContornoEscuro.material(par[1]),
-				ESPESSURA / 2.0 + DesenhoDaSelecao.FOLGA_DO_ARO)
-		aro.name = "Aro"
+	_raio_do_proximo = _nova_peca("RaioDoProximo", null, ContornoEscuro.material(true))
 
 
 ## Altura da torre no nível; acima do último, a do último.
@@ -89,10 +82,12 @@ func atualizar(torres: Array[Torre]) -> void:
 ## Mostra o raio da torre e, se houver, o do próximo nível (`raio_do_proximo` 0 = não há).
 ## Só mexe na malha quando o raio mudou.
 func mostrar_raio(centro_no_mapa: Vector2, raio: float, raio_do_proximo: float = 0.0) -> void:
-	_raio_pintado = _pintar_disco(_raio, _malha_do_raio, centro_no_mapa, raio, Y_DO_RAIO, _raio_pintado)
+	_raio_pintado = _pintar_disco(_raio, _malha_do_raio, COR_DO_RAIO, COR_DO_ARO, centro_no_mapa, raio,
+			Y_DO_RAIO, _raio_pintado)
 	if raio_do_proximo > 0.0:
-		_raio_do_proximo_pintado = _pintar_disco(_raio_do_proximo, _malha_do_raio_do_proximo, centro_no_mapa,
-				raio_do_proximo, Y_DO_RAIO_DO_PROXIMO, _raio_do_proximo_pintado)
+		_raio_do_proximo_pintado = _pintar_disco(_raio_do_proximo, _malha_do_raio_do_proximo,
+				COR_DO_RAIO_DO_PROXIMO, COR_DO_ARO_DO_PROXIMO, centro_no_mapa, raio_do_proximo,
+				Y_DO_RAIO_DO_PROXIMO, _raio_do_proximo_pintado)
 	elif _raio_do_proximo.visible:
 		_raio_do_proximo.visible = false
 
@@ -150,12 +145,13 @@ func centro_do_raio() -> Vector2:
 	return Vector2(_raio.position.x, _raio.position.z)
 
 
+## A cor do véu (a malha a guarda como cor por vértice, em 8 bits: `ContornoEscuro.em_8_bits`).
 func cor_do_raio() -> Color:
-	return _material_do_raio.albedo_color
+	return COR_DO_RAIO
 
 
 func cor_do_raio_do_proximo() -> Color:
-	return _material_do_raio_do_proximo.albedo_color
+	return COR_DO_RAIO_DO_PROXIMO
 
 
 func _peca(indice: int) -> MeshInstance3D:
@@ -193,13 +189,12 @@ func _novo_disco() -> CylinderMesh:
 
 
 ## Devolve o raio pintado.
-func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, centro: Vector2, raio: float, y: float,
-		raio_pintado: float) -> float:
+func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, cor: Color, cor_do_aro: Color, centro: Vector2,
+		raio: float, y: float, raio_pintado: float) -> float:
 	if not is_equal_approx(raio_pintado, raio):
 		malha.top_radius = raio
 		malha.bottom_radius = raio
-		(peca.get_node("Aro") as MeshInstance3D).mesh = ContornoEscuro.anel(
-				maxf(raio - DesenhoDaSelecao.LARGURA_DO_ARO, 0.0), raio)
+		peca.mesh = ContornoEscuro.disco_com_aro(malha, cor, cor_do_aro)
 		_regeracoes += 1
 	var posicao := Vector3(centro.x, y, centro.y)
 	if peca.position != posicao:
@@ -209,10 +204,8 @@ func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, centro: Vector2, r
 	return raio
 
 
-func _material(cor: Color, translucido := false) -> StandardMaterial3D:
+func _material(cor: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if translucido:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = cor
 	return material
