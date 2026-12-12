@@ -273,9 +273,8 @@ func _clicar(posicao: Vector2) -> void:
 
 
 ## Um clique que vazasse do painel para o mapa seria um toque no chão: sem seleção, toque no vazio, que
-## fecha o painel (#200). Em
-## 1440 de altura o painel cobre chão do mapa; nas telas altas ele fica todo abaixo do chão e nada
-## vazaria.
+## fecha o painel (#200). Em 1440 de altura o painel cobre chão do mapa; nas telas altas ele fica todo
+## abaixo do chão e nada vazaria.
 func _painel_aberto_em_1440() -> TelaPartida:
 	var tela := await _montar(1440)
 	_abrir(tela)

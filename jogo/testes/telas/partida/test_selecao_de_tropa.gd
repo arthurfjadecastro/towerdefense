@@ -36,8 +36,8 @@ func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 
 ## Compra pelo preset (0: 2 infantarias; 1: 3 infantarias e 2 arqueiros) e põe a tropa parada no ponto.
 ## Mudou no #252: antes a regra que escolhia antes o ponto das próximas compras (retirada no #252)
-## apontava o ponto desde a montagem da tela e a compra ia para lá; depois a tropa comprada é posta parada no ponto (`TropaNoPonto.parar_no_ponto`), com as mesmas
-## vagas.
+## apontava o ponto desde a montagem da tela e a compra ia para lá; depois a tropa comprada é posta parada
+## no ponto (`TropaNoPonto.parar_no_ponto`), com as mesmas vagas.
 func _tropa_no_ponto(tela: TelaPartida, preset := 0) -> Tropa:
 	assert_eq(tela.partida.comprar_preset(preset), Recusa.NENHUMA)
 	return _parar(tela, tela.partida.tropas.em_campo.back())

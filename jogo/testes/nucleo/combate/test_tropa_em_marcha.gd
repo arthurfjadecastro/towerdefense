@@ -361,10 +361,10 @@ func test_a_tropa_parada_luta_igual_com_outra_passando_em_marcha() -> void:
 
 
 func test_a_recem_comprada_passa_pelos_inimigos_perto_do_portao_e_chega_ao_ponto() -> void:
-	# Comprada e mandada para s = 10, (0,-15) (até o #252, comprada para lá pela regra que escolhia antes o ponto das próximas compras). A tropa nasce no
-	# portão e anda até lá: 5 u da travessia e 10 de rota, 300 chamadas. Dois inimigos parados no
-	# caminho, em s = 17 e 18, (0,-8) e (0,-7). Ela passa por eles sem lutar e chega na 300, como sem
-	# eles; do ponto, eles ficam a mais de 3 u a pé.
+	# Comprada e mandada para s = 10, (0,-15) (até o #252, comprada para lá pela regra que escolhia
+	# antes o ponto das próximas compras). A tropa nasce no portão e anda até lá: 5 u da travessia e 10
+	# de rota, 300 chamadas. Dois inimigos parados no caminho, em s = 17 e 18, (0,-8) e (0,-7). Ela
+	# passa por eles sem lutar e chega na 300, como sem eles; do ponto, eles ficam a mais de 3 u a pé.
 	var sem_inimigos := Partida.new(Fabrica.fase_de_teste())
 	assert_eq(TropaNoPonto.comprar_e_mandar(sem_inimigos, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	assert_eq(_chegadas(sem_inimigos, sem_inimigos.tropas.em_campo[0].id, 320), [300] as Array[int])

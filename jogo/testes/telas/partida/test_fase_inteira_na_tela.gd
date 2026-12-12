@@ -353,10 +353,11 @@ func _sinalizador(tela: TelaPartida) -> Button:
 
 
 ## Compra torre pelo card enquanto o Ouro dá (`Roteiro.torre_a_comprar`: constrói no ponto vazio ou evolui
-## tocando no centro da torre, com as tropas onde estiverem); reforça (montando nas cartas ou por
-## Repetir, alternando) a rota com menos unidades vivas e manda o reforço para a frente dela. Mudou no
-## #252: antes o reforço era comprado para a frente dela pela regra que escolhia antes o ponto das
-## próximas compras (retirada no #252); depois o reforço é comprado e mandado, no mesmo passo. Devolve se comprou e mandou um reforço.
+## tocando no centro da torre, com as tropas onde estiverem); reforça (montando nas cartas ou por Repetir,
+## alternando) a rota com menos unidades vivas e manda o reforço para a frente dela. Mudou no #252: antes
+## o reforço era comprado para a frente dela pela regra que escolhia antes o ponto das próximas compras
+## (retirada no #252); depois o reforço é comprado e mandado, no mesmo passo. Devolve se comprou e mandou
+## um reforço.
 func _gastar(tela: TelaPartida) -> bool:
 	var p := tela.partida
 	var ponto_da_torre := Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
