@@ -29,8 +29,8 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 |---|---|
 | `menu` | oi, bom dia, e aí, menu |
 | `briefing` | briefing, o que rolou, onde estamos |
-| `ajustar` | ajustar, ajuste, aumente, diminua, mude, troque, deixe mais, pode mudar (pedido do marco atual: executa na hora) |
-| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança (para outro marco, para depois ou fora do MVP: vira issue) |
+| `ajustar` | ajustar, ajuste, aumente, diminua, mude, troque, deixe mais, pode mudar, corrija, conserte, achei um bug no que está em teste (pedido do marco atual: executa na hora) |
+| `novo` | quero adicionar, tive uma ideia, achei um bug (de outra coisa, ou para depois), mudança (para outro marco, para depois ou fora do MVP: vira issue) |
 | `pendencias` | pendências, o que está comigo, lista |
 | `progresso` | progresso, como estamos no marco, em que pé estamos, barras |
 | `testar` | testar, o que tem pra testar, link de teste |

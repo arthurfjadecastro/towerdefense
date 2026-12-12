@@ -953,6 +953,53 @@ class TestSkills(unittest.TestCase):
         self.assertIn('Nunca apague nem afrouxe um teste', corpo)
 
 
+# Os únicos jeitos aceitos de falar em autorização nos textos vivos (#261): negando-a ou citando as
+# linhas antigas do painel. Qualquer outro "autoriz" na linha é tratado como mandar esperar por ela.
+TRECHOS_ACEITOS_DE_AUTORIZACAO = (
+    'sem esperar autorização',
+    'sem etiqueta de autorização',
+    'não espere etiqueta de autorização',
+    'nem autorização',
+    'não cobre autorização',
+    'ninguém espera autorização',
+    'ninguém precisa autorizar',
+    'o claude diz que precisa de autorização',  # o sintoma em "Problemas comuns"
+    'nenhuma atividade autorizada',  # linha antiga do painel, citada
+    'autorizada, mas depende de #n',  # alerta antigo do painel, citado
+    'história autorizada que depende de algo aberto',  # idem
+    'decidir, autorizar, fazer',  # os verbos do painel, citados
+    '`autorizar`',
+    '"autorizar"',
+)
+
+
+def manda_esperar_autorizacao(linha: str) -> bool:
+    """Verdadeiro se, tirando os trechos aceitos, ainda sobra "autoriz" na linha."""
+    resto = linha.lower()
+    for trecho in TRECHOS_ACEITOS_DE_AUTORIZACAO:
+        resto = resto.replace(trecho, '')
+    return 'autoriz' in resto
+
+
+class TestMandaEsperarAutorizacao(unittest.TestCase):
+    def test_pega_a_regra_antiga_com_outra_redacao(self):
+        for linha in ('não esqueça de esperar a autorização do Arthur',
+                      'sem a autorização do Arthur, não comece',
+                      'o agente não começa até o Arthur autorizar',
+                      'nada entra no marco sem estar autorizado',
+                      'espere a autorização do Arthur antes de executar',
+                      'só execute o que o Arthur autorizou'):
+            self.assertTrue(manda_esperar_autorizacao(linha), linha)
+
+    def test_deixa_passar_a_regra_nova(self):
+        for linha in ('Dentro do marco, sem esperar autorização, etiqueta nem homologação por item.',
+                      'Ninguém precisa autorizar um pedido do marco.',
+                      'O painel ainda pode mostrar "nenhuma atividade autorizada", "Autorizar" ou "Revisar o PR do John".',
+                      'O merge é só do Arthur (`aprovar`), na release.',
+                      'O agente do PC nunca aprova.'):
+            self.assertFalse(manda_esperar_autorizacao(linha), linha)
+
+
 class TestRegraNovaNosTextos(unittest.TestCase):
     """#261: dentro do marco, o Arthur e o John pedem e o agente executa; a aprovação fica na release.
 
@@ -979,10 +1026,6 @@ class TestRegraNovaNosTextos(unittest.TestCase):
     )
     # `pronto-para-agente` e "só o Arthur" na mesma linha: a etiqueta voltando a ser dele.
     PROIBIDA_NA_LINHA = re.compile(r'`pronto-para-agente`.*só o arthur|só o arthur.*`pronto-para-agente`')
-    # Toda linha que fala em autorização tem de negá-la ou ressalvá-la ("sem esperar autorização",
-    # "do jeito antigo do painel"): nenhuma frase nova pode mandar esperar por ela.
-    AUTORIZACAO = re.compile(r'autoriz')
-    RESSALVA = re.compile(r'\b(não|sem|nem|ninguém|nunca)\b|deixou de|jeito antigo')
 
     def _vivos(self):
         for nome in ('CLAUDE.md', 'docs/TUTORIAL.md'):
@@ -1007,8 +1050,8 @@ class TestRegraNovaNosTextos(unittest.TestCase):
                 achados += [f'{nome}:{n}: "{frase}"' for frase in self.PROIBIDAS if frase in baixa]
                 if self.PROIBIDA_NA_LINHA.search(baixa):
                     achados.append(f'{nome}:{n}: `pronto-para-agente` como etiqueta só do Arthur')
-                if self.AUTORIZACAO.search(baixa) and not self.RESSALVA.search(baixa):
-                    achados.append(f'{nome}:{n}: fala em autorização sem negar nem ressalvar')
+                if manda_esperar_autorizacao(linha):
+                    achados.append(f'{nome}:{n}: fala em autorização fora dos trechos aceitos')
         self.assertEqual(achados, [], '\n' + '\n'.join(achados))
 
     def test_o_roadmap_diz_a_linha_do_marco(self):
