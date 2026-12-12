@@ -15,7 +15,7 @@ from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponive
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
-                                  Homologacao, Problema, chave_prioridade, issues_citadas,
+                                  Homologacao, Problema, chave_prioridade, e_pr_do_marco, issues_citadas,
                                   label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
@@ -539,16 +539,26 @@ def _citado(texto: str, pessoa: str) -> bool:
     return bool(re.search(rf'@{login}\b|\b{nome}\b', texto or '', re.I))
 
 
-def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
+def homologou_a_versao_atual(p: Painel, pr: dict, pessoa: str) -> bool:
+    """A pessoa tem uma homologação positiva nesta versão do PR (a de versão anterior não conta)."""
     hs = p.homologacoes.get(pr['number'], [])
-    versao = (pr.get('head') or {}).get('sha')  # homologação de versão anterior não conta
-    return not any(h.pessoa == 'Arthur' and h.veredito in POSITIVOS and versao and h.sha == versao
-                   for h in hs)
+    versao = (pr.get('head') or {}).get('sha')
+    return any(h.pessoa == pessoa and h.veredito in POSITIVOS and versao and h.sha == versao for h in hs)
 
 
 def _prs_do_john_esperando(p: Painel) -> list[dict]:
+    """PRs comuns com trabalho do John sem a homologação do Arthur na versão atual. O PR do marco
+    junta o trabalho dos dois e é homologado pelos dois na release: não entra (#261)."""
     return [pr for pr in p.prs
-            if pr.get('_origem') == 'john' and _sem_homologacao_do_arthur(p, pr)]
+            if pr.get('_origem') == 'john' and not e_pr_do_marco(pr)
+            and not homologou_a_versao_atual(p, pr, 'Arthur')]
+
+
+def _pr_do_marco_para_homologar(p: Painel) -> list[dict]:
+    """O PR do marco em homologação (a release) que esta pessoa ainda não homologou na versão atual (#261)."""
+    return [pr for pr in p.prs
+            if e_pr_do_marco(pr) and 'homologacao' in _labels(pr)
+            and not homologou_a_versao_atual(p, pr, p.pessoa)]
 
 
 def _por_numero(p: Painel) -> dict[int, dict]:
@@ -764,8 +774,10 @@ def _esperando(p: Painel) -> list[Item]:
         for pr in _prs_do_john_esperando(p):
             itens.append(_item_de_pr(p, 'Revisar o PR do John', pr, 'PR do John'))
         for pr in p.prs:
-            if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john':
+            if 'homologacao' in _labels(pr) and pr.get('_origem') != 'john' and not e_pr_do_marco(pr):
                 itens.append(_item_de_pr(p, 'Homologar', pr, 'PR em homologação'))
+        for pr in _pr_do_marco_para_homologar(p):
+            itens.append(_item_de_pr(p, 'Homologar', pr, 'PR do marco'))
         for i in abertas:
             if i['number'] in numeros_de_pedidos(p):
                 continue
@@ -778,6 +790,8 @@ def _esperando(p: Painel) -> list[Item]:
             if (i['number'] not in numeros_de_pedidos(p) and 'decisao' in _labels(i)
                     and _citado(i.get('_ultimo_comentario', ''), 'John')):
                 itens.append(_item_de_issue(p, 'Decidir', i))
+        for pr in _pr_do_marco_para_homologar(p):
+            itens.append(_item_de_pr(p, 'Homologar', pr, 'PR do marco'))
         for pr in p.prs:
             if pr.get('_origem') == 'john' and 'refazer' in _labels(pr):
                 itens.append(_item_de_pr(p, 'Ajustar o seu PR', pr, 'PR em ajuste'))

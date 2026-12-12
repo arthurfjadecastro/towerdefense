@@ -271,6 +271,75 @@ class TestEsperando(unittest.TestCase):
         self.assertNotIn('#3', textos)
 
 
+def pr_do_marco(n=265, labels=(), sha='cabeca', repo_de_origem=REPO, ref='versao-em-teste/marco-1'):
+    """O PR do marco (#261): a branch `versao-em-teste/...` do próprio repositório."""
+    return {**pr(n, labels, titulo='Marco 1', sha=sha),
+            'head': {'sha': sha, 'ref': ref, 'repo': {'full_name': repo_de_origem}},
+            'base': {'ref': 'main', 'repo': {'full_name': REPO}}}
+
+
+class TestPrDoMarco(unittest.TestCase):
+    """#261: o PR do marco junta o trabalho dos dois. Não vira "Revisar o PR do John" nem "Ver o que
+    espera o Arthur"; com a etiqueta `homologacao` (a release), cada um homologa a versão atual."""
+
+    def _coleta(self, pessoa, pr_, comentarios=()):
+        n = pr_['number']
+        extra = {('GET', f'{R}/pulls/{n}/commits?per_page=100'): [
+                     commit('Claude', 'Ouro +30%\n\nPedido de: John\nFeito-por: John')],
+                 ('GET', f'{R}/issues/{n}/comments?per_page=100'): list(comentarios)}
+        return coleta(pessoa, prs=[pr_], extra=extra)
+
+    def _itens(self, p):
+        return [(i.numero, i.atividade, i.onde) for i in esperando(p) if i.numero is not None]
+
+    def test_com_trabalho_do_john_nao_vira_revisao_do_arthur(self):
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = self._coleta(pessoa, pr_do_marco())
+                self.assertEqual(p.prs[0]['_origem'], 'john')
+                self.assertEqual(self._itens(p), [])
+                menu = montar_menu(p)
+                self.assertNotIn('Revisar PR do John', menu)
+                self.assertNotIn('Ver o que espera o Arthur', menu)
+
+    def test_pr_comum_do_john_continua_na_revisao_do_arthur(self):
+        for nome, comum in (('outra branch', pr_do_marco(ref='torre-do-john')),
+                            ('fork com o mesmo prefixo', pr_do_marco(repo_de_origem='outro/towerdefense'))):
+            with self.subTest(caso=nome):
+                p = self._coleta('Arthur', comum)
+                self.assertEqual(self._itens(p), [(265, 'Revisar o PR do John: Marco 1', 'Agora · PR do John')])
+                self.assertIn('Revisar PR do John', montar_menu(p))
+                self.assertIn('Ver o que espera o Arthur', montar_menu(self._coleta('John', comum)))
+
+    def test_em_homologacao_os_dois_recebem_homologar(self):
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = self._coleta(pessoa, pr_do_marco(labels=['homologacao']))
+                self.assertEqual(self._itens(p), [(265, 'Homologar: Marco 1', 'Agora · PR do marco')])
+                self.assertNotIn('Revisar PR do John', montar_menu(p))
+
+    def test_quem_ja_homologou_a_versao_atual_nao_ve_mais(self):
+        em_homologacao = pr_do_marco(labels=['homologacao'])
+        do_arthur = comentario_hom('Arthur', ARTHUR, sha='cabeca')
+        do_john = comentario_hom('John', JOHN, sha='cabeca', veredito='ressalvas')
+        casos = {'só o Arthur': ([do_arthur], {'Arthur': False, 'John': True}),
+                 'só o John': ([do_john], {'Arthur': True, 'John': False}),
+                 'os dois': ([do_arthur, do_john], {'Arthur': False, 'John': False})}
+        for caso, (comentarios, ve) in casos.items():
+            for pessoa, deve_ver in ve.items():
+                with self.subTest(caso=caso, pessoa=pessoa):
+                    itens = self._itens(self._coleta(pessoa, em_homologacao, comentarios))
+                    self.assertEqual(itens, [(265, 'Homologar: Marco 1', 'Agora · PR do marco')] if deve_ver else [])
+
+    def test_versao_anterior_ou_nao_homologo_nao_tiram_o_item(self):
+        em_homologacao = pr_do_marco(labels=['homologacao'])
+        for nome, comentario in (('versão anterior', comentario_hom('John', JOHN, sha='antiga')),
+                                 ('não homologo', comentario_hom('John', JOHN, sha='cabeca', veredito='nao'))):
+            with self.subTest(caso=nome):
+                p = self._coleta('John', em_homologacao, [comentario])
+                self.assertEqual(self._itens(p), [(265, 'Homologar: Marco 1', 'Agora · PR do marco')])
+
+
 class TestResiliencia(unittest.TestCase):
     def test_github_fora_do_ar(self):
         class Fora(FakeGitHub):
