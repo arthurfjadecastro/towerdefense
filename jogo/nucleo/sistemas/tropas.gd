@@ -66,6 +66,9 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
 	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
 		return false
+	# A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto).
+	if tropa.alvo_da_ordem != 0:
+		return false
 	var ponto := tropa.ponto_de_defesa
 	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
 		return false
@@ -241,10 +244,13 @@ func ancora(tropa: Tropa) -> Vector2:
 	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _deslocamento_da_vaga(tropa))
 
 
-## Numa rota estreita (decisão #232), a vaga da tropa de um ponto de rota fica na própria rota, seguindo
-## o caminho dela: `Formacao.s_da_vaga_na_rota`. Fora desse caso, null.
+## Numa rota estreita (decisão #232), a vaga da tropa parada num ponto de rota fica na própria rota,
+## seguindo o caminho dela: `Formacao.s_da_vaga_na_rota`. Em marcha, o bloco vai com ela, sem recuo
+## (`_deslocamento_da_vaga`). Fora desse caso, null.
 func _lugar_na_fila(tropa: Tropa) -> Posicao:
 	if not _formacao.em_fila_na_rota() or tropa.ponto_de_defesa.esta_no_castelo() or tropa.posicao.esta_no_castelo():
+		return null
+	if not esta_no_ponto(tropa):
 		return null
 	var rota := _mapa.rotas[tropa.posicao.rota]
 	return Posicao.na_rota(tropa.posicao.rota, _formacao.s_da_vaga_na_rota(tropa.posicao.s, tropa.vaga, rota.comprimento))
@@ -258,8 +264,8 @@ func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
 	if no_mesmo_ponto(tropa.ponto_de_defesa, Posicao.no_castelo(_mapa.portao)):
 		return _formacao.deslocamento_da_vaga_no_portao(tropa.vaga, _mapa)
 	if not tropa.ponto_de_defesa.esta_no_castelo():
-		# Em fila, a vaga só vale na rota (`_lugar_na_fila`); até chegar nela, o bloco anda sem recuo,
-		# senão as vagas altas ficariam dentro do castelo.
+		# Em fila, a vaga só vale parada no ponto (`_lugar_na_fila`); em marcha o bloco anda sem recuo,
+		# senão as vagas altas ficariam dentro do castelo, ou à frente da tropa e depois atrás dela.
 		if _formacao.em_fila_na_rota():
 			return Vector2.ZERO
 		return _formacao.deslocamento_da_vaga_na_rota(tropa.vaga)

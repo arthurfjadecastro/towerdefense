@@ -370,12 +370,12 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 12/12/2026, pedido do John (#264): torre com ataque e raio 50% maiores, abate rendendo 50%
 	# mais, vagas em fila na rota (decisão #232) e contra-ataque (#237). Continua derrota, mais tarde e na
 	# onda 3: passo, antes 2881, depois 3167; ondas, antes 2, depois 3; abates, antes 18 ("5, 7, 0, 6": 6
-	# da torre), depois 41 ("6, 8, 0, 27": 27 da torre); vidas perdidas por onda, antes "0, 19, 1", depois
+	# da torre), depois 41 ("7, 9, 0, 25": 25 da torre); vidas perdidas por onda, antes "0, 19, 1", depois
 	# "0, 9, 11"; evoluções, antes 2, depois 3.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	assert_eq(r.passos, 3167)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "6, 8, 0, 27")
+	assert_eq(r.valor_de("abates por fonte"), "7, 9, 0, 25")
 	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 9, 11")
 	assert_eq(r.evolucoes_de_torre, 3)

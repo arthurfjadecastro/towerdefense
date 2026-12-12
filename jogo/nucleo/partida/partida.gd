@@ -93,9 +93,10 @@ func avancar_passo() -> void:
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
 	var chegaram := projeteis.avancar(_indices)
 	_avisar_as_flechadas(chegaram)
-	_contra_atacar(chegaram)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
+	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
+	_contra_atacar(chegaram)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -116,13 +117,14 @@ func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 
 ## Contra-ataque (#237): a tropa da unidade atingida por flecha de arqueiro inimigo vivo vai até ele
 ## (`Tropas.contra_atacar`) e deixa a luta de antes, como na ordem de ataque. Não é comando do jogador.
+## Roda depois das mortes do passo: o atirador tem de estar vivo em campo.
 func _contra_atacar(chegaram: Array[Projetil]) -> void:
 	for projetil in chegaram:
 		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
 			continue
 		var atirador: Inimigo = _indices.inimigo_por_id.get(projetil.atirador)
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
-		if atirador == null or atirador.vida <= 0.0 or unidade == null:
+		if atirador == null or not inimigos.has(atirador) or unidade == null:
 			continue
 		var tropa := tropas.por_id(unidade.tropa)
 		if tropa != null and tropas.contra_atacar(tropa, atirador):

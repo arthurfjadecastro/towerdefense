@@ -131,3 +131,28 @@ func test_a_partida_com_contra_ataque_se_repete_igual() -> void:
 	Ajuda.rodar(de_novo, 400)
 	assert_almost_eq(de_novo.tropas.em_campo[0].ponto_de_defesa.s, partida.tropas.em_campo[0].ponto_de_defesa.s, 0.0001)
 	assert_eq(de_novo.inimigos.size(), partida.inimigos.size())
+
+
+## Da revisão: o arqueiro morto no mesmo passo em que a flecha dele chega não puxa a tropa. Depois da
+## chamada 67, uma flecha de 1000 lançada do lugar dele chega nele na 68, junto com a dele na tropa.
+func test_atirador_morto_no_passo_da_flecha_nao_puxa_a_tropa() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var arqueiro := _arqueiro_inimigo()
+	Ajuda.rodar(partida, 67)
+	partida.projeteis.lancar(partida.mapa.ponto_do(arqueiro), arqueiro.id, 1000.0, Fonte.Tipo.TORRE, 20.0)
+	assert_true(_ate_a_flechada(1))
+	assert_false(partida.inimigos.has(arqueiro), "morreu na 68")
+	assert_eq(tropa.alvo_da_ordem, 0)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
+
+
+## Da revisão: a ordem de ataque do jogador vale mais que o contra-ataque. A tropa parada esperando o
+## alvo da ordem, atingida por outro arqueiro, continua com a ordem do jogador.
+func test_ordem_de_ataque_do_jogador_nao_e_trocada_pelo_contra_ataque() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var alvo := partida.criar_inimigo(Fabrica.inimigo(0.0), 1)
+	tropa.alvo_da_ordem = alvo.id
+	_arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_eq(tropa.alvo_da_ordem, alvo.id)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)

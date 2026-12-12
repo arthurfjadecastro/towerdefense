@@ -199,6 +199,17 @@ func test_em_fila_quem_ainda_anda_no_castelo_nao_recua_pela_vaga() -> void:
 	assert_eq(tropas.ancora(tropa), mapa.portao)
 
 
+## Da revisão: em fila, a tropa em marcha pela rota leva o bloco consigo, sem recuo da vaga; o recuo só
+## vale parada no ponto. Antes a âncora ficava à frente e depois pulava para trás dela.
+func test_em_fila_quem_anda_na_rota_leva_o_bloco_consigo() -> void:
+	var tropa := tropas.criar(Fabrica.duas_infantarias(), Posicao.na_rota(0, 18.0))
+	tropas.definir_ponto(tropa, Posicao.na_rota(0, 5.0))
+	tropa.vaga = 3
+	for s in [18.0, 15.0, 12.0, 9.0]:
+		tropa.posicao = Posicao.na_rota(0, s)
+		assert_eq(tropas.ancora(tropa), mapa.ponto_de(tropa.posicao), "em s = %s" % s)
+
+
 ## Com rota larga o bastante para a fileira inteira de vagas, elas continuam lado a lado.
 func test_numa_rota_larga_as_vagas_ficam_lado_a_lado() -> void:
 	var fase := Fabrica.fase_de_teste()
