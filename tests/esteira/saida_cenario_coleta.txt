@@ -3,6 +3,7 @@ Olá, Arthur · Marco 1 · Núcleo
 P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
+VERSÃO EM TESTE    https://x/teste/ · testes passando
 ESPERANDO VOCÊ     6 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
 PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)
@@ -74,6 +75,7 @@ Olá, John · Marco 1 · Núcleo
 P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
+VERSÃO EM TESTE    https://x/teste/ · testes passando
 ESPERANDO VOCÊ     4 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
 PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 from datetime import date
 from pathlib import Path
+from urllib.parse import quote
 
 from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, caminho_dos_commits,
                                   todos_os_commits_do_pr)
@@ -45,6 +46,8 @@ class Painel:
     link_falhou: bool = False  # a consulta do link de teste foi recusada ou lenta: só ele ficou de fora (#228)
     ultimo_build: dict | None = None
     build_falhou: bool = False  # a consulta do último build foi recusada ou lenta: só ele ficou de fora (#228)
+    build_do_marco: dict | None = None  # a última execução do jogo na branch do marco (#261)
+    build_do_marco_falhou: bool = False  # a consulta dela não veio (recusada, lenta ou a coleta caiu)
     erro: str | None = None
     abertas: list[dict] = field(default_factory=list)  # todas as issues abertas (sem PRs)
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
@@ -136,6 +139,56 @@ def nome_do_marco_atual(p: Painel) -> str | None:
     """`Marco N`, tirado da etiqueta do marco atual; None sem etiqueta de marco válida."""
     etiqueta = etiqueta_do_marco(p.marco)
     return nome_do_marco(etiqueta) if etiqueta else None
+
+
+# ---- a versão em teste do marco (#261): o link fixo e o estado da última execução do jogo ----
+ESTADO_PASSANDO = 'testes passando'
+ESTADO_FALHANDO = 'testes falhando: o link está na versão anterior'
+ESTADO_PUBLICANDO = 'publicando'
+ESTADO_SEM_BUSCA = 'estado não pôde ser buscado'
+_CONCLUSOES_DE_FALHA = frozenset({'failure', 'timed_out', 'startup_failure'})
+
+
+def _campo(marco: dict, nome: str) -> str | None:
+    return str((marco or {}).get(nome) or '').strip() or None
+
+
+def link_do_marco(marco: dict) -> str | None:
+    """O campo `Link` de "Marco atual" no roadmap: lido do arquivo, vale até sem o GitHub (nuvem)."""
+    return _campo(marco, 'Link')
+
+
+def branch_do_marco(marco: dict) -> str | None:
+    """O campo `Branch` de "Marco atual" no roadmap (a linha única do marco)."""
+    return _campo(marco, 'Branch')
+
+
+def estado_da_execucao(execucao: dict | None) -> str:
+    """O estado da versão em teste pela última execução do fluxo do jogo na branch do marco.
+
+    Em andamento ou na fila: publicando. Concluída: sucesso, testes passando; falha, testes falhando
+    (o link fica na versão anterior). Sem execução, ou concluída de outro jeito (cancelada etc.):
+    não há estado a dizer."""
+    if not isinstance(execucao, dict):
+        return ESTADO_SEM_BUSCA
+    if execucao.get('status') != 'completed':
+        return ESTADO_PUBLICANDO if execucao.get('status') else ESTADO_SEM_BUSCA
+    if execucao.get('conclusion') == 'success':
+        return ESTADO_PASSANDO
+    if execucao.get('conclusion') in _CONCLUSOES_DE_FALHA:
+        return ESTADO_FALHANDO
+    return ESTADO_SEM_BUSCA
+
+
+def versao_em_teste(p: Painel) -> str | None:
+    """`<link> · <estado>` da versão em teste do marco; só o link sem o campo `Branch`; None sem `Link`."""
+    link = link_do_marco(p.marco)
+    if not link:
+        return None
+    if not branch_do_marco(p.marco):
+        return link
+    estado = ESTADO_SEM_BUSCA if p.build_do_marco_falhou else estado_da_execucao(p.build_do_marco)
+    return f'{link} · {estado}'
 
 
 def coletar(gh, pessoa: str, local: bool, marco: dict) -> Painel:
@@ -230,18 +283,23 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     fim: não são essenciais); depois as páginas seguintes das listas que vieram cheias."""
     restritos = sorted(LABELS_RESTRITOS)
     etiqueta = etiqueta_do_marco(p.marco)
-    caminhos = {'runs': f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch=main',
+    runs = f'{base}/actions/workflows/jogo.yml/runs?per_page=1&branch='
+    branch = branch_do_marco(p.marco) if link_do_marco(p.marco) else None  # sem `Link`, não há linha
+    caminhos = {'runs': f'{runs}main',
                 'pages': f'{base}/pages',
+                # a versão em teste do marco (#261): opcional, como o build da `main`
+                **({'runs_do_marco': f"{runs}{quote(branch, safe='/')}"} if branch else {}),
                 'prs': f'{base}/pulls?state=open&per_page=100',
                 'decisao': f'{base}/issues?labels=decisao&state=open&per_page=100',
                 'abertas': f'{base}/issues?state=open&per_page=100',
                 **{label: f'{base}/issues?labels={label}&state=open&per_page=100' for label in restritos}}
     if etiqueta:  # sem etiqueta de marco no roadmap: nada a consultar, a lista fica vazia
         caminhos['marco'] = f'{base}/issues?labels={etiqueta}&state=all&per_page=100'
+    opcionais = {caminhos[nome] for nome in ('pages', 'runs', 'runs_do_marco') if nome in caminhos}
     nomes = list(caminhos)
     try:
         vieram, falha = dict(zip(nomes, gh.get_varios(list(caminhos.values()), LIMITE_DE_LISTA,
-                                                      opcionais={caminhos['pages'], caminhos['runs']}))), None
+                                                      opcionais=opcionais))), None
     except GitHubIndisponivel as e:
         vieram, falha = {nomes[i]: r for i, r in getattr(e, 'parcial', {}).items()}, e
     if isinstance(vieram.get('runs'), GitHubIndisponivel):  # recusada ou lenta: só o build fica de fora (#228)
@@ -249,6 +307,11 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     elif 'runs' in vieram:
         execucoes = (vieram['runs'] or {}).get('workflow_runs') or []
         p.ultimo_build = execucoes[0] if execucoes else None
+    if branch:  # recusada, lenta ou não veio (a coleta caiu antes): só o estado fica de fora
+        if isinstance(vieram.get('runs_do_marco'), GitHubIndisponivel) or 'runs_do_marco' not in vieram:
+            p.build_do_marco_falhou = True
+        else:
+            p.build_do_marco = _ultima_execucao(vieram['runs_do_marco'])
     if isinstance(vieram.get('pages'), GitHubIndisponivel):  # recusada ou lenta: só o link fica de fora (#228)
         p.link_falhou = True
     elif 'pages' in vieram:
@@ -287,6 +350,12 @@ def _etapa_1(gh, base: str, p: Painel) -> _DaEtapa1:
     return _DaEtapa1(decisoes=listas['decisao'].itens if 'decisao' in listas else None,
                      etiquetas=({label: listas[label].itens for label in restritos}
                                 if all(label in listas for label in restritos) else None))
+
+
+def _ultima_execucao(resposta) -> dict | None:
+    """A primeira de `workflow_runs` (a mais nova); None sem execução ou com resposta estranha."""
+    execucoes = (resposta.get('workflow_runs') if isinstance(resposta, dict) else None) or []
+    return execucoes[0] if isinstance(execucoes, list) and execucoes else None
 
 
 def _paginar(gh, p: Painel, listas: dict[str, _Lista]) -> None:
@@ -799,8 +868,10 @@ def _esperando(p: Painel) -> list[Item]:
 
 
 def _para_testar(p: Painel) -> bool:
-    # link não buscado (#228): "Testar" continua, e o `testar` diz que o link não pôde ser buscado
-    return bool(p.link_dia) or p.link_falhou or any('homologacao' in _labels(pr) for pr in p.prs)
+    # link não buscado (#228): "Testar" continua, e o `testar` diz que o link não pôde ser buscado.
+    # Com o `Link` do marco no roadmap (#261), sempre há a versão em teste.
+    return (bool(p.link_dia) or p.link_falhou or bool(link_do_marco(p.marco))
+            or any('homologacao' in _labels(pr) for pr in p.prs))
 
 
 def _marco_pode_fechar(p: Painel) -> bool:
@@ -900,6 +971,9 @@ def renderizar(p: Painel) -> str:
     for pr in p.prs:
         if 'homologacao' in _labels(pr):
             linhas.append(f"NOVO PARA TESTAR   #{pr['number']} {pr.get('title', '')} → {pr.get('html_url', '')}")
+    versao = versao_em_teste(p)
+    if versao:  # #261: o link fixo do marco e o estado da última execução do jogo na branch dele
+        linhas.append(f'VERSÃO EM TESTE    {versao}')
     itens = esperando(p)
     numerados = [i for i in itens if i.numero is not None]
     if numerados:

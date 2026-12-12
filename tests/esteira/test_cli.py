@@ -17,7 +17,13 @@ from tools.esteira.homologacao import MARCADOR
 REPO = 'arthurfjadecastro/towerdefense'
 R = f'repos/{REPO}'
 MARCO_1 = {'Marco': '1 · Núcleo', 'Etiqueta': 'marco-1'}
-CORPO = '## Critérios de aceite\n- [ ] Torre atira\n- [ ] Som toca\n'
+LINK_DO_MARCO = 'https://arthurfjadecastro.github.io/towerdefense/teste/'
+MARCO_COM_A_LINHA = {**MARCO_1, 'Branch': 'versao-em-teste/marco-1', 'PR': '#265', 'Link': LINK_DO_MARCO}
+RUNS_DO_MARCO = ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch=versao-em-teste/marco-1')
+SEMPRE_A_ULTIMA = 'É sempre a última versão do marco: o link só muda quando os testes passam.'
+# A versão em teste do cenário rico (tests/esteira/cenario_coleta.py), a primeira coisa do `testar`
+VERSAO_DO_CENARIO = ['- Versão em teste do marco: https://x/teste/ · testes passando', f'  {SEMPRE_A_ULTIMA}']
+CORPO ='## Critérios de aceite\n- [ ] Torre atira\n- [ ] Som toca\n'
 
 
 def rodar(argv, gh):
@@ -222,16 +228,70 @@ class TestCli(unittest.TestCase):
         codigo, out = self._com_pages_recusada('testar')
         self.assertEqual(codigo, 0)
         self.assertEqual(out.splitlines(), [
-            'Para testar',
+            'Para testar', *VERSAO_DO_CENARIO,  # #261: a versão em teste do marco vem primeiro
             'Link de teste não pôde ser buscado.',
             '- PR #22 Briefing → https://x/pull/22',
             '- Último build: failure · https://x/run'])
 
     def test_testar_com_pages_recusada_e_nada_mais_nao_diz_que_nao_ha_nada(self):
         r = base({('GET', f'{R}/pages'): GitHubIndisponivel('gh: HTTP 403')})
-        codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(r, repo=REPO))
+        # #261: o marco sem `Link` (o roadmap de verdade já tem um, e ele apareceria primeiro)
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(MARCO_1)):
+            codigo, out = rodar(['testar', '--pessoa', 'Arthur'], FakeGitHub(r, repo=REPO))
         self.assertEqual(codigo, 0)
         self.assertEqual(out.splitlines(), ['Para testar', 'Link de teste não pôde ser buscado.'])
+
+    # #261: a versão em teste do marco é a primeira coisa do `testar`, para os dois
+    def _testar_com_a_linha(self, pessoa, extra=None, marco=None, gh=None):
+        gh = gh or FakeGitHub(base(extra), repo=REPO)
+        with mock.patch.object(cli, 'ler_marco', return_value=dict(marco or MARCO_COM_A_LINHA)):
+            return rodar(['testar', '--pessoa', pessoa], gh)
+
+    def test_testar_mostra_a_versao_em_teste_primeiro(self):
+        casos = {'sucesso': ({'status': 'completed', 'conclusion': 'success'}, 'testes passando'),
+                 'falha': ({'status': 'completed', 'conclusion': 'failure'},
+                           'testes falhando: o link está na versão anterior'),
+                 'publicando': ({'status': 'in_progress', 'conclusion': None}, 'publicando')}
+        for caso, (execucao, estado) in casos.items():
+            for pessoa in ('Arthur', 'John'):
+                with self.subTest(caso=caso, pessoa=pessoa):
+                    codigo, out = self._testar_com_a_linha(pessoa, {RUNS_DO_MARCO: {'workflow_runs': [execucao]}})
+                    self.assertEqual(codigo, 0)
+                    self.assertEqual(out.splitlines(), [
+                        'Para testar',
+                        f'- Versão em teste do marco: {LINK_DO_MARCO} · {estado}',
+                        f'  {SEMPRE_A_ULTIMA}',
+                        '- Versão do dia: https://site/jogo'])
+
+    def test_testar_com_a_consulta_recusada_mostra_o_link_sem_o_estado(self):
+        codigo, out = self._testar_com_a_linha('John', {RUNS_DO_MARCO: GitHubIndisponivel('gh: HTTP 403')})
+        self.assertEqual(codigo, 0)
+        self.assertEqual(out.splitlines(), [
+            'Para testar',
+            f'- Versão em teste do marco: {LINK_DO_MARCO} · estado não pôde ser buscado',
+            f'  {SEMPRE_A_ULTIMA}',
+            '- Versão do dia: https://site/jogo'])
+
+    def test_testar_com_o_github_fora_do_ar_ainda_da_o_link_do_marco(self):
+        codigo, out = self._testar_com_a_linha('John', gh=ForaDoAr(repo=REPO))
+        self.assertEqual(codigo, 0)
+        linhas = out.splitlines()
+        self.assertEqual(linhas[:3], ['Para testar',
+                                      f'- Versão em teste do marco: {LINK_DO_MARCO} · estado não pôde ser buscado',
+                                      f'  {SEMPRE_A_ULTIMA}'])
+        self.assertIn('indispon', linhas[3])
+        self.assertNotIn('Nada para testar agora.', linhas)
+
+    def test_testar_sem_branch_mostra_so_o_link(self):
+        sem_branch = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Branch'}
+        codigo, out = self._testar_com_a_linha('Arthur', marco=sem_branch)
+        self.assertEqual(out.splitlines()[:3], ['Para testar', f'- Versão em teste do marco: {LINK_DO_MARCO}',
+                                                f'  {SEMPRE_A_ULTIMA}'])
+
+    def test_testar_sem_link_no_roadmap_fica_como_antes(self):
+        sem_link = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Link'}
+        codigo, out = self._testar_com_a_linha('Arthur', {RUNS_DO_MARCO: {'workflow_runs': []}}, marco=sem_link)
+        self.assertEqual(out.splitlines(), ['Para testar', '- Versão do dia: https://site/jogo'])
 
     def test_testar_com_ultimo_build_recusado_ou_lento_avisa_no_lugar_do_build(self):
         from tests.esteira import cenario_coleta
@@ -247,7 +307,8 @@ class TestCli(unittest.TestCase):
                         codigo, out = rodar(['testar', '--pessoa', 'John'], FakeGitHub(r, repo=REPO))
                     self.assertEqual(codigo, 0)
                     link = ['- Versão do dia: https://site'] if com_link else ['Link de teste não pôde ser buscado.']
-                    self.assertEqual(out.splitlines(), ['Para testar', *link, '- PR #22 Briefing → https://x/pull/22',
+                    self.assertEqual(out.splitlines(), ['Para testar', *VERSAO_DO_CENARIO, *link,
+                                                        '- PR #22 Briefing → https://x/pull/22',
                                                         'Último build não pôde ser buscado.'])
 
     def test_ajuda_com_pages_recusada_nao_fala_em_github_indisponivel(self):

@@ -2390,3 +2390,112 @@ class TestUltimoBuildNaoBuscado(unittest.TestCase):
         self.assertFalse(p.build_falhou)
         self.assertIn(LINHA_DO_BUILD, renderizar(p).splitlines())
         self.assertNotIn('Último build', renderizar(p))
+
+
+# ---------- #261: a versão em teste do marco (link fixo e estado da última execução do jogo) ----------
+LINK_DO_MARCO = 'https://arthurfjadecastro.github.io/towerdefense/teste/'
+BRANCH_DO_MARCO = 'versao-em-teste/marco-1'
+MARCO_COM_A_LINHA = {**MARCO_1, 'Branch': BRANCH_DO_MARCO, 'PR': '#265', 'Link': LINK_DO_MARCO, 'Release': '#264'}
+RUNS_DO_MARCO = ('GET', f'{R}/actions/workflows/jogo.yml/runs?per_page=1&branch={BRANCH_DO_MARCO}')
+
+
+def execucao(status='completed', conclusao=None):
+    return {'workflow_runs': [{'status': status, 'conclusion': conclusao, 'html_url': 'https://x/run/9'}]}
+
+
+class TestVersaoEmTeste(unittest.TestCase):
+    """A linha `VERSÃO EM TESTE` logo depois de `NOVO PARA TESTAR`: o `Link` de "Marco atual" e o estado
+    da última execução do fluxo do jogo na `Branch` do marco. A consulta é opcional, como a do #228."""
+
+    def _linhas(self, resposta, marco=MARCO_COM_A_LINHA, cliente=FakeGitHub, **kw):
+        p = coletar(cliente(respostas(extra={RUNS_DO_MARCO: resposta}, **kw)), 'Arthur', False, dict(marco))
+        return p, renderizar(p).splitlines()
+
+    def _versao(self, linhas):
+        return [l for l in linhas if l.startswith('VERSÃO EM TESTE')]
+
+    def test_os_quatro_estados(self):
+        casos = {'sucesso': (execucao('completed', 'success'), 'testes passando'),
+                 'falha': (execucao('completed', 'failure'), 'testes falhando: o link está na versão anterior'),
+                 'em andamento': (execucao('in_progress'), 'publicando'),
+                 'na fila': (execucao('queued'), 'publicando'),
+                 'recusada (HTTP 403)': (GitHubIndisponivel(RECUSA), 'estado não pôde ser buscado'),
+                 'lenta': (GitHubLento(LENTO), 'estado não pôde ser buscado')}
+        for caso, (resposta, estado) in casos.items():
+            with self.subTest(caso=caso):
+                p, linhas = self._linhas(resposta)
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · {estado}'])
+
+    def test_consulta_a_branch_do_marco_no_lote_da_etapa_1_como_opcional(self):
+        gh = FakeGitHub(respostas(extra={RUNS_DO_MARCO: execucao('completed', 'success')}))
+        coletar(gh, 'Arthur', False, dict(MARCO_COM_A_LINHA))
+        self.assertIn(RUNS_DO_MARCO[1], gh.lotes[0])
+        self.assertEqual(_caminhos(gh).count(RUNS_DO_MARCO[1]), 1)
+
+    def test_logo_depois_de_novo_para_testar(self):
+        extra = {('GET', f'{R}/pulls/22/commits?per_page=100'): [commit('Agente PC')],
+                 ('GET', f'{R}/issues/22/comments?per_page=100'): []}
+        p = coletar(FakeGitHub(respostas(prs=[pr(22, ['homologacao'], titulo='Briefing')], pages={'html_url': 'https://site'},
+                                         extra={RUNS_DO_MARCO: execucao('completed', 'success'), **extra})),
+                    'John', False, dict(MARCO_COM_A_LINHA))
+        linhas = renderizar(p).splitlines()
+        self.assertEqual(linhas[1:4], ['NOVO PARA TESTAR   https://site',
+                                       'NOVO PARA TESTAR   #22 Briefing → https://x/pull/22',
+                                       f'VERSÃO EM TESTE    {LINK_DO_MARCO} · testes passando'])
+
+    def test_sem_link_no_roadmap_a_linha_nao_aparece_e_nada_e_consultado(self):
+        sem_link = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Link'}
+        for marco in (sem_link, MARCO_1, {}):
+            with self.subTest(marco=sorted(marco)):
+                gh = FakeGitHub(respostas(extra={RUNS_DO_MARCO: execucao('completed', 'success')}))
+                p = coletar(gh, 'Arthur', False, dict(marco))
+                self.assertFalse([l for l in renderizar(p).splitlines() if 'VERSÃO EM TESTE' in l])
+                self.assertNotIn(RUNS_DO_MARCO[1], _caminhos(gh))
+
+    def test_sem_branch_mostra_so_o_link(self):
+        sem_branch = {k: v for k, v in MARCO_COM_A_LINHA.items() if k != 'Branch'}
+        gh = FakeGitHub(respostas())
+        p = coletar(gh, 'Arthur', False, sem_branch)
+        self.assertEqual(self._versao(renderizar(p).splitlines()), [f'VERSÃO EM TESTE    {LINK_DO_MARCO}'])
+        self.assertFalse([c for c in _caminhos(gh) if 'branch=versao-em-teste' in c])
+
+    def test_recusa_de_verdade_nao_derruba_nada(self):
+        """O proxy da nuvem recusa com HTTP 403 (#228): o resto do painel sai como sem a recusa."""
+        clientes = {'TodasNoLote': lambda r: TodasNoLote({**r, RUNS_DO_MARCO: GitHubIndisponivel(RECUSA)}),
+                    'GitHub, uma chamada por vez': GhDeVerdade({RUNS_DO_MARCO: (1, RECUSA)}, paralelo=1),
+                    'GitHub, em paralelo': GhDeVerdade({RUNS_DO_MARCO: (1, RECUSA)})}
+        controle = coletar(FakeGitHub(respostas(pages={'html_url': 'https://site'})), 'Arthur', False, dict(MARCO_1))
+        for nome, cliente in clientes.items():
+            with self.subTest(cliente=nome):
+                p = coletar(cliente(respostas(pages={'html_url': 'https://site'})), 'Arthur', False,
+                            dict(MARCO_COM_A_LINHA))
+                self.assertIsNone(p.erro)
+                self.assertEqual(p.faltou, [])
+                self.assertEqual(p.link_dia, 'https://site')
+                linhas = renderizar(p).splitlines()
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+                self.assertEqual([l for l in linhas if not l.startswith('VERSÃO EM TESTE')],
+                                 renderizar(controle).splitlines())
+
+    def test_github_fora_do_ar_ainda_mostra_o_link_do_roadmap(self):
+        class Fora(FakeGitHub):
+            def _chamar(self, *a, **k):
+                raise GitHubIndisponivel('sem rede')
+        p = coletar(Fora(), 'John', False, dict(MARCO_COM_A_LINHA))
+        self.assertTrue(p.erro)
+        self.assertEqual(self._versao(renderizar(p).splitlines()),
+                         [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+
+    def test_sem_execucao_ou_resposta_estranha_nao_quebra(self):
+        for resposta in ({'workflow_runs': []}, None, [], {'workflow_runs': [{'status': 'completed', 'conclusion': 'cancelled'}]}):
+            with self.subTest(resposta=resposta):
+                p, linhas = self._linhas(resposta)
+                self.assertIsNone(p.erro)
+                self.assertEqual(self._versao(linhas), [f'VERSÃO EM TESTE    {LINK_DO_MARCO} · estado não pôde ser buscado'])
+
+    def test_testar_entra_no_menu_com_o_link_do_marco(self):
+        p, _ = self._linhas(execucao('completed', 'success'))
+        self.assertIn('Testar', montar_menu(p))
+        self.assertNotIn('Testar', montar_menu(coleta()))  # sem link nenhum, como antes
