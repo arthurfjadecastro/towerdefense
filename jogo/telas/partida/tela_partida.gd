@@ -33,6 +33,8 @@ var desenho_de_flechas: DesenhoDeFlechas
 var tropa_selecionada: int:
 	get:
 		return _selecao.tropa
+## A linha do arrasto da tropa e as espadas cruzadas (#205 e #238).
+var mira_do_arrasto: MiraDoArrasto
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
 ## A água animada do cenário pintado (#255). Definir antes de entrar na árvore; `?agua=0` no link (ou
@@ -55,6 +57,7 @@ var _pausas: LigacaoDasPausas
 var _selecao: SelecaoDeTropa
 var _paineis: DonoDosPaineis
 var _roteador: RoteadorDoToque
+var _arrasto: ArrastoDaTropa
 var _cartas: Array[FichaUnidade] = []
 var _faixa_da_selecao: FaixaDaSelecao
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
@@ -142,19 +145,38 @@ func _ready() -> void:
 	_pausas.ouvir_a_aba_do_navegador()
 
 
-## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
-## chega como clique emulado, o que depende de `input_devices/pointing/emulate_mouse_from_touch`
-## ligado no projeto (testado em test_projeto.gd). Tratar também `InputEventScreenTouch`
-## contaria o mesmo toque duas vezes.
+## O toque que nenhum botão consumiu chega aqui. Só trata mouse: o toque do celular chega como
+## clique e movimento emulados, o que depende de `input_devices/pointing/emulate_mouse_from_touch`
+## ligado no projeto (testado em test_projeto.gd). Tratar também `InputEventScreenTouch` e
+## `InputEventScreenDrag` contaria o mesmo toque duas vezes. Apertado aqui, o movimento e o soltar
+## continuam chegando aqui, mesmo com o dedo sobre outro controle: é o que o arrasto usa (#205).
 func _gui_input(evento: InputEvent) -> void:
 	var clique := evento as InputEventMouseButton
-	if clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
-		tocar_no_mapa(clique.position)
+	if clique != null and clique.button_index == MOUSE_BUTTON_LEFT:
+		if clique.pressed:
+			tocar_no_mapa(clique.position)
+		else:
+			soltar_o_dedo(clique.position)
+		return
+	var movimento := evento as InputEventMouseMotion
+	if movimento != null and movimento.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		mover_o_dedo(movimento.position)
 
 
-## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`.
+## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`. O toque numa tropa
+## pode virar arrasto (`ArrastoDaTropa`).
 func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
-	_roteador.tocar(ponto_da_tela)
+	_arrasto.apertar(ponto_da_tela, _roteador.tocar(ponto_da_tela))
+
+
+## O dedo apertado andou (#205).
+func mover_o_dedo(ponto_da_tela: Vector2) -> void:
+	_arrasto.mover(ponto_da_tela)
+
+
+## O dedo soltou (#205): no arrasto, a ordem.
+func soltar_o_dedo(ponto_da_tela: Vector2) -> void:
+	_arrasto.soltar(ponto_da_tela)
 
 
 ## O card da torre abre sozinho, pelo toque no ponto: os outros painéis fecham.
@@ -231,6 +253,7 @@ func _notification(o_que: int) -> void:
 
 ## A tropa comprada espera no portão (#233, #252).
 func _atualizar_tropas() -> void:
+	_arrasto.atualizar()
 	_selecao.atualizar()
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
@@ -372,6 +395,9 @@ func _enquadrar() -> void:
 
 
 func _montar_interface() -> void:
+	# Por cima do mapa e embaixo da barra e dos painéis.
+	mira_do_arrasto = MiraDoArrasto.new()
+	add_child(mira_do_arrasto)
 	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, desenho, self)
 	_leituras.caminho_do_registro = caminho_do_registro
 	_barra = BarraDoTopo.new()
@@ -383,6 +409,8 @@ func _montar_interface() -> void:
 	_faixa_da_selecao.montar(self)
 	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
 			_faixa_da_selecao.texto)
+	_selecao.desenho_de_inimigos = desenho
+	_arrasto = ArrastoDaTropa.new(partida, vista, _barra, _selecao, desenho_de_tropas, mira_do_arrasto)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"

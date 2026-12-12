@@ -57,9 +57,15 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 ## continua atirando em quem passa por ela.
 func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary) -> MedidasDoPasso:
 	var grupos: Array[MedidasDoPasso.Grupo] = []
+	var alvos: Dictionary = {}
 	for tropa in tropas.em_campo:
+		# O alvo da ordem de ataque que já morreu sai dela (#238).
+		if tropa.alvo_da_ordem != 0 and not inimigo_por_id.has(tropa.alvo_da_ordem):
+			tropa.alvo_da_ordem = 0
 		if tropa.unidades.is_empty() or not tropas.esta_no_ponto(tropa):
 			continue
+		if tropa.alvo_da_ordem != 0:
+			alvos[tropa.alvo_da_ordem] = true
 		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
 		for unidade in tropa.unidades:
 			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, inimigo_por_id):
@@ -70,7 +76,24 @@ func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary
 	# As fases rodam assim mesmo, para soltar o que ficou (a presa, a mira, o alcance do registro).
 	if grupos.is_empty():
 		return MedidasDoPasso.new(_mapa, grupos, _com_bloqueador(inimigos, false))
-	return MedidasDoPasso.new(_mapa, grupos, _do_mais_avancado(inimigos, false))
+	return MedidasDoPasso.new(_mapa, grupos, _alvos_primeiro(_do_mais_avancado(inimigos, false), alvos))
+
+
+## Os alvos das ordens de ataque das tropas paradas vêm antes dos outros livres, na mesma ordem entre
+## si (#238): é assim que a tropa que chegou ao ponto de encontro bloqueia o alvo, e não o mais
+## avançado. Sem ordem de ataque, a lista volta como veio.
+static func _alvos_primeiro(livres: Array[Inimigo], alvos: Dictionary) -> Array[Inimigo]:
+	if alvos.is_empty():
+		return livres
+	var primeiro: Array[Inimigo] = []
+	var depois: Array[Inimigo] = []
+	for inimigo in livres:
+		if alvos.has(inimigo.id):
+			primeiro.append(inimigo)
+		else:
+			depois.append(inimigo)
+	primeiro.append_array(depois)
+	return primeiro
 
 
 ## Decide quem bloqueia quem (GDD §11.3): os inimigos livres, do mais avançado para o menos, ficam

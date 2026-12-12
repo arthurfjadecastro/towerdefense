@@ -8,12 +8,15 @@ extends RefCounted
 ##    (abre o card, que tira a seleção). Se o dedo cai na área dos dois, ganha quem tem o centro mais
 ##    perto dele; empate, a tropa (a tropa parada ao lado de uma torre tem área de toque que a cobre,
 ##    T9 #163);
-## 3. com tropa selecionada: a área de movimento (a área do castelo e a rota com folga) fora do corpo
-##    do castelo é ordem para o ponto tocado; o corpo do castelo cai no passo 4; o resto fecha a
+## 3. com tropa selecionada, o toque que não pega tropa nenhuma e pega um inimigo de centro mais perto
+##    do dedo que o da torre tocada: ordem de ataque (#238). Na tropa, vale o passo 2: em luta, o inimigo
+##    fica em cima dela, e o toque nela continua selecionando;
+## 4. com tropa selecionada: a área de movimento (a área do castelo e a rota com folga) fora do corpo
+##    do castelo é ordem para o ponto tocado; o corpo do castelo cai no passo 5; o resto fecha a
 ##    seleção, e o toque acaba aí;
-## 4. o corpo do castelo, só a caixa dele na tela: abre o painel, o que tira a seleção de tropa, se
+## 5. o corpo do castelo, só a caixa dele na tela: abre o painel, o que tira a seleção de tropa, se
 ##    houver (#225, decisão #216). Em pausa tática ou com a partida encerrada não abre, e a seleção fica;
-## 5. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).
+## 6. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -33,20 +36,29 @@ func _init(partida: Partida, vista: VistaDoMapa, barra_do_topo: Control, selecao
 	_paineis = paineis
 
 
-func tocar(ponto_da_tela: Vector2) -> void:
+## Devolve o id da tropa tocada (selecionada ou deselecionada pelo toque), ou 0: é dela que o arrasto
+## pode começar (#205).
+func tocar(ponto_da_tela: Vector2) -> int:
 	if ponto_da_tela.y < _barra.get_global_rect().end.y:
-		return
+		return 0
 	# As consultas não têm efeito: quem age é só um, uma vez.
 	var da_tropa := _selecao.distancia_ate_a_tropa_tocada(ponto_da_tela)
 	var da_torre := _torres.distancia_ate_a_torre_tocada(ponto_da_tela)
+	# Tocar numa tropa continua sendo selecionar, mesmo com um inimigo em cima dela (na luta).
+	if _selecao.tem_selecao() and da_tropa == INF:
+		var do_inimigo := _selecao.distancia_ate_o_inimigo_tocado(ponto_da_tela)
+		if do_inimigo < INF and do_inimigo < da_torre:
+			_selecao.atacar(_selecao.inimigo_tocado(ponto_da_tela))
+			return 0
 	if da_tropa < INF and _nao_perde(da_tropa, da_torre):
+		var tocada := _selecao.tropa_tocada(ponto_da_tela)
 		_selecao.tocar_na_tropa(ponto_da_tela)
 		if _selecao.tropa != 0:
 			_paineis.fechar()
-		return
+		return tocada
 	if da_torre < INF:
 		_torres.tocar(ponto_da_tela)
-		return
+		return 0
 	# O alto do corpo do castelo aparece acima do chão dele: o castelo é a caixa na tela, não o chão.
 	var no_castelo := _vista.castelo_na_tela(ponto_da_tela)
 	if _selecao.tem_selecao() and not no_castelo:
@@ -55,11 +67,12 @@ func tocar(ponto_da_tela: Vector2) -> void:
 			_selecao.ordenar(chao)
 		else:
 			_paineis.fechar_o_que_esta_aberto()
-		return
+		return 0
 	if no_castelo:
 		_paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
-		return
+		return 0
 	_paineis.fechar_o_que_esta_aberto()
+	return 0
 
 
 ## `a` não perde para `b`: está mais perto, ou empata.

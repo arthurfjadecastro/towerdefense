@@ -235,6 +235,29 @@ func ponto_desenhado(id_do_inimigo: int) -> Vector3:
 	return Vector3.INF if marca == null else marca.posicao
 
 
+## A caixa do inimigo na tela, em volta da peça desenhada (o mesmo tamanho das barras de vida), como a
+## `DesenhoDeTropas.area_na_tela`: é a área do toque e do arrasto sobre ele (#238). Vazia (tamanho zero
+## na origem) se ele não foi desenhado; quem chama confere com `foi_desenhado`.
+func area_na_tela(inimigo: Inimigo, camera: Camera3D) -> Rect2:
+	var pe := ponto_desenhado(inimigo.id)
+	if pe == Vector3.INF:
+		return Rect2()
+	var tamanho: Vector3 = TAMANHOS[inimigo.ficha.linha]
+	var area := Rect2()
+	var primeiro := true
+	for altura in [0.0, tamanho.y]:
+		for lado in [-1.0, 1.0]:
+			for fundo in [-1.0, 1.0]:
+				var ponto := camera.unproject_position(pe + Vector3(lado * tamanho.x / 2.0, altura, fundo * tamanho.z / 2.0))
+				area = Rect2(ponto, Vector2.ZERO) if primeiro else area.expand(ponto)
+				primeiro = false
+	return area
+
+
+func foi_desenhado(id_do_inimigo: int) -> bool:
+	return _marcas.has(id_do_inimigo)
+
+
 ## Quantas posições de peça foram gravadas desde o início: quem não se mexeu não conta.
 func posicoes_gravadas() -> int:
 	return _posicoes_gravadas

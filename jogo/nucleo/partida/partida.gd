@@ -212,6 +212,13 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
 
 
+## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo `id_do_inimigo`
+## (`PontoDeEncontro`), em bloco, e lá o bloqueio começa por ele. Como a ordem de mover, encerra o
+## combate da tropa. Devolve uma `Recusa`.
+func atacar_inimigo(id_da_tropa: int, id_do_inimigo: int) -> StringName:
+	return _comandar(&"atacar_inimigo", _atacar.bind(id_da_tropa, id_do_inimigo), { "tropa": id_da_tropa, "inimigo": id_do_inimigo })
+
+
 ## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
 func construir_torre(indice: int) -> StringName:
 	return _comandar(&"construir_torre", torres.construir.bind(indice), { "ponto": indice })
@@ -272,6 +279,20 @@ func _comandar(nome: StringName, repassar: Callable, dados: Variant = {}) -> Str
 ## novo e o Combate solta as unidades e os inimigos que tinham vínculo com ela (a retirada).
 func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var recusa := tropas.mandar(id_da_tropa, ponto)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
+	return recusa
+
+
+func _atacar(id_da_tropa: int, id_do_inimigo: int) -> StringName:
+	var alvo: Inimigo = null
+	for inimigo in inimigos:
+		if inimigo.id == id_do_inimigo:
+			alvo = inimigo
+			break
+	if alvo == null:
+		return Recusa.INIMIGO_INEXISTENTE
+	var recusa := tropas.atacar(id_da_tropa, alvo)
 	if recusa == Recusa.NENHUMA:
 		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
 	return recusa

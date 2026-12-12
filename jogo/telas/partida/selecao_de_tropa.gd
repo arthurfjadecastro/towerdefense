@@ -3,7 +3,8 @@ extends RefCounted
 ## A tropa selecionada com o dedo (GDD §5.3 e §11.1): decide o que um toque no mapa quer dizer
 ## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e o caminho da
 ## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
-## `atualizar` a cada quadro. A única coisa que muda na partida é o comando `mover_tropa`.
+## `atualizar` a cada quadro. A única coisa que muda na partida são os comandos `mover_tropa` e
+## `atacar_inimigo` (#238).
 
 const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.INFANTARIA: "Infantaria",
@@ -16,6 +17,8 @@ const TEXTO_ANDANDO := "andando (não luta até chegar)"
 
 ## Id da tropa selecionada, ou 0.
 var tropa := 0
+## Os inimigos desenhados, para achar o inimigo sob o dedo (#238). Sem ele, nenhum inimigo é tocado.
+var desenho_de_inimigos: DesenhoDeInimigos
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -53,6 +56,46 @@ func distancia_ate_a_tropa_tocada(ponto_da_tela: Vector2) -> float:
 	return ponto_da_tela.distance_to(area.get_center())
 
 
+## Consulta sem efeito: a tropa que este toque pegaria (0 se nenhuma, ou a partida acabou).
+func tropa_tocada(ponto_da_tela: Vector2) -> int:
+	if not _partida.em_curso():
+		return 0
+	return _tropa_tocada(ponto_da_tela)
+
+
+## Consulta sem efeito: o inimigo sob o dedo (0 se nenhum, ou a partida acabou), pela área de toque de
+## cada inimigo desenhado (`AlvoDoToque`, como as tropas).
+func inimigo_tocado(ponto_da_tela: Vector2) -> int:
+	if not _partida.em_curso() or desenho_de_inimigos == null:
+		return 0
+	var areas: Array[Rect2] = []
+	var ids: Array[int] = []
+	for inimigo in _partida.inimigos:
+		if not desenho_de_inimigos.foi_desenhado(inimigo.id):
+			continue
+		areas.append(desenho_de_inimigos.area_na_tela(inimigo, _vista.camera))
+		ids.append(inimigo.id)
+	return AlvoDoToque.escolher(ponto_da_tela, areas, ids)
+
+
+## Consulta sem efeito: a que distância, na tela, do centro do inimigo que este toque pegaria; `INF`
+## se nenhum. O roteador compara com a da tropa e a da torre.
+func distancia_ate_o_inimigo_tocado(ponto_da_tela: Vector2) -> float:
+	var tocado := inimigo_tocado(ponto_da_tela)
+	if tocado == 0:
+		return INF
+	for inimigo in _partida.inimigos:
+		if inimigo.id == tocado:
+			return ponto_da_tela.distance_to(desenho_de_inimigos.area_na_tela(inimigo, _vista.camera).get_center())
+	return INF
+
+
+## Seleciona a tropa `id` (o arrasto, que começou nela).
+func selecionar(id: int) -> void:
+	if _partida.em_curso() and _partida.tropas.por_id(id) != null:
+		tropa = id
+
+
 ## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
 ## o roteador ter decidido que a tropa venceu a torre. Devolve verdadeiro quando o toque foi numa tropa.
 func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
@@ -77,6 +120,16 @@ func ordenar(destino: Vector2) -> void:
 	if not tem_selecao() or not _partida.relogio.aceita_comandos():
 		return
 	_mandar(destino)
+
+
+## Ordem de ataque (#238) da tropa selecionada contra o inimigo `id_do_inimigo`. Como `ordenar`: em
+## pausa nem tenta; aceita, mostra o caminho até o ponto de encontro e solta a seleção.
+func atacar(id_do_inimigo: int) -> void:
+	if not tem_selecao() or not _partida.relogio.aceita_comandos():
+		return
+	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
+		return
+	_mostrar_o_caminho_e_soltar()
 
 
 ## Tira a seleção (o caminho da última ordem fica até a tropa chegar).
@@ -124,6 +177,10 @@ func _tropa_tocada(ponto_da_tela: Vector2) -> int:
 func _mandar(destino: Vector2) -> void:
 	if _partida.mover_tropa(tropa, destino) != Recusa.NENHUMA:
 		return
+	_mostrar_o_caminho_e_soltar()
+
+
+func _mostrar_o_caminho_e_soltar() -> void:
 	var mandada := _partida.tropas.por_id(tropa)
 	_tropa_do_caminho = tropa
 	_desenho.mostrar_caminho(_partida.mapa.caminho(mandada.posicao, mandada.ponto_de_defesa))

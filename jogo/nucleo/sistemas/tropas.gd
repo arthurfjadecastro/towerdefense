@@ -41,6 +41,20 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	if tropa == null:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, _mapa.posicao_mais_proxima(ponto))
+	tropa.alvo_da_ordem = 0
+	_registro.registrar_ordem_de_movimento()
+	return Recusa.NENHUMA
+
+
+## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo, calculado uma vez,
+## agora (`PontoDeEncontro`), e guarda o alvo. Conta como ordem de movimento no registro. Quem chama
+## já conferiu que o inimigo existe. Devolve uma `Recusa`.
+func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
+	var tropa := por_id(id_da_tropa)
+	if tropa == null:
+		return Recusa.TROPA_INEXISTENTE
+	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
+	tropa.alvo_da_ordem = inimigo.id
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
