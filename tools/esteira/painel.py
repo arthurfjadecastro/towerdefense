@@ -50,7 +50,6 @@ class Painel:
     pais: dict[int, int | None] = field(default_factory=dict)  # filho -> pai
     problemas: list[Problema] = field(default_factory=list)
     faltou: list[str] = field(default_factory=list)  # o que ficou de fora porque o prazo acabou
-    autorizacoes_ignoradas: set[int] = field(default_factory=set)  # `pronto-para-agente` de outra conta
     pedidos: list[tuple[Pedido, str, str | None]] = field(default_factory=list)  # (pedido, estado, opção)
     pedido_dados: dict[int, dict] = field(default_factory=dict)  # número -> {'issue', 'respostas'}
     hoje: date | None = None  # para os testes; None = hoje de verdade
@@ -500,8 +499,6 @@ def _alertas_de_labels(gh, base: str, p: Painel, etiquetas: dict[str, list]) -> 
             via_nao = any(h.veredito == 'nao' and h.autor_login == q for h in hs)
         if not label_valido(label, q, via_veredito_nao=via_nao):
             alertas.append(f'Label {label} no #{n} foi colocado por {q} e será ignorado')
-            if label == 'pronto-para-agente':  # a mesma decisão do alerta tira a issue da fila
-                p.autorizacoes_ignoradas.add(n)
     return alertas
 
 
@@ -552,15 +549,6 @@ def _sem_homologacao_do_arthur(p: Painel, pr: dict) -> bool:
 def _prs_do_john_esperando(p: Painel) -> list[dict]:
     return [pr for pr in p.prs
             if pr.get('_origem') == 'john' and _sem_homologacao_do_arthur(p, pr)]
-
-
-def _tem_criterios(corpo: str) -> bool:
-    from tools.esteira.homologacao import criterios_da_issue
-    try:
-        criterios_da_issue(corpo)
-        return True
-    except ValueError:
-        return False
 
 
 def _por_numero(p: Painel) -> dict[int, dict]:
@@ -628,7 +616,7 @@ def _alertas_de_dependencia(p: Painel) -> list[str]:
         if (i.get('state', 'open') == 'open' and nivel_de(i) == 'historia'
                 and 'pronto-para-agente' in _labels(i)):
             for n in bloqueios(p, i):
-                out.append(f"#{i['number']} {i.get('title', '')}: autorizada, mas depende de #{n}, {situacao}")
+                out.append(f"#{i['number']} {i.get('title', '')}: marcada como próxima, mas depende de #{n}, {situacao}")
     return out
 
 
@@ -783,9 +771,6 @@ def _esperando(p: Painel) -> list[Item]:
                 continue
             if 'decisao' in _labels(i) and _citado(i.get('_ultimo_comentario', ''), 'Arthur'):
                 itens.append(_item_de_issue(p, 'Decidir', i))
-            if ('refinando' in _labels(i) and nivel_de(i) in ('historia', None)
-                    and _tem_criterios(i.get('body') or '') and not bloqueios(p, i)):
-                itens.append(_item_de_issue(p, 'Autorizar', i))
     elif p.pessoa == 'John':
         for i in abertas:
             if i['number'] in _pedidos_lidos_do_john(p) or _atribuida_a(p, i):
@@ -847,30 +832,32 @@ def fila_por_etapa(p: Painel) -> list[tuple[str, int]]:
     return [(e, contagem[e]) for e in [*ETAPAS, 'sem etapa'] if e in contagem]
 
 
-def _autorizadas_da_fila(p: Painel) -> list[dict]:
-    """As issues abertas autorizadas (`pronto-para-agente` posto pelo Arthur), sem `epico`, `decisao`
-    nem `bloqueado`. Autorização ignorada (posta por outra conta, como diz o alerta) não conta."""
+def _marcadas_da_fila(p: Painel) -> list[dict]:
+    """As issues abertas marcadas como próximas (`pronto-para-agente`, posta por qualquer um desde o
+    #261), sem `epico`, `decisao` nem `bloqueado`."""
     return [i for i in p.abertas
             if 'pull_request' not in i and i.get('state', 'open') == 'open'
             and 'pronto-para-agente' in _labels(i)
-            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}
-            and i.get('number') not in p.autorizacoes_ignoradas]
+            and not _labels(i) & {'epico', 'decisao', 'bloqueado'}]
 
 
 def proxima_da_fila(p: Painel) -> dict | None:
-    """A próxima atividade: a issue aberta autorizada (`pronto-para-agente`), sem `epico`, `decisao`,
+    """A próxima atividade: a issue aberta marcada (`pronto-para-agente`), sem `epico`, `decisao`,
     `bloqueado` nem dependência aberta, de maior prioridade; no empate, a de menor número (#211)."""
-    candidatas = [i for i in _autorizadas_da_fila(p) if not bloqueios(p, i)]
+    candidatas = [i for i in _marcadas_da_fila(p) if not bloqueios(p, i)]
     return min(candidatas, key=chave_prioridade, default=None)
 
 
 def _proxima_confiavel(p: Painel) -> bool:
-    """A próxima da fila só sai com quem autorizou e as dependências conferidos. Sem os alertas de
-    etiquetas, não dá para saber quem pôs `pronto-para-agente`: não sai. Se faltou outra parte da
-    coleta, `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma autorizada tem dependência."""
-    if p.erro or ALERTAS_DE_ETIQUETAS in p.faltou:
+    """A próxima da fila só sai com as dependências conferidas. Se faltou alguma parte da coleta,
+    `bloqueios` conta toda dependência como aberta: aí só vale se nenhuma marcada tem dependência.
+    Quem pôs a etiqueta não importa mais (#261): os alertas de etiquetas não pesam aqui."""
+    if p.erro:
         return False
-    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _autorizadas_da_fila(p))
+    return _abertas_conhecidas(p) or not any(dependencias(i.get('body')) for i in _marcadas_da_fila(p))
+
+
+SEM_PROXIMA = 'nenhuma atividade marcada (dentro do marco, é só pedir)'  # #261
 
 
 def _curto(titulo: str, limite: int = 40) -> str:
@@ -910,7 +897,7 @@ def renderizar(p: Painel) -> str:
         if _proxima_confiavel(p):
             proxima = proxima_da_fila(p)
             texto = (f"#{proxima['number']} {_curto(proxima.get('title') or '')}" if proxima
-                     else 'nenhuma atividade autorizada')
+                     else SEM_PROXIMA)
             linhas.append(f'PRÓXIMA DA FILA    {texto}')
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
     if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)

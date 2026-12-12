@@ -3,9 +3,9 @@ Olá, Arthur · Marco 1 · Núcleo
 P0 ABERTOS  2: Issue 13; Corrigir tiro
 NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
-ESPERANDO VOCÊ     7 itens
+ESPERANDO VOCÊ     6 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
-PRÓXIMA DA FILA    nenhuma atividade autorizada
+PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)
 ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
@@ -16,12 +16,11 @@ ALERTA             #13 Issue 13: P0 aberto sem responsável
 ALERTA             #30 Soltinha do John: Tarefa sem história-pai
 ALERTA             #33 Corrigir tiro: Tarefa sem história-pai
 ALERTA             Pedido parado: #6 D6 · Só do Arthur: sem resposta nova há 12 dias
-ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+ALERTA             #35 Issue 35: marcada como próxima, mas depende de #11, que ainda está aberto
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
 | [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
-| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · Marco 1 · refinando |
 | [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
 | [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
 | [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
@@ -48,12 +47,11 @@ O que está com você
 - #30 Soltinha do John: Tarefa sem história-pai
 - #33 Corrigir tiro: Tarefa sem história-pai
 - Pedido parado: #6 D6 · Só do Arthur: sem resposta nova há 12 dias
-- #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+- #35 Issue 35: marcada como próxima, mas depende de #11, que ainda está aberto
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
 | [#6](https://x/issues/6) | Responder: D6 · Só do Arthur · opções: A, B · recomendação: A | Agora · pedido de resposta |
-| [#13](https://x/issues/13) | Autorizar: Issue 13 | Agora · Marco 1 · refinando |
 | [#21](https://x/pull/21) | Revisar o PR do John: Mapa pela nuvem | Agora · PR do John |
 | [#22](https://x/pull/22) | Homologar: Briefing | Agora · PR em homologação |
 | [#11](https://x/issues/11) | Decidir: D3 · antiga | Agora · Marco 1 |
@@ -78,7 +76,7 @@ NOVO PARA TESTAR   https://site
 NOVO PARA TESTAR   #22 Briefing → https://x/pull/22
 ESPERANDO VOCÊ     4 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
-PRÓXIMA DA FILA    nenhuma atividade autorizada
+PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)
 ANDAMENTO          1 de 3 histórias do Marco 1
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
@@ -87,7 +85,7 @@ ALERTA             Label aprovado-arthur no #24 foi colocado por Johnmaycon15 e 
 ALERTA             #12 Issue 12: Tarefa sem história-pai
 ALERTA             #13 Issue 13: P0 aberto sem responsável
 ALERTA             #30 Soltinha do John: Tarefa sem história-pai
-ALERTA             #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+ALERTA             #35 Issue 35: marcada como próxima, mas depende de #11, que ainda está aberto
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
@@ -110,7 +108,7 @@ O que está com você
 - #12 Issue 12: Tarefa sem história-pai
 - #13 Issue 13: P0 aberto sem responsável
 - #30 Soltinha do John: Tarefa sem história-pai
-- #35 Issue 35: autorizada, mas depende de #11, que ainda está aberto
+- #35 Issue 35: marcada como próxima, mas depende de #11, que ainda está aberto
 
 | Issue | Atividade | Onde fica |
 |---|---|---|

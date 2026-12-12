@@ -240,22 +240,23 @@ class TestEsperando(unittest.TestCase):
         self.assertIn('Revisar PR do John', montar_menu(p))
         self.assertTrue(any('#7' in i.texto for i in esperando(p)))
 
-    def test_so_historia_e_oferecida_para_autorizar(self):
+    def test_nenhuma_issue_refinando_e_oferecida_para_autorizar(self):
+        # #261: dentro do marco, pedir e executar; ninguém precisa autorizar uma história
         corpo = '## Critérios de aceite\n- [ ] algo\n'
-        p = coleta(issues=[issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
-                           issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
-                           issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo)])
-        textos = [x.texto for x in esperando(p)]
-        self.assertEqual([t for t in textos if 'Autorizar' in t],
-                         ['Autorizar: #9 Issue 9'])
+        itens = [issue(6, ['refinando', 'tarefa', 'P1'], corpo=corpo),
+                 issue(7, ['refinando', 'epico', 'P1'], corpo=corpo),
+                 issue(9, ['refinando', 'historia', 'P1', 'tam-M'], corpo=corpo),
+                 issue(10, ['refinando', 'historia', 'P1', 'tam-M', 'marco-1'], corpo=corpo)]
+        for pessoa in ('Arthur', 'John'):
+            with self.subTest(pessoa=pessoa):
+                p = coleta(pessoa, issues=itens, extra={ABERTAS: itens})
+                self.assertFalse([x.texto for x in esperando(p) if 'Autorizar' in x.texto])
 
-    def test_arthur_issue_refinando_com_criterios(self):
+    def test_arthur_issue_refinando_com_criterios_nao_espera_por_ele(self):
         corpo = '## Critérios de aceite\n- [ ] funciona\n'
         p = coleta(issues=[issue(6, ['refinando'], corpo=corpo),
                            issue(8, ['refinando'], corpo='sem nada')])
-        textos = [i.texto for i in esperando(p)]
-        self.assertEqual(len(textos), 1)
-        self.assertIn('#6', textos[0])
+        self.assertEqual(esperando(p), [])
 
     def test_john_espera(self):
         d = issue(5, ['decisao'])
@@ -584,14 +585,17 @@ class TestDependencias(unittest.TestCase):
         p, _ = self._p()
         self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
-    def test_sem_dependencia_aberta_e_oferecida(self):
+    def test_sem_dependencia_aberta_tambem_nao_e_oferecida(self):
+        # #261: não há mais o item "Autorizar", com ou sem dependência
         p, _ = self._p(aberto_dep=False)
-        self.assertTrue(any('Autorizar' in i.texto for i in esperando(p)))
+        self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
-    def test_historia_autorizada_com_dependencia_aberta_alerta(self):
+    def test_historia_marcada_com_dependencia_aberta_alerta(self):
         p, _ = self._p(labels=('historia', 'P1', 'tam-P', 'pronto-para-agente'))
-        self.assertTrue(any('#8' in i.texto and 'depende de #5' in i.texto.lower() for i in esperando(p)))
-        self.assertIn('depende de #5', renderizar(p).lower())
+        alerta = '#8 Issue 8: marcada como próxima, mas depende de #5, que ainda está aberto'
+        self.assertIn(alerta, [i.texto for i in esperando(p)])
+        self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
+        self.assertNotIn('autorizada', renderizar(p))
 
     def test_bloqueios_exposto(self):
         from tools.esteira.painel import bloqueios
@@ -709,9 +713,10 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
         # todas as listas do lote começam: só a de abertas fica lenta, as issues do marco chegam
         return coletar(TodasNoLote(respostas(issues=[hist], extra={ABERTAS: abertas})), 'Arthur', False, dict(MARCO_1))
 
-    def test_controle_com_dependencia_fechada_oferece(self):
+    def test_controle_com_dependencia_fechada_tambem_nao_oferece(self):
+        # #261: nada é oferecido para autorizar, nem com a dependência conferida e fechada
         p = self._p([])
-        self.assertTrue(any('Autorizar: #9' in i.texto for i in esperando(p)))
+        self.assertFalse(any('Autorizar' in i.texto for i in esperando(p)))
 
     def test_lista_de_abertas_lenta_nao_oferece(self):
         p = self._p(GitHubLento('lento'))
@@ -725,10 +730,12 @@ class TestDependenciaFalhaFechado(unittest.TestCase):
         self.assertEqual(bloqueios(p, p.issues_marco[0]), [4])
         self.assertFalse(any('autorizar' in i.texto for i in esperando(p)))
 
-    def test_autorizada_com_lista_lenta_alerta(self):
+    def test_marcada_com_lista_lenta_alerta(self):
         p = self._p(GitHubLento('lento'), labels=('historia', 'pronto-para-agente', 'P0', 'tam-M'))
-        self.assertTrue(any('#9' in i.texto and 'depende de #4' in i.texto.lower() for i in esperando(p)))
-        self.assertIn('depende de #4', renderizar(p).lower())
+        alerta = ('#9 Issue 9: marcada como próxima, mas depende de #4, '
+                  'que pode ainda estar aberto (não consegui conferir)')
+        self.assertIn(alerta, [i.texto for i in esperando(p)])
+        self.assertIn(f'ALERTA             {alerta}', renderizar(p).splitlines())
 
 
 class TestCorrecoesPosPublicacao(unittest.TestCase):
@@ -870,16 +877,21 @@ class TestFilaPorEtapa(unittest.TestCase):
         longa = {**issue(40, ['pronto-para-agente']), 'title': 'T' * 60}
         self.assertIn(f"PRÓXIMA DA FILA    #40 {'T' * 39}…", self._texto([longa]))
 
-    def test_painel_sem_autorizada_diz_nenhuma_atividade_autorizada(self):
-        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([issue(1, ['entrada'])]))
-        self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', self._texto([]))
+    NENHUMA = 'PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)'
+
+    def test_painel_sem_marcada_diz_que_dentro_do_marco_e_so_pedir(self):
+        for abertas in ([issue(1, ['entrada'])], []):
+            with self.subTest(abertas=len(abertas)):
+                texto = self._texto(abertas)
+                self.assertIn(self.NENHUMA, texto.splitlines())
+                self.assertNotIn('autorizada', texto)
 
     def test_linhas_vem_depois_de_esperando_e_antes_de_andamento(self):
         itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['historia', 'marco-1'])]
-        para_autorizar = issue(3, ['historia', 'refinando', 'P1'], corpo='## Critérios de aceite\n- [ ] x\n')
-        linhas = self._texto([para_autorizar, issue(4, ['pronto-para-agente', 'P2'])], issues=itens).splitlines()
-        self.assertIn('Autorizar: #3 Issue 3', [i.texto for i in esperando(coleta(
-            extra={ABERTAS: [para_autorizar]}))])
+        para_fazer = issue(3, ['historia', 'refinando', 'P1'], assignee=ARTHUR)
+        linhas = self._texto([para_fazer, issue(4, ['pronto-para-agente', 'P2'])], issues=itens).splitlines()
+        self.assertIn('Fazer: #3 Issue 3', [i.texto for i in esperando(coleta(
+            extra={ABERTAS: [para_fazer]}))])
         inicio = lambda prefixo: next(n for n, l in enumerate(linhas) if l.startswith(prefixo))
         ordem = [inicio(x) for x in ('ESPERANDO VOCÊ', 'FILA ', 'PRÓXIMA DA FILA', 'ANDAMENTO')]
         self.assertEqual(ordem, list(range(ordem[0], ordem[0] + 4)), '\n'.join(linhas))
@@ -905,7 +917,7 @@ class TestFilaPorEtapa(unittest.TestCase):
                 self.assertIn('FILA               entrada 1 · pronto-para-agente 1', texto)
                 self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', texto)
                 p = self._com_falta([issue(3, ['entrada'])], extra)
-                self.assertIn('PRÓXIMA DA FILA    nenhuma atividade autorizada', renderizar(p))
+                self.assertIn(self.NENHUMA, renderizar(p).splitlines())
 
     AUTORIZADAS = [issue(40, ['pronto-para-agente', 'P0']), issue(41, ['pronto-para-agente', 'P1'])]
 
@@ -926,8 +938,13 @@ class TestFilaPorEtapa(unittest.TestCase):
         p = self._autorizadas_por(self.AUTORIZADAS[:1], eventos(40, ('pronto-para-agente', JOHN)))
         self.assertIn('PRÓXIMA DA FILA    #40 Issue 40', renderizar(p))
 
-    def test_sem_os_alertas_de_etiquetas_a_proxima_some_e_a_fila_fica(self):
-        # #261: os alertas ficam de fora pela etiqueta que ainda é restrita (o `aprovado-arthur` da #41)
+    def test_o_painel_nao_guarda_mais_autorizacoes_ignoradas(self):
+        # #261: `pronto-para-agente` não é mais ignorada de ninguém; o campo que a guardava saiu
+        self.assertFalse(hasattr(self._painel([]), 'autorizacoes_ignoradas'))
+
+    def test_sem_os_alertas_de_etiquetas_a_proxima_continua(self):
+        # #261: a próxima não depende mais de quem pôs `pronto-para-agente`; os alertas ficam de fora
+        # pela etiqueta que ainda é restrita (o `aprovado-arthur` da #41), e a próxima continua
         abertas = [issue(41, ['pronto-para-agente', 'P1', 'aprovado-arthur'])]
         lento = {**com_label('aprovado-arthur', abertas),
                  ('GET', f'{R}/issues/41/events?per_page=100'): GitHubLento('lento')}
@@ -935,7 +952,7 @@ class TestFilaPorEtapa(unittest.TestCase):
         self.assertEqual(p.faltou, [ALERTAS_DE_ETIQUETAS])
         texto = renderizar(p)
         self.assertIn('FILA               pronto-para-agente 1', texto)
-        self.assertNotIn('PRÓXIMA DA FILA', texto)
+        self.assertIn('PRÓXIMA DA FILA    #41 Issue 41', texto)
 
     def test_proxima_some_se_a_dependencia_nao_deu_para_conferir(self):
         """Com outra parte faltando, a dependência conta como aberta (falha fechado): a #40 pode ser
@@ -1159,10 +1176,11 @@ class TestItensComCamposDaTabela(unittest.TestCase):
                           [{'body': '@arthurfjadecastro qual?', 'user': {'login': 'x'}}]})
         self.assertEqual(self._campos(p), [(5, 'Decidir: Issue 5', 'Agora · Marco 1', AGORA)])
 
-    def test_pronta_para_autorizar_traz_o_onde_da_issue(self):
+    def test_historia_refinada_do_marco_nao_vira_item(self):
+        # #261: antes era "Autorizar: Issue 9"; dentro do marco, ninguém precisa autorizar
         corpo = '## Critérios de aceite\n- [ ] x\n'
         p = coleta(issues=[issue(9, ['refinando', 'historia', 'P1', 'tam-M', 'marco-1'], corpo=corpo)])
-        self.assertEqual(self._campos(p), [(9, 'Autorizar: Issue 9', 'Agora · Marco 1 · refinando', AGORA)])
+        self.assertEqual(self._campos(p), [])
 
     def test_pr_do_john_com_ajustes(self):
         p = coleta('John', prs=[pr(7, ['refazer'], titulo='Torre')], extra=PR_JOHN)
@@ -1244,11 +1262,12 @@ class TestAtribuidas(unittest.TestCase):
         self.assertEqual([i.atividade for i in esperando(p) if i.numero is not None],
                          ['Responder: D11 · Versão do Godot · opções: A, B · recomendação: A'])
 
-    def test_pronta_para_autorizar_e_atribuida_aparece_uma_vez(self):
+    def test_historia_refinada_e_atribuida_e_fazer_uma_vez(self):
+        # #261: antes era "Autorizar"; atribuída ao Arthur, é dele para fazer
         corpo = '## Critérios de aceite\n- [ ] x\n'
         i = issue(9, ['refinando', 'historia', 'P1', 'tam-M'], assignee=ARTHUR, corpo=corpo)
         p = coleta('Arthur', issues=[i], extra={ABERTAS: [i], **subs(9)})
-        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 9], ['Autorizar: Issue 9'])
+        self.assertEqual([x.atividade for x in esperando(p) if x.numero == 9], ['Fazer: Issue 9'])
 
     def test_decisao_citada_e_atribuida_aparece_uma_vez(self):
         i = issue(5, ['decisao'], assignee=ARTHUR)
@@ -1948,18 +1967,20 @@ class TestConsultaDoMarco(unittest.TestCase):
 class TestEsperandoOlhaTodasAsAbertas(unittest.TestCase):
     CORPO = '## Critérios de aceite\n- [ ] x\n'
 
-    def test_historia_refinada_sem_marco_aparece_em_autorizar(self):
-        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando'])
+    # #261: estes dois usavam o item "Autorizar", que saiu; a história atribuída ao Arthur (Fazer)
+    # mostra o mesmo: as abertas sem marco entram, e a do marco que também vem nas abertas não repete
+    def test_historia_refinada_sem_marco_aparece(self):
+        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando'], assignee=ARTHUR)
         h['body'] = self.CORPO
         p = coleta('Arthur', issues=[], extra={ABERTAS: [h], **subs(9)})
         self.assertEqual([(i.atividade, i.onde, i.grupo) for i in esperando(p) if i.numero == 9],
-                         [('Autorizar: Issue 9', 'Sem marco · refinando', SEM_MARCO)])
+                         [('Fazer: Issue 9', 'Sem marco · refinando', SEM_MARCO)])
 
     def test_issue_do_marco_e_das_abertas_nao_repete(self):
-        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando', 'marco-1'])
+        h = aberta(9, ['historia', 'P1', 'tam-M', 'refinando', 'marco-1'], assignee=ARTHUR)
         h['body'] = self.CORPO
         p = coleta('Arthur', issues=[h], extra={ABERTAS: [dict(h)], **subs(9)})
-        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 9], ['Autorizar: Issue 9'])
+        self.assertEqual([i.atividade for i in esperando(p) if i.numero == 9], ['Fazer: Issue 9'])
 
     def test_decisao_sem_marco_citando_o_arthur_aparece_em_decidir(self):
         d = aberta(6, ['decisao'])

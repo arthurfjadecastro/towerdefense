@@ -101,7 +101,6 @@ def respostas_do_cenario() -> dict:
         ('GET', f'{R}/issues?labels=decisao&state=open&per_page=100'): [p5, i11, p6],
         ('GET', f'{R}/issues?state=open&per_page=100'): abertas,
         ('GET', f'{R}/issues?labels=aprovado-arthur&state=open&per_page=100'): [prs[4]],
-        ('GET', f'{R}/issues?labels=pronto-para-agente&state=open&per_page=100'): [i35],
         ('GET', f'{R}/issues?labels=refazer&state=open&per_page=100'): [prs[1]],
         ('GET', f'{R}/issues/5/comments?per_page=100'): [_resposta('Arthur', ARTHUR)],
         ('GET', f'{R}/issues/6/comments?per_page=100'): [_resposta('Arthur', 'estranho', assoc='NONE')],
@@ -125,7 +124,6 @@ def respostas_do_cenario() -> dict:
         ('GET', f'{R}/issues/35/sub_issues?per_page=100'): [],
         ('GET', f'{R}/issues/21/events?per_page=100'): _eventos(('refazer', JOHN)),
         ('GET', f'{R}/issues/24/events?per_page=100'): _eventos(('aprovado-arthur', JOHN)),
-        ('GET', f'{R}/issues/35/events?per_page=100'): _eventos(('pronto-para-agente', ARTHUR)),
     }
     return r
 
