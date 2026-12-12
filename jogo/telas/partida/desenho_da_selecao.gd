@@ -3,6 +3,9 @@ extends Node3D
 ## O que a seleção de tropa mostra no chão (GDD §11.1): o raio da tropa selecionada, um disco
 ## translúcido, e o caminho da última ordem, uma faixa fina. Só desenha: quem decide é a
 ## `SelecaoDeTropa`. Sem MultiMesh; materiais sem luz.
+##
+## Sobre o mapa pintado (#255) o véu sozinho some: a borda dele ganha um aro opaco, na cor do véu, e o
+## caminho, um contorno escuro dos lados (`ContornoEscuro`).
 
 const COR_DO_RAIO := Color(1, 1, 1, 0.22)
 const COR_DO_CAMINHO := Color(1, 0.9, 0.2, 0.8)
@@ -13,9 +16,17 @@ const ESPESSURA := 0.02
 const Y_DO_RAIO := 0.04
 const Y_DO_CAMINHO := 0.06
 const SEGMENTOS_DO_DISCO := 48
+## O aro da borda do raio: a cor do véu, opaca, por dentro da borda, nesta largura (u).
+const COR_DO_ARO := Color(COR_DO_RAIO, 1.0)
+const LARGURA_DO_ARO := ContornoEscuro.LARGURA
+## O aro fica um fio acima do plano de cima do disco (que é translúcido e não esconde o aro).
+const FOLGA_DO_ARO := 0.002
 
 var _raio: MeshInstance3D
 var _malha_do_raio: CylinderMesh
+var _aro: MeshInstance3D
+var _malha_do_contorno: ArrayMesh
+var _material_do_contorno: StandardMaterial3D
 var _caminho: Node3D
 var _faixas: Array[MeshInstance3D] = []
 var _material_do_caminho: StandardMaterial3D
@@ -39,6 +50,11 @@ func _init() -> void:
 	_raio.material_override = _material(COR_DO_RAIO)
 	_raio.visible = false
 	add_child(_raio)
+	_aro = ContornoEscuro.em(_raio, null, ContornoEscuro.material(COR_DO_ARO), ESPESSURA / 2.0 + FOLGA_DO_ARO)
+	_aro.name = "Aro"
+	# Os lados do caminho, com 1 u de comprimento: cada faixa estica o dela pela escala.
+	_malha_do_contorno = ContornoEscuro.trilhos(LARGURA_DO_CAMINHO, 1.0)
+	_material_do_contorno = ContornoEscuro.material()
 	_material_do_caminho = _material(COR_DO_CAMINHO)
 	_caminho = Node3D.new()
 	_caminho.name = "Caminho"
@@ -50,6 +66,7 @@ func mostrar_raio(centro_no_mapa: Vector2, raio: float) -> void:
 		_raio_gravado = raio
 		_malha_do_raio.top_radius = raio
 		_malha_do_raio.bottom_radius = raio
+		_aro.mesh = ContornoEscuro.anel(maxf(raio - LARGURA_DO_ARO, 0.0), raio)
 		_regeracoes += 1
 	if centro_no_mapa != _centro_gravado:
 		_centro_gravado = centro_no_mapa
@@ -100,6 +117,7 @@ func mostrar_caminho(pontos: PackedVector2Array) -> void:
 		var de := _pontos[i]
 		var ate := _pontos[i + 1]
 		(faixa.mesh as BoxMesh).size = Vector3(LARGURA_DO_CAMINHO, ESPESSURA, de.distance_to(ate))
+		(faixa.get_child(0) as Node3D).scale.z = maxf(de.distance_to(ate), 0.001)
 		faixa.position = Vector3((de.x + ate.x) / 2.0, Y_DO_CAMINHO, (de.y + ate.y) / 2.0)
 		faixa.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
 		faixa.visible = true
@@ -126,6 +144,7 @@ func _nova_faixa(indice: int) -> MeshInstance3D:
 	faixa.material_override = _material_do_caminho
 	faixa.visible = false
 	_caminho.add_child(faixa)
+	ContornoEscuro.em(faixa, _malha_do_contorno, _material_do_contorno, ESPESSURA / 2.0)
 	return faixa
 
 

@@ -17,6 +17,10 @@ const LARGURA_BASE_DA_TELA := 1080.0
 const COR_DO_FUNDO := Color(0, 0, 0, 0.6)
 const COR_DO_JOGADOR := Color(0.3, 0.85, 0.35)
 const COR_DO_INIMIGO := Color(0.9, 0.3, 0.25)
+## Um contorno escuro em volta da barra inteira, por fora (#255): o verde e o vermelho somem sobre a grama,
+## a terra e a água do mapa pintado; o contorno aparece sobre os três. Largura na base de 1080.
+const COR_DO_CONTORNO := ContornoEscuro.COR
+const LARGURA_DO_CONTORNO := 2.0
 ## O `xN` dos atacantes da mesma unidade (3 ou mais), acima da borda de trás do grupo: do lado
 ## oposto ao da unidade atacada, para não cobrir a barra dela nem o número da tropa.
 const TAMANHO_DO_CONTADOR := 30
@@ -132,8 +136,11 @@ func _draw() -> void:
 	desenhos += 1
 	var escala := _escala()
 	var tamanho := Vector2(LARGURA, ALTURA) * escala
+	var contorno := LARGURA_DO_CONTORNO * escala
 	for i in _centros.size():
 		var canto := _centros[i] - tamanho / 2.0
+		# O traço do retângulo sem preenchimento fica centrado na borda: crescer meio traço o deixa por fora.
+		draw_rect(Rect2(canto, tamanho).grow(contorno / 2.0), COR_DO_CONTORNO, false, contorno)
 		draw_rect(Rect2(canto, tamanho), COR_DO_FUNDO)
 		var cor := COR_DO_JOGADOR if _do_jogador[i] == 1 else COR_DO_INIMIGO
 		draw_rect(Rect2(canto, Vector2(tamanho.x * _fracoes[i], tamanho.y)), cor)

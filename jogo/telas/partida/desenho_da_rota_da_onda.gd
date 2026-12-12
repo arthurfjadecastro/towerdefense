@@ -4,7 +4,8 @@ extends Node3D
 ## (a rota e a travessia do castelo), no eixo dela. Só desenha: quem decide quando mostrar e esconder é
 ## a tela. No molde do caminho da `DesenhoDaSelecao`: uma caixa por traço, criadas no primeiro uso e
 ## reaproveitadas, com a malha e o material (opaco e sem luz, como as rotas) compartilhados. Parado, sem
-## MultiMesh e sem trabalho por quadro.
+## MultiMesh e sem trabalho por quadro. Cada traço tem um contorno escuro fino (`ContornoEscuro`, #255): o
+## creme some sobre a terra do mapa pintado.
 
 ## Comprimento de um traço e o vão entre dois seguidos, em u.
 const TRACO := 1.5
@@ -22,6 +23,8 @@ var tracos_refeitos := 0
 var _mapa: Mapa
 var _malha: BoxMesh
 var _material: StandardMaterial3D
+var _malha_do_contorno: ArrayMesh
+var _material_do_contorno: StandardMaterial3D
 var _tracos: Array[MeshInstance3D] = []
 ## A rota à vista (-1: nada à vista).
 var _rota_mostrada := -1
@@ -37,6 +40,8 @@ func _init() -> void:
 	_material = StandardMaterial3D.new()
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_material.albedo_color = COR
+	_malha_do_contorno = ContornoEscuro.moldura(Vector2(LARGURA, TRACO))
+	_material_do_contorno = ContornoEscuro.material()
 
 
 ## O mapa da partida: as rotas e o portão vêm dele. Montar de novo esquece a rota que estava à vista.
@@ -131,4 +136,5 @@ func _novo_traco(indice: int) -> MeshInstance3D:
 	traco.material_override = _material
 	traco.visible = false
 	add_child(traco)
+	ContornoEscuro.em(traco, _malha_do_contorno, _material_do_contorno, ESPESSURA / 2.0)
 	return traco

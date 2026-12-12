@@ -5,6 +5,9 @@ extends Node3D
 ## que liga a tropa sob flechas ao atirador (GDD §3.4 e §11.4). Só mostra: quem decide é o
 ## `AvisosDoCombate`. Peças criadas uma vez; o resto é mostrar, esconder e mover só o que mudou.
 ## Sem MultiMesh (ver `DesenhoDeInimigos`).
+##
+## O vermelho tem quase a luminância da terra do mapa pintado (#255): o marcador, a travessia e a linha
+## ganham uma borda vermelho-escura de fora (`ContornoEscuro`), que aparece sobre a grama, a terra e a água.
 
 const COR := Color(1, 0.3, 0.25)
 const COR_DA_TRAVESSIA := Color(1, 0.3, 0.25, 0.85)
@@ -23,6 +26,8 @@ const COR_DO_TEXTO := Color.WHITE
 const COR_DO_CONTORNO := Color(0.35, 0.05, 0.05)
 const TAMANHO_DO_PIXEL := 0.02
 const CONTORNO := 14
+## A borda das peças no chão: o vermelho-escuro do contorno do contador das barras de vida.
+const COR_DA_BORDA := BarrasDeVida.COR_DO_CONTORNO_DO_CONTADOR
 
 var _marcador: MeshInstance3D
 var _texto: Label3D
@@ -30,6 +35,8 @@ var _travessias: Array[MeshInstance3D] = []
 var _linhas: Array[MeshInstance3D] = []
 var _malha_da_linha: BoxMesh
 var _material_da_linha: StandardMaterial3D
+var _malha_da_borda_da_linha: ArrayMesh
+var _material_da_borda: StandardMaterial3D
 var _versao_vista := -1
 ## Quantas linhas estão em uso e quantas posições de linha foram gravadas (os testes conferem).
 var _em_uso := 0
@@ -47,6 +54,7 @@ func montar(fase: FichaFase) -> void:
 	_linhas.clear()
 	_versao_vista = -1
 	_em_uso = 0
+	_material_da_borda = ContornoEscuro.material(COR_DA_BORDA)
 	var disco := CylinderMesh.new()
 	disco.top_radius = RAIO_DO_MARCADOR
 	disco.bottom_radius = RAIO_DO_MARCADOR
@@ -54,6 +62,8 @@ func montar(fase: FichaFase) -> void:
 	disco.radial_segments = 32
 	disco.rings = 1
 	_marcador = _peca("MarcadorDeVida", disco, COR, Vector3(fase.portao.x, Y_DO_MARCADOR, fase.portao.y))
+	ContornoEscuro.em(_marcador, ContornoEscuro.anel(RAIO_DO_MARCADOR, RAIO_DO_MARCADOR + ContornoEscuro.LARGURA),
+			_material_da_borda, ESPESSURA / 2.0)
 	_texto = Label3D.new()
 	_texto.name = "TextoDoMarcador"
 	_texto.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -74,10 +84,13 @@ func montar(fase: FichaFase) -> void:
 		var peca := _peca("TravessiaVermelha%d" % rota, faixa, COR_DA_TRAVESSIA,
 				Vector3((fim.x + fase.portao.x) / 2.0, Y_DA_TRAVESSIA, (fim.y + fase.portao.y) / 2.0))
 		peca.rotation.y = atan2(fase.portao.x - fim.x, fase.portao.y - fim.y)
+		ContornoEscuro.em(peca, ContornoEscuro.trilhos(faixa.size.x, faixa.size.z), _material_da_borda, ESPESSURA / 2.0)
 		_travessias.append(peca)
 	_malha_da_linha = BoxMesh.new()
 	_malha_da_linha.size = Vector3(LARGURA_DA_LINHA, ESPESSURA, 1.0)
 	_material_da_linha = material_sem_luz(COR)
+	# Com 1 u de comprimento, como a malha da linha: a escala de cada linha estica a borda junto.
+	_malha_da_borda_da_linha = ContornoEscuro.trilhos(LARGURA_DA_LINHA, 1.0)
 
 
 ## O marcador, o texto e as travessias só mudam quando um aviso nasce ou some; as linhas seguem a
@@ -148,6 +161,7 @@ func _linha(indice: int) -> MeshInstance3D:
 		nova.material_override = _material_da_linha
 		nova.visible = false
 		add_child(nova)
+		ContornoEscuro.em(nova, _malha_da_borda_da_linha, _material_da_borda, ESPESSURA / 2.0)
 		_linhas.append(nova)
 	return _linhas[indice]
 

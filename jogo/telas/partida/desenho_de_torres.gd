@@ -4,6 +4,9 @@ extends Node3D
 ## da torre mostram o nível: é a "mudança visual" que o GDD §13 pede a cada evolução. Mesmo molde
 ## do `DesenhoDeTropas`: uma peça por torre, reaproveitada; as que sobram ficam escondidas. Sem
 ## MultiMesh (ver `DesenhoDeInimigos`); materiais sem luz.
+##
+## Sobre o mapa pintado (#255) o véu do raio sozinho some: a borda de cada véu ganha um aro opaco, na cor
+## dele, como o raio da tropa (`DesenhoDaSelecao`).
 
 const RAIO_DA_TORRE := 1.2
 ## Altura e cor por nível (base, 1ª e 2ª evolução). Nível acima do último usa o último.
@@ -17,6 +20,8 @@ const ESPESSURA := 0.02
 const Y_DO_RAIO_DO_PROXIMO := 0.045
 const Y_DO_RAIO := 0.05
 const SEGMENTOS_DO_DISCO := 48
+const COR_DO_ARO := Color(COR_DO_RAIO, 1.0)
+const COR_DO_ARO_DO_PROXIMO := Color(COR_DO_RAIO_DO_PROXIMO, 1.0)
 
 var _pecas: Array[MeshInstance3D] = []
 var _alturas: Array[float] = []
@@ -46,6 +51,10 @@ func _init() -> void:
 	_raio = _nova_peca("Raio", _malha_do_raio, _material_do_raio)
 	_malha_do_raio_do_proximo = _novo_disco()
 	_raio_do_proximo = _nova_peca("RaioDoProximo", _malha_do_raio_do_proximo, _material_do_raio_do_proximo)
+	for par in [[_raio, COR_DO_ARO], [_raio_do_proximo, COR_DO_ARO_DO_PROXIMO]]:
+		var aro := ContornoEscuro.em(par[0], null, ContornoEscuro.material(par[1]),
+				ESPESSURA / 2.0 + DesenhoDaSelecao.FOLGA_DO_ARO)
+		aro.name = "Aro"
 
 
 ## Altura da torre no nível; acima do último, a do último.
@@ -189,6 +198,8 @@ func _pintar_disco(peca: MeshInstance3D, malha: CylinderMesh, centro: Vector2, r
 	if not is_equal_approx(raio_pintado, raio):
 		malha.top_radius = raio
 		malha.bottom_radius = raio
+		(peca.get_node("Aro") as MeshInstance3D).mesh = ContornoEscuro.anel(
+				maxf(raio - DesenhoDaSelecao.LARGURA_DO_ARO, 0.0), raio)
 		_regeracoes += 1
 	var posicao := Vector3(centro.x, y, centro.y)
 	if peca.position != posicao:
