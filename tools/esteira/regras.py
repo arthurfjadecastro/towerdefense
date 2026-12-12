@@ -43,11 +43,17 @@ PREFIXO_DA_VERSAO_EM_TESTE = 'versao-em-teste/'
 
 
 def e_pr_do_marco(pr: dict | None) -> bool:
-    """Verdadeiro quando a branch de origem do PR (`head.ref`) começa com `versao-em-teste/`.
+    """Verdadeiro quando a branch de origem do PR (`head.ref`) começa com `versao-em-teste/` e é do
+    próprio repositório (`head.repo.full_name == base.repo.full_name`): PR de fork não é o do marco.
 
-    Sem o campo, não é: vale a regra de um PR comum."""
-    ref = ((pr or {}).get('head') or {}).get('ref')
-    return isinstance(ref, str) and ref.startswith(PREFIXO_DA_VERSAO_EM_TESTE)
+    Faltando qualquer desses campos, não é: vale a regra de um PR comum."""
+    pr = pr or {}
+    head = pr.get('head') or {}
+    ref = head.get('ref')
+    origem = (head.get('repo') or {}).get('full_name')
+    base = ((pr.get('base') or {}).get('repo') or {}).get('full_name')
+    return (isinstance(ref, str) and ref.startswith(PREFIXO_DA_VERSAO_EM_TESTE)
+            and isinstance(origem, str) and bool(origem) and origem == base)
 
 
 _TRAILER_JOHN = re.compile(r'^\s*feito-por:\s*john\b', re.I | re.M)
@@ -58,9 +64,17 @@ def _nome_do_john(nome: str) -> bool:
     return nome.strip().lower().startswith('john')
 
 
-def origem_do_pr(commits: list[dict], autor_pr: str | None = None) -> Literal['john', 'agente', 'arthur']:
-    """De quem é o trabalho do PR. `autor_pr` é o login de quem abriu o PR (`user.login`)."""
+def origem_do_pr(commits: list[dict], autor_pr: str | None = None,
+                 head_sha: str | None = None) -> Literal['john', 'agente', 'arthur']:
+    """De quem é o trabalho do PR. `autor_pr` é o login de quem abriu o PR (`user.login`).
+
+    `head_sha` (a cabeça do PR): o GitHub lista só os 250 primeiros commits de um PR; se o último
+    commit lido não é a cabeça, a lista está incompleta e a origem é a mais exigente, 'john' (#261).
+    Commit sem `sha` (o GitHub sempre manda) não permite conferir: vale a lista como veio.
+    """
     if autor_pr == JOHN:
+        return 'john'
+    if head_sha and commits and commits[-1].get('sha') not in (None, head_sha):
         return 'john'
     autores = []
     for c in commits:
@@ -131,8 +145,8 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     """`head_sha` é a versão atual do PR: só contam homologações feitas nessa versão.
 
     `aprovado_por` deve vir já conferido contra a versão (aprovação depois do último commit).
-    `pr_do_marco` (#261, ver `e_pr_do_marco`): além do que já era exigido, a última homologação do
-    Arthur e a do John nessa versão têm de ser positivas; um "não homologo" de qualquer um bloqueia.
+    `pr_do_marco` (#261, ver `e_pr_do_marco`): além do que já era exigido, valem as condições de
+    `falta_no_pr_do_marco` (a do Arthur e a do John positivas, de contas diferentes, sem "não").
     """
     if not verde:
         return False, 'a suíte de testes ainda não está verde'
@@ -143,15 +157,14 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
         return False, 'as homologações são de uma versão anterior do PR; falta homologar a versão atual'
     homologacoes = da_versao
     ordenadas = sorted(homologacoes, key=lambda h: h.quando)  # estável: empate vale a última da lista
-    if ordenadas and ordenadas[-1].veredito == 'nao':
-        return False, 'a última homologação foi "não homologo"; falta nova homologação'
-    ultimas = ultimas_por_pessoa(ordenadas)
-    validas = [h for h in ultimas.values() if h.veredito in POSITIVOS]
-    arthur_confirmado = any(h.autor_login == ARTHUR for h in validas
-                            if h.pessoa == 'Arthur')
     arthur_aprovou = aprovado_por == ARTHUR
     if pr_do_marco:
-        return _merge_do_pr_do_marco(ultimas, arthur_confirmado or arthur_aprovou)
+        return _merge_do_pr_do_marco(ultimas_por_pessoa(ordenadas), arthur_aprovou)
+    if ordenadas and ordenadas[-1].veredito == 'nao':
+        return False, 'a última homologação foi "não homologo"; falta nova homologação'
+    validas = [h for h in ultimas_por_pessoa(ordenadas).values() if h.veredito in POSITIVOS]
+    arthur_confirmado = any(h.autor_login == ARTHUR for h in validas
+                            if h.pessoa == 'Arthur')
     if origem == 'john':
         if arthur_confirmado or (arthur_aprovou and any(h.pessoa == 'Arthur' for h in validas)):
             return True, 'homologado pelo Arthur'
@@ -161,20 +174,35 @@ def pode_fazer_merge(origem: str, homologacoes: list[Homologacao],
     return False, 'falta a homologação do Arthur ou a aprovação dele'
 
 
-def _merge_do_pr_do_marco(ultimas: dict[str, Homologacao], arthur_conferido: bool) -> tuple[bool, str]:
-    """`ultimas`: a última homologação de cada pessoa na versão atual. `arthur_conferido`: a do Arthur
-    veio da conta dele, ou ele aprovou esta versão (o que já era exigido antes do #261)."""
-    for pessoa in ('Arthur', 'John'):
-        h = ultimas.get(pessoa)
-        if h is not None and h.veredito == 'nao':
-            return False, f'a última homologação do {pessoa} foi "não homologo"; falta nova homologação'
+def falta_no_pr_do_marco(ultimas: dict[str, Homologacao]) -> str | None:
+    """O que impede as homologações do PR do marco de valerem, ou None se valem.
+
+    `ultimas`: a última homologação de cada pessoa, só da versão atual. Valem quando a do Arthur e a
+    do John são positivas e foram escritas por contas do GitHub diferentes. Um "não" diz de quem é.
+    Serve ao merge (`pode_fazer_merge`) e à marca `homologado` (`homologacao.registrar`)."""
+    nao = [p for p in ('Arthur', 'John') if p in ultimas and ultimas[p].veredito == 'nao']
+    if len(nao) == 2:
+        return 'o Arthur e o John não homologaram a versão atual'
+    if nao:
+        return f'o {nao[0]} não homologou a versão atual'
     faltam = [p for p in ('Arthur', 'John') if p not in ultimas or ultimas[p].veredito not in POSITIVOS]
     if len(faltam) == 2:
-        return False, 'faltam as homologações do Arthur e do John na versão atual'
+        return 'faltam as homologações do Arthur e do John na versão atual'
     if faltam:
-        return False, f'falta a homologação do {faltam[0]} na versão atual'
-    if not arthur_conferido:
-        return False, 'falta a homologação do Arthur ou a aprovação dele'
+        return f'falta a homologação do {faltam[0]} na versão atual'
+    if ultimas['Arthur'].autor_login == ultimas['John'].autor_login:
+        return 'as homologações do Arthur e do John vieram da mesma conta do GitHub; cada um homologa com a sua'
+    return None
+
+
+def _merge_do_pr_do_marco(ultimas: dict[str, Homologacao], arthur_aprovou: bool) -> tuple[bool, str]:
+    """Além de `falta_no_pr_do_marco`, o que já era exigido: a homologação do Arthur veio da conta
+    dele, ou ele aprovou esta versão."""
+    motivo = falta_no_pr_do_marco(ultimas)
+    if motivo:
+        return False, motivo
+    if ultimas['Arthur'].autor_login != ARTHUR and not arthur_aprovou:
+        return False, 'a homologação do Arthur não veio da conta dele; falta a aprovação do Arthur nesta versão'
     return True, 'homologado pelo Arthur e pelo John'
 
 

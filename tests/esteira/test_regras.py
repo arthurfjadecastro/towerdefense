@@ -183,8 +183,17 @@ class TestVersao(unittest.TestCase):
         self.assertIsNone(ultimo_commit_em([c1, sem]))  # data faltando: não dá para conferir
 
 
+REPO_DA_BASE = 'arthurfjadecastro/towerdefense'
+
+
+def pr_de(ref, repo_de_origem=REPO_DA_BASE, repo_da_base=REPO_DA_BASE):
+    """Um PR com a branch de origem `ref`, vinda de `repo_de_origem`, para `repo_da_base`."""
+    return {'head': {'ref': ref, 'repo': {'full_name': repo_de_origem}},
+            'base': {'repo': {'full_name': repo_da_base}}}
+
+
 class TestPrDoMarco(unittest.TestCase):
-    """#261: o PR do marco é reconhecido pela branch de origem (`versao-em-teste/...`)."""
+    """#261: o PR do marco é reconhecido pela branch de origem (`versao-em-teste/...`) do próprio repositório."""
 
     def test_prefixo(self):
         from esteira.regras import PREFIXO_DA_VERSAO_EM_TESTE
@@ -192,24 +201,58 @@ class TestPrDoMarco(unittest.TestCase):
 
     def test_branch_do_marco(self):
         from esteira.regras import e_pr_do_marco
-        self.assertTrue(e_pr_do_marco({'head': {'ref': 'versao-em-teste/marco-1'}}))
-        self.assertTrue(e_pr_do_marco({'head': {'ref': 'versao-em-teste/marco-2'}}))
+        self.assertTrue(e_pr_do_marco(pr_de('versao-em-teste/marco-1')))
+        self.assertTrue(e_pr_do_marco(pr_de('versao-em-teste/marco-2')))
 
     def test_outra_branch(self):
         from esteira.regras import e_pr_do_marco
         for ref in ('marco-1/a14-sem-bandeira-nas-regras', 'processo/marco-em-modo-livre',
                     'main', 'x/versao-em-teste/marco-1'):
-            self.assertFalse(e_pr_do_marco({'head': {'ref': ref}}), ref)
+            self.assertFalse(e_pr_do_marco(pr_de(ref)), ref)
 
     def test_sem_a_barra_nao_e(self):
         from esteira.regras import e_pr_do_marco
-        self.assertFalse(e_pr_do_marco({'head': {'ref': 'versao-em-teste'}}))
-        self.assertFalse(e_pr_do_marco({'head': {'ref': 'versao-em-teste-marco-1'}}))
+        self.assertFalse(e_pr_do_marco(pr_de('versao-em-teste')))
+        self.assertFalse(e_pr_do_marco(pr_de('versao-em-teste-marco-1')))
 
     def test_campo_faltando(self):
         from esteira.regras import e_pr_do_marco
         for pr in ({}, {'head': None}, {'head': {}}, {'head': {'ref': None}}, None):
             self.assertFalse(e_pr_do_marco(pr), pr)
+
+    def test_pr_de_fork_nao_e_o_do_marco(self):
+        from esteira.regras import e_pr_do_marco
+        self.assertFalse(e_pr_do_marco(pr_de('versao-em-teste/marco-1', repo_de_origem='estranho/towerdefense')))
+
+    def test_sem_os_repositorios_nao_e_o_do_marco(self):
+        from esteira.regras import e_pr_do_marco
+        so_a_branch = {'head': {'ref': 'versao-em-teste/marco-1'}}
+        sem_base = {'head': {'ref': 'versao-em-teste/marco-1', 'repo': {'full_name': REPO_DA_BASE}}}
+        sem_origem = {'head': {'ref': 'versao-em-teste/marco-1', 'repo': None}, 'base': {'repo': {'full_name': REPO_DA_BASE}}}
+        vazios = pr_de('versao-em-teste/marco-1', repo_de_origem='', repo_da_base='')
+        for pr in (so_a_branch, sem_base, sem_origem, vazios):
+            self.assertFalse(e_pr_do_marco(pr), pr)
+
+
+class TestOrigemComListaIncompleta(unittest.TestCase):
+    """#261: o GitHub lista só os 250 primeiros commits; se o último lido não é a cabeça do PR, a lista
+    está incompleta e a origem é a mais exigente ('john')."""
+
+    @staticmethod
+    def commits(n, nome='ravin'):
+        return [{'sha': f'c{k}', 'commit': {'author': {'name': nome}, 'message': 'x'}} for k in range(n)]
+
+    def test_lista_incompleta_e_do_john(self):
+        self.assertEqual(origem_do_pr(self.commits(250), autor_pr=ARTHUR, head_sha='c299'), 'john')
+        self.assertEqual(origem_do_pr(self.commits(250, 'Agente PC'), head_sha='c299'), 'john')
+
+    def test_lista_completa_segue_a_regra_de_sempre(self):
+        self.assertEqual(origem_do_pr(self.commits(250), autor_pr=ARTHUR, head_sha='c249'), 'arthur')
+        self.assertEqual(origem_do_pr(self.commits(3, 'Agente PC'), head_sha='c2'), 'agente')
+
+    def test_sem_a_cabeca_nada_muda(self):
+        self.assertEqual(origem_do_pr(self.commits(250)), 'arthur')
+        self.assertEqual(origem_do_pr(self.commits(250), head_sha=None), 'arthur')
 
 
 A_OK = Homologacao('Arthur', ARTHUR, 'homologo', {}, '', '2026-12-11T10:00:00Z')
@@ -260,18 +303,20 @@ class TestMergeDoPrDoMarco(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn('versão', motivo)
 
-    def test_nao_homologo_de_qualquer_um_recusa(self):
+    def test_nao_homologo_de_qualquer_um_recusa_e_diz_de_quem_e(self):
         j_nao = replace(J_OK, veredito='nao')
         a_nao = replace(A_OK, veredito='nao')
         # o "não" é o mais recente
-        self.assertFalse(pode_marco('john', [A_OK, j_nao], ARTHUR)[0])
+        self.assertEqual(pode_marco('john', [A_OK, j_nao], ARTHUR), (False, 'o John não homologou a versão atual'))
         # o "não" veio antes da homologação do outro: continua bloqueando
-        ok, motivo = pode_marco('john', [replace(a_nao, quando='2026-12-11T09:00:00Z'), J_OK], ARTHUR)
-        self.assertFalse(ok)
-        self.assertEqual(motivo, 'a última homologação do Arthur foi "não homologo"; falta nova homologação')
-        ok, motivo = pode_marco('john', [replace(j_nao, quando='2026-12-11T09:00:00Z'), A_OK], ARTHUR)
-        self.assertFalse(ok)
-        self.assertEqual(motivo, 'a última homologação do John foi "não homologo"; falta nova homologação')
+        self.assertEqual(pode_marco('john', [replace(a_nao, quando='2026-12-11T09:00:00Z'), J_OK], ARTHUR),
+                         (False, 'o Arthur não homologou a versão atual'))
+        self.assertEqual(pode_marco('john', [replace(j_nao, quando='2026-12-11T09:00:00Z'), A_OK], ARTHUR),
+                         (False, 'o John não homologou a versão atual'))
+        # um "não" só, sem a do outro: diz o "não" e não só que falta
+        self.assertEqual(pode_marco('john', [a_nao], ARTHUR), (False, 'o Arthur não homologou a versão atual'))
+        self.assertEqual(pode_marco('john', [a_nao, j_nao], ARTHUR),
+                         (False, 'o Arthur e o John não homologaram a versão atual'))
 
     def test_nao_seguido_de_homologo_da_mesma_pessoa_libera(self):
         a_nao = replace(A_OK, veredito='nao', quando='2026-12-11T08:00:00Z')
@@ -283,8 +328,27 @@ class TestMergeDoPrDoMarco(unittest.TestCase):
 
     def test_arthur_sem_conta_confirmada_precisa_da_aprovacao_dele(self):
         a_nuvem = replace(A_OK, autor_login='claude-proxy')
-        self.assertFalse(pode_marco('john', [a_nuvem, J_OK])[0])
+        # a homologação do Arthur existe: o motivo diz o que falta de verdade
+        self.assertEqual(pode_marco('john', [a_nuvem, J_OK]),
+                         (False, 'a homologação do Arthur não veio da conta dele; falta a aprovação do Arthur '
+                                 'nesta versão'))
         self.assertTrue(pode_marco('john', [a_nuvem, J_OK], ARTHUR)[0])
+
+    def test_as_duas_da_mesma_conta_recusa(self):
+        mesma = 'as homologações do Arthur e do John vieram da mesma conta do GitHub; cada um homologa com a sua'
+        a = replace(A_OK, autor_login='claude-bot')
+        j = replace(J_OK, autor_login='claude-bot')
+        self.assertEqual(pode_marco('john', [a, j], ARTHUR), (False, mesma))
+        self.assertEqual(pode_marco('arthur', [a, j], ARTHUR), (False, mesma))
+
+    def test_contas_diferentes_pode(self):
+        self.assertTrue(pode_marco('john', [A_OK, J_OK])[0])  # as contas conhecidas de cada um
+        self.assertTrue(pode_marco('john', [A_OK, replace(J_OK, autor_login='claude-bot')])[0])
+
+    def test_mesma_conta_no_pr_comum_nao_muda(self):
+        a = replace(A_OK, autor_login='claude-bot')
+        j = replace(J_OK, autor_login='claude-bot')
+        self.assertEqual(pode('agente', [a, j], ARTHUR, True), (True, 'homologado e aprovado'))
 
     def test_pr_comum_nao_muda(self):
         # sem o parâmetro, a regra é a de antes: no PR comum do John basta a do Arthur

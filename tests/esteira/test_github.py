@@ -481,3 +481,35 @@ class TestTodosOsCommitsDoPr(unittest.TestCase):
         gh = self._gh([_commits(100), GitHubLento(LENTO)])
         with self.assertRaises(GitHubLento):
             todos_os_commits_do_pr(gh, 7)
+
+
+class TestTodasAsPaginas(unittest.TestCase):
+    """#261: uma leitura paginada só, para qualquer lista (comentários, eventos, commits)."""
+
+    CAMINHO = 'repos/a/b/issues/7/comments?per_page=100'
+
+    def test_150_comentarios_em_duas_paginas(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', self.CAMINHO): [{'id': k} for k in range(100)],
+                         ('GET', f'{self.CAMINHO}&page=2'): [{'id': k} for k in range(100, 150)]}, repo='a/b')
+        self.assertEqual([c['id'] for c in todas_as_paginas(gh, self.CAMINHO)], list(range(150)))
+        self.assertEqual([c for _, c, _ in gh.chamadas], [self.CAMINHO, f'{self.CAMINHO}&page=2'])
+
+    def test_menos_de_100_uma_pagina_e_sem_resposta_lista_vazia(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', self.CAMINHO): [{'id': 1}]}, repo='a/b')
+        self.assertEqual(todas_as_paginas(gh, self.CAMINHO), [{'id': 1}])
+        self.assertEqual(len(gh.chamadas), 1)
+        self.assertEqual(todas_as_paginas(FakeGitHub(repo='a/b'), self.CAMINHO), [])
+
+    def test_primeira_pagina_ja_lida(self):
+        from esteira.github import todas_as_paginas
+        gh = FakeGitHub({('GET', f'{self.CAMINHO}&page=2'): [{'id': 100}]}, repo='a/b')
+        todos = todas_as_paginas(gh, self.CAMINHO, primeira_pagina=[{'id': k} for k in range(100)])
+        self.assertEqual(len(todos), 101)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [f'{self.CAMINHO}&page=2'])
+
+    def test_os_commits_usam_a_mesma_leitura(self):
+        import inspect
+        from esteira import github
+        self.assertIn('todas_as_paginas(', inspect.getsource(github.todos_os_commits_do_pr))

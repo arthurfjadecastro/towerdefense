@@ -4,8 +4,9 @@ import os
 import re
 from dataclasses import replace
 
-from tools.esteira.github import GitHubIndisponivel
-from tools.esteira.regras import ARTHUR, JOHN, POSITIVOS, Homologacao, e_pr_do_marco
+from tools.esteira.github import GitHubIndisponivel, todas_as_paginas
+from tools.esteira.regras import (ARTHUR, JOHN, POSITIVOS, Homologacao, e_pr_do_marco, falta_no_pr_do_marco,
+                                  ultimas_por_pessoa)
 
 # Conta do GitHub conhecida → pessoa. Conta desconhecida (ex.: sessão na nuvem) vale o declarado (R4).
 PESSOA_DA_CONTA = {ARTHUR: 'Arthur', JOHN: 'John'}
@@ -188,11 +189,17 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     if sha_testado and not sha.lower().startswith(sha_testado.strip().lower()):
         return [f'O PR mudou depois do seu teste (testado: {sha_testado.strip()[:7]}, atual: {sha[:7]}). '
                 'Teste a versão nova e homologue de novo.']
-    dono = PESSOA_DA_CONTA.get(_conta_atual(gh) or '')
+    conta = _conta_atual(gh) or ''
+    dono = PESSOA_DA_CONTA.get(conta)
     if dono and dono != h.pessoa:
         return [f'Esta sessão usa a conta do GitHub do {dono}, mas a homologação foi informada como '
                 f'de {h.pessoa}. Nada foi registrado; confirme quem está homologando.']
     h = replace(h, sha=sha)
+    do_marco = e_pr_do_marco(dados_pr)
+    # PR do marco (#261): a marca `homologado` só entra com as duas homologações valendo. Lido antes de
+    # qualquer escrita: se a leitura falhar, nada foi feito.
+    pendente = (_pendente_no_marco(gh, base, pr, replace(h, autor_login=conta))
+                if do_marco and h.veredito in POSITIVOS else None)
     acoes: list[str] = []
     try:
         if h.veredito == 'nao':
@@ -209,7 +216,7 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
         else:
             gh.post(f'{base}/{pr}/comments', {'body': formatar_comentario(h)})
             acoes.append('Homologação registrada no PR.')
-            _veredito_positivo(gh, base, pr, h, origem, acoes, do_marco=e_pr_do_marco(dados_pr))
+            _veredito_positivo(gh, base, pr, h, origem, acoes, do_marco=do_marco, pendente=pendente)
     except Exception as erro:
         if not acoes:
             raise  # nada foi feito: o erro original basta
@@ -217,14 +224,27 @@ def registrar(gh, pr: int, h: Homologacao, origem: str, ambiente=None,
     return acoes
 
 
+def _pendente_no_marco(gh, base: str, pr: int, h: Homologacao) -> str | None:
+    """O que ainda falta para as homologações do PR do marco valerem, contando com `h` (a que está
+    sendo registrada, na versão atual); None se, com ela, valem. Lê todos os comentários do PR."""
+    lidas = ler_homologacoes(todas_as_paginas(gh, f'{base}/{pr}/comments?per_page=100'))
+    ultimas = ultimas_por_pessoa([x for x in lidas if x.sha == h.sha])
+    ultimas[h.pessoa] = h  # a desta vez é a mais nova
+    return falta_no_pr_do_marco(ultimas)
+
+
 def _veredito_positivo(gh, base: str, pr: int, h: Homologacao, origem: str, acoes: list[str],
-                       do_marco: bool = False) -> None:
+                       do_marco: bool = False, pendente: str | None = None) -> None:
     """`do_marco`: no PR do marco (#261) a homologação do Arthur e a do John valem, qualquer que
-    seja a origem; nos outros PRs, só o Arthur homologa trabalho do John."""
+    seja a origem; nos outros PRs, só o Arthur homologa trabalho do John. `pendente` (só no PR do
+    marco): o que falta para as duas valerem; com algo pendente, a marca `homologado` não entra."""
     if h.veredito in POSITIVOS:
         so_o_arthur = origem == 'john' and not do_marco
         aceita = h.pessoa == 'Arthur' if so_o_arthur else h.pessoa in ('Arthur', 'John')
-        if aceita:
+        if aceita and pendente:
+            acoes.append('A marca de homologado entra quando as duas homologações estiverem na versão '
+                         f'atual: {pendente}.')
+        elif aceita:
             gh.post(f'{base}/{pr}/labels', {'labels': ['homologado']})
             acoes.append('Marcado como homologado.')
         else:

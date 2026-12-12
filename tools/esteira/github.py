@@ -157,23 +157,28 @@ def caminho_dos_commits(gh, pr: int) -> str:
     return f'repos/{gh.repo}/pulls/{pr}/commits?per_page={POR_PAGINA}'
 
 
-def todos_os_commits_do_pr(gh, pr: int, primeira_pagina: list | None = None) -> list[dict]:
-    """Todos os commits do PR, do mais antigo ao mais novo, de 100 em 100 (`&page=N` a partir da 2ª,
-    como as outras listas). Para quando uma página vem com menos de 100. O PR do marco passa de 100
-    commits (#261): sem isso, a versão em teste, a origem e a validade da aprovação saíam erradas.
+def todas_as_paginas(gh, caminho: str, primeira_pagina: list | None = None) -> list:
+    """Todos os itens de uma lista do GitHub, de 100 em 100: `caminho` é a primeira página (com
+    `per_page=100`) e as seguintes são `&page=N`. Para quando uma página vem com menos de 100, ou no
+    teto de páginas. Serve para commits, comentários e eventos (#261: o PR do marco dura o marco inteiro).
 
-    `primeira_pagina`: a página 1, quando quem chama já a buscou (o painel busca as de todos os PRs
-    num lote só); aí só as seguintes são buscadas. Lentidão ou falha numa página sobe para quem chamou.
+    `primeira_pagina`: a página 1, quando quem chama já a buscou (o painel busca em lote); aí só as
+    seguintes são buscadas. Lentidão ou falha numa página sobe para quem chamou.
     """
-    caminho = caminho_dos_commits(gh, pr)
     pagina = list((gh.get(caminho) if primeira_pagina is None else primeira_pagina) or [])
-    commits = list(pagina)
+    itens = list(pagina)
     for numero in range(2, TETO_DE_PAGINAS + 1):
         if len(pagina) < POR_PAGINA:
             break
         pagina = list(gh.get(f'{caminho}&page={numero}') or [])
-        commits += pagina
-    return commits
+        itens += pagina
+    return itens
+
+
+def todos_os_commits_do_pr(gh, pr: int, primeira_pagina: list | None = None) -> list[dict]:
+    """Os commits do PR, do mais antigo ao mais novo (`todas_as_paginas`). O GitHub lista no máximo os
+    250 primeiros: quem precisa da versão atual usa `head.sha` (ver `regras.origem_do_pr`)."""
+    return todas_as_paginas(gh, caminho_dos_commits(gh, pr), primeira_pagina)
 
 
 def repo_do_remoto(url: str) -> str | None:

@@ -10,7 +10,8 @@ from typing import NamedTuple
 from datetime import date
 from pathlib import Path
 
-from tools.esteira.github import GitHubIndisponivel, GitHubLento, caminho_dos_commits, todos_os_commits_do_pr
+from tools.esteira.github import (POR_PAGINA, TETO_DE_PAGINAS, GitHubIndisponivel, GitHubLento, caminho_dos_commits,
+                                  todos_os_commits_do_pr)
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
@@ -158,8 +159,7 @@ ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS = (
 O_QUE_PODE_FALTAR = (PEDIDOS, ISSUES_DO_MARCO, ISSUES_ABERTAS, PRS_ABERTOS, ORIGEM, HOMOLOGACOES, ESTRUTURA,
                      ALERTAS_DE_ETIQUETAS)
 LOTES_DA_ETAPA_2 = (PEDIDOS, ORIGEM, HOMOLOGACOES, ESTRUTURA, ALERTAS_DE_ETIQUETAS)  # na ordem em que rodam
-POR_PAGINA = 100  # as listas pedem 100 itens por página; página cheia: pode haver a seguinte
-TETO_DE_PAGINAS = 20  # no máximo 20 páginas por lista: passando disso, fica o que veio e o aviso diz
+# POR_PAGINA e TETO_DE_PAGINAS vêm de github.py: passando do teto, fica o que veio e o aviso diz
 LIMITE_DE_LISTA = 25  # segundos por chamada de lista (a de PRs tem ~1 MB); itens usam o do cliente
 # Só nos PRs com estas etiquetas (ou do John) a homologação importa: só deles se leem os comentários
 ETIQUETAS_DE_HOMOLOGACAO = frozenset({'homologacao', 'homologado', 'aprovado-arthur', 'refazer'})
@@ -415,7 +415,7 @@ def _origens(gh, base: str, p: Painel) -> None:
         except GitHubLento:
             _anotar_falta(p, ORIGEM)
             continue
-        pr['_origem'] = origem_do_pr(commits, autor_pr=_autor(pr))
+        pr['_origem'] = origem_do_pr(commits, autor_pr=_autor(pr), head_sha=(pr.get('head') or {}).get('sha'))
 
 
 def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:

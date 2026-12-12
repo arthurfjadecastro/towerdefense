@@ -1826,6 +1826,30 @@ class TestPaginacao(unittest.TestCase):
         self.assertNotIn('_origem', p.prs[0])
         self.assertIn(ORIGEM, p.faltou)
 
+    def test_lista_de_commits_incompleta_e_do_john(self):
+        """#261: o GitHub lista só 250 commits; se o último lido não é a cabeça do PR, a origem é 'john'."""
+        commits = f'{R}/pulls/7/commits?per_page=100'
+        def cs(inicio, n):
+            return [{**commit('ravin'), 'sha': f'c{k}'} for k in range(inicio, inicio + n)]
+        extra = {('GET', f'{R}/pulls?state=open&per_page=100'): [{**pr(7, sha='c299'), 'user': {'login': ARTHUR}}],
+                 ('GET', commits): cs(0, 100), pagina(commits, 2): cs(100, 100), pagina(commits, 3): cs(200, 50),
+                 ('GET', f'{R}/issues/7/comments?per_page=100'): []}
+        p, _ = self._coleta(extra)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        # controle: a cabeça é o último lido
+        extra[('GET', f'{R}/pulls?state=open&per_page=100')] = [{**pr(7, sha='c249'), 'user': {'login': ARTHUR}}]
+        p, _ = self._coleta(extra)
+        self.assertEqual(p.prs[0]['_origem'], 'arthur')
+
+    def test_painel_usa_as_constantes_de_paginacao_do_github(self):
+        import ast
+        import inspect
+        from tools.esteira import github, painel
+        definidas = {alvo.id for no in ast.walk(ast.parse(inspect.getsource(painel))) if isinstance(no, ast.Assign)
+                     for alvo in no.targets if isinstance(alvo, ast.Name)}
+        self.assertFalse({'POR_PAGINA', 'TETO_DE_PAGINAS'} & definidas)
+        self.assertEqual((painel.POR_PAGINA, painel.TETO_DE_PAGINAS), (github.POR_PAGINA, github.TETO_DE_PAGINAS))
+
     def test_pagina_seguinte_lenta_fica_o_que_ja_veio(self):
         p, _ = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')})
         self.assertIsNone(p.erro)
