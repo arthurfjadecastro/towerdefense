@@ -3,6 +3,7 @@ extends GutTest
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 var partida: Partida
 
@@ -22,7 +23,10 @@ func _passos_ate_chegar(id_da_tropa: int, maximo: int) -> int:
 	return 0
 
 
-func test_com_a_bandeira_no_portao_a_tropa_nao_anda() -> void:
+## Mudou no #252: antes o nome dizia que a tropa não andava porque o ponto das próximas compras (regra
+## retirada no #252, ver o desenho) estava no portão; depois a tropa comprada defende o portão e fica
+## parada nele. As afirmações são as mesmas.
+func test_a_tropa_comprada_fica_parada_no_portao() -> void:
 	partida.comprar_tropa(Fabrica.duas_infantarias())
 	partida.recolher_eventos()
 	var eventos: Array[Evento] = []
@@ -34,9 +38,8 @@ func test_com_a_bandeira_no_portao_a_tropa_nao_anda() -> void:
 		assert_ne(evento.tipo, Evento.Tipo.TROPA_CHEGOU)
 
 
-func test_anda_ate_a_bandeira_na_rota_e_chega_no_passo_300() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+func test_comprada_e_mandada_anda_ate_o_ponto_na_rota_e_chega_no_passo_300() -> void:
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	partida.recolher_eventos()
 	var tropa := partida.tropas.em_campo[0]
 	assert_eq(tropa.ponto_de_defesa.rota, 0)
@@ -51,8 +54,7 @@ func test_anda_ate_a_bandeira_na_rota_e_chega_no_passo_300() -> void:
 
 
 func test_depois_de_chegar_nao_anda_nem_emite_outro_evento() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	_passos_ate_chegar(tropa.id, 400)
 	for _i in 100:
@@ -64,8 +66,7 @@ func test_depois_de_chegar_nao_anda_nem_emite_outro_evento() -> void:
 
 
 func test_o_evento_leva_o_id_da_tropa() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	partida.recolher_eventos()
 	var achado: Evento = null
 	for _i in 400:
@@ -80,32 +81,17 @@ func test_o_evento_leva_o_id_da_tropa() -> void:
 
 
 func test_cavalaria_chega_no_passo_188() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.lista([Fabrica.cavalaria_rapida(), Fabrica.cavalaria_rapida()]))
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.lista([Fabrica.cavalaria_rapida(), Fabrica.cavalaria_rapida()]), Vector2(0, -15)), Recusa.NENHUMA)
 	assert_eq(_passos_ate_chegar(1, 400), 188)
 
 
 func test_tropa_mista_anda_na_velocidade_da_mais_lenta() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.cavalaria_rapida()]))
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.lista([Fabrica.infantaria(), Fabrica.cavalaria_rapida()]), Vector2(0, -15)), Recusa.NENHUMA)
 	assert_eq(_passos_ate_chegar(1, 400), 300)
 
 
-func test_mover_a_bandeira_depois_da_compra_nao_muda_a_tropa_que_ja_existe() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
-	partida.mover_bandeira(Vector2(-15, 0))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
-	var primeira := partida.tropas.em_campo[0]
-	var segunda := partida.tropas.em_campo[1]
-	assert_eq(primeira.ponto_de_defesa.rota, 0)
-	assert_eq(segunda.ponto_de_defesa.rota, 1)
-	assert_almost_eq(segunda.ponto_de_defesa.s, 10.0, 0.0001)
-
-
 func test_passa_do_castelo_para_a_rota() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	Ajuda.rodar(partida, 60)
 	assert_true(tropa.posicao.esta_no_castelo())
@@ -114,8 +100,7 @@ func test_passa_do_castelo_para_a_rota() -> void:
 
 
 func test_partida_encerrada_as_tropas_param() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	Ajuda.rodar(partida, 10)
 	partida.desistir()
@@ -127,8 +112,7 @@ func test_partida_encerrada_as_tropas_param() -> void:
 # Mandar a tropa para outro ponto (GDD §5.3)
 
 func _comprar_e_levar_a_rota_0() -> Tropa:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[partida.tropas.em_campo.size() - 1]
 	_passos_ate_chegar(tropa.id, 400)
 	return tropa
@@ -161,8 +145,7 @@ func test_de_uma_rota_para_outra() -> void:
 
 
 func test_nova_ordem_no_meio_do_caminho_parte_de_onde_esta() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	Ajuda.rodar(partida, 100)
 	# Na borda do castelo: com a soma de 100 passos de 0,05 a posição pode ser a do castelo
@@ -254,7 +237,6 @@ func test_o_registro_conta_as_ordens_aceitas() -> void:
 	partida.mover_tropa(1, Vector2(-15, 0))
 	partida.mover_tropa(7, Vector2(-15, 0))
 	assert_eq(partida.registro.ordens_de_movimento, 2)
-	assert_eq(partida.registro.movimentos_da_bandeira, 0)
 
 
 func test_duas_tropas_para_o_mesmo_ponto_chegam_as_duas() -> void:

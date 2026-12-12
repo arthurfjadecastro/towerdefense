@@ -3,21 +3,31 @@ extends Node3D
 ## O que a seleção de tropa mostra no chão (GDD §11.1): o raio da tropa selecionada, um disco
 ## translúcido, e o caminho da última ordem, uma faixa fina. Só desenha: quem decide é a
 ## `SelecaoDeTropa`. Sem MultiMesh; materiais sem luz.
+##
+## Sobre o mapa pintado (#255) o véu sozinho some: a borda dele ganha um aro opaco, na cor do véu, e o
+## caminho, um contorno escuro dos lados, cada um na mesma malha da peça (`ContornoEscuro`).
 
 const COR_DO_RAIO := Color(1, 1, 1, 0.22)
 const COR_DO_CAMINHO := Color(1, 0.9, 0.2, 0.8)
 const LARGURA_DO_CAMINHO := 0.4
 const ESPESSURA := 0.02
-## Alturas do centro das peças: acima das rotas (0,01), do círculo do castelo (0,012) e dos
+## Alturas do centro das peças: acima das rotas (0,01), da área do castelo e da borda dela (0,022 e 0,026) e dos
 ## pontos de torre, e o caminho um fio acima do raio.
 const Y_DO_RAIO := 0.04
 const Y_DO_CAMINHO := 0.06
 const SEGMENTOS_DO_DISCO := 48
+## O aro da borda do raio: a cor do véu, opaca (largura e folga em `ContornoEscuro`).
+const COR_DO_ARO := Color(COR_DO_RAIO, 1.0)
+## A malha de cada faixa do caminho tem 1 u de comprimento e a faixa a estica pela escala; a escala não
+## pode ser zero (dois pontos iguais), então fica no mínimo este comprimento.
+const COMPRIMENTO_MINIMO_DA_FAIXA := 0.001
 
 var _raio: MeshInstance3D
+## A forma do disco (raio, espessura, lados); a malha desenhada é ela com o aro (`ContornoEscuro`).
 var _malha_do_raio: CylinderMesh
 var _caminho: Node3D
 var _faixas: Array[MeshInstance3D] = []
+var _malha_do_caminho: ArrayMesh
 var _material_do_caminho: StandardMaterial3D
 var _pontos := PackedVector2Array()
 ## O último raio e centro gravados: a malha só é regerada quando o raio muda, o disco só se move
@@ -35,11 +45,11 @@ func _init() -> void:
 	_malha_do_raio.rings = 1
 	_raio = MeshInstance3D.new()
 	_raio.name = "Raio"
-	_raio.mesh = _malha_do_raio
-	_raio.material_override = _material(COR_DO_RAIO)
+	_raio.material_override = ContornoEscuro.material(true)
 	_raio.visible = false
 	add_child(_raio)
-	_material_do_caminho = _material(COR_DO_CAMINHO)
+	_malha_do_caminho = ContornoEscuro.caixa_com_trilhos(Vector3(LARGURA_DO_CAMINHO, ESPESSURA, 1.0), COR_DO_CAMINHO)
+	_material_do_caminho = ContornoEscuro.material(true)
 	_caminho = Node3D.new()
 	_caminho.name = "Caminho"
 	add_child(_caminho)
@@ -50,6 +60,7 @@ func mostrar_raio(centro_no_mapa: Vector2, raio: float) -> void:
 		_raio_gravado = raio
 		_malha_do_raio.top_radius = raio
 		_malha_do_raio.bottom_radius = raio
+		_raio.mesh = ContornoEscuro.disco_com_aro(_malha_do_raio, COR_DO_RAIO, COR_DO_ARO)
 		_regeracoes += 1
 	if centro_no_mapa != _centro_gravado:
 		_centro_gravado = centro_no_mapa
@@ -99,7 +110,7 @@ func mostrar_caminho(pontos: PackedVector2Array) -> void:
 			continue
 		var de := _pontos[i]
 		var ate := _pontos[i + 1]
-		(faixa.mesh as BoxMesh).size = Vector3(LARGURA_DO_CAMINHO, ESPESSURA, de.distance_to(ate))
+		faixa.scale.z = maxf(de.distance_to(ate), COMPRIMENTO_MINIMO_DA_FAIXA)
 		faixa.position = Vector3((de.x + ate.x) / 2.0, Y_DO_CAMINHO, (de.y + ate.y) / 2.0)
 		faixa.rotation.y = atan2(ate.x - de.x, ate.y - de.y)
 		faixa.visible = true
@@ -122,16 +133,8 @@ func pontos_do_caminho() -> PackedVector2Array:
 func _nova_faixa(indice: int) -> MeshInstance3D:
 	var faixa := MeshInstance3D.new()
 	faixa.name = "Faixa%d" % indice
-	faixa.mesh = BoxMesh.new()
+	faixa.mesh = _malha_do_caminho
 	faixa.material_override = _material_do_caminho
 	faixa.visible = false
 	_caminho.add_child(faixa)
 	return faixa
-
-
-func _material(cor: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = cor
-	return material

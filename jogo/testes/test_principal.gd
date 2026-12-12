@@ -1,5 +1,8 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
+
 
 func test_abre_na_tela_inicial() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
@@ -8,7 +11,6 @@ func test_abre_na_tela_inicial() -> void:
 
 func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
-	p.caminho_dos_presets = ""
 	p.caminho_do_registro = ""
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	assert_true(p.tela_atual is TelaPartida)
@@ -20,31 +22,20 @@ func test_jogar_abre_a_partida_e_voltar_retorna() -> void:
 	assert_true(p.tela_atual is TelaInicial)
 
 
-func test_o_caminho_padrao_dos_presets_e_o_do_aparelho() -> void:
-	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
-	assert_eq(p.caminho_dos_presets, PresetsDoJogador.CAMINHO_PADRAO)
-
-
-func test_a_partida_aberta_recebe_o_caminho_dos_presets() -> void:
-	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
-	p.caminho_dos_presets = "user://teste_principal_que_nao_existe.json"
-	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
-	assert_eq((p.tela_atual as TelaPartida).caminho_dos_presets, "user://teste_principal_que_nao_existe.json")
-
-
-func test_sem_caminho_salvar_preset_nao_cria_nem_muda_o_arquivo_do_aparelho() -> void:
+## Os presets saíram do painel no #203 (pedido #221): a partida não lê nem grava o arquivo deles.
+func test_a_partida_nao_le_nem_grava_os_presets_do_aparelho() -> void:
 	var existia := FileAccess.file_exists(PresetsDoJogador.CAMINHO_PADRAO)
 	var modificado := FileAccess.get_modified_time(PresetsDoJogador.CAMINHO_PADRAO) if existia else 0
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
-	p.caminho_dos_presets = ""
+	assert_false("caminho_dos_presets" in p)
+	p.caminho_do_registro = ""
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	var tela: TelaPartida = p.tela_atual
-	tela.get_node("%BotaoCastelo").pressed.emit()
-	tela.get_node("%Carta0").pressed.emit()
-	tela.get_node("%Carta0").pressed.emit()
-	tela.get_node("%BotaoSalvarPreset").pressed.emit()
-	tela.get_node("%Preset0").pressed.emit()
-	assert_false(tela.partida.tropas.preset_vazio(0), "o salvar foi aceito")
+	assert_false("caminho_dos_presets" in tela)
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
+	MontagemPelaTela.montar_e_comprar(tela, [0, 0])
+	assert_eq(tela.partida.tropas.em_campo.size(), 1)
 	assert_eq(FileAccess.file_exists(PresetsDoJogador.CAMINHO_PADRAO), existia)
 	if existia:
 		assert_eq(FileAccess.get_modified_time(PresetsDoJogador.CAMINHO_PADRAO), modificado)
@@ -88,7 +79,6 @@ func test_creditos_abre_em_breve_e_voltar_retorna() -> void:
 func test_o_registro_vai_para_o_aparelho_e_a_partida_aberta_recebe_o_caminho() -> void:
 	var p: Principal = add_child_autofree(load("res://principal.tscn").instantiate())
 	assert_eq(p.caminho_do_registro, RegistroNaTela.CAMINHO_PADRAO)
-	p.caminho_dos_presets = ""
 	p.caminho_do_registro = "user://teste_principal_registro_que_nao_existe.txt"
 	p.tela_atual.get_node("%BotaoJogar").pressed.emit()
 	assert_eq((p.tela_atual as TelaPartida).caminho_do_registro, "user://teste_principal_registro_que_nao_existe.txt")

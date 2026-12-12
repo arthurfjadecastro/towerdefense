@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ArteDeTeste := preload("res://testes/apoio/arte_de_teste.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const ALTURAS := [1920, 2340, 2520, 1440]
 
 var _vp: SubViewport
@@ -101,7 +102,9 @@ func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
 	for _i in 5:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
-	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
+	# Mudou no #207: os dois inimigos da onda entram num bloco, no mesmo passo; antes 1 visível
+	# (o segundo entrava 1 s depois), depois 2.
+	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 2)
 
 
 func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
@@ -175,7 +178,7 @@ func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 		assert_gte(tela.get_node("%BotaoVoltarDoResultado").get_global_rect().size.y, 120.0)
 		assert_gte(tela.get_node("%Vidas").get_global_rect().position.y, 72.0, "margem do recorte em %d" % altura)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu"]:
+		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu", "%BotaoPausaTatica", "%BotaoVelocidade"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
 		var linha: Array[Rect2] = []
@@ -185,12 +188,13 @@ func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
 
 
-func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_acima_da_margem_de_baixo() -> void:
+## #199: a margem de baixo saiu da área do mapa, que vai até a borda da tela.
+func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_dentro_da_tela() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura, _fase_de_uma_onda())
 		await wait_process_frames(2)
 		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		var area := Rect2(0, barra.end.y, 1080, altura - barra.end.y - 96)
+		var area := Rect2(0, barra.end.y, 1080, altura - barra.end.y)
 		for p in tela.vista.pontos_de_enquadramento():
 			assert_true(area.grow(1.0).has_point(tela.vista.camera.unproject_position(p)), "%s na área em %d" % [p, altura])
 
@@ -199,6 +203,74 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 	var tela := await _montar(1920)
 	assert_eq(tela.partida.fase.id, &"praia_de_troia")
 	assert_eq(tela.get_node("%Vidas").text, "Vidas %d" % tela.partida.fase.vidas)
+
+
+## #208: na praia a barra começa com 700 de Comida e 500 de Ouro e, sem abate, não muda com o tempo
+## (sem renda por segundo), nem depois da primeira onda.
+## Mudou no #250: o início subiu 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e 750.
+func test_na_praia_a_barra_comeca_com_1050_e_750_e_nao_muda_com_o_tempo() -> void:
+	var tela := await _montar(1920)
+	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+	tela.partida.chamar_primeira_onda()
+	for _i in 400:
+		tela._process(0.05)
+	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
+	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+
+
+## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
+## extra (10% dos 624 de Comida e 312 de Ouro que a onda rende em abates), e a partida paga isso.
+## Mudou no #250: o abate rende o dobro; antes "+31 Comida, +16 Ouro", depois "+62 Comida, +31 Ouro".
+## Mudou em 12/12/2026, pedido do John (#264): o abate rende 50% mais; antes "+62 Comida, +31 Ouro",
+## depois 10% de 936 = 93,6 → 94 e 10% de 468 = 46,8 → 47.
+func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mesmo() -> void:
+	var tela := await _montar(1920)
+	var p := tela.partida
+	p.chamar_primeira_onda()
+	while p.em_curso() and p.recusa_de_pedir_onda() != Recusa.NENHUMA:
+		p.avancar_passo()
+	assert_true(p.em_curso(), "a partida ainda corre no primeiro passo da janela (acabou no passo %d com %d vidas)" % [p.relogio.passo, p.vidas])
+	tela._process(0.0)
+	tela.tocar_sinalizador(0, 5000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +47 Ouro)")
+	var comida := p.economia.comida
+	var ouro := p.economia.ouro
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(p.ondas.iniciadas, 2)
+	assert_eq(p.economia.comida, comida + 94)
+	assert_eq(p.economia.ouro, ouro + 47)
+
+
+## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
+## botão mostra o que a partida paga também aí: "+0 Comida, +0 Ouro"; antecipando, o saldo não muda.
+## Mudou no #250: com os inimigos 40% mais rápidos, sem defesa a onda 1 tira as 20 vidas no passo 1479,
+## 21 passos antes do último passo da janela da onda 2 (antes chegava viva até lá, e o laço não tinha
+## saída). Antes a praia do catálogo; depois a praia de ensaio (`FaseDeEnsaio`: as mesmas ondas, a
+## mesma economia e vidas que não acabam), e o laço para se a partida acabar. Antes
+## `test_na_praia_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero`.
+func test_na_praia_de_ensaio_no_fim_da_janela_o_botao_mostra_zero_e_a_partida_paga_zero() -> void:
+	var tela := await _montar(1920, FaseDeEnsaio.praia())
+	var p := tela.partida
+	p.chamar_primeira_onda()
+	while p.em_curso() and (p.recusa_de_pedir_onda() != Recusa.NENHUMA or p.ondas.passos_para_a_proxima(p.relogio.passo) > 1):
+		p.avancar_passo()
+	assert_true(p.em_curso(), "a partida ainda corre no último passo da janela (acabou no passo %d com %d vidas)" % [p.relogio.passo, p.vidas])
+	assert_eq(p.ondas.passos_para_a_proxima(p.relogio.passo), 1, "último passo da janela")
+	tela._process(0.0)
+	tela.tocar_sinalizador(0, 5000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	var premio := p.premio_de_antecipar_agora()
+	assert_eq([premio.comida, premio.ouro], [0, 0])
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+0 Comida, +0 Ouro)")
+	var comida := p.economia.comida
+	var ouro := p.economia.ouro
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(p.ondas.iniciadas, 2)
+	assert_eq(p.economia.comida, comida)
+	assert_eq(p.economia.ouro, ouro)
 
 
 func test_modo_de_carga_mantem_os_inimigos_em_campo() -> void:
@@ -246,6 +318,50 @@ func test_desempenho_com_300_inimigos() -> void:
 		tela.desenho.atualizar(tela.partida.inimigos, 0.5, AnimacaoDaUnidade.tempo_de_jogo(tela.partida.relogio))
 	var gasto := Time.get_ticks_msec() - inicio
 	assert_lt(gasto, 3000, "200 passos com 300 inimigos levaram %d ms" % gasto)
+
+
+## Rede de segurança do pior caso da praia com os blocos e o triplo (#207): a onda 9 chamada e a 10
+## antecipada assim que a janela abre (a espera menos a janela), sem tropas e com uma vida para cada
+## inimigo das duas ondas, para a partida não acabar. Mede uma espera inteira de passos depois da
+## antecipação (a onda 10 toda entrando com os restos da 9), com o desenho atualizado a cada passo
+## (PC, sem render; limite folgado).
+func test_desempenho_com_as_ondas_9_e_10_da_praia() -> void:
+	## O quanto cada inimigo de velocidade 1 já andou desde o último passo, como no teste de 300.
+	const AVANCO_DO_DESENHO := 0.5
+	const LIMITE_EM_MS := 6000
+	var praia := Catalogo.fase(&"praia_de_troia")
+	var fase: FichaFase = praia.duplicate()
+	fase.ondas = [praia.ondas[8], praia.ondas[9]] as Array[FichaOnda]
+	var inimigos := 0
+	var vidas_que_tiram := 0
+	for onda in fase.ondas:
+		inimigos += onda.quantidade_total()
+		for grupo in onda.grupos:
+			vidas_que_tiram += grupo.quantidade * grupo.inimigo.vidas_que_tira
+	fase.vidas = vidas_que_tiram + 1
+	var ate_a_janela := Relogio.passos_de(fase.espera_entre_ondas - fase.janela_de_antecipacao)
+	var medidos := Relogio.passos_de(fase.espera_entre_ondas)
+	var tela := await _montar(1920, fase)
+	var partida := tela.partida
+	assert_eq(partida.chamar_primeira_onda(), Recusa.NENHUMA)
+	var pico := 0
+	for _i in ate_a_janela:
+		partida.avancar_passo()
+		tela.desenho.atualizar(partida.inimigos, AVANCO_DO_DESENHO, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		pico = maxi(pico, partida.inimigos.size())
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	var pico_medido := 0
+	var inicio := Time.get_ticks_msec()
+	for _i in medidos:
+		partida.avancar_passo()
+		tela.desenho.atualizar(partida.inimigos, AVANCO_DO_DESENHO, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+		pico_medido = maxi(pico_medido, partida.inimigos.size())
+	var gasto := Time.get_ticks_msec() - inicio
+	pico = maxi(pico, pico_medido)
+	gut.p("ondas 9 e 10: pico de %d inimigos em campo (%d nos passos medidos); %d ms em %d passos, %.2f ms por passo" % [pico, pico_medido, gasto, medidos, gasto / float(medidos)])
+	assert_eq(partida.registro.inimigos_criados, inimigos, "as duas ondas entraram inteiras")
+	assert_true(partida.em_curso())
+	assert_lt(gasto, LIMITE_EM_MS, "%d passos com as ondas 9 e 10 levaram %d ms" % [medidos, gasto])
 
 
 ## As seis folhas são carregadas ao montar a partida, antes do primeiro quadro: carregar no meio do
@@ -301,7 +417,8 @@ func test_quadro_sem_passo_nao_muda_o_desenho() -> void:
 	tela._process(0.0)
 	assert_eq(tela.partida.relogio.passo, passo)
 	assert_eq(tela.desenho.posicao_da_instancia(FichaUnidade.Linha.INFANTARIA, 0), antes)
-	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 1)
+	# Mudou no #207: os dois da onda entram juntos, num bloco; antes 1, depois 2.
+	assert_eq(tela.desenho.instancias_visiveis(FichaUnidade.Linha.INFANTARIA), 2)
 
 
 func test_quadro_de_um_passo_roda_um_passo() -> void:
@@ -368,9 +485,14 @@ func test_voltar_a_entrar_na_arvore_reconecta() -> void:
 	assert_eq(tela.enquadramentos, antes + 1)
 
 
+## #199: a barra ganhou a linha de Pausa e velocidade (mais alta); a área do mapa começa abaixo dela
+## e vai até a borda de baixo.
 func test_area_do_mapa_comeca_logo_abaixo_da_barra_medida() -> void:
-	for carga in [0, 20]:
-		var tela := await _montar(1920, Fabrica.fase_de_teste(), carga)
-		await wait_process_frames(2)
-		var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		assert_almost_eq(tela._area_do_mapa().position.y, barra.end.y + TelaPartida.FOLGA_DO_MAPA, 0.5)
+	for altura in [1440, 1920, 3000]:
+		for carga in [0, 20]:
+			var tela := await _montar(altura, Fabrica.fase_de_teste(), carga)
+			await wait_process_frames(2)
+			var barra: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
+			assert_gte(barra.end.y, tela.get_node("%BotaoVelocidade").get_global_rect().end.y, "a barra inclui a linha dos botões")
+			assert_almost_eq(tela._area_do_mapa().position.y, barra.end.y + TelaPartida.FOLGA_DO_MAPA, 0.5, "em %d" % altura)
+			assert_eq(tela._area_do_mapa().end.y, float(altura), "e vai até a borda de baixo em %d" % altura)

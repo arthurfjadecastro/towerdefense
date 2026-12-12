@@ -90,7 +90,7 @@ func fechar() -> void:
 
 ## Chamar a cada quadro, depois de a partida avançar. O Ouro muda, a torre evolui, a flecha anda.
 func atualizar() -> void:
-	desenho_de_torres.atualizar(_partida.torres.construidas)
+	desenho_de_torres.atualizar(_partida.torres.construidas, AnimacaoDaUnidade.tempo_de_jogo(_partida.relogio))
 	if _ponto < 0:
 		return
 	if not _partida.em_curso():

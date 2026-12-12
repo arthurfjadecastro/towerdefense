@@ -34,10 +34,6 @@ var projeteis: Projeteis
 var castelo: Castelo
 ## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
 var era := 1
-## A bandeira de reunião, que é das tropas.
-var bandeira: Posicao:
-	get:
-		return tropas.bandeira
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
@@ -95,9 +91,12 @@ func avancar_passo() -> void:
 	torres.disparar()
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
-	_avisar_as_flechadas(projeteis.avancar(_indices))
+	var chegaram := projeteis.avancar(_indices)
+	_avisar_as_flechadas(chegaram)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
+	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
+	_contra_atacar(chegaram)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -114,6 +113,22 @@ func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 		var atirador: int = projetil.atirador if _indices.inimigo_por_id.has(projetil.atirador) else 0
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
 		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
+
+
+## Contra-ataque (#237): a tropa da unidade atingida por flecha de arqueiro inimigo vivo vai até ele
+## (`Tropas.contra_atacar`) e deixa a luta de antes, como na ordem de ataque. Não é comando do jogador.
+## Roda depois das mortes do passo: o atirador tem de estar vivo em campo.
+func _contra_atacar(chegaram: Array[Projetil]) -> void:
+	for projetil in chegaram:
+		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
+			continue
+		var atirador: Inimigo = _indices.inimigo_por_id.get(projetil.atirador)
+		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
+		if atirador == null or not inimigos.has(atirador) or unidade == null:
+			continue
+		var tropa := tropas.por_id(unidade.tropa)
+		if tropa != null and tropas.contra_atacar(tropa, atirador):
+			combate.soltar_tropa(tropa, inimigos)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
@@ -197,21 +212,30 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 	return _comandar(&"salvar_preset", tropas.salvar_preset.bind(indice, unidades), dados)
 
 
-## Compra de novo a última composição comprada. Devolve uma `Recusa`.
-func repetir_ultima_tropa() -> StringName:
-	return _comandar(&"comprar_tropa", tropas.repetir_ultima, _dados_da_compra.bind(&"repetir"))
+## Cópia da última tropa comprada (vazia antes da primeira compra), sem comprar nada: é o que Repetir
+## carrega na montagem (#203). A compra vem depois, pelo botão de comprar.
+func ultima_tropa() -> Array[FichaUnidade]:
+	return tropas.ultima_composicao.duplicate()
 
 
-## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
-## que já existem: só as próximas compras vão para o lugar novo. Devolve uma `Recusa`.
-func mover_bandeira(ponto: Vector2) -> StringName:
-	return _comandar(&"mover_bandeira", tropas.mover_bandeira.bind(ponto), { "x": ponto.x, "y": ponto.y })
+## Compra de novo a última tropa comprada; conta como compra por Repetir. A tela chama quando a
+## montagem que Repetir carregou é comprada sem mudança (mudada, é `comprar_tropa`), como faz com o
+## preset intacto. Devolve uma `Recusa`.
+func comprar_a_ultima_tropa() -> StringName:
+	return _comandar(&"comprar_tropa", tropas.comprar_a_ultima, _dados_da_compra.bind(&"repetir"))
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3), em bloco: não existe
 ## ordem para uma unidade só. Devolve uma `Recusa`.
 func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
+
+
+## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo `id_do_inimigo`
+## (`PontoDeEncontro`), em bloco, e lá o bloqueio começa por ele. Como a ordem de mover, encerra o
+## combate da tropa. Devolve uma `Recusa`.
+func atacar_inimigo(id_da_tropa: int, id_do_inimigo: int) -> StringName:
+	return _comandar(&"atacar_inimigo", _atacar.bind(id_da_tropa, id_do_inimigo), { "tropa": id_da_tropa, "inimigo": id_do_inimigo })
 
 
 ## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
@@ -279,6 +303,20 @@ func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return recusa
 
 
+func _atacar(id_da_tropa: int, id_do_inimigo: int) -> StringName:
+	var alvo: Inimigo = null
+	for inimigo in inimigos:
+		if inimigo.id == id_do_inimigo:
+			alvo = inimigo
+			break
+	if alvo == null:
+		return Recusa.INIMIGO_INEXISTENTE
+	var recusa := tropas.atacar(id_da_tropa, alvo)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
+	return recusa
+
+
 ## O comando de uma compra aceita leva a composição comprada, que é a última das tropas.
 func _dados_da_compra(origem: StringName, extras: Dictionary = {}) -> Dictionary:
 	var dados := { "unidades": _ids_em_texto(tropas.ultima_composicao), "origem": origem }
@@ -300,7 +338,7 @@ func _etapa_de_ondas() -> void:
 	if ondas.total() == 0:
 		return
 	for entrada in ondas.entradas_do_passo(relogio.passo):
-		_inimigos.criar(entrada.ficha, entrada.rota, entrada.onda)
+		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha)
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

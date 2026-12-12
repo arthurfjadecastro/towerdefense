@@ -80,3 +80,53 @@ func test_mover_anda_pela_velocidade_e_o_bloqueado_fica() -> void:
 	assert_almost_eq(normal.s, 0.05, 0.000001)
 	assert_almost_eq(rapido.s, 0.075, 0.000001)
 	assert_eq(bloqueado.s, 0.0)
+
+
+# --- A velocidade de marcha (#207, decisão #240, opção C) ---
+# 0,05 u por passo na velocidade 1 (velocidade base 1, 20 passos por segundo).
+
+## Quanto um inimigo de velocidade de marcha 1 anda num passo, nesta fase.
+const POR_PASSO := Relogio.DURACAO_DO_PASSO
+
+
+func test_fora_de_onda_marcha_na_velocidade_da_propria_ficha() -> void:
+	var cavalaria := inimigos.criar(Fabrica.inimigo(1.5), 0)
+	assert_eq(cavalaria.velocidade_de_marcha(), 1.5)
+
+
+func test_inimigo_criado_direto_anda_na_velocidade_da_ficha() -> void:
+	# Fora de `Inimigos.criar`, como alguns testes fazem: sem bloco, vale a ficha.
+	var solto := Inimigo.new()
+	solto.ficha = Fabrica.inimigo(1.5)
+	solto.rota = 0
+	assert_eq(solto.velocidade_de_marcha(), 1.5)
+	inimigos.vivos.append(solto)
+	inimigos.mover()
+	assert_almost_eq(solto.s, 1.5 * POR_PASSO, 0.000001)
+
+
+func test_criado_em_bloco_anda_na_velocidade_do_bloco() -> void:
+	# A cavalaria (1,5) de um bloco com infantaria marcha a 1,0, como a infantaria.
+	var infantaria := inimigos.criar_em_bloco(Fabrica.inimigo(1.0), 0, 1, 1.0)
+	var cavalaria := inimigos.criar_em_bloco(Fabrica.inimigo(1.5), 1, 1, 1.0)
+	assert_eq(cavalaria.velocidade_de_marcha(), 1.0)
+	assert_eq(cavalaria.onda, 1)
+	const PASSOS := 10
+	for _i in PASSOS:
+		inimigos.mover()
+	assert_almost_eq(infantaria.s, PASSOS * POR_PASSO, 0.000001)
+	assert_almost_eq(cavalaria.s, PASSOS * POR_PASSO, 0.000001)
+
+
+func test_criar_em_bloco_numa_rota_invalida_nao_cria() -> void:
+	assert_null(inimigos.criar_em_bloco(Fabrica.inimigo(), 3, 1, 1.0))
+	assert_true(inimigos.vivos.is_empty())
+
+
+func test_a_velocidade_de_marcha_vale_a_vida_toda() -> void:
+	# Mesmo sozinho (o lento do bloco morreu), ele segue na velocidade com que entrou.
+	var lento := inimigos.criar_em_bloco(Fabrica.inimigo(1.0), 0, 1, 1.0)
+	var cavalaria := inimigos.criar_em_bloco(Fabrica.inimigo(1.5), 0, 1, 1.0)
+	inimigos.vivos.erase(lento)
+	inimigos.mover()
+	assert_almost_eq(cavalaria.s, 1.0 * POR_PASSO, 0.000001)

@@ -1,7 +1,9 @@
 extends GutTest
-# Montar e comprar tropas, Repetir (GDD §5.1).
+# Montar e comprar tropas, Repetir (GDD §5.1). Repetir só lê a última tropa (`ultima_tropa`), que a
+# tela carrega na montagem; comprá-la sem mudar é `comprar_a_ultima_tropa`, que conta como Repetir (#203).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Roteiro := preload("res://testes/apoio/roteiro.gd")
 
 var partida: Partida
 
@@ -82,7 +84,7 @@ func test_partida_encerrada() -> void:
 	partida.recolher_eventos()
 	var comandos := partida.comandos.size()
 	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.economia.comida, 1000)
 	assert_eq(partida.comandos.size(), comandos)
 	assert_eq(partida.tropas.em_campo.size(), 0)
@@ -97,14 +99,105 @@ func test_antes_da_primeira_onda_a_compra_vale() -> void:
 	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
 
 
-func test_repetir_sem_compra_anterior() -> void:
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.SEM_TROPA_ANTERIOR)
+# Repetir carrega, não compra (#203): ler a última tropa não muda nada na partida.
+
+func test_ler_a_ultima_tropa_sem_compra_anterior_devolve_vazia_e_nao_muda_nada() -> void:
+	assert_eq(partida.ultima_tropa(), Fabrica.lista([]))
 	_nada_mudou(1000)
 
 
-func test_repetir_cria_a_mesma_tropa() -> void:
+func test_ler_a_ultima_tropa_nao_compra() -> void:
+	var mista := _tropa_mista()
+	partida.comprar_tropa(mista)
+	partida.recolher_eventos()
+	var comandos := partida.comandos.size()
+	assert_eq(partida.ultima_tropa(), mista)
+	assert_eq(partida.economia.comida, 810)
+	assert_eq(partida.tropas.em_campo.size(), 1)
+	assert_eq(partida.comandos.size(), comandos)
+	assert_eq(partida.registro.tropas_compradas, 1)
+	assert_eq(partida.registro.compras_por_repetir, 0)
+	assert_eq(partida.recolher_eventos().size(), 0)
+
+
+func test_a_ultima_tropa_lida_e_copia() -> void:
 	partida.comprar_tropa(_tropa_mista())
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	partida.ultima_tropa().clear()
+	assert_eq(partida.ultima_tropa().size(), 3)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.tropas.em_campo[1].fichas().size(), 3)
+
+
+# A montagem carregada pela última tropa e comprada sem mudar: a tela usa `comprar_a_ultima_tropa` e
+# a compra conta como Repetir; mudada, a tela usa `comprar_tropa` e conta como montagem.
+func test_a_ultima_tropa_carregada_e_alterada_conta_como_montagem() -> void:
+	partida.comprar_tropa(_tropa_mista())
+	var montagem := Composicao.new()
+	montagem.carregar(partida.ultima_tropa())
+	montagem.remover(0)
+	montagem.adicionar(Fabrica.cavalaria())
+	assert_eq(partida.comprar_tropa(montagem.unidades), Recusa.NENHUMA)
+	assert_eq(partida.registro.compras_por_montagem, 2)
+	assert_eq(partida.registro.compras_por_repetir, 0)
+	assert_eq(partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.CAVALARIA, "na ordem das vagas")
+
+
+## Uma partida gravada com uma compra de cada origem, reproduzida pelos comandos, dá o mesmo resultado.
+func test_reproduzir_as_compras_gravadas_da_o_mesmo_resultado() -> void:
+	var inimigo := Fabrica.inimigo()
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda([Fabrica.grupo(inimigo, 3, 0)])])
+	partida = Partida.new(fase)
+	var acoes: Array[Dictionary] = [
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(_tropa_mista()), Recusa.NENHUMA) },
+		{ "passo": 5, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
+		{ "passo": 10, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_a_ultima_tropa(), Recusa.NENHUMA) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_preset(1), Recusa.NENHUMA) },
+		{ "passo": 30, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_a_ultima_tropa(), Recusa.NENHUMA) },
+	]
+	Roteiro.rodar(partida, 400, acoes)
+	var origens: Array = partida.comandos.filter(func(c: Comando) -> bool: return c.nome == &"comprar_tropa") \
+			.map(func(c: Comando) -> StringName: return c.dados["origem"])
+	assert_eq(origens, [&"montagem", &"repetir", &"preset", &"repetir"])
+	var de_novo := Partida.new(fase)
+	Roteiro.repetir_comandos(self, de_novo, partida.comandos, 400, _ficha_de_teste)
+	assert_eq(de_novo.registro.como_texto(), partida.registro.como_texto())
+	assert_eq(de_novo.economia.comida, partida.economia.comida)
+	assert_eq(de_novo.tropas.em_campo.size(), partida.tropas.em_campo.size())
+	assert_eq(de_novo.registro.compras_por_repetir, 2)
+
+
+## Um comando de compra por Repetir gravado no formato de antes (#203) ainda se reproduz igual.
+func test_comando_de_repetir_gravado_antes_se_reproduz_igual() -> void:
+	var comandos: Array[Comando] = [
+		Comando.new(0, &"comprar_tropa", { "unidades": "infantaria_de_teste,infantaria_de_teste,arqueiro_de_teste", "origem": &"montagem" }),
+		Comando.new(3, &"comprar_tropa", { "unidades": "infantaria_de_teste,infantaria_de_teste,arqueiro_de_teste", "origem": &"repetir" }),
+	]
+	Roteiro.repetir_comandos(self, partida, comandos, 10, _ficha_de_teste)
+	assert_eq(partida.tropas.em_campo.size(), 2)
+	assert_eq(partida.economia.comida, 620)
+	assert_eq(partida.registro.compras_por_repetir, 1)
+	assert_true(partida.comandos[1].igual_a(comandos[1]), "grava do mesmo jeito")
+
+
+func _ficha_de_teste(id: String) -> FichaUnidade:
+	match id:
+		"infantaria_de_teste":
+			return Fabrica.infantaria()
+		"arqueiro_de_teste":
+			return Fabrica.arqueiro()
+		"cavalaria_de_teste":
+			return Fabrica.cavalaria()
+	return null
+
+
+func test_comprar_a_ultima_sem_compra_anterior() -> void:
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.SEM_TROPA_ANTERIOR)
+	_nada_mudou(1000)
+
+
+func test_comprar_a_ultima_cria_a_mesma_tropa_e_conta_como_repetir() -> void:
+	partida.comprar_tropa(_tropa_mista())
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 620)
 	assert_eq(partida.tropas.em_campo.size(), 2)
 	var segunda := partida.tropas.em_campo[1]
@@ -118,21 +211,21 @@ func test_repetir_cria_a_mesma_tropa() -> void:
 	assert_eq(partida.comandos[1].dados["origem"], &"repetir")
 
 
-func test_repetir_sem_saldo() -> void:
+func test_comprar_a_ultima_sem_saldo() -> void:
 	partida.comprar_tropa(_tropa_mista())
 	partida.economia.comida = 189
 	var comandos := partida.comandos.size()
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.SEM_COMIDA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.SEM_COMIDA)
 	assert_eq(partida.economia.comida, 189)
 	assert_eq(partida.tropas.em_campo.size(), 1)
 	assert_eq(partida.comandos.size(), comandos)
 	assert_eq(partida.registro.compras_por_repetir, 0)
 
 
-func test_repetir_em_pausa() -> void:
+func test_comprar_a_ultima_em_pausa() -> void:
 	partida.comprar_tropa(_tropa_mista())
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.PAUSA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.PAUSA)
 	assert_eq(partida.tropas.em_campo.size(), 1)
 
 
@@ -141,7 +234,7 @@ func test_mudar_a_lista_depois_da_compra_nao_muda_o_comprado() -> void:
 	partida.comprar_tropa(lista)
 	lista.clear()
 	assert_eq(partida.tropas.em_campo[0].fichas().size(), 3)
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	assert_eq(partida.tropas.em_campo[1].fichas().size(), 3)
 
 
@@ -156,7 +249,7 @@ func test_dez_compras_esvaziam_o_saldo() -> void:
 
 func test_registro_em_texto_com_as_linhas_novas() -> void:
 	partida.comprar_tropa(Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.arqueiro()]))
-	partida.repetir_ultima_tropa()
+	partida.comprar_a_ultima_tropa()
 	assert_eq(partida.registro.valor_de("tropas compradas"), "2")
 	assert_eq(partida.registro.valor_de("compras por montagem"), "1")
 	assert_eq(partida.registro.valor_de("compras por repetir"), "1")
@@ -180,9 +273,9 @@ func test_comprar_preset_zero() -> void:
 	assert_eq(partida.recolher_eventos()[0].tipo, Evento.Tipo.TROPA_CRIADA)
 
 
-func test_repetir_depois_de_preset_repete_o_preset() -> void:
+func test_comprar_a_ultima_depois_de_preset_repete_o_preset() -> void:
 	partida.comprar_preset(1)
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	assert_eq(partida.tropas.em_campo[1].fichas().size(), 5)
 	assert_eq(partida.economia.comida, 380)
 
@@ -304,7 +397,7 @@ func test_preset_de_composicao_invalida_e_recusado_sem_mudar_nada() -> void:
 func test_salvar_preset_nao_muda_a_ultima_composicao() -> void:
 	partida.comprar_preset(0)
 	partida.salvar_preset(0, Fabrica.lista([Fabrica.cavalaria(), Fabrica.cavalaria()]))
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.NENHUMA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	assert_eq(partida.tropas.em_campo[1].fichas()[0].linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(partida.economia.comida, 720)
 
@@ -320,9 +413,9 @@ func test_salvar_preset_nao_vaza_para_outra_partida() -> void:
 
 # Ordem das recusas
 
-func test_repetir_sem_anterior_em_pausa_e_pausa() -> void:
+func test_comprar_a_ultima_sem_anterior_em_pausa_e_pausa() -> void:
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.PAUSA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.PAUSA)
 
 
 func test_lista_invalida_e_sem_comida_e_tropa_invalida() -> void:
@@ -338,7 +431,7 @@ func test_encerrada_e_em_pausa_e_partida_encerrada() -> void:
 	partida.relogio.pausar_tatica()
 	partida.desistir()
 	assert_eq(partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.PARTIDA_ENCERRADA)
-	assert_eq(partida.repetir_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
+	assert_eq(partida.comprar_a_ultima_tropa(), Recusa.PARTIDA_ENCERRADA)
 	assert_eq(partida.comprar_preset(0), Recusa.PARTIDA_ENCERRADA)
 
 

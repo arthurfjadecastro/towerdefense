@@ -2,6 +2,10 @@ class_name PresetsDoJogador
 extends RefCounted
 ## Junta o que o jogador guardou no aparelho (`GuardaDePresets`) com a ficha da fase e as
 ## cartas. Mora na camada da tela: o núcleo não lê nem grava arquivo.
+## Fora de uso desde o #203: os presets saíram do painel do castelo no Marco 1 (decisão do pedido de
+## resposta #221, "presets ficam para depois"). Nenhuma tela chama este arquivo nem a `GuardaDePresets`;
+## os dois ficam, com os testes deles, para os presets voltarem. Para religar: a tela da partida aplica
+## `aplicar` na ficha da fase antes de criar a partida e chama `guardar` depois de um salvar aceito.
 const CAMINHO_PADRAO := "user://presets.json"
 
 

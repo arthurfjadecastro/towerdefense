@@ -282,30 +282,25 @@ func test_o_marcador_fica_no_portao_e_a_travessia_vai_do_fim_da_rota_ao_portao()
 	var desenho := _desenho_dos_avisos()
 	var marcador: MeshInstance3D = desenho.get_node("MarcadorDeVida")
 	assert_eq(Vector2(marcador.position.x, marcador.position.z), partida.fase.portao)
-	assert_eq((marcador.mesh as CylinderMesh).top_radius, 2.0)
+	# O disco de raio 2 e a borda escura por fora dele, na mesma malha (#255).
+	assert_almost_eq(marcador.mesh.get_aabb().size.x / 2.0, 2.0 + ContornoEscuro.LARGURA, 0.001)
 	var travessia: MeshInstance3D = desenho.get_node("TravessiaVermelha2")
 	# Rota 2 acaba em (5, 0); o portão é (0, 0).
 	assert_almost_eq(travessia.position.x, 2.5, 0.001)
-	assert_almost_eq((travessia.mesh as BoxMesh).size.z, 5.0, 0.001)
+	assert_almost_eq(travessia.mesh.get_aabb().size.z, 5.0, 0.001, "a borda dos lados não tem tampas")
 
 
-func test_a_linha_aparece_com_a_tropa_sob_flechas_e_nao_cria_no_por_quadro() -> void:
+## Mudou em 12/12/2026, pedido do John (#264): antes, a tropa sob flechas ganhava uma linha vermelha
+## fina até o atirador; agora nenhuma linha aparece. O número da tropa em vermelho continua.
+func test_com_a_tropa_sob_flechas_nenhuma_linha_aparece() -> void:
 	var desenho := _desenho_dos_avisos()
 	var tropa := _tropa()
 	var atirador := _atirador()
 	avisos.receber(_flechada(tropa, atirador.id), partida)
 	desenho.atualizar(avisos, partida)
-	assert_eq(desenho.linhas_visiveis(), 1)
-	var filhos := desenho.get_child_count()
-	var gravadas := desenho.posicoes_gravadas()
-	for _i in 10:
-		desenho.atualizar(avisos, partida)
-	assert_eq(desenho.get_child_count(), filhos, "nenhum nó novo")
-	assert_eq(desenho.posicoes_gravadas(), gravadas, "ninguém se mexeu: nada regravado")
+	assert_true(avisos.esta_sob_flechas(tropa.id), "o aviso continua: o número fica vermelho")
+	assert_eq(desenho.linhas_visiveis(), 0)
 	atirador.s = 4.0
-	desenho.atualizar(avisos, partida)
-	assert_eq(desenho.posicoes_gravadas(), gravadas + 1, "o atirador andou: uma regravação")
-	avisos.avancar(2.0)
 	desenho.atualizar(avisos, partida)
 	assert_eq(desenho.linhas_visiveis(), 0)
 

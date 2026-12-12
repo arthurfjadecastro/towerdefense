@@ -11,6 +11,9 @@ var posicao: Posicao
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
+## Id do inimigo da última ordem de ataque (#238); 0 = nenhum. No ponto de encontro, o bloqueio
+## começa por ele. Sai com a ordem de mover e com a morte dele.
+var alvo_da_ordem := 0
 
 
 ## A composição, na ordem.

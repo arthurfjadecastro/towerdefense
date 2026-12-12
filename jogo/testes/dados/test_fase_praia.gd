@@ -27,11 +27,22 @@ func test_mapa_sem_problemas() -> void:
 	assert_eq(mapa.problemas(), PackedStringArray())
 
 
-func test_todo_fim_de_rota_fica_a_um_raio_do_portao_e_a_travessia_soma_ao_caminho() -> void:
-	# N12 (#130, decisão #83): o inimigo cruza o círculo do fim da rota até o portão (7 u).
+func test_todo_fim_de_rota_fica_no_arco_da_meia_lua() -> void:
+	# #201: as rotas terminam onde cruzam o arco de raio 20 em volta do centro (0, 36).
+	var fins := [Vector2(-8.8244, 18.052), Vector2(0, 16), Vector2(8.3105, 17.8084)]
 	for i in mapa.rotas.size():
-		assert_almost_eq(mapa.rotas[i].fim().distance_to(ficha.portao), ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "fim da rota %d" % i)
-		assert_almost_eq(mapa.comprimento_ate_o_portao(i), mapa.rotas[i].comprimento + ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "caminho da rota %d" % i)
+		assert_almost_eq(mapa.rotas[i].fim().distance_to(ficha.centro_do_castelo), ficha.raio_do_castelo, Mapa.TOLERANCIA_DA_BORDA, "fim da rota %d" % i)
+		assert_almost_eq(mapa.rotas[i].fim().distance_to(fins[i]), 0.0, 0.001, "fim da rota %d em %s" % [i, fins[i]])
+
+
+func test_o_caminho_do_inimigo_e_a_rota_mais_a_reta_ate_o_portao() -> void:
+	# N12 (#130, decisão #83): o inimigo cruza o castelo do fim da rota até o portão, em reta. Com a
+	# meia-lua (#201), a travessia passa de 7 u para estas.
+	var travessias := [12.5673, 11.0, 12.3916]
+	for i in mapa.rotas.size():
+		var reta := mapa.rotas[i].fim().distance_to(ficha.portao)
+		assert_almost_eq(reta, travessias[i], 0.001, "travessia da rota %d" % i)
+		assert_almost_eq(mapa.comprimento_ate_o_portao(i), mapa.rotas[i].comprimento + reta, 0.0001, "caminho da rota %d" % i)
 
 
 func test_fins_de_rota_espacados() -> void:
@@ -45,11 +56,63 @@ func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
 	var folga := ficha.largura_da_rota / 2.0 + 1.0
 	for p in ficha.pontos_de_torre:
 		assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
-		assert_gt(p.distance_to(ficha.portao), ficha.raio_do_castelo, "%s fora do castelo" % p)
+		assert_false(mapa.dentro_do_castelo(p), "%s fora do castelo" % p)
+		assert_gt(p.distance_to(ficha.centro_do_castelo), ficha.raio_do_castelo, "%s fora do raio" % p)
 		for i in mapa.rotas.size():
 			var r := mapa.rotas[i]
 			var perto := p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
 			assert_gte(perto, folga, "%s longe da rota %d" % [p, i])
+
+
+## #202: cada ponto de torre vai para junto da borda da rota mais próxima dele antes: a 3,5 u do eixo
+## (1 u fora da faixa de 5 u). A rota A tem um ponto, a B um e a C dois.
+const ROTA_ALVO_DE_CADA_PONTO := [0, 2, 1, 2]
+## A distância do centro do ponto ao eixo da rota alvo: 3,5 u, com a folga do arredondamento das
+## coordenadas a duas casas.
+const MENOR_DISTANCIA_A_ROTA_ALVO := 3.45
+const MAIOR_DISTANCIA_A_ROTA_ALVO := 3.55
+## As posições de antes do #202.
+const PONTOS_DE_TORRE_ANTES := [Vector2(-7.5, -21), Vector2(8.4, -11), Vector2(-6.8, -1), Vector2(4.7, 15)]
+
+
+## A menor distância de `p` ao eixo da rota (só a linha da rota, sem a travessia).
+func _ao_eixo(p: Vector2, rota: int) -> float:
+	var r := mapa.rotas[rota]
+	return p.distance_to(r.ponto_em(r.s_mais_proximo(p)))
+
+
+func test_cada_ponto_de_torre_fica_junto_a_borda_da_rota_alvo() -> void:
+	assert_eq(ficha.pontos_de_torre.size(), ROTA_ALVO_DE_CADA_PONTO.size())
+	for k in ficha.pontos_de_torre.size():
+		var p := ficha.pontos_de_torre[k]
+		assert_between(_ao_eixo(p, ROTA_ALVO_DE_CADA_PONTO[k]), MENOR_DISTANCIA_A_ROTA_ALVO, MAIOR_DISTANCIA_A_ROTA_ALVO, "ponto %d %s junto à borda da rota %d" % [k, p, ROTA_ALVO_DE_CADA_PONTO[k]])
+
+
+## De que lado do trecho mais próximo da rota `rota` o ponto `p` fica: 1 ou -1.
+func _lado(p: Vector2, rota: int) -> float:
+	var r := mapa.rotas[rota]
+	var s := r.s_mais_proximo(p)
+	return signf(r.direcao_em(s).cross(p - r.ponto_em(s)))
+
+
+func test_cada_ponto_de_torre_ficou_do_mesmo_lado_da_rota_alvo_em_que_estava() -> void:
+	for k in ficha.pontos_de_torre.size():
+		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
+		var antes: Vector2 = PONTOS_DE_TORRE_ANTES[k]
+		assert_ne(_lado(antes, alvo), 0.0, "o ponto %d de antes não está sobre o eixo" % k)
+		assert_eq(_lado(ficha.pontos_de_torre[k], alvo), _lado(antes, alvo), "ponto %d do mesmo lado da rota %d" % [k, alvo])
+
+
+## Mudou em 12/12/2026, pedido do John (#264): o raio da torre cresceu 50% (4,5 para 6,75) e o John
+## decidiu no chat que a torre pode alcançar 2 rotas. Antes "alcança a rota alvo e só ela"; depois só
+## "alcança a rota alvo".
+func test_a_torre_base_alcanca_a_rota_alvo() -> void:
+	# O núcleo mede o alcance em linha reta, do ponto da torre ao inimigo, com o raio do nível.
+	var raio := ficha.torre.niveis[0].raio
+	for k in ficha.pontos_de_torre.size():
+		var p := ficha.pontos_de_torre[k]
+		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
+		assert_lte(_ao_eixo(p, alvo), raio, "ponto %d alcança o eixo da rota %d" % [k, alvo])
 
 
 func test_pontos_das_rotas_dentro_dos_limites() -> void:
@@ -58,17 +121,45 @@ func test_pontos_das_rotas_dentro_dos_limites() -> void:
 			assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
 
 
+## Mudou no #250 (pedido do John): tropas e inimigos 40% mais rápidos pela base da fase; antes 1,2,
+## depois 1,68 unidade de mapa por segundo.
 func test_numeros_da_fase() -> void:
-	assert_almost_eq(ficha.velocidade_base, 1.2, 0.001)
-	assert_almost_eq(ficha.raio_do_castelo, 7.0, 0.001)
+	assert_almost_eq(ficha.velocidade_base, 1.68, 0.001)
+	assert_almost_eq(ficha.raio_do_castelo, 20.0, 0.001)
+	assert_true(ficha.tem_centro_do_castelo)
+	assert_eq(ficha.centro_do_castelo, Vector2(0, 36))
 	assert_eq(ficha.portao, Vector2(0, 27))
+	assert_true(mapa.dentro_do_castelo(ficha.portao), "o portão fica no castelo")
 	assert_almost_eq(ficha.largura_da_rota, 5.0, 0.001)
 
 
-func test_infantaria_atravessa_cada_rota_em_40_a_55_s() -> void:
+## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 41,8 a
+## 43,2 s na prática), depois de 28 a 40 s (cerca de 30 s).
+func test_infantaria_atravessa_cada_rota_em_28_a_40_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
-		assert_between(tempo, 40.0, 55.0, "tempo da rota %d" % i)
+		assert_between(tempo, 28.0, 40.0, "tempo da rota %d" % i)
+
+
+## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 51,0 a
+## 53,7 s na prática), depois de 28 a 40 s (de 36 a 38 s).
+func test_infantaria_chega_ao_portao_em_28_a_40_s() -> void:
+	# Rota mais a travessia do castelo (#201: a meia-lua não pode tirar o tempo da faixa).
+	for i in mapa.rotas.size():
+		var tempo := mapa.comprimento_ate_o_portao(i) / ficha.velocidade_base
+		assert_between(tempo, 28.0, 40.0, "tempo até o portão da rota %d" % i)
+
+
+## #250 (pedido do John): todos 40% mais rápidos. A velocidade em campo é o multiplicador da ficha vezes
+## a base da fase; as fichas não mudam (1,0 é a infantaria), só a base.
+func test_velocidades_em_campo_na_praia() -> void:
+	var esperado := {
+		&"infantaria": 1.68, &"arqueiro": 1.68, &"cavalaria": 2.688,
+		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
+	}
+	for id: StringName in esperado:
+		var em_campo := Catalogo.unidade(id).velocidade * ficha.velocidade_base
+		assert_almost_eq(em_campo, esperado[id], 0.001, "velocidade em campo de %s" % id)
 
 
 func test_vidas_e_estrelas_do_gdd() -> void:
@@ -78,11 +169,16 @@ func test_vidas_e_estrelas_do_gdd() -> void:
 	assert_eq(ficha.estrelas_2_a_partir_de, 10)
 
 
+## Mudou no #208 (pedido do John): a partida começa com 700 de Comida e 500 de Ouro e não rende nada
+## por segundo; antes 1000 e 1000, com 1 de cada por segundo depois da primeira onda. A renda continua
+## no núcleo (pode voltar pelos dados); com 0, nada entra.
+## Mudou no #250 (pedido do John): o início sobe 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e
+## 750. A renda por segundo continua 0.
 func test_economia_da_praia() -> void:
-	assert_eq(ficha.comida_inicial, 1000)
-	assert_eq(ficha.ouro_inicial, 1000)
-	assert_eq(ficha.renda_de_comida_por_segundo, 1)
-	assert_eq(ficha.renda_de_ouro_por_segundo, 1)
+	assert_eq(ficha.comida_inicial, 1050)
+	assert_eq(ficha.ouro_inicial, 750)
+	assert_eq(ficha.renda_de_comida_por_segundo, 0)
+	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
 	assert_eq(ficha.retorno_por_unidade_morta, 0.15)
 	assert_eq(ficha.fator_de_reagrupamento, 1.5)
 	assert_eq(ficha.extra_da_antecipacao, 0.10)
@@ -115,3 +211,15 @@ func test_a_praia_usa_a_torre_do_catalogo() -> void:
 func test_janela_de_antecipacao_de_15_s() -> void:
 	# Decisão do John no #67: o sinalizador da próxima onda aparece nos últimos 15 s da espera.
 	assert_eq(ficha.janela_de_antecipacao, 15.0)
+
+
+## #201: o canto da meia-lua é castelo, e a tropa mandada para lá para a `Mapa.margem_das_laterais`
+## (3 u) da lateral, com o bloco de 5 inteiro dentro dos limites (de 15 a 19).
+func test_o_canto_da_meia_lua_e_aceito_e_a_tropa_para_longe_da_lateral() -> void:
+	for caso in [[Vector2(19, 35), Vector2(17, 35)], [Vector2(-19, 35), Vector2(-17, 35)]]:
+		var toque: Vector2 = caso[0]
+		assert_true(mapa.dentro_do_castelo(toque), "%s é castelo" % toque)
+		var p := mapa.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo())
+		assert_almost_eq(p.ponto.x, (caso[1] as Vector2).x, 0.0001, "%s" % toque)
+		assert_almost_eq(p.ponto.y, (caso[1] as Vector2).y, 0.0001, "%s" % toque)

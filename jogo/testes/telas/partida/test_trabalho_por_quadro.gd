@@ -3,13 +3,16 @@ extends "res://testes/apoio/base_de_tela.gd"
 # refazem texto nenhum e uma mudança refaz uma vez só. O molde é o `regeracoes()` do DesenhoDeTorres.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 
 
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos)]
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
@@ -80,13 +83,30 @@ func test_o_rotulo_do_botao_da_onda_nao_cria_premio_por_quadro() -> void:
 	assert_eq(tela.rotulos_do_botao_refeitos, antes + 1, "outro passo: o prêmio é refeito uma vez")
 
 
+## #206: com o painel da onda aberto e a rota tracejada, quadros iguais não refazem nem movem traço.
+func test_o_tracejado_nao_e_refeito_por_quadro() -> void:
+	var tela := await _montar()
+	tela.partida.relogio.passo = tela.partida.ondas.inicio_da_primeira() + 3 * Relogio.PASSOS_POR_SEGUNDO
+	_quadros(tela, 2)
+	tela.tocar_sinalizador(1, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	var tracejado := tela.desenho_da_rota_da_onda
+	assert_eq(tracejado.rota_mostrada(), 1)
+	var antes := tracejado.tracos_refeitos
+	var centros := tracejado.centros_dos_tracos()
+	_quadros(tela)
+	assert_eq(tracejado.tracos_refeitos, antes, "dez quadros iguais")
+	assert_eq(tracejado.centros_dos_tracos(), centros)
+	_passar_um_segundo(tela)
+	_quadros(tela)
+	assert_eq(tracejado.tracos_refeitos, antes, "a contagem anda, a rota é a mesma: nada refeito")
+	assert_eq(tracejado.rota_mostrada(), 1)
+
+
 func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_mudam() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(1), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	_quadros(tela, 2)
@@ -101,11 +121,12 @@ func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_muda
 	assert_ne(tela.get_node("%TextoDaSelecao").text, texto, "a descrição acompanha as unidades vivas")
 
 
-func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> void:
+func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	var tela := await _montar()
 	tela.partida.economia.comida = 1000
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	_quadros(tela, 2)
 	var castelo: LigacaoDoCastelo = tela._castelo
 	var antes := castelo.refeitos
@@ -114,10 +135,26 @@ func test_o_painel_do_castelo_so_refaz_destino_e_conta_quando_algo_muda() -> voi
 	tela.partida.economia.comida += 7
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: a conta de Repetir é refeita uma vez")
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
-	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 2, "a bandeira mudou de rota: o destino é refeito uma vez")
-	assert_eq(tela.get_node("%BotaoConfirmar").text, "Confirmar\nA tropa vai para a bandeira, na rota A")
+	MontagemPelaTela.montar(tela, [0, 0])
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+
+
+## Compras seguidas com o painel aberto: cada uma refaz a conta de Repetir uma vez (lista nova e saldo
+## novo); entre elas, quadros iguais não refazem nada.
+func test_compras_seguidas_com_o_painel_aberto_refazem_uma_vez_por_compra() -> void:
+	var tela := await _montar()
+	tela.partida.economia.comida = 1000
+	ToqueDireto.tocar_no_castelo(tela)
+	_quadros(tela, 2)
+	var castelo: LigacaoDoCastelo = tela._castelo
+	for vez in 3:
+		var antes := castelo.refeitos
+		MontagemPelaTela.montar_e_comprar(tela, [0, 0])
+		assert_eq(tela.partida.tropas.em_campo.size(), vez + 1, "compra %d aceita" % vez)
+		_quadros(tela)
+		assert_eq(castelo.refeitos, antes + 1, "compra %d: refeito uma vez só" % vez)
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).find_child("Detalhe", true, false).text,
+				LigacaoDoCastelo.AVISO_DA_TROPA_NO_PORTAO, "compra %d: o aviso fica" % vez)
 
 
 ## O prêmio depende da próxima onda: antecipar uma e, no mesmo passo, o rótulo mostra o da seguinte.
@@ -127,7 +164,7 @@ func test_o_rotulo_do_botao_da_onda_muda_ao_antecipar_mesmo_no_mesmo_passo() -> 
 	add_child_autofree(vp)
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos), Fabrica.onda(grupos)]
 	var tela: TelaPartida = CENA.instantiate()
 	tela.configurar_fase(Fabrica.fase_com_ondas(ondas, 10.0))

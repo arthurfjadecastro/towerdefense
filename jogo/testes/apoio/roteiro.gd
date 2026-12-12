@@ -44,16 +44,16 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 		&"comprar_tropa":
 			match d["origem"]:
 				&"repetir":
-					return p.repetir_ultima_tropa()
+					return p.comprar_a_ultima_tropa()
 				&"preset":
 					return p.comprar_preset(d["preset"])
 			return p.comprar_tropa(_fichas(d["unidades"], ficha_de))
 		&"salvar_preset":
 			return p.salvar_preset(d["preset"], _fichas(d["unidades"], ficha_de))
-		&"mover_bandeira":
-			return p.mover_bandeira(Vector2(d["x"], d["y"]))
 		&"mover_tropa":
 			return p.mover_tropa(d["tropa"], Vector2(d["x"], d["y"]))
+		&"atacar_inimigo":
+			return p.atacar_inimigo(d["tropa"], d["inimigo"])
 		&"construir_torre":
 			return p.construir_torre(d["ponto"])
 		&"evoluir_torre":
@@ -77,17 +77,102 @@ static func _fichas(ids: String, ficha_de: Callable) -> Array[FichaUnidade]:
 const FRENTE := 0.55
 const ATRAS := 0.7
 ## Ondas antecipadas assim que o sinalizador delas aparece, e por onde.
-const ANTECIPADAS := { 3: &"botao", 6: &"toque_duplo", 9: &"botao" }
-## No começo desta onda os arqueiros da rota A (a tropa 2) vão para outra rota.
-const ONDA_DA_TRAVESSIA := 5
-const TROPA_DA_TRAVESSIA := 2
-## Os pontos de torre 1, 2 e 3 alcançam as três rotas; o Ouro inicial paga três torres.
-const PONTOS_DE_TORRE := [1, 2, 3]
+## Mudou no #209: antes as ondas 3, 6 e 9; depois da 2 à 9 (a 10 não, para a partida não encurtar no
+## fim). Por quê, com os números da fase de ensaio: a primeira torre, a evolução dela e a segunda torre
+## custam 300 + 150 + 300 = 750 de Ouro; a partida começa com 500, então a renda tem de dar 250. Com
+## tropas mais fracas e inimigos mais fortes os abates caíram, e com as ondas 3, 6 e 9 a renda medida foi
+## 116 dos abates + 73 das antecipações = 189 na partida inteira (o Ouro chegou a 239 no fim, e a segunda
+## torre nunca saiu). O extra da antecipação vem da ficha da onda (até 10% do que ela rende em abates),
+## não do equilíbrio; com as ondas 2 a 9 a renda medida foi 132 + 187 = 319, e a segunda torre sai no
+## passo 8700 (8000 na tela).
+## Conferido no #250 (abate em dobro, 750 de Ouro no começo): continua das ondas 2 a 9. O Ouro inicial
+## passa a pagar a primeira torre e as duas evoluções dela, e a segunda torre sai com o Ouro dos abates e
+## das antecipações (`EVOLUCOES_DA_PRIMEIRA_TORRE`).
+const ANTECIPADAS := { 2: &"botao", 3: &"botao", 4: &"botao", 5: &"botao", 6: &"toque_duplo", 7: &"botao", 8: &"botao", 9: &"botao" }
+## No começo desta onda o roteiro manda uma tropa para outra rota (`escolher_a_ordem`).
+const ONDA_DA_ORDEM := 5
+## A tropa que o roteiro compra para a ordem quando nenhuma está viva: a menor tropa válida, 2 arqueiros
+## (100 de Comida). Mudou no #208: antes o reforço (2 infantarias e 2 arqueiros, 240 de Comida); sem
+## renda e com o abate pela metade, na onda 5 da fase de ensaio nenhuma tropa estava viva e a Comida
+## (164 no teste da partida) não pagava o reforço.
+const TROPA_DA_ORDEM := [&"arqueiro", &"arqueiro"]
+## Uma torre por rota: os pontos 2 (rota B), 0 (rota A) e 1 (rota C), construídos nesta ordem.
+## Mudou no #202: cada torre passou a alcançar uma rota só (junto à borda dela, raio 4,5), antes os
+## pontos 1, 2 e 3 (que alcançavam as três rotas), depois 0, 1 e 2.
+## Mudou no #208: o Ouro inicial (500) paga uma torre só, antes três no começo; depois a do ponto 2 no
+## começo (a onda 1 vem pela rota B) e as outras quando o Ouro dos abates der (`torre_a_comprar`). Nas
+## partidas de teste o Ouro da fase paga a segunda torre, não a terceira.
+## Mudou no #250: com o abate em dobro o Ouro da fase paga a segunda e a terceira torre (e a evolução
+## delas); antes só a segunda.
+## O teste da tela usa outra lista de propósito (`PONTOS_DE_TORRE` em `test_fase_inteira_na_tela.gd`):
+## lá o terceiro ponto é o 3, que só alcança o fim da rota C, para ela deixar inimigos passarem.
+const PONTOS_DE_TORRE := [2, 0, 1]
+## Quantas vezes a primeira torre evolui no começo, logo depois de construída, com o Ouro inicial.
+## Mudou no #250: o Ouro inicial passou de 500 para 750. Com a regra de antes (construir a primeira e
+## evoluí-la uma vez, 450) sobravam 300, e a segunda torre saía no passo 100 com o Ouro do começo, não
+## com o dos abates. Antes 0 no começo (a evolução saía no primeiro gasto, com os 200 que sobravam);
+## depois 2 (300 + 150 + 300 = 750, todo o Ouro inicial): a compra seguinte, a segunda torre, só sai com
+## o Ouro dos abates e das antecipações, que é o que os testes de ponta a ponta querem provar.
+## Acoplada aos dados: construir (300) + as evoluções (150 + 300) = os 750 de Ouro iniciais da praia. Se o
+## Ouro inicial ou os custos da torre mudarem, os testes acusam: a montagem dos testes de ponta a ponta
+## afirma que a segunda torre é recusada por falta de Ouro logo depois dela, e `_praia_com_torres`, em
+## `test_partida_na_praia.gd`, afirma o Ouro em 0 e a mesma recusa.
+const EVOLUCOES_DA_PRIMEIRA_TORRE := 2
+## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
+## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930).
+## Conferido no #250 (1050 de Comida no começo): continuam as duas rotas (620); os 430 que sobram pagam
+## o primeiro reforço no primeiro gasto. A rota C, por onde a onda 2
+## também vem, pode receber reforço (`rota_mais_fraca`, entre todas as rotas). O teste da tela não usa
+## esta lista de propósito: lá `ROTAS_DEFENDIDAS` são as únicas rotas com tropa, no começo e nos
+## reforços (a C fica aberta), na ordem A, B.
+const ROTAS_DO_COMECO := [1, 0]
 
 
 static func ponto_da_rota(p: Partida, rota: int, fracao: float) -> Vector2:
 	var r := p.mapa.rotas[rota]
 	return r.ponto_em(r.comprimento * fracao)
+
+
+## A ordem de movimento da `ONDA_DA_ORDEM`: que tropa vai, para que rota, se foi comprada na hora e, se
+## a ordem não pôde ser dada, o porquê.
+class OrdemDeMovimento:
+	## Id da tropa; -1 se a ordem não foi dada.
+	var tropa := -1
+	var comprada := false
+	var rota := -1
+	## Vazio quando a ordem foi dada.
+	var nao_dada := ""
+
+
+## Quem recebe a ordem de movimento e para onde (#202): a tropa viva mais antiga (menor id, a ordem de
+## criação), qualquer que seja a rota dela; o destino é `preferida`, ou a rota seguinte se ela já defende
+## nela (sempre outra rota). Sem tropa viva, chama `comprar` (devolve se comprou; cada teste compra do
+## seu jeito: pela partida ou pelo painel) e manda a comprada; se nem assim, a ordem não é dada e o
+## motivo fica na ordem. Por quê: com a torre pela metade, as tropas do começo podem não estar vivas na
+## onda 5 (antes ia sempre a tropa 2, os arqueiros da rota A).
+static func escolher_a_ordem(p: Partida, preferida: int, comprar: Callable) -> OrdemDeMovimento:
+	var ordem := OrdemDeMovimento.new()
+	var tropa := _viva_mais_antiga(p)
+	if tropa == null and comprar.call():
+		tropa = _viva_mais_antiga(p)
+		ordem.comprada = tropa != null
+	if tropa == null:
+		ordem.nao_dada = "nenhuma tropa viva na onda %d e nenhuma comprada (falta Comida)" % ONDA_DA_ORDEM
+		return ordem
+	ordem.tropa = tropa.id
+	ordem.rota = preferida
+	var ponto := tropa.ponto_de_defesa
+	if not ponto.esta_no_castelo() and ponto.rota == preferida:
+		ordem.rota = (preferida + 1) % p.mapa.rotas.size()
+	return ordem
+
+
+static func _viva_mais_antiga(p: Partida) -> Tropa:
+	var escolhida: Tropa = null
+	for tropa in p.tropas.em_campo:
+		if not tropa.unidades.is_empty() and (escolhida == null or tropa.id < escolhida.id):
+			escolhida = tropa
+	return escolhida
 
 
 ## Entre as `rotas` (vazia: todas), a com menos unidades vivas defendendo nela; empate, a primeira.
@@ -117,9 +202,63 @@ static func torre_a_evoluir(p: Partida) -> Torre:
 	return escolhida
 
 
+## O primeiro dos `pontos`, na ordem, ainda sem torre; -1 se todos têm.
+static func ponto_sem_torre(p: Partida, pontos: Array) -> int:
+	for ponto: int in pontos:
+		if p.torres.no_ponto(ponto) == null:
+			return ponto
+	return -1
+
+
+## O ponto em que o roteiro compra torre agora, construindo ou evoluindo; -1 se nenhum (#208). Cada torre
+## construída evolui uma vez antes de a próxima ser construída; depois constrói a seguinte dos `pontos`,
+## na ordem; com todas construídas, evolui a de menor nível. Se o Ouro não dá a compra da vez, espera
+## juntar para ela (o Ouro vem dos abates). A primeira torre já sai do começo evoluída
+## (`EVOLUCOES_DA_PRIMEIRA_TORRE`, #250).
+static func torre_a_comprar(p: Partida, pontos: Array) -> int:
+	for torre in p.torres.construidas:
+		if torre.nivel == 0:
+			return torre.ponto if p.recusa_de_evoluir_torre(torre.ponto) == Recusa.NENHUMA else -1
+	var vazio := ponto_sem_torre(p, pontos)
+	if vazio >= 0:
+		return vazio if p.recusa_de_construir_torre(vazio) == Recusa.NENHUMA else -1
+	var torre := torre_a_evoluir(p)
+	return torre.ponto if torre != null else -1
+
+
 ## A Comida paga o reforço (o preset 1).
 static func cabe_o_reforco(p: Partida) -> bool:
 	return p.economia.comida >= Composicao.custo_de(p.tropas.composicao_do_preset(0))
+
+
+## As fichas de `TROPA_DA_ORDEM`, na ordem.
+static func tropa_da_ordem() -> Array[FichaUnidade]:
+	var tropa: Array[FichaUnidade] = []
+	for id: StringName in TROPA_DA_ORDEM:
+		tropa.append(Catalogo.unidade(id))
+	return tropa
+
+
+## A Comida paga a tropa da ordem de movimento (`TROPA_DA_ORDEM`).
+static func cabe_a_tropa_da_ordem(p: Partida) -> bool:
+	return p.economia.comida >= Composicao.custo_de(tropa_da_ordem())
+
+
+## As torres que a partida construiu e evoluiu, pelos comandos gravados: o texto de cada compra
+## ("construir_torre 2 no passo 0") e quantas foram construídas depois do passo 0.
+class TorresDosComandos:
+	var textos := PackedStringArray()
+	var construidas_depois := 0
+
+
+static func torres_dos_comandos(p: Partida) -> TorresDosComandos:
+	var torres := TorresDosComandos.new()
+	for comando in p.comandos:
+		if comando.nome in [&"construir_torre", &"evoluir_torre"]:
+			torres.textos.append("%s %d no passo %d" % [comando.nome, comando.dados["ponto"], comando.passo])
+		if comando.nome == &"construir_torre" and comando.passo > 0:
+			torres.construidas_depois += 1
+	return torres
 
 
 ## O reforço alterna: preset, Repetir, preset...

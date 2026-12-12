@@ -189,25 +189,7 @@ func test_tropa_sem_unidades_nao_anda_e_nao_tem_velocidade() -> void:
 	assert_true(tropa.posicao.esta_no_castelo())
 
 
-# Bandeira, ordem de movimento e chegada (GDD §5.2 e §5.3), com registro e eventos.
-
-func test_bandeira_nasce_no_portao() -> void:
-	var no_outro_portao := Fabrica.fase_de_teste()
-	no_outro_portao.portao = Vector2(3, 4)
-	var t := Tropas.new(no_outro_portao, Mapa.new(no_outro_portao), economia, registro, eventos)
-	assert_true(t.bandeira.esta_no_castelo())
-	assert_eq(t.bandeira.ponto, Vector2(3, 4))
-
-
-func test_mover_bandeira_vai_ao_ponto_valido_mais_proximo_e_conta() -> void:
-	var t := tropas
-	t.mover_bandeira(Vector2(-40, 3))
-	assert_eq(t.bandeira.rota, 1)
-	assert_almost_eq(t.bandeira.s, 0.0, 0.0001)
-	t.mover_bandeira(Vector2(1, 1))
-	assert_true(t.bandeira.esta_no_castelo())
-	assert_eq(registro.movimentos_da_bandeira, 2)
-
+# Ordem de movimento e chegada (GDD §5.3), com registro e eventos.
 
 func test_mandar_tropa_que_nao_existe_e_recusado() -> void:
 	var t := tropas
@@ -256,18 +238,18 @@ func test_colocar_no_lugar_poe_as_unidades_nos_lugares_do_bloco() -> void:
 	assert_eq(tropa.unidades[1].pos, tropas.lugares(tropa)[1])
 
 
-func test_comprar_paga_cria_no_portao_manda_para_a_bandeira_conta_e_avisa() -> void:
+## Mudou no #252: antes a compra ia para a rota 0 (s = 10), escolhida antes pela regra que escolhia o
+## ponto das próximas compras (retirada no #252); depois a tropa comprada defende o portão (o teste
+## abaixo).
+func test_comprar_paga_cria_no_portao_conta_e_avisa() -> void:
 	economia.comida = 200
 	var t := _tropas_da_partida_com_presets()
-	t.mover_bandeira(Vector2(0, -15))
 	relogio.passo = 9
 	assert_eq(t.comprar(Fabrica.duas_infantarias()), Recusa.NENHUMA)
 	assert_eq(economia.comida, 60)
 	assert_eq(t.em_campo.size(), 1)
 	var tropa := t.em_campo[0]
 	assert_eq(mapa.ponto_de(tropa.posicao), mapa.portao)
-	assert_eq(tropa.ponto_de_defesa.rota, 0)
-	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
 	assert_eq(tropa.unidades[0].pos, Vector2(0.5, 0), "nasce no lugar do bloco no portão")
 	assert_eq(registro.compras_por_montagem, 1)
 	assert_eq(registro.comida_gasta_em_tropas, 140)
@@ -276,6 +258,33 @@ func test_comprar_paga_cria_no_portao_manda_para_a_bandeira_conta_e_avisa() -> v
 	assert_eq(recolhidos[0].tipo, Evento.Tipo.TROPA_CRIADA)
 	assert_eq(recolhidos[0].passo, 9)
 	assert_eq(recolhidos[0].valor, tropa.id)
+
+
+## A compra define o ponto de defesa no portão do mapa (aqui fora da origem), na vaga 0, e a tropa fica
+## parada nele: nenhum passo a move nem avisa chegada.
+func test_a_tropa_comprada_tem_o_ponto_de_defesa_no_portao_e_fica_parada() -> void:
+	var no_outro_portao := Fabrica.fase_de_teste()
+	no_outro_portao.portao = Vector2(3, 4)
+	var outro_mapa := Mapa.new(no_outro_portao)
+	economia.comida = 200
+	var t := Tropas.new(no_outro_portao, outro_mapa, economia, registro, eventos)
+	assert_eq(t.comprar(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	var tropa := t.em_campo[0]
+	assert_true(tropa.ponto_de_defesa.esta_no_castelo(), "defende o castelo, não uma rota")
+	assert_eq(tropa.ponto_de_defesa.ponto, Vector2(3, 4), "no portão")
+	assert_eq(tropa.vaga, 0)
+	assert_true(t.esta_no_ponto(tropa), "já está no ponto")
+	var unidades := t.lugares(tropa)
+	eventos.recolher()
+	for _i in 100:
+		assert_eq(t.mover().size(), 0)
+		t.mover_unidades({})
+	assert_eq(tropa.posicao.ponto, Vector2(3, 4), "não andou")
+	assert_true(tropa.posicao.esta_no_castelo())
+	for i in tropa.unidades.size():
+		assert_eq(tropa.unidades[i].pos, unidades[i], "a unidade %d ficou no lugar" % (i + 1))
+	assert_eq(eventos.recolher().size(), 0, "nenhuma chegada")
+	assert_eq(registro.ordens_de_movimento, 0)
 
 
 func test_comprar_recusa_lista_invalida_antes_do_saldo_e_nada_muda() -> void:
@@ -328,12 +337,12 @@ func test_comprar_preset_vazio_nao_muda_nada() -> void:
 	assert_eq(registro.compras_por_preset, 1)
 
 
-func test_repetir_a_ultima() -> void:
+func test_comprar_a_ultima() -> void:
 	economia.comida = 1000
 	var t := _tropas_da_partida_com_presets()
-	assert_eq(t.repetir_ultima(), Recusa.SEM_TROPA_ANTERIOR)
+	assert_eq(t.comprar_a_ultima(), Recusa.SEM_TROPA_ANTERIOR)
 	t.comprar(Fabrica.duas_infantarias())
-	assert_eq(t.repetir_ultima(), Recusa.NENHUMA)
+	assert_eq(t.comprar_a_ultima(), Recusa.NENHUMA)
 	assert_eq(t.em_campo.size(), 2)
 	assert_eq(registro.compras_por_repetir, 1)
 	assert_eq(economia.comida, 720)

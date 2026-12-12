@@ -15,10 +15,6 @@ const TAMANHOS := {
 	FichaUnidade.Linha.ARQUEIRO: Vector3(0.6, 1.2, 0.6),
 	FichaUnidade.Linha.CAVALARIA: Vector3(1.0, 1.5, 1.4),
 }
-## A cor da caixa da linha que ainda não tem folha.
-const COR_INFANTARIA := Color(0.92, 0.56, 0.14)
-const COR_ARQUEIRO := Color(0.22, 0.62, 0.3)
-const COR_CAVALARIA := Color(0.82, 0.2, 0.2)
 ## O número fica esta folga acima do topo da unidade mais alta da tropa, alta o bastante para não ficar
 ## sob as barras de vida (T7), que com a arte ficam acima da cabeça do sprite (#197).
 const FOLGA_DO_NUMERO := 5.0
@@ -60,7 +56,7 @@ func _init() -> void:
 		var caixa := BoxMesh.new()
 		caixa.size = TAMANHOS[linha]
 		_malhas[linha] = caixa
-		_materiais[linha] = _novo_material(_cor_de(linha))
+		_materiais[linha] = _novo_material(CoresDasUnidades.de(linha))
 
 
 ## Quantas posições de peça e de número foram gravadas: quem não se mexeu não conta.
@@ -98,12 +94,16 @@ func atualizar(tropas: Array[Tropa], agora: float) -> void:
 			continue
 		var soma := Vector2.ZERO
 		var mais_alta := 0.0
+		var fundo := INF
 		for unidade in tropa.unidades:
 			soma += unidade.pos
+			fundo = minf(fundo, unidade.pos.y)
 			mais_alta = maxf(mais_alta, (TAMANHOS[unidade.ficha.linha] as Vector3).y)
 			_desenhar_unidade(unidade, agora, tamanho_do_pixel)
 		var centro := soma / tropa.unidades.size()
-		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, centro.y))
+		# Na fileira de trás (a de menor y, a mais alta na tela): com cada linha nas suas fileiras
+		# (#264), o centro cai entre elas e o número ficava em cima das barras de vida de trás.
+		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, fundo))
 	_lado.terminar_quadro(agora, tamanho_do_pixel)
 	_esconder_a_partir(_sprites, _sprites_usados)
 	_esconder_a_partir(_caixas, _caixas_usadas)
@@ -196,23 +196,28 @@ func ponto_da_unidade(id: int) -> Vector2:
 	return Vector2.INF if animacao == null else animacao.pos_vista
 
 
-## O retângulo, na tela, de cada número visível, na ordem das tropas: o texto com a fonte e o tamanho
-## dele, de frente para a câmera (ele é virado para ela), projetado pela `camera`.
+## O retângulo, na tela, de cada número visível, na ordem das tropas (`area_do_rotulo_na_tela`).
 func areas_dos_numeros(camera: Camera3D) -> Array[Rect2]:
 	_areas_dos_numeros.clear()
-	var direita := camera.global_transform.basis.x
-	var cima := camera.global_transform.basis.y
-	var fonte := ThemeDB.fallback_font
 	for numero in _numeros:
-		if not numero.visible:
-			continue
-		var tamanho := fonte.get_string_size(numero.text, HORIZONTAL_ALIGNMENT_LEFT, -1, numero.font_size)
-		tamanho = (tamanho + Vector2.ONE * numero.outline_size) * numero.pixel_size
-		var centro := global_transform * numero.position
-		var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
-		var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
-		_areas_dos_numeros.append(Rect2(a, Vector2.ZERO).expand(b))
+		if numero.visible:
+			_areas_dos_numeros.append(area_do_rotulo_na_tela(numero, camera))
 	return _areas_dos_numeros
+
+
+## O retângulo, na tela, do texto de um `Label3D` virado para a câmera (os números das tropas, a etiqueta
+## do castelo): o texto com a fonte e o contorno, centrado no ponto do rótulo deslocado pelo `offset`, ao
+## longo dos eixos da `camera`. O rótulo precisa estar na árvore.
+static func area_do_rotulo_na_tela(rotulo: Label3D, camera: Camera3D) -> Rect2:
+	var direita := camera.global_basis.x
+	var cima := camera.global_basis.y
+	var tamanho := ThemeDB.fallback_font.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, rotulo.font_size)
+	tamanho = (tamanho + Vector2.ONE * rotulo.outline_size) * rotulo.pixel_size
+	var deslocamento := rotulo.offset * rotulo.pixel_size
+	var centro := rotulo.global_position + direita * deslocamento.x + cima * deslocamento.y
+	var a := camera.unproject_position(centro - direita * tamanho.x / 2.0 - cima * tamanho.y / 2.0)
+	var b := camera.unproject_position(centro + direita * tamanho.x / 2.0 + cima * tamanho.y / 2.0)
+	return Rect2(a, Vector2.ZERO).expand(b)
 
 
 ## Os textos dos números visíveis, na ordem das tropas.
@@ -344,10 +349,3 @@ static func _contar_visiveis(pecas: Array) -> int:
 			total += 1
 	return total
 
-
-static func _cor_de(linha: FichaUnidade.Linha) -> Color:
-	if linha == FichaUnidade.Linha.ARQUEIRO:
-		return COR_ARQUEIRO
-	if linha == FichaUnidade.Linha.CAVALARIA:
-		return COR_CAVALARIA
-	return COR_INFANTARIA

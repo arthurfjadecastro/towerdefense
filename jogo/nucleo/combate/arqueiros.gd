@@ -26,9 +26,22 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). Os grupos são só
 ## das tropas paradas no ponto: o arqueiro de tropa em marcha não atira, e ninguém mira nela.
 ## `unidade_por_id` é o índice do passo, só para consulta.
-func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
-	_mirar_unidades(medidas, inimigos)
+##
+## Mudou em 12/12/2026, pedido do John (#264): o arqueiro da tropa em marcha para e atira assim que um
+## inimigo entra no raio dele (`_mirar_em_marcha`), e o arqueiro inimigo mira também as unidades das
+## tropas em marcha no raio dele.
+func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary, tropas: Tropas = null) -> void:
+	var em_marcha: Array[Tropa] = []
+	if tropas != null:
+		for tropa in tropas.em_campo:
+			if not tropa.unidades.is_empty() and not tropas.esta_no_ponto(tropa):
+				em_marcha.append(tropa)
+			else:
+				for unidade in tropa.unidades:
+					unidade.atirando_parado = false
+	_mirar_unidades(medidas, inimigos, em_marcha)
 	_mirar_quem_encostou(inimigos, unidade_por_id)
+	_mirar_em_marcha(em_marcha, inimigos)
 	# Ordenados, com o ponto de cada um, só se algum arqueiro vai atirar.
 	var ordenados: Array[Inimigo] = []
 	var pontos := PackedVector2Array()
@@ -97,11 +110,57 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 ## (decidido no #156, opção A; a que recua, decisão #66, é uma delas). Só unidades: nunca a torre
 ## nem o castelo.
 ## Bloqueado, luta corpo a corpo com o bloqueador.
-func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
+func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo], em_marcha: Array[Tropa] = []) -> void:
 	for inimigo in inimigos:
 		if inimigo.ficha.e_corpo_a_corpo() or inimigo.bloqueador != 0:
 			continue
-		inimigo.mira = _unidade_mais_proxima(medidas, _mapa.ponto_do(inimigo), inimigo.ficha.raio)
+		var ponto := _mapa.ponto_do(inimigo)
+		inimigo.mira = _unidade_mais_proxima(medidas, ponto, inimigo.ficha.raio)
+		if not em_marcha.is_empty():
+			inimigo.mira = _mais_proxima_com_as_em_marcha(inimigo.mira, medidas, em_marcha, ponto, inimigo.ficha.raio)
+
+
+## A mira `atual` (entre as tropas paradas) ou uma unidade viva de tropa em marcha mais perto de `ponto`, a
+## até `raio` (empate, menor id).
+static func _mais_proxima_com_as_em_marcha(atual: int, medidas: MedidasDoPasso, em_marcha: Array[Tropa], ponto: Vector2, raio: float) -> int:
+	var limite := raio + Mapa.FOLGA_DO_ALCANCE
+	var escolhida := atual
+	var menor := INF
+	if atual != 0:
+		for grupo in medidas.grupos:
+			for unidade in grupo.tropa.unidades:
+				if unidade.id == atual:
+					menor = unidade.pos.distance_to(ponto)
+	for tropa in em_marcha:
+		for unidade in tropa.unidades:
+			if unidade.vida <= 0.0:
+				continue
+			var distancia := unidade.pos.distance_to(ponto)
+			if distancia <= limite and (distancia < menor or (distancia == menor and unidade.id < escolhida)):
+				escolhida = unidade.id
+				menor = distancia
+	return escolhida
+
+
+## Arqueiros das tropas em marcha: com um inimigo a até o raio dele, em linha reta da posição dele, o
+## arqueiro para (`Unidade.atirando_parado`) e, pronto, mira o mais avançado entre eles (empate, menor
+## id). Sem ninguém no raio, volta a acompanhar a tropa.
+func _mirar_em_marcha(em_marcha: Array[Tropa], inimigos: Array[Inimigo]) -> void:
+	if em_marcha.is_empty():
+		return
+	var ordenados := _mapa.do_mais_avancado(inimigos)
+	for tropa in em_marcha:
+		for unidade in tropa.unidades:
+			unidade.atirando_parado = false
+			if unidade.vida <= 0.0 or unidade.ficha.e_corpo_a_corpo():
+				continue
+			var limite := unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE
+			for inimigo in ordenados:
+				if inimigo.vida > 0.0 and unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= limite:
+					unidade.atirando_parado = true
+					if _pronto(unidade) and unidade.mira == 0:
+						unidade.mira = inimigo.id
+					break
 
 
 ## O id da unidade viva mais próxima de `ponto` a até `raio` (empate, menor id); 0 se ninguém. As

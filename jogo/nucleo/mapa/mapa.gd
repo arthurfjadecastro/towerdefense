@@ -1,11 +1,18 @@
 class_name Mapa
 extends RefCounted
-## Mapa lógico da fase (GDD §10 e §11.1). As rotas só se ligam pelo círculo do castelo,
+## Mapa lógico da fase (GDD §10 e §11.1). As rotas só se ligam pela área do castelo,
 ## então não há busca em grafo: toda distância a pé é conta fechada. A travessia do
 ## castelo é uma linha reta entre os dois pontos.
+## A área do castelo (#201) é o círculo de `raio_do_castelo` em volta de `centro_do_castelo`,
+## cortado pelos `limites`: com o centro na borda de baixo do mapa, uma meia-lua. É convexa, então
+## a reta entre dois pontos dela não sai dela.
 
-## Tolerância para o fim da rota estar "na borda" do círculo, em u.
+## Tolerância para o fim da rota estar "na borda" da área do castelo (no arco), em u.
 const TOLERANCIA_DA_BORDA := 0.05
+## Quanto a tropa no castelo para além da meia vaga, longe da lateral, em u (#201): a caixa das unidades
+## da ponta, perto da borda de baixo, fica mais perto da câmera e se abre na perspectiva; só com a meia
+## vaga, a cavalaria no canto da praia sobrava 0,06 px dentro da tela em 1920. Com esta folga, uns 7.
+const FOLGA_DAS_LATERAIS := 0.25
 ## Dois fins de rota mais perto que isto se confundem, em u.
 const DISTANCIA_MINIMA_ENTRE_FINS := 0.5
 ## Folgas das comparações de distância, em u: sem elas, um erro de arredondamento custaria um
@@ -16,11 +23,25 @@ const FOLGA_DA_CHEGADA := 0.000001
 ## inimigo acumula 0,05 por passo (6,99999999999998 depois de 140 passos). 1/10 000 de u,
 ## invisível no jogo e bem menor que o passo de 0,05.
 const FOLGA_DO_ALCANCE := 0.0001
+## Pontos de torre (#202), em u. O centro do ponto fica a pelo menos esta distância do caminho de toda
+## rota (o eixo e a travessia até o portão): na praia, 1 u fora da faixa de 5 u, junto à borda.
+const DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO := 3.5
+## Quanto o ponto de torre fica além do raio do castelo: o raio do disco do ponto desenhado.
+const FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO := 1.5
+## Dois pontos de torre a menos que isto (dois discos) se sobrepõem.
+const DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE := 3.0
 
 var rotas: Array[Rota] = []
 var portao: Vector2
+## Sem valor na ficha, o portão.
+var centro_do_castelo: Vector2
 var raio_do_castelo: float
+## A área do mapa, com as bordas: fora dela não há castelo.
+var limites: Rect2
 var pontos_de_torre: PackedVector2Array
+## No castelo, a tropa para a esta distância das laterais dos limites: meia largura da
+## vaga de uma tropa (`Formacao`) mais `FOLGA_DAS_LATERAIS`, para o bloco caber no mapa e na tela.
+var margem_das_laterais: float
 
 var _velocidade_base: float
 ## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
@@ -31,9 +52,12 @@ func _init(ficha: FichaFase) -> void:
 	for pontos in ficha.rotas:
 		rotas.append(Rota.new(pontos))
 	portao = ficha.portao
+	centro_do_castelo = ficha.centro_do_castelo if ficha.tem_centro_do_castelo else ficha.portao
 	raio_do_castelo = ficha.raio_do_castelo
+	limites = ficha.limites
 	pontos_de_torre = ficha.pontos_de_torre
 	_velocidade_base = ficha.velocidade_base
+	margem_das_laterais = Formacao.new(ficha).meia_largura_da_vaga() + FOLGA_DAS_LATERAIS
 	for rota in rotas:
 		_comprimentos_ate_o_portao.append(rota.comprimento + rota.fim().distance_to(portao))
 
@@ -223,12 +247,42 @@ func _acrescentar(pontos: PackedVector2Array, ponto: Vector2) -> void:
 		pontos.append(ponto)
 
 
-## Onde um toque no mapa cai. Dentro do círculo é o próprio ponto, no castelo. Fora, é o
-## ponto válido mais perto entre a borda do círculo e as rotas; em empate, a rota.
+## Se `p` está na área do castelo: a até um raio do centro e dentro dos limites, bordas incluídas.
+func dentro_do_castelo(p: Vector2) -> bool:
+	return p.distance_to(centro_do_castelo) <= raio_do_castelo and nos_limites(p)
+
+
+## Se `p` está dentro dos limites do mapa, com as quatro bordas (`Rect2.has_point` deixa de fora a
+## da direita e a de baixo, e o centro da praia fica na de baixo).
+func nos_limites(p: Vector2) -> bool:
+	return p.x >= limites.position.x and p.x <= limites.end.x \
+			and p.y >= limites.position.y and p.y <= limites.end.y
+
+
+## O ponto do castelo onde a tropa para: a `margem_das_laterais` das laterais dos limites, para o
+## bloco caber inteiro no mapa. Só o x muda; com o centro do castelo entre as margens, isso aproxima o
+## ponto do centro, então ele continua no castelo.
+func _longe_das_laterais(p: Vector2) -> Vector2:
+	return Vector2(clampf(p.x, limites.position.x + margem_das_laterais, limites.end.x - margem_das_laterais), p.y)
+
+
+## O ponto da borda da área do castelo para `p`, que está fora dela: projetado a partir do
+## centro até o arco (se está fora do raio) e trazido para dentro dos limites. Com o centro nos
+## limites, trazer para dentro não afasta do centro, então o ponto continua no castelo.
+func _borda_do_castelo(p: Vector2) -> Vector2:
+	var borda := p
+	if p.distance_to(centro_do_castelo) > raio_do_castelo:
+		borda = centro_do_castelo + (p - centro_do_castelo).normalized() * raio_do_castelo
+	return Vector2(clampf(borda.x, limites.position.x, limites.end.x), clampf(borda.y, limites.position.y, limites.end.y))
+
+
+## Onde um toque no mapa cai. Dentro do castelo é o próprio ponto, no castelo. Fora, é o
+## ponto válido mais perto entre a borda do castelo e as rotas; em empate, a rota. No castelo, o
+## ponto fica a meia largura da vaga de uma tropa das laterais dos limites (#201): o toque perto da
+## lateral é aceito e a tropa para um pouco para dentro.
 func posicao_mais_proxima(p: Vector2) -> Posicao:
-	var ate_o_portao := p.distance_to(portao)
-	if ate_o_portao <= raio_do_castelo:
-		return Posicao.no_castelo(p)
+	if dentro_do_castelo(p):
+		return Posicao.no_castelo(_longe_das_laterais(p))
 	var melhor_rota := -1
 	var melhor_s := 0.0
 	var melhor_distancia := INF
@@ -239,10 +293,14 @@ func posicao_mais_proxima(p: Vector2) -> Posicao:
 			melhor_distancia = distancia
 			melhor_rota = i
 			melhor_s = s
-	var distancia_da_borda := ate_o_portao - raio_do_castelo
+	var borda := _borda_do_castelo(p)
+	var distancia_da_borda := p.distance_to(borda)
+	if nos_limites(p):
+		# Só o arco: a conta direta, sem o arredondamento de medir até o ponto projetado.
+		distancia_da_borda = p.distance_to(centro_do_castelo) - raio_do_castelo
 	if melhor_rota >= 0 and melhor_distancia <= distancia_da_borda:
 		return Posicao.na_rota(melhor_rota, melhor_s)
-	return Posicao.no_castelo(portao + (p - portao).normalized() * raio_do_castelo)
+	return Posicao.no_castelo(_longe_das_laterais(borda))
 
 
 ## Uma mensagem por problema; vazio quando o mapa está certo.
@@ -256,9 +314,9 @@ func problemas() -> PackedStringArray:
 			msgs.append("A rota %d tem menos de 2 pontos." % i)
 			continue
 		completas.append(i)
-		var fora := absf(rotas[i].fim().distance_to(portao) - raio_do_castelo)
+		var fora := absf(rotas[i].fim().distance_to(centro_do_castelo) - raio_do_castelo)
 		if fora > TOLERANCIA_DA_BORDA:
-			msgs.append("O fim da rota %d não está na borda do círculo do castelo." % i)
+			msgs.append("O fim da rota %d não está na borda da área do castelo." % i)
 	for k in completas.size():
 		for m in range(k + 1, completas.size()):
 			var i := completas[k]
@@ -267,6 +325,41 @@ func problemas() -> PackedStringArray:
 				msgs.append("Os fins da rota %d e da rota %d estão a menos de %s u um do outro." % [i, j, DISTANCIA_MINIMA_ENTRE_FINS])
 	if raio_do_castelo <= 0.0:
 		msgs.append("O raio do castelo precisa ser maior que zero.")
+	elif not dentro_do_castelo(portao):
+		msgs.append("O portão não está dentro da área do castelo.")
+	if not nos_limites(centro_do_castelo):
+		msgs.append("O centro do castelo está fora dos limites do mapa.")
+	# O encaixe longe das laterais (`_longe_das_laterais`) só vale assim: com o mapa mais estreito que
+	# duas margens, o mínimo passa do máximo e o ponto troca de lado; com o centro a menos de uma margem
+	# de uma lateral, o encaixe pode tirar o ponto do castelo.
+	if limites.size.x < 2.0 * margem_das_laterais:
+		msgs.append("O mapa é mais estreito que duas margens das laterais (%s u)." % (2.0 * margem_das_laterais))
+	elif centro_do_castelo.x < limites.position.x + margem_das_laterais \
+			or centro_do_castelo.x > limites.end.x - margem_das_laterais:
+		msgs.append("O centro do castelo está a menos de %s u de uma lateral dos limites." % margem_das_laterais)
 	if _velocidade_base <= 0.0:
 		msgs.append("A velocidade base precisa ser maior que zero.")
+	msgs.append_array(_problemas_dos_pontos_de_torre(completas))
+	return msgs
+
+
+## Cada ponto de torre (#202): dentro dos limites, fora da área do castelo com a folga do disco, longe
+## do caminho de toda rota completa e dos outros pontos. Uma mensagem por ponto e motivo.
+func _problemas_dos_pontos_de_torre(completas: Array[int]) -> PackedStringArray:
+	var msgs := PackedStringArray()
+	for k in pontos_de_torre.size():
+		var p := pontos_de_torre[k]
+		if not nos_limites(p):
+			msgs.append("O ponto de torre %d está fora dos limites do mapa." % k)
+		if p.distance_to(centro_do_castelo) < raio_do_castelo + FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO:
+			msgs.append("O ponto de torre %d está dentro da área do castelo ou a menos de %s u dela." % [k, FOLGA_DO_PONTO_DE_TORRE_AO_CASTELO])
+		for i in completas:
+			var r := rotas[i]
+			if p.distance_to(r.ponto_em(r.s_mais_proximo(p))) < DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO:
+				msgs.append("O ponto de torre %d está a menos de %s u do eixo da rota %d." % [k, DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO, i])
+			elif p.distance_to(Geometry2D.get_closest_point_to_segment(p, r.fim(), portao)) < DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO:
+				msgs.append("O ponto de torre %d está a menos de %s u da travessia da rota %d até o portão." % [k, DISTANCIA_MINIMA_DO_PONTO_DE_TORRE_AO_EIXO, i])
+		for m in k:
+			if p.distance_to(pontos_de_torre[m]) < DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE:
+				msgs.append("O ponto de torre %d está a menos de %s u do ponto de torre %d." % [k, DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE, m])
 	return msgs

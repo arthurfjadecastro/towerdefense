@@ -35,10 +35,9 @@ func test_onda_sem_grupos() -> void:
 	assert_eq(onda.quantidade_total(), 0)
 
 
-func test_grupo_da_fabrica_tem_os_padroes() -> void:
+func test_grupo_da_fabrica() -> void:
 	var g := Fabrica.grupo(_inimigo_de(1), 4, 2)
-	assert_eq(g.atraso, 0.0)
-	assert_eq(g.espacamento, 1.0)
+	assert_eq(g.quantidade, 4)
 	assert_eq(g.rota, 2)
 
 

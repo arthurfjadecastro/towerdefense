@@ -6,28 +6,29 @@ extends Control
 
 signal voltar
 
-## Modo normal: o toque no castelo abre o painel de treinar e o toque num ponto de torre abre o card dela. Bandeira: o próximo toque no chão move a bandeira.
-enum Modo { NORMAL, BANDEIRA }
-
 const MARGEM_LATERAL := PecasDePainel.MARGEM_LATERAL
+## A distância entre os painéis de baixo e a base da tela; o mapa passa por baixo dela (#199).
 const MARGEM_DE_BAIXO := PecasDePainel.MARGEM_DE_BAIXO
 const FOLGA_DO_MAPA := 16
-## Onde acaba a área em que o mapa é enquadrado: em telas mais altas que 1920 o mapa encosta no
-## alto e a sobra fica embaixo.
-const FIM_DO_ENQUADRAMENTO := 1920 - MARGEM_DE_BAIXO
-## Espaço que a faixa do modo ocupa embaixo da área do mapa; os botões de ação ficam acima dele.
-const ALTURA_RESERVADA_PARA_A_FAIXA := 200
+## Nas telas mais altas que esta o mapa é enquadrado como nela, preso embaixo, e a sobra fica no
+## alto, coberta pelo mar (#199).
+const ALTURA_DE_REFERENCIA := 1920
 const FASE_PADRAO := &"praia_de_troia"
 
 var partida: Partida
 ## As folhas de sprites das unidades, carregadas todas ao montar (os testes trocam antes de entrar na
 ## árvore).
 var folhas := FolhasDasUnidades.padrao()
+## A arte provisória das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam
+## antes de entrar na árvore).
+var arte_das_torres := ArteDasTorres.carregar()
+var arte_da_flecha: Texture2D = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA)
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
 var desenho_de_tropas: DesenhoDeTropas
-var desenho_da_bandeira: DesenhoDaBandeira
 var desenho_da_selecao: DesenhoDaSelecao
+## A rota do sinalizador tocado, tracejada enquanto o painel da onda está aberto (#206).
+var desenho_da_rota_da_onda: DesenhoDaRotaDaOnda
 var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
@@ -36,20 +37,15 @@ var desenho_de_flechas: DesenhoDeFlechas
 var tropa_selecionada: int:
 	get:
 		return _selecao.tropa
+## A linha do arrasto da tropa e as espadas cruzadas (#205 e #238).
+var mira_do_arrasto: MiraDoArrasto
 ## Inimigos mantidos em campo no modo de carga (0 = desligado). Definir antes de entrar na árvore.
 var carga := 0
-## Onde ficam os presets do jogador. Vazio: a partida não lê nem grava (o padrão dos testes).
-## Definir antes de entrar na árvore.
-var caminho_dos_presets := ""
+## A água animada do cenário pintado (#255). Definir antes de entrar na árvore; `?agua=0` no link (ou
+## `--agua=0` no PC) também desliga. Fase sem cenário não tem água.
+var agua_ligada := true
 ## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
 var caminho_do_registro := ""
-## O modo bandeira é guardado em `DonoDosPaineis`; mudar daqui só vale para teste (liga ou desliga
-## o modo sem abrir nem fechar painel).
-var modo: Modo:
-	get:
-		return Modo.BANDEIRA if _paineis.modo_bandeira else Modo.NORMAL
-	set(valor):
-		_paineis.modo_bandeira = valor == Modo.BANDEIRA
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -65,9 +61,8 @@ var _pausas: LigacaoDasPausas
 var _selecao: SelecaoDeTropa
 var _paineis: DonoDosPaineis
 var _roteador: RoteadorDoToque
+var _arrasto: ArrastoDaTropa
 var _cartas: Array[FichaUnidade] = []
-var _acoes: BarraDeAcoes
-var _faixa_do_modo: FaixaDoModo
 var _faixa_da_selecao: FaixaDaSelecao
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
@@ -105,8 +100,6 @@ func _ready() -> void:
 	if _cartas.is_empty():
 		for id in Catalogo.TROPAS:
 			_cartas.append(Catalogo.unidade(id))
-	if not caminho_dos_presets.is_empty():
-		_fase = PresetsDoJogador.aplicar(_fase, _cartas, caminho_dos_presets)
 	if carga > 0:
 		_fase = ModoDeCarga.fase_de(_fase)
 		_modo_de_carga = ModoDeCarga.new(carga)
@@ -115,8 +108,9 @@ func _ready() -> void:
 
 	vista = VistaDoMapa.new()
 	vista.name = "Vista"
+	vista.agua_ligada = agua_ligada and AguaDoCenario.pedida()
 	add_child(vista)
-	vista.montar(_fase)
+	vista.montar(_fase, partida.mapa)
 	folhas.carregar_todas()
 	desenho = DesenhoDeInimigos.new()
 	desenho.name = "Desenho"
@@ -130,14 +124,16 @@ func _ready() -> void:
 	# Cada lado vira para a peça do alvo desenhada pelo outro (#197).
 	desenho.desenho_de_tropas = desenho_de_tropas
 	desenho_de_tropas.desenho_de_inimigos = desenho
-	desenho_da_bandeira = DesenhoDaBandeira.new()
-	desenho_da_bandeira.name = "DesenhoDaBandeira"
-	add_child(desenho_da_bandeira)
 	desenho_da_selecao = DesenhoDaSelecao.new()
 	desenho_da_selecao.name = "DesenhoDaSelecao"
 	add_child(desenho_da_selecao)
+	desenho_da_rota_da_onda = DesenhoDaRotaDaOnda.new()
+	desenho_da_rota_da_onda.name = "DesenhoDaRotaDaOnda"
+	add_child(desenho_da_rota_da_onda)
+	desenho_da_rota_da_onda.montar(partida.mapa)
 	desenho_de_flechas = DesenhoDeFlechas.new()
 	desenho_de_flechas.name = "DesenhoDeFlechas"
+	desenho_de_flechas.textura = arte_da_flecha
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
 	var aquecimento := AquecimentoDosMateriais.new()
@@ -149,32 +145,43 @@ func _ready() -> void:
 	_enquadrar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()
-	_atualizar_tropas_e_bandeira()
+	_atualizar_tropas()
 	_pausas.atualizar()
 	_pausas.ouvir_a_aba_do_navegador()
 
 
-## O toque que nenhum botão consumiu chega aqui. Só trata clique de mouse: o toque do celular
-## chega como clique emulado, o que depende de `input_devices/pointing/emulate_mouse_from_touch`
-## ligado no projeto (testado em test_projeto.gd). Tratar também `InputEventScreenTouch`
-## contaria o mesmo toque duas vezes.
+## O toque que nenhum botão consumiu chega aqui. Só trata mouse: o toque do celular chega como
+## clique e movimento emulados, o que depende de `input_devices/pointing/emulate_mouse_from_touch`
+## ligado no projeto (testado em test_projeto.gd). Tratar também `InputEventScreenTouch` e
+## `InputEventScreenDrag` contaria o mesmo toque duas vezes. Apertado aqui, o movimento e o soltar
+## continuam chegando aqui, mesmo com o dedo sobre outro controle: é o que o arrasto usa (#205).
 func _gui_input(evento: InputEvent) -> void:
 	var clique := evento as InputEventMouseButton
-	if clique != null and clique.pressed and clique.button_index == MOUSE_BUTTON_LEFT:
-		tocar_no_mapa(clique.position)
+	if clique != null and clique.button_index == MOUSE_BUTTON_LEFT:
+		if clique.pressed:
+			tocar_no_mapa(clique.position)
+		else:
+			soltar_o_dedo(clique.position)
+		return
+	var movimento := evento as InputEventMouseMotion
+	if movimento != null and movimento.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		mover_o_dedo(movimento.position)
 
 
-## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`.
+## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`. O toque numa tropa
+## pode virar arrasto (`ArrastoDaTropa`).
 func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
-	_roteador.tocar(ponto_da_tela)
+	_arrasto.apertar(ponto_da_tela, _roteador.tocar(ponto_da_tela))
 
 
-func _ao_pedir_a_bandeira() -> void:
-	_paineis.abrir(DonoDosPaineis.PainelAberto.BANDEIRA)
+## O dedo apertado andou (#205).
+func mover_o_dedo(ponto_da_tela: Vector2) -> void:
+	_arrasto.mover(ponto_da_tela)
 
 
-func _abrir_o_castelo() -> void:
-	_paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
+## O dedo soltou (#205): no arrasto, a ordem.
+func soltar_o_dedo(ponto_da_tela: Vector2) -> void:
+	_arrasto.soltar(ponto_da_tela)
 
 
 ## O card da torre abre sozinho, pelo toque no ponto: os outros painéis fecham.
@@ -217,10 +224,13 @@ func _process(delta: float) -> void:
 	desenho_de_tropas.receber_eventos(eventos)
 	desenho.receber_flechas(partida.projeteis.em_voo)
 	desenho_de_tropas.receber_flechas(partida.projeteis.em_voo)
+	var tempo_de_jogo := AnimacaoDaUnidade.tempo_de_jogo(partida.relogio)
 	desenho.atualizar(partida.inimigos,
 			partida.relogio.fracao_do_passo() * Relogio.DURACAO_DO_PASSO * _fase.velocidade_base,
-			AnimacaoDaUnidade.tempo_de_jogo(partida.relogio), delta)
-	_atualizar_tropas_e_bandeira()
+			tempo_de_jogo, delta)
+	# A água do cenário anda com o mesmo tempo das unidades: para na pausa, dobra em 2x.
+	vista.atualizar_cenario(tempo_de_jogo)
+	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
 	_leituras.atualizar()
@@ -246,29 +256,33 @@ func _notification(o_que: int) -> void:
 		_pausas.perdeu_o_foco()
 
 
-func _atualizar_tropas_e_bandeira() -> void:
+## A tropa comprada espera no portão (#233, #252).
+func _atualizar_tropas() -> void:
+	_arrasto.atualizar()
 	_selecao.atualizar()
 	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
-	desenho_da_bandeira.atualizar(partida.mapa.ponto_de(partida.bandeira))
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;
-## um toque só abre o painel da próxima onda. `agora_ms` vem do botão (relógio de parede).
+## um toque só abre o painel da próxima onda e traceja a rota tocada (#206), nesta ordem: abre o
+## painel (o tracejado de antes já saiu pelo sinal de visibilidade do painel quando ele fechou; com o
+## painel já aberto noutra rota, o tracejado só troca de rota), atualiza o conteúdo e mostra o
+## tracejado da rota tocada. `agora_ms` vem do botão (relógio de parede).
 func tocar_sinalizador(rota: int, agora_ms: int) -> void:
 	if not _sinalizadores.a_vista or not partida.relogio.aceita_comandos():
 		return
 	if _sinalizadores.toque.tocar(rota, agora_ms):
-		# Quem começa a onda sai do modo bandeira, sem mover, e fecha o painel da onda.
-		_paineis.fechar(DonoDosPaineis.PainelAberto.BANDEIRA)
+		# Quem começa a onda fecha o painel da onda.
 		_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 		if _pedir_comando_de_onda(&"toque_duplo") == Recusa.NENHUMA:
 			_sinalizadores.toque.registrar_aceito(agora_ms)
 	else:
 		_paineis.abrir(DonoDosPaineis.PainelAberto.ONDA)
 		_atualizar_painel()
+		desenho_da_rota_da_onda.mostrar(rota)
 
 
 ## A partida decide se começa a primeira onda ou antecipa a próxima, e pode recusar (pausa, fim de
@@ -288,14 +302,23 @@ func _ao_pedir_fechar_o_painel() -> void:
 	_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
 
 
-## Quando a próxima onda muda, guarda o resumo dela; a cada quadro só o que muda
-## (contagem dos sinalizadores e prêmio no botão do painel aberto).
+## O tracejado vive com o painel da onda (#206): todo jeito de fechar o painel (Fechar, toque no vazio,
+## outro painel, tropa selecionada, pausa tática, a onda começar, o sinalizador sumir, o fim) o esconde.
+func _ao_mudar_a_visibilidade_do_painel_da_onda() -> void:
+	if not _painel_da_onda.visible:
+		desenho_da_rota_da_onda.esconder()
+
+
+## Quando a próxima onda muda, guarda o resumo dela e tira o tracejado de uma rota que não está nela;
+## a cada quadro só o que muda (contagem dos sinalizadores e prêmio no botão do painel aberto).
 func _atualizar_proxima_onda() -> void:
 	if _sinalizadores.atualizar():
 		var proxima := partida.ondas.proxima()
 		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
 		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
 		recomposicoes_do_resumo += 1
+		if not ResumoDaOnda.rotas(proxima).has(desenho_da_rota_da_onda.rota_mostrada()):
+			desenho_da_rota_da_onda.esconder()
 	if not _sinalizadores.a_vista:
 		if _painel_da_onda.visible:
 			_paineis.fechar(DonoDosPaineis.PainelAberto.ONDA)
@@ -343,14 +366,15 @@ func _mostrar_fim() -> void:
 	_paineis.fechar()
 	_faixa_da_selecao.visible = false
 	_pausas.menu.fechar()
+	_pausas.atualizar()
 
 
 ## Área livre para o mapa: abaixo da barra do topo (altura mínima combinada, que já inclui
-## a margem do recorte) e acima da margem de baixo.
+## a margem do recorte) até a borda de baixo da tela (#199).
 func _area_do_mapa() -> Rect2:
 	var tela := get_viewport_rect().size
 	var topo := _barra.get_combined_minimum_size().y + FOLGA_DO_MAPA
-	return Rect2(0, topo, tela.x, tela.y - topo - MARGEM_DE_BAIXO)
+	return Rect2(0, topo, tela.x, tela.y - topo)
 
 
 ## Vários `size_changed` seguidos (comum no celular) viram um só reenquadramento, no fim do quadro.
@@ -369,20 +393,16 @@ func _enquadrar_no_fim_do_quadro() -> void:
 
 func _enquadrar() -> void:
 	enquadramentos += 1
-	vista.enquadrar(_area_do_mapa(), FIM_DO_ENQUADRAMENTO)
+	var area := _area_do_mapa()
+	vista.enquadrar(area, ALTURA_DE_REFERENCIA - area.position.y)
 	if _sinalizadores != null:
 		_sinalizadores.posicionar()
-	if _acoes != null:
-		_posicionar_as_acoes()
-
-
-## Os dois grupos de botões, cada um no seu canto de baixo da área do mapa, acima do espaço da faixa
-## do modo (#180); a conta é da `BarraDeAcoes`.
-func _posicionar_as_acoes() -> void:
-	_acoes.posicionar(_area_do_mapa(), ALTURA_RESERVADA_PARA_A_FAIXA)
 
 
 func _montar_interface() -> void:
+	# Por cima do mapa e embaixo da barra e dos painéis.
+	mira_do_arrasto = MiraDoArrasto.new()
+	add_child(mira_do_arrasto)
 	_leituras = LigacaoDasLeituras.new(partida, vista, desenho_de_tropas, desenho, self)
 	_leituras.caminho_do_registro = caminho_do_registro
 	_barra = BarraDoTopo.new()
@@ -394,6 +414,8 @@ func _montar_interface() -> void:
 	_faixa_da_selecao.montar(self)
 	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
 			_faixa_da_selecao.texto)
+	_selecao.desenho_de_inimigos = desenho
+	_arrasto = ArrastoDaTropa.new(partida, vista, _barra, _selecao, desenho_de_tropas, mira_do_arrasto)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"
@@ -403,42 +425,31 @@ func _montar_interface() -> void:
 	_sinalizadores.montar(partida, vista, _area_do_mapa)
 	_sinalizadores.tocado.connect(tocar_sinalizador)
 
-	_acoes = BarraDeAcoes.new()
-	add_child(_acoes)
-	_acoes.montar(self)
-	_acoes.bandeira_pedida.connect(_ao_pedir_a_bandeira)
-	_acoes.castelo_pedido.connect(_abrir_o_castelo)
-
 	_painel_da_onda = PainelDaOnda.new()
 	PecasDePainel.ancorar_embaixo(_painel_da_onda)
 	add_child(_painel_da_onda)
 	_painel_da_onda.montar(self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
+	_painel_da_onda.visibility_changed.connect(_ao_mudar_a_visibilidade_do_painel_da_onda)
 
 	var painel_do_castelo := PainelDoCastelo.new()
 	PecasDePainel.ancorar_embaixo(painel_do_castelo)
 	add_child(painel_do_castelo)
 	painel_do_castelo.montar(_cartas, self)
-	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo, caminho_dos_presets)
-	_castelo.bandeira_pedida.connect(_ao_pedir_a_bandeira)
+	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
+	_castelo.etiqueta = vista.etiqueta_do_castelo
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
+	_torres.desenho_de_torres.arte = arte_das_torres
+	_torres.desenho_de_torres.folhas = folhas
+	_torres.desenho_de_torres.desenho_de_inimigos = desenho
 	_torres.aberto.connect(_ao_abrir_o_card)
 
-	_faixa_do_modo = FaixaDoModo.new()
-	add_child(_faixa_do_modo)
-	_faixa_do_modo.montar(self, "Toque no mapa para mover a bandeira")
-
-	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _faixa_do_modo, _acoes,
-			_selecao)
-	painel_do_castelo.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_torres.card.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_painel_da_onda.visibility_changed.connect(_paineis.atualizar_a_barra_de_acoes)
-	_faixa_do_modo.cancelar_pedido.connect(_paineis.fechar.bind(DonoDosPaineis.PainelAberto.BANDEIRA))
+	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
-	_pausas = LigacaoDasPausas.new(partida, _acoes, _torres, self)
+	_pausas = LigacaoDasPausas.new(partida, _barra, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 	_pausas.desistiu.connect(_ao_desistir)
 	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)

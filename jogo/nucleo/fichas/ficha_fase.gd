@@ -8,13 +8,27 @@ extends Resource
 @export var rotas: Array[PackedVector2Array]
 @export var portao: Vector2
 @export var raio_do_castelo: float
+## Centro da área do castelo (#201): a área é o círculo de `raio_do_castelo` em volta dele, cortado
+## pelos `limites`. Sem valor, vale o portão (dados antigos e a fábrica de teste). Dar um valor
+## marca `tem_centro_do_castelo`, que vai gravado no .tres: assim até o centro (0, 0), que o Godot
+## não grava por ser o padrão, continua informado ao carregar.
+## Depende da ordem: vale o último que se escreve. Dar o centro e depois `tem_centro_do_castelo = false`
+## desliga o centro; o contrário o liga de novo. O .tres é lido na ordem em que foi gravado (a da
+## declaração), então o centro chega antes do booleano gravado; quem escreve os dois em código dá o
+## centro primeiro. Não troque a ordem dos dois campos.
+@export var centro_do_castelo: Vector2:
+	set(valor):
+		centro_do_castelo = valor
+		tem_centro_do_castelo = true
+@export var tem_centro_do_castelo := false
 @export var pontos_de_torre: PackedVector2Array
 ## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
 ## ponto aceita construção.
 @export var torre: FichaTorre
 ## Só para a tela e para as fileiras.
 @export var largura_da_rota: float
-## Área do mapa, para a tela enquadrar.
+## Área do mapa. É regra (#201): fora dela não há castelo, e a tropa no castelo para a meia largura da
+## vaga das laterais dela (`Mapa`). A tela também enquadra por ela.
 @export var limites: Rect2
 ## u por segundo de quem tem velocidade 1,0.
 @export var velocidade_base: float
@@ -25,8 +39,12 @@ extends Resource
 @export var estrelas_2_a_partir_de: int
 ## As ondas, na ordem em que começam.
 @export var ondas: Array[FichaOnda]
-## Segundos entre o início de uma onda e o início da seguinte (D4).
+## Segundos entre o início de uma onda e o início da seguinte (D4). É também o tempo em que os blocos
+## de cada onda entram, em intervalos iguais (#207).
 @export var espera_entre_ondas: float
+## Máximo de inimigos que entram juntos num bloco, misturados na proporção da rota (#207, decisão
+## #240; `BlocosDaOnda`).
+@export var tamanho_do_bloco: int
 ## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
 @export var janela_de_antecipacao: float
 ## Saldo no começo da fase (GDD §4.1).
@@ -57,3 +75,19 @@ extends Resource
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).
 @export var presets: Array[FichaPreset]
+
+
+## Uma mensagem por problema nas ondas; vazio quando estão certas (#207). Os problemas do mapa são do
+## `Mapa.problemas()`.
+func problemas() -> PackedStringArray:
+	var msgs := PackedStringArray()
+	if tamanho_do_bloco < 1:
+		msgs.append("O tamanho do bloco precisa ser de pelo menos 1 inimigo (é %d)." % tamanho_do_bloco)
+	for n in ondas.size():
+		var grupos := ondas[n].grupos
+		for g in grupos.size():
+			if grupos[g].inimigo == null:
+				msgs.append("A onda %d, grupo %d, não diz qual inimigo." % [n + 1, g + 1])
+			if grupos[g].quantidade < 1:
+				msgs.append("A onda %d, grupo %d, precisa de pelo menos 1 inimigo (tem %d)." % [n + 1, g + 1, grupos[g].quantidade])
+	return msgs

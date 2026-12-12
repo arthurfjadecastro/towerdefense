@@ -2,6 +2,9 @@ extends "res://testes/apoio/base_de_tela.gd"
 # Construir e evoluir a torre tocando no ponto do mapa, e ver a torre e as flechas (GDD §9 e §13).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ALTURAS := [1920, 2340, 2520, 1440]
 ## Os pontos de torre da fase de teste.
@@ -18,19 +21,20 @@ var _vp: SubViewport
 func _fase(era_da_2a_evolucao := 0) -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
 	var fase := Fabrica.fase_com_ondas(ondas, 10.0)
 	fase.torre.niveis[2].era_exigida = era_da_2a_evolucao
 	return fase
 
 
-func _montar(altura := 1920, era_da_2a_evolucao := 0) -> TelaPartida:
+func _montar(altura := 1920, era_da_2a_evolucao := 0, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(_fase(era_da_2a_evolucao))
+	var fase := _fase(era_da_2a_evolucao)
+	tela.configurar_fase(MapaDaPraia.aplicar(fase) if mapa_da_praia else fase)
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -75,13 +79,10 @@ func _clicar(posicao: Vector2) -> void:
 	await wait_process_frames(1)
 
 
-## Compra um preset e põe a tropa parada onde a bandeira está (rota 0, s = 10).
+## Compra um preset e põe a tropa parada na rota 0, s = 10.
 func _selecionar_uma_tropa(tela: TelaPartida) -> Tropa:
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
-	var tropa: Tropa = tela.partida.tropas.em_campo.back()
-	tropa.posicao = tropa.ponto_de_defesa.copia()
-	tela.partida.tropas.colocar_no_lugar(tropa)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	return tropa
@@ -196,21 +197,23 @@ func test_evolucao_que_exige_a_2a_era_desliga_o_botao_com_o_motivo() -> void:
 	assert_eq(_texto(tela, "MotivoDoCard"), "")
 
 
-func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_e_nao_manda_a_tropa() -> void:
+## #200, uma seleção por vez: o card tira a seleção, e o toque seguinte na rota não é ordem (fecha o card).
+func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_tira_a_selecao_e_nao_manda() -> void:
 	var tela := await _montar()
-	var tropa := _selecionar_uma_tropa(tela)
+	_selecionar_uma_tropa(tela)
 	_tocar_ponto(tela, PONTO_0)
 	assert_true(_card(tela).visible)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
-	assert_eq(tela.tropa_selecionada, tropa.id, "a tropa continua selecionada")
+	assert_eq(tela.tropa_selecionada, 0, "o card tira a seleção")
 	_tocar_ponto(tela, Vector2(-15, 0))
-	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "o resto do mapa segue sendo ordem")
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "sem seleção, a rota não é ordem")
+	assert_false(_card(tela).visible, "o toque fora fecha o card")
 
 
 func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> void:
 	var tela := await _montar()
-	tela.partida.tropas.mover_bandeira(Vector2(0, -15))
-	tela.partida.comprar_preset(0)
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA, "a compra foi aceita (o teste só vale assim)")
+	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa: Tropa = tela.partida.tropas.em_campo.back()
 	for unidade in tropa.unidades:
 		unidade.pos = PONTO_0
@@ -267,7 +270,8 @@ func test_o_raio_acompanha_a_evolucao_e_some_no_nivel_maximo_e_ao_fechar() -> vo
 	assert_false(tela.desenho_de_torres.raio_visivel())
 
 
-func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_nao_fecha() -> void:
+## #200: o toque no vazio fecha o card (antes ele ficava).
+func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_fecha() -> void:
 	var tela := await _montar()
 	tela.partida.construir_torre(1)
 	_tocar_ponto(tela, PONTO_0)
@@ -275,7 +279,9 @@ func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_nao_fecha() -> void:
 	_tocar_ponto(tela, PONTO_1)
 	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
 	_tocar_ponto(tela, Vector2(-10, 5))
-	assert_true(_card(tela).visible)
+	assert_false(_card(tela).visible)
+	tela._process(0.05)
+	assert_false(tela.desenho_de_torres.raio_visivel(), "o raio some com o card")
 
 
 func test_abrir_o_card_fecha_o_painel_da_onda_e_o_do_castelo() -> void:
@@ -285,7 +291,7 @@ func test_abrir_o_card_fecha_o_painel_da_onda_e_o_do_castelo() -> void:
 	_tocar_ponto(tela, PONTO_0)
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 	assert_true(_card(tela).visible)
-	tela.get_node("%BotaoCastelo").pressed.emit()
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	assert_false(_card(tela).visible, "abrir o painel do castelo fecha o card")
 	_tocar_ponto(tela, PONTO_0)
@@ -302,25 +308,6 @@ func test_abrir_o_painel_da_onda_ou_tocar_no_castelo_fecha_o_card() -> void:
 	_tocar_ponto(tela, Vector2(0, 0))
 	assert_false(_card(tela).visible)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
-
-
-func test_o_botao_bandeira_fecha_o_card() -> void:
-	var tela := await _montar()
-	_tocar_ponto(tela, PONTO_0)
-	tela.get_node("%BotaoBandeira").pressed.emit()
-	assert_false(_card(tela).visible)
-	assert_eq(tela.modo, TelaPartida.Modo.BANDEIRA)
-	_tocar_ponto(tela, PONTO_0)
-	assert_false(_card(tela).visible, "no modo bandeira o ponto de torre não abre o card")
-
-
-func test_a_barra_de_acoes_some_com_o_card_aberto_e_volta_ao_fechar() -> void:
-	var tela := await _montar()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
-	_tocar_ponto(tela, PONTO_0)
-	assert_false(tela.get_node("%BarraDeAcoes").visible)
-	tela.get_node("%BotaoFecharCard").pressed.emit()
-	assert_true(tela.get_node("%BarraDeAcoes").visible)
 
 
 func test_em_pausa_tatica_comprar_e_recusado_e_o_card_continua() -> void:
@@ -353,8 +340,9 @@ func test_clique_de_verdade_no_ponto_abre_o_card() -> void:
 	assert_eq(tela.partida.comandos.size(), 0)
 
 
-## Com uma tropa selecionada, um clique que vazasse do card para o mapa viraria `mover_tropa`.
-## Só numa tela baixa (1000) o card cobre chão do mapa; nas telas de celular ele fica abaixo do chão.
+## Um clique que vazasse do card para o mapa cairia no chão: com a tropa selecionada viraria
+## `mover_tropa`; com o card aberto (que tira a seleção, #200) fecharia o card. Só numa tela baixa
+## (1000) o card cobre chão do mapa; nas telas de celular ele fica abaixo do chão.
 func test_clique_de_verdade_no_botao_do_card_constroi_e_nao_vaza_para_o_mapa() -> void:
 	var tela := await _montar(ALTURA_BAIXA)
 	_selecionar_uma_tropa(tela)
@@ -365,8 +353,8 @@ func test_clique_de_verdade_no_botao_do_card_constroi_e_nao_vaza_para_o_mapa() -
 	await _clicar(centro)
 	assert_eq(tela.partida.torres.construidas.size(), 1)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "nenhuma ordem para a tropa")
-	assert_eq(tela.tropa_selecionada, 1)
-	assert_true(_card(tela).visible)
+	assert_eq(tela.tropa_selecionada, 0, "o card tirou a seleção")
+	assert_true(_card(tela).visible, "um vazamento fecharia o card")
 
 
 func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> void:
@@ -380,21 +368,63 @@ func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> vo
 	assert_true(tela.vista.toca_o_chao(ponto), "ali o chão do mapa existe")
 	await _clicar(ponto)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
-	assert_eq(tela.tropa_selecionada, 1)
-	assert_true(_card(tela).visible, "não fecha")
+	assert_eq(tela.tropa_selecionada, 0, "o card tirou a seleção")
+	assert_true(_card(tela).visible, "não fecha: um vazamento fecharia")
 	assert_eq(tela.partida.torres.construidas.size(), 0)
 
 
+## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_o_card_aberto_cabe_na_tela_e_nao_cruza_a_barra_do_topo_nem_os_sinalizadores() -> void:
 	for altura in ALTURAS:
-		var tela := await _montar(altura)
-		_tocar_ponto(tela, PONTO_0)
+		var tela := await _montar(altura, 0, true)
+		_tocar_ponto(tela, tela.partida.mapa.pontos_de_torre[0])
 		await wait_process_frames(2)
 		var rect := _card(tela).get_global_rect()
 		assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "dentro da tela em %d (%s)" % [altura, rect])
 		assert_false(rect.intersects(tela.get_node("%BarraDoTopo").get_global_rect()), "barra do topo em %d" % altura)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s em %d" % [sinalizador.name, altura])
+
+
+## #202: os pontos de torre foram para junto da borda das rotas; o 0 ficou mais perto do sinalizador
+## da rota A e o 3 do castelo. Em toda altura de 1920 a 3000, no mapa do jogo, com os três
+## sinalizadores à vista (a onda da fase usa as três rotas): o disco de cada ponto fica na área do
+## mapa, fora dos sinalizadores e do corpo do castelo; o toque no centro do ponto abre o card dele e,
+## com a torre construída, o toque no centro dela também.
+const ALTURAS_DE_1920_A_3000 := [1920, 2000, 2160, 2340, 2400, 2520, 2600, 2800, 2900, 3000]
+
+
+func test_os_pontos_de_torre_ficam_tocaveis_e_fora_dos_sinalizadores_de_1920_a_3000() -> void:
+	for altura: int in ALTURAS_DE_1920_A_3000:
+		var tela := await _montar(altura, 0, true)
+		var pontos := tela.partida.mapa.pontos_de_torre
+		var sinalizadores := tela.get_node("%Sinalizadores").get_children()
+		assert_eq(sinalizadores.size(), 3, "os três sinalizadores à vista em %d" % altura)
+		var topo := (tela.get_node("%BarraDoTopo") as Control).get_global_rect().end.y
+		var area_do_mapa := Rect2(0, topo, 1080, altura - topo)
+		for k in pontos.size():
+			var disco := tela.vista.area_do_ponto_de_torre_na_tela(k)
+			assert_true(area_do_mapa.encloses(disco), "o disco do ponto %d na área do mapa em %d (%s)" % [k, altura, disco])
+			for sinalizador: Button in sinalizadores:
+				assert_false(disco.intersects(sinalizador.get_global_rect()), "o ponto %d e o %s em %d" % [k, sinalizador.name, altura])
+			assert_false(disco.intersects(tela.vista.area_do_castelo_na_tela()), "o ponto %d e o castelo em %d" % [k, altura])
+			_tocar_ponto(tela, pontos[k])
+			tela._process(0.0)
+			assert_true(_card(tela).visible, "o toque no ponto %d abre o card em %d" % [k, altura])
+			assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
+			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card do ponto %d em %d" % [k, altura])
+			tela.get_node("%BotaoFecharCard").pressed.emit()
+		tela.partida.economia.ouro += 1000
+		for k in pontos.size():
+			assert_eq(tela.partida.construir_torre(k), Recusa.NENHUMA)
+		tela._process(0.0)
+		for k in pontos.size():
+			tela.tocar_no_mapa(tela.vista.centro_da_torre_na_tela(tela.partida.torres.no_ponto(k)))
+			tela._process(0.0)
+			assert_true(_card(tela).visible, "o toque na torre %d abre o card em %d" % [k, altura])
+			assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card da torre %d em %d" % [k, altura])
+			tela.get_node("%BotaoFecharCard").pressed.emit()
 
 
 func test_a_area_do_mapa_nao_muda_com_o_card_aberto() -> void:

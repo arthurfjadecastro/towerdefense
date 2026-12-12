@@ -3,6 +3,7 @@ extends GutTest
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 
 func _roteiro(passo_do_terceiro: int = 100) -> Array[Dictionary]:
@@ -59,12 +60,20 @@ func test_desistir_no_meio() -> void:
 	assert_eq(partida.comandos[0].passo, 200)
 
 
+## A primeira tropa espera no portão; a segunda é comprada e mandada para a rota 0 e, depois, a
+## primeira é mandada para a rota 1.
+## Mudou no #252: antes a regra que escolhia antes o ponto das próximas compras (retirada no #252, ver
+## o desenho) apontava (0, -15) no passo 10 e a segunda compra ia para lá; depois a segunda é comprada e
+## mandada para lá no passo 20. Com a primeira esperando no portão (vaga 0), a segunda nasce na vaga 1
+## do portão, ao lado (antes nascia no meio do portão). O teste afirma que as duas execuções dão o mesmo
+## registro, os mesmos comandos e as mesmas posições, e as rotas em que as tropas terminam (1 e 0).
 func _roteiro_de_tropas() -> Array[Dictionary]:
 	var infantarias: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
-		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 20, "fazer": func(p: Partida) -> void: p.comprar_tropa(infantarias) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(infantarias), Recusa.NENHUMA) },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(p.tropas.em_campo[1].vaga, 1, "nasce na vaga 1 do portão") },
+		{ "passo": 20, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.mandar_a_comprada(p, Vector2(0, -15)), Recusa.NENHUMA) },
 		{ "passo": 50, "fazer": func(p: Partida) -> void: p.mover_tropa(1, Vector2(-15, 0)) },
 	]
 	return acoes
@@ -75,8 +84,9 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	var b := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
-	assert_eq(a.registro.valor_de("movimentos da bandeira"), "1")
-	assert_eq(a.registro.valor_de("ordens de movimento"), "1")
+	# Mudou no #252: a linha do registro da regra retirada saiu (antes "1"); ordens de movimento, antes
+	# 1, depois 2 (a segunda tropa é mandada).
+	assert_eq(a.registro.valor_de("ordens de movimento"), "2")
 	for i in 2:
 		var pa := a.tropas.em_campo[i].posicao
 		var pb := b.tropas.em_campo[i].posicao
@@ -87,7 +97,7 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	assert_eq(a.tropas.em_campo[1].posicao.rota, 0)
 
 
-## Duas ondas (rota 0 e depois rota 1), duas tropas compradas com a bandeira na rota 0 e uma
+## Duas ondas (rota 0 e depois rota 1), duas tropas compradas e mandadas para a rota 0 e uma
 ## delas mandada para a rota 1: há bloqueio, ajuda, inimigos que param para atacar, golpes e
 ## mortes. A mandada para a rota 1 tem infantaria de 150 de vida.
 func _partida_com_combate() -> Partida:
@@ -102,9 +112,8 @@ func _partida_com_combate() -> Partida:
 	forte.vida = 150.0
 	var fortes: Array[FichaUnidade] = [forte, forte]
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(fracas) },
-		{ "passo": 1, "fazer": func(p: Partida) -> void: p.comprar_tropa(fortes) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, fracas, Vector2(0, -15)), Recusa.NENHUMA) },
+		{ "passo": 1, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, fortes, Vector2(0, -15)), Recusa.NENHUMA) },
 		{ "passo": 10, "fazer": func(p: Partida) -> void: p.mover_tropa(2, Vector2(-15, 0)) },
 		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
 	]
@@ -135,8 +144,11 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 	# seguram, e os que sobram voltam à rota e passam. 15 vidas, 1 abate, 1301 passos, as quatro
 	# unidades perdidas. (Com o alcance medido pelo s de onde o inimigo saiu, eram 16 vidas e
 	# 2 abates.)
+	# Mudou no #207: os três inimigos de cada onda entram num bloco, no mesmo passo (antes um a cada
+	# 1,5 s) e chegam juntos às unidades; o fim vem antes. Passos, antes 1301, depois 1260; atacaram sem bloqueio por onda,
+	# antes "0, 3, 3", depois "0, 2, 2". Vidas (15), abates (1) e perdidas ("4, 0, 0") não mudam.
 	assert_eq(a.vidas, 15)
-	assert_eq(a.registro.passos, 1301)
+	assert_eq(a.registro.passos, 1260)
 	assert_eq(a.registro.abates, 1)
 	assert_gt(a.registro.comida_por_retorno, 0)
 	var abates_por_fonte := 0
@@ -144,7 +156,7 @@ func test_roteiro_com_combate_e_reproduzivel() -> void:
 		abates_por_fonte += n
 	assert_eq(a.registro.abates, abates_por_fonte)
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 3, 3")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 2, 2")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 	assert_eq(_vidas_das_unidades(a), _vidas_das_unidades(b))
@@ -198,18 +210,16 @@ func _partida_com_as_tres_linhas() -> Partida:
 	cavalaria_inimiga.linha = FichaUnidade.Linha.CAVALARIA
 	cavalaria_inimiga.vida = 150.0
 	var ondas: Array[FichaOnda] = [
-		Fabrica.onda([Fabrica.grupo(infantaria_inimiga, 3, 0), Fabrica.grupo(arqueiro_inimigo, 2, 0, 2.0), Fabrica.grupo(cavalaria_inimiga, 2, 1, 1.0)]),
-		Fabrica.onda([Fabrica.grupo(arqueiro_inimigo, 2, 1), Fabrica.grupo(infantaria_inimiga, 2, 1, 1.0), Fabrica.grupo(cavalaria_inimiga, 2, 0, 2.0)]),
+		Fabrica.onda([Fabrica.grupo(infantaria_inimiga, 3, 0), Fabrica.grupo(arqueiro_inimigo, 2, 0), Fabrica.grupo(cavalaria_inimiga, 2, 1)]),
+		Fabrica.onda([Fabrica.grupo(arqueiro_inimigo, 2, 1), Fabrica.grupo(infantaria_inimiga, 2, 1), Fabrica.grupo(cavalaria_inimiga, 2, 0)]),
 	]
 	var partida := Partida.new(Fabrica.fase_com_ondas(ondas, 10.0))
 	var arqueiro := Fabrica.arqueiro()
 	arqueiro.raio = 7.0
 	var tropa := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), arqueiro, arqueiro, Fabrica.cavalaria()])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(0, -15)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.mover_bandeira(Vector2(-15, 0)) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: p.comprar_tropa(tropa) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, Vector2(0, -15)), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, Vector2(-15, 0)), Recusa.NENHUMA) },
 		{ "passo": 320, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
 	]
 	Roteiro.rodar(partida, 5000, acoes)
@@ -226,11 +236,37 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# com qualquer regra do combate, das ondas ou do movimento; aí confira e atualize.
 	# Os arqueiros inimigos (raio 7) atiram de fora do raio das tropas (3) e matam as 7 unidades
 	# perdidas; os do jogador dão 6 dos 11 abates.
+	# Mudou no #207: os grupos saem em blocos (os de uma rota a cada 5 s, na ordem da lista; antes
+	# pelos atrasos de 1 e 2 s, um inimigo a cada 1 s). Passos, antes 1322, depois 1325; abates por
+	# fonte, antes "4, 6, 1, 0", depois "4, 5, 2, 0"; dano por fonte, antes "200.0, 950.0, 90.0,
+	# 0.0", depois "240.0, 890.0, 130.0, 0.0"; perdidas por linha do inimigo, antes "0, 7, 0", depois
+	# "0, 6, 1" (a cavalaria inimiga mata uma). Vitória, 18 vidas, 11 abates e "3, 3, 1" não mudam.
+	# Mudou no #207 (decisão #240, opção C): cada rota de cada onda vira um bloco misturado só (na
+	# onda 1, rota 0, as 3 infantarias e os 2 arqueiros entram juntos no passo da chamada, antes as
+	# infantarias e 5 s depois os arqueiros; na onda 2, rota 1, idem com arqueiros e infantarias).
+	# Vidas, antes 18, depois 17; passos, antes 1325, depois 1234; abates, antes 11, depois 10;
+	# abates por fonte, antes "4, 5, 2, 0", depois "3, 5, 2, 0"; dano por fonte, antes "240.0,
+	# 890.0, 130.0, 0.0", depois "210.0, 840.0, 110.0, 0.0"; perdidas por linha do inimigo, antes
+	# "0, 6, 1", depois "0, 5, 2". Vitória e "3, 3, 1" não mudam.
+	# Mudou em 12/12/2026, pedido do John (#264): contra-ataque (#237), a tropa de corpo a corpo atingida
+	# de longe vai até o arqueiro inimigo, e vagas em fila na rota (decisão #232). Vidas, antes 17,
+	# depois 16; passos, antes 1234, depois 1044; abates, antes 10, depois 9; abates por fonte, antes
+	# "3, 5, 2, 0", depois "5, 1, 3, 0"; dano por fonte, antes "210.0, 840.0, 110.0, 0.0", depois
+	# "390.0, 510.0, 190.0, 0.0"; perdidas por linha, antes "3, 3, 1", depois "3, 2, 1"; perdidas por
+	# linha do inimigo, antes "0, 5, 2", depois "1, 3, 2". Vitória não muda.
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Passos, antes 1044, depois 1160; abates por fonte, antes "5, 1, 3, 0", depois "3, 6, 0, 0"; dano
+	# por fonte, antes "390.0, 510.0, 190.0, 0.0", depois "250.0, 750.0, 70.0, 0.0"; perdidas por
+	# linha, antes "3, 2, 1", depois "4, 2, 2"; perdidas por linha do inimigo, antes "1, 3, 2", depois
+	# "0, 7, 1" (os arqueiros inimigos agora atiram nas tropas em marcha). Vitória, 16 vidas e 9
+	# abates não mudam.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
-	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.passos, 1322)
-	assert_eq(a.registro.abates, 11)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 6, 1, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "200.0, 950.0, 90.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 1")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 0")
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.passos, 1160)
+	assert_eq(a.registro.abates, 9)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "250.0, 750.0, 70.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 1")

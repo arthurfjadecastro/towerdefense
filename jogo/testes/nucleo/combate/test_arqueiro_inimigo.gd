@@ -5,8 +5,9 @@ extends GutTest
 # atira (decidido no #156, opção A; a que recua dele, decisão #66, é uma delas; em
 # test_tropa_em_marcha.gd).
 # Sem ninguém ao alcance, volta a seguir a rota. Só ataca unidades: nunca a torre nem o castelo.
-# Bloqueado, bate no bloqueador em contato. Não há perseguição automática: a tropa não sai do ponto
-# atrás dele.
+# Bloqueado, bate no bloqueador em contato. Mudou em 12/12/2026, pedido do John (#264; contra-ataque
+# #237): antes não havia perseguição automática (a tropa não saía do ponto atrás dele); depois a tropa
+# de corpo a corpo parada e atingida vai até ele (test_contra_ataque.gd).
 #
 # Contas usadas abaixo. Rota 0 reta de (0,-25) a (0,-5). Arqueiro inimigo de teste: raio 7, ataque
 # 10, intervalo 1,2 s (24 passos), flecha de 1 u por passo, vida 100, 0,05 u por passo. Ele nasce em
@@ -61,7 +62,10 @@ func _flechas_em_unidades() -> Array[Projetil]:
 	return lista
 
 
-func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_nao_sai_do_ponto() -> void:
+## Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): antes a tropa ficava no ponto de 69 a
+## 199, com ele parado em s = 3,05; depois, atingida na 68, ela contra-ataca: sai do ponto rumo a ele e,
+## em marcha, deixa de ser alvo, então ele volta a andar na 69.
+func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_atingida_vai_ate_ele() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var arqueiro := _arqueiro_inimigo()
 	_ate_a_chamada(61)
@@ -75,22 +79,30 @@ func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_nao_sai_do_ponto(
 	assert_eq(flechas[0].linha_do_inimigo, FichaUnidade.Linha.ARQUEIRO)
 	_ate_a_chamada(67)
 	assert_eq(tropa.unidades[0].vida, 100.0)
+	assert_eq(tropa.alvo_da_ordem, 0)
 	_ate_a_chamada(68)
 	assert_eq(tropa.unidades[0].vida, 90.0, "a flecha da 62 chega na 68")
-	for n in range(69, 200):
-		_ate_a_chamada(n)
-		assert_almost_eq(arqueiro.s, 3.05, 0.0001, "parado (chamada %d)" % n)
-		assert_eq(arqueiro.bloqueador, 0, "a 6,95 u a pé do ponto, fora do raio 3 da tropa")
-		Ajuda.assert_vetor(self, tropa.unidades[0].pos, Vector2(0.5, -15))
-		Ajuda.assert_vetor(self, tropa.unidades[1].pos, Vector2(-0.5, -15))
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "contra-ataca")
+	_ate_a_chamada(69)
+	# Mudou em 12/12/2026, pedido do John (#264): o arqueiro inimigo atira em tropa em marcha no
+	# raio. Antes, a tropa em marcha não era alvo e ele voltava a andar (s = 3,1 na 69); agora ela
+	# vem na direção dele, segue no raio e ele fica parado atirando (s = 3,05).
+	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a tropa em marcha segue alvo: ele fica parado")
+	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa saiu rumo a ele")
+	assert_lt(tropa.posicao.s, 10.0)
 
 
+## Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): infantaria atingida agora vai até ele;
+## para a cena continuar a mesma, o alvo é uma tropa de 2 arqueiros (raio 3: ele, a 6,95 u, fica fora do
+## raio deles), que não contra-atacam. Mesma vida, defesa e lugares. Antes perda na linha infantaria,
+## [1, 0, 0], retorno de 15% de 70 = 10,5 → 11 e Comida 1011; depois linha arqueiro, [0, 1, 0], 15% de
+## 50 = 7,5 → 8 (meio para cima) e Comida 1008.
 func test_mata_a_unidade_conta_a_perda_na_linha_arqueiro_passa_a_outra_e_sem_ninguem_volta_a_andar() -> void:
 	# Disparos na 62, 86, 110, …: a 10ª flecha, lançada na 62 + 9 × 24 = 278, chega na 284 e mata a
 	# 1ª. A 2ª se reagrupa no lugar de uma só, (0,-15), de 285 a 294, ainda a 6,95 u dele. O disparo
 	# seguinte, na 302, já vai nela; a 6,95 u a flecha chega na 308 (falta 0,95 depois da 307). A
 	# 10ª, lançada na 302 + 216 = 518, chega na 524 e a mata: a tropa sai. Na 525 ele volta a andar.
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.arqueiro(), Fabrica.arqueiro()])
 	var primeira := tropa.unidades[0]
 	var segunda := tropa.unidades[1]
 	var arqueiro := _arqueiro_inimigo()
@@ -98,12 +110,12 @@ func test_mata_a_unidade_conta_a_perda_na_linha_arqueiro_passa_a_outra_e_sem_nin
 	assert_eq(primeira.vida, 10.0)
 	_ate_a_chamada(284)
 	assert_false(tropa.unidades.has(primeira), "a 10ª flecha a mata na 284")
-	assert_eq(partida.registro.unidades_perdidas_por_linha, [1, 0, 0] as Array[int])
+	assert_eq(partida.registro.unidades_perdidas_por_linha, [0, 1, 0] as Array[int])
 	assert_eq(partida.registro.unidades_perdidas_por_linha_do_inimigo, [0, 1, 0] as Array[int])
 	assert_eq(partida.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 1, 0")
-	# 15% de 70 = 10,5, meio para cima: 11.
-	assert_eq(partida.registro.comida_por_retorno, 11)
-	assert_eq(partida.economia.comida, 1011)
+	# 15% de 50 = 7,5, meio para cima: 8.
+	assert_eq(partida.registro.comida_por_retorno, 8)
+	assert_eq(partida.economia.comida, 1008)
 	_ate_a_chamada(302)
 	var flechas := _flechas_em_unidades()
 	assert_eq(flechas.size(), 1)

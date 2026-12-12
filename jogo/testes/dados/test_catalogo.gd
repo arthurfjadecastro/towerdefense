@@ -79,6 +79,47 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 			anterior = ficha
 
 
+## #209 (pedido do John): vida e ataque das tropas reduzidos, sem arredondar. Antes: infantaria 200 e 20
+## (−10%), arqueiro 90 e 14 (−10%), cavalaria 320 e 26 (−20%).
+## Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30%, antes 12,6, depois 8,8 (30% a
+## menos sobre 12,6 dá 8,82; a ficha usa uma casa decimal, ficou 8,8).
+func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
+	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 8.8], &"cavalaria": [256.0, 20.8] }
+	for id: StringName in esperado:
+		var ficha := Catalogo.unidade(id)
+		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
+		assert_almost_eq(ficha.ataque, esperado[id][1], 0.0001, "ataque de %s" % id)
+
+
+## #209 (pedido do John): vida e ataque de todos os inimigos +25%, sem arredondar. Antes, por nível:
+## infantaria 100 e 12, 170 e 16, 230 e 20; arqueiro 70 e 10, 110 e 13, 180 e 16; cavalaria 120 e 14,
+## 200 e 18, 270 e 22.
+func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
+	var esperado := {
+		"infantaria": [[125.0, 15.0], [212.5, 20.0], [287.5, 25.0]],
+		"arqueiro": [[87.5, 12.5], [137.5, 16.25], [225.0, 20.0]],
+		"cavalaria": [[150.0, 17.5], [250.0, 22.5], [337.5, 27.5]],
+	}
+	for linha: String in esperado:
+		for nivel in [1, 2, 3]:
+			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
+			assert_almost_eq(ficha.vida, esperado[linha][nivel - 1][0], 0.0001, "vida de %s" % ficha.id)
+			assert_almost_eq(ficha.ataque, esperado[linha][nivel - 1][1], 0.0001, "ataque de %s" % ficha.id)
+
+
+## #209: o balanceamento mexe só em vida e ataque; a defesa de todos fica como era.
+func test_a_defesa_de_ninguem_mudou() -> void:
+	var esperado := {
+		&"infantaria": 20.0, &"arqueiro": 0.0, &"cavalaria": 25.0,
+		&"fraco_infantaria_1": 10.0, &"fraco_infantaria_2": 25.0, &"fraco_infantaria_3": 40.0,
+		&"fraco_arqueiro_1": 0.0, &"fraco_arqueiro_2": 10.0, &"fraco_arqueiro_3": 20.0,
+		&"fraco_cavalaria_1": 15.0, &"fraco_cavalaria_2": 30.0, &"fraco_cavalaria_3": 45.0,
+	}
+	assert_eq(esperado.size(), Catalogo.TROPAS.size() + Catalogo.INIMIGOS.size(), "todas as fichas")
+	for id: StringName in esperado:
+		assert_eq(Catalogo.unidade(id).defesa, esperado[id], "defesa de %s" % id)
+
+
 func test_toda_ficha_de_unidade_tem_numeros_validos() -> void:
 	for id: StringName in Catalogo.TROPAS + Catalogo.INIMIGOS:
 		var ficha := Catalogo.unidade(id)
@@ -107,6 +148,20 @@ func test_torre_do_gdd() -> void:
 	assert_eq(torre.niveis[2].custo_ouro, 300)
 
 
+func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
+	# #202 (pedido do John): metade dos valores de antes, sem arredondar (7,5 e 4,5; evoluções 9,5 e
+	# 5,25). Mudou em 12/12/2026, pedido do John (#264): 50% a mais no ataque e no raio, sem arredondar
+	# (a ficha usa casas decimais): 7,5 x 1,5 = 11,25; 4,5 x 1,5 = 6,75; 9,5 x 1,5 = 14,25;
+	# 5,25 x 1,5 = 7,875. Flechas, intervalo e custos não mudam.
+	var niveis := Catalogo.torre().niveis
+	var esperado := [[11.25, 6.75, 2], [14.25, 7.875, 2], [14.25, 7.875, 3]]
+	for n in niveis.size():
+		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
+		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
+		assert_eq(niveis[n].flechas_por_disparo, esperado[n][2], "flechas do nível %d" % n)
+		assert_almost_eq(niveis[n].intervalo, 1.0, 0.0001, "intervalo do nível %d" % n)
+
+
 func test_primeira_evolucao_da_torre_da_mais_raio_e_mais_ataque() -> void:
 	var torre := Catalogo.torre()
 	assert_gt(torre.niveis[1].raio, torre.niveis[0].raio)
@@ -131,6 +186,22 @@ func test_velocidade_e_pausa_das_flechas_da_torre() -> void:
 	var torre := Catalogo.torre()
 	assert_eq(torre.velocidade_da_flecha, 20.0)
 	assert_eq(torre.pausa_entre_flechas, 0.15)
+
+
+## #208 (pedido do John): o abate rende a metade do que rendia, arredondada para cima; antes 15 e 8
+## (nível 1), 18 e 9 (nível 2), 20 e 10 (nível 3). Igual nas três linhas.
+## Mudou no #250 (pedido do John): o abate rende o dobro do que rendia no pacote; antes 8 e 4, 9 e 5,
+## 10 e 5; depois 16 e 8, 18 e 10, 20 e 10. Igual nas três linhas.
+func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
+	# Antes (#250, o dobro do #208): 16 e 8, 18 e 10, 20 e 10. Mudou em 12/12/2026, pedido do John
+	# (#264): 50% a mais, sem sobra a arredondar: 16 x 1,5 = 24, 8 x 1,5 = 12, 18 x 1,5 = 27,
+	# 10 x 1,5 = 15, 20 x 1,5 = 30.
+	var por_nivel := { 1: [24, 12], 2: [27, 15], 3: [30, 15] }
+	for linha in ["infantaria", "arqueiro", "cavalaria"]:
+		for nivel: int in por_nivel:
+			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
+			assert_eq(ficha.comida_por_abate, por_nivel[nivel][0], "Comida por abate de %s" % ficha.id)
+			assert_eq(ficha.ouro_por_abate, por_nivel[nivel][1], "Ouro por abate de %s" % ficha.id)
 
 
 func test_todo_inimigo_fraco_tira_uma_vida() -> void:

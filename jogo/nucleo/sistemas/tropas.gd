@@ -1,14 +1,12 @@
 class_name Tropas
 extends RefCounted
-## As tropas do jogador em campo, a bandeira de reunião, a última composição comprada e os
-## presets (GDD §5.1 a §5.3), e o lugar e o passo de cada unidade no bloco (GDD §5.4).
+## As tropas do jogador em campo, a última composição comprada e os presets (GDD §5.1 a §5.3), e o
+## lugar e o passo de cada unidade no bloco (GDD §5.4). A tropa comprada defende o portão (#252).
 
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
-## A única bandeira de reunião (GDD §5.2): começa no portão e só se move.
-var bandeira: Posicao
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
@@ -34,16 +32,6 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 	for preset in fase.presets:
 		_presets.append(preset.unidades.duplicate())
 		_nomes_dos_presets.append(preset.nome)
-	bandeira = Posicao.no_castelo(mapa.portao)
-
-
-## Move a bandeira para o ponto válido mais próximo do toque (GDD §5.2). Não mexe nas tropas
-## que já existem: só as próximas compras vão para o lugar novo. Sempre aceito: devolve
-## `Recusa.NENHUMA`.
-func mover_bandeira(ponto: Vector2) -> StringName:
-	bandeira = _mapa.posicao_mais_proxima(ponto)
-	_registro.registrar_movimento_da_bandeira()
-	return Recusa.NENHUMA
 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
@@ -53,8 +41,49 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	if tropa == null:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, _mapa.posicao_mais_proxima(ponto))
+	tropa.alvo_da_ordem = 0
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
+
+
+## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo, calculado uma vez,
+## agora (`PontoDeEncontro`), e guarda o alvo. Conta como ordem de movimento no registro. Quem chama
+## já conferiu que o inimigo existe. Devolve uma `Recusa`.
+func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
+	var tropa := por_id(id_da_tropa)
+	if tropa == null:
+		return Recusa.TROPA_INEXISTENTE
+	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
+	tropa.alvo_da_ordem = inimigo.id
+	_registro.registrar_ordem_de_movimento()
+	return Recusa.NENHUMA
+
+
+## Contra-ataque (#237): a tropa parada, atingida de longe pelo `atirador`, vai sozinha até ele, como na
+## ordem de ataque, mas dada pelo jogo: não conta como ordem do jogador. Só quem tem corpo a corpo vivo,
+## parada num ponto de rota, sem unidade de corpo a corpo já em luta, e com o atirador na mesma rota, no
+## trecho da rota (nunca sai da própria rota). Devolve se ela foi.
+func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
+	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
+		return false
+	# A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto).
+	if tropa.alvo_da_ordem != 0:
+		return false
+	var ponto := tropa.ponto_de_defesa
+	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
+		return false
+	var comprimento := _mapa.rotas[ponto.rota].comprimento
+	if atirador.s > comprimento:
+		return false
+	for unidade in tropa.unidades:
+		if unidade.alvo != 0 and unidade.ficha.e_corpo_a_corpo():
+			return false
+	var encontro := PontoDeEncontro.calcular(_mapa, tropa, atirador, _fase.velocidade_base)
+	if encontro.esta_no_castelo() or encontro.rota != ponto.rota:
+		encontro = Posicao.na_rota(ponto.rota, comprimento)
+	definir_ponto(tropa, encontro)
+	tropa.alvo_da_ordem = atirador.id
+	return true
 
 
 func quantidade_de_presets() -> int:
@@ -118,8 +147,9 @@ func comprar_preset(indice: int) -> StringName:
 	return _comprar(unidades, &"preset")
 
 
-## Compra de novo a última composição comprada. Devolve uma `Recusa`.
-func repetir_ultima() -> StringName:
+## Compra de novo a última composição comprada, como compra por Repetir: a tela chama quando a
+## montagem que Repetir carregou é comprada sem mudança (#203). Devolve uma `Recusa`.
+func comprar_a_ultima() -> StringName:
 	if not tem_ultima():
 		return Recusa.SEM_TROPA_ANTERIOR
 	# A última saiu de uma compra, mas `criar` também é chamada direto (nos testes).
@@ -128,16 +158,18 @@ func repetir_ultima() -> StringName:
 	return _comprar(ultima_composicao, &"repetir")
 
 
-## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão,
-## manda para a bandeira, põe as unidades nos lugares do bloco, conta e avisa. Devolve uma `Recusa`.
+## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão com o ponto
+## de defesa no portão (a menor vaga livre entre as que esperam ali, #252), põe as unidades nos lugares
+## do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	var custo := Composicao.custo_de(unidades)
 	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA
 	var pagou := _economia.pagar_comida(custo)
 	assert(pagou, "o saldo foi conferido antes: cobre o custo")
-	var tropa := criar(unidades, Posicao.no_castelo(_mapa.portao))
-	definir_ponto(tropa, bandeira)
+	var portao := Posicao.no_castelo(_mapa.portao)
+	var tropa := criar(unidades, portao)
+	definir_ponto(tropa, portao)
 	colocar_no_lugar(tropa)
 	_registro.registrar_compra(unidades, origem, custo)
 	_eventos.emitir(Evento.Tipo.TROPA_CRIADA, 0, -1, tropa.id)
@@ -205,17 +237,56 @@ func no_mesmo_ponto(a: Posicao, b: Posicao) -> bool:
 ## Centro da fileira da frente da tropa no mapa: o ponto da posição atual dela mais o
 ## deslocamento da vaga. Os eixos são os da posição atual, então o bloco acompanha a rota.
 func ancora(tropa: Tropa) -> Vector2:
+	var na_fila := _lugar_na_fila(tropa)
+	if na_fila != null:
+		return _mapa.ponto_de(na_fila)
 	var eixos := Formacao.eixos(tropa.posicao, _mapa)
-	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _formacao.deslocamento_da_vaga(tropa.vaga))
+	return Formacao.no_mapa(_mapa.ponto_de(tropa.posicao), eixos[0], eixos[1], _deslocamento_da_vaga(tropa))
+
+
+## Numa rota estreita (decisão #232), a vaga da tropa parada num ponto de rota fica na própria rota,
+## seguindo o caminho dela, e as que não cabem, abaixo, no campo do castelo: `Formacao.s_da_vaga_na_rota`. Em marcha, o bloco vai com ela, sem recuo
+## (`_deslocamento_da_vaga`). Fora desse caso, null.
+func _lugar_na_fila(tropa: Tropa) -> Posicao:
+	if not _formacao.em_fila_na_rota() or tropa.ponto_de_defesa.esta_no_castelo() or tropa.posicao.esta_no_castelo():
+		return null
+	if not esta_no_ponto(tropa):
+		return null
+	var rota := tropa.posicao.rota
+	var s := _formacao.s_da_vaga_na_rota(tropa.posicao.s, tropa.vaga, _mapa.comprimento_ate_o_portao(rota))
+	if s <= _mapa.rotas[rota].comprimento:
+		return Posicao.na_rota(rota, s)
+	# Abaixo do fim da rota: no campo do castelo, no caminho até o portão.
+	return Posicao.no_castelo(_mapa.ponto_no_caminho(rota, s))
+
+
+## Para quem espera no portão (o ponto de defesa é "o mesmo ponto" do portão, a regra que agrupa as
+## vagas), as fileiras crescem para a frente, rumo às rotas, porque atrás fica o castelo (#252). Vale para
+## a comprada e para a mandada de volta ao portão. Numa rota, nunca fora dela (decisão #232):
+## `deslocamento_da_vaga_na_rota`. Em outro ponto do castelo, para trás, como sempre.
+func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
+	if no_mesmo_ponto(tropa.ponto_de_defesa, Posicao.no_castelo(_mapa.portao)):
+		return _formacao.deslocamento_da_vaga_no_portao(tropa.vaga, _mapa)
+	if not tropa.ponto_de_defesa.esta_no_castelo():
+		# Em fila, a vaga só vale parada no ponto (`_lugar_na_fila`); em marcha o bloco anda sem recuo,
+		# senão as vagas altas ficariam dentro do castelo, ou à frente da tropa e depois atrás dela.
+		if _formacao.em_fila_na_rota():
+			return Vector2.ZERO
+		return _formacao.deslocamento_da_vaga_na_rota(tropa.vaga)
+	return _formacao.deslocamento_da_vaga(tropa.vaga)
 
 
 ## Onde está cada unidade da tropa, na ordem de `tropa.unidades`. O bloco é calculado pelas
 ## unidades que existem agora.
 func lugares(tropa: Tropa) -> PackedVector2Array:
-	var eixos := Formacao.eixos(tropa.posicao, _mapa)
+	var na_fila := _lugar_na_fila(tropa)
+	var eixos := Formacao.eixos(tropa.posicao if na_fila == null else na_fila, _mapa)
 	var centro := ancora(tropa)
 	var pontos := PackedVector2Array()
-	for local in _formacao.lugares(tropa.unidades.size()):
+	var postos := PackedInt32Array()
+	for unidade in tropa.unidades:
+		postos.append(Formacao.posto_da_linha(unidade.ficha))
+	for local in _formacao.lugares_por_linha(postos):
 		pontos.append(Formacao.no_mapa(centro, eixos[0], eixos[1], local))
 	return pontos
 
@@ -238,6 +309,9 @@ func mover_unidades(inimigo_por_id: Dictionary) -> void:
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+			# O arqueiro da tropa em marcha com inimigo no raio para e atira (`Arqueiros`).
+			if unidade.atirando_parado:
+				continue
 			if inimigo_por_id.has(unidade.alvo):
 				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:

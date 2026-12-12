@@ -12,7 +12,7 @@ var _vp: SubViewport
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
@@ -87,7 +87,7 @@ func test_o_menu_por_cima_da_pausa_tatica_volta_para_a_pausa_tatica() -> void:
 	_botao(tela, "BotaoContinuar").pressed.emit()
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA)
 	assert_false(_menu(tela).visible)
-	assert_true(tela.get_node("%MarcaDePausa").visible)
+	assert_eq(tela.get_node("%Onda").text, "Pausa tática: olhe o mapa, sem dar ordens", "a marca volta à linha da onda")
 	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
 
 
@@ -162,10 +162,10 @@ func test_com_o_menu_aberto_nenhum_botao_de_tras_responde_a_um_clique_de_verdade
 	var tela := await _montar()
 	_botao(tela, "BotaoMenu").pressed.emit()
 	await wait_process_frames(2)
-	for nome in ["BotaoBandeira", "BotaoCastelo", "BotaoPausaTatica", "BotaoVelocidade"]:
+	for nome in ["BotaoPausaTatica", "BotaoVelocidade"]:
 		var centro := _botao(tela, nome).get_global_rect().get_center()
 		await _clicar(centro)
-	assert_eq(tela.modo, TelaPartida.Modo.NORMAL)
+	assert_eq(tela.partida.comandos.size(), 0, "nenhum toque virou comando")
 	assert_false(tela.get_node("%PainelDoCastelo").visible)
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.MENU)
 	assert_eq(tela.partida.relogio.velocidade, 1)

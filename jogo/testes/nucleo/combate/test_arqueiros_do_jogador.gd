@@ -160,50 +160,50 @@ func test_atira_em_outra_rota_pela_linha_reta_mesmo_com_o_caminho_a_pe_maior_que
 
 
 func test_tropa_mista_as_infantarias_bloqueiam_os_arqueiros_atiram_e_ele_morre_mais_cedo() -> void:
-	# 2 infantarias e 2 arqueiros em rota 0, s = 10: em (1,5;-15), (0,5;-15), (-0,5;-15) e
-	# (-1,5;-15). Inimigo parado em s = 7, (0,-18), a 3 u a pé: bloqueado na chamada 1 pela de
-	# (0,5;-15), a 3,0414 u; a outra, a 3,3541, ajuda. Elas andam 0,05 por chamada até 1 u dele: a
-	# bloqueadora encosta na 41 (2,0414 − 0,05 × 40 = 0,0414 ≤ 0,05) e a ajudante na 48
-	# (2,3541 − 0,05 × 47 = 0,0041). Só com elas: golpes de 10 na 41, 48, 61, 68, 81, 88, 101, 108,
-	# 121 e 128: morreria na 128.
-	# Os arqueiros, a 3,0414 e 3,3541 u, atiram na 1, 21, 41…: as duas flechas chegam na T + 3 (a
-	# 1ª: 2,04, 1,04, 0,04 depois de T a T + 2; a 2ª: 2,35, 1,35, 0,35). Vida: 80 (4), 60 (24),
-	# 50 (41, bloqueadora), 30 (44), 20 (48, ajudante), 10 (61, bloqueadora), 0 (64, flechas): morre
-	# na 64, abatido pelos arqueiros. Dano que saiu da vida: 30 das infantarias e 70 das flechas (na
-	# 64 a 2ª flecha não desconta nada).
+	# Mudou em 12/12/2026, pedido do John (#264): no bloco as infantarias ficam na frente e os
+	# arqueiros atrás. 2 infantarias em (±0,5;-15) e 2 arqueiros em (±0,5;-14), em rota 0, s = 10.
+	# Inimigo parado em s = 7, (0,-18): as infantarias empatam a 3,0414 u; bloqueia a de menor id e a
+	# outra ajuda; as duas encostam na 41 (2,0414 − 0,05 × 40 ≤ 0,05). Os arqueiros, a √16,25 ≈ 4,03 u,
+	# atiram na 1, 21, 41…, e as flechas chegam na T + 4. Vida: 80 (5), 60 (25), 40 (41, infantarias),
+	# 20 (45, flechas), 0 (61, infantarias): morre na 61, abatido pela infantaria, não na 128. Dano
+	# que saiu da vida: 40 das infantarias e 60 das flechas. Antes, com os quatro lado a lado: 80 (4),
+	# 60 (24), 50, 30, 20, 10, e morria na 64 pelos arqueiros (30 e 70 de dano).
 	var mista := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), _arqueiro(), _arqueiro()])
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, mista)
 	var inimigo := _parado(7.0)
 	_ate_a_chamada(1)
-	assert_eq(inimigo.bloqueador, tropa.unidades[1].id)
-	assert_eq(tropa.unidades[0].alvo, inimigo.id, "a outra ajuda")
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(tropa.unidades[1].alvo, inimigo.id, "a outra ajuda")
 	assert_eq(tropa.unidades[2].alvo, 0, "arqueiro não bloqueia nem ajuda")
-	_ate_a_chamada(4)
+	_ate_a_chamada(5)
 	assert_eq(inimigo.vida, 80.0)
 	_ate_a_chamada(41)
-	assert_eq(inimigo.vida, 50.0)
-	_ate_a_chamada(63)
-	assert_eq(inimigo.vida, 10.0)
-	_ate_a_chamada(64)
-	assert_false(partida.inimigos.has(inimigo), "morre na 64, não na 128")
-	assert_eq(partida.registro.abates_por_fonte, [0, 1, 0, 0] as Array[int])
-	assert_eq(partida.registro.dano_por_fonte, [30.0, 70.0, 0.0, 0.0] as Array[float])
+	assert_eq(inimigo.vida, 40.0)
+	_ate_a_chamada(60)
+	assert_eq(inimigo.vida, 20.0)
+	_ate_a_chamada(61)
+	assert_false(partida.inimigos.has(inimigo), "morre na 61, não na 128")
+	assert_eq(partida.registro.abates_por_fonte, [1, 0, 0, 0] as Array[int])
+	assert_eq(partida.registro.dano_por_fonte, [40.0, 60.0, 0.0, 0.0] as Array[float])
 
 
-func test_tropa_andando_nao_atira_e_atira_na_chamada_seguinte_a_chegada() -> void:
-	# Mudou no #157 (decisão #145, opção C: "andando, a tropa não para por inimigo nenhum"): andando,
-	# os arqueiros não atiram (test_tropa_em_marcha.gd). O inimigo parado em s = 2, (0,-23), está a
-	# 8 u da tropa em s = 10 quando ela é mandada para s = 7, (0,-18), rumo a ele: 3 u, chega na 60.
-	# Desde a 21 ele está a 7 u ou menos dela, e ela não atira nem para. Na 61, parada no ponto, a 5 u
-	# dele, os dois atiram. Antes ela parava na 21, atirava até ele morrer e só chegava na 148.
+func test_tropa_andando_para_e_atira_quando_o_inimigo_entra_no_raio() -> void:
+	# Mudou em 12/12/2026, pedido do John (#264): o arqueiro da tropa em marcha para e atira assim
+	# que o inimigo entra no raio; a tropa segue. Antes (#157, decisão #145): andando, os arqueiros
+	# não atiravam e só atiravam na 61, já no ponto. Agora: o inimigo parado em s = 2, (0,-23), está
+	# a 8 u da tropa em s = 10 quando ela é mandada para s = 7, (0,-18). Os arqueiros andam até
+	# (±0,5;-16,05), a 7 u dele mais a folga, param e atiram na 22 e na 42. O ponto da tropa chega
+	# na 60; aí eles voltam a andar até o lugar e seguem atirando (62, 82…).
 	var tropa := _dois_arqueiros()
 	var inimigo := _parado(2.0)
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -18)), Recusa.NENHUMA)
-	assert_eq(_lancamentos_ate(59), [])
-	assert_false(partida.tropas.esta_no_ponto(tropa))
-	assert_eq(_lancamentos_ate(60), [])
-	assert_true(partida.tropas.esta_no_ponto(tropa), "chega na 60")
-	assert_eq(_lancamentos_ate(61), [[61, inimigo.id], [61, inimigo.id]], "e atira na 61")
+	var primeiras := [[22, inimigo.id], [22, inimigo.id]]
+	var segundas := [[42, inimigo.id], [42, inimigo.id]]
+	assert_eq(_lancamentos_ate(42), primeiras + segundas, "para e atira andando")
+	assert_almost_eq(tropa.unidades[0].pos.y, -16.05, 0.001, "segue parado no raio, atirando")
+	assert_false(partida.tropas.esta_no_ponto(tropa), "o ponto ainda não chegou")
+	_lancamentos_ate(60)
+	assert_true(partida.tropas.esta_no_ponto(tropa), "o ponto chega na 60")
 
 
 func test_flecha_no_ar_quando_o_alvo_morre_por_outra_causa_some() -> void:

@@ -32,9 +32,9 @@ func montar(partida: Partida, vista: VistaDoMapa, area_do_mapa: Callable) -> voi
 	_area_do_mapa = area_do_mapa
 
 
-## Refaz os botões e o destaque do mapa quando a próxima onda muda ou o sinalizador entra ou
-## sai de vista (e esquece o toque pendente, que era no botão antigo); no mais, só muda o
-## texto que mudou. Fora da janela, com a partida encerrada ou sem próxima onda, nada sobra.
+## Refaz os botões quando a próxima onda muda ou o sinalizador entra ou sai de vista (e esquece o
+## toque pendente, que era no botão antigo); no mais, só muda o texto que mudou. Fora da janela,
+## com a partida encerrada ou sem próxima onda, nada sobra.
 ## Devolve verdadeiro quando a próxima onda mudou (o resumo dela precisa ser refeito).
 func atualizar() -> bool:
 	var ondas := _partida.ondas
@@ -65,9 +65,7 @@ func _refazer(proxima: FichaOnda) -> void:
 	for filho in get_children():
 		remove_child(filho)
 		filho.queue_free()
-	var rotas := ResumoDaOnda.rotas(proxima)
-	_vista.destacar_rotas(rotas)
-	for rota in rotas:
+	for rota in ResumoDaOnda.rotas(proxima):
 		var botao := Button.new()
 		botao.name = "Sinalizador%d" % rota
 		botao.set_meta("rota", rota)

@@ -20,7 +20,8 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 	_eventos = eventos
 
 
-## Nulo, sem gastar id, se a rota não existe. `onda` 0 = fora de onda.
+## Fora de um bloco de onda: marcha na velocidade da própria ficha. Nulo, sem gastar id, se a rota
+## não existe. `onda` 0 = fora de onda.
 func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	if rota < 0 or rota >= _mapa.rotas.size():
 		return null
@@ -38,11 +39,20 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	return inimigo
 
 
-## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota.
-## O bloqueado não anda (GDD §11), nem o arqueiro com uma unidade na mira (§11.4); quem está fora
-## do caminho é movido pelo `Combate`.
+## Num bloco de onda (#207, decisão #240): marcha a vida toda na velocidade do bloco. Nulo, sem
+## gastar id, se a rota não existe.
+func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float) -> Inimigo:
+	var inimigo := criar(ficha, rota, onda)
+	if inimigo != null:
+		inimigo.marchar_em_bloco(velocidade_do_bloco)
+	return inimigo
+
+
+## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota. Na
+## velocidade de marcha (a do bloco em que entrou, decisão #240). O bloqueado não anda (GDD §11), nem
+## o arqueiro com uma unidade na mira (§11.4); quem está fora do caminho é movido pelo `Combate`.
 func mover() -> void:
 	for inimigo in vivos:
 		if inimigo.bloqueador != 0 or inimigo.fora_da_rota or inimigo.mira != 0:
 			continue
-		inimigo.s += inimigo.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+		inimigo.s += inimigo.velocidade_de_marcha() * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO

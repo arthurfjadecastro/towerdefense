@@ -17,7 +17,7 @@ func before_each() -> void:
 	add_child_autofree(vp)
 	vista = VistaDoMapa.new()
 	vp.add_child(vista)
-	vista.montar(Fabrica.fase_de_teste())
+	vista.montar(partida.fase, partida.mapa)
 	vista.enquadrar(AREA)
 	barras = BarrasDeVida.new()
 	barras.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +72,24 @@ func test_inimigo_com_25_de_100_fracao_0_25_do_lado_inimigo_na_posicao_real() ->
 	var ponto := partida.mapa.ponto_do(inimigo)
 	var topo := vista.camera.unproject_position(Vector3(ponto.x, 1.2, ponto.y))
 	assert_almost_eq((lista[0]["centro"] as Vector2).y, topo.y - BarrasDeVida.FOLGA_ACIMA, 0.01)
+
+
+## Vida com decimal (#209: o arqueiro inimigo de nível 1 tem 87,5): cheio, sem barra; com 0,4 de vida,
+## vivo, a barra aparece com um pedaço de cor, não vazia.
+func test_vida_decimal_cheia_nao_tem_barra_e_quase_zero_ainda_mostra_cor() -> void:
+	var ficha := Fabrica.inimigo()
+	ficha.vida = 87.5
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = 10.0
+	assert_eq(inimigo.vida, 87.5)
+	_atualizar()
+	assert_eq(barras.barras().size(), 0, "vida cheia de 87,5")
+	inimigo.vida = 0.4
+	_atualizar()
+	var lista := barras.barras()
+	assert_eq(lista.size(), 1)
+	assert_almost_eq(lista[0]["fracao"] as float, 0.4 / 87.5, 0.00001)
+	assert_gt((lista[0]["fracao"] as float) * BarrasDeVida.LARGURA, 0.0, "largura de cor maior que zero")
 
 
 func test_o_ferido_que_sai_da_lista_perde_a_barra_no_proximo_atualizar() -> void:

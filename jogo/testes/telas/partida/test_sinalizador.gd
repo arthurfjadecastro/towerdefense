@@ -1,8 +1,17 @@
 extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
+const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
+const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
+## As rotas da fábrica têm uns 20 u (de 8 a 10 traços): abaixo disto, a rota não foi tracejada.
+const MINIMO_DE_TRACOS_NA_FABRICA := 5
+## A ponta do tracejado fica a menos de um traço e um vão do começo da rota e do portão.
+const ALCANCE_DA_PONTA := DesenhoDaRotaDaOnda.TRACO + DesenhoDaRotaDaOnda.VAO
+## Um ponto de torre da fábrica: o toque nele abre o card da torre.
+const PONTO_DE_TORRE := Vector2(-10, -10)
 
 var _vp: SubViewport
 
@@ -27,6 +36,10 @@ func _montar(altura := 1920, fase: FichaFase = null) -> TelaPartida:
 	tela.set_process(false)
 	await wait_process_frames(1)
 	return tela
+
+
+func _tracejado(tela: TelaPartida) -> DesenhoDaRotaDaOnda:
+	return tela.desenho_da_rota_da_onda
 
 
 func _sinalizador(tela: TelaPartida, rota: int) -> Button:
@@ -59,11 +72,55 @@ func test_ao_entrar_ha_o_sinalizador_da_rota_da_primeira_onda() -> void:
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 
 
-func test_as_rotas_da_proxima_onda_ficam_mais_claras() -> void:
-	var tela := await _montar()
-	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA_DESTACADA)
-	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(tela.vista.cor_da_rota(2), VistaDoMapa.COR_DA_ROTA)
+## A cor e a altura de cada peça desenhada das rotas, lidas da cena: por rota, os trechos e as juntas
+## (na ordem em que a vista as cria: os trechos de uma rota, depois as juntas dela) e a travessia.
+func _aparencia_das_rotas(tela: TelaPartida) -> Array[Dictionary]:
+	var pecas := tela.vista.get_node("Rotas").get_children()
+	var travessias := tela.vista.get_node("Travessias").get_children().filter(
+			func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	var aparencia: Array[Dictionary] = []
+	var inicio := 0
+	for rota in tela.partida.fase.rotas.size():
+		var quantas := 2 * tela.partida.fase.rotas[rota].size() - 1
+		var da_rota := []
+		for peca: MeshInstance3D in pecas.slice(inicio, inicio + quantas):
+			da_rota.append([(peca.mesh.material as StandardMaterial3D).albedo_color, peca.position.y])
+		inicio += quantas
+		var travessia: MeshInstance3D = travessias[rota]
+		aparencia.append({"pecas": da_rota, "cor_da_travessia": (travessia.mesh.material as StandardMaterial3D).albedo_color,
+				"altura_da_travessia": travessia.position.y})
+	return aparencia
+
+
+## A rota `da_onda` é desenhada como `fora`: a mesma cor e a mesma altura em toda peça, e a travessia na
+## mesma cor.
+func _conferir_igual_a_rota_fora_da_onda(aparencia: Array[Dictionary], da_onda: int, fora: int, momento: String) -> void:
+	var referencia: Array = aparencia[fora]["pecas"][0]
+	for peca: Array in aparencia[da_onda]["pecas"] + aparencia[fora]["pecas"]:
+		assert_eq(peca, referencia, "%s: as peças da rota %d como as da %d" % [momento, da_onda, fora])
+	assert_eq(aparencia[da_onda]["cor_da_travessia"], aparencia[fora]["cor_da_travessia"], "%s: a travessia" % momento)
+
+
+## O critério 1 da issue #206: a rota da próxima onda não muda de cor (nem de altura); só o chamador
+## aparece. Antes da 1ª onda (onda A, rota 0) e na janela dos 15 s (onda B, rota 1), as peças da rota da
+## onda são desenhadas como as de uma rota fora dela; e nada muda entre ter e não ter sinalizador.
+func test_a_rota_da_proxima_onda_nao_muda_de_cor_so_o_chamador_aparece() -> void:
+	var tela := await _montar(1920, _fase_de_tres_ondas(75.0))
+	assert_eq(_nomes(tela), ["Sinalizador0"])
+	var antes := _aparencia_das_rotas(tela)
+	_conferir_igual_a_rota_fora_da_onda(antes, 0, 1, "antes da 1ª onda")
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	assert_eq(_nomes(tela), [] as Array[String], "fora da janela")
+	var sem_sinalizador := _aparencia_das_rotas(tela)
+	Ajuda.rodar(tela.partida, 1198)
+	_passar(tela, 1)
+	assert_eq(_nomes(tela), ["Sinalizador1"], "na janela dos 15 s")
+	var na_janela := _aparencia_das_rotas(tela)
+	_conferir_igual_a_rota_fora_da_onda(na_janela, 1, 0, "na janela")
+	assert_eq(antes, sem_sinalizador, "o sinalizador da onda A não mudou nenhuma peça (nem a altura das travessias)")
+	assert_eq(na_janela, sem_sinalizador, "o sinalizador da onda B não mudou nenhuma peça (nem a altura das travessias)")
+	assert_eq(_tracejado(tela).rota_mostrada(), -1, "sem toque, sem tracejado")
 
 
 func test_o_sinalizador_fica_sobre_o_inicio_da_rota_ou_puxado_para_dentro_do_mapa() -> void:
@@ -99,8 +156,6 @@ func test_o_botao_do_painel_comeca_a_primeira_onda() -> void:
 	var botao := _sinalizador(tela, 1)
 	assert_string_contains(botao.text, "B")
 	assert_string_contains(botao.text, "10")
-	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
-	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
 
 
 func test_toque_duplo_antes_da_primeira_onda_comeca_a_onda() -> void:
@@ -313,7 +368,6 @@ func test_partida_encerrada_apaga_sinalizadores_e_fecha_o_painel() -> void:
 	assert_eq(tela.partida.estado, Partida.Estado.DERROTA)
 	assert_eq(_nomes(tela), [] as Array[String])
 	assert_false(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
 
 
 func test_os_sinalizadores_acompanham_o_inicio_da_rota_quando_a_tela_muda_de_tamanho() -> void:
@@ -335,8 +389,9 @@ func test_os_sinalizadores_acompanham_o_inicio_da_rota_quando_a_tela_muda_de_tam
 
 
 func test_o_painel_aberto_nao_cobre_nenhum_sinalizador() -> void:
+	# No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 	for altura in [1920, 2340, 2520, 1440]:
-		var tela := await _montar(altura, _fase_com_rotas_por_onda([[0, 1, 2]]))
+		var tela := await _montar(altura, MapaDaPraia.aplicar(_fase_com_rotas_por_onda([[0, 1, 2]])))
 		tela.tocar_sinalizador(0, 1000)
 		await wait_process_frames(2)
 		var painel: Rect2 = tela.get_node("%PainelDaOnda").get_global_rect()
@@ -358,11 +413,9 @@ func _montar_na_janela_em(passo: int) -> TelaPartida:
 	return tela
 
 
-func test_fora_da_janela_nao_ha_sinalizador_nem_rota_destacada_mas_a_contagem_fica() -> void:
+func test_fora_da_janela_nao_ha_sinalizador_mas_a_contagem_fica() -> void:
 	var tela := await _montar_na_janela_em(1)
 	assert_eq(_nomes(tela), [] as Array[String])
-	for rota in 3:
-		assert_eq(tela.vista.cor_da_rota(rota), VistaDoMapa.COR_DA_ROTA, "rota %d sem destaque" % rota)
 	assert_string_contains(tela.get_node("%Onda").text, "próxima em 75 s")
 	Ajuda.rodar(tela.partida, 1197)
 	_passar(tela, 1)
@@ -374,8 +427,6 @@ func test_ao_entrar_na_janela_aparecem_os_sinalizadores_da_proxima_onda_com_15()
 	var tela := await _montar_na_janela_em(1200)
 	assert_eq(_nomes(tela), ["Sinalizador1"])
 	assert_string_contains(_sinalizador(tela, 1).text, "15")
-	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA_DESTACADA)
-	assert_eq(tela.vista.cor_da_rota(0), VistaDoMapa.COR_DA_ROTA)
 	assert_string_contains(tela.get_node("%Onda").text, "próxima em 15 s")
 
 
@@ -394,7 +445,6 @@ func test_na_janela_o_botao_antecipa_e_paga_o_que_mostra_e_os_sinalizadores_some
 	assert_eq(tela.partida.ondas.iniciadas, 2)
 	_passar(tela, 1)
 	assert_eq(_nomes(tela), [] as Array[String])
-	assert_eq(tela.vista.cor_da_rota(1), VistaDoMapa.COR_DA_ROTA)
 	assert_false(tela.get_node("%PainelDaOnda").visible)
 
 
@@ -455,3 +505,201 @@ func test_toque_depois_de_a_onda_comecar_sozinha_nao_antecipa_nem_abre_painel() 
 	assert_eq(_antecipacoes(tela), 0)
 	assert_eq(tela.partida.registro.antecipacoes, 0)
 	assert_false(tela.get_node("%PainelDaOnda").visible)
+
+
+# --- #206: um toque no sinalizador mostra a rota dele tracejada enquanto o painel da onda está aberto ---
+
+
+## O tracejado da rota `rota`: à vista, do começo dela até o portão.
+func _conferir_tracejado_da_rota(tela: TelaPartida, rota: int) -> void:
+	var tracejado := _tracejado(tela)
+	assert_eq(tracejado.rota_mostrada(), rota, "a rota tracejada")
+	var centros := tracejado.centros_dos_tracos()
+	assert_gt(centros.size(), MINIMO_DE_TRACOS_NA_FABRICA, "rota %d tracejada" % rota)
+	if centros.is_empty():
+		return
+	var primeiro := Vector2(centros[0].x, centros[0].z)
+	var ultimo := Vector2(centros[centros.size() - 1].x, centros[centros.size() - 1].z)
+	assert_lte(primeiro.distance_to(tela.partida.fase.rotas[rota][0]), ALCANCE_DA_PONTA, "começa na rota %d" % rota)
+	assert_lte(ultimo.distance_to(tela.partida.fase.portao), ALCANCE_DA_PONTA, "termina no portão")
+
+
+func _conferir_sem_tracejado(tela: TelaPartida, motivo: String) -> void:
+	var tracejado := _tracejado(tela)
+	assert_eq(tracejado.rota_mostrada(), -1, motivo)
+	assert_eq(tracejado.tracos_visiveis(), 0, motivo)
+	for traco in tracejado.get_children():
+		assert_false((traco as Node3D).visible, "%s: %s escondido" % [motivo, traco.name])
+
+
+func test_um_toque_mostra_a_rota_do_sinalizador_tracejada() -> void:
+	var tela := await _montar()
+	_conferir_sem_tracejado(tela, "antes do toque")
+	tela.tocar_sinalizador(0, 1000)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	_conferir_tracejado_da_rota(tela, 0)
+
+
+func test_tocar_em_outro_sinalizador_troca_a_rota_tracejada() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0, 1, 2]]))
+	assert_eq(_nomes(tela), ["Sinalizador0", "Sinalizador1", "Sinalizador2"])
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_tracejado_da_rota(tela, 0)
+	tela.tocar_sinalizador(2, 1100)
+	assert_true(tela.get_node("%PainelDaOnda").visible, "o painel continua aberto")
+	assert_false(tela.partida.ondas.ja_comecou(), "toques em rotas diferentes não são toque duplo")
+	_conferir_tracejado_da_rota(tela, 2)
+	tela.tocar_sinalizador(1, 3000)
+	_conferir_tracejado_da_rota(tela, 1)
+
+
+func test_fechar_o_painel_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_tracejado_da_rota(tela, 0)
+	tela.get_node("%BotaoFecharOnda").pressed.emit()
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	_conferir_sem_tracejado(tela, "botão Fechar")
+	tela.tocar_sinalizador(0, 3000)
+	_conferir_tracejado_da_rota(tela, 0)
+	# Areia entre as rotas, longe das torres e do castelo: o vazio.
+	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, -15)))
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	_conferir_sem_tracejado(tela, "toque no vazio")
+
+
+func test_toque_duplo_nao_deixa_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	tela.tocar_sinalizador(0, 1200)
+	assert_eq(tela.partida.ondas.iniciadas, 1)
+	_conferir_sem_tracejado(tela, "toque duplo que começa")
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	tela.tocar_sinalizador(1, 5200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	_conferir_sem_tracejado(tela, "toque duplo que antecipa")
+
+
+func test_comecar_pelo_botao_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(tela.partida.ondas.iniciadas, 1)
+	_conferir_sem_tracejado(tela, "começar pelo botão")
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	_conferir_tracejado_da_rota(tela, 1)
+	tela.get_node("%BotaoDaOnda").pressed.emit()
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	_conferir_sem_tracejado(tela, "antecipar pelo botão")
+
+
+func test_abrir_o_castelo_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	ToqueDireto.tocar_no_castelo(tela)
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	_conferir_sem_tracejado(tela, "abrir o castelo")
+
+
+## Compra um preset e põe a tropa parada fora do portão, sem selecionar.
+func _tropa_parada(tela: TelaPartida) -> Tropa:
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
+	var tropa := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -15))
+	return tropa
+
+
+func test_selecionar_tropa_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	await wait_process_frames(1)
+	var tropa := _tropa_parada(tela)
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_tracejado_da_rota(tela, 0)
+	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	_conferir_sem_tracejado(tela, "selecionar tropa")
+
+
+## Três ondas: A na rota 0, B na 1, C nas rotas 0 e 2. Com a B em campo, a próxima é a C: a rota 1 sai.
+func test_a_onda_trocar_com_o_painel_aberto_esconde_o_tracejado_da_rota_que_saiu() -> void:
+	var tela := await _montar()
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	_conferir_tracejado_da_rota(tela, 1)
+	_passar(tela, 200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_true(tela.get_node("%PainelDaOnda").visible, "o painel fica, com a onda seguinte")
+	assert_eq(_nomes(tela), ["Sinalizador0", "Sinalizador2"])
+	_conferir_sem_tracejado(tela, "a rota 1 não está na próxima onda")
+
+
+func test_a_onda_trocar_com_o_painel_aberto_mantem_o_tracejado_da_rota_que_continua() -> void:
+	var tela := await _montar(1920, _fase_com_rotas_por_onda([[0], [1], [1]]))
+	tela.partida.chamar_primeira_onda()
+	_passar(tela, 1)
+	tela.tocar_sinalizador(1, 5000)
+	var refeitos := _tracejado(tela).tracos_refeitos
+	_passar(tela, 200)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_true(tela.get_node("%PainelDaOnda").visible)
+	_conferir_tracejado_da_rota(tela, 1)
+	assert_eq(_tracejado(tela).tracos_refeitos, refeitos, "a mesma rota: nada refeito")
+
+
+func test_fim_da_partida_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_tracejado_da_rota(tela, 0)
+	tela.partida.desistir()
+	tela._process(0.0)
+	assert_eq(tela.partida.estado, Partida.Estado.DERROTA)
+	_conferir_sem_tracejado(tela, "fim da partida")
+
+
+## O critério 3 da issue: o painel do chamador continua com a quantidade e o tipo por rota.
+func test_o_painel_continua_com_quantidade_e_tipo_por_rota() -> void:
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 3, 0), Fabrica.grupo(Fabrica.inimigo(), 2, 2)]
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
+	var tela := await _montar(1920, Fabrica.fase_com_ondas(ondas, 10.0))
+	tela.tocar_sinalizador(2, 1000)
+	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 1")
+	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes\nRota C: 2 Inimigo de testes")
+	_conferir_tracejado_da_rota(tela, 2)
+
+
+func test_abrir_o_card_de_torre_esconde_o_tracejado() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	_conferir_tracejado_da_rota(tela, 0)
+	tela.tocar_no_mapa(tela.vista.na_tela(PONTO_DE_TORRE))
+	assert_true(tela.get_node("%CardDaTorre").visible)
+	assert_false(tela.get_node("%PainelDaOnda").visible)
+	_conferir_sem_tracejado(tela, "abrir o card da torre")
+
+
+## O sinalizador some sem toque: a onda começa sozinha e a seguinte ainda não está na janela, ou a
+## última onda começa e não há próxima. O painel fecha e leva o tracejado.
+func test_o_sinalizador_sumir_sozinho_esconde_o_tracejado() -> void:
+	var tela := await _montar_na_janela_em(1200)
+	tela.tocar_sinalizador(1, 5000)
+	_conferir_tracejado_da_rota(tela, 1)
+	Ajuda.rodar(tela.partida, 300)
+	_passar(tela, 1)
+	assert_eq(tela.partida.ondas.iniciadas, 2)
+	assert_eq(_nomes(tela), [] as Array[String], "a próxima fora da janela")
+	_conferir_sem_tracejado(tela, "a onda começou sozinha")
+
+	var ultima := await _montar(1920, _fase_com_rotas_por_onda([[0], [1]]))
+	ultima.partida.chamar_primeira_onda()
+	_passar(ultima, 1)
+	ultima.tocar_sinalizador(1, 5000)
+	_conferir_tracejado_da_rota(ultima, 1)
+	_passar(ultima, 200)
+	assert_eq(ultima.partida.ondas.iniciadas, 2)
+	assert_false(ultima.partida.ondas.ha_proxima(), "era a última")
+	assert_eq(_nomes(ultima), [] as Array[String])
+	_conferir_sem_tracejado(ultima, "a última onda começou sozinha")

@@ -33,8 +33,7 @@ var unidades_compradas_por_linha: Array[int] = [0, 0, 0]
 ## linha, como `2I+1A` (I, A e C: infantaria, arqueiro e cavalaria).
 var composicao_das_compras: Array[String] = []
 var comida_gasta_em_tropas := 0
-## Bandeira movida e tropas mandadas para outro ponto (GDD §5.2 e §5.3).
-var movimentos_da_bandeira := 0
+## Tropas mandadas para outro ponto (GDD §5.3).
 var ordens_de_movimento := 0
 ## Duração da partida em passos.
 var passos := 0
@@ -156,10 +155,6 @@ func registrar_inicio_de_onda(passo: int) -> void:
 	inicio_das_ondas.append(passo)
 
 
-func registrar_movimento_da_bandeira() -> void:
-	movimentos_da_bandeira += 1
-
-
 func registrar_ordem_de_movimento() -> void:
 	ordens_de_movimento += 1
 
@@ -234,7 +229,6 @@ func linhas() -> Array:
 		["unidades compradas por linha", _lista_em_texto(unidades_compradas_por_linha)],
 		["composição de cada compra", ", ".join(composicao_das_compras)],
 		["comida gasta em tropas", str(comida_gasta_em_tropas)],
-		["movimentos da bandeira", str(movimentos_da_bandeira)],
 		["ordens de movimento", str(ordens_de_movimento)],
 		["dano por fonte", _dano_em_texto(dano_por_fonte)],
 		["abates por fonte", _lista_em_texto(abates_por_fonte)],

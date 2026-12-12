@@ -37,12 +37,13 @@ func test_chamar_a_primeira_onda() -> void:
 	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou.size(), 1)
 	assert_eq(comecou[0].valor, 1)
-	assert_eq(partida.inimigos.size(), 1)
-	assert_eq(partida.inimigos[0].rota, 0)
-	assert_eq(partida.inimigos[0].onda, 1)
-	Ajuda.rodar_recolhendo(partida, 30, eventos)
-	assert_eq(partida.inimigos.size(), 2)
-	Ajuda.rodar_recolhendo(partida, 30, eventos)
+	# Mudou no #207: os três da onda A entram num bloco, no passo 0; antes um a cada 1,5 s (passos
+	# 0, 30 e 60).
+	assert_eq(partida.inimigos.size(), 3)
+	for i in partida.inimigos:
+		assert_eq(i.rota, 0)
+		assert_eq(i.onda, 1)
+	Ajuda.rodar_recolhendo(partida, 100, eventos)
 	assert_eq(partida.inimigos.size(), 3)
 
 
@@ -63,7 +64,8 @@ func test_a_onda_2_comeca_sozinha_com_a_1_viva() -> void:
 	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU):
 		if e.rota == 1:
 			entradas_da_2.append(e.passo)
-	assert_eq(entradas_da_2, [240, 260] as Array[int])
+	# Mudou no #207: o bloco da onda 2 entra quando ela começa; antes [240, 260], depois [200, 200].
+	assert_eq(entradas_da_2, [200, 200] as Array[int])
 
 
 func test_chamar_de_novo_e_recusado() -> void:
@@ -122,9 +124,9 @@ func test_antecipar_no_passo_20() -> void:
 	var comecou := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU)
 	assert_eq(comecou[1].valor, 2)
 	assert_eq(comecou[1].passo, 20)
-	# Onda 1: 0, 30, 60. Onda 2: 20 + 40 e 20 + 60.
-	assert_eq(_passos_de_entrada(), [0, 30, 60, 60, 80] as Array[int])
-	# No passo 60 a onda 1 vem antes da onda 2.
+	# Mudou no #207: cada onda entra num bloco, quando começa; antes onda 1 em 0, 30 e 60 e onda 2 em
+	# 60 e 80 ([0, 30, 60, 60, 80]), depois onda 1 em 0 e onda 2 em 20.
+	assert_eq(_passos_de_entrada(), [0, 0, 0, 20, 20] as Array[int])
 	var ondas_na_ordem: Array[int] = []
 	for i in partida.inimigos:
 		ondas_na_ordem.append(i.onda)
@@ -154,8 +156,9 @@ func test_antecipar_em_cadeia_quando_a_janela_cobre_a_espera_toda() -> void:
 		numeros.append(e.valor)
 	assert_eq(comecos, [0, 20, 20] as Array[int])
 	assert_eq(numeros, [1, 2, 3] as Array[int])
-	# Onda 1: 0, 30, 60. Onda 2: 60, 80. Onda 3: 20, 50, 80.
-	assert_eq(_passos_de_entrada(), [0, 20, 30, 50, 60, 60, 80, 80] as Array[int])
+	# Mudou no #207: cada onda entra num bloco, quando começa; antes [0, 20, 30, 50, 60, 60, 80, 80],
+	# depois a onda 1 em 0 e as ondas 2 e 3 em 20.
+	assert_eq(_passos_de_entrada(), [0, 0, 0, 20, 20, 20, 20, 20] as Array[int])
 	var por_onda := { 1: 0, 2: 0, 3: 0 }
 	for i in partida.inimigos:
 		por_onda[i.onda] += 1
@@ -191,9 +194,10 @@ func test_antecipar_no_passo_em_que_a_onda_comecaria_sozinha() -> void:
 	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.ONDA_COMECOU).size(), 2)
 
 
+# Mudou no #207: o último inimigo é o bloco da onda 2, no passo 200 em que ela começa; antes no 260.
 func test_entrada_encerrada_no_passo_do_ultimo() -> void:
 	partida.chamar_primeira_onda()
-	Ajuda.rodar_recolhendo(partida, 260, eventos)
+	Ajuda.rodar_recolhendo(partida, 200, eventos)
 	assert_false(partida.entrada_encerrada)
 	Ajuda.rodar_recolhendo(partida, 1, eventos)
 	assert_true(partida.entrada_encerrada)
@@ -205,6 +209,163 @@ func test_vitoria_quando_todos_chegam() -> void:
 	assert_eq(partida.estado, Partida.Estado.VITORIA)
 	assert_eq(partida.vidas, 15)
 	assert_eq(partida.registro.inicio_das_ondas, [0, 200] as Array[int])
+
+
+# --- Os blocos (#207) pela partida ---
+
+
+## Dez na rota 0 e quinze na rota 1: dois blocos de 5 na rota 0 e três na rota 1.
+func _onda_em_duas_rotas() -> FichaOnda:
+	return Fabrica.onda([Fabrica.grupo(inimigo, 10, 0), Fabrica.grupo(inimigo, 15, 1)])
+
+
+func test_os_blocos_entram_nos_passos_da_regra() -> void:
+	# Espera de 10 s: rota 0 a cada 10 s / 2, rota 1 a cada 10 s / 3.
+	var espera := 10.0
+	partida = Partida.new(Fabrica.fase_com_ondas([_onda_em_duas_rotas()], espera))
+	partida.chamar_primeira_onda()
+	Ajuda.rodar_recolhendo(partida, Relogio.passos_de(espera), eventos)
+	var por_passo := {}
+	for e in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU):
+		var chave := "%d:%d" % [e.rota, e.passo]
+		por_passo[chave] = por_passo.get(chave, 0) + 1
+	var esperado := {}
+	for j in 2:
+		esperado["0:%d" % Relogio.passos_de(j * espera / 2)] = 5
+	for j in 3:
+		esperado["1:%d" % Relogio.passos_de(j * espera / 3)] = 5
+	assert_eq(por_passo, esperado)
+
+
+## Os passos de `INIMIGO_ENTROU` da onda em duas rotas, com a partida rodando por quadros de `DELTA`
+## em `velocidade` e, se `pausar_no_quadro` >= 0, uma pausa tática de `QUADROS_EM_PAUSA` quadros a
+## partir dele, até a entrada acabar.
+func _passos_de_entrada_por_quadros(velocidade: int, pausar_no_quadro: int) -> Array[int]:
+	const DELTA := 0.1
+	const QUADROS_EM_PAUSA := 30
+	const LIMITE_DE_QUADROS := 1000
+	var p := Partida.new(Fabrica.fase_com_ondas([_onda_em_duas_rotas()], 10.0))
+	p.relogio.definir_velocidade(velocidade)
+	p.chamar_primeira_onda()
+	var passos: Array[int] = []
+	for quadro in LIMITE_DE_QUADROS:
+		if quadro == pausar_no_quadro:
+			p.relogio.pausar_tatica()
+		if quadro == pausar_no_quadro + QUADROS_EM_PAUSA:
+			p.relogio.retomar()
+		p.avancar(DELTA)
+		for e in Ajuda.eventos_do_tipo(p.recolher_eventos(), Evento.Tipo.INIMIGO_ENTROU):
+			passos.append(e.passo)
+		if p.entrada_encerrada:
+			break
+	return passos
+
+
+func test_os_blocos_entram_nos_mesmos_passos_em_1x_em_2x_e_com_pausa() -> void:
+	var em_1x := _passos_de_entrada_por_quadros(1, -1)
+	assert_eq(em_1x.size(), 25, "as duas rotas entraram inteiras")
+	assert_eq(_passos_de_entrada_por_quadros(2, -1), em_1x, "em 2x")
+	assert_eq(_passos_de_entrada_por_quadros(1, 20), em_1x, "com uma pausa no meio, em 1x")
+	assert_eq(_passos_de_entrada_por_quadros(2, 20), em_1x, "com uma pausa no meio, em 2x")
+
+
+func test_as_identidades_de_um_bloco_sao_seguidas_com_outra_rota_no_mesmo_passo() -> void:
+	# No passo 0 entram um bloco de 5 na rota 1 e outro de 5 na rota 0. O desenho põe cada inimigo
+	# numa das 5 faixas da rota por `id % 5`: as identidades seguidas dão as 5 faixas a cada bloco.
+	var onda := Fabrica.onda([Fabrica.grupo(inimigo, 5, 1), Fabrica.grupo(inimigo, 5, 0)])
+	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	partida.chamar_primeira_onda()
+	partida.avancar_passo()
+	assert_eq(partida.inimigos.size(), 10)
+	for rota in [0, 1]:
+		var ids: Array[int] = []
+		for i in partida.inimigos:
+			if i.rota == rota:
+				ids.append(i.id)
+		ids.sort()
+		assert_eq(ids.back() - ids.front(), 4, "rota %d: ids seguidos %s" % [rota, ids])
+		var faixas := {}
+		for id in ids:
+			faixas[id % 5] = true
+		assert_eq(faixas.size(), 5, "rota %d" % rota)
+
+
+## Os inimigos de uma rota, em ordem de identidade.
+func _da_rota(rota: int) -> Array[Inimigo]:
+	var lista: Array[Inimigo] = []
+	for i in partida.inimigos:
+		if i.rota == rota:
+			lista.append(i)
+	lista.sort_custom(func(a: Inimigo, b: Inimigo) -> bool: return a.id < b.id)
+	return lista
+
+
+# --- Os blocos misturados (#207, decisão #240, opção C) ---
+
+
+## Passos rodados nos testes de marcha: o da entrada mais 100.
+const PASSOS_DE_MARCHA := 101
+
+
+## Quanto anda, em `PASSOS_DE_MARCHA` passos, um inimigo que marcha a `velocidade`.
+func _distancia_em_marcha(velocidade: float) -> float:
+	return PASSOS_DE_MARCHA * velocidade * partida.fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+
+
+func test_o_bloco_misturado_entra_com_identidades_seguidas_e_anda_junto() -> void:
+	# Rota 0: 2 infantarias (1,0) e 3 cavalarias (1,5) num bloco só. Rota 1: 4 cavalarias, no mesmo
+	# passo.
+	var infantaria := Fabrica.inimigo(1.0)
+	var cavalaria := Fabrica.inimigo(1.5)
+	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 2, 0), Fabrica.grupo(cavalaria, 4, 1), Fabrica.grupo(cavalaria, 3, 0)])
+	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	partida.chamar_primeira_onda()
+	partida.avancar_passo()
+	var misturado := _da_rota(0)
+	var ids: Array[int] = []
+	var fichas: Array[FichaUnidade] = []
+	for i in misturado:
+		ids.append(i.id)
+		fichas.append(i.ficha)
+	assert_eq(ids, [1, 2, 3, 4, 5] as Array[int], "o bloco da rota 0 primeiro, com ids seguidos")
+	assert_eq(fichas, [infantaria, infantaria, cavalaria, cavalaria, cavalaria] as Array[FichaUnidade])
+	Ajuda.rodar(partida, PASSOS_DE_MARCHA - 1)
+	# Sem tropas no caminho: todos do bloco na mesma distância, a da infantaria.
+	for i in misturado:
+		assert_almost_eq(i.s, misturado[0].s, 0.000001, "inimigo %d" % i.id)
+	assert_almost_eq(misturado[0].s, _distancia_em_marcha(infantaria.velocidade), 0.000001)
+
+
+func test_o_bloco_so_de_cavalaria_anda_mais_que_o_misturado() -> void:
+	var infantaria := Fabrica.inimigo(1.0)
+	var cavalaria := Fabrica.inimigo(1.5)
+	# Rota 0: 1 infantaria e 4 cavalarias. Rota 1: 5 cavalarias. Os dois blocos no passo 0.
+	var onda := Fabrica.onda([Fabrica.grupo(infantaria, 1, 0), Fabrica.grupo(cavalaria, 4, 0), Fabrica.grupo(cavalaria, 5, 1)])
+	partida = Partida.new(Fabrica.fase_com_ondas([onda], 10.0))
+	partida.chamar_primeira_onda()
+	Ajuda.rodar(partida, PASSOS_DE_MARCHA)
+	var cavalaria_misturada := _da_rota(0).back() as Inimigo
+	var cavalaria_sozinha := _da_rota(1).back() as Inimigo
+	assert_same(cavalaria_misturada.ficha, cavalaria)
+	assert_almost_eq(cavalaria_misturada.s, _distancia_em_marcha(infantaria.velocidade), 0.000001, "na velocidade da infantaria")
+	assert_almost_eq(cavalaria_sozinha.s, _distancia_em_marcha(cavalaria.velocidade), 0.000001, "na velocidade dela")
+	assert_gt(cavalaria_sozinha.s, cavalaria_misturada.s)
+
+
+func test_onda_antecipada_com_outra_entrando_entra_inteira() -> void:
+	# Espera de 75 s: a onda 1 (36 na rota 0, 8 blocos) ainda está entrando quando a 2 é antecipada.
+	var primeira := Fabrica.onda([Fabrica.grupo(inimigo, 36, 0)])
+	var segunda := Fabrica.onda([Fabrica.grupo(inimigo, 21, 0), Fabrica.grupo(inimigo, 4, 2)])
+	var fase := Fabrica.fase_com_ondas([primeira, segunda], 75.0)
+	fase.vidas = 100
+	partida = Partida.new(fase)
+	partida.chamar_primeira_onda()
+	Ajuda.rodar_recolhendo(partida, 1250, eventos)
+	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
+	Ajuda.rodar_recolhendo(partida, 1600, eventos)
+	assert_true(partida.entrada_encerrada)
+	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.INIMIGO_ENTROU).size(), 36 + 21 + 4)
+	assert_eq(partida.registro.inimigos_criados, 61)
 
 
 func test_grupo_de_rota_inexistente_nao_quebra() -> void:

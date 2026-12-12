@@ -3,6 +3,7 @@ extends GutTest
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 
 func _praia_sem_defesa() -> Partida:
@@ -29,7 +30,11 @@ func test_praia_sem_defesa_mesmo_registro_e_mesmos_comandos() -> void:
 
 
 ## Duas compras de 3 infantarias e 2 arqueiros (o que o preset "Médio recurso" tinha quando vinha
-## pronto) com a bandeira no meio da rota do centro e a primeira onda chamada; 1500 passos.
+## pronto) mandadas para o meio da rota do centro e a primeira onda chamada; 1500 passos.
+## Mudou no #252: antes as duas eram compradas para o meio da rota pela regra que escolhia antes o ponto
+## das próximas compras (retirada no #252, ver o desenho); depois as duas são compradas e mandadas para
+## lá, no mesmo passo. As duas compras vêm antes das duas ordens para que cada uma nasça no portão na
+## mesma vaga que vai ocupar no ponto (0 e 1), como antes.
 func _praia_com_defesa() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -38,9 +43,10 @@ func _praia_com_defesa() -> Partida:
 	var arq := Catalogo.unidade(&"arqueiro")
 	var medio := Fabrica.lista([inf, inf, inf, arq, arq])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(medio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_tropa(1, meio), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_tropa(2, meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 1500, acoes)
@@ -59,26 +65,63 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# unidade perdida. (Com o alcance medido pelo s de onde o inimigo saiu, morriam 5 unidades,
 	# "3, 2, 0"; pela posição real, quem fica livre perto do ponto de defesa os bloqueia.)
 	# Mudou na N9b: os arqueiros passaram a atirar. 18 vidas e 8 abates, 4 deles dos arqueiros.
-	# Mudou na N9c (retirada e luta no caminho): as tropas ainda andam para a bandeira quando a onda
+	# Mudou na N9c (retirada e luta no caminho): as tropas ainda andam para o meio da rota quando a onda
 	# chega; agora a unidade de tropa andando serve de presa e a tropa andando bloqueia, atira e para
 	# para lutar. Elas seguram a onda no caminho: 20 vidas e 10 abates, 8 deles dos arqueiros; 3
 	# atacaram sem bloqueio e nenhum passou.
-	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450, a caminho da bandeira, elas
+	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450, a caminho do ponto de defesa, elas
 	# não param mais para atirar na onda 1; chegam no passo 569, como sem inimigo, e lutam paradas no
 	# ponto. Os 2 primeiros da onda já tinham passado por elas andando: levam flechas depois da
 	# chegada, saem do alcance das duas sem bloqueio (4 passagens, uma por par) e tiram 2 vidas. 18
 	# vidas e 8 abates, 4 deles dos arqueiros; 4 atacaram sem bloqueio.
-	assert_eq(a.vidas, 18)
-	assert_eq(a.registro.abates, 8)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "0, 0, 0")
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica o
+	# ponto de defesa, subiu 2 u no mapa: a tropa chega mais tarde e mais acima. 16 vidas e 6 abates, 2 deles
+	# da infantaria e 4 dos arqueiros; 1 atacou sem bloqueio; nenhuma unidade perdida. Antes eram 18
+	# vidas, 8 abates ("4, 4, 0, 0") e 4 que atacaram sem bloqueio. Com o ponto de defesa no mesmo ponto do
+	# mapa de antes, os números de antes voltam iguais: a diferença vem do ponto, não da regra.
+	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): a onda 1 passa de 10
+	# inimigos, um a cada 1,5 s, a 30 em 6 blocos de 5, um a cada 12,5 s, pela rota do centro. Os
+	# blocos chegam espaçados à tropa já parada no ponto: ninguém ataca nem passa sem bloqueio, e mais
+	# morrem pelas flechas. Vidas, antes 16, depois 15; abates, antes 6 ("2, 4, 0, 0"), depois 20
+	# ("2, 18, 0, 0"); atacaram sem bloqueio por onda, antes "0, 1", depois nenhum; passaram sem
+	# bloqueio por onda, antes "0, 4", depois nenhum. Nenhuma unidade perdida, como antes.
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): os mesmos 20 abates e 15 vidas,
+	# mas a infantaria, que bloqueia, abate mais e os arqueiros menos: abates por fonte, antes "2, 18, 0,
+	# 0", depois "7, 13, 0, 0". Nenhuma unidade perdida e ninguém ataca nem passa sem bloqueio, como antes.
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): as tropas chegam antes ao
+	# ponto de defesa e a onda também desce mais depressa. Os mesmos 20 abates e 15 vidas, e ninguém ataca nem
+	# passa sem bloqueio, como antes; abates por fonte, antes "7, 13, 0, 0", depois "6, 14, 0, 0";
+	# unidades perdidas por linha, antes "0, 0, 0", depois "1, 0, 0" (uma infantaria, para a infantaria
+	# inimiga).
+	# Mudou em 12/12/2026, pedido do John (#264): vagas em fila na rota (decisão #232) e contra-ataque
+	# (#237). Os mesmos 20 abates e 15 vidas, e ninguém ataca nem passa sem bloqueio; abates por fonte,
+	# antes "6, 14, 0, 0", depois "11, 9, 0, 0";
+	# unidades perdidas por linha, antes "1, 0, 0", depois "2, 0, 0".
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Vidas, antes 15, depois 17; abates, antes 20, depois 22; abates por fonte, antes "11, 9, 0, 0",
+	# depois "11, 11, 0, 0"; atacaram sem bloqueio por onda, antes nenhum, depois "0, 3" (os que
+	# chegam aos arqueiros com a infantaria viva batem neles sem bloqueio, opção B). Ninguém passa
+	# sem bloqueio e as perdas "2, 0, 0" não mudam.
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Vidas, antes 17, depois 16; abates, antes 22 ("11, 11, 0, 0"), depois 21 ("4, 17, 0, 0");
+	# unidades perdidas por linha, antes "2, 0, 0", depois "1, 0, 0"; atacaram sem bloqueio por
+	# onda, antes "0, 3", depois "0, 4".
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.abates, 21)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 17, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
-	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
 
-## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) com a bandeira no meio da rota do centro
-## e a primeira onda chamada, até a partida acabar.
+## Uma tropa montada de 3 infantarias e 3 arqueiros (N9b) mandada para o meio da rota do centro e a
+## primeira onda chamada, até a partida acabar. Mudou no #252: antes comprada para o meio da rota pela
+## regra que escolhia antes o ponto das próximas compras (retirada no #252); depois comprada e mandada
+## para lá no mesmo passo.
 func _praia_com_tres_e_tres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var centro := partida.mapa.rotas[1]
@@ -87,8 +130,7 @@ func _praia_com_tres_e_tres() -> Partida:
 	var arq := Catalogo.unidade(&"arqueiro")
 	var tropa := Fabrica.lista([inf, inf, inf, arq, arq, arq])
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_bandeira(meio), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.comprar_tropa(tropa), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(TropaNoPonto.comprar_e_mandar(p, tropa, meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
 	Roteiro.rodar(partida, 20000, acoes)
@@ -104,26 +146,51 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
-	# Mudou na N9c (retirada e luta no caminho): a tropa luta a caminho da bandeira, parada e com os
+	# Mudou na N9c (retirada e luta no caminho): a tropa luta a caminho do ponto de defesa, parada e com os
 	# arqueiros atirando, em vez de ser atacada andando. Derrota no passo 5280, com 27 abates (21 dos
 	# arqueiros) e só 2 unidades perdidas, para os arqueiros inimigos: a tropa sobrevive, mas os
 	# inimigos das outras rotas tiram as vidas.
 	# Mudou no #157 (a tropa em marcha não para nem luta): no passo 450 ela não para mais para atirar
-	# na onda 1; chega à bandeira no passo 569 e luta parada. Voltam os números da N9b: derrota no
+	# na onda 1; chega ao ponto de defesa no passo 569 e luta parada. Voltam os números da N9b: derrota no
 	# passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
 	# arqueiros inimigos.
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. O meio da rota, onde fica o
+	# ponto de defesa, subiu 2 u no mapa. Derrota no passo 3772, com os mesmos 16 abates (10 dos arqueiros)
+	# e só 1 unidade perdida, uma infantaria, para os arqueiros inimigos: a tropa sobrevive, mas os
+	# inimigos das outras rotas tiram as vidas mais cedo.
+	# Antes: derrota no passo 4496, abates "5, 11, 0, 0", perdas "3, 3, 0", "2, 4, 0". Com o ponto de defesa
+	# no mesmo ponto do mapa de antes, os números de antes voltam iguais: a diferença vem do ponto.
+	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): com o triplo de inimigos as
+	# outras rotas tiram as vidas mais cedo, e a tropa do centro enfrenta mais inimigos. Continua
+	# derrota: passo, antes 3772, depois 2874; abates, antes 16 ("6, 10, 0, 0"), depois 25 ("4, 21,
+	# 0, 0"); unidades perdidas por linha, antes "1, 0, 0", depois "3, 2, 0"; por linha do inimigo,
+	# antes "0, 1, 0" (um arqueiro inimigo), depois "5, 0, 0" (todas para a infantaria inimiga).
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): a tropa cai inteira e as vidas
+	# acabam mais cedo. Continua derrota: passo, antes 2874, depois 2270; abates, antes 25 ("4, 21, 0,
+	# 0"), depois 10 ("2, 8, 0, 0"); unidades perdidas por linha, antes "3, 2, 0", depois "3, 3, 0" (as
+	# seis); por linha do inimigo, antes "5, 0, 0", depois "6, 0, 0" (todas para a infantaria inimiga).
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): continua derrota, quase no
+	# mesmo passo, antes 2270, depois 2263; abates, antes 10 ("2, 8, 0, 0"), depois 11 ("0, 11, 0, 0":
+	# todos dos arqueiros); as seis unidades perdidas, todas para a infantaria inimiga, como antes.
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Abates, antes 11 ("0, 11, 0, 0"), depois 12 ("0, 12, 0, 0"); o resto não muda.
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Passo, antes 2263, depois 1979; abates, antes 12 ("0, 12, 0, 0"), depois 8 ("1, 7, 0, 0").
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 4496)
-	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("abates por fonte"), "5, 11, 0, 0")
+	assert_eq(a.registro.passos, 1979)
+	assert_eq(a.registro.abates, 8)
+	assert_eq(a.registro.valor_de("abates por fonte"), "1, 7, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
 
 ## A ordem inviolável (#157; era "retirada e luta no caminho", N9c): duas tropas de 3 infantarias e
-## 2 arqueiros compradas com a bandeira no portão, a primeira onda chamada e, só 10 s depois, as duas
+## 2 arqueiros compradas no portão, a primeira onda chamada e, só 10 s depois, as duas
 ## mandadas rota acima, para um quarto da rota do centro: no caminho elas cruzam a onda descendo.
 ## 3000 passos. Devolve a partida e, da primeira tropa, em quantos passos da marcha ela ficou sem
 ## andar e o passo em que chegou.
@@ -167,35 +234,104 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# lutavam e seguiam. Agora cruzam os 10 inimigos da onda 1 sem lutar e chegam no passo 995, com a
 	# onda já abaixo delas: os 10 chegam ao castelo pela rota do centro. A onda 2 vem pelas rotas 0 e
 	# 2, fora do alcance delas: nenhum abate, derrota no passo 2703.
-	assert_eq(a[2], 995, "e chega no passo 995")
-	assert_eq(pa.registro.abates, 0)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
+	# Mudou no #201 (a área do castelo vira meia-lua): a rota do centro encurtou 4 u (de 54,19 para
+	# 50,19) e a tropa cruza 11 u do portão ao fim da rota em vez de 7. Um quarto da rota fica 1 u
+	# mais acima: a caminhada tem 1 u a mais e a chegada passa do passo 995 para o 1011. As rotas 0 e
+	# 2 ficaram 0,45 s e 0,61 s mais curtas até o portão: derrota no passo 2694 em vez de 2703 (com o
+	# ponto de defesa no mesmo ponto do mapa de antes, chega no 995 e perde no mesmo 2694).
+	# Mudou no #207 (ondas em blocos de até 5, com o triplo de inimigos): continuam cruzando a onda
+	# sem parar e chegam no mesmo passo 1011. Mas a onda 1 (30 inimigos pela rota do centro) agora
+	# entra em 6 blocos ao longo de 75 s: os blocos que descem depois da chegada encontram as tropas
+	# paradas no ponto. Abates, antes 0, depois 12; chegadas por rota, antes "5, 10, 5", depois "0,
+	# 18, 5" (18 da onda 1 pelo centro; da onda 2, só 5 pela rota 2 antes do fim); derrota, antes no
+	# passo 2694, depois no 2568.
+	# Mudou no #209 (tropas com −10% de vida e ataque, inimigos com +25%): continuam cruzando sem parar e
+	# chegam no mesmo passo 1011, com derrota no mesmo passo 2568. Abates, antes 12, depois 11; chegadas
+	# por rota, antes "0, 18, 5", depois "0, 19, 5" (o inimigo que não morre chega pelo centro).
+	# Mudou no #250 (todos 40% mais rápidos, abate em dobro, início 50% maior): continuam cruzando a onda
+	# sem parar (0 passos sem andar) e chegam antes, no passo 780 (antes 1011). Abates, antes 11, depois
+	# 15; chegadas por rota, antes "0, 19, 5", depois "0, 15, 5"; derrota mais cedo, antes no passo 2568,
+	# depois no 2263 (os inimigos das rotas 0 e 2 também chegam antes).
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Continuam cruzando sem parar e chegam no mesmo passo 780. Abates, antes 15, depois 20;
+	# chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 2263, depois
+	# no 2267.
+	assert_eq(a[2], 780, "e chega no passo 780")
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
+	assert_eq(pa.registro.abates, 19)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 11, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 2703)
+	assert_eq(pa.registro.passos, 2267)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
 
 
-## Torres nos pontos 0 e 3 e a primeira onda chamada, sem tropas; 2000 passos.
+## Mudou no #202: cada torre alcança uma rota só, e a onda 1 vem só pela rota B. Antes torres nos
+## pontos 0 e 3 (que alcançavam a rota B); depois uma torre no ponto 2, junto à rota B, evoluída duas
+## vezes no começo (300 + 150 + 300 de Ouro, dos 1000 iniciais).
+## Mudou no #208: com 500 de Ouro cabem a torre e uma evolução (300 + 150); antes evoluída duas vezes. A
+## primeira onda chamada, sem tropas; 2000 passos ou até o fim.
+## Mudou no #250: com 750 de Ouro cabem a torre e as duas evoluções (300 + 150 + 300); antes evoluída uma
+## vez, com a segunda evolução recusada por falta de Ouro; depois evoluída duas vezes, com o Ouro em 0 e
+## outra torre (no ponto 0) recusada por falta de Ouro.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var acoes: Array[Dictionary] = [
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(0), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(3), Recusa.NENHUMA) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
 	]
+	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+		acoes.append({ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) })
+	acoes.append_array([
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 0) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.SEM_OURO) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
+	])
 	Roteiro.rodar(partida, 2000, acoes)
 	return partida
 
 
-func test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel() -> void:
+## Âncora do que a torre sozinha faz hoje na fase real: atira, fere e a partida é reproduzível. Que a
+## flecha abate e o abate é creditado à torre é regra do núcleo, provada com fichas de fábrica em
+## `nucleo/sistemas/test_disparo_da_torre.gd` (`test_cada_flecha_tira_10_e_o_inimigo_morre_com_a_decima`).
+## Mudou no #209: antes `test_praia_com_torres_abate_pelas_flechas_e_e_reproduzivel`; com inimigos de 25%
+## mais vida a torre evoluída uma vez não abate mais ninguém da onda 1.
+## Mudou no #250: com 750 de Ouro a torre evolui duas vezes e volta a abater (6 da onda 1).
+func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	var a := _praia_com_torres()
 	var b := _praia_com_torres()
-	assert_eq(a.relogio.passo, 2000)
-	assert_gt(a.registro.abates, 0)
+	assert_gt(a.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0, "a torre fere")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
-	assert_eq(a.registro.valor_de("torres construídas"), "2")
+	assert_eq(a.registro.valor_de("torres construídas"), "1")
+	assert_eq(a.registro.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE)
+	# Âncoras de regressão. Mudou no #202 (torre com metade do raio e do ataque, uma rota por torre):
+	# antes torres nos pontos 0 e 3, em curso no passo 2000 com 12 vidas, 16 abates da torre e
+	# chegadas "0, 8, 0"; depois uma torre no ponto 2 evoluída duas vezes: em curso no passo 2000, 4
+	# vidas, 6 abates da torre, 1014,5 de dano da torre e chegadas "0, 16, 0".
+	# Mudou no #208: a torre evolui uma vez só (o Ouro inicial passou de 1000 para 500): com uma flecha a
+	# menos por disparo, dano da torre, antes 1014,5, depois 703,6; o resto igual (em curso no passo 2000,
+	# 4 vidas, 6 abates da torre, chegadas "0, 16, 0").
+	# Mudou no #209: inimigos com 25% mais de vida; antes 6 abates e 703,6 de dano (1014,5 era antes do
+	# #208, com duas evoluções), depois 0 abates e 656,4 de dano. Sem abate, os 20 que chegam pela rota B
+	# tiram as 20 vidas: antes em curso no passo 2000 com 4 vidas e chegadas "0, 16, 0", depois derrota no
+	# passo 1770 com 0 vidas e chegadas "0, 20, 0".
+	# Mudou no #250: com 750 de Ouro a torre evolui duas vezes (a terceira flecha) e os inimigos passam
+	# 40% mais rápido pelo raio dela. Evoluções, antes 1, depois 2; abates da torre, antes 0, depois 6;
+	# dano da torre, antes 656,4, depois 750,0 (os 6 abatidos, 125 de vida cada); continua derrota com 0
+	# vidas e chegadas "0, 20, 0", mais cedo: antes no passo 1770, depois no 1729.
+	# Mudou em 12/12/2026, pedido do John (#264): torre com ataque e raio 50% maiores (11,25 por flecha,
+	# raio 6,75 na base). Deixa de ser derrota: antes derrota no passo 1729 com 0 vidas, depois em curso no
+	# passo 2000 (fim do roteiro) com 2 vidas; abates da torre, antes 6, depois 14; dano da torre, antes
+	# 750,0, depois 1983,2; chegadas, antes "0, 20, 0", depois "0, 18, 0".
+	assert_eq(a.estado, Partida.Estado.EM_CURSO)
+	assert_eq(a.relogio.passo, 2000)
+	assert_eq(a.vidas, 2)
+	assert_eq(a.registro.abates, 14)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1983.2")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

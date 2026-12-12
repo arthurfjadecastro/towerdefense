@@ -3,15 +3,24 @@ extends GutTest
 # (R1, #118; desenho do Marco 1, seção 12). Não fixa quem ganha nem número de balanceamento: fixa
 # que a partida termina, sem erro, que duas execuções (o roteiro e o replay da lista de comandos
 # dele) são iguais e que o registro é coerente. Lê os `.tres` da fase, por isso mora em `testes/dados`.
+# Mudou no #202: o fluxo roda na fase de ensaio (`FaseDeEnsaio`, a praia com vidas que não acabam),
+# para atravessar as dez ondas qualquer que seja o equilíbrio; quem ganha na fase real é a âncora do
+# fim do arquivo.
 
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 const LIMITE_DE_PASSOS := 30000
 ## A primeira onda é chamada aos 30 s, com as tropas já a caminho dos pontos.
 const PASSO_DA_PRIMEIRA_ONDA := 600
 ## O roteiro olha o saldo e gasta a cada 5 s de partida.
 const GASTAR_A_CADA := 100
-# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a travessia, as torres) é comum com o
+## Para onde vai a tropa da ordem de movimento, se ela já não defende nessa rota (a rota C).
+const ROTA_DA_ORDEM := 2
+## As tropas compradas e mandadas na montagem da defesa: duas por rota do começo.
+const TROPAS_DA_MONTAGEM := 4
+# O resto do roteiro (onde ficam as tropas, ondas antecipadas, a ordem de movimento, as torres) é comum com o
 # teste da tela e mora em `Roteiro`.
 
 
@@ -26,6 +35,8 @@ class Jogada:
 	## marcha ela ficou sem andar.
 	var passo_da_ordem := -1
 	var chegou := -1
+	## Quem recebeu a ordem e para onde (`Roteiro.escolher_a_ordem`); nula até a onda da ordem.
+	var ordem: Roteiro.OrdemDeMovimento
 	var sem_andar := 0
 	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
 	## flecha que já estava no ar na hora da ordem (#156: em marcha ela não é atacada).
@@ -63,45 +74,59 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 	return lista
 
 
-## Três torres, e em cada rota uma tropa de 3 infantarias na frente e uma de 2 arqueiros atrás
-## (930 de Comida); o reforço fica no preset 1.
+## A primeira torre (300 dos 500 de Ouro) e, nas rotas do começo, uma tropa de 3 infantarias na frente
+## e uma de 2 arqueiros atrás (620 dos 700 de Comida); o reforço fica no preset 1. Mudou no #208: antes
+## as três torres e as tropas nas três rotas (900 de Ouro e 930 de Comida, dos 1000 de cada).
+## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
+## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre fica recusada
+## por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
+## Mudou no #252: antes cada tropa era comprada para o ponto pela regra que escolhia antes o ponto das
+## próximas compras (retirada no #252, ver o desenho); depois cada tropa é comprada e mandada para o
+## ponto no mesmo passo.
 func _montar_a_defesa(p: Partida) -> void:
-	for ponto: int in Roteiro.PONTOS_DE_TORRE:
-		assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
-	for rota in 3:
-		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
-		assert_eq(p.comprar_tropa(_lista([_inf(), _inf(), _inf()])), Recusa.NENHUMA)
-		assert_eq(p.mover_bandeira(Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
-		assert_eq(p.comprar_tropa(_lista([_arq(), _arq()])), Recusa.NENHUMA)
+	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
+	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
+	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+		assert_eq(p.evoluir_torre(primeira), Recusa.NENHUMA)
+	assert_eq(p.recusa_de_construir_torre(Roteiro.PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
+	for rota: int in Roteiro.ROTAS_DO_COMECO:
+		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_inf(), _inf(), _inf()]), Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
+		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_arq(), _arq()]), Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
 	assert_eq(p.salvar_preset(0, _lista([_inf(), _inf(), _arq(), _arq()])), Recusa.NENHUMA)
 
 
-## Gasta o que tem: evolui a torre de menor nível enquanto o Ouro dá; reforça com o preset (ou com
-## Repetir, alternando) a rota com menos unidades vivas, levando a bandeira à frente dela.
+## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
+## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
+## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
+## reforço para a frente dela. Mudou no #252: antes o reforço era comprado para a frente
+## dela pela regra que escolhia antes o ponto das próximas compras (retirada no #252); depois o reforço
+## é comprado e mandado, no mesmo passo.
 func _gastar(p: Partida) -> void:
-	var torre := Roteiro.torre_a_evoluir(p)
-	while torre != null:
-		assert_eq(p.evoluir_torre(torre.ponto), Recusa.NENHUMA)
-		torre = Roteiro.torre_a_evoluir(p)
+	var ponto := Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
+	while ponto >= 0:
+		if p.torres.no_ponto(ponto) == null:
+			assert_eq(p.construir_torre(ponto), Recusa.NENHUMA)
+		else:
+			assert_eq(p.evoluir_torre(ponto), Recusa.NENHUMA)
+		ponto = Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
-	if not p.tropas.no_mesmo_ponto(p.bandeira, p.mapa.posicao_mais_proxima(frente)):
-		assert_eq(p.mover_bandeira(frente), Recusa.NENHUMA)
 	if Roteiro.reforco_por_repetir(p):
-		assert_eq(p.repetir_ultima_tropa(), Recusa.NENHUMA)
+		assert_eq(p.comprar_a_ultima_tropa(), Recusa.NENHUMA)
 	else:
 		assert_eq(p.comprar_preset(0), Recusa.NENHUMA)
+	assert_eq(TropaNoPonto.mandar_a_comprada(p, frente), Recusa.NENHUMA)
 
 
 ## Joga a praia até o fim (ou até o limite de passos). Sem defesa, só chama e antecipa as ondas nos
-## mesmos momentos.
-func _jogar(com_defesa: bool) -> Jogada:
+## mesmos momentos. Sem `fase`, a de ensaio.
+func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 	var inicio := Time.get_ticks_msec()
 	var j := Jogada.new()
-	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var p := Partida.new(fase if fase != null else FaseDeEnsaio.praia())
 	j.partida = p
-	var travessia: Tropa = null
+	var mandada: Tropa = null
 	var flechas_da_ordem: Array[Projetil] = []
 	for n in LIMITE_DE_PASSOS:
 		if not p.em_curso():
@@ -115,32 +140,38 @@ func _jogar(com_defesa: bool) -> Jogada:
 			assert_eq(p.antecipar_onda(origem), Recusa.NENHUMA)
 		if com_defesa and n % GASTAR_A_CADA == 0 and n > 0:
 			_gastar(p)
-		if com_defesa and j.passo_da_ordem < 0 and p.ondas.iniciadas == Roteiro.ONDA_DA_TRAVESSIA:
-			travessia = p.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
-			assert_not_null(travessia, "a tropa da travessia está viva na onda %d" % Roteiro.ONDA_DA_TRAVESSIA)
-			assert_eq(p.mover_tropa(Roteiro.TROPA_DA_TRAVESSIA, Roteiro.ponto_da_rota(p, 2, Roteiro.ATRAS)), Recusa.NENHUMA)
-			j.passo_da_ordem = n
-			flechas_da_ordem = _flechas_contra(p, travessia)
-		var em_marcha := travessia != null and j.chegou < 0 and not p.tropas.esta_no_ponto(travessia)
-		var antes := p.mapa.ponto_de(travessia.posicao) if em_marcha else Vector2.ZERO
-		var vida_antes := _vida_de(travessia) if em_marcha else 0.0
+		if com_defesa and j.ordem == null and p.ondas.iniciadas == Roteiro.ONDA_DA_ORDEM:
+			j.ordem = Roteiro.escolher_a_ordem(p, ROTA_DA_ORDEM, _comprar_a_tropa_da_ordem.bind(p))
+			if j.ordem.nao_dada == "":
+				mandada = p.tropas.por_id(j.ordem.tropa)
+				assert_eq(p.mover_tropa(j.ordem.tropa, Roteiro.ponto_da_rota(p, j.ordem.rota, Roteiro.ATRAS)), Recusa.NENHUMA)
+				j.passo_da_ordem = n
+				flechas_da_ordem = _flechas_contra(p, mandada)
+		var em_marcha := mandada != null and j.chegou < 0 and not p.tropas.esta_no_ponto(mandada)
+		var antes := p.mapa.ponto_de(mandada.posicao) if em_marcha else Vector2.ZERO
+		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
 		var ainda_no_ar := flechas_da_ordem.filter(func(f: Projetil) -> bool: return p.projeteis.em_voo.has(f))
 		p.avancar_passo()
 		if em_marcha:
-			if p.mapa.ponto_de(travessia.posicao).is_equal_approx(antes):
+			if p.mapa.ponto_de(mandada.posicao).is_equal_approx(antes):
 				j.sem_andar += 1
-			var perdida := vida_antes - _vida_de(travessia)
+			var perdida := vida_antes - _vida_de(mandada)
 			if perdida > 0.0:
 				j.vida_perdida_em_marcha += perdida
 				if ainda_no_ar.is_empty():
 					j.perdas_sem_flecha_da_ordem += 1
-			if p.tropas.esta_no_ponto(travessia):
+			if p.tropas.esta_no_ponto(mandada):
 				j.chegou = p.relogio.passo
 		j.conferencia.depois_do_passo(p)
 		if p.ondas.iniciadas > j.resumos.size():
 			j.resumos.append(Roteiro.resumo_do_estado(p))
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	return j
+
+
+## A compra da ordem de movimento sem tropa viva: `Roteiro.TROPA_DA_ORDEM`, se a Comida der.
+static func _comprar_a_tropa_da_ordem(p: Partida) -> bool:
+	return Roteiro.cabe_a_tropa_da_ordem(p) and p.comprar_tropa(Roteiro.tropa_da_ordem()) == Recusa.NENHUMA
 
 
 ## As flechas no ar contra unidades da tropa.
@@ -168,7 +199,7 @@ func _jogada_com_defesa() -> Jogada:
 
 
 func _repetir_os_comandos(comandos: Array[Comando]) -> Partida:
-	var p := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var p := Partida.new(FaseDeEnsaio.praia())
 	_resumos_do_replay = []
 	var depois := func(q: Partida) -> void:
 		if q.ondas.iniciadas > _resumos_do_replay.size():
@@ -186,28 +217,50 @@ func test_a_partida_com_defesa_termina_antes_do_limite() -> void:
 
 
 func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
-	var r := _jogada_com_defesa().partida.registro
-	assert_eq(r.torres_construidas, 3)
-	assert_gt(r.evolucoes_de_torre, 0)
+	var p := _jogada_com_defesa().partida
+	var r := p.registro
+	var torres := Roteiro.torres_dos_comandos(p)
+	gut.p("torres: %s; compras de tropa %d; Comida e Ouro por abate %d e %d, por antecipação %d e %d" % [
+			", ".join(torres.textos), r.tropas_compradas, r.comida_por_abate, r.ouro_por_abate,
+			r.comida_por_antecipacao, r.ouro_por_antecipacao])
+	# Mudou no #208: antes as três torres no começo (`torres_construidas` = 3); depois a primeira no
+	# começo e a segunda com o Ouro dos abates (a terceira não chega: o Ouro da fase não paga).
+	# Mudou no #209: a segunda torre sai com o Ouro dos abates e das antecipações, agora das ondas 2 a 9
+	# (`Roteiro.ANTECIPADAS`): sem elas, com tropas mais fracas e inimigos mais fortes, o Ouro não pagava.
+	# Mudou no #250: com 750 de Ouro a primeira torre sai do começo evoluída duas vezes, todo o Ouro
+	# inicial, para a segunda continuar vindo dos abates; antes ela saía no passo 9800, depois no 4200, e a
+	# terceira também sai (no 9000).
+	assert_gt(r.torres_construidas, 1, "mais de uma torre construída")
+	assert_gt(torres.construidas_depois, 0, "torre construída no meio da partida, com o Ouro dos abates")
+	assert_gt(r.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "torre evoluída durante a partida, além da montagem")
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
 	assert_gt(r.compras_por_repetir, 0)
-	assert_gt(r.movimentos_da_bandeira, 0)
-	assert_eq(r.ordens_de_movimento, 1)
+	# Mudou no #252: saiu a regra que escolhia antes o ponto das próximas compras; cada tropa que o roteiro
+	# compra é mandada ao ponto dela. Antes a linha do registro dessa regra > 0 e ordens de movimento = 1
+	# (só a da onda da ordem); depois uma ordem por tropa da montagem e por reforço, mais a da onda da
+	# ordem (a tropa comprada na hora para ela, se houver, recebe só essa).
+	assert_eq(r.ordens_de_movimento, TROPAS_DA_MONTAGEM + r.compras_por_preset + r.compras_por_repetir + 1)
 	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)
 
 
 func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 	var j := _jogada_com_defesa()
+	assert_not_null(j.ordem, "a onda da ordem chegou")
+	if j.ordem == null:
+		return
+	assert_eq(j.ordem.nao_dada, "", "a ordem de movimento não foi dada: %s" % j.ordem.nao_dada)
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
 	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
 	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha que já estava no ar na ordem")
-	gut.p("travessia: ordem no passo %d, chegada no %d, vida perdida na marcha %s" % [j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
-	var tropa := j.partida.tropas.por_id(Roteiro.TROPA_DA_TRAVESSIA)
+	gut.p("ordem de movimento: tropa %d (%s) para a rota %d, no passo %d, chegada no %d, vida perdida na marcha %s" % [
+			j.ordem.tropa, "comprada na hora" if j.ordem.comprada else "a viva mais antiga", j.ordem.rota,
+			j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
+	var tropa := j.partida.tropas.por_id(j.ordem.tropa)
 	if tropa != null:
-		assert_eq(tropa.ponto_de_defesa.rota, 2)
+		assert_eq(tropa.ponto_de_defesa.rota, j.ordem.rota, "a tropa defende a rota de destino")
 
 
 ## A segunda execução é o replay: a partida roda de novo do zero, só com a lista de comandos gravada
@@ -247,23 +300,94 @@ func _jogada_sem_defesa() -> Jogada:
 	return _sem_defesa
 
 
-## A partida com defesa vence sem perder vida: a conferência dela não exercita chegadas nem derrota.
+## Na fase de ensaio as duas partidas vencem (as vidas não acabam). O ramo da derrota é conferido na
+## âncora do equilíbrio, com a fase real.
 func test_o_registro_e_coerente_na_partida_com_defesa() -> void:
 	var j := _jogada_com_defesa()
 	j.conferencia.conferir(self, j.partida)
 	assert_eq(j.partida.registro.inicio_das_ondas.size(), 10)
 
 
-## A sem defesa perde: confere chegadas, vidas por rota e por onda e o ramo da derrota.
+## A sem defesa deixa passar inimigos: confere chegadas e vidas por rota e por onda.
 func test_o_registro_e_coerente_na_partida_sem_defesa() -> void:
 	var j := _jogada_sem_defesa()
 	assert_gt(Roteiro.Conferencia.soma(j.partida.registro.chegadas_por_rota), 0, "houve chegadas")
 	j.conferencia.conferir(self, j.partida)
 
 
+## Mudou no #202: na fase de ensaio nenhuma das duas chega a zero vidas; antes "sem defesa termina em
+## derrota" e "com defesa termina com mais vidas", depois as dez ondas nas duas e a comparação das vidas
+## perdidas.
 func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
 	var com := _jogada_com_defesa().partida
 	var sem := _jogada_sem_defesa().partida
-	assert_eq(sem.estado, Partida.Estado.DERROTA)
+	assert_eq(sem.ondas.iniciadas, 10, "sem defesa as dez ondas também começam")
+	assert_false(sem.em_curso(), "e a partida sem defesa termina")
+	var perdidas_com := com.fase.vidas - com.vidas
+	var perdidas_sem := sem.fase.vidas - sem.vidas
+	assert_gt(perdidas_sem, 0, "sem defesa perde vidas")
 	assert_gt(com.registro.abates, sem.registro.abates)
-	assert_gt(com.vidas, sem.vidas)
+	assert_lt(perdidas_com, perdidas_sem, "com defesa perde menos vidas")
+	gut.p("vidas perdidas: com defesa %d, sem defesa %d" % [perdidas_com, perdidas_sem])
+
+
+## O equilíbrio é âncora, não estrutura (#202): o mesmo roteiro na fase REAL. Regrave a cada história
+## que mexer em números (torre, economia, ondas, tropas, inimigos). Desde 12/12/2026 (#264) ela termina em
+## vitória e confere o ramo da vitória do registro; o da derrota fica com a partida sem defesa.
+func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
+	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
+	var p := j.partida
+	var r := p.registro
+	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' vidas perdidas por onda '%s' evoluções %d" % [
+			r.valor_de("resultado"), r.passos, p.vidas, p.ondas.iniciadas, r.valor_de("abates por fonte"),
+			r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
+	j.conferencia.conferir(self, p)
+	# Mudou no #202: torre com metade do raio e do ataque; antes vitória com 20 vidas no passo 14887;
+	# depois derrota na onda 3 no passo 4078. Antes 10 ondas, 537 abates ("23, 298, 0, 216") e nenhuma
+	# vida perdida; depois 3 ondas, 58 abates ("29, 19, 0, 10": 10 da torre) e as vidas perdidas por
+	# onda "0, 15, 4, 1" (a posição 0 é fora de onda): a onda 1, 30 infantarias pela rota B, já tira 15.
+	# Mudou no #208: economia com 700 de Comida e 500 de Ouro, sem renda e com o abate pela metade; o
+	# roteiro começa com uma torre (evoluída no passo 100) e tropas nas rotas B e A (620 de Comida), antes
+	# três torres e tropas nas três rotas (930). Continua derrota, mais cedo: passo, antes 4078, depois
+	# 3168; ondas, antes 3, depois 2; abates, antes 58 ("29, 19, 0, 10"), depois 21 ("10, 4, 0, 7": 7 da
+	# torre); vidas perdidas por onda, antes "0, 15, 4, 1", depois "0, 17, 3" (a onda 1 tira 17).
+	# Mudou no #209: tropas mais fracas (infantaria e arqueiro −10%, cavalaria −20% em vida e ataque) e
+	# inimigos com +25%; o roteiro passou a antecipar as ondas 2 a 9 (antes 3, 6 e 9), e a onda 2 começa
+	# antecipada no passo 1800. Continua derrota, mais cedo: passo, antes 3168, depois 2620; ondas, 2 como
+	# antes; abates, antes 21 ("10, 4, 0, 7"), depois 8 ("2, 3, 0, 3": 3 da torre); vidas perdidas por
+	# onda, antes "0, 17, 3", depois "0, 20" (a onda 1 tira as 20). Só com os dados novos, sem mexer no
+	# roteiro, dava o mesmo passo 2620 e "0, 20", com abates "1, 2, 0, 2".
+	# Conferido no #207 (decisão #240, opção C, blocos misturados na velocidade do mais lento): não
+	# muda, antes e depois derrota no passo 2620, 2 ondas, "2, 3, 0, 3" e "0, 20". A partida acaba na
+	# onda 2, e as ondas 1 e 2 têm um grupo por rota: os blocos delas são os mesmos de antes.
+	# Mudou no #250: todos 40% mais rápidos, abate em dobro e 1050 de Comida e 750 de Ouro no começo; o
+	# roteiro passou a evoluir a primeira torre duas vezes no começo (`Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE`),
+	# antes uma vez no passo 100. Continua derrota na onda 2, mais tarde: passo, antes 2620, depois 2881;
+	# abates, antes 8 ("2, 3, 0, 3": 3 da torre), depois 18 ("5, 7, 0, 6": 6 da torre); vidas perdidas por
+	# onda, antes "0, 20", depois "0, 19, 1" (a onda 2 tira a última); evoluções, antes 1, depois 2. Só com
+	# os dados novos, sem mexer no roteiro, dava derrota no passo 2579, com abates "6, 6, 0, 4" e 2
+	# evoluções (a segunda torre saía no passo 100 com o Ouro do começo).
+	# Mudou em 12/12/2026, pedido do John (#264): torre com ataque e raio 50% maiores, abate rendendo 50%
+	# mais, vagas em fila na rota (decisão #232) e contra-ataque (#237). Continua derrota, mais tarde e na
+	# onda 3: passo, antes 2881, depois 3167; ondas, antes 2, depois 3; abates, antes 18 ("5, 7, 0, 6": 6
+	# da torre), depois 41 ("7, 9, 0, 25": 25 da torre); vidas perdidas por onda, antes "0, 19, 1", depois
+	# "0, 9, 11"; evoluções, antes 2, depois 3.
+	# Mudou em 12/12/2026, pedido do John (#264, parte 1): cada linha nas suas fileiras do bloco (cavalaria
+	# na frente, infantaria no meio, arqueiros atrás), o arqueiro só bloqueia sem corpo a corpo vivo na tropa,
+	# o arqueiro da tropa em marcha para e atira no raio e o arqueiro inimigo mira tropa em marcha.
+	# Passa de derrota a vitória: resultado, antes derrota no passo 3167, na onda 3, depois vitória no
+	# passo 13362, com as 10 ondas e 18 vidas; abates, antes 41 ("7, 9, 0, 25"), depois 535 ("71, 324,
+	# 0, 140": os arqueiros, que agora atiram andando e de trás da linha, dão 324); vidas perdidas por
+	# onda, antes "0, 9, 11", depois "0, 2"; evoluções, antes 3, depois 6. O ramo da derrota do
+	# registro segue conferido nas partidas sem defesa (test_o_registro_e_coerente_na_partida_sem_defesa).
+	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
+	# Continua vitória nas 10 ondas, mas apertada: passo, antes 13362, depois 13249; vidas, antes 18,
+	# depois 2; abates, antes 535 ("71, 324, 0, 140"), depois 519 ("64, 271, 0, 184"); vidas perdidas
+	# por onda, antes "0, 2", depois "0, 6, 8, 4". Evoluções, 6, não mudam.
+	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	assert_eq(r.passos, 13249)
+	assert_eq(p.vidas, 2)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "64, 271, 0, 184")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 6, 8, 4")
+	assert_eq(r.evolucoes_de_torre, 6)

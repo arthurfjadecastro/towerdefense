@@ -54,8 +54,9 @@ func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 
 ## Um passo de quem está fora do caminho e não está bloqueado: com presa, em linha reta até o
 ## contato com ela; sem presa, em linha reta de volta ao ponto do caminho em `s`, de onde saiu,
-## e, chegando, volta ao caminho (segue no passo seguinte). Na velocidade dele. `unidade_por_id`
-## é o índice do passo, só para consulta.
+## e, chegando, volta ao caminho (segue no passo seguinte). Fora do caminho vale a velocidade da
+## ficha dele: quem sai do bloco para atacar corre na própria velocidade; a de marcha (a do bloco, a
+## do mais lento, #207) só vale no caminho. `unidade_por_id` é o índice do passo, só para consulta.
 func mover(inimigos: Array[Inimigo], unidade_por_id: Dictionary) -> void:
 	for inimigo in inimigos:
 		if not inimigo.fora_da_rota or inimigo.bloqueador != 0:
