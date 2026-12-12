@@ -202,6 +202,42 @@ func test_tropa_mandada_de_volta_ao_portao_entra_na_arrumacao() -> void:
 	assert_eq(tropas.ancora(na_rota), Vector2(5.5, -2.5))
 
 
+## Uma vaga das fileiras da frente (a 4) liberada é reocupada pela próxima mandada ao portão, no mesmo lugar.
+func test_no_portao_a_vaga_4_liberada_e_reocupada_pela_proxima() -> void:
+	var portao := Posicao.no_castelo(mapa.portao)
+	var esperando: Array[Tropa] = []
+	for _i in 6:
+		esperando.append(_mandar(portao))
+	tropas.definir_ponto(esperando[4], Posicao.na_rota(0, 10.0))
+	var nova := _mandar(portao)
+	nova.posicao = portao.copia()
+	assert_eq(nova.vaga, 4)
+	assert_eq(tropas.ancora(nova), Vector2(5.5, -2.5))
+	assert_eq(esperando[5].vaga, 5, "as outras não trocam")
+
+
+## Revisão do #252: num ponto do castelo longe do portão (a mais da distância de mesmo ponto), as vagas
+## ficam como antes do #252, com as fileiras para trás: em (0, −4), a vaga 3 fica em (0, −1,5).
+func test_num_ponto_do_castelo_longe_do_portao_as_fileiras_vao_para_tras() -> void:
+	_assert_ancoras(_ancoras_no(Posicao.no_castelo(Vector2(0, -4)), 4), [
+		Vector2(0, -4), Vector2(5.5, -4), Vector2(-5.5, -4), Vector2(0, -1.5),
+	])
+
+
+## Revisão do #252: a tropa mandada a um ponto a menos da distância de mesmo ponto do portão entra no
+## grupo de quem espera no portão (pega a menor vaga livre dele) e na arrumação para a frente; a âncora
+## parte do ponto dela, como em toda vaga: em (1, 0), com as vagas 0 a 2 ocupadas, fica em (1, −2,5).
+func test_tropa_mandada_perto_do_portao_entra_na_arrumacao_do_portao() -> void:
+	var portao := Posicao.no_castelo(mapa.portao)
+	for _i in 3:
+		_mandar(portao)
+	var perto := Posicao.no_castelo(Vector2(1, 0))
+	var tropa := _mandar(perto)
+	tropa.posicao = perto.copia()
+	assert_eq(tropa.vaga, 3)
+	assert_eq(tropas.ancora(tropa), Vector2(1, -2.5))
+
+
 func test_a_largura_da_vaga_vem_da_fase() -> void:
 	var fase := Fabrica.fase_de_teste()
 	fase.largura_da_vaga = 8.0

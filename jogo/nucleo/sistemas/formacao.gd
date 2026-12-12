@@ -49,7 +49,7 @@ func deslocamento_da_vaga(vaga: int) -> Vector2:
 	return Vector2(lado, fileira * _fase.profundidade_da_vaga)
 
 
-## Deslocamento local da vaga num ponto do castelo (#252): as fileiras crescem para a frente (y local
+## Deslocamento local da vaga de quem espera no portão (#252): as fileiras crescem para a frente (y local
 ## negativo, rumo às rotas), porque atrás do portão fica o castelo. As vagas das `fileiras` primeiras
 ## ficam como nas rotas, de `vagas_por_fileira` em `vagas_por_fileira`; depois delas, coluna do meio,
 ## uma vaga por fileira, seguindo para a frente.
