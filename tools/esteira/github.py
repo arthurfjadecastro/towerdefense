@@ -148,6 +148,34 @@ class GitHub:
         self._chamar('DELETE', caminho)
 
 
+POR_PAGINA = 100  # as listas pedem 100 itens por página; página cheia: pode haver a seguinte
+TETO_DE_PAGINAS = 20  # como nas outras listas: proteção contra lista sem fim
+
+
+def caminho_dos_commits(gh, pr: int) -> str:
+    """A primeira página dos commits do PR; as seguintes são `&page=N`."""
+    return f'repos/{gh.repo}/pulls/{pr}/commits?per_page={POR_PAGINA}'
+
+
+def todos_os_commits_do_pr(gh, pr: int, primeira_pagina: list | None = None) -> list[dict]:
+    """Todos os commits do PR, do mais antigo ao mais novo, de 100 em 100 (`&page=N` a partir da 2ª,
+    como as outras listas). Para quando uma página vem com menos de 100. O PR do marco passa de 100
+    commits (#261): sem isso, a versão em teste, a origem e a validade da aprovação saíam erradas.
+
+    `primeira_pagina`: a página 1, quando quem chama já a buscou (o painel busca as de todos os PRs
+    num lote só); aí só as seguintes são buscadas. Lentidão ou falha numa página sobe para quem chamou.
+    """
+    caminho = caminho_dos_commits(gh, pr)
+    pagina = list((gh.get(caminho) if primeira_pagina is None else primeira_pagina) or [])
+    commits = list(pagina)
+    for numero in range(2, TETO_DE_PAGINAS + 1):
+        if len(pagina) < POR_PAGINA:
+            break
+        pagina = list(gh.get(f'{caminho}&page={numero}') or [])
+        commits += pagina
+    return commits
+
+
 def repo_do_remoto(url: str) -> str | None:
     """Extrai `owner/repo` de URL https, ssh ou de proxy."""
     url = url.strip()

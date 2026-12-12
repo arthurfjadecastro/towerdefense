@@ -15,7 +15,7 @@ from pathlib import Path
 from tools.esteira.acoes import (PedidoRecusado, RefinoRecusado, aprovar, criar_issue, pedir, refinar,
                                  registrar_decisao, responder)
 from tools.esteira.configurar import configurar
-from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto
+from tools.esteira.github import GitHub, GitHubIndisponivel, repo_do_remoto, todos_os_commits_do_pr
 from tools.esteira.metricas import calcular, formatar
 from tools.esteira.homologacao import RegistroParcial, questionario, registrar
 from tools.esteira.painel import (AVISO_SEM_BUILD, AVISO_SEM_LINK, alertas_de_problemas, aviso_de_coleta, bloqueios, coletar, esperando,
@@ -169,7 +169,7 @@ BRASILIA = timezone(timedelta(hours=-3), 'Brasília')  # fixo: a nuvem roda em U
 
 def _linha_versao(gh, n: int) -> str:
     sha = ((gh.get(f'repos/{gh.repo}/pulls/{n}') or {}).get('head') or {}).get('sha') or ''
-    commits = gh.get(f'repos/{gh.repo}/pulls/{n}/commits?per_page=100') or []
+    commits = todos_os_commits_do_pr(gh, n)
     quando = ultimo_commit_em(commits)
     hora = quando.astimezone(BRASILIA).strftime('%Y-%m-%d %H:%M (Brasília)') if quando else 'data desconhecida'
     return f'Versão em teste: {sha[:7] or "desconhecida"} (último commit em {hora})'
@@ -228,7 +228,7 @@ def _cmd_homologar(gh, args) -> int:
     try:
         historia_do_pr(gh, args.pr)  # recusa PR com mais de uma história, antes de qualquer escrita
         dados_pr = gh.get(f'repos/{gh.repo}/pulls/{args.pr}') or {}
-        origem = origem_do_pr(gh.get(f'repos/{gh.repo}/pulls/{args.pr}/commits?per_page=100') or [],
+        origem = origem_do_pr(todos_os_commits_do_pr(gh, args.pr),
                               autor_pr=(dados_pr.get('user') or {}).get('login'))
         h = Homologacao(pessoa, '', veredito, criterios, comentario,
                         datetime.now(timezone.utc).isoformat())

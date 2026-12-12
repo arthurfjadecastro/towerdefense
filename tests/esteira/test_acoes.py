@@ -336,6 +336,29 @@ class TestVersaoDoAprovar(unittest.TestCase):
         acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
         self.assertEqual(escritas(gh), [MERGE])
 
+    def _com_150_commits(self, quando_aprovou):
+        """#261: 150 commits em duas páginas; o mais novo (12:00) está na segunda."""
+        resp = cenario(comentarios=[comentario_hom('John', JOHN)],
+                       eventos=[evento(ARTHUR, quando=quando_aprovou)],
+                       commits=[commit(quando='2026-12-01T07:00:00Z')] * 100)
+        resp[('GET', f'{R}/pulls/7/commits?per_page=100&page=2')] = (
+            [commit(quando='2026-12-01T08:00:00Z')] * 49 + [commit(quando='2026-12-01T12:00:00Z')])
+        resp[('GET', 'user')] = {'login': JOHN}
+        resp[('PUT', f'{R}/pulls/7/merge')] = {'merged': True}
+        return FakeGitHub(resp, repo=REPO)
+
+    def test_aprovacao_antes_do_commit_mais_novo_da_pagina_2_nao_vale(self):
+        gh = self._com_150_commits('2026-12-01T09:00:00Z')  # depois da página 1, antes do mais novo
+        r = acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertEqual(escritas(gh), [])
+        self.assertIn('falta', r)
+
+    def test_aprovacao_depois_do_commit_mais_novo_da_pagina_2_vale(self):
+        gh = self._com_150_commits('2026-12-01T12:00:01Z')
+        acoes.aprovar(gh, 7, 'Arthur', True, ambiente={})
+        self.assertIn(f'{R}/pulls/7/commits?per_page=100&page=2', [c for _, c, _ in gh.chamadas])
+        self.assertEqual(escritas(gh), [MERGE])
+
     def test_commit_sem_data_nao_confirma_aprovacao(self):
         sem_data = {'commit': {'author': {'name': 'Arthur'}, 'message': 'x'}}
         resp = cenario(comentarios=[comentario_hom('John', JOHN)], eventos=[evento(ARTHUR)],

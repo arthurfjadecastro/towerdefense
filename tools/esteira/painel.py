@@ -10,7 +10,7 @@ from typing import NamedTuple
 from datetime import date
 from pathlib import Path
 
-from tools.esteira.github import GitHubIndisponivel, GitHubLento
+from tools.esteira.github import GitHubIndisponivel, GitHubLento, caminho_dos_commits, todos_os_commits_do_pr
 from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
@@ -398,16 +398,24 @@ def _autor(pr: dict) -> str | None:
 
 
 def _origens(gh, base: str, p: Painel) -> None:
-    """Lote 2: commits só dos PRs que não foram abertos pelo John (os dele já são do John)."""
+    """Lote 2: commits só dos PRs que não foram abertos pelo John (os dele já são do John).
+
+    A primeira página de todos vai num lote; as seguintes, só dos PRs com mais de 100 commits (#261).
+    Se uma delas ficar lenta, a origem daquele PR fica de fora e o aviso diz."""
     outros = []
     for pr in p.prs:
         if _autor(pr) == JOHN:
             pr['_origem'] = origem_do_pr([], autor_pr=JOHN)
         else:
             outros.append(pr)
-    cs = _lote(gh, [f"{base}/pulls/{pr['number']}/commits?per_page=100" for pr in outros], p, ORIGEM)
-    for pr, commits in zip(outros, cs or []):
-        pr['_origem'] = origem_do_pr(commits or [], autor_pr=_autor(pr))
+    cs = _lote(gh, [caminho_dos_commits(gh, pr['number']) for pr in outros], p, ORIGEM)
+    for pr, primeira in zip(outros, cs or []):
+        try:
+            commits = todos_os_commits_do_pr(gh, pr['number'], primeira_pagina=primeira or [])
+        except GitHubLento:
+            _anotar_falta(p, ORIGEM)
+            continue
+        pr['_origem'] = origem_do_pr(commits, autor_pr=_autor(pr))
 
 
 def _homologacoes(gh, base: str, p: Painel) -> dict[int, list[str]]:

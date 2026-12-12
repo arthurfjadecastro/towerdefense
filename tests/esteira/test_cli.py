@@ -519,6 +519,40 @@ class TestCli(unittest.TestCase):
         self.assertIn('Versão em teste: abcdef1 (último commit em 2026-12-01 09:30 (Brasília))', out)
         self.assertLess(out.index('Versão em teste'), out.index('Torre atira'))
 
+    def test_questionario_versao_em_teste_olha_todos_os_commits(self):
+        """#261: com 150 commits (duas páginas), o último commit é o mais novo de todos."""
+        def c(dia, hora):
+            return {'commit': {'committer': {'date': f'2026-12-{dia:02d}T{hora:02d}:00:00Z'}}}
+        commits = f'{R}/pulls/7/commits?per_page=100'
+        gh = FakeGitHub({
+            ('GET', f'{R}/pulls/7'): {'number': 7, 'body': 'closes #12', 'head': {'sha': 'abcdef1234567'}},
+            ('GET', commits): [c(1, 10)] * 100,
+            ('GET', f'{commits}&page=2'): [c(2, 10)] * 49 + [c(3, 15)],
+            ('GET', f'{R}/issues/12'): {'number': 12, 'body': CORPO}}, repo=REPO)
+        codigo, out = rodar(['questionario', '--pr', '7'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('Versão em teste: abcdef1 (último commit em 2026-12-03 12:00 (Brasília))', out)
+
+    def test_homologar_origem_enxerga_o_john_na_segunda_pagina(self):
+        """#261: num PR comum, um `Feito-por: John` na página 2 dos commits faz o PR ser do John."""
+        with tempfile.TemporaryDirectory() as d:
+            arq = os.path.join(d, 'r.json')
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'criterios': {'Torre atira': 'sim'}, 'comentario': 'ok', 'veredito': 'homologo'}, f)
+            commits = f'{R}/pulls/7/commits?per_page=100'
+            arthur = {'commit': {'author': {'name': 'ravin'}, 'message': 'x'}}
+            john = {'commit': {'author': {'name': 'Claude'}, 'message': 'x\n\nFeito-por: John'}}
+            gh = FakeGitHub({
+                ('GET', f'{R}/pulls/7'): {'number': 7, 'head': {'sha': 'abcdef1', 'ref': 'processo/x'},
+                                          'user': {'login': 'arthurfjadecastro'}},
+                ('GET', commits): [arthur] * 100,
+                ('GET', f'{commits}&page=2'): [arthur] * 49 + [john]}, repo=REPO)
+            codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'John', '--respostas', arq,
+                                 '--sha', 'abcdef1'], gh)
+        self.assertEqual(codigo, 0)
+        self.assertIn('só o Arthur homologa trabalho do John', out)
+        self.assertNotIn(('POST', f'{R}/issues/7/labels', {'labels': ['homologado']}), gh.chamadas)
+
     def test_homologar_arquivo_ruim(self):
         gh = FakeGitHub({}, repo=REPO)
         codigo, out = rodar(['homologar', '--pr', '7', '--pessoa', 'Arthur',

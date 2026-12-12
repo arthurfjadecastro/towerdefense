@@ -425,3 +425,59 @@ class TestLimiteDeLista(unittest.TestCase):
         f.get_varios(['b', 'c'], limite=25)
         f.get('d')
         self.assertEqual(getattr(f, 'limites', None), {'a': 25, 'b': 25, 'c': 25, 'd': None})
+
+
+COMMITS = 'repos/a/b/pulls/7/commits?per_page=100'
+
+
+def _commits(n, inicio=0):
+    return [{'sha': f'c{k}', 'commit': {'message': 'x'}} for k in range(inicio, inicio + n)]
+
+
+class TestTodosOsCommitsDoPr(unittest.TestCase):
+    """#261: o PR do marco passa de 100 commits; a leitura pagina de 100 em 100 (`&page=N`)."""
+
+    def _gh(self, paginas):
+        r = {('GET', COMMITS): paginas[0]}
+        for n, pagina in enumerate(paginas[1:], 2):
+            r[('GET', f'{COMMITS}&page={n}')] = pagina
+        return FakeGitHub(r, repo='a/b')
+
+    def test_menos_de_100_le_uma_pagina_so(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(99)])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7)), 99)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS])
+
+    def test_150_commits_em_duas_paginas(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), _commits(50, 100)])
+        todos = todos_os_commits_do_pr(gh, 7)
+        self.assertEqual([c['sha'] for c in todos], [f'c{k}' for k in range(150)])
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS, f'{COMMITS}&page=2'])
+
+    def test_pagina_cheia_segue_e_vazia_para(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), _commits(100, 100), []])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7)), 200)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [COMMITS, f'{COMMITS}&page=2', f'{COMMITS}&page=3'])
+
+    def test_sem_resposta_e_lista_vazia(self):
+        from esteira.github import todos_os_commits_do_pr
+        self.assertEqual(todos_os_commits_do_pr(FakeGitHub(repo='a/b'), 7), [])
+
+    def test_primeira_pagina_ja_lida_nao_e_buscada_de_novo(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([None, _commits(50, 100)])
+        todos = todos_os_commits_do_pr(gh, 7, primeira_pagina=_commits(100))
+        self.assertEqual(len(todos), 150)
+        self.assertEqual([c for _, c, _ in gh.chamadas], [f'{COMMITS}&page=2'])
+        gh = self._gh([None])
+        self.assertEqual(len(todos_os_commits_do_pr(gh, 7, primeira_pagina=_commits(3))), 3)
+        self.assertEqual(gh.chamadas, [])
+
+    def test_lentidao_na_pagina_seguinte_sobe(self):
+        from esteira.github import todos_os_commits_do_pr
+        gh = self._gh([_commits(100), GitHubLento(LENTO)])
+        with self.assertRaises(GitHubLento):
+            todos_os_commits_do_pr(gh, 7)

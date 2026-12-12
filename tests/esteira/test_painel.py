@@ -1723,7 +1723,7 @@ class TestCorteDasSubIssues(unittest.TestCase):
 
 
 # ---------- #194, rodada de consertos: paginação e issues do marco lentas ----------
-from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DO_MARCO,  # noqa: E402
+from tools.esteira.painel import (ESTRUTURA, ISSUES_ABERTAS, ISSUES_DO_MARCO, ORIGEM,  # noqa: E402
                                   O_QUE_PODE_FALTAR, PEDIDOS, PRS_ABERTOS, ALERTAS_DE_ETIQUETAS)
 
 
@@ -1794,6 +1794,27 @@ class TestPaginacao(unittest.TestCase):
         # o corte das sub_issues vale para quem veio da página 2
         self.assertIn(f'{R}/issues/57/sub_issues?per_page=100', cs)
         self.assertNotIn(f'{R}/issues/58/sub_issues?per_page=100', cs)
+
+    def _pr_com_150_commits(self, pagina_2):
+        commits = f'{R}/pulls/7/commits?per_page=100'
+        return {('GET', f'{R}/pulls?state=open&per_page=100'): [{**pr(7), 'user': {'login': ARTHUR}}],
+                ('GET', commits): [commit('ravin') for _ in range(100)],
+                pagina(commits, 2): pagina_2,
+                ('GET', f'{R}/issues/7/comments?per_page=100'): []}
+
+    def test_origem_enxerga_o_john_na_segunda_pagina_dos_commits(self):
+        """#261: o PR do marco passa de 100 commits; o `Feito-por: John` pode estar na página 2."""
+        segunda = [commit('ravin') for _ in range(49)] + [commit('Claude', 'Ouro +30%\n\nFeito-por: John')]
+        p, cs = self._coleta(self._pr_com_150_commits(segunda))
+        self.assertIn(f'{R}/pulls/7/commits?per_page=100&page=2', cs)
+        self.assertEqual(p.prs[0]['_origem'], 'john')
+        self.assertEqual(p.faltou, [])
+
+    def test_commits_da_segunda_pagina_lentos_deixam_a_origem_de_fora(self):
+        p, _ = self._coleta(self._pr_com_150_commits(GitHubLento('GitHub lento; tente de novo')))
+        self.assertIsNone(p.erro)
+        self.assertNotIn('_origem', p.prs[0])
+        self.assertIn(ORIGEM, p.faltou)
 
     def test_pagina_seguinte_lenta_fica_o_que_ja_veio(self):
         p, _ = self._coleta({ABERTAS: _issues(100), pagina(ABERTAS[1], 2): GitHubLento('GitHub lento; tente de novo')})

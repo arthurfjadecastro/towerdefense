@@ -3,7 +3,7 @@ import os
 import re
 from datetime import datetime, timezone
 
-from tools.esteira.github import GitHubIndisponivel
+from tools.esteira.github import GitHubIndisponivel, todos_os_commits_do_pr
 from tools.esteira.homologacao import (PESSOA_DA_CONTA, RegistroParcial, _conta_atual, _remover_label,
                                        da_equipe, dados_da_equipe, ler_homologacoes, login_do_autor)
 from tools.esteira.pedidos import (MARCADOR_DECISAO, Resposta, _canonico, dependencias, estado,
@@ -80,7 +80,7 @@ def aprovar(gh, pr: int, pessoa: str, local: bool, ambiente=None) -> str:
         return f'Não encontrei o PR #{pr}.'
     sha = (dados.get('head') or {}).get('sha', '')
     runs = (gh.get(f'{base}/commits/{sha}/check-runs') or {}).get('check_runs', [])
-    commits = gh.get(f'{base}/pulls/{pr}/commits?per_page=100') or []
+    commits = todos_os_commits_do_pr(gh, pr)
     comentarios = gh.get(f'{base}/issues/{pr}/comments?per_page=100') or []
     labels = {l.get('name') for l in dados.get('labels', [])}
     # A marca só vale se veio depois do commit mais novo; sem datas, não dá para conferir.
