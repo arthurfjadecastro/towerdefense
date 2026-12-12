@@ -80,8 +80,9 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 ## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
 ## `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre fica recusada
 ## por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
-## Mudou no #252: antes o ponto de reunião ia a cada ponto e a tropa era comprada; depois cada tropa é comprada e
-## mandada para o ponto no mesmo passo.
+## Mudou no #252: antes cada tropa era comprada para o ponto pela regra que escolhia antes o ponto das
+## próximas compras (retirada no #252, ver o desenho); depois cada tropa é comprada e mandada para o
+## ponto no mesmo passo.
 func _montar_a_defesa(p: Partida) -> void:
 	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
 	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
@@ -97,8 +98,9 @@ func _montar_a_defesa(p: Partida) -> void:
 ## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
 ## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
 ## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
-## reforço para a frente dela. Mudou no #252: antes o ponto de reunião ia à frente dela (se já não estava lá) e
-## o reforço era comprado; depois o reforço é comprado e mandado, no mesmo passo.
+## reforço para a frente dela. Mudou no #252: antes o reforço era comprado para a frente
+## dela pela regra que escolhia antes o ponto das próximas compras (retirada no #252); depois o reforço
+## é comprado e mandado, no mesmo passo.
 func _gastar(p: Partida) -> void:
 	var ponto := Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
 	while ponto >= 0:
@@ -234,10 +236,10 @@ func test_o_roteiro_usa_todos_os_comandos_de_jogo() -> void:
 	assert_gt(r.compras_por_montagem, 0)
 	assert_gt(r.compras_por_preset, 0)
 	assert_gt(r.compras_por_repetir, 0)
-	# Mudou no #252: o roteiro não move mais o ponto de reunião; cada tropa que ele compra é mandada ao ponto dela.
-	# Antes movimentos do ponto de reunião > 0 e ordens de movimento = 1 (só a da onda da ordem); depois uma ordem
-	# por tropa da montagem e por reforço, mais a da onda da ordem (a tropa comprada na hora para ela, se
-	# houver, recebe só essa).
+	# Mudou no #252: saiu a regra que escolhia antes o ponto das próximas compras; cada tropa que o roteiro
+	# compra é mandada ao ponto dela. Antes a linha do registro dessa regra > 0 e ordens de movimento = 1
+	# (só a da onda da ordem); depois uma ordem por tropa da montagem e por reforço, mais a da onda da
+	# ordem (a tropa comprada na hora para ela, se houver, recebe só essa).
 	assert_eq(r.ordens_de_movimento, TROPAS_DA_MONTAGEM + r.compras_por_preset + r.compras_por_repetir + 1)
 	assert_eq(r.antecipacoes, Roteiro.ANTECIPADAS.size())
 	assert_eq(r.antecipacoes_por_toque_duplo, 1)

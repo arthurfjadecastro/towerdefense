@@ -2,8 +2,9 @@ extends GutTest
 # O ajudante `TropaNoPonto` (#252): comprar e mandar no mesmo passo leva a tropa ao ponto pedido, na
 # vaga certa, e as unidades ficam no lugar do bloco depois da chegada; parar no ponto põe uma tropa que
 # já existe parada no ponto, sem ordem nem comando. Os passos e as posições abaixo são os que a tropa
-# levava até o #252, quando os testes punham o ponto de reunião no ponto antes de comprar (os dois
-# caminhos foram comparados lado a lado, passo a passo, antes de a regra sair).
+# levava até o #252, quando os testes compravam a tropa para o ponto pela regra que escolhia antes o
+# ponto das próximas compras (os dois caminhos foram comparados lado a lado, passo a passo, antes de a
+# regra sair; ver o desenho do #252).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")

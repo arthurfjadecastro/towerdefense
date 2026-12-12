@@ -62,10 +62,11 @@ func test_desistir_no_meio() -> void:
 
 ## A primeira tropa espera no portão; a segunda é comprada e mandada para a rota 0 e, depois, a
 ## primeira é mandada para a rota 1.
-## Mudou no #252: antes o ponto de reunião ia para (0, -15) no passo 10 e a segunda compra ia para lá;
-## depois a segunda é comprada e mandada para lá no passo 20. Com a primeira esperando no portão (vaga
-## 0), a segunda nasce na vaga 1 do portão, ao lado (antes nascia na vaga 0, no meio); as posições e as
-## rotas no fim são as mesmas.
+## Mudou no #252: antes a regra que escolhia antes o ponto das próximas compras (retirada no #252, ver
+## o desenho) apontava (0, -15) no passo 10 e a segunda compra ia para lá; depois a segunda é comprada e
+## mandada para lá no passo 20. Com a primeira esperando no portão (vaga 0), a segunda nasce na vaga 1
+## do portão, ao lado (antes nascia no meio do portão). O teste afirma que as duas execuções dão o mesmo
+## registro, os mesmos comandos e as mesmas posições, e as rotas em que as tropas terminam (1 e 0).
 func _roteiro_de_tropas() -> Array[Dictionary]:
 	var infantarias: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.infantaria()]
 	var acoes: Array[Dictionary] = [
@@ -83,7 +84,7 @@ func test_roteiro_de_tropas_e_reproduzivel() -> void:
 	var b := _rodar_o_roteiro(_roteiro_de_tropas(), 700)
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
-	# Mudou no #252: a linha da regra de reunião saiu do registro (antes "1"); ordens de movimento, antes
+	# Mudou no #252: a linha do registro da regra retirada saiu (antes "1"); ordens de movimento, antes
 	# 1, depois 2 (a segunda tropa é mandada).
 	assert_eq(a.registro.valor_de("ordens de movimento"), "2")
 	for i in 2:

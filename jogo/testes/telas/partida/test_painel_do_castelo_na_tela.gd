@@ -152,7 +152,8 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 
 ## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
 ## teste e no mapa da praia, também nos quadros seguintes.
-## Mudou no #252: antes conferia também com o ponto de reunião do núcleo movido por fora; a regra saiu.
+## Mudou no #252: antes conferia também depois de mudar por fora a regra que escolhia antes o ponto das
+## próximas compras; a regra saiu.
 func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> void:
 	for praia in [false, true]:
 		var tela := await _montar(1920, praia)
@@ -272,7 +273,7 @@ func _clicar(posicao: Vector2) -> void:
 
 
 ## Um clique que vazasse do painel para o mapa seria um toque no chão: sem seleção, toque no vazio, que
-## fecha o painel (#200). Até o #225 isto se provava no modo de reunião (o vazamento movia o ponto). Em
+## fecha o painel (#200). Em
 ## 1440 de altura o painel cobre chão do mapa; nas telas altas ele fica todo abaixo do chão e nada
 ## vazaria.
 func _painel_aberto_em_1440() -> TelaPartida:

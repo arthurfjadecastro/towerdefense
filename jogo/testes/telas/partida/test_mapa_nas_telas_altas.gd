@@ -236,7 +236,7 @@ func test_o_painel_do_castelo_aberto_nas_telas_altas_cobre_do_mapa_o_mesmo_que_e
 
 ## Guarda: os toques usam a mesma câmera que o desenho (`na_tela` e `no_mapa`), então este teste não
 ## prova a conta de novo; trava que castelo, torre e tropa seguem tocáveis com o mapa preso embaixo, e
-## que a ordem para a tropa cai no chão tocado (até o #225 isto se provava movendo o ponto de reunião).
+## que a ordem para a tropa cai no chão tocado.
 func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 	for altura in [2340, 2520]:
 		# O castelo abre o painel de treinar.

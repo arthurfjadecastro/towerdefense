@@ -277,9 +277,9 @@ func test_fechar_avisa() -> void:
 	assert_eq(_fechamentos, 1)
 
 
-## #225: o botão do ponto de reunião saiu. O topo fica [Tropas] [Evoluções] [Fechar], nessa
-## ordem, e as três peças ocupam a largura do painel. Mudou no #252: o botão antigo e o texto dele
-## deixaram de ser conferidos aqui; a guarda da tela (`test_castelo_no_mapa.gd`) confere o painel aberto.
+## O topo fica [Tropas] [Evoluções] [Fechar], nessa ordem, e as três peças ocupam a largura do painel.
+## Mudou no #252: o botão que saiu no #225 deixou de ser conferido aqui; a guarda da tela
+## (`test_castelo_no_mapa.gd`) confere os nós e os textos do painel.
 func test_o_topo_tem_tropas_evolucoes_e_fechar() -> void:
 	_montar()
 	await wait_process_frames(2)

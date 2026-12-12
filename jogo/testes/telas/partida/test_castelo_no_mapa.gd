@@ -1,8 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# #200: o castelo é tocado direto no mapa; saíram os dois botões do canto e a faixa do modo. #225: o
-# ponto de reunião deixa de ser alvo de toque; saem o modo dele, o aviso dele na linha da onda e o botão
-# dele no painel do castelo. #233: a tela deixa de mostrá-lo; #252: a regra sai do núcleo. A tropa
-# comprada nasce no portão e espera ali até o jogador mandá-la.
+# #200: o castelo é tocado direto no mapa; saíram os dois botões do canto e a faixa do modo. #225, #233
+# e #252: saem, nesta ordem, o toque, o desenho e a regra que escolhia antes o ponto das próximas compras
+# (ver o desenho do #252). A tropa comprada nasce no portão e espera ali até o jogador mandá-la.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
@@ -80,17 +79,15 @@ func _nos_com_a_palavra(tela: TelaPartida, palavra: String) -> Array[String]:
 	return achados
 
 
-## Os textos à vista na tela (rótulos, botões, rótulos 3D e o campo do registro) com `palavra`.
+## Os textos de todos os nós da tela com `palavra`, visíveis ou não (rótulos, botões, rótulos 3D, campos
+## de texto e o que mais tiver `text`, e as dicas `tooltip_text`).
 func _textos_com_a_palavra(tela: TelaPartida, palavra: String) -> Array[String]:
 	var achados: Array[String] = []
 	for no in tela.find_children("*", "", true, false):
-		var texto := ""
-		if no is Label or no is Button or no is Label3D or no is TextEdit:
-			texto = no.text
-		else:
-			continue
-		if (no as Node).is_visible_in_tree() and texto.to_lower().contains(palavra):
-			achados.append("%s: %s" % [tela.get_path_to(no), texto])
+		for propriedade in ["text", "tooltip_text"]:
+			var texto = no.get(propriedade) if propriedade in no else null
+			if texto is String and (texto as String).to_lower().contains(palavra):
+				achados.append("%s (%s): %s" % [tela.get_path_to(no), propriedade, texto])
 	return achados
 
 
@@ -108,14 +105,19 @@ func test_nao_ha_barra_de_acoes_nem_botoes_do_canto_nem_faixa_do_modo() -> void:
 # --- A guarda da tela: o Marco 1 sem bandeira (#233, #252) ---
 
 ## A guarda da tela (com a do núcleo, `test_partida_sem_bandeira.gd`, os únicos lugares de `jogo/` que
-## escrevem a palavra). Nenhum nó da tela tem a palavra no nome, e nenhum rótulo, botão, rótulo 3D ou
-## campo de texto à vista a mostra: com o painel do castelo fechado e aberto (com uma tropa montada, a
-## segunda linha do Comprar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada
-## para uma rota e, no fim da partida, na tela de resultado e no painel do registro.
+## escrevem a palavra). Nenhum nó da tela tem a palavra no nome, e nenhum texto de nó, visível ou não (a
+## tela da partida, o painel do castelo, a tela de resultado e o painel do registro estão todos na árvore
+## da tela), a tem: com o painel do castelo fechado e aberto (com uma tropa montada, a segunda linha do
+## Comprar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada para uma rota e, no
+## fim da partida, na tela de resultado e no painel do registro.
 func test_a_tela_nao_tem_bandeira() -> void:
 	var palavra := "bandeira"
 	var tela := await _montar()
 	tela._process(0.0)
+	assert_false(tela.get_node("%BotaoRegistro").is_visible_in_tree(), "o botão do registro ainda escondido")
+	var escondidos := _textos_com_a_palavra(tela, "registro da partida")
+	assert_true(escondidos.any(func(achado: String) -> bool: return achado.contains("BotaoRegistro")),
+			"a busca lê os nós escondidos, como o botão do registro (o teste só vale assim): %s" % [escondidos])
 	assert_eq(_nos_com_a_palavra(tela, palavra), [] as Array[String], "nenhum nó")
 	assert_eq(_textos_com_a_palavra(tela, palavra), [] as Array[String], "painel fechado")
 	ToqueDireto.tocar_no_castelo(tela)
@@ -258,8 +260,7 @@ func test_ate_dez_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> voi
 
 ## De 1920 a 3000, de 20 em 20, na praia: uma tropa de 10 cavalarias (a mais alta) parada no portão, por
 ## cima do castelo. O centro das unidades seleciona a tropa e a muralha logo abaixo dela abre o castelo,
-## também com a tropa selecionada (tira a seleção, #225). (Até o #233 conferia também o pano do marcador
-## de reunião acima da tropa.)
+## também com a tropa selecionada (tira a seleção, #225).
 func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):
@@ -324,7 +325,7 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 
 
 ## De 1920 a 3000: com três tropas de 10 cavalarias paradas no portão, a etiqueta não cobre tropa, rota
-## (com a travessia) nem sinalizador. (Até o #233 conferia também o marcador de reunião no portão.)
+## (com a travessia) nem sinalizador.
 func test_a_etiqueta_nao_cobre_tropa_rota_nem_sinalizador_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
 	for altura in range(1920, 3001, PASSO_DA_VARREDURA):

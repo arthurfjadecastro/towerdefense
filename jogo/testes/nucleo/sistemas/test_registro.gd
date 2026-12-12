@@ -197,8 +197,8 @@ func test_registrar_compra_de_origem_desconhecida_nao_passa_em_silencio() -> voi
 	assert_eq(r.tropas_compradas, 0)
 
 
-## Mudou no #252: saiu a linha da regra de reunião retirada, que vinha antes desta; antes 38 linhas,
-## depois 37.
+## Mudou no #252: saiu a linha do registro da regra que escolhia antes o ponto das próximas compras
+## (retirada no #252), que vinha antes desta; antes 38 linhas, depois 37.
 func test_linha_das_ordens_em_texto() -> void:
 	var r := Registro.new(3)
 	r.ordens_de_movimento = 5
@@ -264,8 +264,9 @@ func test_registrar_unidade_perdida_sem_inimigo_conhecido() -> void:
 
 # Leitura por título e funções de contagem.
 
-## Mudou no #252: saiu a linha da regra de reunião retirada, entre "comida gasta em tropas" e "ordens de
-## movimento" (também no texto de ouro); antes 38 títulos, depois 37.
+## Mudou no #252: saiu a linha do registro da regra que escolhia antes o ponto das próximas compras
+## (retirada no #252), entre "comida gasta em tropas" e "ordens de movimento" (também no texto de ouro);
+## antes 38 títulos, depois 37.
 const TITULOS: Array[String] = [
 	"resultado",
 	"estrelas",

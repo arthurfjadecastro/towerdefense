@@ -238,8 +238,9 @@ func test_colocar_no_lugar_poe_as_unidades_nos_lugares_do_bloco() -> void:
 	assert_eq(tropa.unidades[1].pos, tropas.lugares(tropa)[1])
 
 
-## Mudou no #252: antes a compra ia para o ponto de reunião, movido para a rota 0 (s = 10) antes dela;
-## depois a tropa comprada defende o portão (o teste abaixo).
+## Mudou no #252: antes a compra ia para a rota 0 (s = 10), escolhida antes pela regra que escolhia o
+## ponto das próximas compras (retirada no #252); depois a tropa comprada defende o portão (o teste
+## abaixo).
 func test_comprar_paga_cria_no_portao_conta_e_avisa() -> void:
 	economia.comida = 200
 	var t := _tropas_da_partida_com_presets()

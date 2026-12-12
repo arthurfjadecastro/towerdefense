@@ -23,8 +23,9 @@ func _passos_ate_chegar(id_da_tropa: int, maximo: int) -> int:
 	return 0
 
 
-## Mudou no #252: antes "com o ponto de reunião no portão a tropa não anda"; depois a tropa comprada
-## defende o portão e fica parada nele.
+## Mudou no #252: antes o nome dizia que a tropa não andava porque o ponto das próximas compras (regra
+## retirada no #252, ver o desenho) estava no portão; depois a tropa comprada defende o portão e fica
+## parada nele. As afirmações são as mesmas.
 func test_a_tropa_comprada_fica_parada_no_portao() -> void:
 	partida.comprar_tropa(Fabrica.duas_infantarias())
 	partida.recolher_eventos()

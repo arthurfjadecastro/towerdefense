@@ -10,8 +10,8 @@
 ## alto da caixa; e ainda dentro dela, com folga para o arredondamento.
 const FRACAO_DA_ALTURA_DO_CASTELO := 0.1
 ## Quanto o ponto acima do chão sobe a partir do pé, em u ao longo dos eixos da câmera (x para a
-## direita, y para cima): a altura de uma tropa parada, onde ficava o centro do pano do marcador de
-## reunião até o #233. Os testes do roteador medem com ele o mesmo trajeto de antes.
+## direita, y para cima): a altura de uma tropa parada. Os testes do roteador medem com ele o mesmo
+## trajeto de antes.
 const ACIMA_DO_CHAO := Vector2(0.95, 3.825)
 
 
