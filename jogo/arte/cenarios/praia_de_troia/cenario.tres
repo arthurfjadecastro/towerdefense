@@ -7,6 +7,9 @@
 [ext_resource type="Script" path="res://telas/partida/enfeite_do_cenario.gd" id="3_gy3s4"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/tocha.png" id="4_w4kkj"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/tenda_b.png" id="5_n2sc5"]
+[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_queda.png" id="6_gy3s4"]
+[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_rio.png" id="7_w4kkj"]
+[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_mascara.png" id="8_n2sc5"]
 
 [sub_resource type="Resource" id="Resource_weule"]
 script = ExtResource("3_gy3s4")
@@ -44,6 +47,21 @@ portao_no_castelo = Rect2i(64, 26, 36, 43)
 arte_do_disco = ExtResource("2_ov3vl")
 diametro_do_disco = 3.0
 enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_weule"), SubResource("Resource_n7v3c"), SubResource("Resource_ov3vl")])
+mascara_da_agua = ExtResource("8_n2sc5")
+ladrilho_do_rio = ExtResource("7_w4kkj")
+ladrilho_da_cachoeira = ExtResource("6_gy3s4")
+rampa_do_rio = PackedColorArray(0.1764706, 0.39607844, 0.5647059, 1, 0.23529412, 0.52156866, 0.7490196, 1, 0.36078432, 0.6431373, 0.8117647, 1, 0.65882355, 0.80784315, 0.87058824, 1, 0.7607843, 0.9098039, 0.91764706, 1)
+rampa_da_cachoeira = PackedColorArray(0.23529412, 0.52156866, 0.7490196, 1, 0.36078432, 0.6431373, 0.8117647, 1, 0.65882355, 0.80784315, 0.87058824, 1, 0.7607843, 0.9098039, 0.91764706, 1, 0.9019608, 0.95686275, 0.96862745, 1)
+rampa_do_riacho = PackedColorArray(0.1764706, 0.39607844, 0.5647059, 1, 0.23529412, 0.52156866, 0.7490196, 1, 0.36078432, 0.6431373, 0.8117647, 1, 0.4509804, 0.7137255, 0.8509804, 1, 0.65882355, 0.80784315, 0.87058824, 1, 0.7607843, 0.9098039, 0.91764706, 1)
+margem_da_pintura = 24
+camera_de_referencia = Transform3D(1, 0, 0, 0, 0.52991927, 0.8480481, 0, -0.8480481, 0.52991927, 0, 204.23912, 100.409)
+fov_da_camera_de_referencia = 30.0
+tela_da_camera_de_referencia = Vector2i(1080, 3000)
+perto_da_camera_de_referencia = 1.0
+longe_da_camera_de_referencia = 1000.0
+quadros_por_segundo_da_agua = 6.0
+laco_da_agua = 64
+velocidade_da_agua = Vector3i(1, 2, 1)
 rotas = Array[PackedVector2Array]([PackedVector2Array(-15.5, -32, -16.2, -18, -11, -2, -12.4, 11, -8.8244, 18.052), PackedVector2Array(0, -32, 3.3, -20, -3.3, -4.5, 0, 9, 0, 16), PackedVector2Array(15.5, -32, 13.3, -20, 16.2, -4.5, 11, 11, 8.3105, 17.8084)])
 portao = Vector2(0, 27)
 limites = Rect2(-20, -36, 40, 72)

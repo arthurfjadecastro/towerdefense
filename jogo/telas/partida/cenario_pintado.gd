@@ -7,6 +7,8 @@ extends Resource
 
 ## Onde fica o cenário de cada fase; `%s` é o id da fase.
 const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
+## Folga na conta do quadro da água, em quadros (`quadro_da_agua`).
+const FOLGA_DO_QUADRO := 0.0001
 
 ## A pintura do chão, projetada no plano do chão (vista de cima, x para a direita, z para a câmera).
 ## Os texels fora do que a câmera de referência via são transparentes: ali aparece a reserva.
@@ -39,6 +41,42 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 @export_group("Enfeites")
 ## Tochas, tendas: artes em pé no chão, só de enfeite.
 @export var enfeites: Array[EnfeiteDoCenario]
+
+@export_group("Água")
+## A água animada (#255): o shader `agua_do_cenario.gdshader` no material do chão pintado (`AguaDoCenario`)
+## anima o rio, a cachoeira e o riacho em passos de pixel inteiro da pintura. Sem estes dados (ou com a
+## água desligada), o chão usa o material simples.
+##
+## A máscara, na grade da pintura (o núcleo mais a margem espelhada dos dois lados): dados nos canais, não
+## cor. R = região × 60 (1 rio, 2 cachoeira, 3 riacho; 0 fora da água), G = distância à margem (px),
+## B = índice da cor calma na rampa da região × 20.
+@export var mascara_da_agua: Texture2D
+## Os ladrilhos de ondinhas: degraus no canal R (0 nada, 85 claro, 170 brilho, 255 sombra), com
+## repetição. O do rio também serve ao riacho, lido em pé.
+@export var ladrilho_do_rio: Texture2D
+@export var ladrilho_da_cachoeira: Texture2D
+## As cores de cada região, da mais escura à mais clara, todas tiradas da pintura (sRGB). No máximo
+## `AguaDoCenario.CORES_POR_RAMPA` em cada uma.
+@export var rampa_do_rio: PackedColorArray
+@export var rampa_da_cachoeira: PackedColorArray
+@export var rampa_do_riacho: PackedColorArray
+## A margem espelhada da pintura, em px, de cada lado do núcleo (a máscara tem o núcleo mais duas).
+@export var margem_da_pintura: int
+## A câmera em que a pintura foi feita (a da tela de 1080 x 3000): o shader leva cada texel do chão a ela
+## para achar o pixel da pintura (e da máscara) que ele copia. Não é a câmera do jogo.
+@export var camera_de_referencia: Transform3D
+## O campo de visão vertical, em graus (a câmera do jogo mantém a altura).
+@export var fov_da_camera_de_referencia: float
+## A tela da câmera de referência, em px: dá a proporção da projeção.
+@export var tela_da_camera_de_referencia: Vector2i
+@export var perto_da_camera_de_referencia: float
+@export var longe_da_camera_de_referencia: float
+## Quadros da animação por segundo de jogo e o laço (o quadro volta a 0 depois de tantos).
+@export var quadros_por_segundo_da_agua: float
+@export var laco_da_agua: int
+## Quanto o ladrilho anda por quadro, em px da pintura: o rio para a direita (x), a cachoeira (y) e o
+## riacho (z) para baixo.
+@export var velocidade_da_agua: Vector3i
 
 @export_group("Geometria da pintura")
 ## A geometria da fase em que a pintura foi feita: uma cópia, conferida contra a ficha da fase
@@ -86,6 +124,59 @@ func diferencas(fase: FichaFase) -> Array[String]:
 	if largura_da_rota != fase.largura_da_rota:
 		lista.append("largura da rota: %s no cenário, %s na fase" % [largura_da_rota, fase.largura_da_rota])
 	return lista
+
+
+## Se o cenário tem tudo o que a água precisa (máscara, ladrilhos, as três rampas, a câmera e o ritmo).
+func tem_agua() -> bool:
+	for rampa in [rampa_do_rio, rampa_da_cachoeira, rampa_do_riacho]:
+		if rampa.is_empty() or rampa.size() > AguaDoCenario.CORES_POR_RAMPA:
+			return false
+	return (mascara_da_agua != null and ladrilho_do_rio != null and ladrilho_da_cachoeira != null
+			and fov_da_camera_de_referencia > 0.0
+			and tela_da_camera_de_referencia.x > 0 and tela_da_camera_de_referencia.y > 0
+			and quadros_por_segundo_da_agua > 0.0 and laco_da_agua > 0)
+
+
+## O tamanho da pintura em px: largura do núcleo, altura e a margem espelhada (a máscara tem o núcleo
+## mais as duas margens).
+func medida_da_pintura() -> Vector3:
+	if mascara_da_agua == null:
+		return Vector3.ZERO
+	return Vector3(mascara_da_agua.get_width() - 2 * margem_da_pintura, mascara_da_agua.get_height(), margem_da_pintura)
+
+
+## Projeção × vista da câmera de referência (o `vista_ref` do shader).
+func vista_de_referencia() -> Projection:
+	var proporcao := float(tela_da_camera_de_referencia.x) / float(tela_da_camera_de_referencia.y)
+	var projecao := Projection.create_perspective(fov_da_camera_de_referencia, proporcao,
+			perto_da_camera_de_referencia, longe_da_camera_de_referencia)
+	return projecao * Projection(camera_de_referencia.affine_inverse())
+
+
+## Onde um ponto do chão (x, z do mundo) cai na pintura, em px contínuos (coluna com a margem, linha),
+## sem espelho: a conta do shader e do `projetar.py`.
+func na_pintura(ponto_no_chao: Vector2) -> Vector2:
+	var clip := vista_de_referencia() * Vector4(ponto_no_chao.x, 0.0, ponto_no_chao.y, 1.0)
+	var ndc := Vector2(clip.x, clip.y) / clip.w
+	var pintura := medida_da_pintura()
+	return Vector2((ndc.x * 0.5 + 0.5) * pintura.x + pintura.z, (0.5 - ndc.y * 0.5) * pintura.y)
+
+
+## O pixel da pintura (e da máscara) que um ponto do chão copia: `na_pintura` espelhado nas bordas e
+## preso à grade, como no shader.
+func pixel_da_pintura(ponto_no_chao: Vector2) -> Vector2i:
+	var p := na_pintura(ponto_no_chao)
+	var pintura := medida_da_pintura()
+	var largura := pintura.x + 2.0 * pintura.z
+	var u := -p.x if p.x < 0.0 else p.x
+	u = 2.0 * largura - u if u >= largura else u
+	return Vector2i(clampi(floori(u), 0, int(largura) - 1), clampi(floori(p.y), 0, int(pintura.y) - 1))
+
+
+## O quadro da animação da água no tempo de jogo (s): `floor(tempo × quadros por segundo)` no laço. A
+## folga (um décimo de milésimo de quadro) evita que um sexto de segundo somado em passos vire 0,9999.
+func quadro_da_agua(tempo_de_jogo: float) -> int:
+	return posmod(floori(tempo_de_jogo * quadros_por_segundo_da_agua + FOLGA_DO_QUADRO), laco_da_agua)
 
 
 ## O cenário da fase de id `id_da_fase`, ou nulo se ela não tem um.

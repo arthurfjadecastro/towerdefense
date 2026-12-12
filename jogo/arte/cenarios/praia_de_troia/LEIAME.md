@@ -67,4 +67,11 @@ Guarda também (tarefa 3):
 - o disco dos pontos de torre: `disco_do_ponto_de_torre.png` e o diâmetro (3,0 u). Um por ponto de torre da ficha, deitado no chão;
 - os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): duas tochas em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37; a tenda B em (−17,5; 20), base na 47; pixel de 0,109756 u. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as tropas paradas nas rotas (3 tropas de 10 no mesmo ponto, em 7 pontos de cada rota), as rotas, os pontos de torre (com a torre), o portão do desenho do castelo (`portao_no_castelo`) nem a etiqueta. Enfeite que cobrir sai da lista: a tenda A (`tenda_a.png`, em (16,5; 19), base na 49) saiu porque cobria até 1550 px de uma unidade parada no fim da rota da direita. A arte continua na pasta, sem uso.
 
+E a água animada (tarefa 5; o shader é `res://telas/partida/agua_do_cenario.gdshader`, montado por `AguaDoCenario`):
+- `agua_mascara.png`, `agua_rio.png` e `agua_queda.png`;
+- as três rampas de cor (de `lote5/mascara_agua.json`): rio com 5 cores, cachoeira com 5, riacho com 6;
+- a câmera de referência (de `prototipo/camera_3000.json`): a posição e a base como `Transform3D`, campo de visão de 30°, tela de 1080×3000, perto 1 e longe 1000. É com ela que o shader leva cada texel do chão ao pixel da pintura e da máscara; a margem espelhada da pintura é de 24 px;
+- o ritmo (do `lote5/RELATORIO.md`): 6 quadros por segundo de jogo, laço de 64 quadros; o rio anda 1 px da pintura por quadro para a direita, a cachoeira 2 e o riacho 1 para baixo.
+- O teste `res://testes/telas/partida/test_agua_do_cenario.gd` confere esses números, as três regiões da máscara e que nenhuma água cai sobre rota, portão ou ponto de torre.
+
 - **A trava:** `res://testes/dados/test_cenario_da_praia.gd` compara essa cópia com `res://dados/fases/praia_de_troia.tres`. Se uma rota, o portão, os limites, o castelo ou a largura da rota mudarem na fase, o teste falha: a pintura foi feita para a geometria antiga. Saídas: refazer a pintura (o comando da projeção está acima) e copiar a geometria nova para o `cenario.tres`; ou, se a mudança não aparece na pintura, só copiar a geometria nova. Os pontos de torre não entram na trava: os discos são desenhados por cima, no lugar da ficha.

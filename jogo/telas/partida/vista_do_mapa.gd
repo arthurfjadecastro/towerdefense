@@ -134,6 +134,12 @@ var cenario: CenarioPintado:
 		_cenario_dado_por_fora = true
 ## A arte do castelo (os testes trocam antes de `montar`, para ver a caixa de reserva).
 var arte_do_castelo := ARTE_DO_CASTELO
+## A chave da água animada do cenário (#255), lida em `montar`: ligada, o chão pintado usa o shader da
+## água (se o cenário tem os dados dela); desligada, o material simples, sem shader. A tela a desliga com
+## `?agua=0` no link. Sem cenário, não faz nada.
+var agua_ligada := true
+## A água do chão pintado, ou nulo (água desligada, cenário sem água ou fase sem cenário).
+var agua: AguaDoCenario
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
 var etiqueta_do_castelo: Label3D
 
@@ -157,6 +163,7 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 		filho.queue_free()
 	_fase = fase
 	_mapa = mapa
+	agua = null
 	if not _cenario_dado_por_fora:
 		_cenario = _cenario_conferido(fase)
 	var ambiente := Environment.new()
@@ -218,6 +225,13 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	camera.far = 1000.0
 	camera.current = true
 	add_child(camera)
+
+
+## A tela chama a cada quadro com o tempo de jogo das unidades (`AnimacaoDaUnidade.tempo_de_jogo`): a
+## água anda com ele. Sem água, nada.
+func atualizar_cenario(tempo_de_jogo: float) -> void:
+	if agua != null:
+		agua.atualizar(tempo_de_jogo)
 
 
 ## O cenário da fase pelo id, se a geometria em que foi pintado é a da fase; senão, avisa (a mesma
@@ -599,7 +613,10 @@ static func _retangulo(area: Rect2) -> PackedVector2Array:
 ## O chão pintado (#255): um plano no retângulo do cenário, a `Y_DO_CHAO_PINTADO`, com a textura da
 ## pintura de ponta a ponta (a UV (0, 0) no canto de x e z menores). Sem luz, sem filtro, sem repetição
 ## e com descarte de alfa: o plano fica no passo opaco, como o chão liso (com mistura de alfa ele iria
-## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance).
+## para o passo transparente e mudaria a ordem com os corpos e os véus de alcance). Com a água ligada e
+## os dados dela no cenário, o material é o shader da água (`AguaDoCenario`), que dá a mesma cor fora da
+## água; senão, o material simples. O chão aparece desde o primeiro quadro, então o shader da água
+## compila ao abrir a partida, não no meio dela (não precisa do `AquecimentoDosMateriais`).
 func _montar_o_chao_pintado() -> void:
 	var r := _cenario.retangulo_do_chao
 	var cantos := _retangulo(r)
@@ -615,6 +632,21 @@ func _montar_o_chao_pintado() -> void:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var malha := ArrayMesh.new()
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if agua_ligada and _cenario.tem_agua():
+		agua = AguaDoCenario.new(_cenario)
+		malha.surface_set_material(0, agua.material)
+	else:
+		malha.surface_set_material(0, _material_simples_do_chao_pintado())
+	var chao := MeshInstance3D.new()
+	chao.name = "ChaoPintado"
+	chao.mesh = malha
+	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
+	add_child(chao)
+
+
+## O material do chão pintado sem a água: a pintura sem luz, sem filtro, sem repetição, com descarte de
+## alfa.
+func _material_simples_do_chao_pintado() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -623,12 +655,7 @@ func _montar_o_chao_pintado() -> void:
 	material.texture_repeat = false
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = LIMIAR_DO_ALFA_DA_PINTURA
-	malha.surface_set_material(0, material)
-	var chao := MeshInstance3D.new()
-	chao.name = "ChaoPintado"
-	chao.mesh = malha
-	chao.position = Vector3(0, Y_DO_CHAO_PINTADO, 0)
-	add_child(chao)
+	return material
 
 
 ## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de

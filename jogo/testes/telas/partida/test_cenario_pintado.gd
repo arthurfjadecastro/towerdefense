@@ -165,9 +165,12 @@ func test_o_chao_pintado_cobre_o_retangulo_do_cenario_um_fio_acima_do_chao() -> 
 
 
 ## Sem luz, sem filtro, sem repetição e com descarte de alfa: o plano fica no passo opaco (com mistura
-## de alfa ele iria para o transparente e mudaria a ordem com os corpos e os véus de alcance).
+## de alfa ele iria para o transparente e mudaria a ordem com os corpos e os véus de alcance). É o
+## material simples, o da água desligada (tarefa 5: ligada, o chão usa o shader da água,
+## `test_agua_do_cenario.gd`).
 func test_o_material_do_chao_pintado_e_sem_luz_sem_filtro_e_com_descarte_de_alfa() -> void:
 	var vista := _vista()
+	vista.agua_ligada = false
 	_montar_na(vista, _praia())
 	if vista.get_node_or_null("ChaoPintado") == null:
 		fail_test("sem ChaoPintado")
