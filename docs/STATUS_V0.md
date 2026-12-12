@@ -51,9 +51,11 @@ Mudou em 12/12/2026 (pedido do John, #264): ataque do arqueiro −30%, de 12,6 p
 
 | Torre | Custo (GDD §9) | Ataque por flecha | Flechas por disparo | Intervalo | Raio |
 |---|---|---|---|---|---|
-| Base | 300 de Ouro | 7,5 | 2 | 1 s | 4,5 |
-| 1ª evolução ("mais raio e mais ataque", GDD §9) | 150 de Ouro | 9,5 | 2 | 1 s | 5,25 |
-| 2ª evolução (#58: a terceira flecha) | 300 de Ouro | 9,5 | 3 | 1 s | 5,25 |
+| Base | 300 de Ouro | 11,25 | 2 | 1 s | 6,75 |
+| 1ª evolução ("mais raio e mais ataque", GDD §9) | 150 de Ouro | 14,25 | 2 | 1 s | 7,875 |
+| 2ª evolução (#58: a terceira flecha) | 300 de Ouro | 14,25 | 3 | 1 s | 7,875 |
+
+Mudou em 12/12/2026 (pedido do John, #264): raio e ataque 50% maiores em todos os níveis (7,5 × 1,5 = 11,25 e 4,5 × 1,5 = 6,75 na base; 9,5 × 1,5 = 14,25 e 5,25 × 1,5 = 7,875 nas evoluções). A torre pode alcançar 2 rotas. Os trechos de rota do parágrafo abaixo são de antes desse aumento.
 
 Mudou no #202 (pedido do John): raio e ataque pela metade em todos os níveis. Antes, base 15 de ataque e raio 9; evoluções 19 e 10,5. Flechas, intervalo e custos não mudaram. Os pontos de torre foram para junto da borda da rota (o centro a 3,5 u do eixo): cada torre alcança uma rota só, cerca de 5,7 u dela na base e 7,8 u evoluída (a exceção: a torre evoluída do terceiro ponto, na rota B, também alcança cerca de 2,5 u da rota A). O John decidiu que os números novos valem e que **as metas de tempo para matar são refeitas depois do teste**; até lá a M4 fica suspensa (seção 4.3).
 
