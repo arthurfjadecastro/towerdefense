@@ -6,7 +6,7 @@ description: 'Registra como issue uma ideia, bug ou mudança para outro marco, p
 # Novo
 
 1. Se a pessoa é desconhecida, pergunte "Arthur ou John?" antes de tudo.
-1b. **É do marco atual?** Pedido de ajuste, correção ou mudança no que está em teste no marco atual (seção "Marco atual" do `docs/ROADMAP.md`) não vira issue: diga que vai executar agora e siga a skill `ajustar`. Esta skill é para ideia de outro marco, para depois ou fora do MVP, para bug que a pessoa quer só registrar e para mudança na própria esteira. Na dúvida, pergunte: "É para mudar agora, no jogo do marco, ou para depois?".
+1b. **É do marco atual?** Pedido de ajuste, correção ou mudança no que está em teste no marco atual (seção "Marco atual" do `docs/ROADMAP.md`) não vira issue: diga que vai executar agora e siga a skill `ajustar`. Bug do que está em teste no marco atual também vai para a `ajustar` (correção). Esta skill é para ideia de outro marco, para depois ou fora do MVP, para bug de outra coisa ou que a pessoa quer só registrar para depois, e para mudança na própria esteira. Na dúvida, pergunte: "É para mudar agora, no jogo do marco, ou para depois?".
 2. Faça uma entrevista curta, **uma pergunta por vez**: o que é, por que importa, como saber que ficou pronto (esses viram os critérios de aceite).
 3. Classifique o tipo (`ideia`, `bug`, `mudanca`, `definicao` ou `hipotese`) e mostre à pessoa antes de criar.
 3b. Se for `bug`, pergunte "Afeta alguma história já entregue? (#n)"; se disser um número, passe `--relacionada <n>` no comando.

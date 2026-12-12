@@ -425,8 +425,8 @@ Oito situações comuns, prontas para seguir.
 | | |
 |---|---|
 | Quem | Arthur ou John, no PC ou no celular |
-| O que dizer | O pedido, direto: `aumente o ganho de ouro em 30%`, `troque o nome da tropa`, `deixe a torre mais rápida` (ou `ajustar`) |
-| O que acontece | O Claude diz se é um ajuste (número, dado ou texto) ou uma mecânica nova. Ajuste: ele muda o teste, muda o jogo, roda os testes, faz o commit com `Pedido de: <seu nome>` e envia para a branch do marco. Mecânica nova: antes ele mostra um desenho de poucas linhas e só segue com o seu "sim". Depois espera os testes do GitHub e diz se passaram. |
+| O que dizer | O pedido, direto: `aumente o ganho de ouro em 30%`, `troque o nome da tropa`, `deixe a torre mais rápida`, `conserte a torre que não atira` (ou `ajustar`) |
+| O que acontece | O Claude diz se é um ajuste (número, dado ou texto), uma correção (algo que não funciona como deveria) ou uma mecânica nova. Correção: ele reproduz o defeito com um teste antes de consertar. Ajuste: ele muda o teste, muda o jogo, roda os testes, faz o commit com `Pedido de: <seu nome>` e envia para a branch do marco. Mecânica nova: antes ele mostra um desenho de poucas linhas e só segue com o seu "sim". Depois espera os testes do GitHub e diz se passaram. |
 | Onde olhar | O link do marco (seção "Marco atual" do `docs/ROADMAP.md`). O rodapé do jogo mostra `v<versão> · <código>`: o Claude diz qual código você deve ver. Se os testes falharam, o link continua na versão anterior e o Claude conserta ou desfaz. |
 
 Não precisa de issue, etiqueta nem autorização. Se o pedido for para outro marco ou para depois, o Claude usa o roteiro 2 em vez deste.
@@ -455,8 +455,8 @@ Depois, para ela entrar no trabalho:
 |---|---|
 | Quem | Arthur ou John |
 | O que dizer | `achei um bug` |
-| O que acontece | Igual à ideia, mas o tipo é `bug`. Conte o que você fez, o que esperava e o que aconteceu. |
-| Onde olhar | Número e link da issue, com a etiqueta `bug`. |
+| O que acontece | Bug do que está em teste no marco atual é pedido direto (roteiro 1): o Claude reproduz o defeito com um teste, conserta e envia para a branch do marco. Bug de outra coisa, ou para depois: igual à ideia, mas o tipo é `bug`. Conte o que você fez, o que esperava e o que aconteceu. |
+| Onde olhar | Bug do marco: o link do marco, como no roteiro 1. Bug registrado: número e link da issue, com a etiqueta `bug`. |
 
 ### 4. "Quero que o PC desenvolva X"
 

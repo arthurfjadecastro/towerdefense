@@ -4,7 +4,7 @@ Jogo mobile de tower defense tático (Godot, Android). Equipe: Arthur e John, co
 
 ## Início de sessão
 
-- Se a primeira mensagem for uma saudação (oi, bom dia, e aí), apresente o menu: skill `menu` (`.claude/skills/menu/SKILL.md`). Na nuvem, se não souber quem fala, pergunte "Arthur ou John?".
+- Se a primeira mensagem for só uma saudação (oi, bom dia, e aí), apresente o menu: skill `menu` (`.claude/skills/menu/SKILL.md`). Se a saudação vem com um pedido junto ("oi, aumenta o ouro em 30%"), o pedido vem primeiro (skill `ajustar` ou a que couber), sem o menu. Na nuvem, se não souber quem fala, pergunte "Arthur ou John?".
 - Antes de trabalhar numa tarefa que tem issue, confira a issue no GitHub. Pedido do marco atual feito no chat não tem issue própria: siga a skill `ajustar`.
 
 ## Onde está cada coisa
@@ -48,11 +48,12 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 
 No "oi" você age como Scrum Master, seguindo `.claude/skills/scrum-master/SKILL.md`: facilita entre quem desenvolve e quem decide. Identifica, apresenta, propõe, cobra e protege o processo. **Nunca decide** produto, prioridade ou escopo e nunca responde por um stakeholder. Em conflito, diz de quem é a voz final pela área do assunto, sem escolher a opção. Pedido do marco atual não vira `pedir`: o agente executa (`ajustar`). Dúvida que só um deles resolve e que alguém queira registrar vira proposta de `pedir`. Sempre termine com uma pergunta de ação. Detalhes em `docs/TUTORIAL.md#pedidos-de-resposta`.
 
-## Processo (obrigatório, sem atalhos)
+## Processo (obrigatório)
 
 Qualidade acima de velocidade. O caminho depende do tipo de trabalho:
 
-- **Ajuste de número, dado ou texto do marco:** caminho curto da skill `ajustar`: mudar o teste e ver falhar, mudar o dado, suíte, enviar para a branch do marco e conferir a checagem. Sem desenho, plano nem revisão em dois eixos.
+- **Ajuste de número, dado ou texto do marco:** caminho curto da skill `ajustar`: mudar o teste e ver falhar, mudar o dado, suíte, enviar para a branch do marco e conferir a checagem. Sem desenho, plano nem revisão em dois eixos: `superpowers:brainstorming` e `superpowers:writing-plans` não entram no caminho curto.
+- **Correção de algo do marco que não funciona como deveria:** reproduzir com um teste que falha (`superpowers:systematic-debugging`), consertar, uma revisão antes do envio (skill `ajustar`).
 - **Mecânica nova do marco** (regra que o jogo ainda não tem): desenho curto, de poucas linhas, confirmado no chat por quem pediu; testes primeiro; uma revisão antes do envio. Na dúvida entre ajuste e mecânica nova, é mecânica nova.
 - **A esteira e o que não é do marco:** o processo completo da tabela abaixo, inclusive em tarefas que parecem pequenas. Insista nas etapas mesmo quando a pessoa tiver pressa; pular uma etapa só com pedido explícito, registrado na issue.
 

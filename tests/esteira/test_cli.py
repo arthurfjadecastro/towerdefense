@@ -939,13 +939,18 @@ class TestSkills(unittest.TestCase):
         cab = texto.split('---')[1]
         self.assertRegex(cab, r'(?m)^name: ajustar$')
         self.assertRegex(cab, r"(?m)^description: '.*'$")
-        for g in ('ajustar', 'ajuste', 'aumente', 'diminua', 'mude', 'troque', 'deixe mais', 'pode mudar'):
+        for g in ('ajustar', 'ajuste', 'aumente', 'diminua', 'mude', 'troque', 'deixe mais', 'pode mudar',
+                  'corrija', 'conserte', 'achei um bug no que está em teste'):
             self.assertIn(f'"{g}', cab)
         corpo = texto.split('---', 2)[2]
         self.assertIn('Marco atual', corpo)
         self.assertIn('git pull --rebase', corpo)
         self.assertIn('check-runs', corpo)
         self.assertIn('Pedido de:', corpo)
+        self.assertIn('**Correção**', corpo)  # bug do que está em teste tem caminho próprio
+        self.assertIn('`publicar`', corpo)  # o link só vale com a publicação em success
+        self.assertIn('/branches/', corpo)  # no caminho por PR, a checagem é a do commit da branch do marco
+        self.assertIn('Nunca apague nem afrouxe um teste', corpo)
 
 
 class TestRegraNovaNosTextos(unittest.TestCase):
@@ -974,6 +979,10 @@ class TestRegraNovaNosTextos(unittest.TestCase):
     )
     # `pronto-para-agente` e "só o Arthur" na mesma linha: a etiqueta voltando a ser dele.
     PROIBIDA_NA_LINHA = re.compile(r'`pronto-para-agente`.*só o arthur|só o arthur.*`pronto-para-agente`')
+    # Toda linha que fala em autorização tem de negá-la ou ressalvá-la ("sem esperar autorização",
+    # "do jeito antigo do painel"): nenhuma frase nova pode mandar esperar por ela.
+    AUTORIZACAO = re.compile(r'autoriz')
+    RESSALVA = re.compile(r'\b(não|sem|nem|ninguém|nunca)\b|deixou de|jeito antigo')
 
     def _vivos(self):
         for nome in ('CLAUDE.md', 'docs/TUTORIAL.md'):
@@ -998,6 +1007,8 @@ class TestRegraNovaNosTextos(unittest.TestCase):
                 achados += [f'{nome}:{n}: "{frase}"' for frase in self.PROIBIDAS if frase in baixa]
                 if self.PROIBIDA_NA_LINHA.search(baixa):
                     achados.append(f'{nome}:{n}: `pronto-para-agente` como etiqueta só do Arthur')
+                if self.AUTORIZACAO.search(baixa) and not self.RESSALVA.search(baixa):
+                    achados.append(f'{nome}:{n}: fala em autorização sem negar nem ressalvar')
         self.assertEqual(achados, [], '\n' + '\n'.join(achados))
 
     def test_o_roadmap_diz_a_linha_do_marco(self):
