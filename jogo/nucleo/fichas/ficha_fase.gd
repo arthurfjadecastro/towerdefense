@@ -35,10 +35,6 @@ extends Resource
 ## Quanto o inimigo fica mais forte a cada onda depois da primeira, somado (#264, pedido do John): o da
 ## onda n nasce com vida, ataque e defesa da ficha vezes 1 + `aumento_por_onda` × (n − 1). 0: sem aumento.
 @export var aumento_por_onda: float = 0.0
-## Extra das ondas finais (#264, pedido do John): a partir desta onda, o inimigo nasce com mais
-## `extra_final` somado ao fator (onda 7 e 0,1 na praia: onda 10 com 1 + 0,27 + 0,1). 0: sem extra.
-@export var onda_do_extra_final: int = 0
-@export var extra_final: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 
