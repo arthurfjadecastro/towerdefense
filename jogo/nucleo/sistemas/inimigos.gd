@@ -23,7 +23,10 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 ## O multiplicador da vida, do ataque e da defesa do inimigo da onda `onda` (#264): 1 na primeira e
 ## fora de onda (0), mais `aumento_por_onda` a cada onda depois dela.
 static func fator_da_onda(fase: FichaFase, onda: int) -> float:
-	return 1.0 + fase.aumento_por_onda * maxi(onda - 1, 0)
+	var fator := 1.0 + fase.aumento_por_onda * maxi(onda - 1, 0)
+	if fase.onda_do_extra_final > 0 and onda >= fase.onda_do_extra_final:
+		fator += fase.extra_final
+	return fator
 
 
 ## Fora de um bloco de onda: marcha na velocidade da própria ficha. Nulo, sem gastar id, se a rota

@@ -86,3 +86,43 @@ func test_a_flecha_do_inimigo_sai_com_o_ataque_da_onda() -> void:
 	if not p.projeteis.em_voo.is_empty():
 		assert_almost_eq(p.projeteis.em_voo[0].ataque, arqueiro.ataque * 2.0, 0.0001, "1 + 0,5 × 2")
 	assert_not_null(tropa)
+
+
+## Extra nas ondas finais (#264, pedido do John em 13/12/2026: "nas ondas finais os inimigos podem ficar
+## mais fortes"; escolheu "ondas 7 a 10, +10%"): a partir da `onda_do_extra_final`, o fator soma o
+## `extra_final` ao aumento por onda. 0 na onda: sem extra.
+func test_a_partir_da_onda_do_extra_final_o_fator_soma_o_extra() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.aumento_por_onda = 0.03
+	fase.onda_do_extra_final = 7
+	fase.extra_final = 0.1
+	var esperados := { 1: 1.0, 6: 1.15, 7: 1.28, 10: 1.37 }
+	for onda: int in esperados:
+		assert_almost_eq(Inimigos.fator_da_onda(fase, onda), esperados[onda], 0.0001, "onda %d" % onda)
+
+
+func test_sem_onda_do_extra_final_nao_ha_extra() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.aumento_por_onda = 0.03
+	fase.extra_final = 0.1
+	assert_eq(fase.onda_do_extra_final, 0)
+	assert_almost_eq(Inimigos.fator_da_onda(fase, 10), 1.27, 0.0001)
+
+
+func test_o_inimigo_da_onda_final_nasce_com_o_extra() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.onda_do_extra_final = 7
+	fase.extra_final = 0.1
+	var p := Partida.new(fase)
+	var ficha := Fabrica.inimigo()
+	ficha.defesa = 5.0
+	var inimigo := p.criar_inimigo(ficha, 0, 7)
+	assert_almost_eq(inimigo.vida, ficha.vida * 1.1, 0.0001)
+	assert_almost_eq(inimigo.ataque, ficha.ataque * 1.1, 0.0001)
+	assert_almost_eq(inimigo.defesa, ficha.defesa * 1.1, 0.0001)
+
+
+func test_a_praia_tem_o_extra_de_10_por_cento_a_partir_da_onda_7() -> void:
+	var praia := Catalogo.fase(&"praia_de_troia")
+	assert_eq(praia.onda_do_extra_final, 7)
+	assert_eq(praia.extra_final, 0.1)
