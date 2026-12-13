@@ -77,7 +77,9 @@ func test_a_area_do_castelo_e_a_do_ponto_de_torre_na_tela() -> void:
 
 ## A cavalaria tem a maior caixa (1,0 x 1,4 contra 0,8 x 0,8 da infantaria): a tropa de 10 dela é a que
 ## mais se espalha. Cada tropa fica inteira na área do mapa, abaixo da barra do topo, e o toque no centro
-## dela a seleciona (no portão, o castelo está logo ali e não rouba o toque).
+## dela a seleciona (no portão, o castelo está logo ali e não rouba o toque). Mudou em 12/12/2026, pedido do John (#264): com uma tropa selecionada, tocar em outra parada é
+## junção, não troca de seleção; antes os toques seguidos trocavam a seleção, depois cada toque é solto e
+## um segundo toque na mesma tropa tira a seleção antes do próximo.
 func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_inteiras_na_tela_e_o_toque_as_seleciona() -> void:
 	for ficha: FichaUnidade in [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]:
 		for altura in ALTURAS_DAS_TROPAS:
@@ -96,8 +98,12 @@ func test_tropas_paradas_no_fim_das_rotas_e_no_portao_ficam_inteiras_na_tela_e_o
 				var area := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera)
 				assert_true(mapa.encloses(area), "tropa %d (%s) inteira na área do mapa em %d (%s)" % [tropa.id, linha, altura, area])
 			for tropa in tropas:
-				tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+				var centro := tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
+				tela.tocar_no_mapa(centro)
+				tela.soltar_o_dedo(centro)
 				assert_eq(tela.tropa_selecionada, tropa.id, "o toque seleciona a tropa %d (%s) em %d" % [tropa.id, linha, altura])
+				tela.tocar_no_mapa(centro)
+				tela.soltar_o_dedo(centro)
 
 
 ## #201: a tropa de 10 mandada para um canto da meia-lua, (±19, 35), anda pelo núcleo até lá e para a

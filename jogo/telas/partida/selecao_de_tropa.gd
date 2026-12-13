@@ -132,6 +132,28 @@ func atacar(id_do_inimigo: int) -> void:
 	_mostrar_o_caminho_e_soltar()
 
 
+## Consulta sem efeito (#264): a tropa selecionada pode se juntar à `id`? Outra tropa, com unidades,
+## parada no ponto dela, fora da pausa e com a partida em curso.
+func pode_juntar(id: int) -> bool:
+	if not tem_selecao() or id == 0 or id == tropa or not _partida.relogio.aceita_comandos():
+		return false
+	var origem := _partida.tropas.por_id(tropa)
+	var destino := _partida.tropas.por_id(id)
+	return (origem != null and destino != null and not origem.unidades.is_empty()
+			and not destino.unidades.is_empty() and destino.juntar_com == 0
+			and _partida.tropas.esta_no_ponto(destino))
+
+
+## Junção (#264) da tropa selecionada com a `id`: como `atacar`, aceita, mostra o caminho até ela e
+## solta a seleção.
+func juntar(id: int) -> void:
+	if not pode_juntar(id):
+		return
+	if _partida.juntar_tropas(tropa, id) != Recusa.NENHUMA:
+		return
+	_mostrar_o_caminho_e_soltar()
+
+
 ## Tira a seleção (o caminho da última ordem fica até a tropa chegar).
 func limpar() -> void:
 	tropa = 0

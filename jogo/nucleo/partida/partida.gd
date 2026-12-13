@@ -79,6 +79,8 @@ func avancar_passo() -> void:
 		return
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
+	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
+	tropas.juntar_as_que_chegaram()
 	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
 	# etapas de combate do passo.
 	_indices.montar(tropas, inimigos)
@@ -231,6 +233,13 @@ func mover_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return _comandar(&"mover_tropa", _mandar_tropa.bind(id_da_tropa, ponto), { "tropa": id_da_tropa, "x": ponto.x, "y": ponto.y })
 
 
+## Junção (#264): manda a tropa `id_da_tropa` para o ponto da `id_do_destino` (parada nele); ao chegar,
+## as unidades dela passam para o destino. Como a ordem de mover, encerra o combate da tropa. Devolve
+## uma `Recusa`.
+func juntar_tropas(id_da_tropa: int, id_do_destino: int) -> StringName:
+	return _comandar(&"juntar_tropas", _juntar.bind(id_da_tropa, id_do_destino), { "tropa": id_da_tropa, "destino": id_do_destino })
+
+
 ## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo `id_do_inimigo`
 ## (`PontoDeEncontro`), em bloco, e lá o bloqueio começa por ele. Como a ordem de mover, encerra o
 ## combate da tropa. Devolve uma `Recusa`.
@@ -298,6 +307,13 @@ func _comandar(nome: StringName, repassar: Callable, dados: Variant = {}) -> Str
 ## novo e o Combate solta as unidades e os inimigos que tinham vínculo com ela (a retirada).
 func _mandar_tropa(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var recusa := tropas.mandar(id_da_tropa, ponto)
+	if recusa == Recusa.NENHUMA:
+		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
+	return recusa
+
+
+func _juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
+	var recusa := tropas.juntar(id_da_tropa, id_do_destino)
 	if recusa == Recusa.NENHUMA:
 		combate.soltar_tropa(tropas.por_id(id_da_tropa), inimigos)
 	return recusa

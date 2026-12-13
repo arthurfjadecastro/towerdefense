@@ -171,7 +171,11 @@ func _gui_input(evento: InputEvent) -> void:
 ## O que acontece quando um toque chega ao mapa: quem decide é o `RoteadorDoToque`. O toque numa tropa
 ## pode virar arrasto (`ArrastoDaTropa`).
 func tocar_no_mapa(ponto_da_tela: Vector2) -> void:
-	_arrasto.apertar(ponto_da_tela, _roteador.tocar(ponto_da_tela))
+	var tocada := _roteador.tocar(ponto_da_tela)
+	if _roteador.juntar_com != 0:
+		_arrasto.apertar_para_juntar(ponto_da_tela, _selecao.tropa, _roteador.juntar_com)
+		return
+	_arrasto.apertar(ponto_da_tela, tocada)
 
 
 ## O dedo apertado andou (#205).

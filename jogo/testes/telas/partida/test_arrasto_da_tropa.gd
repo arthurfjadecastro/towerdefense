@@ -283,3 +283,117 @@ func test_com_inimigo_em_cima_da_tropa_tocar_nela_continua_deselecionando() -> v
 	tela.soltar_o_dedo(centro)
 	assert_eq(tela.tropa_selecionada, 0, "o toque na tropa é dela, não ataque")
 	assert_eq(_ordens(tela), 0)
+
+
+# A junção (#264, pedido do John em 12/12/2026): arrastar uma tropa sobre outra parada no ponto dela, ou,
+# com uma tropa selecionada, apertar em outra parada, mostra os dois anéis unidos; soltar com eles à
+# vista junta as duas. Soltar ao lado, fora da outra, não junta.
+
+## A segunda tropa, parada na rota 0 em s = 17.
+const OUTRO_PONTO := Vector2(0, -8)
+
+
+func _duas_tropas(tela: TelaPartida) -> Array[Tropa]:
+	var primeira := _tropa(tela)
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
+	var segunda := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), OUTRO_PONTO)
+	tela._process(0.0)
+	return [primeira, segunda]
+
+
+func _rodar_ate_sair(tela: TelaPartida, tropa: Tropa) -> void:
+	for _passo in 600:
+		if tela.partida.tropas.por_id(tropa.id) == null:
+			return
+		tela.partida.avancar_passo()
+
+
+func test_arrastar_sobre_outra_tropa_mostra_os_aneis_e_soltar_junta() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	var unidades := tropas[0].unidades.size() + tropas[1].unidades.size()
+	var sobre := _centro_da_tropa(tela, tropas[1])
+	_arrastar(tela, _centro_da_tropa(tela, tropas[0]), sobre)
+	assert_true(tela.mira_do_arrasto.juncao_visivel(), "os anéis unidos aparecem")
+	assert_eq(tela.mira_do_arrasto.tropa_na_juncao, tropas[1].id)
+	assert_false(tela.mira_do_arrasto.espadas_visiveis())
+	assert_lt(tela.mira_do_arrasto.centro_da_juncao().y, sobre.y, "acima do dedo")
+	tela.soltar_o_dedo(sobre)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 1, "soltar com os anéis junta")
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
+	assert_false(tela.mira_do_arrasto.linha_visivel())
+	_rodar_ate_sair(tela, tropas[0])
+	assert_null(tela.partida.tropas.por_id(tropas[0].id), "a arrastada se juntou")
+	assert_eq(tropas[1].unidades.size(), unidades, "a outra ficou com todas")
+
+
+func test_saindo_de_cima_da_outra_tropa_os_aneis_somem_e_soltar_ao_lado_so_move() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	_arrastar(tela, _centro_da_tropa(tela, tropas[0]), _centro_da_tropa(tela, tropas[1]))
+	assert_true(tela.mira_do_arrasto.juncao_visivel())
+	var ao_lado := tela.vista.na_tela(CHAO)
+	tela.mover_o_dedo(ao_lado)
+	assert_false(tela.mira_do_arrasto.juncao_visivel(), "fora da outra, sem anéis")
+	assert_true(tela.mira_do_arrasto.linha_visivel(), "a linha continua")
+	tela.soltar_o_dedo(ao_lado)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0)
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "só a ordem de mover")
+
+
+func test_com_tropa_selecionada_apertar_em_outra_mostra_os_aneis_e_soltar_nela_junta() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	var primeira := _centro_da_tropa(tela, tropas[0])
+	tela.tocar_no_mapa(primeira)
+	tela.soltar_o_dedo(primeira)
+	assert_eq(tela.tropa_selecionada, tropas[0].id)
+	var segunda := _centro_da_tropa(tela, tropas[1])
+	tela.tocar_no_mapa(segunda)
+	assert_true(tela.mira_do_arrasto.juncao_visivel(), "o toque na outra já mostra os anéis")
+	assert_eq(tela.mira_do_arrasto.tropa_na_juncao, tropas[1].id)
+	assert_eq(tela.tropa_selecionada, tropas[0].id, "a seleção não troca")
+	tela.soltar_o_dedo(segunda)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 1, "soltar nela junta")
+	assert_false(tela.mira_do_arrasto.linha_visivel())
+
+
+func test_no_toque_tirar_o_dedo_de_cima_da_outra_antes_de_soltar_nao_junta() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	var primeira := _centro_da_tropa(tela, tropas[0])
+	tela.tocar_no_mapa(primeira)
+	tela.soltar_o_dedo(primeira)
+	tela.tocar_no_mapa(_centro_da_tropa(tela, tropas[1]))
+	var fora := tela.vista.na_tela(CHAO)
+	tela.mover_o_dedo(fora)
+	assert_false(tela.mira_do_arrasto.juncao_visivel(), "fora dela, os anéis somem")
+	tela.soltar_o_dedo(fora)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0)
+	assert_eq(_ordens(tela), 0, "nenhuma ordem")
+	assert_eq(tela.tropa_selecionada, tropas[0].id, "a primeira continua selecionada")
+
+
+func test_sobre_tropa_em_marcha_nao_aparecem_os_aneis() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	assert_eq(tela.partida.mover_tropa(tropas[1].id, Vector2(0, -24)), Recusa.NENHUMA)
+	tela.partida.avancar_passo()
+	tela._process(0.0)
+	_arrastar(tela, _centro_da_tropa(tela, tropas[0]), _centro_da_tropa(tela, tropas[1]))
+	assert_false(tela.mira_do_arrasto.juncao_visivel(), "só junta com tropa parada no ponto dela")
+
+
+func test_em_pausa_tatica_apertar_em_outra_tropa_seleciona_sem_aneis() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	var primeira := _centro_da_tropa(tela, tropas[0])
+	tela.tocar_no_mapa(primeira)
+	tela.soltar_o_dedo(primeira)
+	tela.partida.relogio.pausar_tatica()
+	var segunda := _centro_da_tropa(tela, tropas[1])
+	tela.tocar_no_mapa(segunda)
+	assert_false(tela.mira_do_arrasto.juncao_visivel())
+	tela.soltar_o_dedo(segunda)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0)
+	assert_eq(tela.tropa_selecionada, tropas[1].id, "em pausa, o toque só troca a seleção")

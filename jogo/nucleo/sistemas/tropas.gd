@@ -42,8 +42,52 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, _mapa.posicao_mais_proxima(ponto))
 	tropa.alvo_da_ordem = 0
+	tropa.juntar_com = 0
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
+
+
+## Junção (#264): manda a tropa `id_da_tropa` para o ponto do `id_do_destino`, que precisa estar parado
+## nele, e guarda com quem ela vai se juntar. Conta como ordem de movimento. Sem limite de unidades.
+## Devolve uma `Recusa`.
+func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
+	var tropa := por_id(id_da_tropa)
+	var destino := por_id(id_do_destino)
+	if tropa == null or destino == null or tropa.unidades.is_empty() or destino.unidades.is_empty():
+		return Recusa.TROPA_INEXISTENTE
+	if tropa == destino:
+		return Recusa.MESMA_TROPA
+	# Parado no ponto e sem junção própria pendente: quem vai juntar com outra é como se já estivesse em marcha.
+	if not esta_no_ponto(destino) or destino.juntar_com != 0:
+		return Recusa.TROPA_EM_MARCHA
+	definir_ponto(tropa, destino.ponto_de_defesa)
+	tropa.alvo_da_ordem = 0
+	tropa.juntar_com = destino.id
+	_registro.registrar_ordem_de_movimento()
+	return Recusa.NENHUMA
+
+
+## No começo do passo: cada tropa que chegou ao ponto do destino da junção passa as unidades para ele e
+## sai de campo (avisa com `TROPA_JUNTADA`). Destino morto, fora de campo ou fora daquele ponto (mandado
+## para outro, em marcha): a junção se desfaz e ela fica como está.
+func juntar_as_que_chegaram() -> void:
+	var juntadas: Array[Tropa] = []
+	for tropa in em_campo:
+		if tropa.juntar_com == 0 or tropa.unidades.is_empty() or not esta_no_ponto(tropa):
+			continue
+		var destino := por_id(tropa.juntar_com)
+		if (destino == null or destino.unidades.is_empty() or destino.juntar_com != 0
+				or not esta_no_ponto(destino) or not no_mesmo_ponto(destino.ponto_de_defesa, tropa.ponto_de_defesa)):
+			tropa.juntar_com = 0
+			continue
+		for unidade in tropa.unidades:
+			unidade.tropa = destino.id
+			destino.unidades.append(unidade)
+		tropa.unidades.clear()
+		juntadas.append(tropa)
+		_eventos.emitir(Evento.Tipo.TROPA_JUNTADA, 0, -1, destino.id, tropa.id)
+	for tropa in juntadas:
+		em_campo.erase(tropa)
 
 
 ## Ordem de ataque (#238): manda a tropa para o ponto de encontro com o inimigo, calculado uma vez,
@@ -55,6 +99,7 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
 	tropa.alvo_da_ordem = inimigo.id
+	tropa.juntar_com = 0
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -66,8 +111,9 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
 	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
 		return false
-	# A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto).
-	if tropa.alvo_da_ordem != 0:
+	# A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto); a de
+	# junção (#264) também.
+	if tropa.alvo_da_ordem != 0 or tropa.juntar_com != 0:
 		return false
 	var ponto := tropa.ponto_de_defesa
 	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
@@ -83,6 +129,7 @@ func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
 		encontro = Posicao.na_rota(ponto.rota, comprimento)
 	definir_ponto(tropa, encontro)
 	tropa.alvo_da_ordem = atirador.id
+	tropa.juntar_com = 0
 	return true
 
 

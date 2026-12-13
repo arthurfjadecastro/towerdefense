@@ -132,10 +132,17 @@ func test_duas_tropas_no_mesmo_ponto_o_toque_pega_a_do_centro_mais_perto() -> vo
 	var primeira := _tropa_no_ponto(tela)
 	var segunda := _tropa_no_ponto(tela)
 	assert_eq(segunda.vaga, 1)
+	# Mudou em 12/12/2026, pedido do John (#264): com uma tropa selecionada, tocar em outra parada é
+# junção, não troca de seleção; antes os toques seguidos trocavam a seleção, depois cada toque é solto e
+# um segundo toque na mesma tropa tira a seleção antes do próximo.
 	tela.tocar_no_mapa(_centro(tela, segunda))
+	tela.soltar_o_dedo(_centro(tela, segunda))
 	assert_eq(tela.tropa_selecionada, 2)
+	tela.tocar_no_mapa(_centro(tela, segunda))
+	tela.soltar_o_dedo(_centro(tela, segunda))
 	tela.tocar_no_mapa(_centro(tela, primeira))
-	assert_eq(tela.tropa_selecionada, 1, "tocar em outra tropa troca a seleção")
+	tela.soltar_o_dedo(_centro(tela, primeira))
+	assert_eq(tela.tropa_selecionada, 1, "sem seleção, o toque pega a do centro mais perto")
 	assert_eq(_ordens(tela).size(), 0)
 
 
@@ -143,9 +150,15 @@ func test_tres_tropas_em_fileira_cada_toque_pega_a_sua_nas_quatro_alturas() -> v
 	for altura in [1920, 2340, 2520, 1440]:
 		var tela := await _montar(altura)
 		var tropas: Array[Tropa] = [_tropa_no_ponto(tela), _tropa_no_ponto(tela), _tropa_no_ponto(tela)]
+		# Mudou em 12/12/2026, pedido do John (#264): com uma tropa selecionada, tocar em outra parada é
+# junção, não troca de seleção; antes os toques seguidos trocavam a seleção, depois cada toque é solto e
+# um segundo toque na mesma tropa tira a seleção antes do próximo.
 		for tropa in tropas:
 			tela.tocar_no_mapa(_centro(tela, tropa))
+			tela.soltar_o_dedo(_centro(tela, tropa))
 			assert_eq(tela.tropa_selecionada, tropa.id, "tropa %d em %d" % [tropa.id, altura])
+			tela.tocar_no_mapa(_centro(tela, tropa))
+			tela.soltar_o_dedo(_centro(tela, tropa))
 		assert_eq(_ordens(tela).size(), 0)
 
 
