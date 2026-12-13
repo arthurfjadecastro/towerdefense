@@ -4,8 +4,8 @@ extends RefCounted
 ## só entrega o toque; o que cai num painel aberto ou num botão não chega aqui. Uma coisa selecionada
 ## por vez (#200). Na ordem:
 ## 1. acima do fim da barra do topo não é mapa (os rótulos da barra caem aqui): nada;
-## 2. uma tropa (seleciona ou deseleciona; selecionar fecha os painéis; com outra tropa selecionada e
-##    esta parada no ponto dela, é o começo da junção, #264: nada muda até o dedo soltar, `juntar_com`), um ponto de torre ou uma torre
+## 2. uma tropa (seleciona ou deseleciona; selecionar fecha os painéis; juntar tropas é só arrastando,
+##    `ArrastoDaTropa`, #264), um ponto de torre ou uma torre
 ##    (abre o card, que tira a seleção). Se o dedo cai na área dos dois, ganha quem tem o centro mais
 ##    perto dele; empate, a tropa (a tropa parada ao lado de uma torre tem área de toque que a cobre,
 ##    T9 #163);
@@ -25,8 +25,6 @@ var _barra: Control
 var _selecao: SelecaoDeTropa
 var _torres: LigacaoDasTorres
 var _paineis: DonoDosPaineis
-## A tropa em que o último toque começou uma junção (#264), ou 0: a tela passa ao `ArrastoDaTropa`.
-var juntar_com := 0
 
 
 func _init(partida: Partida, vista: VistaDoMapa, barra_do_topo: Control, selecao: SelecaoDeTropa,
@@ -42,7 +40,6 @@ func _init(partida: Partida, vista: VistaDoMapa, barra_do_topo: Control, selecao
 ## Devolve o id da tropa tocada (selecionada ou deselecionada pelo toque), ou 0: é dela que o arrasto
 ## pode começar (#205).
 func tocar(ponto_da_tela: Vector2) -> int:
-	juntar_com = 0
 	if ponto_da_tela.y < _barra.get_global_rect().end.y:
 		return 0
 	# As consultas não têm efeito: quem age é só um, uma vez.
@@ -56,9 +53,6 @@ func tocar(ponto_da_tela: Vector2) -> int:
 			return 0
 	if da_tropa < INF and _nao_perde(da_tropa, da_torre):
 		var tocada := _selecao.tropa_tocada(ponto_da_tela)
-		if _selecao.pode_juntar(tocada):
-			juntar_com = tocada
-			return 0
 		_selecao.tocar_na_tropa(ponto_da_tela)
 		if _selecao.tropa != 0:
 			_paineis.fechar()

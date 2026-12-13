@@ -448,16 +448,18 @@ func _dar_a_ordem_de_movimento(tela: TelaPartida) -> void:
 	assert_eq(tela.tropa_selecionada, 0, "a ordem aceita solta a seleção")
 
 
-## O chão da rota de destino perto de `DESTINO_DA_ORDEM` sem inimigo debaixo do dedo: tocar num
-## inimigo com a tropa selecionada é ordem de ataque (#238), não de movimento.
+## O chão da rota de destino perto de `DESTINO_DA_ORDEM` sem inimigo nem tropa debaixo do dedo: tocar
+## num inimigo com a tropa selecionada é ordem de ataque (#238), e numa tropa, seleção.
 ## Mudou em 12/12/2026, pedido do John (#264): antes o toque ia sempre em `DESTINO_DA_ORDEM`; depois,
 ## com abate −25% e ondas mais fracas, havia inimigo vivo nesse ponto e o toque virava ataque.
+## Mudou em 13/12/2026, pedido do John (#264: "só arrastar junta"): antes só o inimigo atrapalhava; depois
+## também outra tropa, porque o toque nela troca a seleção em vez de ordenar.
 func _chao_livre_da_rota(tela: TelaPartida, rota: int) -> Vector2:
 	for desvio in [0.0, -0.1, 0.1, -0.2, 0.2, -0.3]:
 		var ponto := tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, DESTINO_DA_ORDEM + desvio))
-		if tela._selecao.distancia_ate_o_inimigo_tocado(ponto) == INF:
+		if tela._selecao.distancia_ate_o_inimigo_tocado(ponto) == INF and tela._selecao.distancia_ate_a_tropa_tocada(ponto) == INF:
 			return ponto
-	fail_test("nenhum chão livre de inimigo na rota %d" % rota)
+	fail_test("nenhum chão livre de inimigo e de tropa na rota %d" % rota)
 	return tela.vista.na_tela(Roteiro.ponto_da_rota(tela.partida, rota, DESTINO_DA_ORDEM))
 
 

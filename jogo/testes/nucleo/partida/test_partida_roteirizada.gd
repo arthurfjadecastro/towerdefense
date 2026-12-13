@@ -262,11 +262,15 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# linha, antes "3, 2, 1", depois "4, 2, 2"; perdidas por linha do inimigo, antes "1, 3, 2", depois
 	# "0, 7, 1" (os arqueiros inimigos agora atiram nas tropas em marcha). Vitória, 16 vidas e 9
 	# abates não mudam.
+	# Mudou em 13/12/2026, pedido do John (#264: a infantaria não revidava os arqueiros inimigos): o
+	# próprio alvo atirando de longe puxa a tropa até ele, e o alvo de um contra-ataque anterior não
+	# impede o seguinte.
+	# Dano por fonte, antes "250.0, 750.0, 70.0, 0.0", depois "260.0, 740.0, 70.0, 0.0"; o resto não muda.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
 	assert_eq(a.vidas, 16)
 	assert_eq(a.registro.passos, 1160)
 	assert_eq(a.registro.abates, 9)
 	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "250.0, 750.0, 70.0, 0.0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "260.0, 740.0, 70.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 1")

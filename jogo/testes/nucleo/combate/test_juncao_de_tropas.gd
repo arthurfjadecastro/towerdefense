@@ -146,3 +146,26 @@ func test_destino_que_vai_juntar_com_outra_recusa() -> void:
 	assert_eq(partida.juntar_tropas(b.id, c.id), Recusa.NENHUMA)
 	assert_eq(partida.juntar_tropas(a.id, b.id), Recusa.TROPA_EM_MARCHA)
 	assert_eq(a.juntar_com, 0)
+
+
+## Bug relatado pelo John em 13/12/2026 (#264): a origem fazia um movimento lateral antes de juntar,
+## porque ia para uma vaga livre ao lado do destino, como quem vai defender junto. Ela mira a vaga do
+## próprio destino: anda direto até ele.
+func test_a_origem_vai_para_a_vaga_do_destino_e_nao_para_uma_ao_lado() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_eq(origem.vaga, destino.vaga, "a mesma vaga do destino")
+
+
+func test_com_outra_tropa_no_ponto_a_origem_vai_para_a_vaga_do_destino() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var primeira := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	assert_ne(destino.vaga, primeira.vaga, "as duas dividem o ponto em vagas")
+	var unidades := origem.unidades.size() + destino.unidades.size()
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_eq(origem.vaga, destino.vaga, "a vaga do destino, não a livre")
+	_ate_juntar(origem)
+	assert_null(partida.tropas.por_id(origem.id), "juntou")
+	assert_eq(destino.unidades.size(), unidades, "o destino ficou com todas")

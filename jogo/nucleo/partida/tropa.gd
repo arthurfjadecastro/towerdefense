@@ -14,6 +14,9 @@ var vaga := 0
 ## Id do inimigo da última ordem de ataque (#238); 0 = nenhum. No ponto de encontro, o bloqueio
 ## começa por ele. Sai com a ordem de mover e com a morte dele.
 var alvo_da_ordem := 0
+## O `alvo_da_ordem` veio de um contra-ataque (dado pelo jogo), não do jogador: não impede o
+## contra-ataque seguinte (#264).
+var alvo_do_contra_ataque := false
 ## Id da tropa com que esta vai se juntar (#264); 0 = nenhuma. Ao chegar ao ponto dela, as unidades
 ## desta passam para ela (`Tropas.juntar_as_que_chegaram`). Sai com outra ordem.
 var juntar_com := 0

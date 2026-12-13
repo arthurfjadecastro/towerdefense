@@ -347,7 +347,10 @@ func test_saindo_de_cima_da_outra_tropa_os_aneis_somem_e_soltar_ao_lado_so_move(
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "só a ordem de mover")
 
 
-func test_com_tropa_selecionada_apertar_em_outra_mostra_os_aneis_e_soltar_nela_junta() -> void:
+## Mudou em 13/12/2026, pedido do John (#264: "só arrastar junta"): antes, com uma tropa selecionada,
+## tocar em outra parada mostrava os anéis e soltar nela juntava; depois o toque troca a seleção, como
+## antes da junção, e juntar é só arrastando uma sobre a outra.
+func test_com_tropa_selecionada_tocar_em_outra_parada_troca_a_selecao_e_nao_junta() -> void:
 	var tela := await _montar()
 	var tropas := _duas_tropas(tela)
 	var primeira := _centro_da_tropa(tela, tropas[0])
@@ -356,28 +359,10 @@ func test_com_tropa_selecionada_apertar_em_outra_mostra_os_aneis_e_soltar_nela_j
 	assert_eq(tela.tropa_selecionada, tropas[0].id)
 	var segunda := _centro_da_tropa(tela, tropas[1])
 	tela.tocar_no_mapa(segunda)
-	assert_true(tela.mira_do_arrasto.juncao_visivel(), "o toque na outra já mostra os anéis")
-	assert_eq(tela.mira_do_arrasto.tropa_na_juncao, tropas[1].id)
-	assert_eq(tela.tropa_selecionada, tropas[0].id, "a seleção não troca")
+	assert_false(tela.mira_do_arrasto.juncao_visivel(), "o toque não mostra os anéis")
 	tela.soltar_o_dedo(segunda)
-	assert_eq(_comandos(tela, &"juntar_tropas").size(), 1, "soltar nela junta")
-	assert_false(tela.mira_do_arrasto.linha_visivel())
-
-
-func test_no_toque_tirar_o_dedo_de_cima_da_outra_antes_de_soltar_nao_junta() -> void:
-	var tela := await _montar()
-	var tropas := _duas_tropas(tela)
-	var primeira := _centro_da_tropa(tela, tropas[0])
-	tela.tocar_no_mapa(primeira)
-	tela.soltar_o_dedo(primeira)
-	tela.tocar_no_mapa(_centro_da_tropa(tela, tropas[1]))
-	var fora := tela.vista.na_tela(CHAO)
-	tela.mover_o_dedo(fora)
-	assert_false(tela.mira_do_arrasto.juncao_visivel(), "fora dela, os anéis somem")
-	tela.soltar_o_dedo(fora)
-	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0)
-	assert_eq(_ordens(tela), 0, "nenhuma ordem")
-	assert_eq(tela.tropa_selecionada, tropas[0].id, "a primeira continua selecionada")
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0, "o toque não junta")
+	assert_eq(tela.tropa_selecionada, tropas[1].id, "a seleção troca para a tocada")
 
 
 func test_sobre_tropa_em_marcha_nao_aparecem_os_aneis() -> void:

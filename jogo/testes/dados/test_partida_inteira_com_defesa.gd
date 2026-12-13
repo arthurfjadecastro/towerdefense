@@ -408,10 +408,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# tarde: passo, antes 2749, depois 3923; ondas, antes 3, depois 4; abates por fonte, antes "6, 10, 0,
 	# 19", depois "22, 42, 0, 32"; vidas perdidas por onda, antes "0, 10, 10", depois "0, 9, 3, 5, 3";
 	# evoluções, antes 2, depois 4.
+	# Mudou em 13/12/2026, pedido do John (#264: a infantaria não revidava os arqueiros inimigos): o
+	# próprio alvo atirando de longe puxa a tropa até ele, e o alvo de um contra-ataque anterior não
+	# impede o seguinte.
+	# Abates por fonte, antes "22, 42, 0, 32", depois "22, 41, 0, 35"; o resto não muda.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	assert_eq(r.passos, 3923)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 4)
-	assert_eq(r.valor_de("abates por fonte"), "22, 42, 0, 32")
+	assert_eq(r.valor_de("abates por fonte"), "22, 41, 0, 35")
 	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 9, 3, 5, 3")
 	assert_eq(r.evolucoes_de_torre, 4)

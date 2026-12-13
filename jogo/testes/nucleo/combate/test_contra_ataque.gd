@@ -56,16 +56,21 @@ func test_tropa_corpo_a_corpo_parada_vai_ate_o_arqueiro_da_mesma_rota() -> void:
 	assert_true(partida.comandos.is_empty(), "não é comando do jogador")
 
 
+## Mudou em 13/12/2026, pedido do John (#264: a tropa não revidava o arqueiro que atirava de longe):
+## antes o ponto era o do primeiro contra-ataque (s 6,55), onde a tropa esperava o arqueiro, que parou
+## antes para atirar; depois ela segue o arqueiro que continua atirando e a luta termina mais perto
+## dele (s 4,8). O ponto conferido é o do fim da luta.
 func test_vai_bloqueia_mata_e_fica_onde_a_luta_terminou() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var arqueiro := _arqueiro_inimigo()
 	assert_true(_ate_a_flechada())
-	var ponto := tropa.ponto_de_defesa.copia()
+	assert_lt(tropa.ponto_de_defesa.s, 10.0, "foi até ele")
 	for _i in 2000:
 		partida.avancar_passo()
 		if not partida.inimigos.has(arqueiro):
 			break
 	assert_false(partida.inimigos.has(arqueiro), "o arqueiro morreu")
+	var ponto := tropa.ponto_de_defesa.copia()
 	Ajuda.rodar(partida, 100)
 	assert_eq(tropa.ponto_de_defesa.rota, 0)
 	assert_almost_eq(tropa.ponto_de_defesa.s, ponto.s, 0.0001, "não volta ao ponto antigo")
@@ -156,3 +161,38 @@ func test_ordem_de_ataque_do_jogador_nao_e_trocada_pelo_contra_ataque() -> void:
 	assert_true(_ate_a_flechada())
 	assert_eq(tropa.alvo_da_ordem, alvo.id)
 	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
+
+
+## Bug relatado pelo John em 13/12/2026 (#264): arqueiros inimigos atacando a infantaria e ela sem
+## revidar. O alvo da ordem atira de longe: ele parou antes do ponto de encontro (o arqueiro com alguém
+## na mira não anda) e a tropa ficava esperando no ponto, levando flechada. Ela vai até ele.
+func test_o_alvo_da_ordem_atirando_de_longe_puxa_a_tropa_ate_ele() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var arqueiro := _arqueiro_inimigo()
+	tropa.alvo_da_ordem = arqueiro.id
+	assert_true(_ate_a_flechada())
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
+	assert_lt(tropa.ponto_de_defesa.s, 10.0, "sai do ponto rumo a ele")
+
+
+## Bug relatado pelo John em 13/12/2026 (#264): a tropa que contra-atacou um arqueiro que escapou ficava
+## presa a ele enquanto vivo e não revidava outro. O alvo dado pelo jogo (contra-ataque) não vale mais
+## que o contra-ataque seguinte; só o do jogador vale (test_ordem_de_ataque_do_jogador_nao_e_trocada...).
+func test_o_alvo_de_um_contra_ataque_anterior_nao_impede_o_seguinte() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var antigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 1)
+	tropa.alvo_da_ordem = antigo.id
+	tropa.alvo_do_contra_ataque = true
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "o novo atirador")
+	assert_lt(tropa.ponto_de_defesa.s, 10.0, "sai do ponto rumo a ele")
+
+
+func test_o_contra_ataque_marca_o_alvo_como_do_jogo_e_a_ordem_do_jogador_desmarca() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_true(tropa.alvo_do_contra_ataque, "o alvo veio do contra-ataque")
+	assert_eq(partida.atacar_inimigo(tropa.id, arqueiro.id), Recusa.NENHUMA)
+	assert_false(tropa.alvo_do_contra_ataque, "a ordem do jogador")

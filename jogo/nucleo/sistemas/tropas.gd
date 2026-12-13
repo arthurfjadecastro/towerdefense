@@ -61,6 +61,9 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	if not esta_no_ponto(destino) or destino.juntar_com != 0:
 		return Recusa.TROPA_EM_MARCHA
 	definir_ponto(tropa, destino.ponto_de_defesa)
+	# A vaga do próprio destino, não uma livre ao lado: a origem anda direto até ele (sem o desvio
+	# lateral que o John viu em 13/12/2026) e some ao chegar.
+	tropa.vaga = destino.vaga
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = destino.id
 	_registro.registrar_ordem_de_movimento()
@@ -99,6 +102,7 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
 	tropa.alvo_da_ordem = inimigo.id
+	tropa.alvo_do_contra_ataque = false
 	tropa.juntar_com = 0
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
@@ -108,12 +112,15 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 ## ordem de ataque, mas dada pelo jogo: não conta como ordem do jogador. Só quem tem corpo a corpo vivo,
 ## parada num ponto de rota, sem unidade de corpo a corpo já em luta, e com o atirador na mesma rota, no
 ## trecho da rota (nunca sai da própria rota). Devolve se ela foi.
+## A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto), menos
+## quando o próprio alvo atira nela: ele parou antes do ponto de encontro e ela vai até ele (#264). O
+## alvo de um contra-ataque anterior não vale mais que o seguinte (#264). A junção vale mais.
 func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
 	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
 		return false
-	# A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto); a de
-	# junção (#264) também.
-	if tropa.alvo_da_ordem != 0 or tropa.juntar_com != 0:
+	if tropa.juntar_com != 0:
+		return false
+	if tropa.alvo_da_ordem != 0 and tropa.alvo_da_ordem != atirador.id and not tropa.alvo_do_contra_ataque:
 		return false
 	var ponto := tropa.ponto_de_defesa
 	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
@@ -128,6 +135,8 @@ func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
 	if encontro.esta_no_castelo() or encontro.rota != ponto.rota:
 		encontro = Posicao.na_rota(ponto.rota, comprimento)
 	definir_ponto(tropa, encontro)
+	if tropa.alvo_da_ordem != atirador.id:
+		tropa.alvo_do_contra_ataque = true
 	tropa.alvo_da_ordem = atirador.id
 	tropa.juntar_com = 0
 	return true
