@@ -31,14 +31,14 @@ Ver `provisoria/LEIAME.md`.
 
 ## `torres/` (#264)
 
-As três torres (1 = base, 2 e 3 = evoluções), geradas no PixelLab em 2026-12-13 (pedido do Arthur) com a prancha A01 do pacote "Troia Arte V3" e o castelo do jogo como referências: a pedra clara do castelo, escoras de madeira, panos azuis e, na última, faixa de bronze e flâmulas. Cada nível é mais alto e mais largo que o anterior.
+As três torres (1 = base, 2 e 3 = evoluções), geradas no PixelLab em 2026-12-13 (pedido do Arthur) com a prancha A01 do pacote "Troia Arte V3" e o castelo do jogo como referências: a pedra clara do castelo, escoras de madeira, panos azuis e, na última, faixa de bronze e flâmulas. Cada nível é mais alto e mais largo que o anterior, e a base do nível 1 cabe no disco do ponto de torre.
 
-- **Grão do cenário.** A arte é desenhada com 38, 51 e 64 px de altura e gravada com o dobro (cada pixel de arte vira 2×2 na textura): na tela a torre tem o pixel do chão pintado e do castelo, não o pixel fino das unidades. A altura em px da textura vezes o tamanho do pixel das unidades dá a altura da torre no jogo (3, 4 e 5 u).
+- **Pixel da torre.** A torre é desenhada com o pixel 1,6 vez maior que o das unidades (`DesenhoDeTorres.ESCALA_DA_TORRE`, pedido do John), que é quase o do castelo. A arte tem 76, 102 e 128 px de altura, um pixel de arte por pixel de textura: são 4,8, 6,4 e 8 u no jogo.
 - `torres/torre_<nível>.png`: o corpo da torre.
-- `torres/torre_<nível>_frente.png`: só o parapeito da frente (um V, porque a torre é vista de quina), desenhado por cima dos arqueiros do topo, que ficam atrás dele.
+- `torres/torre_<nível>_frente.png`: só o que fica na frente dos arqueiros do topo: o parapeito da frente (um V, porque a torre é vista de quina) e, no nível 1, o poste da frente.
 - `torres/torres.json`: por nível, a largura, a altura, o meio da base (`base_x`) e os pés do arqueiro do meio (`pes_do_arqueiro`), em px a partir do canto de cima à esquerda.
-- Os arqueiros do topo usam a folha `unidades/troia_arqueiro.png`.
-- **De onde vêm.** Os candidatos, o roteiro que monta os três arquivos de cada nível (`montar_torres.py`, com a escolha e as medidas em `niveis.json`) e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/torres/` na máquina do Arthur. O nível 1 teve a base de pedra esticada em 8 linhas por roteiro (`esticar.py`) e a pedra igualada à paleta do castelo.
+- Os arqueiros do topo usam a folha `unidades/troia_arqueiro.png`, no tamanho das unidades.
+- **De onde vêm.** Os candidatos, o roteiro que monta os três arquivos de cada nível (`montar_torres.py`, com a escolha e as medidas em `niveis.json`) e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/torres/` na máquina do Arthur. O gerador não acerta o tamanho pedido: as alturas foram fechadas por roteiro, repetindo ou tirando linhas de alvenaria e de pano (`esticar.py`, `encurtar.py`), e o nível 1 perdeu três colunas para caber no disco.
 
 Para trocar uma torre, basta gravar PNGs com os mesmos nomes e acertar as medidas no `torres.json`. A importação segue a mesma regra das unidades.
 

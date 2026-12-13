@@ -36,9 +36,9 @@ const COR_DO_ARO_DO_PROXIMO := Color(COR_DO_RAIO_DO_PROXIMO, 1.0)
 const AVANCO_DO_ARQUEIRO := 0.15
 const AVANCO_DA_FRENTE := 0.3
 ## Para o toque (`VistaDoMapa.area_da_torre_na_tela`): a meia largura de cada nível na arte de
-## `arte/torres/` (46, 60 e 90 px no pixel da torre; no nível 3 o corpo tem 76 px e o resto é a flâmula
-## da direita, que também abre a torre) e quanto o arqueiro passa do topo, em unidades do mapa.
-const MEIAS_LARGURAS_DESENHADAS := [1.44, 1.92, 2.88]
+## `arte/torres/` (47, 62 e 84 px no pixel da torre) e quanto o arqueiro passa do topo, em unidades do
+## mapa.
+const MEIAS_LARGURAS_DESENHADAS := [1.47, 1.94, 2.63]
 const ARQUEIRO_ACIMA_DO_TOPO := 1.3
 ## A altura do arco acima dos pés do arqueiro do topo, de onde sai a flecha da torre.
 const ALTURA_DO_ARCO := 1.0
