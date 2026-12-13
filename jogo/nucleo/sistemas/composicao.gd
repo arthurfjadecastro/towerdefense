@@ -5,8 +5,9 @@ extends RefCounted
 ## mostra o custo acumulado, abatido só ao comprar.
 
 ## GDD §5: tropas de 2 a 10 unidades.
-const MINIMO_DE_UNIDADES := 2
-const MAXIMO_DE_UNIDADES := 10
+## Do arquivo de balanceamento (#264).
+static var MINIMO_DE_UNIDADES: int = Catalogo.balanceamento().minimo_de_unidades_por_tropa
+static var MAXIMO_DE_UNIDADES: int = Catalogo.balanceamento().maximo_de_unidades_por_tropa
 ## Por que mais uma unidade não entra (`motivo_de_nao_caber`); vazio quando entra.
 const CHEIA := &"cheia"
 const SEM_SALDO := &"sem_saldo"

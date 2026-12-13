@@ -204,7 +204,10 @@ func test_medidas_de_formacao_e_de_contato() -> void:
 
 func test_a_praia_usa_a_torre_do_catalogo() -> void:
 	assert_not_null(ficha.torre)
-	assert_eq(ficha.torre.resource_path, "res://dados/torres/torre.tres")
+	# Mudou em 13/12/2026, pedido do John (#264: números num arquivo de balanceamento): antes a torre da
+	# fase era o próprio arquivo (`resource_path` "res://dados/torres/torre.tres"); depois é a ficha
+	# pronta, com o balanceamento, a mesma que o catálogo entrega.
+	assert_eq(ficha.torre, Catalogo.torre())
 	assert_eq(ficha.torre.custo_ouro, Catalogo.torre().custo_ouro)
 
 

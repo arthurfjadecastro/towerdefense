@@ -13,21 +13,18 @@ func pontos() -> int:
 	return total
 
 
-## O que a onda rende em abates (GDD §4.2), base do extra da antecipação. Com a fase, o que o abate
-## rende nela (`FichaFase.multiplicador_de_abate`); sem ela, o da ficha.
-func comida_em_abates(fase: FichaFase = null) -> int:
+## O que a onda rende em abates (GDD §4.2), base do extra da antecipação.
+func comida_em_abates() -> int:
 	var total := 0
 	for grupo in grupos:
-		var cada := fase.comida_do_abate(grupo.inimigo) if fase != null else grupo.inimigo.comida_por_abate
-		total += grupo.quantidade * cada
+		total += grupo.quantidade * grupo.inimigo.comida_por_abate
 	return total
 
 
-func ouro_em_abates(fase: FichaFase = null) -> int:
+func ouro_em_abates() -> int:
 	var total := 0
 	for grupo in grupos:
-		var cada := fase.ouro_do_abate(grupo.inimigo) if fase != null else grupo.inimigo.ouro_por_abate
-		total += grupo.quantidade * cada
+		total += grupo.quantidade * grupo.inimigo.ouro_por_abate
 	return total
 
 
