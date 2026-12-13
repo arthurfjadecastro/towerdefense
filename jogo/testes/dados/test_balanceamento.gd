@@ -82,7 +82,9 @@ func test_a_torre_recebe_os_multiplicadores_da_torre_em_todos_os_niveis() -> voi
 ## a Comida do abate, antes 0,75 junto com o Ouro, depois 0,975 (30% a mais: 0,75 x 1,3); o Ouro fica 0,75.
 func test_o_balanceamento_do_jogo() -> void:
 	var b := Catalogo.balanceamento()
-	assert_eq(b.comida_do_abate, 0.975)
+	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
+	# a Comida do abate, antes 0,975, depois 0,8775 (0,975 x 0,9).
+	assert_eq(b.comida_do_abate, 0.8775)
 	assert_eq(b.ouro_do_abate, 0.75)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",

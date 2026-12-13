@@ -38,6 +38,8 @@ class Jogada:
 	## Quem recebeu a ordem e para onde (`Roteiro.escolher_a_ordem`); nula até a onda da ordem.
 	var ordem: Roteiro.OrdemDeMovimento
 	var sem_andar := 0
+	## Passo em que a tropa da ordem morreu no caminho; -1 se não morreu em marcha.
+	var morreu_em_marcha := -1
 	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
 	## flecha no ar contra ela no começo do passo (#156: em marcha ela não é atacada corpo a corpo).
 	## Mudou em 12/12/2026, pedido do John (#264): desde a parte 1 o arqueiro inimigo mira tropa em
@@ -150,7 +152,8 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 				assert_eq(p.mover_tropa(j.ordem.tropa, Roteiro.ponto_da_rota(p, j.ordem.rota, Roteiro.ATRAS)), Recusa.NENHUMA)
 				j.passo_da_ordem = n
 				flechas_da_ordem = _flechas_contra(p, mandada)
-		var em_marcha := mandada != null and j.chegou < 0 and not p.tropas.esta_no_ponto(mandada)
+		var em_marcha := mandada != null and j.chegou < 0 and not mandada.unidades.is_empty() \
+				and not p.tropas.esta_no_ponto(mandada)
 		var antes := p.mapa.ponto_de(mandada.posicao) if em_marcha else Vector2.ZERO
 		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
 		var ainda_no_ar := _flechas_contra(p, mandada) if em_marcha else flechas_da_ordem
@@ -163,7 +166,9 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 				j.vida_perdida_em_marcha += perdida
 				if ainda_no_ar.is_empty():
 					j.perdas_sem_flecha_da_ordem += 1
-			if p.tropas.esta_no_ponto(mandada):
+			if mandada.unidades.is_empty():
+				j.morreu_em_marcha = p.relogio.passo
+			elif p.tropas.esta_no_ponto(mandada):
 				j.chegou = p.relogio.passo
 		j.conferencia.depois_do_passo(p)
 		if p.ondas.iniciadas > j.resumos.size():
@@ -255,7 +260,11 @@ func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 		return
 	assert_eq(j.ordem.nao_dada, "", "a ordem de movimento não foi dada: %s" % j.ordem.nao_dada)
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
-	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
+	# Mudou em 13/12/2026, pedido do John (#264, comida 10% a menos): antes a tropa tinha de chegar; depois
+	# chega ou morre no caminho só por flecha. Com menos Comida, a tropa viva mais antiga sai ferida e as
+	# flechas a matam na marcha; morta, ela não conta mais como parada (antes contava, e o teste falhava).
+	assert_true(j.chegou > j.passo_da_ordem or j.morreu_em_marcha > j.passo_da_ordem,
+			"e a tropa chegou (ou morreu na marcha): chegou %d, morreu %d" % [j.chegou, j.morreu_em_marcha])
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
 	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha, nunca corpo a corpo")
 	gut.p("ordem de movimento: tropa %d (%s) para a rota %d, no passo %d, chegada no %d, vida perdida na marcha %s" % [
@@ -412,10 +421,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# próprio alvo atirando de longe puxa a tropa até ele, e o alvo de um contra-ataque anterior não
 	# impede o seguinte.
 	# Abates por fonte, antes "22, 42, 0, 32", depois "22, 41, 0, 35"; o resto não muda.
+	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%"): Comida do abate 0,8775
+	# (antes 0,975) e 1229 de Comida no começo (antes 1365). Derrota mais cedo: passo, antes 3923, depois
+	# 3240; ondas, antes 4, depois 3; abates por fonte, antes "22, 41, 0, 35", depois "16, 22, 0, 25";
+	# vidas perdidas por onda, antes "0, 9, 3, 5, 3", depois "0, 11, 7, 2"; evoluções, antes 4, depois 3.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3923)
+	assert_eq(r.passos, 3240)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 4)
-	assert_eq(r.valor_de("abates por fonte"), "22, 41, 0, 35")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 9, 3, 5, 3")
-	assert_eq(r.evolucoes_de_torre, 4)
+	assert_eq(p.ondas.iniciadas, 3)
+	assert_eq(r.valor_de("abates por fonte"), "16, 22, 0, 25")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 11, 7, 2")
+	assert_eq(r.evolucoes_de_torre, 3)
