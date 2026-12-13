@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MapaDaPraia := preload("res://testes/apoio/mapa_da_praia.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -162,7 +163,10 @@ func test_tres_tropas_em_fileira_cada_toque_pega_a_sua_nas_quatro_alturas() -> v
 		assert_eq(_ordens(tela).size(), 0)
 
 
-func test_com_a_tropa_selecionada_o_toque_no_chao_manda_e_mostra_o_caminho() -> void:
+## Mudou em 12/12/2026, pedido do John (#264): o caminho da tropa em marcha só aparece com ela
+## selecionada (tracejado); antes ele ficava à vista depois da ordem até a tropa chegar, depois some com a
+## ordem (que solta a seleção) e volta ao selecionar a tropa em marcha.
+func test_com_a_tropa_selecionada_o_toque_no_chao_manda_e_o_caminho_so_aparece_com_ela_selecionada() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
@@ -171,50 +175,55 @@ func test_com_a_tropa_selecionada_o_toque_no_chao_manda_e_mostra_o_caminho() -> 
 	assert_eq(ordens.size(), 1)
 	assert_eq(ordens[0].dados["tropa"], 1)
 	assert_eq(tela.tropa_selecionada, 0, "uma ordem por seleção")
-	assert_true(tela.desenho_da_selecao.caminho_visivel())
-	var pontos := tela.desenho_da_selecao.pontos_do_caminho()
-	assert_lt(pontos[0].distance_to(Vector2(0, -15)), 1.0, "começa na tropa")
-	assert_lt(pontos[pontos.size() - 1].distance_to(Vector2(-15, 0)), 0.01, "termina no ponto novo")
-	assert_true(pontos.has(Vector2(0, -5)) and pontos.has(Vector2(-5, 0)), "desce a rota, cruza o castelo e sobe a outra")
 	tela._process(0.05)
 	assert_false(tela.desenho_da_selecao.raio_visivel())
-	assert_true(tela.desenho_da_selecao.caminho_visivel(), "o caminho fica depois da ordem")
+	assert_false(tela.desenho_da_selecao.caminho_visivel(), "sem seleção, sem caminho")
 	assert_eq(tela.get_node("%TextoDaSelecao").text, "")
+	Ajuda.rodar(tela.partida, 10)
+	tela._process(0.0)
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela.soltar_o_dedo(_centro(tela, tropa))
+	tela._process(0.0)
+	assert_eq(tela.tropa_selecionada, tropa.id)
+	assert_true(tela.desenho_da_selecao.caminho_visivel(), "selecionada em marcha, o caminho aparece")
+	var pontos := tela.desenho_da_selecao.pontos_do_caminho()
+	assert_lt(pontos[0].distance_to(tela.partida.mapa.ponto_de(tropa.posicao)), 0.01, "começa onde a tropa está")
+	assert_lt(pontos[pontos.size() - 1].distance_to(Vector2(-15, 0)), 0.01, "termina no ponto novo")
+	assert_true(pontos.has(Vector2(0, -5)) and pontos.has(Vector2(-5, 0)), "desce a rota, cruza o castelo e sobe a outra")
+	tela.tocar_no_mapa(_centro(tela, tropa))
+	tela.soltar_o_dedo(_centro(tela, tropa))
+	tela._process(0.0)
+	assert_false(tela.desenho_da_selecao.caminho_visivel(), "sem seleção, some")
 
 
-func test_o_caminho_some_quando_a_tropa_chega() -> void:
+## Mudou em 12/12/2026, pedido do John (#264): o caminho da tropa em marcha só aparece com ela
+## selecionada (tracejado); antes ele ficava à vista depois da ordem até a tropa chegar, depois some com a
+## ordem (que solta a seleção) e volta ao selecionar a tropa em marcha.
+func test_o_caminho_acompanha_a_tropa_selecionada_e_some_quando_ela_chega() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
+	tela.partida.mover_tropa(tropa.id, Vector2(-15, 0))
+	tela.partida.avancar_passo()
+	tela._process(0.0)
 	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, 0)))
-	tela._process(0.05)
+	tela.soltar_o_dedo(_centro(tela, tropa))
+	tela._process(0.0)
 	assert_true(tela.desenho_da_selecao.caminho_visivel())
+	var primeiro := tela.desenho_da_selecao.pontos_do_caminho()[0]
+	Ajuda.rodar(tela.partida, 100)
+	tela._process(0.0)
+	assert_true(tela.desenho_da_selecao.caminho_visivel(), "no meio do caminho ele continua")
+	assert_gt(tela.desenho_da_selecao.pontos_do_caminho()[0].distance_to(primeiro), 1.0, "e começa onde a tropa está agora")
 	var chegou := false
 	for passo in 2000:
-		tela.partida.avancar_passo()
-		for evento in tela.partida.recolher_eventos():
-			chegou = chegou or (evento.tipo == Evento.Tipo.TROPA_CHEGOU and evento.valor == 1)
-		if chegou:
+		if tela.partida.tropas.esta_no_ponto(tropa):
+			chegou = true
 			break
-		if passo == 100:
-			tela._process(0.0)
-			assert_true(tela.desenho_da_selecao.caminho_visivel(), "no meio do caminho ele continua")
+		tela.partida.avancar_passo()
 	assert_true(chegou)
 	tela._process(0.0)
-	assert_false(tela.desenho_da_selecao.caminho_visivel())
-
-
-func test_outra_ordem_troca_o_caminho() -> void:
-	var tela := await _montar()
-	var tropa := _tropa_no_ponto(tela)
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, 0)))
-	var primeiro := tela.desenho_da_selecao.pontos_do_caminho()
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(25, -5)))
-	var segundo := tela.desenho_da_selecao.pontos_do_caminho()
-	assert_ne(segundo, primeiro)
-	assert_lt(segundo[segundo.size() - 1].distance_to(Vector2(25, -5)), 0.01)
+	assert_eq(tela.tropa_selecionada, tropa.id, "continua selecionada")
+	assert_false(tela.desenho_da_selecao.caminho_visivel(), "parada, sem caminho")
 
 
 ## #225 (decisão #216): com a tropa selecionada, tocar no corpo do castelo tira a seleção e abre o
@@ -317,6 +326,8 @@ func test_partida_encerrada_tira_selecao_e_caminho() -> void:
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(-15, 0)))
+	tela.partida.avancar_passo()
+	tela._process(0.0)
 	tela.tocar_no_mapa(_centro(tela, tropa))
 	tela._process(0.05)
 	assert_true(tela.desenho_da_selecao.caminho_visivel())

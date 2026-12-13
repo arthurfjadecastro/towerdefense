@@ -1,10 +1,10 @@
 class_name SelecaoDeTropa
 extends RefCounted
 ## A tropa selecionada com o dedo (GDD §5.3 e §11.1): decide o que um toque no mapa quer dizer
-## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e o caminho da
-## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
-## `atualizar` a cada quadro. A única coisa que muda na partida são os comandos `mover_tropa` e
-## `atacar_inimigo` (#238).
+## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e, com ela em marcha, o
+## caminho até o ponto dela, tracejado: #264, pedido do John). Mesmo molde da `LigacaoDoCastelo`: a
+## tela só repassa o toque e chama `atualizar` a cada quadro. A única coisa que muda na partida são os
+## comandos `mover_tropa`, `atacar_inimigo` (#238) e `juntar_tropas` (#264).
 
 const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.INFANTARIA: "Infantaria",
@@ -14,6 +14,8 @@ const NOMES_DAS_LINHAS := {
 
 ## O que a tropa em marcha mostra depois da composição (decisões #142, #143 e #145).
 const TEXTO_ANDANDO := "andando (não luta até chegar)"
+## O caminho da tropa selecionada em marcha é refeito quando ela anda isto (em u) desde o último.
+const REFAZER_O_CAMINHO := 0.3
 
 ## Id da tropa selecionada, ou 0.
 var tropa := 0
@@ -26,8 +28,11 @@ var _tropas_na_tela: DesenhoDeTropas
 var _desenho: DesenhoDaSelecao
 ## O texto da `FaixaDaSelecao`; a linha da onda, na barra do topo, nunca é tocada pela seleção.
 var _texto: Label
-## A tropa a que o caminho desenhado pertence.
+## A tropa e o ponto em que o caminho desenhado começa: ele só é refeito quando ela anda
+## `REFAZER_O_CAMINHO` u ou o destino muda.
 var _tropa_do_caminho := 0
+var _inicio_do_caminho := Vector2.INF
+var _fim_do_caminho := Vector2.INF
 ## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
 var descricoes_refeitas := 0
 var _descricao_da_tropa := 0
@@ -123,13 +128,13 @@ func ordenar(destino: Vector2) -> void:
 
 
 ## Ordem de ataque (#238) da tropa selecionada contra o inimigo `id_do_inimigo`. Como `ordenar`: em
-## pausa nem tenta; aceita, mostra o caminho até o ponto de encontro e solta a seleção.
+## pausa nem tenta; aceita e solta a seleção.
 func atacar(id_do_inimigo: int) -> void:
 	if not tem_selecao() or not _partida.relogio.aceita_comandos():
 		return
 	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
 		return
-	_mostrar_o_caminho_e_soltar()
+	_soltar()
 
 
 ## Consulta sem efeito (#264): a tropa selecionada pode se juntar à `id`? Outra tropa, com unidades,
@@ -144,17 +149,16 @@ func pode_juntar(id: int) -> bool:
 			and _partida.tropas.esta_no_ponto(destino))
 
 
-## Junção (#264) da tropa selecionada com a `id`: como `atacar`, aceita, mostra o caminho até ela e
-## solta a seleção.
+## Junção (#264) da tropa selecionada com a `id`: como `atacar`, aceita e solta a seleção.
 func juntar(id: int) -> void:
 	if not pode_juntar(id):
 		return
 	if _partida.juntar_tropas(tropa, id) != Recusa.NENHUMA:
 		return
-	_mostrar_o_caminho_e_soltar()
+	_soltar()
 
 
-## Tira a seleção (o caminho da última ordem fica até a tropa chegar).
+## Tira a seleção (e com ela o caminho).
 func limpar() -> void:
 	tropa = 0
 
@@ -178,10 +182,26 @@ func atualizar() -> void:
 		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
 		_mostrar_a_descricao(selecionada)
 	_texto.visible = selecionada != null
-	if _desenho.caminho_visivel():
-		var andando := _partida.tropas.por_id(_tropa_do_caminho)
-		if encerrada or andando == null or _partida.tropas.esta_no_ponto(andando):
+	_mostrar_o_caminho(selecionada)
+
+
+## O caminho da tropa selecionada em marcha, de onde ela está até o ponto dela; parada ou sem seleção,
+## nenhum.
+func _mostrar_o_caminho(selecionada: Tropa) -> void:
+	if selecionada == null or _partida.tropas.esta_no_ponto(selecionada):
+		if _desenho.caminho_visivel():
 			_desenho.esconder_caminho()
+		_tropa_do_caminho = 0
+		return
+	var inicio := _partida.mapa.ponto_de(selecionada.posicao)
+	var fim := _partida.mapa.ponto_de(selecionada.ponto_de_defesa)
+	if (selecionada.id == _tropa_do_caminho and fim == _fim_do_caminho
+			and inicio.distance_to(_inicio_do_caminho) < REFAZER_O_CAMINHO and _desenho.caminho_visivel()):
+		return
+	_tropa_do_caminho = selecionada.id
+	_inicio_do_caminho = inicio
+	_fim_do_caminho = fim
+	_desenho.mostrar_caminho(_partida.mapa.caminho(selecionada.posicao, selecionada.ponto_de_defesa))
 
 
 func _tropa_tocada(ponto_da_tela: Vector2) -> int:
@@ -195,17 +215,14 @@ func _tropa_tocada(ponto_da_tela: Vector2) -> int:
 	return AlvoDoToque.escolher(ponto_da_tela, areas, ids)
 
 
-## Uma ordem por seleção: aceita, mostra o caminho e solta a seleção; recusada (pausa), nada muda.
+## Uma ordem por seleção: aceita, solta a seleção; recusada (pausa), nada muda.
 func _mandar(destino: Vector2) -> void:
 	if _partida.mover_tropa(tropa, destino) != Recusa.NENHUMA:
 		return
-	_mostrar_o_caminho_e_soltar()
+	_soltar()
 
 
-func _mostrar_o_caminho_e_soltar() -> void:
-	var mandada := _partida.tropas.por_id(tropa)
-	_tropa_do_caminho = tropa
-	_desenho.mostrar_caminho(_partida.mapa.caminho(mandada.posicao, mandada.ponto_de_defesa))
+func _soltar() -> void:
 	tropa = 0
 
 

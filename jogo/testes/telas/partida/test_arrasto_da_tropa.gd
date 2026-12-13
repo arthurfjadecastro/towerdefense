@@ -91,7 +91,10 @@ func test_arrastar_e_soltar_no_chao_manda_a_tropa_para_la() -> void:
 	assert_almost_eq(tropa.ponto_de_defesa.s, esperado.s, 0.0001)
 	assert_false(tela.mira_do_arrasto.linha_visivel(), "solto, a linha some")
 	assert_eq(tela.tropa_selecionada, 0, "como no toque, a ordem solta a seleção")
-	assert_true(tela.desenho_da_selecao.caminho_visivel(), "e mostra o caminho")
+	# Mudou em 12/12/2026, pedido do John (#264): o caminho só aparece com a tropa selecionada; antes
+	# a ordem mostrava o caminho, depois, solta a seleção, ele não aparece.
+	tela._process(0.0)
+	assert_false(tela.desenho_da_selecao.caminho_visivel(), "sem seleção, sem caminho")
 
 
 func test_ate_24_px_e_toque_e_nao_arrasto() -> void:
@@ -198,7 +201,10 @@ func test_com_o_dedo_sobre_o_inimigo_aparecem_as_espadas_e_soltar_ataca() -> voi
 	assert_true(_comandos(tela, &"mover_tropa").is_empty(), "ataque, não movimento")
 	assert_eq(tropa.alvo_da_ordem, inimigo.id)
 	assert_false(tela.mira_do_arrasto.espadas_visiveis())
-	assert_true(tela.desenho_da_selecao.caminho_visivel(), "o caminho até o ponto de encontro")
+	# Mudou em 12/12/2026, pedido do John (#264): o caminho só aparece com a tropa selecionada; antes
+	# a ordem de ataque mostrava o caminho até o ponto de encontro, depois não.
+	tela._process(0.0)
+	assert_false(tela.desenho_da_selecao.caminho_visivel(), "sem seleção, sem caminho")
 
 
 func test_saindo_de_cima_do_inimigo_as_espadas_somem() -> void:
