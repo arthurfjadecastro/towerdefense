@@ -301,7 +301,8 @@ func test_o_toque_da_o_mesmo_resultado_com_e_sem_cenario() -> void:
 		assert_false(resultados[1]["com_cenario"], "a cópia de outro id não tem em %d" % altura)
 		for chave in ["torres", "torre construída", "castelo", "ordem"]:
 			assert_eq(resultados[0][chave], resultados[1][chave], "%s em %d" % [chave, altura])
-		assert_eq(resultados[0]["torres"], [0, 1, 2, 3], "cada ponto de torre abre o card dele em %d" % altura)
+		# Mudou em 13/12/2026, pedido do John (#264): 7 pontos de torre; antes [0, 1, 2, 3].
+		assert_eq(resultados[0]["torres"], range(7), "cada ponto de torre abre o card dele em %d" % altura)
 		assert_eq(resultados[0]["torre construída"], [1, 1], "o corpo e o chão da torre abrem o card dela em %d" % altura)
 		assert_true(resultados[0]["castelo"], "o castelo abre o painel em %d" % altura)
 		assert_eq(resultados[0]["ordem"].get("nome"), &"mover_tropa", "a ordem para a rota em %d" % altura)

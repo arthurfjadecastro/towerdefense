@@ -418,7 +418,8 @@ func test_os_pontos_de_torre_ficam_tocaveis_e_fora_dos_sinalizadores_de_1920_a_3
 			assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card do ponto %d em %d" % [k, altura])
 			tela.get_node("%BotaoFecharCard").pressed.emit()
-		tela.partida.economia.ouro += 1000
+		# Mudou em 13/12/2026, pedido do John (#264): 7 pontos de torre; antes 1000 de Ouro pagavam as 4.
+		tela.partida.economia.ouro += tela.partida.fase.torre.custo_ouro * pontos.size()
 		for k in pontos.size():
 			assert_eq(tela.partida.construir_torre(k), Recusa.NENHUMA)
 		tela._process(0.0)

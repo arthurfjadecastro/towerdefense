@@ -51,8 +51,11 @@ func test_fins_de_rota_espacados() -> void:
 			assert_gte(mapa.rotas[i].fim().distance_to(mapa.rotas[j].fim()), 5.0, "fins %d e %d" % [i, j])
 
 
-func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
-	assert_eq(ficha.pontos_de_torre.size(), 4)
+## Mudou em 13/12/2026, pedido do John (#264: sobrava Ouro; "adicionar mais pontos de torres ao longo
+## das rotas no mínimo umas 3"): antes 4 pontos, depois 7, um novo em cada rota (posições aprovadas pelo
+## John na imagem do chat).
+func test_sete_pontos_de_torre_em_terreno_livre() -> void:
+	assert_eq(ficha.pontos_de_torre.size(), 7)
 	var folga := ficha.largura_da_rota / 2.0 + 1.0
 	for p in ficha.pontos_de_torre:
 		assert_true(ficha.limites.has_point(p), "%s dentro dos limites" % p)
@@ -66,7 +69,9 @@ func test_quatro_pontos_de_torre_em_terreno_livre() -> void:
 
 ## #202: cada ponto de torre vai para junto da borda da rota mais próxima dele antes: a 3,5 u do eixo
 ## (1 u fora da faixa de 5 u). A rota A tem um ponto, a B um e a C dois.
-const ROTA_ALVO_DE_CADA_PONTO := [0, 2, 1, 2]
+## Mudou em 13/12/2026, pedido do John (#264): mais um ponto em cada rota (o 4 na A, o 5 na B, o 6 na C),
+## pela mesma regra; antes [0, 2, 1, 2], depois [0, 2, 1, 2, 0, 1, 2].
+const ROTA_ALVO_DE_CADA_PONTO := [0, 2, 1, 2, 0, 1, 2]
 ## A distância do centro do ponto ao eixo da rota alvo: 3,5 u, com a folga do arredondamento das
 ## coordenadas a duas casas.
 const MENOR_DISTANCIA_A_ROTA_ALVO := 3.45
@@ -96,7 +101,8 @@ func _lado(p: Vector2, rota: int) -> float:
 
 
 func test_cada_ponto_de_torre_ficou_do_mesmo_lado_da_rota_alvo_em_que_estava() -> void:
-	for k in ficha.pontos_de_torre.size():
+	# Os pontos que existiam antes do #202; os novos (#264) já nasceram no lugar.
+	for k in PONTOS_DE_TORRE_ANTES.size():
 		var alvo: int = ROTA_ALVO_DE_CADA_PONTO[k]
 		var antes: Vector2 = PONTOS_DE_TORRE_ANTES[k]
 		assert_ne(_lado(antes, alvo), 0.0, "o ponto %d de antes não está sobre o eixo" % k)
