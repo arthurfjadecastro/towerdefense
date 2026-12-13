@@ -106,7 +106,7 @@ func _posicionar(peca: MeshInstance3D, de: Vector2, para: Vector2) -> void:
 ## A flecha da torre vai do arco do arqueiro do topo até a altura de sempre no alvo, na proporção do
 ## caminho já feito (de `origem` até `pos`, do total até o alvo). Só desenho.
 func _sair_do_arqueiro(peca: MeshInstance3D, projetil: Projetil, alvo: Vector2) -> void:
-	var saida := desenho_de_torres.ponto_de_saida_da_flecha(projetil.origem)
+	var saida := desenho_de_torres.ponto_de_saida_da_flecha(projetil.origem, projetil.id)
 	if saida == Vector3.INF:
 		return
 	var feito := projetil.origem.distance_to(projetil.pos)

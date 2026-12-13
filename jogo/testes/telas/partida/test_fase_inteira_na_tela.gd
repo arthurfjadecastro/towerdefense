@@ -64,10 +64,10 @@ const QUADROS_PARADO := 5
 ## No #255 (legibilidade sobre o mapa pintado) o traço, a faixa e a linha ganharam um contorno escuro, mas
 ## na mesma malha da peça (`ContornoEscuro`, cor por vértice): cada um continua sendo um nó, e a conta
 ## continua 26 + 6 - 1 = 31.
-## Mudou em 12/12/2026, pedido do John (#264): com a arte das torres, cada torre construída são 3 nós
-## (o corpo, o arqueiro do topo e o parapeito da frente), antes 1 (o cilindro).
+## Mudou em 12/12/2026, pedido do John (#264): com a arte das torres, cada torre construída são 5 nós
+## (o corpo, os 3 lugares de arqueiro do topo e o parapeito da frente), antes 1 (o cilindro).
 const CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES := 31
-const NOS_POR_TORRE := 3
+const NOS_POR_TORRE := 5
 
 var _vp: SubViewport
 

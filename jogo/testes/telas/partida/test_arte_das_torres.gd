@@ -119,3 +119,23 @@ func test_a_flecha_da_torre_sai_do_arqueiro_no_topo() -> void:
 	projetil.pos = Vector2(0, -9.9)
 	flechas.atualizar(em_voo)
 	assert_almost_eq(flechas.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA, 0.2, "no fim, na altura de sempre")
+
+
+## Pedido do John (#264): um arqueiro no topo por flecha do disparo: 2 no nível 1 e no 2, 3 no nível 3
+## (as flechas da ficha da praia). As flechas de um disparo saem cada uma de um arqueiro.
+func test_um_arqueiro_por_flecha_do_disparo_e_cada_flecha_sai_de_um() -> void:
+	desenho.ficha = Catalogo.fase(&"praia_de_troia").torre
+	var torre := _torre(1, 0, Vector2.ZERO)
+	for nivel in 3:
+		torre.nivel = nivel
+		desenho.atualizar(_lista([torre]), nivel * 0.1)
+		var esperado: int = desenho.ficha.niveis[nivel].flechas_por_disparo
+		assert_eq(desenho.arqueiros_da_peca(0), esperado, "nível %d" % (nivel + 1))
+		for k in DesenhoDeTorres.MAXIMO_DE_ARQUEIROS:
+			assert_eq(desenho.arqueiro_da_peca(0, k).visible, k < esperado)
+	assert_eq([2, 2, 3], [desenho.ficha.niveis[0].flechas_por_disparo, desenho.ficha.niveis[1].flechas_por_disparo,
+			desenho.ficha.niveis[2].flechas_por_disparo], "o que o John pediu: 2, 2 e 3")
+	var saidas := {}
+	for id in 3:
+		saidas[desenho.ponto_de_saida_da_flecha(Vector2.ZERO, id)] = true
+	assert_eq(saidas.size(), 3, "três flechas, três arqueiros")

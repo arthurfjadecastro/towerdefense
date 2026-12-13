@@ -36,6 +36,10 @@ const MEIAS_LARGURAS_DESENHADAS := [1.05, 1.2, 1.85]
 const ARQUEIRO_ACIMA_DO_TOPO := 1.3
 ## A altura do arco acima dos pés do arqueiro do topo, de onde sai a flecha da torre.
 const ALTURA_DO_ARCO := 1.0
+## Arqueiros no topo: um por flecha do disparo do nível (`FichaNivelTorre.flechas_por_disparo`), até
+## este máximo, lado a lado com este espaço entre eles (pedido do John, #264).
+const MAXIMO_DE_ARQUEIROS := 3
+const ESPACO_ENTRE_ARQUEIROS := 0.7
 ## Vida que a animação do arqueiro do topo vê: fixa (ele não toma dano).
 const VIDA_DO_ARQUEIRO := 1.0
 
@@ -44,11 +48,16 @@ var arte: ArteDasTorres
 var folhas: FolhasDasUnidades
 ## Para virar o arqueiro do topo para a peça desenhada do alvo.
 var desenho_de_inimigos: DesenhoDeInimigos
+## A ficha da torre da fase: quantas flechas cada nível dispara (= quantos arqueiros no topo). Nula: um.
+var ficha: FichaTorre
 
 var _pecas: Array[MeshInstance3D] = []
 ## Com a arte: por torre, o corpo, o arqueiro e o parapeito da frente; e a animação do arqueiro, por id.
 var _corpos: Array[Sprite3D] = []
+## `MAXIMO_DE_ARQUEIROS` por torre: os da torre i começam em i × MAXIMO_DE_ARQUEIROS.
 var _arqueiros: Array[Sprite3D] = []
+## Quantos arqueiros cada torre mostra.
+var _quantos_arqueiros: Array[int] = []
 var _frentes: Array[Sprite3D] = []
 var _animacoes: Dictionary = {}
 ## O "para cima" da câmera no último quadro (o dos sprites).
@@ -155,15 +164,24 @@ func posicao_da_peca(indice: int) -> Vector2:
 	return Vector2(_pecas[indice].position.x, _pecas[indice].position.z)
 
 
-## Com a arte: de onde a flecha da torre no ponto `pos_da_torre` sai na tela, o arco do arqueiro do
-## topo (acima dos pés dele, no "para cima" da câmera); `Vector3.INF` sem a arte ou sem torre ali.
-func ponto_de_saida_da_flecha(pos_da_torre: Vector2) -> Vector3:
+## Com a arte: de onde a flecha da torre no ponto `pos_da_torre` sai na tela, o arco de um dos arqueiros
+## do topo (acima dos pés dele, no "para cima" da câmera): o de número `id_da_flecha` módulo os arqueiros
+## da torre, e as flechas de um disparo, de ids seguidos, saem uma de cada. `Vector3.INF` sem a arte ou
+## sem torre ali.
+func ponto_de_saida_da_flecha(pos_da_torre: Vector2, id_da_flecha := 0) -> Vector3:
 	if arte == null:
 		return Vector3.INF
-	for i in mini(_pontos.size(), _arqueiros.size()):
-		if _pontos[i].is_equal_approx(pos_da_torre) and _arqueiros[i].visible:
-			return _arqueiros[i].position + _para_cima * ALTURA_DO_ARCO
+	for i in mini(_pontos.size(), _quantos_arqueiros.size()):
+		var quantos := _quantos_arqueiros[i]
+		if quantos > 0 and _pontos[i].is_equal_approx(pos_da_torre):
+			var arqueiro := _arqueiros[i * MAXIMO_DE_ARQUEIROS + id_da_flecha % quantos]
+			return arqueiro.position + _para_cima * ALTURA_DO_ARCO
 	return Vector3.INF
+
+
+## Com a arte: quantos arqueiros a torre `indice` mostra no topo.
+func arqueiros_da_peca(indice: int) -> int:
+	return _quantos_arqueiros[indice]
 
 
 ## Com a arte: o sprite do corpo, do arqueiro do topo e do parapeito da torre `indice`.
@@ -171,17 +189,17 @@ func corpo_da_peca(indice: int) -> Sprite3D:
 	return _corpos[indice]
 
 
-func arqueiro_da_peca(indice: int) -> Sprite3D:
-	return _arqueiros[indice]
+func arqueiro_da_peca(indice: int, qual := 0) -> Sprite3D:
+	return _arqueiros[indice * MAXIMO_DE_ARQUEIROS + qual]
 
 
 func frente_da_peca(indice: int) -> Sprite3D:
 	return _frentes[indice]
 
 
-## A animação do arqueiro do topo da torre de id `id_da_torre`, ou nula.
-func animacao_do_arqueiro(id_da_torre: int) -> AnimacaoDaUnidade:
-	return _animacoes.get(id_da_torre)
+## A animação do arqueiro `qual` do topo da torre de id `id_da_torre`, ou nula.
+func animacao_do_arqueiro(id_da_torre: int, qual := 0) -> AnimacaoDaUnidade:
+	return _animacoes.get(id_da_torre * MAXIMO_DE_ARQUEIROS + qual)
 
 
 func altura_da_peca(indice: int) -> float:
@@ -280,9 +298,18 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		var na_frente := chao + para_a_camera * AVANCO_DA_FRENTE
 		if frente.position != na_frente:
 			frente.position = na_frente
-		var arqueiro := _arqueiros[i]
-		if arte_do_arqueiro == null:
-			arqueiro.visible = false
+		var quantos := 0
+		if arte_do_arqueiro != null:
+			quantos = 1
+			if ficha != null and not ficha.niveis.is_empty():
+				quantos = clampi(ficha.niveis[clampi(torre.nivel, 0, ficha.niveis.size() - 1)].flechas_por_disparo,
+						1, MAXIMO_DE_ARQUEIROS)
+		_quantos_arqueiros[i] = quantos
+		for k in range(quantos, MAXIMO_DE_ARQUEIROS):
+			var sobra := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
+			if sobra.visible:
+				sobra.visible = false
+		if quantos == 0:
 			continue
 		var pes := arte.pes_do_arqueiro[nivel]
 		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho
@@ -290,23 +317,29 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		var para_o_alvo := Vector2.ZERO
 		if torre.alvo != 0 and desenho_de_inimigos != null:
 			para_o_alvo = AnimacaoDoLado.para_o_ponto(torre.pos, desenho_de_inimigos.ponto_desenhado(torre.alvo))
-		var animacao: AnimacaoDaUnidade = _animacoes.get(torre.id)
-		if animacao == null:
-			animacao = AnimacaoDaUnidade.new(torre.id, arte_do_arqueiro, agora, torre.pos, torre.espera,
-					VIDA_DO_ARQUEIRO, DirecaoDaArte.NORTE)
-			_animacoes[torre.id] = animacao
-		else:
-			animacao.observar(agora, torre.pos, para_o_alvo, torre.espera, VIDA_DO_ARQUEIRO)
-		PecaDeArte.pintar(arqueiro, arte_do_arqueiro, animacao, agora, tamanho)
-		var posicao := no_topo + para_a_camera * AVANCO_DO_ARQUEIRO
-		if arqueiro.position != posicao:
-			arqueiro.position = posicao
-		if not arqueiro.visible:
-			arqueiro.visible = true
+		for k in quantos:
+			var arqueiro := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
+			var chave := torre.id * MAXIMO_DE_ARQUEIROS + k
+			var animacao: AnimacaoDaUnidade = _animacoes.get(chave)
+			if animacao == null:
+				animacao = AnimacaoDaUnidade.new(chave, arte_do_arqueiro, agora, torre.pos, torre.espera,
+						VIDA_DO_ARQUEIRO, DirecaoDaArte.NORTE)
+				_animacoes[chave] = animacao
+			else:
+				animacao.observar(agora, torre.pos, para_o_alvo, torre.espera, VIDA_DO_ARQUEIRO)
+			PecaDeArte.pintar(arqueiro, arte_do_arqueiro, animacao, agora, tamanho)
+			var desvio := (k - (quantos - 1) / 2.0) * ESPACO_ENTRE_ARQUEIROS
+			var posicao := no_topo + Vector3(desvio, 0.0, 0.0) + para_a_camera * AVANCO_DO_ARQUEIRO
+			if arqueiro.position != posicao:
+				arqueiro.position = posicao
+			if not arqueiro.visible:
+				arqueiro.visible = true
 	for i in range(torres.size(), _corpos.size()):
 		_corpos[i].visible = false
-		_arqueiros[i].visible = false
 		_frentes[i].visible = false
+		_quantos_arqueiros[i] = 0
+		for k in MAXIMO_DE_ARQUEIROS:
+			_arqueiros[i * MAXIMO_DE_ARQUEIROS + k].visible = false
 
 
 ## Só grava o que mudou.
@@ -324,16 +357,22 @@ func _pintar_sprite(sprite: Sprite3D, textura: Texture2D, base_x: float, tamanho
 func _garantir_sprites(indice: int) -> void:
 	while _corpos.size() <= indice:
 		var n := _corpos.size()
-		for lista: Array[Sprite3D] in [_corpos, _arqueiros, _frentes]:
-			var sprite := Sprite3D.new()
-			PecaDeArte.configurar(sprite)
-			sprite.visible = false
-			add_child(sprite)
-			lista.append(sprite)
-		_corpos[n].name = "CorpoDaTorre%d" % n
-		_arqueiros[n].name = "ArqueiroDaTorre%d" % n
-		_arqueiros[n].region_enabled = true
-		_frentes[n].name = "FrenteDaTorre%d" % n
+		_corpos.append(_novo_sprite("CorpoDaTorre%d" % n))
+		for k in MAXIMO_DE_ARQUEIROS:
+			var arqueiro := _novo_sprite("ArqueiroDaTorre%d_%d" % [n, k])
+			arqueiro.region_enabled = true
+			_arqueiros.append(arqueiro)
+		_frentes.append(_novo_sprite("FrenteDaTorre%d" % n))
+		_quantos_arqueiros.append(0)
+
+
+func _novo_sprite(nome: String) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.name = nome
+	PecaDeArte.configurar(sprite)
+	sprite.visible = false
+	add_child(sprite)
+	return sprite
 
 
 func _nova_peca(nome: String, malha: Mesh, material: Material) -> MeshInstance3D:
