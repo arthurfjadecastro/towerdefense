@@ -78,7 +78,7 @@ func avancar(indices: IndicesDoPasso) -> Array[Projetil]:
 		if unidade != null:
 			_dano.somar_dano_na_unidade(unidade, Dano.por_golpe(projetil.ataque, unidade.ficha.defesa), projetil.linha_do_inimigo)
 		else:
-			_dano.somar_dano(inimigo, Dano.por_golpe(projetil.ataque, inimigo.ficha.defesa), projetil.fonte)
+			_dano.somar_dano(inimigo, Dano.por_golpe(projetil.ataque, inimigo.defesa), projetil.fonte)
 		chegaram.append(projetil)
 	em_voo.assign(seguem)
 	return chegaram

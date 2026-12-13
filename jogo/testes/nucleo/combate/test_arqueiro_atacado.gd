@@ -189,7 +189,9 @@ func test_com_a_infantaria_viva_o_arqueiro_nao_bloqueia_e_so_bloqueia_quando_ela
 	var arqueiro := tropa.unidades[1]
 	var a := partida.criar_inimigo(_duro(), 0)
 	var x := _parado(11.0)
+	# Desde 12/12/2026 (#264, força por onda) vale o ataque com que o inimigo nasceu, não o da ficha.
 	x.ficha.ataque = 1.0
+	x.ataque = 1.0
 	_parado(15.0)
 	_ate_a_chamada(141)
 	assert_eq(x.bloqueador, infantaria.id)

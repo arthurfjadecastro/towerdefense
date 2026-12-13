@@ -393,10 +393,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# depois derrota no passo 2309; vidas, antes 2, depois 0; ondas, antes 10, depois 3; abates, antes 519
 	# ("64, 271, 0, 184"), depois 30 ("3, 11, 0, 16"); vidas perdidas por onda, antes "0, 6, 8, 4",
 	# depois "0, 13, 7, 0"; evoluções, antes 6, depois 2.
+	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado (vida, ataque
+	# e defesa). Continua derrota na onda 3: passo, antes 2309, depois 2311; abates, antes 30 ("3, 11, 0,
+	# 16"), depois 28 ("3, 6, 0, 19"); vidas perdidas por onda, antes "0, 13, 7, 0", depois "0, 13, 7".
+	# Evoluções, 2, não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 2309)
+	assert_eq(r.passos, 2311)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "3, 11, 0, 16")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 7, 0")
+	assert_eq(r.valor_de("abates por fonte"), "3, 6, 0, 19")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 7")
 	assert_eq(r.evolucoes_de_torre, 2)

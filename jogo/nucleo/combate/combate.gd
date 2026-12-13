@@ -214,13 +214,13 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 		# O arqueiro que bloqueia não golpeia: atira no que segura (`Arqueiros`), com o ataque e o
 		# intervalo de sempre (GDD §5.6).
 		if alvo != null and unidade.espera == 0 and not unidade.ficha.a_distancia and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(alvo)):
-			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.ficha.defesa), Fonte.de_linha(unidade.ficha.linha))
+			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.defesa), Fonte.de_linha(unidade.ficha.linha))
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		# O bloqueado bate só no bloqueador; a presa só existe sem bloqueador.
 		var alvo: Unidade = unidade_por_id.get(inimigo.bloqueador if inimigo.bloqueador != 0 else inimigo.presa)
 		if alvo != null and inimigo.espera == 0 and MedidasDoPasso.em_contato(_fase, alvo, _mapa.ponto_do(inimigo)):
-			_dano.somar_dano_na_unidade(alvo, Dano.por_golpe(inimigo.ficha.ataque, alvo.ficha.defesa), inimigo.ficha.linha)
+			_dano.somar_dano_na_unidade(alvo, Dano.por_golpe(inimigo.ataque, alvo.ficha.defesa), inimigo.ficha.linha)
 			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
 	_dano.aplicar(inimigos, unidades)
 

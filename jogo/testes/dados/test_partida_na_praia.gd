@@ -347,8 +347,11 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	assert_eq(a.estado, Partida.Estado.DERROTA)
 	assert_eq(a.relogio.passo, 1663)
 	assert_eq(a.vidas, 0)
-	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2272.0")
+	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
+	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
+	# depois 2255,5.
+	assert_eq(a.registro.abates, 15)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2255.5")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

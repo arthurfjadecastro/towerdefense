@@ -71,6 +71,9 @@ extends Resource
 @export var distancia_do_mesmo_ponto: float
 ## Corpo a corpo bate a até esta distância do alvo [C].
 @export var contato_corpo_a_corpo: float
+## Quanto o inimigo fica mais forte a cada onda depois da primeira, somado (#264, pedido do John): o da
+## onda n nasce com vida, ataque e defesa da ficha vezes 1 + `aumento_por_onda` × (n − 1). 0: sem aumento.
+@export var aumento_por_onda: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).

@@ -70,7 +70,7 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 			_acrescentar(vista.camera.unproject_position(Vector3(unidade.pos.x, altura, unidade.pos.y)),
 					unidade.vida / unidade.ficha.vida, true, escala)
 	for inimigo in inimigos:
-		if inimigo.vida < inimigo.ficha.vida:
+		if inimigo.vida < inimigo.vida_maxima:
 			var ponto := mapa.ponto_do(inimigo)
 			if desenho != null:
 				var desenhado := desenho.ponto_desenhado(inimigo.id)
@@ -78,7 +78,7 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 					ponto = Vector2(desenhado.x, desenhado.z)
 			var altura: float = (DesenhoDeInimigos.TAMANHOS[inimigo.ficha.linha] as Vector3).y
 			_acrescentar(vista.camera.unproject_position(Vector3(ponto.x, altura, ponto.y)),
-					inimigo.vida / inimigo.ficha.vida, false, escala)
+					inimigo.vida / inimigo.vida_maxima, false, escala)
 	_novos_centros_dos_contadores.clear()
 	_novos_quantos_dos_contadores.clear()
 	if desenho != null:

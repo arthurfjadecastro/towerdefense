@@ -20,6 +20,12 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 	_eventos = eventos
 
 
+## O multiplicador da vida, do ataque e da defesa do inimigo da onda `onda` (#264): 1 na primeira e
+## fora de onda (0), mais `aumento_por_onda` a cada onda depois dela.
+static func fator_da_onda(fase: FichaFase, onda: int) -> float:
+	return 1.0 + fase.aumento_por_onda * maxi(onda - 1, 0)
+
+
 ## Fora de um bloco de onda: marcha na velocidade da própria ficha. Nulo, sem gastar id, se a rota
 ## não existe. `onda` 0 = fora de onda.
 func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
@@ -31,8 +37,12 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.ficha = ficha
 	inimigo.rota = rota
 	inimigo.s = 0.0
-	inimigo.vida = ficha.vida
 	inimigo.onda = maxi(onda, 0)
+	var fator := fator_da_onda(_fase, inimigo.onda)
+	inimigo.vida_maxima = ficha.vida * fator
+	inimigo.vida = inimigo.vida_maxima
+	inimigo.ataque = ficha.ataque * fator
+	inimigo.defesa = ficha.defesa * fator
 	vivos.append(inimigo)
 	_registro.registrar_inimigo_criado()
 	_eventos.emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)

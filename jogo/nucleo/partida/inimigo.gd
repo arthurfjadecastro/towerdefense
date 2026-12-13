@@ -10,6 +10,11 @@ var rota: int
 ## Distância percorrida na rota.
 var s: float
 var vida: float
+## Vida, ataque e defesa com que ele nasceu: os da ficha com o aumento da onda dele
+## (`FichaFase.aumento_por_onda`, #264).
+var vida_maxima: float
+var ataque: float
+var defesa: float
 ## 0 = fora de onda.
 var onda: int
 ## Id da unidade que o bloqueia; 0 = livre.
