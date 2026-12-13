@@ -16,6 +16,8 @@ const TAMANHO_DA_ARTE := Vector2(0.3, 1.4)
 
 ## A arte da flecha; nula, a caixa de antes (os testes montam sem ela).
 var textura: Texture2D
+## Com a arte das torres: a flecha da torre sai do arqueiro do topo e desce até a altura de sempre.
+var desenho_de_torres: DesenhoDeTorres
 
 var _pecas: Array[MeshInstance3D] = []
 var _malha: Mesh
@@ -55,7 +57,10 @@ func atualizar(em_voo: Array[Projetil], desenho: DesenhoDeInimigos = null) -> vo
 			var desenhado := desenho.ponto_desenhado(projetil.alvo)
 			if desenhado != Vector3.INF:
 				alvo = Vector2(desenhado.x, desenhado.z)
-		_posicionar(_peca(usadas), projetil.pos, alvo)
+		var peca := _peca(usadas)
+		_posicionar(peca, projetil.pos, alvo)
+		if projetil.fonte == Fonte.Tipo.TORRE and desenho_de_torres != null:
+			_sair_do_arqueiro(peca, projetil, alvo)
 		usadas += 1
 	for i in range(usadas, _pecas.size()):
 		_pecas[i].visible = false
@@ -96,6 +101,23 @@ func _posicionar(peca: MeshInstance3D, de: Vector2, para: Vector2) -> void:
 	# herdaria a rotação de outra flecha).
 	peca.rotation.y = 0.0 if de.is_equal_approx(para) else atan2(para.x - de.x, para.y - de.y)
 	peca.visible = true
+
+
+## A flecha da torre vai do arco do arqueiro do topo até a altura de sempre no alvo, na proporção do
+## caminho já feito (de `origem` até `pos`, do total até o alvo). Só desenho.
+func _sair_do_arqueiro(peca: MeshInstance3D, projetil: Projetil, alvo: Vector2) -> void:
+	var saida := desenho_de_torres.ponto_de_saida_da_flecha(projetil.origem)
+	if saida == Vector3.INF:
+		return
+	var feito := projetil.origem.distance_to(projetil.pos)
+	var total := feito + projetil.pos.distance_to(alvo)
+	var t := 1.0 if total <= 0.0 else feito / total
+	var chegada := Vector3(alvo.x, ALTURA, alvo.y)
+	var ponto := saida.lerp(chegada, t)
+	peca.position = ponto
+	var rumo := chegada - ponto
+	if Vector2(rumo.x, rumo.z).length_squared() > 0.0001:
+		peca.rotation.y = atan2(rumo.x, rumo.z)
 
 
 func _peca(indice: int) -> MeshInstance3D:

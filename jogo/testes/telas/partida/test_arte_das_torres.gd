@@ -94,3 +94,28 @@ func test_a_flecha_desenhada_aponta_para_o_alvo() -> void:
 	flechas.atualizar(em_voo)
 	assert_eq(flechas.pecas_visiveis(), 1)
 	assert_almost_eq(flechas.frente_da_peca(0), Vector3(1, 0, 0), Vector3.ONE * 0.001)
+
+
+## Correção pedida pelo John (#264): a flecha da torre sai do arqueiro do topo, não do meio da torre.
+## No começo do voo ela está na altura do arco dele e desce até a altura de sempre no alvo.
+func test_a_flecha_da_torre_sai_do_arqueiro_no_topo() -> void:
+	var torre := _torre(1, 2, Vector2.ZERO)
+	desenho.atualizar(_lista([torre]), 0.0)
+	var flechas: DesenhoDeFlechas = add_child_autofree(DesenhoDeFlechas.new())
+	flechas.textura = load(DesenhoDeFlechas.ARTE_DA_FLECHA)
+	flechas.desenho_de_torres = desenho
+	flechas.montar()
+	var projetil := Projetil.new()
+	projetil.fonte = Fonte.Tipo.TORRE
+	projetil.origem = Vector2.ZERO
+	projetil.pos = Vector2(0, -0.1)
+	projetil.ponto_do_alvo = Vector2(0, -10)
+	var em_voo: Array[Projetil] = [projetil]
+	flechas.atualizar(em_voo)
+	var saida: Vector3 = desenho.ponto_de_saida_da_flecha(Vector2.ZERO)
+	assert_ne(saida, Vector3.INF)
+	assert_gt(saida.y, desenho.arqueiro_da_peca(0).position.y, "na altura do arco, acima dos pés")
+	assert_almost_eq(flechas.posicao_da_peca(0).y, saida.y, 0.2, "no começo, no arqueiro")
+	projetil.pos = Vector2(0, -9.9)
+	flechas.atualizar(em_voo)
+	assert_almost_eq(flechas.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA, 0.2, "no fim, na altura de sempre")

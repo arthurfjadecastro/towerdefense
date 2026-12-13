@@ -34,6 +34,8 @@ const AVANCO_DA_FRENTE := 0.3
 ## ameias, de `arte/torres/`) e quanto o arqueiro passa do topo, em unidades do mapa.
 const MEIAS_LARGURAS_DESENHADAS := [1.05, 1.2, 1.85]
 const ARQUEIRO_ACIMA_DO_TOPO := 1.3
+## A altura do arco acima dos pés do arqueiro do topo, de onde sai a flecha da torre.
+const ALTURA_DO_ARCO := 1.0
 ## Vida que a animação do arqueiro do topo vê: fixa (ele não toma dano).
 const VIDA_DO_ARQUEIRO := 1.0
 
@@ -49,6 +51,8 @@ var _corpos: Array[Sprite3D] = []
 var _arqueiros: Array[Sprite3D] = []
 var _frentes: Array[Sprite3D] = []
 var _animacoes: Dictionary = {}
+## O "para cima" da câmera no último quadro (o dos sprites).
+var _para_cima := Vector3.UP
 var _alturas: Array[float] = []
 ## O nível e o ponto em que cada peça foi pintada, para só mexer no que mudou.
 var _niveis: Array[int] = []
@@ -151,6 +155,17 @@ func posicao_da_peca(indice: int) -> Vector2:
 	return Vector2(_pecas[indice].position.x, _pecas[indice].position.z)
 
 
+## Com a arte: de onde a flecha da torre no ponto `pos_da_torre` sai na tela, o arco do arqueiro do
+## topo (acima dos pés dele, no "para cima" da câmera); `Vector3.INF` sem a arte ou sem torre ali.
+func ponto_de_saida_da_flecha(pos_da_torre: Vector2) -> Vector3:
+	if arte == null:
+		return Vector3.INF
+	for i in mini(_pontos.size(), _arqueiros.size()):
+		if _pontos[i].is_equal_approx(pos_da_torre) and _arqueiros[i].visible:
+			return _arqueiros[i].position + _para_cima * ALTURA_DO_ARCO
+	return Vector3.INF
+
+
 ## Com a arte: o sprite do corpo, do arqueiro do topo e do parapeito da torre `indice`.
 func corpo_da_peca(indice: int) -> Sprite3D:
 	return _corpos[indice]
@@ -243,6 +258,7 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 	if camera != null:
 		para_a_camera = camera.global_basis.z
 		para_cima = camera.global_basis.y
+	_para_cima = para_cima
 	for i in torres.size():
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, arte.niveis() - 1)

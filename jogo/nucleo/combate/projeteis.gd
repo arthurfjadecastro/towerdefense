@@ -25,6 +25,7 @@ func lancar(origem: Vector2, alvo: int, ataque: float, fonte: Fonte.Tipo, veloci
 	projetil.id = _proximo_id
 	_proximo_id += 1
 	projetil.pos = origem
+	projetil.origem = origem
 	projetil.alvo = alvo
 	projetil.ataque = ataque
 	projetil.fonte = fonte
