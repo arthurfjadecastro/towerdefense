@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio). Em 06/12/2026 entrou a mudança pedida pelo John na issue #166 (compra da tropa: botão Confirmar e tropa esperando no portão).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio). Em 06/12/2026 entrou a mudança pedida pelo John na issue #166 (compra da tropa: botão Confirmar e tropa esperando no portão). Em 13/12/2026 entrou a mudança pedida pelo John na issue #264 (60 segundos entre ondas, antes 75).
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -84,7 +84,7 @@ O núcleo passa se a testadora pedir para jogar de novo sem sugestão, souber ex
 
 1. O jogador escolhe a fase no mapa e, na tela de preparação, o deus, o herói e o preset de melhorias.
 2. A fase começa com castelo simples, saldo inicial e portão voltado para a zona de combate.
-3. A primeira onda não tem contagem: o jogador a inicia pelo sinalizador. A partir da 2ª, as ondas são automáticas: cada onda dura 75 segundos, contados do início dela, e a seguinte começa quando esse tempo acaba, se o jogador não a antecipar.
+3. A primeira onda não tem contagem: o jogador a inicia pelo sinalizador. A partir da 2ª, as ondas são automáticas: cada onda dura 60 segundos, contados do início dela, e a seguinte começa quando esse tempo acaba, se o jogador não a antecipar.
 4. O jogador produz tropas, constrói torres, move tropas e heróis e evolui o castelo.
 5. A fase termina com vitória ou derrota, e as vidas restantes definem as estrelas.
 
@@ -95,7 +95,7 @@ Antes de cada onda, um sinalizador na base da rota mostra o ponto de início e o
 - **Um toque** abre um painel com os inimigos da onda e o botão "antecipar onda".
 - **Toque duplo** também antecipa, direto. Se no teste houver antecipação sem querer, o toque duplo sai.
 - Ao antecipar, o jogador recebe na hora a renda do tempo pulado (Comida, Ouro e Favor) mais um extra proporcional ao tempo antecipado (seção 4.3).
-- Não há antecipação em cadeia: a onda antecipada também dura 75 segundos, e o sinalizador da seguinte só aparece nos últimos 15 segundos dela.
+- Não há antecipação em cadeia: a onda antecipada também dura 60 segundos, e o sinalizador da seguinte só aparece nos últimos 15 segundos dela.
 - Com inimigos vivos, as ondas se somam: antecipar é risco contra tempo.
 
 ### 3.2 Pausa e aceleração
@@ -384,7 +384,7 @@ Escala recomendada para a tabela de status (ponto de partida): defesa de 0 a 200
 - No Capítulo 1, os inimigos são o exército grego, e os chefes são heróis gregos. Criaturas mitológicas podem vir dos deuses que apoiam os gregos.
 - A cada onda sobem a dificuldade e a quantidade. A partir de certa onda aparecem inimigos melhorados, um sinal para evoluir, não um muro.
 - Cada região tem inimigos próprios. Inimigos novos são apresentados e entram numa biblioteca consultável fora da partida.
-- **Ondas por fase:** de 10 a 15, conforme a dificuldade; a fase do MVP tem 10, em 12 a 13 minutos (10 ondas de 75 segundos, mais a preparação antes da primeira).
+- **Ondas por fase:** de 10 a 15, conforme a dificuldade; a fase do MVP tem 10, em 10 a 11 minutos (10 ondas de 60 segundos, mais a preparação antes da primeira).
 - **Ondas 1 e 2 são de farm:** só inimigos fracos, poucos, para o jogador juntar recurso.
 - **Orçamento por onda (proposta a validar):** o fraco vale 1 ponto e o forte 3; a onda n vale 10 + 3 × (n − 1) pontos (onda 1 = 10 pontos; onda 10 = 37).
 - A fase pode alterar a ordem das ondas; os tipos de inimigo da fase não mudam.
@@ -548,7 +548,7 @@ Riscos a observar:
 - O herói resolve demais sozinho? Alerta se fizer mais de 35% dos abates.
 - A faixa de três estrelas (perder no máximo 3 vidas) é estreita demais?
 - A pausa tática dá vantagem demais?
-- A fase de 12 a 13 minutos (10 ondas de 75 segundos) tem a duração certa?
+- A fase de 10 a 11 minutos (10 ondas de 60 segundos) tem a duração certa?
 - As três rotas cabem na tela vertical sem rolar demais?
 - As tropas em fileiras são fáceis de selecionar com o dedo?
 - O toque duplo no sinalizador antecipa ondas sem querer?
