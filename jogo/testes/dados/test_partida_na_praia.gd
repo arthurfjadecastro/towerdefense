@@ -114,11 +114,17 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# A onda 2 chega antes: abates, antes 21 ("4, 17, 0, 0"), depois 26 ("13, 13, 0, 0"); unidades
 	# perdidas por linha, antes "1, 0, 0", depois "6, 2, 0"; atacaram sem bloqueio por onda, antes
 	# "0, 4", depois "0, 9". Vidas, 16, não mudam.
+	# Mudou em 12/12/2026, pedido do John (#264: suavizar depois da derrota na onda 5): abate −25% em vez
+	# de −50% (18 de Comida e 9 de Ouro no nível 1), 60 s entre ondas (antes 45) e inimigos 3% mais
+	# fortes por onda (antes 5%).
+	# Abates por fonte, antes "13, 13, 0, 0", depois "6, 20, 0, 0"; unidades perdidas por linha, antes
+	# "6, 2, 0", depois "3, 0, 0"; atacaram sem bloqueio por onda, antes "0, 9", depois "0, 4". Vidas, 16,
+	# e abates, 26, não mudam.
 	assert_eq(a.vidas, 16)
 	assert_eq(a.registro.abates, 26)
-	assert_eq(a.registro.valor_de("abates por fonte"), "13, 13, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 2, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
+	assert_eq(a.registro.valor_de("abates por fonte"), "6, 20, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 0, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -188,10 +194,15 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# 45 s entre ondas (antes 75).
 	# Derrota mais cedo: passo, antes 1979, depois 1329; abates, antes 8 ("1, 7, 0, 0"), depois 5
 	# ("2, 3, 0, 0"). As perdas não mudam.
+	# Mudou em 12/12/2026, pedido do John (#264: suavizar depois da derrota na onda 5): abate −25% em vez
+	# de −50% (18 de Comida e 9 de Ouro no nível 1), 60 s entre ondas (antes 45) e inimigos 3% mais
+	# fortes por onda (antes 5%).
+	# Derrota mais tarde: passo, antes 1329, depois 1729; abates, antes 5 ("2, 3, 0, 0"), depois 7
+	# ("3, 4, 0, 0"). As perdas não mudam.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 1329)
-	assert_eq(a.registro.abates, 5)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 3, 0, 0")
+	assert_eq(a.registro.passos, 1729)
+	assert_eq(a.registro.abates, 7)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 4, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -274,10 +285,15 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# 45 s entre ondas (antes 75).
 	# Continuam chegando no passo 780; abates, antes 19, depois 13; chegadas por rota, antes "5, 11, 5",
 	# depois "0, 17, 5"; derrota mais cedo, antes no passo 2267, depois no 1663.
-	assert_eq(pa.registro.abates, 13)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 17, 5")
+	# Mudou em 12/12/2026, pedido do John (#264: suavizar depois da derrota na onda 5): abate −25% em vez
+	# de −50% (18 de Comida e 9 de Ouro no nível 1), 60 s entre ondas (antes 45) e inimigos 3% mais
+	# fortes por onda (antes 5%).
+	# Abates, antes 13, depois 19; chegadas por rota, antes "0, 17, 5", depois "5, 11, 5"; derrota mais
+	# tarde, antes no passo 1663, depois no 1967.
+	assert_eq(pa.registro.abates, 19)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 11, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 1663)
+	assert_eq(pa.registro.passos, 1967)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -345,13 +361,18 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# vidas, depois derrota no passo 1663 com 0 vidas; abates da torre, antes 14, depois 16; dano da
 	# torre, antes 1983,2, depois 2272,0; chegadas, antes "0, 18, 0", depois "0, 18, 5".
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.relogio.passo, 1663)
+	assert_eq(a.relogio.passo, 1963)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
 	# depois 2255,5.
-	assert_eq(a.registro.abates, 15)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2255.5")
+	# Mudou em 12/12/2026, pedido do John (#264: suavizar depois da derrota na onda 5): abate −25% em vez
+	# de −50% (18 de Comida e 9 de Ouro no nível 1), 60 s entre ondas (antes 45) e inimigos 3% mais
+	# fortes por onda (antes 5%).
+	# Continua derrota com 0 vidas, mais tarde: passo, antes 1663, depois 1963; abates da torre, antes
+	# 15, depois 16; dano da torre, antes 2255,5, depois 2248,2.
+	assert_eq(a.registro.abates, 16)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2248.2")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

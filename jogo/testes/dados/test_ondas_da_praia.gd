@@ -5,8 +5,9 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 
 ## A última entrada da onda 10 (#207, decisão #240): o 5º e último bloco das rotas, 4 × 75 / 5 = 60 s
 ## depois do começo da onda (as três rotas têm 24, 24 e 21 inimigos, 5 blocos cada).
-## Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes 4 × 75 / 5 = 60 s, depois 36 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 45.0 / 5
+## Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes 4 × 75 / 5 = 60 s, depois 36 s;
+## e de novo, 60 s entre ondas: depois 4 × 60 / 5 = 48 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 60.0 / 5
 
 var ficha: FichaFase
 
@@ -43,10 +44,11 @@ func _blocos(onda: FichaOnda) -> Array[BlocoDaOnda]:
 	return BlocosDaOnda.calcular(onda, ficha.tamanho_do_bloco, ficha.espera_entre_ondas)
 
 
-## Mudou em 12/12/2026, pedido do John (#264): partida mais curta; antes 75 s entre ondas, depois 45 s.
+## Mudou em 12/12/2026, pedido do John (#264): partida mais curta; antes 75 s entre ondas, depois 45 s;
+## e de novo (45 s ficou duro demais), depois 60 s.
 func test_dez_ondas_e_a_espera() -> void:
 	assert_eq(ficha.ondas.size(), 10)
-	assert_eq(ficha.espera_entre_ondas, 45.0)
+	assert_eq(ficha.espera_entre_ondas, 60.0)
 
 
 # Mudou no #207: o triplo de inimigos em cada grupo triplica o orçamento, antes 10 + 3 por onda
@@ -135,8 +137,9 @@ func test_os_blocos_da_onda_3() -> void:
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
 	assert_eq(Blocos.quantidades(rota_c), [4, 4, 4] as Array[int])
-	# Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes [0, 25, 50], depois [0, 15, 30].
-	assert_eq(Blocos.instantes(rota_c), [0.0, 15.0, 30.0] as Array[float])
+	# Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes [0, 25, 50], depois [0, 15, 30];
+	# e de novo, 60 s: depois [0, 20, 40].
+	assert_eq(Blocos.instantes(rota_c), [0.0, 20.0, 40.0] as Array[float])
 	assert_eq(Blocos.velocidades(rota_c), [1.5, 1.5, 1.5] as Array[float], "só cavalaria: na velocidade dela")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
@@ -198,9 +201,12 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 # Mudou em 12/12/2026, pedido do John (#264: partida mais curta, 45 s entre ondas): o início da onda 10,
 # antes 675 s, depois 405 s; o fim sem defesa, antes cerca de 12,8 min, depois 405 + 36 + 30,8 = 471,8 s
 # (cerca de 7,9 min); a faixa, antes entre 11 e 14 min, depois entre 7 e 9.
+# Mudou de novo em 12/12/2026 (#264, 45 s ficou duro demais: 60 s): o início da onda 10, antes 405 s,
+# depois 540 s; o fim sem defesa, antes cerca de 7,9 min, depois 540 + 48 + 30,8 = 618,8 s (cerca de
+# 10,3 min); a faixa, antes entre 7 e 9 min, depois entre 9 e 11.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
-	assert_eq(inicio, 405.0)
+	assert_eq(inicio, 540.0)
 	var ultima := 0.0
 	for bloco in _blocos(ficha.ondas[9]):
 		ultima = maxf(ultima, bloco.instante)
@@ -214,4 +220,4 @@ func test_conta_de_tempo_da_fase() -> void:
 	assert_eq(infantaria.linha, FichaUnidade.Linha.INFANTARIA)
 	var travessia := mais_longa / (infantaria.velocidade * ficha.velocidade_base)
 	var fim := inicio + ultima + travessia
-	assert_between(fim / 60.0, 7.0, 9.0, "minutos de partida")
+	assert_between(fim / 60.0, 9.0, 11.0, "minutos de partida")

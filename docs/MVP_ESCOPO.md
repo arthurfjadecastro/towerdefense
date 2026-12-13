@@ -78,7 +78,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | D1 | MVP em 3 marcos, teste ao fim de cada | Seção 3 | ✅ Arthur e John, 2026-12-04 (#25) |
 | D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ✅ Arthur e John, 2026-12-04 (#26) |
 | D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | **1 / 2 / 3 pontos** | ✅ Arthur e John, 2026-12-04 (#27) |
-| D4 | Espera entre ondas | 75 s fixos no 1º teste; **45 s** desde 2026-12-12 (partida mais curta, ~8 min) | ✅ Arthur e John, 2026-12-04 (#28); 45 s: ✅ John, 2026-12-12 (#264) |
+| D4 | Espera entre ondas | 75 s fixos no 1º teste; **60 s** desde 2026-12-12 (partida mais curta, ~10 min; 45 s foi testado e ficou duro demais) | ✅ Arthur e John, 2026-12-04 (#28); 60 s: ✅ John, 2026-12-12 (#264) |
 | D5 | Bandeira | Começa no portão, não é removível, só movida | ✅ Arthur e John, 2026-12-04 (#29) |
 | D6 | Comandos durante a espera | Todos liberados: todo comando vale em tempo de partida, com ou sem onda ativa. A pausa só deixa ver o mapa e o HUD, sem ação do jogador | ✅ Arthur e John, 2026-12-04 (#30) |
 | D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
