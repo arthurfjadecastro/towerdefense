@@ -57,11 +57,11 @@ func test_antecipar_paga_so_o_extra() -> void:
 	var janela := roundi(fase.janela_de_antecipacao * Relogio.PASSOS_POR_SEGUNDO)
 	assert_eq(p.ondas.passos_para_a_proxima(p.relogio.passo), janela, "primeiro passo da janela")
 	var premio := p.premio_de_antecipar_agora()
-	assert_eq(premio.comida, Economia.parte_de(onda.comida_em_abates(), fase.extra_da_antecipacao))
-	assert_eq(premio.ouro, Economia.parte_de(onda.ouro_em_abates(), fase.extra_da_antecipacao))
+	assert_eq(premio.comida, Economia.parte_de(onda.comida_em_abates(fase), fase.extra_da_antecipacao))
+	assert_eq(premio.ouro, Economia.parte_de(onda.ouro_em_abates(fase), fase.extra_da_antecipacao))
 	# A onda 2 são 39 infantarias de nível 1: 702 de Comida e 351 de Ouro em abates; 10% arredondado.
-	assert_eq(onda.comida_em_abates(), 702)
-	assert_eq(onda.ouro_em_abates(), 351)
+	assert_eq(onda.comida_em_abates(fase), 702)
+	assert_eq(onda.ouro_em_abates(fase), 351)
 	assert_eq([premio.comida, premio.ouro], [70, 35])
 	for _i in janela / 2:
 		p.avancar_passo()

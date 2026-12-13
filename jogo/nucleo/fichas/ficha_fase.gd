@@ -74,6 +74,9 @@ extends Resource
 ## Quanto o inimigo fica mais forte a cada onda depois da primeira, somado (#264, pedido do John): o da
 ## onda n nasce com vida, ataque e defesa da ficha vezes 1 + `aumento_por_onda` × (n − 1). 0: sem aumento.
 @export var aumento_por_onda: float = 0.0
+## Quanto o abate rende, sobre a Comida e o Ouro da ficha do inimigo, arredondado para cima (#264,
+## pedido do John: um número só para ajustar o que todos os inimigos rendem). 1: o da ficha.
+@export var multiplicador_de_abate: float = 1.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).
@@ -94,3 +97,18 @@ func problemas() -> PackedStringArray:
 			if grupos[g].quantidade < 1:
 				msgs.append("A onda %d, grupo %d, precisa de pelo menos 1 inimigo (tem %d)." % [n + 1, g + 1, grupos[g].quantidade])
 	return msgs
+
+
+## A Comida que o abate deste inimigo rende na fase: a da ficha vezes `multiplicador_de_abate`,
+## arredondada para cima (a folga tira o erro de ponto flutuante de contas exatas, como 24 × 0,75).
+func comida_do_abate(inimigo: FichaUnidade) -> int:
+	return _do_abate(inimigo.comida_por_abate)
+
+
+## O Ouro que o abate deste inimigo rende na fase (ver `comida_do_abate`).
+func ouro_do_abate(inimigo: FichaUnidade) -> int:
+	return _do_abate(inimigo.ouro_por_abate)
+
+
+func _do_abate(da_ficha: int) -> int:
+	return ceili(da_ficha * multiplicador_de_abate - 0.0001)

@@ -276,9 +276,10 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 	for inimigo in mortos:
 		inimigos.erase(inimigo)
 		_soltar_quem_o_atacava(tropas, inimigo)
-		_economia.receber_abate(inimigo.ficha.comida_por_abate, inimigo.ficha.ouro_por_abate)
+		var comida := _fase.comida_do_abate(inimigo.ficha)
+		_economia.receber_abate(comida, _fase.ouro_do_abate(inimigo.ficha))
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
-		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, inimigo.ficha.comida_por_abate))
+		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, comida))
 	for unidade in tropas.retirar_mortas():
 		_passar_o_bloqueio(tropas, inimigos, unidade)
 		_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
