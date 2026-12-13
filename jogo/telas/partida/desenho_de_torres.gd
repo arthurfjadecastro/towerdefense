@@ -13,8 +13,13 @@ extends Node3D
 ## dele, na mesma malha do véu, como o raio da tropa (`DesenhoDaSelecao`, `ContornoEscuro`).
 
 const RAIO_DA_TORRE := 1.2
-## Altura e cor por nível (base, 1ª e 2ª evolução). Nível acima do último usa o último.
-const ALTURAS := [3.0, 4.0, 5.0]
+## Quantas vezes o pixel da arte da torre é maior que o das unidades (#264, pedido do John: a torre
+## parecia pequena perto dos arqueiros do topo). Com 1,6 a base do nível 1 cobre o disco do ponto e o
+## arqueiro (1,8 u) tem 38% da altura da torre de nível 1. O arqueiro do topo fica do tamanho das unidades.
+const ESCALA_DA_TORRE := 1.6
+## Altura e cor por nível (base, 1ª e 2ª evolução). Nível acima do último usa o último. Com a arte, a
+## altura desenhada: 76, 102 e 128 px no pixel da torre (`ESCALA_DA_TORRE`).
+const ALTURAS := [4.8, 6.4, 8.0]
 const CORES := [Color(0.36, 0.3, 0.24), Color(0.52, 0.36, 0.16), Color(0.8, 0.6, 0.14)]
 const COR_DO_RAIO := Color(1, 1, 1, 0.18)
 ## O raio do próximo nível é um disco mais claro e levemente quente, sob o do nível atual.
@@ -31,9 +36,9 @@ const COR_DO_ARO_DO_PROXIMO := Color(COR_DO_RAIO_DO_PROXIMO, 1.0)
 const AVANCO_DO_ARQUEIRO := 0.15
 const AVANCO_DA_FRENTE := 0.3
 ## Para o toque (`VistaDoMapa.area_da_torre_na_tela`): a meia largura de cada nível na arte de
-## `arte/torres/` (46, 60 e 90 px; no nível 3 o corpo tem 76 px e o resto é a flâmula da direita, que
-## também abre a torre) e quanto o arqueiro passa do topo, em unidades do mapa.
-const MEIAS_LARGURAS_DESENHADAS := [0.9, 1.2, 1.8]
+## `arte/torres/` (46, 60 e 90 px no pixel da torre; no nível 3 o corpo tem 76 px e o resto é a flâmula
+## da direita, que também abre a torre) e quanto o arqueiro passa do topo, em unidades do mapa.
+const MEIAS_LARGURAS_DESENHADAS := [1.44, 1.92, 2.88]
 const ARQUEIRO_ACIMA_DO_TOPO := 1.3
 ## A altura do arco acima dos pés do arqueiro do topo, de onde sai a flecha da torre.
 const ALTURA_DO_ARCO := 1.0
@@ -292,8 +297,9 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
 		var corpo := _corpos[i]
 		var frente := _frentes[i]
-		_pintar_sprite(corpo, arte.corpos[nivel], arte.base_x[nivel], tamanho)
-		_pintar_sprite(frente, arte.frentes[nivel], arte.base_x[nivel], tamanho)
+		var tamanho_da_torre := tamanho * ESCALA_DA_TORRE
+		_pintar_sprite(corpo, arte.corpos[nivel], arte.base_x[nivel], tamanho_da_torre)
+		_pintar_sprite(frente, arte.frentes[nivel], arte.base_x[nivel], tamanho_da_torre)
 		if corpo.position != chao:
 			corpo.position = chao
 		var na_frente := chao + para_a_camera * AVANCO_DA_FRENTE
@@ -313,8 +319,8 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		if quantos == 0:
 			continue
 		var pes := arte.pes_do_arqueiro[nivel]
-		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho
-		var no_topo := chao + Vector3((pes.x - arte.base_x[nivel]) * tamanho, 0.0, 0.0) + para_cima * altura_dos_pes
+		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho_da_torre
+		var no_topo := chao + Vector3((pes.x - arte.base_x[nivel]) * tamanho_da_torre, 0.0, 0.0) + para_cima * altura_dos_pes
 		var para_o_alvo := Vector2.ZERO
 		if torre.alvo != 0 and desenho_de_inimigos != null:
 			para_o_alvo = AnimacaoDoLado.para_o_ponto(torre.pos, desenho_de_inimigos.ponto_desenhado(torre.alvo))

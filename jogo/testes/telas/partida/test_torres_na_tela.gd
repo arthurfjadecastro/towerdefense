@@ -129,7 +129,9 @@ func test_comprar_constroi_e_o_card_passa_a_evoluir() -> void:
 	tela._process(0.05)
 	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 1)
 	assert_eq(tela.desenho_de_torres.posicao_da_peca(0), PONTO_0)
-	assert_almost_eq(tela.desenho_de_torres.altura_da_peca(0), 3.0, 0.001)
+	# Mudou em 13/12/2026, pedido do John (#264: a torre parecia pequena perto dos arqueiros do topo): a
+	# torre desenhada 1,6 vez maior (`DesenhoDeTorres.ESCALA_DA_TORRE`); alturas antes 3, 4 e 5, depois 4,8, 6,4 e 8.
+	assert_almost_eq(tela.desenho_de_torres.altura_da_peca(0), 4.8, 0.001)
 
 
 func test_evoluir_duas_vezes_e_chegar_ao_nivel_maximo() -> void:
@@ -149,7 +151,9 @@ func test_evoluir_duas_vezes_e_chegar_ao_nivel_maximo() -> void:
 	assert_false(tela.get_node("%BotaoComprarTorre").visible)
 	assert_eq(_comandos(tela, &"evoluir_torre").size(), 2)
 	tela._process(0.05)
-	assert_almost_eq(tela.desenho_de_torres.altura_da_peca(0), 5.0, 0.001)
+	# Mudou em 13/12/2026, pedido do John (#264: a torre parecia pequena perto dos arqueiros do topo): a
+	# torre desenhada 1,6 vez maior (`DesenhoDeTorres.ESCALA_DA_TORRE`); alturas antes 3, 4 e 5, depois 4,8, 6,4 e 8.
+	assert_almost_eq(tela.desenho_de_torres.altura_da_peca(0), 8.0, 0.001)
 
 
 func test_sem_ouro_o_botao_fica_desligado_com_o_motivo_e_comprar_a_forca_nao_constroi() -> void:

@@ -36,11 +36,28 @@ func test_a_arte_tem_os_tres_niveis_cada_um_mais_alto_e_mais_largo() -> void:
 		assert_gt(arte.corpos[nivel].get_width(), arte.corpos[nivel - 1].get_width(), "mais larga")
 
 
+## Mudou em 13/12/2026, pedido do John (#264: "a torre parece pequena em relação aos arqueiros que estão
+## em cima dela"): antes a torre usava o pixel das unidades (alturas 3, 4 e 5 u, o arqueiro de 1,8 u com
+## 60% da torre de nível 1); depois ela é desenhada `ESCALA_DA_TORRE` (1,6) vezes maior: 4,8, 6,4 e 8 u.
 func test_a_altura_desenhada_e_a_do_nivel() -> void:
 	var arte := ArteDasTorres.carregar()
-	var tamanho := desenho.folhas.tamanho_do_pixel_da_arte()
+	var tamanho := desenho.folhas.tamanho_do_pixel_da_arte() * DesenhoDeTorres.ESCALA_DA_TORRE
 	for nivel in 3:
-		assert_almost_eq(arte.alturas[nivel] * tamanho, DesenhoDeTorres.altura_do_nivel(nivel), 0.05)
+		assert_almost_eq(arte.alturas[nivel] * tamanho, DesenhoDeTorres.altura_do_nivel(nivel), 0.1)
+
+
+## A torre fica proporcional ao arqueiro do topo: no nível 1, ele tem menos de 40% da altura dela, e a
+## base dela cobre o disco do ponto (3 u) com folga de 10%.
+func test_a_torre_e_proporcional_ao_arqueiro_do_topo() -> void:
+	var arte := ArteDasTorres.carregar()
+	var tamanho := desenho.folhas.tamanho_do_pixel_da_arte()
+	assert_lt(FolhasDasUnidades.ALTURA_DA_INFANTARIA / DesenhoDeTorres.altura_do_nivel(0), 0.4)
+	var largura := arte.corpos[0].get_width() * tamanho * DesenhoDeTorres.ESCALA_DA_TORRE
+	assert_almost_eq(largura, 3.0, 0.3, "a base do nível 1 do tamanho do disco")
+	var torre := _torre(1, 0, Vector2.ZERO)
+	desenho.atualizar(_lista([torre]), 0.0)
+	assert_almost_eq(desenho.corpo_da_peca(0).pixel_size, tamanho * DesenhoDeTorres.ESCALA_DA_TORRE, 0.0001, "o corpo maior")
+	assert_almost_eq(desenho.arqueiro_da_peca(0).pixel_size, tamanho, 0.0001, "o arqueiro do tamanho das unidades")
 
 
 func test_cada_torre_tem_corpo_arqueiro_e_parapeito_e_o_nivel_troca_a_arte() -> void:
@@ -59,7 +76,8 @@ func test_cada_torre_tem_corpo_arqueiro_e_parapeito_e_o_nivel_troca_a_arte() -> 
 	assert_eq(desenho.corpo_da_peca(0).texture, desenho.arte.corpos[2])
 	assert_eq(desenho.frente_da_peca(0).texture, desenho.arte.frentes[2])
 	assert_gt(desenho.arqueiro_da_peca(0).position.y, topo_no_1, "mais alto na torre maior")
-	assert_almost_eq(desenho.altura_da_peca(0), 5.0, 0.001)
+	# Mudou em 13/12/2026, pedido do John (#264): a torre 1,6 vez maior; antes 5,0, depois 8,0.
+	assert_almost_eq(desenho.altura_da_peca(0), 8.0, 0.001)
 
 
 func test_o_arqueiro_faz_o_atacar_quando_a_torre_dispara() -> void:
