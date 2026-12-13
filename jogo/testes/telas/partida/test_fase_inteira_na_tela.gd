@@ -87,6 +87,8 @@ class Picos:
 	var tropas := 0
 	var corpos_de_unidade := 0
 	var flechas := 0
+	## Impactos de flecha visíveis ao mesmo tempo (#264): uma peça por impacto.
+	var impactos := 0
 	## Linhas até o atirador visíveis ao mesmo tempo (#202).
 	var linhas_ate_o_atirador := 0
 
@@ -107,6 +109,7 @@ class Picos:
 		tropas = maxi(tropas, agora_tropas)
 		corpos_de_unidade = maxi(corpos_de_unidade, tela.desenho_de_tropas.corpos_visiveis())
 		flechas = maxi(flechas, tela.partida.projeteis.em_voo.size())
+		impactos = maxi(impactos, tela.desenho_de_flechas.impactos_visiveis())
 		var avisos := tela.get_node("DesenhoDosAvisos") as DesenhoDosAvisos
 		linhas_ate_o_atirador = maxi(linhas_ate_o_atirador, avisos.linhas_visiveis())
 
@@ -122,8 +125,9 @@ class Picos:
 		return unidades + tropas + corpos_de_unidade
 
 	func como_texto() -> String:
-		return "inimigos por linha %s, %d corpos de inimigo; %d unidades, %d tropas, %d corpos de unidade; %d flechas; %d linhas até o atirador" % [
-				inimigos_por_linha, corpos_de_inimigo, unidades, tropas, corpos_de_unidade, flechas, linhas_ate_o_atirador]
+		return "inimigos por linha %s, %d corpos de inimigo; %d unidades, %d tropas, %d corpos de unidade; %d flechas; %d impactos; %d linhas até o atirador" % [
+				inimigos_por_linha, corpos_de_inimigo, unidades, tropas, corpos_de_unidade, flechas, impactos,
+				linhas_ate_o_atirador]
 
 
 ## O que a partida jogada pela tela deixou para os testes conferirem.
@@ -140,6 +144,7 @@ class Jogo:
 	var reserva_dos_inimigos := 0
 	var reserva_das_tropas := 0
 	var reserva_das_flechas := 0
+	var reserva_dos_impactos := 0
 	## Filhos do desenho dos avisos no começo e no fim: o que cresce são as linhas até o atirador (#202).
 	var avisos_no_comeco := 0
 	var avisos_no_fim := 0
@@ -535,9 +540,11 @@ func _jogar() -> Jogo:
 	j.avisos_no_fim = _desenho_dos_avisos(tela).get_child_count()
 	j.reserva_dos_inimigos = tela.desenho.get_child_count()
 	j.reserva_das_tropas = tela.desenho_de_tropas.get_child_count()
-	j.reserva_das_flechas = tela.desenho_de_flechas.get_child_count()
-	gut.p("reservas no fim: inimigos %d, tropas %d, flechas %d; picos: %s; fora das reservas %d -> %d" % [
-			j.reserva_dos_inimigos, j.reserva_das_tropas, j.reserva_das_flechas, j.picos.como_texto(),
+	# O desenho das flechas guarda duas reservas: as flechas e os impactos delas (#264).
+	j.reserva_dos_impactos = tela.desenho_de_flechas.pecas_de_impacto()
+	j.reserva_das_flechas = tela.desenho_de_flechas.get_child_count() - j.reserva_dos_impactos
+	gut.p("reservas no fim: inimigos %d, tropas %d, flechas %d, impactos %d; picos: %s; fora das reservas %d -> %d" % [
+			j.reserva_dos_inimigos, j.reserva_das_tropas, j.reserva_das_flechas, j.reserva_dos_impactos, j.picos.como_texto(),
 			j.fora_das_reservas_no_comeco, j.fora_das_reservas_no_fim])
 	j.milissegundos = Time.get_ticks_msec() - inicio
 	gut.p("fase pela tela: %s com %d vidas (perdidas por rota %s), %d quadros, %d ms, nós %d -> %d; torres sem ponto tocável %s" % [tela.partida.registro.valor_de("resultado"), tela.partida.vidas, tela.partida.registro.valor_de("vidas perdidas por rota"), j.quadros, j.milissegundos, j.nos_no_comeco, j.nos_no_fim, j.torres_sem_toque])
@@ -673,7 +680,7 @@ func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() ->
 ## pico de uso e nunca encolhem, passaram desse limite sem vazar nada. Agora: fora das reservas, o fim
 ## só tem o crescimento explicado em `CRESCIMENTO_FORA_DAS_RESERVAS_SEM_TORRES`, mais as torres; cada
 ## reserva não passa do pico de uso amostrado a cada quadro (uma peça por inimigo, unidade, número de
-## tropa, corpo ou flecha; ver `Picos`, que explica por que os corpos contam).
+## tropa, corpo, flecha ou impacto de flecha; ver `Picos`, que explica por que os corpos contam).
 func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var linhas := j.avisos_no_fim - j.avisos_no_comeco
@@ -686,6 +693,8 @@ func test_a_tela_nao_vaza_no_fora_das_reservas_e_as_reservas_seguem_o_pico() -> 
 	assert_lte(j.reserva_das_tropas, j.picos.limite_das_tropas(), "peças de tropa até o pico de unidades, de números de tropa e de corpos")
 	assert_gt(j.picos.flechas, 0, "a partida teve flechas")
 	assert_lte(j.reserva_das_flechas, j.picos.flechas, "peças de flecha até o pico de flechas em voo")
+	assert_gt(j.picos.impactos, 0, "a partida teve impactos de flecha")
+	assert_lte(j.reserva_dos_impactos, j.picos.impactos, "peças de impacto até o pico de impactos visíveis")
 
 
 

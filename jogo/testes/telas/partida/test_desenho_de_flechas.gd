@@ -186,3 +186,230 @@ func test_a_flecha_em_inimigo_aponta_para_a_peca_desenhada_dele() -> void:
 	var ponto_real := flecha.ponto_do_alvo - flecha.pos
 	assert_almost_eq(desenho.rotacao_da_peca(0), atan2(ponto_real.x, ponto_real.y), 0.0001, "sem o desenho, o ponto real")
 	assert_ne(desenho.rotacao_da_peca(0), atan2(para.x, para.y))
+
+
+# --- Com a arte (#264, pedido do Arthur): flecha por origem, voo em arco e impacto na chegada. ---
+
+func _textura(largura: int, altura: int, cor: Color) -> Texture2D:
+	var imagem := Image.create(largura, altura, false, Image.FORMAT_RGBA8)
+	imagem.fill(cor)
+	return ImageTexture.create_from_image(imagem)
+
+
+## Um desenho com as três flechas e o impacto (5 quadros de 8 px).
+func _com_arte() -> DesenhoDeFlechas:
+	var com_arte: DesenhoDeFlechas = add_child_autofree(DesenhoDeFlechas.new())
+	com_arte.textura = _textura(28, 6, Color.BLUE)
+	com_arte.textura_da_torre = _textura(28, 6, Color.YELLOW)
+	com_arte.textura_do_inimigo = _textura(28, 6, Color.RED)
+	com_arte.textura_do_impacto = _textura(40, 8, Color.WHITE)
+	com_arte.montar()
+	return com_arte
+
+
+func _flecha(origem: Vector2, pos: Vector2, alvo: Vector2, id := 1) -> Projetil:
+	var flecha := Projetil.new()
+	flecha.id = id
+	flecha.origem = origem
+	flecha.pos = pos
+	flecha.ponto_do_alvo = alvo
+	flecha.velocidade = 20.0
+	flecha.fonte = Fonte.Tipo.ARQUEIRO
+	return flecha
+
+
+func _voo(flechas: Array) -> Array[Projetil]:
+	var em_voo: Array[Projetil] = []
+	em_voo.assign(flechas)
+	return em_voo
+
+
+## O arco sobe 0,12 u por unidade de distância do tiro, até 1,2 u: nada na saída e na chegada, o
+## pico no meio do caminho.
+func test_com_a_arte_a_flecha_voa_em_arco() -> void:
+	var com_arte := _com_arte()
+	var flecha := _flecha(Vector2.ZERO, Vector2.ZERO, Vector2(10, 0))
+	com_arte.atualizar(_voo([flecha]))
+	assert_almost_eq(com_arte.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA, 0.001, "na saída")
+	flecha.pos = Vector2(5, 0)
+	com_arte.atualizar(_voo([flecha]))
+	assert_almost_eq(com_arte.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA + 1.2, 0.001, "no meio")
+	assert_eq(Vector2(com_arte.posicao_da_peca(0).x, com_arte.posicao_da_peca(0).z), Vector2(5, 0))
+	flecha.pos = Vector2(10, 0)
+	com_arte.atualizar(_voo([flecha]))
+	assert_almost_eq(com_arte.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA, 0.001, "na chegada")
+	var curta := _flecha(Vector2.ZERO, Vector2(2.5, 0), Vector2(5, 0))
+	com_arte.atualizar(_voo([curta]))
+	assert_almost_eq(com_arte.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA + 0.6, 0.001, "tiro de 5 u: 0,6 u")
+	var longa := _flecha(Vector2.ZERO, Vector2(10, 0), Vector2(20, 0))
+	com_arte.atualizar(_voo([longa]))
+	assert_almost_eq(com_arte.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA + 1.2, 0.001, "o arco não passa de 1,2 u")
+
+
+## A ponta acompanha o arco: para cima na subida, reta no pico, para baixo na descida. (O teto de 30
+## graus só é alcançado pela flecha da torre, que desce do topo: ver `test_arte_das_torres.gd`.)
+func test_no_arco_a_ponta_sobe_e_desce() -> void:
+	var com_arte := _com_arte()
+	var flecha := _flecha(Vector2.ZERO, Vector2(2.5, 0), Vector2(10, 0))
+	com_arte.atualizar(_voo([flecha]))
+	assert_gt(com_arte.frente_da_peca(0).y, 0.1, "subindo")
+	assert_gt(com_arte.frente_da_peca(0).x, 0.8, "e ainda para o alvo")
+	flecha.pos = Vector2(5, 0)
+	com_arte.atualizar(_voo([flecha]))
+	assert_almost_eq(com_arte.frente_da_peca(0), Vector3(1, 0, 0), Vector3.ONE * 0.001, "no pico, reta")
+	flecha.pos = Vector2(7.5, 0)
+	com_arte.atualizar(_voo([flecha]))
+	assert_lt(com_arte.frente_da_peca(0).y, -0.1, "descendo")
+	# Em qualquer rumo: a ponta sobe na ida e o rumo no chão é o do alvo.
+	for rumo in [Vector2(-1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1).normalized(), Vector2(-1, 1).normalized()]:
+		var outra := _flecha(Vector2.ZERO, rumo * 2.5, rumo * 10.0)
+		com_arte.atualizar(_voo([outra]))
+		var frente := com_arte.frente_da_peca(0)
+		assert_gt(frente.y, 0.1, "subindo, rumo %s" % rumo)
+		assert_almost_eq(Vector2(frente.x, frente.z).normalized(), rumo, Vector2.ONE * 0.001, "rumo %s" % rumo)
+
+
+## Cada origem com a flecha dela: a do arqueiro do jogador, a da torre e a do arqueiro inimigo.
+func test_cada_origem_tem_a_flecha_dela() -> void:
+	var com_arte := _com_arte()
+	var do_jogador := _flecha(Vector2.ZERO, Vector2(1, 0), Vector2(10, 0), 1)
+	var da_torre := _flecha(Vector2.ZERO, Vector2(1, 0), Vector2(10, 0), 2)
+	da_torre.fonte = Fonte.Tipo.TORRE
+	var do_inimigo := _flecha(Vector2.ZERO, Vector2(1, 0), Vector2(10, 0), 3)
+	do_inimigo.fonte = Fonte.Tipo.NENHUMA
+	do_inimigo.lado_do_alvo = FichaUnidade.Lado.JOGADOR
+	com_arte.atualizar(_voo([do_jogador, da_torre, do_inimigo]))
+	assert_eq(com_arte.origem_da_peca(0), DesenhoDeFlechas.Origem.JOGADOR)
+	assert_eq(com_arte.origem_da_peca(1), DesenhoDeFlechas.Origem.TORRE)
+	assert_eq(com_arte.origem_da_peca(2), DesenhoDeFlechas.Origem.INIMIGO)
+	assert_ne(com_arte.material_da_peca(0), com_arte.material_da_peca(1))
+	assert_ne(com_arte.material_da_peca(0), com_arte.material_da_peca(2))
+	assert_ne(com_arte.material_da_peca(1), com_arte.material_da_peca(2))
+	# A peça é reaproveitada: trocando a flecha que ela desenha, troca a arte.
+	var material_do_inimigo := com_arte.material_da_peca(2)
+	com_arte.atualizar(_voo([do_inimigo]))
+	assert_eq(com_arte.origem_da_peca(0), DesenhoDeFlechas.Origem.INIMIGO)
+	assert_eq(com_arte.material_da_peca(0), material_do_inimigo)
+
+
+func test_sem_a_arte_de_uma_origem_vale_a_flecha_comum() -> void:
+	var so_uma: DesenhoDeFlechas = add_child_autofree(DesenhoDeFlechas.new())
+	so_uma.textura = _textura(28, 6, Color.BLUE)
+	so_uma.montar()
+	var da_torre := _flecha(Vector2.ZERO, Vector2(1, 0), Vector2(10, 0), 1)
+	da_torre.fonte = Fonte.Tipo.TORRE
+	var do_jogador := _flecha(Vector2.ZERO, Vector2(1, 0), Vector2(10, 0), 2)
+	so_uma.atualizar(_voo([da_torre, do_jogador]))
+	assert_eq(so_uma.material_da_peca(0), so_uma.material_da_peca(1))
+	assert_eq(so_uma.impactos_visiveis(), 0)
+
+
+## Como o núcleo faz na chegada (`Projeteis.avancar`): a flecha para no ponto do alvo e sai de `em_voo`.
+func _chegar(flecha: Projetil) -> void:
+	flecha.pos = flecha.ponto_do_alvo
+
+
+## A flecha que sai de `em_voo` parada no ponto do alvo chegou: fica um impacto ali, que toca os
+## quadros dele uma vez (16 por segundo de jogo) e some.
+func test_a_flecha_que_chega_deixa_um_impacto_no_alvo_que_toca_e_some() -> void:
+	var com_arte := _com_arte()
+	var flecha := _flecha(Vector2.ZERO, Vector2(9.5, 3), Vector2(10, 3))
+	com_arte.atualizar(_voo([flecha]), null, 1.0)
+	assert_eq(com_arte.impactos_visiveis(), 0, "em voo: nada")
+	_chegar(flecha)
+	com_arte.atualizar(_voo([]), null, 1.05)
+	assert_eq(com_arte.pecas_visiveis(), 0)
+	assert_eq(com_arte.impactos_visiveis(), 1)
+	assert_eq(com_arte.posicao_do_impacto(0), Vector3(10, DesenhoDeFlechas.ALTURA_DO_IMPACTO, 3))
+	assert_eq(com_arte.quadro_do_impacto(0), 0)
+	com_arte.atualizar(_voo([]), null, 1.05 + 2.0 / 16.0 + 0.01)
+	assert_eq(com_arte.quadro_do_impacto(0), 2)
+	com_arte.atualizar(_voo([]), null, 1.05 + 4.0 / 16.0 + 0.01)
+	assert_eq(com_arte.quadro_do_impacto(0), 4)
+	com_arte.atualizar(_voo([]), null, 1.05 + 5.0 / 16.0 + 0.01)
+	assert_eq(com_arte.impactos_visiveis(), 0, "tocou os 5 quadros: some")
+
+
+## A partida tira de `em_voo` a flecha cujo alvo saiu de campo, sem movê-la: essa não chegou e não
+## deixa impacto, nem a meio passo do alvo.
+func test_a_flecha_que_some_sem_chegar_nao_deixa_impacto_nem_perto_do_alvo() -> void:
+	var com_arte := _com_arte()
+	var longe := _flecha(Vector2.ZERO, Vector2(4, 0), Vector2(10, 0), 1)
+	var perto := _flecha(Vector2.ZERO, Vector2(9.5, 5), Vector2(10, 5), 2)
+	com_arte.atualizar(_voo([longe, perto]), null, 1.0)
+	com_arte.atualizar(_voo([]), null, 1.05)
+	assert_eq(com_arte.impactos_visiveis(), 0)
+
+
+## Com o núcleo de verdade: a flecha lançada num inimigo chega e deixa um impacto no ponto dele; a que
+## perde o alvo no meio do caminho (ele saiu de campo) some sem impacto. Vale também quando a tela
+## pula passos (em 2x ou num engasgo): quem decide é onde a flecha parou, não a distância vista.
+func test_com_o_nucleo_a_chegada_deixa_impacto_e_o_alvo_que_sai_de_campo_nao() -> void:
+	var com_arte := _com_arte()
+	var inimigo := _criar(10.0)
+	var ponto := partida.mapa.ponto_do(inimigo)
+	partida.projeteis.lancar(ponto + Vector2(-6, 0), inimigo.id, 0.1, Fonte.Tipo.ARQUEIRO, 20.0)
+	var agora := 1.0
+	com_arte.atualizar(partida.projeteis.em_voo, null, agora)
+	# A tela só olha de 3 em 3 passos.
+	for i in 4:
+		for passo in 3:
+			partida.avancar(Relogio.DURACAO_DO_PASSO)
+		agora += 3 * Relogio.DURACAO_DO_PASSO
+		com_arte.atualizar(partida.projeteis.em_voo, null, agora)
+		if partida.projeteis.em_voo.is_empty():
+			break
+	assert_true(partida.projeteis.em_voo.is_empty(), "a flecha chegou")
+	assert_eq(com_arte.impactos_visiveis(), 1)
+	var no_alvo := com_arte.posicao_do_impacto(0)
+	assert_almost_eq(Vector2(no_alvo.x, no_alvo.z), partida.mapa.ponto_do(inimigo), Vector2.ONE * 1.5)
+	# Outra flecha, a um passo e meio do alvo quando ele sai de campo.
+	agora += 1.0
+	com_arte.atualizar(partida.projeteis.em_voo, null, agora)
+	assert_eq(com_arte.impactos_visiveis(), 0)
+	partida.projeteis.lancar(partida.mapa.ponto_do(inimigo) + Vector2(-2.5, 0), inimigo.id, 0.1, Fonte.Tipo.ARQUEIRO, 20.0)
+	partida.avancar(Relogio.DURACAO_DO_PASSO)
+	agora += Relogio.DURACAO_DO_PASSO
+	com_arte.atualizar(partida.projeteis.em_voo, null, agora)
+	assert_eq(partida.projeteis.em_voo.size(), 1, "ainda em voo")
+	partida.inimigos.erase(inimigo)
+	partida.avancar(Relogio.DURACAO_DO_PASSO)
+	agora += Relogio.DURACAO_DO_PASSO
+	com_arte.atualizar(partida.projeteis.em_voo, null, agora)
+	assert_true(partida.projeteis.em_voo.is_empty(), "o núcleo descartou a flecha")
+	assert_eq(com_arte.impactos_visiveis(), 0, "sem alvo, sem impacto")
+
+
+## Na pausa o tempo de jogo não anda: o impacto fica no quadro em que estava.
+func test_o_impacto_para_com_o_tempo_de_jogo() -> void:
+	var com_arte := _com_arte()
+	var flecha := _flecha(Vector2.ZERO, Vector2(9.5, 0), Vector2(10, 0))
+	com_arte.atualizar(_voo([flecha]), null, 1.0)
+	_chegar(flecha)
+	com_arte.atualizar(_voo([]), null, 1.1)
+	com_arte.atualizar(_voo([]), null, 1.1 + 1.0 / 16.0 + 0.01)
+	assert_eq(com_arte.quadro_do_impacto(0), 1)
+	for i in 5:
+		com_arte.atualizar(_voo([]), null, 1.1 + 1.0 / 16.0 + 0.01)
+	assert_eq(com_arte.impactos_visiveis(), 1)
+	assert_eq(com_arte.quadro_do_impacto(0), 1)
+
+
+## Muitas chegadas de uma vez e em seguida: as peças de impacto são reaproveitadas.
+func test_as_pecas_de_impacto_sao_reaproveitadas() -> void:
+	var com_arte := _com_arte()
+	var agora := 1.0
+	for rodada in 3:
+		var flechas := []
+		for i in 6:
+			flechas.append(_flecha(Vector2.ZERO, Vector2(9.5, i), Vector2(10, i), rodada * 10 + i + 1))
+		com_arte.atualizar(_voo(flechas), null, agora)
+		for flecha in flechas:
+			_chegar(flecha)
+		com_arte.atualizar(_voo([]), null, agora + 0.05)
+		assert_eq(com_arte.impactos_visiveis(), 6)
+		agora += 1.0
+		com_arte.atualizar(_voo([]), null, agora)
+		assert_eq(com_arte.impactos_visiveis(), 0)
+	assert_eq(com_arte.pecas_de_impacto(), 6)
+

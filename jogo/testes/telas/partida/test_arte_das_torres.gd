@@ -1,5 +1,5 @@
 extends GutTest
-# A arte provisória das torres e da flecha (#264, pedido do John): um sprite por nível, cada um mais
+# A arte das torres e da flecha (#264; o formato é do pedido do John): um sprite por nível, cada um mais
 # robusto (mais alto e mais largo); um arqueiro no topo, atrás do parapeito da frente, que faz o
 # `atacar` a cada disparo virado para o alvo; e a flecha desenhada no lugar da caixa.
 
@@ -93,7 +93,9 @@ func test_a_flecha_desenhada_aponta_para_o_alvo() -> void:
 	var em_voo: Array[Projetil] = [projetil]
 	flechas.atualizar(em_voo)
 	assert_eq(flechas.pecas_visiveis(), 1)
-	assert_almost_eq(flechas.frente_da_peca(0), Vector3(1, 0, 0), Vector3.ONE * 0.001)
+	# Com a arte a flecha voa em arco (a ponta sobe e desce): aqui vale o rumo no chão.
+	var frente := flechas.frente_da_peca(0)
+	assert_almost_eq(Vector2(frente.x, frente.z).normalized(), Vector2(1, 0), Vector2.ONE * 0.001)
 
 
 ## Correção pedida pelo John (#264): a flecha da torre sai do arqueiro do topo, não do meio da torre.
@@ -119,6 +121,68 @@ func test_a_flecha_da_torre_sai_do_arqueiro_no_topo() -> void:
 	projetil.pos = Vector2(0, -9.9)
 	flechas.atualizar(em_voo)
 	assert_almost_eq(flechas.posicao_da_peca(0).y, DesenhoDeFlechas.ALTURA, 0.2, "no fim, na altura de sempre")
+
+
+## Sem a arte da flecha (a caixa) e com a das torres, a flecha da torre continua saindo do arqueiro do
+## topo e descendo em linha reta, sem arco nem inclinação, como antes.
+func test_a_flecha_em_caixa_da_torre_com_arte_sai_do_arqueiro_sem_arco() -> void:
+	var torre := _torre(1, 2, Vector2.ZERO)
+	desenho.atualizar(_lista([torre]), 0.0)
+	var flechas: DesenhoDeFlechas = add_child_autofree(DesenhoDeFlechas.new())
+	flechas.desenho_de_torres = desenho
+	flechas.montar()
+	var projetil := Projetil.new()
+	projetil.fonte = Fonte.Tipo.TORRE
+	projetil.origem = Vector2.ZERO
+	projetil.pos = Vector2(0, -5)
+	projetil.ponto_do_alvo = Vector2(0, -10)
+	var em_voo: Array[Projetil] = [projetil]
+	flechas.atualizar(em_voo)
+	var saida: Vector3 = desenho.ponto_de_saida_da_flecha(Vector2.ZERO)
+	assert_almost_eq(flechas.posicao_da_peca(0).y, (saida.y + DesenhoDeFlechas.ALTURA) / 2.0, 0.001, "no meio do caminho, a meia altura")
+	assert_almost_eq(flechas.frente_da_peca(0).y, 0.0, 0.001, "a caixa não inclina")
+
+
+## A flecha da torre desce do topo: a ponta aponta para baixo, mas nunca mais que 30 graus, mesmo num
+## tiro curto de uma torre alta (o plano deitado ficaria de perfil para a câmera).
+func test_a_flecha_da_torre_aponta_para_baixo_ate_30_graus() -> void:
+	var torre := _torre(1, 2, Vector2.ZERO)
+	desenho.atualizar(_lista([torre]), 0.0)
+	var flechas: DesenhoDeFlechas = add_child_autofree(DesenhoDeFlechas.new())
+	flechas.textura = load(DesenhoDeFlechas.ARTE_DA_FLECHA)
+	flechas.desenho_de_torres = desenho
+	flechas.montar()
+	var projetil := Projetil.new()
+	projetil.fonte = Fonte.Tipo.TORRE
+	projetil.origem = Vector2.ZERO
+	projetil.pos = Vector2(0, 1.5)
+	projetil.ponto_do_alvo = Vector2(0, 3)
+	var em_voo: Array[Projetil] = [projetil]
+	flechas.atualizar(em_voo)
+	var frente := flechas.frente_da_peca(0)
+	assert_lt(frente.y, -0.3, "desce")
+	assert_almost_eq(frente.y, -sin(DesenhoDeFlechas.INCLINACAO_MAXIMA), 0.001, "no teto de 30 graus")
+	assert_gt(frente.z, 0.8, "e segue para o alvo")
+
+
+## As artes dos tiros (#264, pedido do Arthur): uma flecha por origem, todas do mesmo tamanho, e o
+## impacto, uma tira de quadros quadrados.
+func test_as_artes_dos_tiros_existem_e_tem_as_medidas_que_o_desenho_espera() -> void:
+	var comum: Texture2D = load(DesenhoDeFlechas.ARTE_DA_FLECHA)
+	var da_torre: Texture2D = load(DesenhoDeFlechas.ARTE_DA_FLECHA_DA_TORRE)
+	var do_inimigo: Texture2D = load(DesenhoDeFlechas.ARTE_DA_FLECHA_DO_INIMIGO)
+	var impacto: Texture2D = load(DesenhoDeFlechas.ARTE_DO_IMPACTO)
+	for arte in [comum, da_torre, do_inimigo, impacto]:
+		assert_not_null(arte)
+	assert_eq(da_torre.get_size(), comum.get_size())
+	assert_eq(do_inimigo.get_size(), comum.get_size())
+	# A proporção do plano da flecha (0,3 × 1,4 u) é a da arte: o pixel sai quadrado.
+	assert_almost_eq(float(comum.get_width()) / comum.get_height(),
+			DesenhoDeFlechas.TAMANHO_DA_ARTE.y / DesenhoDeFlechas.TAMANHO_DA_ARTE.x, 0.01)
+	assert_eq(impacto.get_width() % impacto.get_height(), 0, "quadros quadrados")
+	assert_gte(impacto.get_width() / impacto.get_height(), 3, "pelo menos 3 quadros")
+	assert_ne(comum.get_image().get_data(), do_inimigo.get_image().get_data(), "a do inimigo é outra")
+	assert_ne(comum.get_image().get_data(), da_torre.get_image().get_data(), "a da torre é outra")
 
 
 ## Pedido do John (#264): um arqueiro no topo por flecha do disparo: 2 no nível 1 e no 2, 3 no nível 3

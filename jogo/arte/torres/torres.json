@@ -1,11 +1,11 @@
 {
  "torre_1": {
-  "largura": 52,
-  "altura": 77,
-  "base_x": 26,
+  "largura": 46,
+  "altura": 76,
+  "base_x": 24,
   "pes_do_arqueiro": [
-   26,
-   16
+   24,
+   24
   ]
  },
  "torre_2": {
@@ -14,16 +14,16 @@
   "base_x": 30,
   "pes_do_arqueiro": [
    30,
-   19
+   30
   ]
  },
  "torre_3": {
-  "largura": 94,
+  "largura": 90,
   "altura": 128,
-  "base_x": 47,
+  "base_x": 38,
   "pes_do_arqueiro": [
-   47,
-   22
+   38,
+   50
   ]
  }
 }

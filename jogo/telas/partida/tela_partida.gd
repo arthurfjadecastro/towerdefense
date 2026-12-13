@@ -19,8 +19,8 @@ var partida: Partida
 ## As folhas de sprites das unidades, carregadas todas ao montar (os testes trocam antes de entrar na
 ## árvore).
 var folhas := FolhasDasUnidades.padrao()
-## A arte provisória das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam
-## antes de entrar na árvore).
+## A arte das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam antes de
+## entrar na árvore). Com a flecha vêm a da torre, a do inimigo e o impacto.
 var arte_das_torres := ArteDasTorres.carregar()
 var arte_da_flecha: Texture2D = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA)
 var vista: VistaDoMapa
@@ -134,6 +134,10 @@ func _ready() -> void:
 	desenho_de_flechas = DesenhoDeFlechas.new()
 	desenho_de_flechas.name = "DesenhoDeFlechas"
 	desenho_de_flechas.textura = arte_da_flecha
+	if arte_da_flecha != null:
+		desenho_de_flechas.textura_da_torre = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA_DA_TORRE)
+		desenho_de_flechas.textura_do_inimigo = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA_DO_INIMIGO)
+		desenho_de_flechas.textura_do_impacto = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DO_IMPACTO)
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
 	var aquecimento := AquecimentoDosMateriais.new()
@@ -236,7 +240,7 @@ func _process(delta: float) -> void:
 	vista.atualizar_cenario(tempo_de_jogo)
 	_atualizar_tropas()
 	_torres.atualizar()
-	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho)
+	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()

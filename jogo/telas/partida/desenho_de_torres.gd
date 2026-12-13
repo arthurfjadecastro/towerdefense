@@ -5,7 +5,7 @@ extends Node3D
 ## do `DesenhoDeTropas`: uma peça por torre, reaproveitada; as que sobram ficam escondidas. Sem
 ## MultiMesh (ver `DesenhoDeInimigos`); materiais sem luz.
 ##
-## Com a `arte` (#264, provisória), cada torre é um sprite do nível, com um arqueiro no topo, atrás do
+## Com a `arte` (#264), cada torre é um sprite do nível, com um arqueiro no topo, atrás do
 ## parapeito da frente: ele olha para o alvo da torre e faz o `atacar` a cada disparo (a tela vê a
 ## `espera` da torre subir, como nas unidades). Sem a arte, o cilindro de antes.
 ##
@@ -30,9 +30,10 @@ const COR_DO_ARO_DO_PROXIMO := Color(COR_DO_RAIO_DO_PROXIMO, 1.0)
 ## (os três são sprites virados para ela, no mesmo ponto).
 const AVANCO_DO_ARQUEIRO := 0.15
 const AVANCO_DA_FRENTE := 0.3
-## Para o toque (`VistaDoMapa.area_da_torre_na_tela`): a meia largura do desenho de cada nível (a das
-## ameias, de `arte/torres/`) e quanto o arqueiro passa do topo, em unidades do mapa.
-const MEIAS_LARGURAS_DESENHADAS := [1.05, 1.2, 1.85]
+## Para o toque (`VistaDoMapa.area_da_torre_na_tela`): a meia largura de cada nível na arte de
+## `arte/torres/` (46, 60 e 90 px; no nível 3 o corpo tem 76 px e o resto é a flâmula da direita, que
+## também abre a torre) e quanto o arqueiro passa do topo, em unidades do mapa.
+const MEIAS_LARGURAS_DESENHADAS := [0.9, 1.2, 1.8]
 const ARQUEIRO_ACIMA_DO_TOPO := 1.3
 ## A altura do arco acima dos pés do arqueiro do topo, de onde sai a flecha da torre.
 const ALTURA_DO_ARCO := 1.0

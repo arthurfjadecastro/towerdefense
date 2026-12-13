@@ -1,7 +1,7 @@
 class_name ArteDasTorres
 extends RefCounted
-## A arte provisória das torres (#264): por nível, o corpo, o parapeito da frente (desenhado por cima
-## do arqueiro do topo, que fica atrás dele) e onde ficam os pés desse arqueiro. Lida de
+## A arte das torres (#264): por nível, o corpo, o parapeito da frente (desenhado por cima dos
+## arqueiros do topo, que ficam atrás dele) e onde ficam os pés do arqueiro do meio. Lida de
 ## `arte/torres/torres.json` e dos PNGs que ele cita; nula se algo falta.
 
 const PASTA := "res://arte/torres/"
