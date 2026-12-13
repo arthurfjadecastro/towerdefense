@@ -27,8 +27,9 @@ const TAMANHO_DO_CONTADOR := 30
 const COR_DO_CONTADOR := Color(1, 0.55, 0.5)
 const COR_DO_CONTORNO_DO_CONTADOR := Color(0.25, 0.05, 0.05)
 const CONTORNO_DO_CONTADOR := 6
-## Do topo das peças da borda de trás do grupo até o centro do texto, na base de 1080.
-const FOLGA_DO_CONTADOR := 40.0
+## De 1,2 u acima do chão, na borda de trás do grupo, até o centro do texto, na base de 1080. Com
+## isto o texto fica acima do penacho do hoplita (49 px de arte), a peça mais alta a pé.
+const FOLGA_DO_CONTADOR := 46.0
 ## O contador não cobre o número de uma tropa: se as duas caixas se cruzam na tela, ele sobe, na mesma
 ## vertical, até ficar esta folga (base de 1080) acima do número.
 const FOLGA_SOBRE_O_NUMERO := 4.0

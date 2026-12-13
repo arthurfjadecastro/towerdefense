@@ -6,8 +6,11 @@ extends RefCounted
 ## 1. `morrer`: quem chama `morrer` (a unidade saiu da lista por morte). Uma vez, fica no último
 ##    quadro e acaba em `TEMPO_DO_CORPO`, apagando no fim.
 ## 2. `atacar`: uma vez, quando ela golpeia ou atira. A regra marca o golpe pondo o intervalo na
-##    `espera`; a tela vê a espera subir. Virado para o alvo.
-## 3. `defender`: uma vez, quando a `vida` cai, se não está no meio de um `atacar`.
+##    `espera`; a tela vê a espera subir. Virado para o alvo. O golpe está nos primeiros quadros da
+##    linha e o preparo vem no fim, emendando no golpe seguinte: a linha dura o intervalo entre
+##    golpes. Passado `TEMPO_DO_GOLPE`, o dano e o andar interrompem o preparo.
+## 3. `defender`: uma vez, quando a `vida` cai, se não está no meio de um golpe. Em luta contínua
+##    toma o lugar do preparo, entre um golpe e o seguinte.
 ## 4. `andar`: em laço, enquanto a posição muda. Virado para onde vai.
 ## 5. `parado`: no resto do tempo, pose fixa (o primeiro quadro da linha); virado para o alvo, se tem.
 ##    A arte gerada redesenha o corpo inteiro a cada quadro do `parado`, e em laço as pernas pareciam
@@ -38,9 +41,14 @@ const DESVIO_POR_ID := 3
 ## (múltiplos da razão áurea, que se espalham por igual), para as regiões não serem regravadas todas
 ## no mesmo quadro da tela.
 const FRACAO_POR_ID := 0.618034
-## Visto de costas, o golpe quase não aparece na arte: durante o `atacar` o desenho avança na direção
-## do alvo e volta, com este pico (unidades de mapa) no meio da animação. Só desenho.
+## Visto de costas, o golpe aparece pouco na arte: durante o `atacar` o desenho avança na direção
+## do alvo e volta, com este pico (unidades de mapa). Só desenho.
 const AVANCO_DO_GOLPE := 0.25
+## O avanço dura no máximo isto, a partir do primeiro quadro do `atacar`: é onde a arte desenha o golpe.
+const TEMPO_DO_AVANCO := 0.3
+## Quanto do `atacar` é o golpe em si, em segundos. Passado isto, quem anda volta a andar (em vez de
+## deslizar na pose de ataque até o último quadro) e quem leva dano mostra o `defender`.
+const TEMPO_DO_GOLPE := 0.4
 ## Folga na conta do quadro, para 0,2 s não virar 1,999 quadro.
 const FOLGA := 0.0001
 
@@ -97,17 +105,21 @@ func observar(agora: float, pos: Vector2, para_o_alvo: Vector2, espera: int, vid
 	_espera = espera
 	_vida = vida
 	pos_vista = pos
-	if movimento.length_squared() > DirecaoDaArte.COMPRIMENTO_MINIMO * DirecaoDaArte.COMPRIMENTO_MINIMO:
+	var andou_agora := movimento.length_squared() > DirecaoDaArte.COMPRIMENTO_MINIMO * DirecaoDaArte.COMPRIMENTO_MINIMO
+	if andou_agora:
 		_ultimo_movimento = agora
 	if golpe:
 		_comecar(Estado.ATACAR, agora)
 		direcao = DirecaoDaArte.de(para_o_alvo, direcao)
 		_rumo_do_golpe = para_o_alvo.normalized() if para_o_alvo != Vector2.ZERO else DirecaoDaArte.vetor(direcao)
 		return
-	if dano and not _tocando(Estado.ATACAR, agora) and not _tocando(Estado.DEFENDER, agora):
+	if dano and not _golpeando(agora) and not _tocando(Estado.DEFENDER, agora):
 		_comecar(Estado.DEFENDER, agora)
 		return
-	if _tocando(Estado.ATACAR, agora) or _tocando(Estado.DEFENDER, agora):
+	if _tocando(Estado.DEFENDER, agora):
+		return
+	# Passado o golpe, só quem se mexeu agora deixa o `atacar`: quem deu um passo e já parou segue nele.
+	if _tocando(Estado.ATACAR, agora) and (_golpeando(agora) or not andou_agora):
 		return
 	if agora - _ultimo_movimento <= TEMPO_PARA_PARAR:
 		estado = Estado.ANDAR
@@ -149,11 +161,11 @@ func quadro(agora: float) -> int:
 
 
 ## Quanto o desenho avança na direção do golpe em `agora` (zero fora do `atacar`): sobe até
-## `AVANCO_DO_GOLPE` no meio da animação e volta a zero no fim.
+## `AVANCO_DO_GOLPE` e volta a zero, no tempo da animação ou em `TEMPO_DO_AVANCO`, o que for menor.
 func avanco_do_golpe(agora: float) -> Vector2:
 	if estado != Estado.ATACAR:
 		return Vector2.ZERO
-	var duracao := (1 if arte == null else arte.quadros(estado, direcao)) / QUADROS_POR_SEGUNDO
+	var duracao := minf((1 if arte == null else arte.quadros(estado, direcao)) / QUADROS_POR_SEGUNDO, TEMPO_DO_AVANCO)
 	var andamento := clampf((agora - _inicio) / duracao, 0.0, 1.0)
 	return _rumo_do_golpe * AVANCO_DO_GOLPE * sin(PI * andamento)
 
@@ -174,6 +186,12 @@ func transparencia(agora: float) -> float:
 func _comecar(novo: Estado, agora: float) -> void:
 	estado = novo
 	_inicio = agora
+
+
+## O golpe em si do `atacar` em curso: os primeiros `TEMPO_DO_GOLPE` (a linha inteira, se for mais
+## curta). Nele nada interrompe; no resto da linha (o preparo do golpe seguinte), o dano e o andar sim.
+func _golpeando(agora: float) -> bool:
+	return _tocando(Estado.ATACAR, agora) and agora - _inicio < TEMPO_DO_GOLPE - FOLGA
 
 
 ## O `atacar` ou o `defender` em curso ainda não passou do último quadro.

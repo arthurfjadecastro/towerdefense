@@ -1,21 +1,25 @@
 # Arte do jogo
 
-## `unidades/` e `castelo/` (#197)
+## `unidades/` (#197, #264)
 
-Arte **provisória**, gerada no PixelLab em 2026-12-08: os seis personagens (infantaria, arqueiro e cavalaria de Troia e da Grécia), animados em 8 direções, e o castelo de Troia.
+Os seis personagens (infantaria, arqueiro e cavalaria de Troia e da Grécia), animados em 8 direções: parado, andar, atacar, defender e morrer. Gerados no PixelLab em 2026-12-13 (pedido do Arthur), a partir das pranchas do pacote "Troia Arte V3", e reduzidos à metade para o jogo.
 
-- Os arquivos de origem (os ZIPs do PixelLab e o `troia_castelo.png` inteiro) ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/entrada/` na máquina do Arthur.
+- **De onde vêm.** Cada personagem é gerado grande (tela de 128 px, figura de uns 95 px) e reduzido por média de área até a altura do jogo (infantaria de Troia: 46 px). Os arquivos de origem ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/` na máquina do Arthur: `unidades/<lado>_<linha>/` (o que o PixelLab devolveu), `preparar.py` (a redução), `unidades/prontos/` (os ZIPs que o empacotador lê) e `REGISTRO.md` (o que foi gerado, com que método e a que custo).
+- **O ataque começa pelo golpe.** No `atacar`, o golpe (ou a flecha saindo) está nos primeiros quadros e o preparo vem no fim, emendando no golpe seguinte: o jogo aplica o dano no primeiro quadro. As linhas têm 10 quadros (1 s, o intervalo de ataque); a do arqueiro da Grécia tem 12 (1,2 s, o intervalo dele).
 - O jogo não lê os ZIPs: lê só o que o empacotador gravou aqui.
   - `unidades/<lado>_<linha>.png`: a folha de sprites (grade de células iguais; uma linha por animação e direção). `<nome>_2.png` e seguintes só se não couber em 2048 px.
   - `unidades/<lado>_<linha>.json`: as medidas (tamanho da célula, ponto dos pés, altura visível e onde está cada linha da folha).
-  - `castelo/troia_castelo.png`: o castelo, recortado na parte desenhada.
 - Para regerar (da raiz do repositório, com o Pillow instalado):
 
 ```bash
-python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/entrada --saida jogo/arte/unidades
+python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/troia-producao/unidades/prontos --saida jogo/arte/unidades --saida-castelo <pasta fora do repositório>
 ```
 
 O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, animação que falta vira `parado` (ou a pose parada da direção) e unidade sem folha continua como caixa. Depois de regerar, abra o projeto no Godot (ou rode `--import`) para atualizar os `.import`, que entram no commit: sem mipmaps, sem compressão com perda (`compress/mode=0`, `detect_3d/compress_to=0`).
+
+## `castelo/` (#197)
+
+`castelo/troia_castelo.png`: o castelo de Troia, gerado no PixelLab em 2026-12-08 e recortado na parte desenhada pelo empacotador. A origem fica fora do repositório, em `C:/sistemas/arte-pixellab/entrada/`.
 
 ## `cenarios/<id da fase>/` (#255)
 
