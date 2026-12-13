@@ -109,11 +109,16 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Vidas, antes 17, depois 16; abates, antes 22 ("11, 11, 0, 0"), depois 21 ("4, 17, 0, 0");
 	# unidades perdidas por linha, antes "2, 0, 0", depois "1, 0, 0"; atacaram sem bloqueio por
 	# onda, antes "0, 3", depois "0, 4".
+	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
+	# 45 s entre ondas (antes 75).
+	# A onda 2 chega antes: abates, antes 21 ("4, 17, 0, 0"), depois 26 ("13, 13, 0, 0"); unidades
+	# perdidas por linha, antes "1, 0, 0", depois "6, 2, 0"; atacaram sem bloqueio por onda, antes
+	# "0, 4", depois "0, 9". Vidas, 16, não mudam.
 	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.abates, 21)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 17, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "1, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.abates, 26)
+	assert_eq(a.registro.valor_de("abates por fonte"), "13, 13, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 2, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -179,10 +184,14 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# Abates, antes 11 ("0, 11, 0, 0"), depois 12 ("0, 12, 0, 0"); o resto não muda.
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
 	# Passo, antes 2263, depois 1979; abates, antes 12 ("0, 12, 0, 0"), depois 8 ("1, 7, 0, 0").
+	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
+	# 45 s entre ondas (antes 75).
+	# Derrota mais cedo: passo, antes 1979, depois 1329; abates, antes 8 ("1, 7, 0, 0"), depois 5
+	# ("2, 3, 0, 0"). As perdas não mudam.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 1979)
-	assert_eq(a.registro.abates, 8)
-	assert_eq(a.registro.valor_de("abates por fonte"), "1, 7, 0, 0")
+	assert_eq(a.registro.passos, 1329)
+	assert_eq(a.registro.abates, 5)
+	assert_eq(a.registro.valor_de("abates por fonte"), "2, 3, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -261,10 +270,14 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	assert_eq(a[2], 780, "e chega no passo 780")
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
 	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
-	assert_eq(pa.registro.abates, 19)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 11, 5")
+	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
+	# 45 s entre ondas (antes 75).
+	# Continuam chegando no passo 780; abates, antes 19, depois 13; chegadas por rota, antes "5, 11, 5",
+	# depois "0, 17, 5"; derrota mais cedo, antes no passo 2267, depois no 1663.
+	assert_eq(pa.registro.abates, 13)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 17, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 2267)
+	assert_eq(pa.registro.passos, 1663)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -326,12 +339,17 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# raio 6,75 na base). Deixa de ser derrota: antes derrota no passo 1729 com 0 vidas, depois em curso no
 	# passo 2000 (fim do roteiro) com 2 vidas; abates da torre, antes 6, depois 14; dano da torre, antes
 	# 750,0, depois 1983,2; chegadas, antes "0, 20, 0", depois "0, 18, 0".
-	assert_eq(a.estado, Partida.Estado.EM_CURSO)
-	assert_eq(a.relogio.passo, 2000)
-	assert_eq(a.vidas, 2)
-	assert_eq(a.registro.abates, 14)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1983.2")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 0")
+	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
+	# 45 s entre ondas (antes 75).
+	# A onda 2 chega antes do fim do roteiro: volta a ser derrota, antes em curso no passo 2000 com 2
+	# vidas, depois derrota no passo 1663 com 0 vidas; abates da torre, antes 14, depois 16; dano da
+	# torre, antes 1983,2, depois 2272,0; chegadas, antes "0, 18, 0", depois "0, 18, 5".
+	assert_eq(a.estado, Partida.Estado.DERROTA)
+	assert_eq(a.relogio.passo, 1663)
+	assert_eq(a.vidas, 0)
+	assert_eq(a.registro.abates, 16)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2272.0")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

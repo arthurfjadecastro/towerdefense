@@ -5,7 +5,8 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 
 ## A última entrada da onda 10 (#207, decisão #240): o 5º e último bloco das rotas, 4 × 75 / 5 = 60 s
 ## depois do começo da onda (as três rotas têm 24, 24 e 21 inimigos, 5 blocos cada).
-const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 75.0 / 5
+## Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes 4 × 75 / 5 = 60 s, depois 36 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 45.0 / 5
 
 var ficha: FichaFase
 
@@ -42,9 +43,10 @@ func _blocos(onda: FichaOnda) -> Array[BlocoDaOnda]:
 	return BlocosDaOnda.calcular(onda, ficha.tamanho_do_bloco, ficha.espera_entre_ondas)
 
 
+## Mudou em 12/12/2026, pedido do John (#264): partida mais curta; antes 75 s entre ondas, depois 45 s.
 func test_dez_ondas_e_a_espera() -> void:
 	assert_eq(ficha.ondas.size(), 10)
-	assert_eq(ficha.espera_entre_ondas, 75.0)
+	assert_eq(ficha.espera_entre_ondas, 45.0)
 
 
 # Mudou no #207: o triplo de inimigos em cada grupo triplica o orçamento, antes 10 + 3 por onda
@@ -133,7 +135,8 @@ func test_os_blocos_da_onda_3() -> void:
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
 	assert_eq(Blocos.quantidades(rota_c), [4, 4, 4] as Array[int])
-	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0, 50.0] as Array[float])
+	# Mudou em 12/12/2026, pedido do John (#264): 45 s entre ondas; antes [0, 25, 50], depois [0, 15, 30].
+	assert_eq(Blocos.instantes(rota_c), [0.0, 15.0, 30.0] as Array[float])
 	assert_eq(Blocos.velocidades(rota_c), [1.5, 1.5, 1.5] as Array[float], "só cavalaria: na velocidade dela")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
@@ -192,9 +195,12 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 # Mudou no #250 (todos 40% mais rápidos): a infantaria atravessa a rota mais longa em 30,8 s (antes
 # 43,2 s); o fim sem defesa, antes 778 s (cerca de 13,0 min), depois 766 s (cerca de 12,8 min), continua
 # entre 11 e 14.
+# Mudou em 12/12/2026, pedido do John (#264: partida mais curta, 45 s entre ondas): o início da onda 10,
+# antes 675 s, depois 405 s; o fim sem defesa, antes cerca de 12,8 min, depois 405 + 36 + 30,8 = 471,8 s
+# (cerca de 7,9 min); a faixa, antes entre 11 e 14 min, depois entre 7 e 9.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
-	assert_eq(inicio, 675.0)
+	assert_eq(inicio, 405.0)
 	var ultima := 0.0
 	for bloco in _blocos(ficha.ondas[9]):
 		ultima = maxf(ultima, bloco.instante)
@@ -208,4 +214,4 @@ func test_conta_de_tempo_da_fase() -> void:
 	assert_eq(infantaria.linha, FichaUnidade.Linha.INFANTARIA)
 	var travessia := mais_longa / (infantaria.velocidade * ficha.velocidade_base)
 	var fim := inicio + ultima + travessia
-	assert_between(fim / 60.0, 11.0, 14.0, "minutos de partida")
+	assert_between(fim / 60.0, 7.0, 9.0, "minutos de partida")

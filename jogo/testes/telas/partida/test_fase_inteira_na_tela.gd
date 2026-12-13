@@ -642,12 +642,16 @@ func test_o_registro_mostrado_tem_as_linhas_da_partida_e_as_da_tela() -> void:
 ## Mudou no #250: todos 40% mais rápidos, abate em dobro e a primeira torre evoluída duas vezes no
 ## começo; a segunda torre sai no passo 2600 e a terceira no 6600. Antes (medido antes desta mudança) 67
 ## amostras, 25 com mais de uma torre e 92 pares; depois 66, 53 e 152. Os limites não mudam.
+## Mudou em 12/12/2026, pedido do John (#264: partida mais curta, 45 s entre ondas, e abate rendendo a
+## metade): a partida acaba antes; antes 66 amostras, 53 com mais de uma torre e 152 pares, depois 36,
+## 27 e 78. Os limites de amostras e de pares acompanham a partida mais curta: antes "mais de 40" e
+## "mais de 90", depois "mais de 30" e "mais de 70"; o de amostras com mais de uma torre (20) não muda.
 func test_nenhuma_torre_construida_fica_sem_ponto_tocavel_durante_a_partida() -> void:
 	var j: Jogo = await _jogo_pronto()
 	gut.p("amostras %d, com mais de uma torre %d, pares %d" % [j.amostras, j.amostras_com_mais_de_uma_torre, j.pares])
-	assert_gt(j.amostras, 40, "a partida foi amostrada a cada %d passos" % AMOSTRA_A_CADA)
+	assert_gt(j.amostras, 30, "a partida foi amostrada a cada %d passos" % AMOSTRA_A_CADA)
 	assert_gt(j.amostras_com_mais_de_uma_torre, 20, "boa parte das amostras tem mais de uma torre construída")
-	assert_gt(j.pares, 90, "pares torre/amostra conferidos")
+	assert_gt(j.pares, 70, "pares torre/amostra conferidos")
 	assert_eq(j.torres_sem_toque, PackedStringArray(), "torres sem ponto tocável")
 
 

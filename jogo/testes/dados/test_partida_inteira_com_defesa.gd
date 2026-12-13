@@ -39,7 +39,10 @@ class Jogada:
 	var ordem: Roteiro.OrdemDeMovimento
 	var sem_andar := 0
 	## Vida que as unidades dela perderam na marcha, e em quantos passos isso aconteceu sem nenhuma
-	## flecha que já estava no ar na hora da ordem (#156: em marcha ela não é atacada).
+	## flecha no ar contra ela no começo do passo (#156: em marcha ela não é atacada corpo a corpo).
+	## Mudou em 12/12/2026, pedido do John (#264): desde a parte 1 o arqueiro inimigo mira tropa em
+	## marcha; antes contava só a flecha que já estava no ar na hora da ordem, depois qualquer flecha no
+	## ar contra ela no começo do passo.
 	var vida_perdida_em_marcha := 0.0
 	var perdas_sem_flecha_da_ordem := 0
 	var milissegundos := 0
@@ -150,7 +153,7 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 		var em_marcha := mandada != null and j.chegou < 0 and not p.tropas.esta_no_ponto(mandada)
 		var antes := p.mapa.ponto_de(mandada.posicao) if em_marcha else Vector2.ZERO
 		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
-		var ainda_no_ar := flechas_da_ordem.filter(func(f: Projetil) -> bool: return p.projeteis.em_voo.has(f))
+		var ainda_no_ar := _flechas_contra(p, mandada) if em_marcha else flechas_da_ordem
 		p.avancar_passo()
 		if em_marcha:
 			if p.mapa.ponto_de(mandada.posicao).is_equal_approx(antes):
@@ -254,7 +257,7 @@ func test_a_tropa_mandada_para_outra_rota_chega_sem_parar() -> void:
 	assert_gt(j.passo_da_ordem, 0, "a ordem foi dada")
 	assert_gt(j.chegou, j.passo_da_ordem, "e a tropa chegou")
 	assert_eq(j.sem_andar, 0, "em marcha, ela anda todo passo")
-	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha que já estava no ar na ordem")
+	assert_eq(j.perdas_sem_flecha_da_ordem, 0, "em marcha, ela só perde vida para flecha, nunca corpo a corpo")
 	gut.p("ordem de movimento: tropa %d (%s) para a rota %d, no passo %d, chegada no %d, vida perdida na marcha %s" % [
 			j.ordem.tropa, "comprada na hora" if j.ordem.comprada else "a viva mais antiga", j.ordem.rota,
 			j.passo_da_ordem, j.chegou, j.vida_perdida_em_marcha])
@@ -332,8 +335,8 @@ func test_sem_defesa_perde_e_a_defesa_abate_mais_e_perde_menos_vidas() -> void:
 
 
 ## O equilíbrio é âncora, não estrutura (#202): o mesmo roteiro na fase REAL. Regrave a cada história
-## que mexer em números (torre, economia, ondas, tropas, inimigos). Desde 12/12/2026 (#264) ela termina em
-## vitória e confere o ramo da vitória do registro; o da derrota fica com a partida sem defesa.
+## que mexer em números (torre, economia, ondas, tropas, inimigos). O resultado é o que o roteiro der: na
+## última regravação (12/12/2026, #264, abate pela metade e 45 s entre ondas), derrota na onda 3.
 func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
 	var p := j.partida
@@ -384,10 +387,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Continua vitória nas 10 ondas, mas apertada: passo, antes 13362, depois 13249; vidas, antes 18,
 	# depois 2; abates, antes 535 ("71, 324, 0, 140"), depois 519 ("64, 271, 0, 184"); vidas perdidas
 	# por onda, antes "0, 2", depois "0, 6, 8, 4". Evoluções, 6, não mudam.
-	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 13249)
-	assert_eq(p.vidas, 2)
-	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "64, 271, 0, 184")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 6, 8, 4")
-	assert_eq(r.evolucoes_de_torre, 6)
+	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade
+	# (24 → 12 de Comida e 12 → 6 de Ouro no nível 1) e 45 s entre ondas (antes 75). O roteiro, que
+	# compra e evolui com o que tem, passa de vitória a derrota: resultado, antes vitória no passo 13249,
+	# depois derrota no passo 2309; vidas, antes 2, depois 0; ondas, antes 10, depois 3; abates, antes 519
+	# ("64, 271, 0, 184"), depois 30 ("3, 11, 0, 16"); vidas perdidas por onda, antes "0, 6, 8, 4",
+	# depois "0, 13, 7, 0"; evoluções, antes 6, depois 2.
+	assert_eq(r.resultado, Partida.Estado.DERROTA)
+	assert_eq(r.passos, 2309)
+	assert_eq(p.vidas, 0)
+	assert_eq(p.ondas.iniciadas, 3)
+	assert_eq(r.valor_de("abates por fonte"), "3, 11, 0, 16")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 7, 0")
+	assert_eq(r.evolucoes_de_torre, 2)

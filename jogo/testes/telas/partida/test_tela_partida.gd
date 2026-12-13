@@ -225,6 +225,8 @@ func test_na_praia_a_barra_comeca_com_1050_e_750_e_nao_muda_com_o_tempo() -> voi
 ## Mudou no #250: o abate rende o dobro; antes "+31 Comida, +16 Ouro", depois "+62 Comida, +31 Ouro".
 ## Mudou em 12/12/2026, pedido do John (#264): o abate rende 50% mais; antes "+62 Comida, +31 Ouro",
 ## depois 10% de 936 = 93,6 → 94 e 10% de 468 = 46,8 → 47.
+## Mudou de novo em 12/12/2026, pedido do John (#264): o abate rende a metade; antes "+94 Comida, +47
+## Ouro", depois 10% de 468 = 46,8 → 47 e 10% de 234 = 23,4 → 23.
 func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mesmo() -> void:
 	var tela := await _montar(1920)
 	var p := tela.partida
@@ -235,13 +237,13 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	tela._process(0.0)
 	tela.tocar_sinalizador(0, 5000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +47 Ouro)")
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+47 Comida, +23 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 94)
-	assert_eq(p.economia.ouro, ouro + 47)
+	assert_eq(p.economia.comida, comida + 47)
+	assert_eq(p.economia.ouro, ouro + 23)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o

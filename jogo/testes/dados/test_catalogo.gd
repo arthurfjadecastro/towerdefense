@@ -196,7 +196,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Antes (#250, o dobro do #208): 16 e 8, 18 e 10, 20 e 10. Mudou em 12/12/2026, pedido do John
 	# (#264): 50% a mais, sem sobra a arredondar: 16 x 1,5 = 24, 8 x 1,5 = 12, 18 x 1,5 = 27,
 	# 10 x 1,5 = 15, 20 x 1,5 = 30.
-	var por_nivel := { 1: [24, 12], 2: [27, 15], 3: [30, 15] }
+	# Mudou de novo em 12/12/2026, pedido do John (#264): a metade, arredondada para cima; antes 24 e 12,
+	# 27 e 15, 30 e 15; depois 12 e 6, 14 e 8, 15 e 8.
+	var por_nivel := { 1: [12, 6], 2: [14, 8], 3: [15, 8] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
