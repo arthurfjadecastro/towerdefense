@@ -887,3 +887,37 @@ func _cruza(poligono: PackedVector2Array, rect: Rect2) -> bool:
 	var retangulo := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
 			Vector2(rect.position.x, rect.end.y)])
 	return not Geometry2D.intersect_polygons(poligono, retangulo).is_empty()
+
+
+## O castelo da praia é a arte de dentro da cidade, com escadas e torres (#264, pedido do John): o portão
+## fica fechado com a tropa esperando nele, abre quando ela sai em marcha e fecha quando ela se afasta.
+func test_o_portao_do_castelo_abre_quando_a_tropa_sai_e_fecha_quando_ela_se_afasta() -> void:
+	var tela := await _montar(1920, true)
+	var vista := tela.vista
+	var castelo := vista.get_node("Castelo") as Sprite3D
+	assert_eq(vista.cenario.arte_do_castelo.resource_path, "res://arte/castelo/troia_castelo.png")
+	assert_not_null(vista.cenario.arte_do_castelo_aberto, "a praia tem a arte do portão aberto")
+	assert_eq(vista.cenario.arte_do_castelo_aberto.get_size(), vista.cenario.arte_do_castelo.get_size(),
+			"as duas artes têm o mesmo tamanho")
+	var tropa := _comprar_pela_tela(tela)
+	for _passo in 20:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_false(vista.portao_aberto, "com a tropa esperando no portão, ele fica fechado")
+	assert_eq(castelo.texture, vista.cenario.arte_do_castelo)
+	assert_eq(tela.partida.mover_tropa(tropa.id, Vector2(0, 0)), Recusa.NENHUMA, "a ordem a manda para a rota do meio")
+	var abriu := false
+	for _passo in 10:
+		tela.partida.avancar_passo()
+		tela._process(0.0)
+		abriu = abriu or vista.portao_aberto
+	assert_true(abriu, "a tropa saindo abre o portão")
+	assert_eq(castelo.texture, vista.cenario.arte_do_castelo_aberto, "aberto, a arte é a do portão aberto")
+	var mapa := tela.partida.mapa
+	for _passo in 400:
+		if mapa.ponto_de(tropa.posicao).distance_to(mapa.portao) > VistaDoMapa.DISTANCIA_DO_PORTAO_ABERTO + 1.0:
+			break
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_false(vista.portao_aberto, "longe do portão, ele fecha")
+	assert_eq(castelo.texture, vista.cenario.arte_do_castelo)

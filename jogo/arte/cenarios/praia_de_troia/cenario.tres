@@ -1,7 +1,8 @@
 [gd_resource type="Resource" script_class="CenarioPintado" format=3]
 
 [ext_resource type="Script" path="res://telas/partida/cenario_pintado.gd" id="1_jcwnb"]
-[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/castelo.png" id="1_n7v3c"]
+[ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo.png" id="1_n7v3c"]
+[ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_aberto.png" id="9_portao"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/chao.png" id="2_8bc2c"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png" id="2_ov3vl"]
 [ext_resource type="Script" path="res://telas/partida/enfeite_do_cenario.gd" id="3_gy3s4"]
@@ -42,8 +43,9 @@ textura_do_chao = ExtResource("2_8bc2c")
 retangulo_do_chao = Rect2(-29.9032, -120.6106, 59.8238, 160.5798)
 cor_da_reserva = Color(0.3529412, 0.47843137, 0.019607844, 1)
 arte_do_castelo = ExtResource("1_n7v3c")
-linha_da_etiqueta_no_castelo = 32
-portao_no_castelo = Rect2i(64, 26, 36, 43)
+arte_do_castelo_aberto = ExtResource("9_portao")
+linha_da_etiqueta_no_castelo = 46
+portao_no_castelo = Rect2i(107, 44, 62, 72)
 arte_do_disco = ExtResource("2_ov3vl")
 diametro_do_disco = 3.0
 enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_weule"), SubResource("Resource_n7v3c"), SubResource("Resource_ov3vl")])

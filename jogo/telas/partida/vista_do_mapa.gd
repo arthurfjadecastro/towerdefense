@@ -58,6 +58,9 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## cobriria a ponta das travessias. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
 const TEXTO_DA_ETIQUETA := "Castelo"
 const LINHA_DA_ETIQUETA_NA_ARTE := 46
+## O portão abre enquanto uma tropa em marcha (fora do ponto dela) está a esta distância dele, ou menos
+## (#264, pedido do John): ela sai (ou entra) com ele aberto.
+const DISTANCIA_DO_PORTAO_ABERTO := 4.0
 ## Raio com componente vertical menor que isto (em módulo) é tratado como paralelo ao chão.
 const LIMIAR_DO_RAIO_PARALELO := 0.0001
 ## O chão que vale para toque são os limites da fase mais esta folga (em u).
@@ -144,6 +147,8 @@ var agua_ligada := true
 var agua: AguaDoCenario
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
 var etiqueta_do_castelo: Label3D
+## O portão do castelo aberto (a arte do portão aberto do cenário à vista): `atualizar_portao` decide.
+var portao_aberto := false
 
 var _fase: FichaFase
 ## O mapa da partida: a área do castelo (centro, raio, limites) vem dele, a mesma da regra.
@@ -153,6 +158,10 @@ var _cenario_dado_por_fora := false
 ## O tamanho, em px, da arte do castelo em uso e a linha da etiqueta nela (sem arte, os da de antes).
 var _tamanho_da_arte := TAMANHO_DA_ARTE
 var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
+## O sprite do castelo (nulo com a caixa de reserva) e as artes dele, fechada e aberta (nula: não abre).
+var _muralha: Sprite3D
+var _arte_fechada: Texture2D
+var _arte_aberta: Texture2D
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -535,9 +544,13 @@ func _altura_da_travessia(indice: int) -> float:
 func _montar_castelo(fase: FichaFase) -> void:
 	_tamanho_da_arte = TAMANHO_DA_ARTE
 	_linha_da_etiqueta = LINHA_DA_ETIQUETA_NA_ARTE
+	_muralha = null
+	_arte_aberta = null
+	portao_aberto = false
 	var textura: Texture2D = null
 	if _cenario != null and _cenario.arte_do_castelo != null:
 		textura = _cenario.arte_do_castelo
+		_arte_aberta = _cenario.arte_do_castelo_aberto
 		_linha_da_etiqueta = _cenario.linha_da_etiqueta_no_castelo
 	elif ResourceLoader.exists(arte_do_castelo):
 		textura = load(arte_do_castelo) as Texture2D
@@ -553,6 +566,8 @@ func _montar_castelo(fase: FichaFase) -> void:
 		muralha.pixel_size = LARGURA_DO_CASTELO / textura.get_width()
 		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 		add_child(muralha)
+		_muralha = muralha
+		_arte_fechada = textura
 		return
 	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
 	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
@@ -575,6 +590,24 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
 	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 	add_child(etiqueta_do_castelo)
+
+
+## A tela chama a cada quadro com as tropas em campo: o portão abre enquanto alguma delas, em marcha
+## (fora do ponto dela), está a `DISTANCIA_DO_PORTAO_ABERTO` dele ou menos, e fecha quando nenhuma está.
+## A tropa que espera no portão está no ponto dela: com ela, fica fechado. Sem a arte aberta, nada muda.
+func atualizar_portao(tropas: Array[Tropa]) -> void:
+	if _muralha == null or _arte_aberta == null:
+		return
+	var aberto := false
+	for tropa in tropas:
+		if (not tropa.esta_no_ponto(_mapa)
+				and _mapa.ponto_de(tropa.posicao).distance_to(_mapa.portao) <= DISTANCIA_DO_PORTAO_ABERTO):
+			aberto = true
+			break
+	if aberto == portao_aberto:
+		return
+	portao_aberto = aberto
+	_muralha.texture = _arte_aberta if aberto else _arte_fechada
 
 
 ## A área do castelo (a malha plana do polígono da regra) e a borda do arco: uma faixa clara da largura

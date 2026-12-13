@@ -264,6 +264,7 @@ func _atualizar_tropas() -> void:
 	_faixa_da_selecao.visible = (_selecao.tropa != 0
 			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
+	vista.atualizar_portao(partida.tropas.em_campo)
 
 
 ## Um toque no sinalizador da rota: o segundo de um toque duplo começa ou antecipa direto;

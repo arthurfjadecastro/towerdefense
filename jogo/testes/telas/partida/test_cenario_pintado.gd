@@ -20,17 +20,21 @@ const Y_DO_CHAO_PINTADO := 0.001
 ## lisos dos pontos de torre dão lugar ao disco-sprite do cenário.
 const ESCONDIDOS_COM_CENARIO := ["Chao", "Mar", "Rotas", "AreaDoCastelo", "BordaDoCastelo", "Travessias", "PontosDeTorre"]
 const VISIVEIS_SEMPRE := ["Castelo", "EtiquetaDoCastelo"]
-## As artes do castelo e do disco da praia.
-const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/castelo.png"
+## As artes do castelo e do disco da praia. Mudou em 12/12/2026, pedido do John (#264): o castelo da praia
+## voltou a ser a arte de dentro da cidade, com escadas e torres, e abre o portão; antes
+## "res://arte/cenarios/praia_de_troia/castelo.png", depois "res://arte/castelo/troia_castelo.png".
+const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/castelo/troia_castelo.png"
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
 const ALTURA_DO_CASTELO_DESENHADO := 7.62
-## A linha da etiqueta na arte nova: logo abaixo do escudo azul do alto do arco do portão (na ponta do
-## arco, a 27, ela encostaria no escudo; `test_legibilidade_sobre_o_cenario.gd`).
-const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 32
-## O portão do desenho do castelo da praia, em colunas e linhas de `castelo.png` (163 x 69): a madeira
-## nas colunas 68 a 94, a moldura escura do arco nas colunas 64 e 98, o alto do arco nas linhas 26 e 27,
-## até a base.
-const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(64, 26, 36, 43)
+## A linha da etiqueta na arte do castelo: no alto do arco do portão. Mudou em 12/12/2026, pedido do John
+## (#264), com a troca da arte: antes 32 (de 69, em `castelo.png`), depois 46 (de 116, a de sempre de
+## `troia_castelo.png`).
+const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 46
+## O portão do desenho do castelo da praia, em colunas e linhas de `troia_castelo.png` (274 x 116): o arco
+## de pedra nas colunas 107 a 168, do alto dele, na linha 44, até a base (a porta acaba na 97; abaixo,
+## a muralha até o chão). Mudou em 12/12/2026, pedido do John (#264), com a troca da arte: antes
+## Rect2i(64, 26, 36, 43), depois Rect2i(107, 44, 62, 72).
+const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(107, 44, 62, 72)
 ## A altura da etiqueta na arte de antes (274 x 116, a linha 46), com 18 u de largura.
 const ALTURA_DA_ETIQUETA_NA_ARTE_DE_ANTES := 18.0 * (116.0 - 46.0) / 274.0
 const DIAMETRO_DO_DISCO := 3.0
@@ -367,7 +371,7 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
 	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \
 			* (castelo.texture.get_height() - LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
-	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 69" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
+	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 116" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
 	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 
 
