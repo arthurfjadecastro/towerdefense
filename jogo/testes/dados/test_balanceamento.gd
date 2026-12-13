@@ -10,7 +10,7 @@ const Fabrica := preload("res://testes/apoio/fabrica.gd")
 
 func test_sem_ajuste_todo_multiplicador_e_1() -> void:
 	var b := FichaBalanceamento.new()
-	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos", "abate_dos_inimigos",
+	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos", "comida_do_abate", "ouro_do_abate",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
 		assert_eq(b.get(nome), 1.0, nome)
@@ -23,7 +23,8 @@ func test_o_inimigo_recebe_os_multiplicadores_dos_inimigos() -> void:
 	b.vida_dos_inimigos = 1.5
 	b.ataque_dos_inimigos = 2.0
 	b.defesa_dos_inimigos = 0.5
-	b.abate_dos_inimigos = 0.75
+	b.comida_do_abate = 0.75
+	b.ouro_do_abate = 0.5
 	b.vida_das_tropas = 3.0
 	var base := Fabrica.inimigo()
 	base.vida = 100.0
@@ -36,7 +37,7 @@ func test_o_inimigo_recebe_os_multiplicadores_dos_inimigos() -> void:
 	assert_almost_eq(pronta.ataque, 20.0, 0.0001)
 	assert_almost_eq(pronta.defesa, 2.0, 0.0001)
 	assert_eq(pronta.comida_por_abate, 21, "27 x 0,75 = 20,25, para cima")
-	assert_eq(pronta.ouro_por_abate, 12, "15 x 0,75 = 11,25, para cima")
+	assert_eq(pronta.ouro_por_abate, 8, "15 x 0,5 = 7,5, para cima")
 	assert_eq(base.vida, 100.0, "a ficha base não muda")
 	assert_eq(base.comida_por_abate, 27, "a ficha base não muda")
 
@@ -76,10 +77,13 @@ func test_a_torre_recebe_os_multiplicadores_da_torre_em_todos_os_niveis() -> voi
 		assert_ne(pronta.niveis[i], base.niveis[i], "a ficha base não muda")
 
 
-## O arquivo do jogo: só o abate mexido, 25% a menos (pedido do John em 12/12/2026, #264).
+## O arquivo do jogo: só o abate mexido. Ouro do abate 25% a menos (pedido do John em 12/12/2026, #264).
+## Mudou em 13/12/2026, pedido do John (#264: "deixar 30% mais fácil", "aumentar a comida já resolveria"):
+## a Comida do abate, antes 0,75 junto com o Ouro, depois 0,975 (30% a mais: 0,75 x 1,3); o Ouro fica 0,75.
 func test_o_balanceamento_do_jogo() -> void:
 	var b := Catalogo.balanceamento()
-	assert_eq(b.abate_dos_inimigos, 0.75)
+	assert_eq(b.comida_do_abate, 0.975)
+	assert_eq(b.ouro_do_abate, 0.75)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
@@ -90,8 +94,8 @@ func test_o_balanceamento_do_jogo() -> void:
 
 func test_o_catalogo_entrega_as_fichas_com_o_balanceamento() -> void:
 	var base := load("res://dados/inimigos/fraco_infantaria_1.tres") as FichaUnidade
-	assert_eq(base.comida_por_abate, 24, "no arquivo, o valor base")
-	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").comida_por_abate, 18, "no jogo, 24 x 0,75")
+	assert_eq(base.ouro_por_abate, 12, "no arquivo, o valor base")
+	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 9, "no jogo, 12 x 0,75")
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1"), Catalogo.unidade(&"fraco_infantaria_1"),
 			"sempre a mesma ficha pronta")
 

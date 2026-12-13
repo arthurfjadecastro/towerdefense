@@ -175,7 +175,8 @@ func test_vidas_e_estrelas_do_gdd() -> void:
 ## Mudou no #250 (pedido do John): o início sobe 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e
 ## 750. A renda por segundo continua 0.
 func test_economia_da_praia() -> void:
-	assert_eq(ficha.comida_inicial, 1050)
+	# Mudou em 13/12/2026, pedido do John (#264: comida 30% a mais): antes 1050, depois 1365.
+	assert_eq(ficha.comida_inicial, 1365)
 	assert_eq(ficha.ouro_inicial, 750)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)

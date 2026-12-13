@@ -202,9 +202,11 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# 24 e 12, 27 e 15, 30 e 15, arredondado para cima; antes 12 e 6, 14 e 8, 15 e 8; depois 18 e 9,
 	# 21 e 12, 23 e 12.
 	# Mudou em 13/12/2026, pedido do John (#264: números em variáveis): os arquivos dos inimigos voltam a
-	# 24 e 12, 27 e 15, 30 e 15, e os 25% a menos vão para o `abate_dos_inimigos` do arquivo de
+	# 24 e 12, 27 e 15, 30 e 15, e os 25% a menos vão para o `comida_do_abate` e o `ouro_do_abate` do arquivo de
 	# balanceamento (0,75, em test_balanceamento); a ficha que o catálogo entrega não muda.
-	var por_nivel := { 1: [18, 9], 2: [21, 12], 3: [23, 12] }
+	# Mudou em 13/12/2026, pedido do John (#264: comida 30% a mais): a Comida do abate, antes 18, 21 e 23,
+	# depois 24, 27 e 30 (o arquivo vezes 0,975, para cima); o Ouro não muda.
+	var por_nivel := { 1: [24, 9], 2: [27, 12], 3: [30, 12] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))

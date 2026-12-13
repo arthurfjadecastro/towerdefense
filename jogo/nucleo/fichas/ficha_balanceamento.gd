@@ -11,8 +11,10 @@ extends Resource
 @export var vida_dos_inimigos := 1.0
 @export var ataque_dos_inimigos := 1.0
 @export var defesa_dos_inimigos := 1.0
-## Sobre a Comida e o Ouro que o abate rende.
-@export var abate_dos_inimigos := 1.0
+## Sobre a Comida que o abate rende.
+@export var comida_do_abate := 1.0
+## Sobre o Ouro que o abate rende.
+@export var ouro_do_abate := 1.0
 
 @export_group("Tropas do jogador")
 @export var vida_das_tropas := 1.0
@@ -46,8 +48,8 @@ func unidade(base: FichaUnidade) -> FichaUnidade:
 		pronta.vida = base.vida * vida_dos_inimigos
 		pronta.ataque = base.ataque * ataque_dos_inimigos
 		pronta.defesa = base.defesa * defesa_dos_inimigos
-		pronta.comida_por_abate = _para_cima(base.comida_por_abate, abate_dos_inimigos)
-		pronta.ouro_por_abate = _para_cima(base.ouro_por_abate, abate_dos_inimigos)
+		pronta.comida_por_abate = _para_cima(base.comida_por_abate, comida_do_abate)
+		pronta.ouro_por_abate = _para_cima(base.ouro_por_abate, ouro_do_abate)
 	else:
 		pronta.vida = base.vida * vida_das_tropas
 		pronta.ataque = base.ataque * ataque_das_tropas

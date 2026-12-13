@@ -208,15 +208,17 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## #208: na praia a barra começa com 700 de Comida e 500 de Ouro e, sem abate, não muda com o tempo
 ## (sem renda por segundo), nem depois da primeira onda.
 ## Mudou no #250: o início subiu 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e 750.
-func test_na_praia_a_barra_comeca_com_1050_e_750_e_nao_muda_com_o_tempo() -> void:
+## Mudou em 13/12/2026, pedido do John (#264: "deixar 30% mais fácil", "aumentar a comida já resolveria"):
+## a Comida do começo, antes 1050, depois 1365.
+func test_na_praia_a_barra_comeca_com_1365_e_750_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
-	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Comida").text, "Comida 1365")
 	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
-	assert_eq(tela.get_node("%Comida").text, "Comida 1050")
+	assert_eq(tela.get_node("%Comida").text, "Comida 1365")
 	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
 
 
@@ -239,12 +241,14 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	tela._process(0.0)
 	tela.tocar_sinalizador(0, 5000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+70 Comida, +35 Ouro)")
+	# Mudou em 13/12/2026, pedido do John (#264: "deixar 30% mais fácil", "aumentar a comida já resolveria"):
+	# antes +70 de Comida, depois +94 (a Comida do abate, 18 → 24); o Ouro não muda.
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +35 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 70)
+	assert_eq(p.economia.comida, comida + 94)
 	assert_eq(p.economia.ouro, ouro + 35)
 
 
