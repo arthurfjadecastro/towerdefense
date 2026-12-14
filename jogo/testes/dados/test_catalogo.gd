@@ -208,7 +208,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# depois 24, 27 e 30 (o arquivo vezes 0,975, para cima); o Ouro não muda.
 	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 	# antes 24, 27 e 30, depois 22, 24 e 27 (o arquivo vezes 0,8775, para cima).
-	var por_nivel := { 1: [22, 9], 2: [24, 12], 3: [27, 12] }
+	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702);
+	# antes 22, 24 e 27, depois 17, 19 e 22 (24, 27 e 30 vezes 0,702, para cima).
+	var por_nivel := { 1: [17, 9], 2: [19, 12], 3: [22, 12] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))

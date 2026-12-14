@@ -84,7 +84,9 @@ func test_o_balanceamento_do_jogo() -> void:
 	var b := Catalogo.balanceamento()
 	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 	# a Comida do abate, antes 0,975, depois 0,8775 (0,975 x 0,9).
-	assert_eq(b.comida_do_abate, 0.8775)
+	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A):
+	# Comida do abate −20%, antes 0,8775, depois 0,702 (0,8775 x 0,8).
+	assert_eq(b.comida_do_abate, 0.702)
 	assert_eq(b.ouro_do_abate, 0.75)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",

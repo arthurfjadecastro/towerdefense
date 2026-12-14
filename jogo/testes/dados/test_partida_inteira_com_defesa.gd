@@ -435,10 +435,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Derrota mais tarde: passo, antes 3388, depois 3543; abates por fonte, antes "15, 23, 0, 29", depois
 	# "13, 28, 0, 33"; vidas perdidas por onda, antes "0, 11, 7, 2", depois "0, 8, 8, 4". Ondas, 4, e
 	# evoluções não mudam.
+	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702)
+	# e o aumento por onda a partir da 7ª (antes da 4ª). Derrota mais cedo: passo, antes 3543, depois 3203;
+	# ondas, antes 4, depois 3; abates por fonte, antes "13, 28, 0, 33", depois "15, 21, 0, 25"; vidas
+	# perdidas por onda, antes "0, 8, 8, 4", depois "0, 10, 7, 3". Evoluções não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3543)
+	assert_eq(r.passos, 3203)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 4)
-	assert_eq(r.valor_de("abates por fonte"), "13, 28, 0, 33")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 8, 8, 4")
+	assert_eq(p.ondas.iniciadas, 3)
+	assert_eq(r.valor_de("abates por fonte"), "15, 21, 0, 25")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 10, 7, 3")
 	assert_eq(r.evolucoes_de_torre, 3)

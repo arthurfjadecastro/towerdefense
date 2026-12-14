@@ -49,7 +49,9 @@ func test_sem_aumento_na_fase_a_comida_e_a_da_ficha() -> void:
 
 ## Mudou em 14/12/2026, pedido do John (#264): "a partir da 4 onda o ganho de comida aumenta em 5% por
 ## onda"; antes a partir da 5ª com 10%, depois a partir da 4ª com 5% (onda 4 +5% ... onda 10 +35%).
-func test_a_praia_aumenta_5_por_cento_por_onda_a_partir_da_4() -> void:
+## Mudou em 14/12/2026, pedido do John (#264, opção A): o aumento começa na onda 7, antes na 4 (onda 7
+## +5% ... onda 10 +20%).
+func test_a_praia_aumenta_5_por_cento_por_onda_a_partir_da_7() -> void:
 	var fase := Catalogo.fase(&"praia_de_troia")
-	assert_eq(fase.primeira_onda_do_aumento_de_comida, 4)
+	assert_eq(fase.primeira_onda_do_aumento_de_comida, 7)
 	assert_eq(fase.aumento_de_comida_por_onda, 0.05)

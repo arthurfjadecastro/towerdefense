@@ -247,12 +247,14 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# antes +70 de Comida, depois +94 (a Comida do abate, 18 → 24); o Ouro não muda.
 	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 	# antes +94 de Comida, depois +86.
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+86 Comida, +35 Ouro)")
+	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702):
+	# antes +86 de Comida, depois +66.
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+66 Comida, +35 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 86)
+	assert_eq(p.economia.comida, comida + 66)
 	assert_eq(p.economia.ouro, ouro + 35)
 
 
