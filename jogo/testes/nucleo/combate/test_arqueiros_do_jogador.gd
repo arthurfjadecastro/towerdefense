@@ -1,7 +1,8 @@
 extends GutTest
 # Arqueiros do jogador (GDD §11.4 e §5.5): atiram de longe sem sair do lugar. O arqueiro de tropa
-# parada no ponto escolhe, a cada disparo, o inimigo mais avançado (menor falta até o portão;
-# empate, menor id) entre os que estão a até o raio dele em linha reta do ponto de defesa da tropa
+# parada no ponto escolhe, a cada disparo, entre os que estão a até o raio dele em linha reta do
+# ponto de defesa da tropa, o com menos flechas já miradas no passo (combate distribuído, #264; antes,
+# sempre o mais avançado) e, no empate, o mais avançado (menor falta até o portão; empate, menor id)
 # (decisões #65 e #128: quem atira mede em linha reta). A flecha sai da posição dele e o dano entra
 # na chegada, com a fonte arqueiro.
 #
@@ -108,23 +109,23 @@ func test_cada_flecha_tira_10_na_chegada_e_ele_morre_com_a_decima() -> void:
 	assert_eq(partida.registro.valor_de("abates por fonte"), "0, 1, 0, 0")
 
 
-func test_dois_ao_alcance_atiram_no_mais_avancado_e_depois_no_outro() -> void:
+## Mudou em 14/12/2026, pedido do John (#264, combate distribuído): cada arqueiro mira o ao alcance com
+## menos flechas miradas (empate, o mais avançado). Antes, os dois atiravam em B, o mais avançado, até
+## ele morrer na 85, e só depois em A.
+func test_dois_ao_alcance_cada_arqueiro_atira_num() -> void:
 	# A em s = 5 (id menor) e B em s = 6, (0,-19), a √(0,25 + 16) = 4,0311 u: B é o mais avançado.
-	# Faltam 3,03, 2,03, 1,03 depois das chamadas T a T + 2; na T + 3 ainda falta mais que 1; chega
-	# na T + 4. Disparos em 1, 21, 41, 61 e 81 contra B: chegadas em 5, 25, 45, 65 e 85, e B morre na
-	# 85. O disparo seguinte, na 101, vai em A.
+	# A cada disparo o 1º atira em B e o 2º em A. As flechas a B chegam 4 chamadas depois de sair e as
+	# a A, 5. Até a 101 chegaram 5 flechas em cada (disparos 1 a 81): os dois com 50.
 	_dois_arqueiros()
 	var a := _parado(5.0)
 	var b := _parado(6.0)
 	var esperado: Array = []
-	for chamada in [1, 21, 41, 61, 81]:
+	for chamada in [1, 21, 41, 61, 81, 101]:
 		esperado.append([chamada, b.id])
-		esperado.append([chamada, b.id])
-	esperado.append([101, a.id])
-	esperado.append([101, a.id])
+		esperado.append([chamada, a.id])
 	assert_eq(_lancamentos_ate(101), esperado)
-	assert_false(partida.inimigos.has(b), "B morreu na 85")
-	assert_eq(a.vida, 100.0)
+	assert_eq(b.vida, 50.0)
+	assert_eq(a.vida, 50.0)
 
 
 func test_inimigos_de_rotas_diferentes_vale_a_menor_falta_ate_o_portao() -> void:
@@ -134,12 +135,14 @@ func test_inimigos_de_rotas_diferentes_vale_a_menor_falta_ate_o_portao() -> void
 	# √(81 + 16) = 9,85: fora. E na rota 1 em s = 19,5, (-5,5;0), a √(30,25 + 16) = 6,80: dentro, falta
 	# 25 − 19,5 = 5,5: é o mais avançado.
 	Fabrica.tropa_parada(partida, Fabrica.lista([_arqueiro(), _arqueiro()]), Posicao.no_castelo(Vector2(0, -4)))
-	_parado(15.0, 0)
+	var a := _parado(15.0, 0)
 	_parado(16.0, 1)
 	_parado(19.0, 1)
 	_parado(26.0, 2)
 	var e := _parado(19.5, 1)
-	assert_eq(_lancamentos_ate(1), [[1, e.id], [1, e.id]])
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): o 1º atira em E, o mais avançado,
+	# e o 2º em A, o outro ao alcance, com menos flechas miradas (antes, os dois em E).
+	assert_eq(_lancamentos_ate(1), [[1, e.id], [1, a.id]])
 
 
 func test_atira_em_outra_rota_pela_linha_reta_mesmo_com_o_caminho_a_pe_maior_que_o_raio() -> void:

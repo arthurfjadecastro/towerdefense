@@ -22,11 +22,14 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro) -> void:
 
 ## Depois dos bloqueios do passo, com o que a decisão mediu. O bloqueado esquece a presa: bloqueio
 ## vale mais. O corpo a corpo livre fica com a presa que tem enquanto ela está viva e é presa
-## possível; senão escolhe de novo a mais próxima (empate, menor id). Qualquer
+## possível; senão escolhe de novo, entre as presas possíveis, a com menos inimigos em cima (a que o
+## bloqueia ou o tem de presa); empate, a mais próxima (empate, menor id). Mudou em 14/12/2026, pedido
+## do John (#264, combate distribuído): antes, a mais próxima, e vários caíam na mesma. Qualquer
 ## linha serve de presa, ocupada ou não. Ao tomar a primeira presa ele sai do caminho, no ponto
 ## onde está; a primeira da vida dele conta no registro, na onda dele.
 ## `unidade_por_id` é o índice do passo, só para consulta.
-func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
+func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary, inimigos: Array[Inimigo] = []) -> void:
+	var em_cima := _em_cima(inimigos)
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		if inimigo.bloqueador != 0:
@@ -41,9 +44,12 @@ func escolher(medidas: MedidasDoPasso, unidade_por_id: Dictionary) -> void:
 			var i := medidas.indice_da_tropa(atual.tropa) if atual != null else -1
 			if i >= 0 and _presa_possivel(medidas, j, i, atual, ponto, raio):
 				continue
-		inimigo.presa = _mais_proxima(medidas, j, ponto, raio)
+		if inimigo.presa != 0:
+			em_cima[inimigo.presa] = em_cima.get(inimigo.presa, 1) - 1
+		inimigo.presa = _menos_atacada(medidas, j, ponto, raio, em_cima)
 		if inimigo.presa == 0:
 			continue
+		em_cima[inimigo.presa] = em_cima.get(inimigo.presa, 0) + 1
 		if not inimigo.fora_da_rota:
 			inimigo.fora_da_rota = true
 			inimigo.pos = ponto
@@ -98,10 +104,12 @@ static func _a_pe_cabe(medidas: MedidasDoPasso, j: int, i: int, unidade: Unidade
 	return medidas.a_pe(j, i) - ate_o_ponto <= limite
 
 
-## O id da presa possível mais próxima do livre `j` (empate, menor id); 0 se ninguém.
-func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float) -> int:
+## O id da presa possível do livre `j` com menos inimigos em `em_cima`; empate, a mais próxima
+## (empate, menor id); 0 se ninguém.
+func _menos_atacada(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float, em_cima: Dictionary) -> int:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	var escolhida: Unidade = null
+	var menos := 0
 	var menor := INF
 	for i in medidas.grupos.size():
 		var grupo := medidas.grupos[i]
@@ -111,8 +119,20 @@ func _mais_proxima(medidas: MedidasDoPasso, j: int, ponto: Vector2, raio: float)
 		for unidade in _vivas:
 			if not _a_pe_cabe(medidas, j, i, unidade, limite):
 				continue
+			var n: int = em_cima.get(unidade.id, 0)
 			var distancia := unidade.pos.distance_to(ponto)
-			if distancia < menor or (distancia == menor and unidade.id < escolhida.id):
+			if escolhida == null or n < menos or (n == menos and (distancia < menor or (distancia == menor and unidade.id < escolhida.id))):
 				escolhida = unidade
+				menos = n
 				menor = distancia
 	return escolhida.id if escolhida != null else 0
+
+
+## Quantos inimigos estão em cima de cada unidade: o que ela bloqueia e os que a têm de presa.
+static func _em_cima(inimigos: Array[Inimigo]) -> Dictionary:
+	var em_cima: Dictionary = {}
+	for inimigo in inimigos:
+		var unidade := inimigo.bloqueador if inimigo.bloqueador != 0 else inimigo.presa
+		if unidade != 0:
+			em_cima[unidade] = em_cima.get(unidade, 0) + 1
+	return em_cima

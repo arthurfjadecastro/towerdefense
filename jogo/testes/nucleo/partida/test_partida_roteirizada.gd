@@ -270,7 +270,13 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	assert_eq(a.vidas, 16)
 	assert_eq(a.registro.passos, 1160)
 	assert_eq(a.registro.abates, 9)
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "260.0, 740.0, 70.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 7, 1")
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
+	# dividem entre os alvos em vez de concentrar.
+	# Abates por fonte, antes "3, 6, 0, 0", depois "4, 4, 1, 0"; dano por fonte, antes "260.0, 740.0,
+	# 70.0, 0.0", depois "250.0, 780.0, 70.0, 0.0"; unidades perdidas por linha, antes "4, 2, 2", depois
+	# "3, 2, 2"; por linha do inimigo, antes "0, 7, 1", depois "1, 5, 1". Vitória, vidas, passos e
+	# abates não mudam.
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 1, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "250.0, 780.0, 70.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 2, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 5, 1")

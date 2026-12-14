@@ -120,11 +120,16 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Abates por fonte, antes "13, 13, 0, 0", depois "6, 20, 0, 0"; unidades perdidas por linha, antes
 	# "6, 2, 0", depois "3, 0, 0"; atacaram sem bloqueio por onda, antes "0, 9", depois "0, 4". Vidas, 16,
 	# e abates, 26, não mudam.
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
+	# dividem entre os alvos em vez de concentrar.
+	# Abates, antes 26 ("6, 20, 0, 0"), depois 23 ("15, 8, 0, 0"); unidades perdidas por linha, antes
+	# "3, 0, 0", depois "6, 2, 0"; atacaram sem bloqueio por onda, antes "0, 4", depois "0, 9". Vidas, 16,
+	# não mudam.
 	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.abates, 26)
-	assert_eq(a.registro.valor_de("abates por fonte"), "6, 20, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 0, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 4")
+	assert_eq(a.registro.abates, 23)
+	assert_eq(a.registro.valor_de("abates por fonte"), "15, 8, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 2, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -202,7 +207,10 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	assert_eq(a.estado, Partida.Estado.DERROTA)
 	assert_eq(a.registro.passos, 1729)
 	assert_eq(a.registro.abates, 7)
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 4, 0, 0")
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
+	# dividem entre os alvos em vez de concentrar.
+	# Abates por fonte, antes "3, 4, 0, 0", depois "2, 5, 0, 0"; o resto não muda.
+	assert_eq(a.registro.valor_de("abates por fonte"), "2, 5, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())

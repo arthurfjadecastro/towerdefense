@@ -90,7 +90,9 @@ func test_tres_seguidos_o_2o_e_bloqueado_pela_ajudante_e_o_3o_para_e_ataca() -> 
 	_ate_a_chamada(151)
 	assert_eq(b.presa, 0)
 	_ate_a_chamada(152)
-	assert_eq(b.presa, primeira.id, "B entra no raio antes do alcance da tropa")
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): a presa é a unidade com menos
+	# inimigos em cima; a 1ª bloqueia A e a 2ª só ajuda: B toma a 2ª (antes, a 1ª, pelo menor id).
+	assert_eq(b.presa, segunda.id, "B entra no raio antes do alcance da tropa")
 	assert_true(b.fora_da_rota)
 	assert_almost_eq(b.s, 6.55, 0.0001)
 	_ate_a_chamada(161)

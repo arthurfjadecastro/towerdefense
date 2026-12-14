@@ -160,4 +160,7 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 	var da_frente := partida.tropas.em_campo.filter(func(t: Tropa) -> bool: return t.vaga == 3)
 	assert_eq(da_frente.size(), 1, "a tropa da vaga 3 sobrevive")
 	if da_frente.size() == 1:
-		assert_eq((da_frente[0] as Tropa).unidades.size(), 3, "com 3 das 10 unidades")
+		# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
+		# dividem entre os alvos em vez de concentrar.
+		# A tropa da frente sobra com mais unidades: antes 3 das 10, depois 8.
+		assert_eq((da_frente[0] as Tropa).unidades.size(), 8, "com 8 das 10 unidades")

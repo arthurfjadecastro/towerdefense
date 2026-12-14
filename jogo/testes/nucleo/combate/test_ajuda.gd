@@ -1,5 +1,5 @@
 extends GutTest
-# Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): depois dos bloqueios do passo, cada
+# Ajuda (GDD §11.3; desde 14/12/2026, #264, distribuída entre os bloqueados): depois dos bloqueios do passo, cada
 # unidade corpo a corpo livre de tropa parada no ponto que tem ao alcance um inimigo já bloqueado
 # passa a bater nele sem virar a bloqueadora. O inimigo bloqueado bate só no bloqueador.
 #
@@ -105,7 +105,9 @@ func test_morto_o_inimigo_as_tres_voltam_aos_lugares() -> void:
 	Ajuda.assert_pontos(self, PackedVector2Array([tropa.unidades[0].pos, tropa.unidades[1].pos, tropa.unidades[2].pos]), [Vector2(1, -15), Vector2(0, -15), Vector2(-1, -15)])
 
 
-func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_ajudam_o_mais_avancado() -> void:
+## Mudou em 14/12/2026, pedido do John (#264, combate distribuído): as que sobram ajudam o bloqueado com
+## menos atacantes (empate, o mais avançado); antes, as duas iam no mais avançado.
+func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_se_dividem() -> void:
 	var quatro := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()])
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, quatro)
 	var atras := _inimigo()
@@ -118,8 +120,8 @@ func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_ajudam_o_mais_avancad
 	Ajuda.rodar(partida, 1)
 	assert_eq(na_frente.bloqueador, tropa.unidades[1].id)
 	assert_eq(atras.bloqueador, tropa.unidades[2].id)
-	assert_eq(tropa.unidades[0].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
-	assert_eq(tropa.unidades[3].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
+	assert_eq(tropa.unidades[0].alvo, na_frente.id, "a primeira que sobra: empate, o mais avançado")
+	assert_eq(tropa.unidades[3].alvo, atras.id, "a segunda: o que tem menos atacantes")
 
 
 func test_arqueiros_nao_viram_ajudantes() -> void:

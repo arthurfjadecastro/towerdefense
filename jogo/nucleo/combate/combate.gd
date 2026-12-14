@@ -41,7 +41,7 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 	var medidas := _medir(tropas, inimigos, indices.inimigo_por_id)
 	_bloquear_livres(medidas, indices.inimigo_por_id)
 	_distribuir_ajuda(medidas, inimigos)
-	_presas.escolher(medidas, indices.unidade_por_id)
+	_presas.escolher(medidas, indices.unidade_por_id, inimigos)
 	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id, tropas)
 	_passagens.acompanhar(medidas)
 
@@ -142,14 +142,17 @@ static func _vem_antes(unidade: Unidade, escolhida: Unidade) -> bool:
 	return unidade.id < escolhida.id
 
 
-## Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): a unidade corpo a corpo que continua
-## livre depois dos bloqueios bate no inimigo bloqueado mais avançado ao alcance da tropa dela
-## [C], sem virar a bloqueadora; assim as ajudantes de uma tropa concentram no mesmo alvo. Sem
-## limite de ajudantes por inimigo ("sem limite de unidades por área").
+## Ajuda (GDD §11.3): a unidade corpo a corpo que continua livre depois dos bloqueios bate num
+## inimigo bloqueado ao alcance da tropa dela [C], sem virar a bloqueadora. Mudou em 14/12/2026,
+## pedido do John (#264, combate distribuído): antes, todas iam no bloqueado mais avançado
+## ("concentrar vários no mesmo alvo"); depois, cada uma vai no bloqueado ao alcance com menos
+## atacantes (bloqueador e ajudantes, de qualquer tropa), empate, o mais avançado; assim as ajudantes
+## se dividem. Sem limite de ajudantes por inimigo ("sem limite de unidades por área").
 func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
-	# Ordenados só se alguma tropa tem quem ajudar.
+	# Ordenados e contados só se alguma tropa tem quem ajudar.
 	var bloqueados: Array[Inimigo] = []
-	var ordenados := false
+	var atacantes: Dictionary = {}
+	var preparado := false
 	for grupo in medidas.grupos:
 		var livres: Array[Unidade] = []
 		for unidade in grupo.aptas:
@@ -157,26 +160,53 @@ func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> voi
 				livres.append(unidade)
 		if livres.is_empty():
 			continue
-		if not ordenados:
+		if not preparado:
 			bloqueados = _do_mais_avancado(inimigos, true)
-			ordenados = true
+			atacantes = _atacantes_por_inimigo(medidas)
+			preparado = true
 		if bloqueados.is_empty():
 			return
-		# O primeiro ao alcance pelo maior raio vale para todas que têm esse raio.
-		var primeiro := _primeiro_ao_alcance(medidas, grupo, bloqueados, grupo.raio_das_aptas)
+		# Os ao alcance de cada raio, medidos uma vez por tropa.
+		var ao_alcance: Dictionary = {}
 		for unidade in livres:
-			var alvo := primeiro
-			if unidade.ficha.raio < grupo.raio_das_aptas:
-				alvo = _primeiro_ao_alcance(medidas, grupo, bloqueados, unidade.ficha.raio)
+			var raio := unidade.ficha.raio
+			if not ao_alcance.has(raio):
+				ao_alcance[raio] = _ao_alcance(medidas, grupo, bloqueados, raio)
+			var alvo := _com_menos_atacantes(ao_alcance[raio], atacantes)
 			if alvo != null:
 				unidade.alvo = alvo.id
+				atacantes[alvo.id] = atacantes.get(alvo.id, 0) + 1
 
 
-static func _primeiro_ao_alcance(medidas: MedidasDoPasso, grupo: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Inimigo:
+## Quantas unidades das tropas paradas têm cada inimigo como alvo (bloqueador ou ajudante).
+static func _atacantes_por_inimigo(medidas: MedidasDoPasso) -> Dictionary:
+	var atacantes: Dictionary = {}
+	for grupo in medidas.grupos:
+		for unidade in grupo.tropa.unidades:
+			if unidade.alvo != 0:
+				atacantes[unidade.alvo] = atacantes.get(unidade.alvo, 0) + 1
+	return atacantes
+
+
+## Os de `bloqueados` (do mais avançado para o menos) ao alcance da tropa pelo `raio`, na mesma ordem.
+static func _ao_alcance(medidas: MedidasDoPasso, grupo: MedidasDoPasso.Grupo, bloqueados: Array[Inimigo], raio: float) -> Array[Inimigo]:
+	var lista: Array[Inimigo] = []
 	for inimigo in bloqueados:
 		if medidas.ao_alcance_de(grupo, inimigo, raio):
-			return inimigo
-	return null
+			lista.append(inimigo)
+	return lista
+
+
+## O de menos atacantes; empate, o primeiro da lista (o mais avançado). Nulo com a lista vazia.
+static func _com_menos_atacantes(candidatos: Array[Inimigo], atacantes: Dictionary) -> Inimigo:
+	var escolhido: Inimigo = null
+	var menor := 0
+	for inimigo in candidatos:
+		var n: int = atacantes.get(inimigo.id, 0)
+		if escolhido == null or n < menor:
+			escolhido = inimigo
+			menor = n
+	return escolhido
 
 
 ## Disparo dos arqueiros (GDD §11.4, em `Arqueiros`), depois do movimento e junto com o das torres,

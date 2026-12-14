@@ -213,7 +213,7 @@ No MVP, as unidades se comparam só por status (vida, ataque, defesa). Tipos de 
 
 ### 5.6 Capacidade de bloqueio
 
-O inimigo corpo a corpo excedente não segue a rota: para e ataca qualquer unidade do jogador que esteja no raio dele, mesmo sem ser bloqueado, e só avança quando não tiver mais ninguém vivo no raio dele. A tropa que está recuando não conta para os inimigos que ela soltou (seção 11.5).
+O inimigo corpo a corpo excedente não segue a rota: para e ataca qualquer unidade do jogador que esteja no raio dele, mesmo sem ser bloqueado, e só avança quando não tiver mais ninguém vivo no raio dele. Entre as unidades no raio, ele escolhe a que tem menos inimigos em cima; no empate, a mais perto. A tropa que está recuando não conta para os inimigos que ela soltou (seção 11.5).
 
 | Unidade | Bloqueia |
 | --- | --- |
@@ -339,15 +339,17 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 - **Todas as unidades corpo a corpo** da tropa podem sair para bloquear, não só a linha da frente.
 - **Bloqueio garantido:** o inimigo nunca segue a rota se houver uma unidade do jogador por perto capaz de bloqueá-lo. Se um inimigo fica livre, uma unidade que estava ajudando sai para bloqueá-lo.
 - **Herança do bloqueio:** quando o bloqueador morre, a unidade que ajudava a bater naquele inimigo assume o bloqueio na hora.
-- **Troca do excedente:** uma unidade que ataca um alvo já bloqueado larga esse alvo para bloquear um inimigo livre ao alcance. Prioridade: primeiro bloquear todo inimigo livre possível, depois concentrar vários no mesmo alvo.
+- **Troca do excedente:** uma unidade que ataca um alvo já bloqueado larga esse alvo para bloquear um inimigo livre ao alcance. Prioridade: primeiro bloquear todo inimigo livre possível, depois distribuir as que sobram entre os alvos.
 - **Raio a partir do ponto de defesa:** o raio da tropa é medido a partir do ponto de defesa dela, e não de cada unidade. Assim, a tropa que ficou na fileira do lado ou de trás bloqueia igual à do meio.
 - **Parada na hora:** o inimigo bloqueado para na hora, mesmo que a unidade ainda precise andar alguns segundos até ele. Nesse tempo, nenhum dos dois bate.
 - **Ordem do bloqueio:** quando há vários inimigos e várias unidades livres, o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima dele.
+- **Combate distribuído:** a unidade corpo a corpo que sobra depois dos bloqueios ajuda o inimigo bloqueado ao alcance que tem menos atacantes; no empate, o mais avançado. Assim as unidades se dividem entre os inimigos em vez de irem todas no mesmo.
 - Sem limite de unidades por área: o limite é o recurso.
 
 ### 11.4 Arqueiros
 
 - **Arqueiro do jogador:** não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (seção 11.1). Se um inimigo corpo a corpo o alcança, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
+- **Mira distribuída:** o arqueiro do jogador que não está bloqueando mira, entre os inimigos ao alcance, o que tem menos flechas já miradas; no empate, o mais avançado. As flechas se espalham entre os inimigos.
 - **Inimigo contra arqueiros do jogador:** o inimigo corpo a corpo ataca o arqueiro que entrar no raio dele. Se o arqueiro sair do raio ou morrer, o inimigo ataca outra unidade do jogador que esteja no raio dele; sem nenhuma, volta à rota.
 - **Arqueiro inimigo:** mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota (seção 11.1). Quando tem um alvo no alcance, para de andar e ataca; quando o alvo morre, sai do alcance ou recua (seção 11.5), volta a seguir a rota. Só ataca unidades e heróis, nunca torre nem castelo.
 - **Não há perseguição automática** ao arqueiro inimigo que atira de fora do raio: cabe ao jogador mover a tropa até ele. Por isso, a tela precisa deixar claro quando uma tropa está sendo atingida de longe.

@@ -78,20 +78,23 @@ func test_o_arqueiro_alcancado_atira_em_quem_encostou_e_o_outro_no_mais_avancado
 	# Os dois atiram em B nas chamadas 1, 21, …, 181 (na decisão da 181, A ainda não encostou). A
 	# encosta na 181 e o 1º passa a bloqueá-lo (#146, opção B). Na 201 o 1º atira em A, que ele
 	# segura (a flecha chega na mesma chamada: A perde 10), e o 2º em B.
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): cada arqueiro mira o ao alcance
+	# com menos flechas miradas. A entra no raio 7 na 61 (s = 3): dali até a 181 o 1º atira em B, o mais
+	# avançado, e o 2º em A (antes, os dois em B); são 7 flechas em A antes do contato.
 	var tropa := _dois_arqueiros()
 	var a := partida.criar_inimigo(_duro(), 0)
 	var b := _parado(15.0)
 	var esperado: Array = []
 	for chamada in range(1, 182, 20):
 		esperado.append([chamada, b.id])
-		esperado.append([chamada, b.id])
+		esperado.append([chamada, b.id if chamada < 61 else a.id])
 	esperado.append([201, b.id])
 	assert_eq(_lancamentos_ate(200), esperado.slice(0, 20))
 	assert_eq(a.bloqueador, tropa.unidades[0].id, "bloqueado pelo 1º desde a 181")
-	assert_eq(a.vida, 1000.0, "antes do contato ninguém atira em A")
+	assert_eq(a.vida, 930.0, "antes do contato, as 7 flechas do 2º")
 	assert_eq(tropa.unidades[0].vida, 90.0, "A bateu no 1º na 181")
 	assert_eq(_lancamentos_ate(201), esperado.slice(20))
-	assert_eq(a.vida, 990.0, "o 1º atirou em A na 201")
+	assert_eq(a.vida, 920.0, "o 1º atirou em A na 201")
 	assert_eq(tropa.unidades[0].alvo, a.id, "o 1º é o bloqueador de A")
 	assert_eq(tropa.unidades[1].alvo, 0)
 
@@ -114,6 +117,9 @@ func test_morto_o_arqueiro_ele_passa_ao_outro_que_atira_nele_e_mortos_os_dois_vo
 	# até a 371, com A atrás dele, encostado. Na 381 o 2º atira em A, encostado, e não em B. O 10º
 	# golpe de A no 2º, na 561, o mata; na 604 A volta ao ponto de onde saiu, em s = 7,05 (contas em
 	# test_excedente_ataca.gd).
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): da 61 à 181 o 2º atira em A, que
+	# entrou no raio, e não em B (7 flechas). A, antes 910, depois 840 na 361; B, com 22 flechas em vez
+	# de 29, antes 710, depois 780.
 	var tropa := _dois_arqueiros()
 	var primeiro := tropa.unidades[0]
 	var segundo := tropa.unidades[1]
@@ -121,15 +127,15 @@ func test_morto_o_arqueiro_ele_passa_ao_outro_que_atira_nele_e_mortos_os_dois_vo
 	var b := _parado(15.0)
 	_ate_a_chamada(361)
 	assert_false(tropa.unidades.has(primeiro), "o 1º morre na 361")
-	assert_eq(a.vida, 910.0)
+	assert_eq(a.vida, 840.0)
 	_ate_a_chamada(362)
 	assert_eq(a.presa, segundo.id)
 	_ate_a_chamada(380)
-	assert_eq(b.vida, 710.0)
-	assert_eq(a.vida, 910.0)
+	assert_eq(b.vida, 780.0)
+	assert_eq(a.vida, 840.0)
 	assert_eq(_lancamentos_ate(381), [], "a flecha da 381 vai em A e chega na hora")
-	assert_eq(a.vida, 900.0, "o 2º atira em A, encostado, e não em B")
-	assert_eq(b.vida, 710.0)
+	assert_eq(a.vida, 830.0, "o 2º atira em A, encostado, e não em B")
+	assert_eq(b.vida, 780.0)
 	_ate_a_chamada(561)
 	assert_false(partida.tropas.em_campo.has(tropa), "o 2º morre na 561")
 	_ate_a_chamada(603)
@@ -154,7 +160,14 @@ func test_dois_batem_no_mesmo_arqueiro_e_ele_atira_no_de_menor_id() -> void:
 	c1.s = 9.0
 	c1.fora_da_rota = true
 	c1.pos = Vector2(0.5, -16)
-	var c2 := partida.criar_inimigo(_duro(), 0)
+	# Desde 14/12/2026 (#264, combate distribuído) o inimigo sem bloqueador toma a unidade com menos
+	# inimigos em cima: com o raio 3, C2 (o mais avançado, escolhe primeiro) fica com o 1º e C1 iria
+	# no 2º, a 1,41 u. Com raio 1,2 nos dois, só o 1º está ao alcance (C2 a 1 u do 1º e a 2 u do 2º;
+	# C1 a 1 u e a 1,41 u), e a cena continua a de dois no mesmo arqueiro.
+	c1.ficha.raio = 1.2
+	var curto := _duro()
+	curto.raio = 1.2
+	var c2 := partida.criar_inimigo(curto, 0)
 	c2.s = 10.0
 	c2.fora_da_rota = true
 	c2.pos = Vector2(1.5, -15)
@@ -299,16 +312,19 @@ func test_o_arqueiro_que_bloqueia_atira_no_que_segura_com_ataque_e_intervalo_de_
 	var primeiro := tropa.unidades[0]
 	var a := partida.criar_inimigo(_duro(), 0)
 	var b := _parado(15.0)
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): cada arqueiro mira o ao alcance
+	# com menos flechas miradas. A entra no raio 7 na 61 (s = 3): dali até a 181 o 1º atira em B, o mais
+	# avançado, e o 2º em A (antes, os dois em B); são 7 flechas em A antes do contato.
 	var esperado: Array = []
 	for chamada in range(1, 182, 20):
 		esperado.append([chamada, b.id])
-		esperado.append([chamada, b.id])
+		esperado.append([chamada, b.id if chamada < 61 else a.id])
 	for chamada in range(201, 382, 20):
 		esperado.append([chamada, a.id])
 		esperado.append([chamada, b.id])
 	assert_eq(_lancamentos_ate(400), esperado)
 	assert_eq(a.bloqueador, primeiro.id)
-	assert_eq(a.vida, 900.0, "só as 10 flechas do 1º")
+	assert_eq(a.vida, 830.0, "as 7 flechas do 2º antes do contato e as 10 do 1º")
 	assert_eq(primeiro.vida, 890.0, "A bateu nele na 181, 201, …, 381")
 	Ajuda.assert_vetor(self, primeiro.pos, Vector2(0.5, -15))
 
@@ -326,7 +342,14 @@ func test_dois_encostam_no_mesmo_passo_o_de_menor_id_fica_bloqueado_e_morto_ele_
 	c1.s = 9.0
 	c1.fora_da_rota = true
 	c1.pos = Vector2(0.5, -16)
-	var c2 := partida.criar_inimigo(_duro(), 0)
+	# Desde 14/12/2026 (#264, combate distribuído) o inimigo sem bloqueador toma a unidade com menos
+	# inimigos em cima: com o raio 3, C2 (o mais avançado, escolhe primeiro) fica com o 1º e C1 iria
+	# no 2º, a 1,41 u. Com raio 1,2 nos dois, só o 1º está ao alcance (C2 a 1 u do 1º e a 2 u do 2º;
+	# C1 a 1 u e a 1,41 u), e a cena continua a de dois no mesmo arqueiro.
+	c1.ficha.raio = 1.2
+	var curto := _duro()
+	curto.raio = 1.2
+	var c2 := partida.criar_inimigo(curto, 0)
 	c2.s = 10.0
 	c2.fora_da_rota = true
 	c2.pos = Vector2(1.5, -15)
