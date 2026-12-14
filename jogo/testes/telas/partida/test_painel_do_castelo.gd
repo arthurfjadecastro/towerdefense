@@ -91,6 +91,8 @@ func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> vo
 ## aparece como 13 e o 20,8 da cavalaria como 21, sem casa decimal.
 ## Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro 8,8 (antes 12,6), aparece como 9
 ## (antes 13).
+## Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida das tropas em
+## dobro; antes 180, 81 e 256, depois 360, 162 e 512.
 func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(1080, 1920)
@@ -101,9 +103,9 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	_painel = PainelDoCastelo.new()
 	vp.add_child(_painel)
 	_painel.montar(fichas)
-	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 180 · Atq 18 · Def 20")
-	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 81 · Atq 9 · Def 0")
-	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 256 · Atq 21 · Def 25")
+	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 360 · Atq 18 · Def 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 162 · Atq 9 · Def 0")
+	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 512 · Atq 21 · Def 25")
 
 
 func test_comprar_tropa_mostra_o_custo_da_montagem_e_o_destino() -> void:

@@ -83,8 +83,10 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 ## (−10%), arqueiro 90 e 14 (−10%), cavalaria 320 e 26 (−20%).
 ## Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30%, antes 12,6, depois 8,8 (30% a
 ## menos sobre 12,6 dá 8,82; a ficha usa uma casa decimal, ficou 8,8).
+## Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro
+## nos dois lados (`vida_das_tropas` e `vida_dos_inimigos` = 2 no balanceamento), antes 180, 81 e 256, depois 360, 162 e 512.
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
-	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 8.8], &"cavalaria": [256.0, 20.8] }
+	var esperado := { &"infantaria": [360.0, 18.0], &"arqueiro": [162.0, 8.8], &"cavalaria": [512.0, 20.8] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -94,11 +96,13 @@ func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
 ## #209 (pedido do John): vida e ataque de todos os inimigos +25%, sem arredondar. Antes, por nível:
 ## infantaria 100 e 12, 170 e 16, 230 e 20; arqueiro 70 e 10, 110 e 13, 180 e 16; cavalaria 120 e 14,
 ## 200 e 18, 270 e 22.
+## Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro
+## nos dois lados (`vida_das_tropas` e `vida_dos_inimigos` = 2 no balanceamento), antes as do quadro x 1/2, depois o dobro.
 func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
 	var esperado := {
-		"infantaria": [[125.0, 15.0], [212.5, 20.0], [287.5, 25.0]],
-		"arqueiro": [[87.5, 12.5], [137.5, 16.25], [225.0, 20.0]],
-		"cavalaria": [[150.0, 17.5], [250.0, 22.5], [337.5, 27.5]],
+		"infantaria": [[250.0, 15.0], [425.0, 20.0], [575.0, 25.0]],
+		"arqueiro": [[175.0, 12.5], [275.0, 16.25], [450.0, 20.0]],
+		"cavalaria": [[300.0, 17.5], [500.0, 22.5], [675.0, 27.5]],
 	}
 	for linha: String in esperado:
 		for nivel in [1, 2, 3]:

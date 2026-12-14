@@ -160,4 +160,6 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 	var da_frente := partida.tropas.em_campo.filter(func(t: Tropa) -> bool: return t.vaga == 3)
 	assert_eq(da_frente.size(), 1, "a tropa da vaga 3 sobrevive")
 	if da_frente.size() == 1:
-		assert_eq((da_frente[0] as Tropa).unidades.size(), 3, "com 3 das 10 unidades")
+		# Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro nos
+		# dois lados e a torre igual, a luta dura mais; antes 3 das 10 unidades, depois 2.
+		assert_eq((da_frente[0] as Tropa).unidades.size(), 2, "com 2 das 10 unidades")
