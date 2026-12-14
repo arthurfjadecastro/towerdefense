@@ -2,6 +2,9 @@ class_name Inimigos
 extends RefCounted
 ## Os inimigos vivos da partida (GDD §10 e §12): criação e movimento na rota e na travessia do castelo.
 
+## Tira o erro de ponto flutuante antes de arredondar (15 × 1,3 = 19,4999…).
+const _FOLGA_DO_ARREDONDAMENTO := 0.0001
+
 ## Só os vivos, na ordem de criação. A mesma instância a partida inteira: a tela guarda a
 ## referência, e quem tira um inimigo dela (combate, castelo) tira no lugar.
 var vivos: Array[Inimigo] = []
@@ -24,6 +27,17 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 ## fora de onda (0), mais `aumento_por_onda` a cada onda depois dela.
 static func fator_da_onda(fase: FichaFase, onda: int) -> float:
 	return 1.0 + fase.aumento_por_onda * maxi(onda - 1, 0)
+
+
+## A Comida que o inimigo da onda `onda` rende no abate (#264): a da ficha até a onda anterior a
+## `primeira_onda_do_aumento_de_comida` e fora de onda; dali em diante, mais `aumento_de_comida_por_onda`
+## a cada onda, somado, arredondada ao inteiro mais próximo (o meio para cima).
+static func comida_do_abate(fase: FichaFase, ficha: FichaUnidade, onda: int) -> int:
+	var primeira := fase.primeira_onda_do_aumento_de_comida
+	if primeira <= 0 or onda < primeira:
+		return ficha.comida_por_abate
+	var fator := 1.0 + fase.aumento_de_comida_por_onda * (onda - primeira + 1)
+	return floori(ficha.comida_por_abate * fator + 0.5 + _FOLGA_DO_ARREDONDAMENTO)
 
 
 ## Fora de um bloco de onda: marcha na velocidade da própria ficha. Nulo, sem gastar id, se a rota

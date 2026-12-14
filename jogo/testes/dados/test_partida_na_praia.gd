@@ -124,11 +124,16 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# dois lados, torre igual. Vidas, antes 16, depois 15; abates, antes 26 ("6, 20, 0, 0"), depois 16
 	# ("4, 12, 0, 0"); unidades perdidas por linha, antes "3, 0, 0", depois "6, 4, 0"; atacaram sem
 	# bloqueio por onda, antes "0, 4", depois "0, 25".
-	assert_eq(a.vidas, 15)
-	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 12, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 25")
+	# Mudou em 14/12/2026, pedido do John (#264): vida ×1,5 em vez de ×2, ataque da torre ×1,75 e Comida
+	# do abate +10% por onda a partir da 5ª.
+	# Vidas, antes 15, depois 16; abates, antes 16 ("4, 12, 0, 0"), depois 24 ("18, 6, 0, 0"); unidades
+	# perdidas por linha, antes "6, 4, 0", depois "6, 0, 0"; atacaram sem bloqueio por onda, antes "0, 25",
+	# depois "0, 9".
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.abates, 24)
+	assert_eq(a.registro.valor_de("abates por fonte"), "18, 6, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 0, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -376,8 +381,12 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# dois lados, torre igual.
 	# Derrota mais cedo: passo, antes 1963, depois 1529; abates da torre, antes 16, depois 6; dano da
 	# torre, antes 2248,2, depois 1759,0; chegadas, antes "0, 18, 5", depois "0, 20, 0".
+	# Mudou em 14/12/2026, pedido do John (#264): vida ×1,5 em vez de ×2, ataque da torre ×1,75 e Comida
+	# do abate +10% por onda a partir da 5ª.
+	# Derrota mais tarde: passo, antes 1529, depois 1963; abates da torre, antes 6, depois 16; dano da
+	# torre, antes 1759,0, depois 3974,3; chegadas, antes "0, 20, 0", depois "0, 18, 5".
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.relogio.passo, 1529)
+	assert_eq(a.relogio.passo, 1963)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -387,9 +396,9 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# fortes por onda (antes 5%).
 	# Continua derrota com 0 vidas, mais tarde: passo, antes 1663, depois 1963; abates da torre, antes
 	# 15, depois 16; dano da torre, antes 2255,5, depois 2248,2.
-	assert_eq(a.registro.abates, 6)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1759.0")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 20, 0")
+	assert_eq(a.registro.abates, 16)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 3974.3")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

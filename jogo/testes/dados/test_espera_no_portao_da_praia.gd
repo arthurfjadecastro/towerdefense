@@ -162,4 +162,5 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 	if da_frente.size() == 1:
 		# Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro nos
 		# dois lados e a torre igual, a luta dura mais; antes 3 das 10 unidades, depois 2.
-		assert_eq((da_frente[0] as Tropa).unidades.size(), 2, "com 2 das 10 unidades")
+		# Mudou em 14/12/2026, pedido do John (#264): vida ×1,5 em vez de ×2 e torre ×1,75; antes 2, depois 3.
+		assert_eq((da_frente[0] as Tropa).unidades.size(), 3, "com 3 das 10 unidades")

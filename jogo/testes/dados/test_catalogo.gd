@@ -85,8 +85,10 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 ## menos sobre 12,6 dá 8,82; a ficha usa uma casa decimal, ficou 8,8).
 ## Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro
 ## nos dois lados (`vida_das_tropas` e `vida_dos_inimigos` = 2 no balanceamento), antes 180, 81 e 256, depois 360, 162 e 512.
+## Mudou em 14/12/2026, pedido do John (#264: "pega a original e adiciona 50 porcento"): vida ×1,5 nos
+## dois lados, antes ×2; antes 360, 162 e 512, depois 270, 121,5 e 384.
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
-	var esperado := { &"infantaria": [360.0, 18.0], &"arqueiro": [162.0, 8.8], &"cavalaria": [512.0, 20.8] }
+	var esperado := { &"infantaria": [270.0, 18.0], &"arqueiro": [121.5, 8.8], &"cavalaria": [384.0, 20.8] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -98,11 +100,13 @@ func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
 ## 200 e 18, 270 e 22.
 ## Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro
 ## nos dois lados (`vida_das_tropas` e `vida_dos_inimigos` = 2 no balanceamento), antes as do quadro x 1/2, depois o dobro.
+## Mudou em 14/12/2026, pedido do John (#264: "pega a original e adiciona 50 porcento"): vida ×1,5 nos
+## dois lados, antes ×2; a vida de cada ficha de inimigo × 1,5 em vez de × 2.
 func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
 	var esperado := {
-		"infantaria": [[250.0, 15.0], [425.0, 20.0], [575.0, 25.0]],
-		"arqueiro": [[175.0, 12.5], [275.0, 16.25], [450.0, 20.0]],
-		"cavalaria": [[300.0, 17.5], [500.0, 22.5], [675.0, 27.5]],
+		"infantaria": [[187.5, 15.0], [318.75, 20.0], [431.25, 25.0]],
+		"arqueiro": [[131.25, 12.5], [206.25, 16.25], [337.5, 20.0]],
+		"cavalaria": [[225.0, 17.5], [375.0, 22.5], [506.25, 27.5]],
 	}
 	for linha: String in esperado:
 		for nivel in [1, 2, 3]:
@@ -157,8 +161,10 @@ func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
 	# 5,25). Mudou em 12/12/2026, pedido do John (#264): 50% a mais no ataque e no raio, sem arredondar
 	# (a ficha usa casas decimais): 7,5 x 1,5 = 11,25; 4,5 x 1,5 = 6,75; 9,5 x 1,5 = 14,25;
 	# 5,25 x 1,5 = 7,875. Flechas, intervalo e custos não mudam.
+	# Mudou em 14/12/2026, pedido do John (#264: torre "um pouco acima da vida", que ficou ×1,5): ataque
+	# ×1,75 no balanceamento, sem arredondar; antes 11,25 e 14,25, depois 19,6875 e 24,9375.
 	var niveis := Catalogo.torre().niveis
-	var esperado := [[11.25, 6.75, 2], [14.25, 7.875, 2], [14.25, 7.875, 3]]
+	var esperado := [[19.6875, 6.75, 2], [24.9375, 7.875, 2], [24.9375, 7.875, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
