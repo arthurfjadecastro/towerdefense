@@ -1,6 +1,7 @@
 extends GutTest
 # Comida do abate maior nas ondas finais (#264, pedido do John em 14/12/2026: "aumentar a partir da 5
-# onda o ganho de comida para chegar no final com mais fôlego", +10% por onda): o inimigo da onda n,
+# onda o ganho de comida para chegar no final com mais fôlego", +10% por onda; depois, na praia, a partir
+# da 4ª com 5%): o inimigo da onda n,
 # a partir de `primeira_onda_do_aumento_de_comida`, rende a Comida da ficha vezes
 # 1 + `aumento_de_comida_por_onda` × (n − primeira + 1), arredondada ao inteiro mais próximo (o meio
 # para cima). Antes dela, e fora de onda, rende a da ficha. O Ouro do abate não muda.
@@ -46,7 +47,9 @@ func test_sem_aumento_na_fase_a_comida_e_a_da_ficha() -> void:
 		assert_eq(_abater(p, onda)[0], 15, "onda %d" % onda)
 
 
-func test_a_praia_aumenta_10_por_cento_por_onda_a_partir_da_5() -> void:
+## Mudou em 14/12/2026, pedido do John (#264): "a partir da 4 onda o ganho de comida aumenta em 5% por
+## onda"; antes a partir da 5ª com 10%, depois a partir da 4ª com 5% (onda 4 +5% ... onda 10 +35%).
+func test_a_praia_aumenta_5_por_cento_por_onda_a_partir_da_4() -> void:
 	var fase := Catalogo.fase(&"praia_de_troia")
-	assert_eq(fase.primeira_onda_do_aumento_de_comida, 5)
-	assert_eq(fase.aumento_de_comida_por_onda, 0.10)
+	assert_eq(fase.primeira_onda_do_aumento_de_comida, 4)
+	assert_eq(fase.aumento_de_comida_por_onda, 0.05)

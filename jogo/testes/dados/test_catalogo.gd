@@ -161,10 +161,8 @@ func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
 	# 5,25). Mudou em 12/12/2026, pedido do John (#264): 50% a mais no ataque e no raio, sem arredondar
 	# (a ficha usa casas decimais): 7,5 x 1,5 = 11,25; 4,5 x 1,5 = 6,75; 9,5 x 1,5 = 14,25;
 	# 5,25 x 1,5 = 7,875. Flechas, intervalo e custos não mudam.
-	# Mudou em 14/12/2026, pedido do John (#264: torre "um pouco acima da vida", que ficou ×1,5): ataque
-	# ×1,75 no balanceamento, sem arredondar; antes 11,25 e 14,25, depois 19,6875 e 24,9375.
 	var niveis := Catalogo.torre().niveis
-	var esperado := [[19.6875, 6.75, 2], [24.9375, 7.875, 2], [24.9375, 7.875, 3]]
+	var esperado := [[11.25, 6.75, 2], [14.25, 7.875, 2], [14.25, 7.875, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)

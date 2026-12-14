@@ -65,7 +65,9 @@ func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	# antes 10,0 s, depois 7,0 s.
 	# Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro nos dois lados; antes 7 s, depois 13 s.
 	# Mudou em 14/12/2026, pedido do John (#264): vida ×1,5 em vez de ×2 e ataque da torre ×1,75; antes 13 s, depois 6 s.
-	_meta_a_refazer(tempo, 6.0, "3 a 4 s", 202)
+	# Mudou em 14/12/2026, pedido do John (#264: "apenas a vida original aumentada em 50%" e Comida do abate +5% por
+	# onda a partir da 4ª): ataque da torre de volta a ×1 (antes ×1,75). Antes 6 s, depois 10 s.
+	_meta_a_refazer(tempo, 10.0, "3 a 4 s", 202)
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:
