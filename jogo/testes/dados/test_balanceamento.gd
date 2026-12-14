@@ -86,12 +86,8 @@ func test_o_balanceamento_do_jogo() -> void:
 	# a Comida do abate, antes 0,975, depois 0,8775 (0,975 x 0,9).
 	assert_eq(b.comida_do_abate, 0.8775)
 	assert_eq(b.ouro_do_abate, 0.75)
-	# Mudou em 13/12/2026, pedido do John (#264: a batalha dentro das ondas "muito rápida", "algo mais
-	# duradouro"): a vida dos inimigos e das tropas, antes 1, depois 2 (o dobro nos dois lados; a torre fica igual).
-	assert_eq(b.vida_dos_inimigos, 2.0)
-	assert_eq(b.vida_das_tropas, 2.0)
-	for nome in ["ataque_dos_inimigos", "defesa_dos_inimigos",
-			"ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
+	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
+			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
 		assert_eq(b.get(nome), 1.0, nome)
 	assert_eq(b.minimo_de_unidades_por_tropa, 2)

@@ -39,8 +39,10 @@ func test_sem_aumento_na_fase_o_inimigo_e_a_ficha() -> void:
 
 ## Mudou em 12/12/2026, pedido do John (#264, a partida ficou dura demais): antes 5% por onda, depois 3%
 ## (onda 10 com +27%).
-func test_a_praia_aumenta_3_por_cento_por_onda() -> void:
-	assert_eq(Catalogo.fase(&"praia_de_troia").aumento_por_onda, 0.03)
+## Mudou em 14/12/2026, pedido do John (#264: "o percentual de aumento de status dos inimigos deve ser
+## reduzido para 2% por onda"): antes 3%, depois 2% (onda 10 com +18%).
+func test_a_praia_aumenta_2_por_cento_por_onda() -> void:
+	assert_eq(Catalogo.fase(&"praia_de_troia").aumento_por_onda, 0.02)
 
 
 ## O golpe do inimigo usa o ataque dele (com o aumento), e o golpe na tropa, a defesa dele.

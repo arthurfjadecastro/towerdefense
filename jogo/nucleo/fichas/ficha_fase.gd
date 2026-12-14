@@ -35,6 +35,11 @@ extends Resource
 ## Quanto o inimigo fica mais forte a cada onda depois da primeira, somado (#264, pedido do John): o da
 ## onda n nasce com vida, ataque e defesa da ficha vezes 1 + `aumento_por_onda` × (n − 1). 0: sem aumento.
 @export var aumento_por_onda: float = 0.0
+## Comida do abate maior nas ondas finais (#264, pedido do John em 14/12/2026): o inimigo da onda n, a
+## partir desta, rende a Comida da ficha vezes 1 + `aumento_de_comida_por_onda` × (n − primeira + 1),
+## arredondada ao inteiro mais próximo. 0: sem aumento. O Ouro do abate não muda.
+@export var primeira_onda_do_aumento_de_comida: int = 0
+@export var aumento_de_comida_por_onda: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 

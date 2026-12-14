@@ -425,14 +425,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# (antes 0,975) e 1229 de Comida no começo (antes 1365). Derrota mais cedo: passo, antes 3923, depois
 	# 3240; ondas, antes 4, depois 3; abates por fonte, antes "22, 41, 0, 35", depois "16, 22, 0, 25";
 	# vidas perdidas por onda, antes "0, 9, 3, 5, 3", depois "0, 11, 7, 2"; evoluções, antes 4, depois 3.
-	# Mudou em 13/12/2026, pedido do John (#264: batalha dentro das ondas mais duradoura): vida em dobro nos
-	# dois lados, torre igual. Derrota mais cedo: passo, antes 3240, depois 2671; abates por fonte, antes
-	# "16, 22, 0, 25", depois "6, 9, 0, 9"; vidas perdidas por onda, antes "0, 11, 7, 2", depois "0, 20";
-	# evoluções, antes 3, depois 2. Ondas iniciadas, 3, não mudam.
+	# Mudou em 14/12/2026, pedido do John (#264): a vida volta à original (o dobro e o +50% testados nesse
+	# dia foram desfeitos), inimigos 2% mais fortes por onda (antes 3%) e Comida do abate +5% por onda a
+	# partir da 4ª.
+	# Derrota mais tarde: passo, antes 3240, depois 3388; ondas, antes 3, depois 4; abates por fonte, antes
+	# "16, 22, 0, 25", depois "15, 23, 0, 29". Vidas perdidas por onda e evoluções não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 2671)
+	assert_eq(r.passos, 3388)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "6, 9, 0, 9")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 20")
-	assert_eq(r.evolucoes_de_torre, 2)
+	assert_eq(p.ondas.iniciadas, 4)
+	assert_eq(r.valor_de("abates por fonte"), "15, 23, 0, 29")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 11, 7, 2")
+	assert_eq(r.evolucoes_de_torre, 3)
