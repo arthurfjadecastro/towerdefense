@@ -1131,11 +1131,14 @@ class TestRegraNovaNosTextos(unittest.TestCase):
 
     def test_o_roadmap_diz_a_linha_do_marco(self):
         from tools.esteira.painel import ler_marco
+        # A linha muda a cada marco (fechar-marco): o teste confere a forma, não o número do marco.
         marco = ler_marco(os.path.join(RAIZ, 'docs', 'ROADMAP.md'))
-        self.assertEqual(marco.get('Branch'), 'versao-em-teste/marco-1')
-        self.assertEqual(marco.get('PR'), '#265')
+        self.assertRegex(marco.get('Etiqueta', ''), r'^marco-\d+$')
+        self.assertEqual(marco.get('Branch'), 'versao-em-teste/' + marco.get('Etiqueta', ''))
+        self.assertRegex(marco.get('PR', ''), r'^#\d+$')
         self.assertEqual(marco.get('Link'), 'https://arthurfjadecastro.github.io/towerdefense/teste/')
-        self.assertEqual(marco.get('Release'), '#264')
+        self.assertRegex(marco.get('Release', ''), r'^#\d+$')
+        self.assertNotEqual(marco.get('PR'), marco.get('Release'))
 
     def test_nenhum_texto_vivo_cita_o_link_com_o_numero_do_pr_do_marco(self):
         # #267: o PR do marco publica no link fixo teste/; o endereço pr-265/ ficou para trás.

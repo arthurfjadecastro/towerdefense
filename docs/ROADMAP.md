@@ -18,9 +18,9 @@ O trabalho avança por marcos. Só se sai de um marco quando o "Sai quando" dele
 
 | Marco | Objetivo | Sai quando | Status |
 |---|---|---|---|
-| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Ajustes do núcleo esgotados e teste do Marco 1 com veredito | **Em andamento**: jogável na main desde 2026-12-09, em ajustes |
-| 2 · Eras | Eras e evoluções; Ouro vira disputa | Teste do Marco 2 feito | Planejado |
-| 3 · MVP completo | Herói, Favor, tutorial | Teste completo do GDD §2.5 com veredito | Planejado |
+| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Ajustes do núcleo esgotados e teste do Marco 1 com veredito | **Concluído** em 2026-12-15: release na main (PR #265). O veredito do teste ficou pendente no pedido #283 |
+| 2 · Eras | Eras do castelo, evoluções de tropa e de torre, catapulta, herói com Favor e chefe na última onda; Ouro vira disputa | Histórias do marco entregues e teste do Marco 2 feito | **Em andamento** desde 2026-12-15 |
+| 3 · MVP completo | Tutorial e venda de torre | Teste completo do GDD §2.5 com veredito | Planejado |
 
 ### Pontos de ouro
 
@@ -29,17 +29,17 @@ As cenas que mostram que o marco chegou lá.
 **Marco 1 · Núcleo**
 
 - (a) Abrir o link no celular e jogar a praia de Troia inteira, da primeira tropa até a tela de resultado (atingido).
-- (b) Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1: produzir tropas é escolha ou tarefa?
+- (b) Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1: produzir tropas é escolha ou tarefa? (pendente: pedido #283)
 
 **Marco 2 · Eras**
 
 - (a) O jogador junta Ouro, sobe o castelo de era e sente que isso custou uma torre.
 - (b) O jogador evolui infantaria, arqueiro e cavalaria, e o Ouro vira disputa entre torre, era e evolução.
+- (c) O herói entra em campo, segura dois inimigos, morre, e o jogador decide se gasta Favor para trazê-lo de volta.
 
 **Marco 3 · MVP completo**
 
-- (a) O herói entra em campo, segura dois inimigos, morre, e o jogador decide se gasta Favor para trazê-lo de volta.
-- (b) Uma pessoa que nunca viu o jogo joga só com as dicas da fase, e o teste completo dá o veredito do MVP.
+- (a) Uma pessoa que nunca viu o jogo joga só com as dicas da fase, e o teste completo dá o veredito do MVP.
 
 ---
 
@@ -47,14 +47,14 @@ As cenas que mostram que o marco chegou lá.
 
 <!-- A esteira lê esta seção. Mantenha o formato "- Campo: valor". -->
 
-- Marco: 1 · Núcleo
-- Etiqueta: marco-1
-- Objetivo: combate, economia, torre e produção de tropas jogáveis, ajustados até o núcleo ficar bom de jogar
-- Sai quando: o Arthur e o John disserem que os ajustes do núcleo se esgotaram e o teste do Marco 1 tiver veredito
-- Branch: versao-em-teste/marco-1
-- PR: #265
+- Marco: 2 · Eras
+- Etiqueta: marco-2
+- Objetivo: eras do castelo, evoluções de tropa e de torre, catapulta, herói Heitor com Favor e o chefe Aquiles na última onda; o Ouro vira disputa entre torre, era e evolução
+- Sai quando: as histórias do Marco 2 estiverem entregues e homologadas na release do marco e o teste do Marco 2 estiver feito (o Ouro vira disputa entre torre, era e evolução?)
+- Branch: versao-em-teste/marco-2
+- PR: #285
 - Link: https://arthurfjadecastro.github.io/towerdefense/teste/
-- Release: #264
+- Release: #284
 
 `Branch` é a linha única do marco: todo pedido do marco vai para ela (skill `ajustar`). `PR` é o único PR do marco para a versão principal; cada envio para a branch atualiza o `Link`, se os testes passarem. O `Link` é fixo (pasta `teste/`, sem o número do PR): é o mesmo em todo marco e continua no ar depois da release, até o marco seguinte publicar por cima. O painel e o comando `testar` mostram o link e o estado da última checagem. `Release` é a issue que o PR do marco fecha: os commits de ajuste citam ela.
 
@@ -116,6 +116,7 @@ Fechar um marco é raro e só acontece com o "ok" do Arthur e do John. O fechame
 
 | Data | Marco | O que mudou | Por quê |
 |---|---|---|---|
+| 2026-12-15 | 1 e 2 | Marco 1 fechado: release na main (PR #265, #264); 14 issues abertas foram fechadas (11 histórias entregues, o épico #57 e duas superadas, #204 e #205) e a dos duelos (#167) foi para `futuro`. Marco 2 · Eras aberto, com a linha `versao-em-teste/marco-2` (PR #285, release #284). Herói e Favor passam do Marco 3 para o Marco 2 | Decisão dos dois no pedido #270 e "pode virar" do Arthur (#286); planejamento do Marco 2 pelo John (#271, GDD v0.11 §3.7). O veredito do teste do Marco 1 segue pendente com o John (#283) |
 | 2026-12-11 | 1 | Dentro do marco, o Arthur e o John pedem e o agente executa na hora, numa linha única do marco (`versao-em-teste/marco-1`, PR #265); a aprovação fica só na release (#264) | Decisão do Arthur, a pedido do John (#261) |
 | 2026-12-09 | 1 | Saem as sprints; a esteira vira Kanban por marcos; o Marco 1 entrou na main e segue em ajustes | Decisão do Arthur (#211) |
 | 2026-12-03 | 1 | Esteira publicada; Sprint 1 criada no GitHub; a história "decisões D1–D11" virou 11 pedidos de resposta; "Revisão crítica de gameplay" no backlog futuro (#34) | Publicação da esteira (#1) |
