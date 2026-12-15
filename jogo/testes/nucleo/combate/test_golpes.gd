@@ -170,6 +170,9 @@ func test_a_espera_nao_zera_na_troca_de_alvo() -> void:
 	# (a_distancia falso) para não mudar a vida dos inimigos.
 	var quieto := Fabrica.arqueiro()
 	quieto.a_distancia = false
+	# Mudou em 12/12/2026, pedido do John (#264): no bloco o arqueiro vai para a fileira de trás; este,
+	# que só faz volume, fica na linha da infantaria para os dois seguirem lado a lado, como antes.
+	quieto.linha = FichaUnidade.Linha.INFANTARIA
 	var unidades: Array[FichaUnidade] = [_infantaria(25.0), quieto]
 	var tropa := Fabrica.tropa_parada(partida, unidades, Posicao.na_rota(0, 10.0))
 	var infantaria := tropa.unidades[0]

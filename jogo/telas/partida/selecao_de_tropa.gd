@@ -1,9 +1,10 @@
 class_name SelecaoDeTropa
 extends RefCounted
 ## A tropa selecionada com o dedo (GDD §5.3 e §11.1): decide o que um toque no mapa quer dizer
-## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e o caminho da
-## última ordem). Mesmo molde da `LigacaoDoCastelo`: a tela só repassa o toque e chama
-## `atualizar` a cada quadro. A única coisa que muda na partida é o comando `mover_tropa`.
+## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e, com ela em marcha, o
+## caminho até o ponto dela, tracejado: #264, pedido do John). Mesmo molde da `LigacaoDoCastelo`: a
+## tela só repassa o toque e chama `atualizar` a cada quadro. A única coisa que muda na partida são os
+## comandos `mover_tropa`, `atacar_inimigo` (#238) e `juntar_tropas` (#264).
 
 const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.INFANTARIA: "Infantaria",
@@ -13,9 +14,13 @@ const NOMES_DAS_LINHAS := {
 
 ## O que a tropa em marcha mostra depois da composição (decisões #142, #143 e #145).
 const TEXTO_ANDANDO := "andando (não luta até chegar)"
+## O caminho da tropa selecionada em marcha é refeito quando ela anda isto (em u) desde o último.
+const REFAZER_O_CAMINHO := 0.3
 
 ## Id da tropa selecionada, ou 0.
 var tropa := 0
+## Os inimigos desenhados, para achar o inimigo sob o dedo (#238). Sem ele, nenhum inimigo é tocado.
+var desenho_de_inimigos: DesenhoDeInimigos
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -23,8 +28,11 @@ var _tropas_na_tela: DesenhoDeTropas
 var _desenho: DesenhoDaSelecao
 ## O texto da `FaixaDaSelecao`; a linha da onda, na barra do topo, nunca é tocada pela seleção.
 var _texto: Label
-## A tropa a que o caminho desenhado pertence.
+## A tropa e o ponto em que o caminho desenhado começa: ele só é refeito quando ela anda
+## `REFAZER_O_CAMINHO` u ou o destino muda.
 var _tropa_do_caminho := 0
+var _inicio_do_caminho := Vector2.INF
+var _fim_do_caminho := Vector2.INF
 ## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
 var descricoes_refeitas := 0
 var _descricao_da_tropa := 0
@@ -53,6 +61,46 @@ func distancia_ate_a_tropa_tocada(ponto_da_tela: Vector2) -> float:
 	return ponto_da_tela.distance_to(area.get_center())
 
 
+## Consulta sem efeito: a tropa que este toque pegaria (0 se nenhuma, ou a partida acabou).
+func tropa_tocada(ponto_da_tela: Vector2) -> int:
+	if not _partida.em_curso():
+		return 0
+	return _tropa_tocada(ponto_da_tela)
+
+
+## Consulta sem efeito: o inimigo sob o dedo (0 se nenhum, ou a partida acabou), pela área de toque de
+## cada inimigo desenhado (`AlvoDoToque`, como as tropas).
+func inimigo_tocado(ponto_da_tela: Vector2) -> int:
+	if not _partida.em_curso() or desenho_de_inimigos == null:
+		return 0
+	var areas: Array[Rect2] = []
+	var ids: Array[int] = []
+	for inimigo in _partida.inimigos:
+		if not desenho_de_inimigos.foi_desenhado(inimigo.id):
+			continue
+		areas.append(desenho_de_inimigos.area_na_tela(inimigo, _vista.camera))
+		ids.append(inimigo.id)
+	return AlvoDoToque.escolher(ponto_da_tela, areas, ids)
+
+
+## Consulta sem efeito: a que distância, na tela, do centro do inimigo que este toque pegaria; `INF`
+## se nenhum. O roteador compara com a da tropa e a da torre.
+func distancia_ate_o_inimigo_tocado(ponto_da_tela: Vector2) -> float:
+	var tocado := inimigo_tocado(ponto_da_tela)
+	if tocado == 0:
+		return INF
+	for inimigo in _partida.inimigos:
+		if inimigo.id == tocado:
+			return ponto_da_tela.distance_to(desenho_de_inimigos.area_na_tela(inimigo, _vista.camera).get_center())
+	return INF
+
+
+## Seleciona a tropa `id` (o arrasto, que começou nela).
+func selecionar(id: int) -> void:
+	if _partida.em_curso() and _partida.tropas.por_id(id) != null:
+		tropa = id
+
+
 ## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
 ## o roteador ter decidido que a tropa venceu a torre. Devolve verdadeiro quando o toque foi numa tropa.
 func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
@@ -65,22 +113,52 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 	return true
 
 
-## Com uma tropa selecionada, o resto do mapa é ordem para ela, inclusive o castelo: `destino` é o
-## ponto do mapa tocado (o portão, se o toque foi no castelo; `Vector2.INF` se foi fora do chão).
-## Devolve verdadeiro quando a seleção usou o toque. Sem seleção, falso: o toque é de quem vier
-## depois (o castelo). Vem depois do ponto de torre, que não é caminhável.
-func ordenar(destino: Vector2) -> bool:
-	if not _partida.em_curso() or tropa == 0:
+## Há uma tropa selecionada e a partida segue: o toque que não pegou outro alvo é dela.
+func tem_selecao() -> bool:
+	return _partida.em_curso() and tropa != 0
+
+
+## Manda a tropa selecionada para `destino`, um ponto da área de movimento (o roteador já conferiu; o
+## portão, se o toque foi no corpo do castelo). Em pausa o toque só olha: a tela nem tenta a ordem e
+## a seleção continua.
+func ordenar(destino: Vector2) -> void:
+	if not tem_selecao() or not _partida.relogio.aceita_comandos():
+		return
+	_mandar(destino)
+
+
+## Ordem de ataque (#238) da tropa selecionada contra o inimigo `id_do_inimigo`. Como `ordenar`: em
+## pausa nem tenta; aceita e solta a seleção.
+func atacar(id_do_inimigo: int) -> void:
+	if not tem_selecao() or not _partida.relogio.aceita_comandos():
+		return
+	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
+		return
+	_soltar()
+
+
+## Consulta sem efeito (#264): a tropa selecionada pode se juntar à `id`? Outra tropa, com unidades,
+## parada no ponto dela, fora da pausa e com a partida em curso.
+func pode_juntar(id: int) -> bool:
+	if not tem_selecao() or id == 0 or id == tropa or not _partida.relogio.aceita_comandos():
 		return false
-	# Em pausa o toque só olha: a tela nem tenta a ordem e a seleção continua.
-	if not _partida.relogio.aceita_comandos():
-		return true
-	if destino != Vector2.INF:
-		_mandar(destino)
-	return true
+	var origem := _partida.tropas.por_id(tropa)
+	var destino := _partida.tropas.por_id(id)
+	return (origem != null and destino != null and not origem.unidades.is_empty()
+			and not destino.unidades.is_empty() and destino.juntar_com == 0
+			and _partida.tropas.esta_no_ponto(destino))
 
 
-## Tira a seleção (o caminho da última ordem fica até a tropa chegar).
+## Junção (#264) da tropa selecionada com a `id`: como `atacar`, aceita e solta a seleção.
+func juntar(id: int) -> void:
+	if not pode_juntar(id):
+		return
+	if _partida.juntar_tropas(tropa, id) != Recusa.NENHUMA:
+		return
+	_soltar()
+
+
+## Tira a seleção (e com ela o caminho).
 func limpar() -> void:
 	tropa = 0
 
@@ -104,10 +182,26 @@ func atualizar() -> void:
 		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
 		_mostrar_a_descricao(selecionada)
 	_texto.visible = selecionada != null
-	if _desenho.caminho_visivel():
-		var andando := _partida.tropas.por_id(_tropa_do_caminho)
-		if encerrada or andando == null or _partida.tropas.esta_no_ponto(andando):
+	_mostrar_o_caminho(selecionada)
+
+
+## O caminho da tropa selecionada em marcha, de onde ela está até o ponto dela; parada ou sem seleção,
+## nenhum.
+func _mostrar_o_caminho(selecionada: Tropa) -> void:
+	if selecionada == null or _partida.tropas.esta_no_ponto(selecionada):
+		if _desenho.caminho_visivel():
 			_desenho.esconder_caminho()
+		_tropa_do_caminho = 0
+		return
+	var inicio := _partida.mapa.ponto_de(selecionada.posicao)
+	var fim := _partida.mapa.ponto_de(selecionada.ponto_de_defesa)
+	if (selecionada.id == _tropa_do_caminho and fim == _fim_do_caminho
+			and inicio.distance_to(_inicio_do_caminho) < REFAZER_O_CAMINHO and _desenho.caminho_visivel()):
+		return
+	_tropa_do_caminho = selecionada.id
+	_inicio_do_caminho = inicio
+	_fim_do_caminho = fim
+	_desenho.mostrar_caminho(_partida.mapa.caminho(selecionada.posicao, selecionada.ponto_de_defesa))
 
 
 func _tropa_tocada(ponto_da_tela: Vector2) -> int:
@@ -121,13 +215,14 @@ func _tropa_tocada(ponto_da_tela: Vector2) -> int:
 	return AlvoDoToque.escolher(ponto_da_tela, areas, ids)
 
 
-## Uma ordem por seleção: aceita, mostra o caminho e solta a seleção; recusada (pausa), nada muda.
+## Uma ordem por seleção: aceita, solta a seleção; recusada (pausa), nada muda.
 func _mandar(destino: Vector2) -> void:
 	if _partida.mover_tropa(tropa, destino) != Recusa.NENHUMA:
 		return
-	var mandada := _partida.tropas.por_id(tropa)
-	_tropa_do_caminho = tropa
-	_desenho.mostrar_caminho(_partida.mapa.caminho(mandada.posicao, mandada.ponto_de_defesa))
+	_soltar()
+
+
+func _soltar() -> void:
 	tropa = 0
 
 

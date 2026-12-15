@@ -13,6 +13,7 @@ extends GutTest
 # 5 u pelo castelo, então a chegada, que era na chamada 400, passou para a 500 (25 u ÷ 0,05).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var partida: Partida
@@ -126,8 +127,7 @@ func test_tropa_andando_nao_bloqueia_quem_cruza_com_ela_e_ele_chega_ao_portao() 
 	# perto da 250, em (0;-12,5), e ninguém para. Na chegada ele está em s = 15, a 5 u a pé do ponto
 	# (raio 3): passa, chega ao portão (s = 25) na 500 e tira a vida. Quem passou por ela enquanto ela
 	# andava não conta em "passaram sem bloqueio".
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	var inimigo := _inimigo()
 	for n in range(1, 500):
@@ -167,6 +167,11 @@ func test_tropa_no_castelo_longe_a_pe_nao_bloqueia() -> void:
 
 
 func test_tropa_na_vaga_do_lado_bloqueia_igual() -> void:
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): numa rota estreita as vagas ficam em fila;
+	# a vaga do lado só existe numa rota larga. Antes rota de 2 u, depois 20 u.
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_rota = 20.0
+	partida = Partida.new(fase)
 	Fabrica.tropa_parada_na_rota_0(partida, 10.0, _arqueiros())
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	assert_eq(tropa.vaga, 1)

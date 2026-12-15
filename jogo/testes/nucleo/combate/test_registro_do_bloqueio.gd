@@ -10,6 +10,7 @@ extends GutTest
 # parada em rota 0, s = p, alcança (a pé) quem está de s = p − 3 a s = p + 3.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 const ATACARAM := "atacaram sem bloqueio por onda"
@@ -19,7 +20,12 @@ var partida: Partida
 
 
 func before_each() -> void:
-	partida = Partida.new(Fabrica.fase_de_teste())
+	# Mudou em 12/12/2026, pedido do John (#264; decisão #232): numa rota estreita as vagas de um ponto ficam
+	# em fila, na rota. Estas cenas põem tropas "na vaga do lado", fora do caminho de quem passa: a rota de
+	# teste passa a ter largura para três vagas lado a lado. Antes 2 u, depois 20 u.
+	var fase := Fabrica.fase_de_teste()
+	fase.largura_da_rota = 20.0
+	partida = Partida.new(fase)
 
 
 func _ate_a_chamada(chamada: int) -> void:
@@ -153,8 +159,7 @@ func test_bloqueado_pela_tropa_que_mata_o_bloqueador_e_segue_nao_conta() -> void
 func test_tropa_andando_nao_conta_passagem() -> void:
 	# A tropa anda do portão até rota 0, s = 10, de 1 a 300; o inimigo cruza o alcance do ponto
 	# (s = 7 a 13) nas chamadas 141 a 261, com ela andando, e já está fora quando ela para.
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	partida.criar_inimigo(Fabrica.inimigo(), 0, 1)
 	_ate_a_chamada(499)
 	assert_eq(partida.registro.valor_de(PASSARAM), "")

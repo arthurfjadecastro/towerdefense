@@ -1,0 +1,89 @@
+extends GutTest
+# A economia da praia de Troia jogada (#208, pedido do John): sem renda por segundo, o saldo só muda
+# com compra, abate, retorno e prêmio; antecipar paga só o extra sobre o que a onda rende em abates.
+# Lê os `.tres` da fase, por isso mora em `testes/dados`.
+
+
+func _praia() -> Partida:
+	return Partida.new(Catalogo.fase(&"praia_de_troia"))
+
+
+## Sem tropas nem torres não há abate: a partida inteira, da primeira onda até a derrota, com o saldo
+## do começo em todo passo. Antes do #208 a renda somava 1 de cada por segundo depois da primeira onda.
+## Mudou no #250: o início subiu 50%; antes 700 de Comida e 500 de Ouro, depois 1050 e 750.
+## Mudou em 13/12/2026, pedido do John (#264: "deixar 30% mais fácil", "aumentar a comida já resolveria"):
+## a Comida do começo, antes 1050, depois 1365; o Ouro não muda.
+## Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
+## a Comida do começo, antes 1365, depois 1229.
+func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
+	var p := _praia()
+	assert_eq(p.economia.comida, 1229)
+	assert_eq(p.economia.ouro, 750)
+	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
+	var mudou_no_passo := -1
+	while p.em_curso() and p.relogio.passo < 20000:
+		p.avancar_passo()
+		if mudou_no_passo < 0 and (p.economia.comida != 1229 or p.economia.ouro != 750):
+			mudou_no_passo = p.relogio.passo
+	assert_gt(p.relogio.passo, 600, "a partida passou de 600 passos depois da primeira onda")
+	assert_eq(p.registro.abates, 0, "nenhum abate")
+	assert_eq(mudou_no_passo, -1, "o saldo não mudou em nenhum passo")
+	assert_eq(p.registro.comida_por_tempo, 0)
+	assert_eq(p.registro.ouro_por_tempo, 0)
+
+
+## Avança da primeira onda até o primeiro passo da janela de antecipação da onda 2.
+func _na_janela_da_onda_2() -> Partida:
+	var p := _praia()
+	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
+	while p.recusa_de_pedir_onda() != Recusa.NENHUMA:
+		p.avancar_passo()
+	return p
+
+
+## No primeiro passo da janela o extra é o máximo, 10% do que a onda 2 rende em abates; no meio da
+## janela, a metade disso. Sem renda, é tudo o que o prêmio paga, e a partida paga o prêmio mostrado.
+## Mudou no #250: o abate rende o dobro; antes a onda 2 rendia 312 e 156 em abates, com prêmio de 31 e
+## 16 no primeiro passo e 16 e 8 no meio da janela; depois 624 e 312, com 62 e 31 e 31 e 16.
+## Mudou em 12/12/2026, pedido do John (#264): o abate rende 50% mais (16 × 1,5 = 24 de Comida e
+## 8 × 1,5 = 12 de Ouro); antes 624 e 312, com 62 e 31 e 31 e 16; depois 39 × 24 = 936 e 39 × 12 = 468,
+## com 10% = 93,6 → 94 e 46,8 → 47 e, no meio, 5% = 46,8 → 47 e 23,4 → 23.
+## Mudou de novo em 12/12/2026, pedido do John (#264): o abate rende a metade (12 e 6); antes 936 e
+## 468, com 94 e 47 e 47 e 23; depois 39 × 12 = 468 e 39 × 6 = 234, com 46,8 → 47 e 23,4 → 23 e, no
+## meio, 23,4 → 23 e 11,7 → 12.
+## Mudou de novo em 12/12/2026, pedido do John (#264): o abate rende 18 e 9; antes 468 e 234, com 47 e
+## 23 e 23 e 12; depois 39 × 18 = 702 e 39 × 9 = 351, com 70,2 → 70 e 35,1 → 35 e, no meio, 35,1 → 35
+## e 17,55 → 18.
+## Mudou em 13/12/2026, pedido do John (#264: "deixar 30% mais fácil", "aumentar a comida já resolveria"):
+## a Comida do abate, antes 18, depois 24: antes 702, com 70 e, no meio, 35; depois 39 × 24 = 936, com
+## 93,6 → 94 e, no meio, 46,8 → 47. O Ouro não muda.
+## Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
+## a Comida do abate, antes 24, depois 22: antes 936, com 94 e, no meio, 47; depois 39 × 22 = 858, com
+## 85,8 → 86 e, no meio, 42,9 → 43.
+## Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702):
+## antes 22, depois 17: antes 858, com 86 e, no meio, 43; depois 39 × 17 = 663, com 66,3 → 66 e, no meio,
+## 33,15 → 33.
+func test_antecipar_paga_so_o_extra() -> void:
+	var p := _na_janela_da_onda_2()
+	var fase := p.fase
+	var onda := fase.ondas[1]
+	var janela := roundi(fase.janela_de_antecipacao * Relogio.PASSOS_POR_SEGUNDO)
+	assert_eq(p.ondas.passos_para_a_proxima(p.relogio.passo), janela, "primeiro passo da janela")
+	var premio := p.premio_de_antecipar_agora()
+	assert_eq(premio.comida, Economia.parte_de(onda.comida_em_abates(), fase.extra_da_antecipacao))
+	assert_eq(premio.ouro, Economia.parte_de(onda.ouro_em_abates(), fase.extra_da_antecipacao))
+	# A onda 2 são 39 infantarias de nível 1: 663 de Comida e 351 de Ouro em abates; 10% arredondado.
+	assert_eq(onda.comida_em_abates(), 663)
+	assert_eq(onda.ouro_em_abates(), 351)
+	assert_eq([premio.comida, premio.ouro], [66, 35])
+	for _i in janela / 2:
+		p.avancar_passo()
+	var no_meio := p.premio_de_antecipar_agora()
+	assert_eq([no_meio.comida, no_meio.ouro], [33, 18], "no meio da janela, metade do extra (5%)")
+	var comida := p.economia.comida
+	var ouro := p.economia.ouro
+	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)
+	assert_eq(p.economia.comida, comida + no_meio.comida, "a partida paga o prêmio mostrado")
+	assert_eq(p.economia.ouro, ouro + no_meio.ouro)
+	assert_eq(p.registro.comida_por_antecipacao, no_meio.comida)
+	assert_eq(p.registro.ouro_por_antecipacao, no_meio.ouro)

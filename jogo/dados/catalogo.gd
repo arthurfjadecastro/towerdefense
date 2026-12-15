@@ -1,7 +1,8 @@
 class_name Catalogo
 extends RefCounted
-## Porta de entrada das fichas de dados. As regras recebem fichas prontas;
-## só quem monta a partida (ou um teste) chama o catálogo.
+## Porta de entrada das fichas de dados. As regras recebem fichas prontas: as dos arquivos com o
+## balanceamento (`dados/balanceamento.tres`) aplicado. Só quem monta a partida (ou um teste) chama
+## o catálogo.
 
 const TROPAS: Array[StringName] = [&"infantaria", &"arqueiro", &"cavalaria"]
 const INIMIGOS: Array[StringName] = [
@@ -16,23 +17,77 @@ const _PASTA_TROPAS := "res://dados/unidades/%s.tres"
 const _PASTA_INIMIGOS := "res://dados/inimigos/%s.tres"
 const _TORRE := "res://dados/torres/torre.tres"
 const _PASTA_FASES := "res://dados/fases/%s.tres"
+const _BALANCEAMENTO := "res://dados/balanceamento.tres"
+
+## Caminho da ficha base → `WeakRef` da ficha pronta: enquanto alguém usa a ficha pronta, o catálogo
+## entrega a mesma (a fase e as telas usam a mesma ficha); quando ninguém mais a usa, ela some e é
+## refeita do arquivo, como o cache de recursos do Godot faz com o `load`.
+static var _prontas := {}
 
 
 ## Ficha de uma tropa do jogador ou de um inimigo, ou nulo se o id não existe.
 static func unidade(id: StringName) -> FichaUnidade:
 	if TROPAS.has(id):
-		return load(_PASTA_TROPAS % id) as FichaUnidade
+		return _unidade_pronta(_PASTA_TROPAS % id)
 	if INIMIGOS.has(id):
-		return load(_PASTA_INIMIGOS % id) as FichaUnidade
+		return _unidade_pronta(_PASTA_INIMIGOS % id)
 	return null
 
 
 static func torre() -> FichaTorre:
-	return load(_TORRE) as FichaTorre
+	return _torre_pronta(_TORRE)
 
 
-## Ficha de uma fase, ou nulo se o id não existe.
+## Ficha de uma fase, ou nulo se o id não existe. A torre, os inimigos das ondas e as tropas dos
+## presets vêm prontos.
 static func fase(id: StringName) -> FichaFase:
-	if FASES.has(id):
-		return load(_PASTA_FASES % id) as FichaFase
-	return null
+	if not FASES.has(id):
+		return null
+	return _pronta(_PASTA_FASES % id, func(base: Resource) -> Resource: return _fase_pronta(base)) as FichaFase
+
+
+static func balanceamento() -> FichaBalanceamento:
+	return load(_BALANCEAMENTO) as FichaBalanceamento
+
+
+static func _pronta(caminho: String, aprontar: Callable) -> Resource:
+	var guardada: WeakRef = _prontas.get(caminho)
+	var pronta: Resource = guardada.get_ref() if guardada != null else null
+	if pronta == null:
+		pronta = aprontar.call(load(caminho))
+		_prontas[caminho] = weakref(pronta)
+	return pronta
+
+
+static func _unidade_pronta(caminho: String) -> FichaUnidade:
+	return _pronta(caminho, func(base: Resource) -> Resource: return balanceamento().unidade(base)) as FichaUnidade
+
+
+static func _torre_pronta(caminho: String) -> FichaTorre:
+	return _pronta(caminho, func(base: Resource) -> Resource: return balanceamento().torre(base)) as FichaTorre
+
+
+static func _fase_pronta(base: FichaFase) -> FichaFase:
+	var pronta := base.duplicate() as FichaFase
+	pronta.torre = _torre_pronta(base.torre.resource_path)
+	var ondas: Array[FichaOnda] = []
+	for onda in base.ondas:
+		var nova := onda.duplicate() as FichaOnda
+		var grupos: Array[FichaGrupoDeOnda] = []
+		for grupo in onda.grupos:
+			var novo := grupo.duplicate() as FichaGrupoDeOnda
+			novo.inimigo = _unidade_pronta(grupo.inimigo.resource_path)
+			grupos.append(novo)
+		nova.grupos = grupos
+		ondas.append(nova)
+	pronta.ondas = ondas
+	var presets: Array[FichaPreset] = []
+	for preset in base.presets:
+		var novo := preset.duplicate() as FichaPreset
+		var unidades: Array[FichaUnidade] = []
+		for unidade_do_preset in preset.unidades:
+			unidades.append(_unidade_pronta(unidade_do_preset.resource_path))
+		novo.unidades = unidades
+		presets.append(novo)
+	pronta.presets = presets
+	return pronta

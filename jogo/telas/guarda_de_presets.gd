@@ -2,6 +2,7 @@ class_name GuardaDePresets
 extends RefCounted
 ## Lê e grava os presets do jogador no aparelho. Não conhece a partida (nem as fichas): só os
 ## ids das unidades. Formato, em JSON: {"versao": 1, "presets": [["infantaria", ...], [], ...]}.
+## Fora de uso desde o #203 (os presets saíram do painel; ver `PresetsDoJogador`).
 const VERSAO := 1
 
 

@@ -247,6 +247,83 @@ func test_problemas_dois_fins_juntos_citam_as_duas_rotas() -> void:
 	assert_string_contains(msgs[0], "rota 1")
 
 
+# #202: os pontos de torre ficam junto à borda da rota. O mapa acusa o ponto que fica fora dos
+# limites, dentro da área do castelo (com a folga do disco do ponto, 1,5 u), a menos de 3,5 u do
+# caminho de uma rota (o eixo dela ou a travessia até o portão) ou a menos de 3 u de outro ponto. A
+# fábrica: castelo de raio 5 em volta de (0, 0), rotas pelos eixos, limites de -30 a 30 em x e de -30
+# a 10 em y, pontos (-10, -10) e (10, -10).
+
+## As mensagens que falam do ponto de torre `indice`.
+func _problemas_do_ponto(f: FichaFase, indice: int) -> Array:
+	var texto := "ponto de torre %d " % indice
+	return Array(Mapa.new(f).problemas()).filter(func(m: String) -> bool: return m.contains(texto))
+
+
+## O mapa tem um problema só, e ele é do ponto de torre `indice` e cita `trecho`.
+func _unica_mensagem(f: FichaFase, indice: int, trecho: String) -> void:
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1, str(msgs))
+	assert_eq(_problemas_do_ponto(f, indice).size(), 1, str(msgs))
+	if msgs.size() == 1:
+		assert_string_contains(msgs[0], trecho)
+
+
+func test_ponto_de_torre_em_cima_da_rota_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(0, -15)
+	_unica_mensagem(f, 0, "rota 0")
+
+
+func test_ponto_de_torre_a_menos_de_3_5_do_eixo_e_problema_e_a_3_5_nao() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(-3.49, -15)
+	assert_eq(_problemas_do_ponto(f, 0).size(), 1, "a 3,49 u do eixo da rota 0")
+	f.pontos_de_torre[0] = Vector2(-3.5, -15)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray(), "a 3,5 u do eixo vale")
+
+
+func test_ponto_de_torre_perto_da_travessia_ate_o_portao_e_problema() -> void:
+	# Com o portão perto do arco, em (0; 4,9), a travessia das três rotas chega a 3,1 u de (0, 8): o
+	# ponto fica longe do eixo de toda rota (9,4 u ou mais) e fora da área do castelo (8 u do centro).
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(0, 8)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray(), "com o portão no centro, o ponto vale")
+	f.centro_do_castelo = Vector2(0, 0)
+	f.portao = Vector2(0, 4.9)
+	var msgs := _problemas_do_ponto(f, 0)
+	assert_eq(msgs.size(), 3, "uma por travessia: %s" % [msgs])
+	assert_eq(Array(Mapa.new(f).problemas()).size(), 3, "e nenhum outro problema")
+	for msg: String in msgs:
+		assert_string_contains(msg, "travessia")
+
+
+func test_ponto_de_torre_dentro_da_area_do_castelo_e_problema() -> void:
+	# A 5,94 u do centro: fora do raio 5, mas dentro da folga de 1,5 u do disco do ponto.
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[0] = Vector2(-4.2, -4.2)
+	_unica_mensagem(f, 0, "castelo")
+
+
+func test_ponto_de_torre_fora_dos_limites_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[1] = Vector2(10, -31)
+	_unica_mensagem(f, 1, "limites")
+
+
+func test_ponto_de_torre_colado_em_outro_ponto_e_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.pontos_de_torre[1] = Vector2(-12, -12)
+	_unica_mensagem(f, 1, "ponto de torre 0")
+
+
+func test_pontos_validos_nao_dao_problema() -> void:
+	var f := Fabrica.fase_de_teste()
+	# 6,65 u do centro do castelo (a folga pede 6,5), 4,7 u dos eixos e a 3,05 u um do outro.
+	f.pontos_de_torre = PackedVector2Array([Vector2(-4.7, -4.7), Vector2(-4.7, -7.75), Vector2(10, -10)])
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+	assert_eq(Mapa.new(_fase_em_meia_lua()).problemas(), PackedStringArray(), "e os da meia-lua")
+
+
 func test_s_alem_do_fim_vale_a_ponta_na_distancia_a_pe() -> void:
 	var d := mapa.distancia_a_pe(Posicao.na_rota(0, 25.0), Posicao.no_castelo(Vector2(0, -5)))
 	assert_almost_eq(d, 0.0, 0.001)
@@ -420,3 +497,264 @@ func test_o_ponto_guardado_acompanha_a_troca_so_de_rota() -> void:
 	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(0, -20))
 	inimigo.rota = 1
 	Ajuda.assert_vetor(self, mapa.ponto_do(inimigo), Vector2(-20, 0))
+
+
+# #201: a área do castelo tem centro próprio. É o círculo de raio em volta do centro, cortado pelos
+# limites do mapa. O mapa de teste é a meia-lua da praia em miniatura: limites de -20 a 20 em x e de
+# 0 a 40 em y, centro (0, 40) na borda de baixo, raio 20, portão (0, 31) e três rotas que terminam no
+# arco. Os pontos de torre da fábrica ficariam fora destes limites (#202): aqui, dois entre as rotas.
+func _fase_em_meia_lua() -> FichaFase:
+	var f := Fabrica.fase_de_teste()
+	f.limites = Rect2(-20, 0, 40, 40)
+	f.pontos_de_torre = PackedVector2Array([Vector2(-8, 8), Vector2(8, 8)])
+	f.portao = Vector2(0, 31)
+	f.centro_do_castelo = Vector2(0, 40)
+	f.raio_do_castelo = 20.0
+	f.rotas = [
+		PackedVector2Array([Vector2(-20, 5), Vector2(-12, 24)]),
+		PackedVector2Array([Vector2(0, 0), Vector2(0, 20)]),
+		PackedVector2Array([Vector2(20, 5), Vector2(12, 24)]),
+	]
+	return f
+
+
+func test_meia_lua_o_mapa_guarda_centro_e_limites() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_eq(meia_lua.centro_do_castelo, Vector2(0, 40))
+	assert_eq(meia_lua.portao, Vector2(0, 31))
+	assert_eq(meia_lua.limites, Rect2(-20, 0, 40, 40))
+
+
+func test_meia_lua_dentro_do_castelo() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_true(meia_lua.dentro_do_castelo(Vector2(0, 31)), "o portão")
+	assert_true(meia_lua.dentro_do_castelo(Vector2(19, 39)), "um canto da meia-lua")
+	assert_true(meia_lua.dentro_do_castelo(Vector2(0, 20)), "na borda do arco")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(0, 19.9)), "logo fora do arco")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(0, 41)), "dentro do raio, fora dos limites")
+	assert_false(meia_lua.dentro_do_castelo(Vector2(-20.5, 39)), "dentro do raio, fora da lateral")
+
+
+func test_sem_centro_o_castelo_e_o_circulo_em_volta_do_portao() -> void:
+	assert_eq(mapa.centro_do_castelo, mapa.portao)
+	assert_true(mapa.dentro_do_castelo(Vector2(0, 5)), "na borda")
+	assert_true(mapa.dentro_do_castelo(Vector2(-3, -4)), "na borda")
+	assert_false(mapa.dentro_do_castelo(Vector2(0, 5.1)), "logo fora")
+
+
+func test_sem_centro_o_centro_acompanha_o_portao() -> void:
+	var f := Fabrica.fase_de_teste()
+	f.portao = Vector2(3, 4)
+	assert_false(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).centro_do_castelo, Vector2(3, 4))
+
+
+func test_centro_informado_em_zero_continua_informado() -> void:
+	# O (0, 0) é o valor padrão do campo: dar o valor é que diz que ele foi informado.
+	var f := Fabrica.fase_de_teste()
+	f.portao = Vector2(0, -2)
+	f.centro_do_castelo = Vector2.ZERO
+	assert_true(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).centro_do_castelo, Vector2.ZERO)
+
+
+## Longe das laterais (a mais de `Mapa.margem_das_laterais`, 3 u): o próprio ponto. Perto delas, ver
+## `test_meia_lua_toque_perto_da_lateral_para_a_margem_das_laterais`.
+func test_meia_lua_toque_dentro_e_o_proprio_ponto() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for ponto in [Vector2(0, 31), Vector2(17, 39), Vector2(-17, 39), Vector2(-10, 35), Vector2(0, 40)]:
+		var p := meia_lua.posicao_mais_proxima(ponto)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % ponto)
+		Ajuda.assert_vetor(self, p.ponto, ponto)
+
+
+func test_meia_lua_toque_fora_longe_das_rotas_vai_para_o_arco() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	var toque := Vector2(19.5, 25)
+	var p := meia_lua.posicao_mais_proxima(toque)
+	assert_true(p.esta_no_castelo())
+	assert_almost_eq(p.ponto.distance_to(Vector2(0, 40)), 20.0, 0.001, "no arco")
+	Ajuda.assert_vetor(self, p.ponto, Vector2(0, 40) + (toque - Vector2(0, 40)).normalized() * 20.0)
+	assert_true(meia_lua.nos_limites(p.ponto), "dentro dos limites")
+	assert_true(meia_lua.dentro_do_castelo(p.ponto))
+
+
+func test_meia_lua_toque_fora_mais_perto_da_rota_vai_para_a_rota() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	_assert_na_rota(meia_lua.posicao_mais_proxima(Vector2(1, 8)), 1, 8.0)
+
+
+func test_meia_lua_toque_abaixo_dos_limites_nunca_sai_deles() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for toque in [Vector2(0, 41), Vector2(5, 45), Vector2(25, 50), Vector2(-19, 60), Vector2(-30, 40)]:
+		var p := meia_lua.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % toque)
+		assert_lte(p.ponto.y, 40.0, "%s não passa de y = 40" % toque)
+		assert_true(meia_lua.nos_limites(p.ponto), "%s dentro dos limites: %s" % [toque, p.ponto])
+		assert_true(meia_lua.dentro_do_castelo(p.ponto), "%s cai dentro do castelo: %s" % [toque, p.ponto])
+	Ajuda.assert_vetor(self, meia_lua.posicao_mais_proxima(Vector2(5, 45)).ponto, Vector2(5, 40))
+
+
+func test_meia_lua_caminho_do_inimigo_e_a_rota_mais_a_reta_ate_o_portao() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	assert_almost_eq(meia_lua.comprimento_ate_o_portao(1), 20.0 + 11.0, 0.0001)
+	Ajuda.assert_vetor(self, meia_lua.ponto_no_caminho(1, 31.0), Vector2(0, 31))
+
+
+func test_meia_lua_sem_problemas() -> void:
+	assert_eq(Mapa.new(_fase_em_meia_lua()).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_fim_de_rota_fora_do_arco() -> void:
+	var f := _fase_em_meia_lua()
+	f.rotas[1] = PackedVector2Array([Vector2(0, 0), Vector2(0, 19.9)])
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(msgs.size(), 1)
+	assert_string_contains(msgs[0], "rota 1")
+
+
+func test_meia_lua_fim_de_rota_dentro_da_tolerancia_nao_e_problema() -> void:
+	var f := _fase_em_meia_lua()
+	f.rotas[1] = PackedVector2Array([Vector2(0, 0), Vector2(0, 20.04)])
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_portao_fora_do_castelo() -> void:
+	for portao in [Vector2(0, 10), Vector2(0, 41)]:
+		var f := _fase_em_meia_lua()
+		f.portao = portao
+		var msgs := Mapa.new(f).problemas()
+		assert_eq(msgs.size(), 1, "portão em %s" % portao)
+		if msgs.size() == 1:
+			assert_string_contains(msgs[0], "portão")
+
+
+func test_sem_centro_nao_acusa_nada_novo() -> void:
+	var f := Fabrica.fase_de_teste()
+	assert_false(f.tem_centro_do_castelo)
+	assert_eq(Mapa.new(f).problemas(), PackedStringArray())
+
+
+func test_meia_lua_problema_centro_fora_dos_limites() -> void:
+	# Na borda vale (é a meia-lua); fora, o encaixe na borda do castelo deixaria de valer.
+	var f := _fase_em_meia_lua()
+	f.centro_do_castelo = Vector2(0, 40.5)
+	var msgs := Mapa.new(f).problemas()
+	assert_eq(Array(msgs).filter(func(m: String) -> bool: return m.contains("centro")).size(), 1, str(msgs))
+
+
+# #201, revisão da Tarefa 1: a tropa mandada para perto da lateral da meia-lua ficava com unidades fora
+# do mapa (o bloco de 5 tem 5 u de largura). Dentro do castelo, o ponto é encaixado a
+# `Mapa.margem_das_laterais` das laterais dos limites: meia largura da vaga (5,5 u: o bloco mais folga)
+# mais a folga `Mapa.FOLGA_DAS_LATERAIS` (0,25 u), 3,0 u. A área do castelo não muda: o toque ali
+# continua aceito.
+
+func test_a_margem_das_laterais_e_meia_vaga_mais_a_folga() -> void:
+	var f := _fase_em_meia_lua()
+	assert_almost_eq(Mapa.FOLGA_DAS_LATERAIS, 0.25, 0.0001)
+	assert_almost_eq(Mapa.new(f).margem_das_laterais, Formacao.new(f).meia_largura_da_vaga() + 0.25, 0.0001)
+	assert_almost_eq(Mapa.new(f).margem_das_laterais, 3.0, 0.0001)
+
+
+func test_meia_lua_toque_perto_da_lateral_para_a_margem_das_laterais() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	var margem := meia_lua.margem_das_laterais
+	for caso in [[Vector2(19, 39), Vector2(20 - margem, 39)], [Vector2(-19, 39), Vector2(-20 + margem, 39)],
+			[Vector2(20, 40), Vector2(20 - margem, 40)], [Vector2(-18, 35), Vector2(-20 + margem, 35)]]:
+		var toque: Vector2 = caso[0]
+		assert_true(meia_lua.dentro_do_castelo(toque), "%s continua sendo castelo" % toque)
+		var p := meia_lua.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % toque)
+		Ajuda.assert_vetor(self, p.ponto, caso[1])
+
+
+## O toque fora do castelo que cai na borda perto da lateral (aceito pela folga do toque na tela) também.
+func test_meia_lua_borda_perto_da_lateral_tambem_para_a_margem_das_laterais() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for toque in [Vector2(21, 39), Vector2(-21.5, 38), Vector2(25, 50), Vector2(-30, 40)]:
+		var p := meia_lua.posicao_mais_proxima(toque)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % toque)
+		assert_almost_eq(absf(p.ponto.x), 20 - meia_lua.margem_das_laterais, 0.0001, "%s para a uma margem da lateral: %s" % [toque, p.ponto])
+		assert_true(meia_lua.dentro_do_castelo(p.ponto), "%s cai dentro do castelo: %s" % [toque, p.ponto])
+
+
+func test_com_a_fabrica_a_margem_das_laterais_nao_muda_nada() -> void:
+	# Limites de -30 a 30 em x e castelo de raio 5 em volta de (0, 0): nenhum ponto do castelo fica
+	# a menos de 3 u de uma lateral.
+	for ponto in [Vector2(5, 0), Vector2(-5, 0), Vector2(-3, -4), Vector2(3, 4), Vector2(0, 0)]:
+		var p := mapa.posicao_mais_proxima(ponto)
+		assert_true(p.esta_no_castelo(), "%s no castelo" % ponto)
+		Ajuda.assert_vetor(self, p.ponto, ponto)
+	var borda := mapa.posicao_mais_proxima(Vector2(4, 4))
+	Ajuda.assert_vetor(self, borda.ponto, Vector2(4, 4).normalized() * 5.0)
+
+
+func _todas_nos_limites(tropa: Tropa, meia_lua: Mapa) -> bool:
+	for unidade in tropa.unidades:
+		if not meia_lua.nos_limites(unidade.pos):
+			return false
+	return true
+
+
+## A tropa de 10 mandada para cada canto anda até lá com todas as unidades dentro dos limites, em
+## todo passo, e o caminho dela também não sai deles.
+func test_meia_lua_tropa_mandada_para_o_canto_fica_inteira_nos_limites() -> void:
+	for toque in [Vector2(19, 39), Vector2(-19, 39)]:
+		var f := _fase_em_meia_lua()
+		var partida := Partida.new(f)
+		var dez: Array[FichaUnidade] = []
+		for _i in 10:
+			dez.append(Fabrica.infantaria())
+		assert_eq(partida.comprar_tropa(dez), Recusa.NENHUMA)
+		var tropa := partida.tropas.em_campo[0]
+		assert_eq(partida.mover_tropa(tropa.id, toque), Recusa.NENHUMA)
+		assert_true(tropa.ponto_de_defesa.esta_no_castelo())
+		for ponto in partida.mapa.caminho(tropa.posicao, tropa.ponto_de_defesa):
+			assert_true(partida.mapa.nos_limites(ponto), "o caminho para %s passa por %s" % [toque, ponto])
+		var fora := 0
+		for _passo in 800:
+			partida.avancar_passo()
+			if not _todas_nos_limites(tropa, partida.mapa):
+				fora += 1
+		assert_eq(fora, 0, "passos com unidade fora dos limites, indo para %s" % toque)
+		assert_true(partida.tropas.esta_no_ponto(tropa), "chegou")
+		var xs: Array[float] = []
+		for unidade in tropa.unidades:
+			xs.append(unidade.pos.x)
+		assert_almost_eq(absf(xs.max() if toque.x > 0 else xs.min()), 19.0, 0.001, "a ponta do bloco a 1 u da lateral")
+
+
+# Onda de consertos do #201: as contas da margem só valem com o mapa mais largo que duas margens e o
+# centro do castelo a pelo menos uma margem de cada lateral (senão o encaixe troca o ponto de lado ou o
+# tira do castelo).
+
+func _problemas_com(texto: String, f: FichaFase) -> Array:
+	return Array(Mapa.new(f).problemas()).filter(func(m: String) -> bool: return m.contains(texto))
+
+
+func test_problema_mapa_mais_estreito_que_duas_margens() -> void:
+	var f := _fase_em_meia_lua()
+	f.limites = Rect2(-2.9, 0, 5.8, 40)
+	assert_eq(_problemas_com("estreito", f).size(), 1, str(Mapa.new(f).problemas()))
+	f.limites = Rect2(-3, 0, 6, 40)
+	assert_eq(_problemas_com("estreito", f).size(), 0, "duas margens exatas cabem")
+
+
+func test_problema_centro_do_castelo_perto_de_uma_lateral() -> void:
+	for x in [-17.1, 17.1, -20.0, 20.0]:
+		var f := _fase_em_meia_lua()
+		f.centro_do_castelo = Vector2(x, 40)
+		f.portao = Vector2(x, 31)
+		assert_eq(_problemas_com("lateral", f).size(), 1, "centro em x = %s: %s" % [x, Mapa.new(f).problemas()])
+	var no_limite := _fase_em_meia_lua()
+	no_limite.centro_do_castelo = Vector2(17, 40)
+	assert_eq(_problemas_com("lateral", no_limite).size(), 0, "a exatamente uma margem vale")
+	assert_eq(_problemas_com("lateral", Fabrica.fase_de_teste()).size(), 0, "a fábrica")
+
+
+func test_nos_limites_inclui_as_quatro_bordas() -> void:
+	var meia_lua := Mapa.new(_fase_em_meia_lua())
+	for p in [Vector2(-20, 0), Vector2(20, 0), Vector2(20, 40), Vector2(-20, 40), Vector2(0, 20)]:
+		assert_true(meia_lua.nos_limites(p), "%s" % p)
+	for p in [Vector2(-20.01, 10), Vector2(20.01, 10), Vector2(0, -0.01), Vector2(0, 40.01)]:
+		assert_false(meia_lua.nos_limites(p), "%s" % p)

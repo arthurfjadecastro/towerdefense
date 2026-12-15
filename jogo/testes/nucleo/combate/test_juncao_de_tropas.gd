@@ -1,0 +1,171 @@
+extends GutTest
+# A junção de tropas (#264, pedido do John em 12/12/2026): o jogador manda uma tropa para cima de outra,
+# parada no ponto dela, e as duas viram uma só. A que vai (a origem) anda em bloco até o ponto da outra
+# (o destino), como numa ordem de mover; no passo seguinte ao da chegada, as unidades dela passam para o
+# destino e ela sai de campo. Sem limite de unidades (decisão do John: "sem limite"). A junção desfaz:
+# o destino morto ou mandado para outro ponto antes da chegada, ou uma ordem nova para a origem; nesses
+# casos a origem fica como uma tropa qualquer.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
+
+var partida: Partida
+
+
+func before_each() -> void:
+	partida = Partida.new(Fabrica.fase_de_teste())
+
+
+## Roda até a origem sair de campo (ou `limite` passos) e devolve os passos rodados.
+func _ate_juntar(origem: Tropa, limite := 600) -> int:
+	var passos := 0
+	while partida.tropas.por_id(origem.id) != null and passos < limite:
+		partida.avancar_passo()
+		passos += 1
+	return passos
+
+
+func test_a_origem_anda_ate_o_destino_e_as_unidades_passam_para_ele() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	var unidades_da_origem := origem.unidades.duplicate()
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_eq(origem.juntar_com, destino.id, "a origem sabe com quem vai juntar")
+	assert_true(partida.tropas.no_mesmo_ponto(origem.ponto_de_defesa, destino.ponto_de_defesa), "vai para o ponto do destino")
+	partida.avancar_passo()
+	assert_not_null(partida.tropas.por_id(origem.id), "em marcha, ainda é outra tropa")
+	var eventos: Array[Evento] = []
+	var passos := 0
+	while partida.tropas.por_id(origem.id) != null and passos < 600:
+		partida.avancar_passo()
+		eventos.append_array(partida.recolher_eventos())
+		passos += 1
+	assert_null(partida.tropas.por_id(origem.id), "a origem saiu de campo")
+	assert_eq(destino.unidades.size(), 5, "3 + 2 unidades")
+	for unidade in unidades_da_origem:
+		assert_true(destino.unidades.has(unidade), "a unidade %d passou para o destino" % unidade.id)
+		assert_eq(unidade.tropa, destino.id, "e é do destino")
+	var juntadas := Ajuda.eventos_do_tipo(eventos, Evento.Tipo.TROPA_JUNTADA)
+	assert_eq(juntadas.size(), 1, "um aviso de junção")
+	if juntadas.size() == 1:
+		assert_eq(juntadas[0].valor, destino.id, "valor: o destino")
+		assert_eq(juntadas[0].tropa, origem.id, "tropa: a origem")
+	assert_eq(partida.comandos.back().nome, &"juntar_tropas", "a ordem entra nos comandos")
+	assert_eq(partida.comandos.back().dados, { "tropa": origem.id, "destino": destino.id })
+
+
+func test_sem_limite_de_unidades_e_cada_uma_tem_seu_lugar() -> void:
+	var dez: Array[FichaUnidade] = []
+	for _i in 10:
+		dez.append(Fabrica.infantaria())
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0, dez)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, dez)
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	_ate_juntar(origem)
+	assert_eq(destino.unidades.size(), 20, "passa de 10")
+	var lugares := partida.tropas.lugares(destino)
+	var vistos: Dictionary = {}
+	for ponto in lugares:
+		vistos[ponto] = true
+	assert_eq(vistos.size(), 20, "20 lugares diferentes no bloco")
+
+
+func test_destino_em_marcha_recusa_e_nada_muda() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	partida.mover_tropa(destino.id, Vector2(0, -24))
+	partida.avancar_passo()
+	var ponto := origem.ponto_de_defesa.copia()
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.TROPA_EM_MARCHA)
+	assert_eq(origem.juntar_com, 0)
+	assert_true(partida.tropas.no_mesmo_ponto(origem.ponto_de_defesa, ponto), "a origem não saiu do ponto")
+
+
+func test_juntar_com_ela_mesma_ou_com_quem_nao_existe_recusa() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	assert_eq(partida.juntar_tropas(origem.id, origem.id), Recusa.MESMA_TROPA)
+	assert_eq(partida.juntar_tropas(origem.id, 99), Recusa.TROPA_INEXISTENTE)
+	assert_eq(partida.juntar_tropas(99, origem.id), Recusa.TROPA_INEXISTENTE)
+	assert_eq(origem.juntar_com, 0)
+
+
+func test_destino_mandado_para_outro_ponto_antes_da_chegada_desfaz_a_juncao() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	partida.juntar_tropas(origem.id, destino.id)
+	Ajuda.rodar(partida, 20)
+	partida.mover_tropa(destino.id, Vector2(0, -24))
+	Ajuda.rodar(partida, 600)
+	assert_not_null(partida.tropas.por_id(origem.id), "a origem continua em campo")
+	assert_eq(origem.unidades.size(), 2)
+	assert_eq(destino.unidades.size(), 2)
+	assert_eq(origem.juntar_com, 0, "a junção se desfez")
+
+
+func test_ordem_nova_para_a_origem_desfaz_a_juncao() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	partida.juntar_tropas(origem.id, destino.id)
+	Ajuda.rodar(partida, 5)
+	partida.mover_tropa(origem.id, Vector2(0, -24))
+	assert_eq(origem.juntar_com, 0)
+	Ajuda.rodar(partida, 600)
+	assert_not_null(partida.tropas.por_id(origem.id))
+	assert_eq(destino.unidades.size(), 2)
+
+
+func test_duas_tropas_esperando_no_portao_juntam_no_passo_seguinte() -> void:
+	partida.economia.comida = 9999
+	partida.comprar_tropa(Fabrica.duas_infantarias())
+	partida.comprar_tropa(Fabrica.duas_infantarias())
+	var origem: Tropa = partida.tropas.em_campo[0]
+	var destino: Tropa = partida.tropas.em_campo[1]
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_lt(_ate_juntar(origem, 200), 200, "juntou")
+	assert_eq(destino.unidades.size(), 4)
+	assert_eq(partida.tropas.em_campo.size(), 1)
+
+
+## Achado da revisão: a origem que chega não pode ser puxada pelo contra-ataque antes de juntar.
+func test_a_origem_a_caminho_da_juncao_nao_contra_ataca() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	partida.juntar_tropas(origem.id, destino.id)
+	var atirador := partida.criar_inimigo(Fabrica.inimigo(), 0)
+	atirador.s = 2.0
+	origem.posicao = origem.ponto_de_defesa.copia()
+	assert_false(partida.tropas.contra_atacar(origem, atirador), "quem vai juntar não sai atrás do atirador")
+	assert_eq(origem.juntar_com, destino.id)
+
+
+## Achado da revisão: destino que já vai juntar com outra não recebe ninguém.
+func test_destino_que_vai_juntar_com_outra_recusa() -> void:
+	var a := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var b := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	var c := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	assert_eq(partida.juntar_tropas(b.id, c.id), Recusa.NENHUMA)
+	assert_eq(partida.juntar_tropas(a.id, b.id), Recusa.TROPA_EM_MARCHA)
+	assert_eq(a.juntar_com, 0)
+
+
+## Bug relatado pelo John em 13/12/2026 (#264): a origem fazia um movimento lateral antes de juntar,
+## porque ia para uma vaga livre ao lado do destino, como quem vai defender junto. Ela mira a vaga do
+## próprio destino: anda direto até ele.
+func test_a_origem_vai_para_a_vaga_do_destino_e_nao_para_uma_ao_lado() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_eq(origem.vaga, destino.vaga, "a mesma vaga do destino")
+
+
+func test_com_outra_tropa_no_ponto_a_origem_vai_para_a_vaga_do_destino() -> void:
+	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
+	var primeira := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	assert_ne(destino.vaga, primeira.vaga, "as duas dividem o ponto em vagas")
+	var unidades := origem.unidades.size() + destino.unidades.size()
+	assert_eq(partida.juntar_tropas(origem.id, destino.id), Recusa.NENHUMA)
+	assert_eq(origem.vaga, destino.vaga, "a vaga do destino, não a livre")
+	_ate_juntar(origem)
+	assert_null(partida.tropas.por_id(origem.id), "juntou")
+	assert_eq(destino.unidades.size(), unidades, "o destino ficou com todas")

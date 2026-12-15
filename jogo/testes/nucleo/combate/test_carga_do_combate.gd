@@ -238,8 +238,10 @@ func test_20_tropas_em_marcha_cruzando_60_inimigos_rodam_200_passos_em_menos_de_
 	# #157, no lugar do caso das listas grandes, que saiu com a lista de quem a tropa recuava. Tropas
 	# de 10 arqueiros de raio 60 (paradas, alcançariam o mapa todo) nas três rotas, de s = 1 a s = 19,
 	# mandadas antes do primeiro passo para a outra ponta da sua rota, a 10 u ou mais, cruzando 60
-	# inimigos imortais, um terço arqueiros (raio 7). Em marcha, ninguém luta: nenhuma flecha nasce, e
-	# o passo deve ser dos mais leves.
+	# inimigos imortais, um terço arqueiros (raio 7). Mudou em 12/12/2026, pedido do John (#264): antes,
+	# em marcha, ninguém lutava e nenhuma flecha nascia; depois os arqueiros em marcha param e atiram com
+	# inimigo no raio, e os arqueiros inimigos miram tropa em marcha. O caso fica mais pesado: só o tempo
+	# é conferido, e as flechas, contadas.
 	var partida := Partida.new(Fabrica.fase_de_teste())
 	var arqueiro := Fabrica.arqueiro()
 	arqueiro.raio = 60.0
@@ -260,7 +262,7 @@ func test_20_tropas_em_marcha_cruzando_60_inimigos_rodam_200_passos_em_menos_de_
 		flechas += partida.projeteis.em_voo.size()
 	var gasto := Time.get_ticks_msec() - inicio
 	gut.p("20 tropas em marcha cruzando 60 inimigos, 200 passos: %d ms" % gasto)
-	assert_eq(flechas, 0, "ninguém atira em marcha nem nela")
+	assert_gt(flechas, 0, "em marcha, os arqueiros dos dois lados atiram")
 	assert_lt(gasto, LIMITE_EM_MS)
 
 

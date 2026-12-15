@@ -2,6 +2,9 @@ class_name Inimigos
 extends RefCounted
 ## Os inimigos vivos da partida (GDD §10 e §12): criação e movimento na rota e na travessia do castelo.
 
+## Tira o erro de ponto flutuante antes de arredondar (15 × 1,3 = 19,4999…).
+const _FOLGA_DO_ARREDONDAMENTO := 0.0001
+
 ## Só os vivos, na ordem de criação. A mesma instância a partida inteira: a tela guarda a
 ## referência, e quem tira um inimigo dela (combate, castelo) tira no lugar.
 var vivos: Array[Inimigo] = []
@@ -20,7 +23,25 @@ func _init(mapa: Mapa, fase: FichaFase, registro: Registro, eventos: Eventos) ->
 	_eventos = eventos
 
 
-## Nulo, sem gastar id, se a rota não existe. `onda` 0 = fora de onda.
+## O multiplicador da vida, do ataque e da defesa do inimigo da onda `onda` (#264): 1 na primeira e
+## fora de onda (0), mais `aumento_por_onda` a cada onda depois dela.
+static func fator_da_onda(fase: FichaFase, onda: int) -> float:
+	return 1.0 + fase.aumento_por_onda * maxi(onda - 1, 0)
+
+
+## A Comida que o inimigo da onda `onda` rende no abate (#264): a da ficha até a onda anterior a
+## `primeira_onda_do_aumento_de_comida` e fora de onda; dali em diante, mais `aumento_de_comida_por_onda`
+## a cada onda, somado, arredondada ao inteiro mais próximo (o meio para cima).
+static func comida_do_abate(fase: FichaFase, ficha: FichaUnidade, onda: int) -> int:
+	var primeira := fase.primeira_onda_do_aumento_de_comida
+	if primeira <= 0 or onda < primeira:
+		return ficha.comida_por_abate
+	var fator := 1.0 + fase.aumento_de_comida_por_onda * (onda - primeira + 1)
+	return floori(ficha.comida_por_abate * fator + 0.5 + _FOLGA_DO_ARREDONDAMENTO)
+
+
+## Fora de um bloco de onda: marcha na velocidade da própria ficha. Nulo, sem gastar id, se a rota
+## não existe. `onda` 0 = fora de onda.
 func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	if rota < 0 or rota >= _mapa.rotas.size():
 		return null
@@ -30,19 +51,32 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.ficha = ficha
 	inimigo.rota = rota
 	inimigo.s = 0.0
-	inimigo.vida = ficha.vida
 	inimigo.onda = maxi(onda, 0)
+	var fator := fator_da_onda(_fase, inimigo.onda)
+	inimigo.vida_maxima = ficha.vida * fator
+	inimigo.vida = inimigo.vida_maxima
+	inimigo.ataque = ficha.ataque * fator
+	inimigo.defesa = ficha.defesa * fator
 	vivos.append(inimigo)
 	_registro.registrar_inimigo_criado()
 	_eventos.emitir(Evento.Tipo.INIMIGO_ENTROU, inimigo.id, rota, 0)
 	return inimigo
 
 
-## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota.
-## O bloqueado não anda (GDD §11), nem o arqueiro com uma unidade na mira (§11.4); quem está fora
-## do caminho é movido pelo `Combate`.
+## Num bloco de onda (#207, decisão #240): marcha a vida toda na velocidade do bloco. Nulo, sem
+## gastar id, se a rota não existe.
+func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float) -> Inimigo:
+	var inimigo := criar(ficha, rota, onda)
+	if inimigo != null:
+		inimigo.marchar_em_bloco(velocidade_do_bloco)
+	return inimigo
+
+
+## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota. Na
+## velocidade de marcha (a do bloco em que entrou, decisão #240). O bloqueado não anda (GDD §11), nem
+## o arqueiro com uma unidade na mira (§11.4); quem está fora do caminho é movido pelo `Combate`.
 func mover() -> void:
 	for inimigo in vivos:
 		if inimigo.bloqueador != 0 or inimigo.fora_da_rota or inimigo.mira != 0:
 			continue
-		inimigo.s += inimigo.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
+		inimigo.s += inimigo.velocidade_de_marcha() * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO

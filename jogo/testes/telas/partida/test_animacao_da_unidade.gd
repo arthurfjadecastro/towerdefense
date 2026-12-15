@@ -13,8 +13,13 @@ var arte: ArteDaUnidade
 
 ## Todas as direções: parado 4 quadros, andar 6, atacar 3, defender 2, morrer 5.
 func before_each() -> void:
+	arte = _arte_com(3)
+
+
+## A mesma arte, com `quadros_do_atacar` quadros no `atacar`.
+func _arte_com(quadros_do_atacar: int) -> ArteDaUnidade:
 	var animacoes := {}
-	var quantos := {"parado": 4, "andar": 6, "atacar": 3, "defender": 2, "morrer": 5}
+	var quantos := {"parado": 4, "andar": 6, "atacar": quadros_do_atacar, "defender": 2, "morrer": 5}
 	var y := 0
 	for nome in quantos:
 		var por_direcao := {}
@@ -22,7 +27,7 @@ func before_each() -> void:
 			por_direcao[direcao] = {"folha": 0, "x": 0, "y": y, "quadros": quantos[nome]}
 			y += 10
 		animacoes[nome] = por_direcao
-	arte = ArteDaUnidade.new({"celula": [10, 10], "pes": [5, 9], "altura_visivel": 8, "folhas": ["x.png"],
+	return ArteDaUnidade.new({"celula": [10, 10], "pes": [5, 9], "altura_visivel": 8, "folhas": ["x.png"],
 			"animacoes": animacoes})
 
 
@@ -115,6 +120,97 @@ func test_o_golpe_avanca_o_desenho_para_o_alvo_e_volta() -> void:
 			"meio")
 	assert_almost_eq(a.avanco_do_golpe(0.35), Vector2.ZERO, Vector2.ONE * 0.0001, "fim")
 	assert_eq(AnimacaoDaUnidade.AVANCO_DO_GOLPE, 0.25)
+
+
+## Num `atacar` comprido (10 quadros: 1 s) o golpe está desenhado nos primeiros quadros, e é neles
+## que o desenho avança: o pico em 0,15 s e de volta em `TEMPO_DO_AVANCO`, não no meio da animação.
+func test_num_atacar_comprido_o_avanco_acontece_no_comeco() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, -2), 20, 100.0)
+	assert_almost_eq(a.avanco_do_golpe(0.05), Vector2.ZERO, Vector2.ONE * 0.0001, "começo")
+	assert_almost_eq(a.avanco_do_golpe(0.2), Vector2(0, -AnimacaoDaUnidade.AVANCO_DO_GOLPE), Vector2.ONE * 0.0001,
+			"pico no golpe")
+	assert_almost_eq(a.avanco_do_golpe(0.35), Vector2.ZERO, Vector2.ONE * 0.0001, "de volta")
+	assert_almost_eq(a.avanco_do_golpe(0.55), Vector2.ZERO, Vector2.ONE * 0.0001, "meio da animação: parado")
+	assert_eq(AnimacaoDaUnidade.TEMPO_DO_AVANCO, 0.3)
+
+
+## Num `atacar` comprido, quem volta a andar depois do golpe (`TEMPO_DO_GOLPE`) anda: não desliza pelo
+## caminho na pose de ataque até o último quadro. Durante o golpe, e parada, continua no `atacar`.
+func test_andar_interrompe_o_atacar_comprido_depois_do_golpe() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, 2), 20, 100.0)
+	a.observar(0.3, Vector2(0.5, 0), Vector2.ZERO, 15, 100.0)
+	assert_eq(a.estado, E.ATACAR, "andando no meio do golpe: ainda golpeia")
+	a.observar(0.44, Vector2(0.8, 0), Vector2.ZERO, 13, 100.0)
+	assert_eq(a.estado, E.ATACAR, "0,39 s de golpe: ainda golpeia")
+	a.observar(0.45, Vector2(1, 0), Vector2.ZERO, 12, 100.0)
+	assert_eq(a.estado, E.ANDAR, "0,4 s de golpe e andando: anda")
+	assert_eq(a.direcao, LESTE)
+	assert_eq(AnimacaoDaUnidade.TEMPO_DO_GOLPE, 0.4)
+
+
+## Só interrompe quem se mexeu agora: quem deu um passo durante o golpe e já parou (ainda dentro de
+## `TEMPO_PARA_PARAR`) continua no `atacar` até o fim.
+func test_quem_ja_parou_nao_interrompe_o_atacar_comprido() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, 2), 20, 100.0)
+	a.observar(0.38, Vector2(0.5, 0), Vector2(0, 2), 14, 100.0)
+	a.observar(0.47, Vector2(0.5, 0), Vector2(0, 2), 12, 100.0)
+	assert_eq(a.estado, E.ATACAR, "parou há 0,09 s: não é andar")
+	assert_eq(a.quadro(0.47), 4)
+	a.observar(0.9, Vector2(0.5, 0), Vector2(0, 2), 3, 100.0)
+	assert_eq(a.estado, E.ATACAR)
+	assert_eq(a.quadro(0.9), 8)
+
+
+## Num `atacar` comprido (do tamanho do intervalo entre golpes) o `defender` só teria vez se o ataque
+## parasse: o dano que chega depois do golpe (`TEMPO_DO_GOLPE`) toca o `defender` no lugar do
+## preparo; o que chega durante o golpe não interrompe.
+func test_dano_depois_do_golpe_toca_defender_no_atacar_comprido() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, 2), 20, 100.0)
+	a.observar(0.3, Vector2.ZERO, Vector2(0, 2), 15, 90.0)
+	assert_eq(a.estado, E.ATACAR, "dano durante o golpe: segue golpeando")
+	a.observar(0.5, Vector2.ZERO, Vector2(0, 2), 11, 80.0)
+	assert_eq(a.estado, E.DEFENDER, "dano depois do golpe: defende")
+	assert_eq(a.quadro(0.5), 0)
+
+
+## Depois de interrompido (pelo `defender` ou pelo `andar`), o golpe seguinte recomeça o `atacar`.
+func test_golpe_seguinte_recomeca_o_atacar_depois_de_interrompido() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, 2), 20, 100.0)
+	a.observar(0.5, Vector2.ZERO, Vector2(0, 2), 11, 80.0)
+	assert_eq(a.estado, E.DEFENDER)
+	a.observar(0.6, Vector2.ZERO, Vector2(0, 2), 9, 80.0)
+	assert_eq(a.estado, E.DEFENDER, "o defender toca os 2 quadros dele")
+	a.observar(1.05, Vector2.ZERO, Vector2(0, 2), 20, 80.0)
+	assert_eq(a.estado, E.ATACAR)
+	assert_eq(a.quadro(1.05), 0)
+	a.observar(1.5, Vector2(1, 0), Vector2.ZERO, 11, 80.0)
+	assert_eq(a.estado, E.ANDAR)
+	a.observar(2.05, Vector2(1, 0), Vector2(0, 2), 20, 80.0)
+	assert_eq(a.estado, E.ATACAR)
+	assert_eq(a.quadro(2.05), 0)
+
+
+func test_parada_o_atacar_comprido_toca_ate_o_fim() -> void:
+	arte = _arte_com(10)
+	var a := _nova()
+	a.observar(0.05, Vector2.ZERO, Vector2(0, 2), 20, 100.0)
+	a.observar(0.6, Vector2.ZERO, Vector2(0, 2), 9, 100.0)
+	assert_eq(a.estado, E.ATACAR)
+	assert_eq(a.quadro(0.6), 5)
+	a.observar(1.0, Vector2.ZERO, Vector2(0, 2), 1, 100.0)
+	assert_eq(a.quadro(1.0), 9)
+	a.observar(1.06, Vector2.ZERO, Vector2(0, 2), 0, 100.0)
+	assert_eq(a.estado, E.PARADO)
 
 
 func test_golpe_sem_alvo_conhecido_avanca_para_onde_a_unidade_olha() -> void:

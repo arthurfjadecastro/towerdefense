@@ -20,3 +20,6 @@ var mira: int
 var espera: int
 ## Linha do inimigo que deu o último dano nela; -1 = nenhum. É por ela que a perda é contada.
 var linha_do_ultimo_dano := -1
+## Arqueiro de tropa em marcha com inimigo no raio neste passo: não anda, atira (pedido do John,
+## 12/12/2026, #264). Decidido a cada passo pelos `Arqueiros`.
+var atirando_parado := false

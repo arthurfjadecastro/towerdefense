@@ -32,6 +32,7 @@ extends GutTest
 # passo a passo fora do jogo, que reproduz a regra.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 var partida: Partida
@@ -89,7 +90,9 @@ func test_tres_seguidos_o_2o_e_bloqueado_pela_ajudante_e_o_3o_para_e_ataca() -> 
 	_ate_a_chamada(151)
 	assert_eq(b.presa, 0)
 	_ate_a_chamada(152)
-	assert_eq(b.presa, primeira.id, "B entra no raio antes do alcance da tropa")
+	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): a presa é a unidade com menos
+	# inimigos em cima; a 1ª bloqueia A e a 2ª só ajuda: B toma a 2ª (antes, a 1ª, pelo menor id).
+	assert_eq(b.presa, segunda.id, "B entra no raio antes do alcance da tropa")
 	assert_true(b.fora_da_rota)
 	assert_almost_eq(b.s, 6.55, 0.0001)
 	_ate_a_chamada(161)
@@ -373,8 +376,7 @@ func test_unidade_de_tropa_andando_nao_serve_de_presa() -> void:
 	# para o portão.
 	var ficha := Fabrica.inimigo()
 	ficha.raio = 5.0
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	var inimigo := _inimigo(ficha)
 	var no_raio := 0

@@ -123,11 +123,29 @@ func test_a_cavalaria_tambem_pisa_o_chao_com_a_folha_dela() -> void:
 			folhas.arte(FolhasDasUnidades.LADO_DO_INIMIGO, CAVALARIA).texturas[0])
 
 
-func test_avanco_em_u_e_multiplicado_pela_velocidade_da_ficha() -> void:
+# Mudou no #207 (decisão #240, opção C): o avanço é multiplicado pela velocidade de marcha, antes a
+# da ficha, depois a de marcha (aqui a da ficha: o inimigo não veio de um bloco).
+func test_avanco_em_u_e_multiplicado_pela_velocidade_de_marcha() -> void:
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.5), Vector3.ONE * 0.0001)
 	desenho.atualizar(_lista([_inimigo(2, 0, 5.0, INFANTARIA, 2.0)]), 0.5, 0.0)
 	assert_almost_eq(desenho.posicao_da_instancia(INFANTARIA, 0), Vector3(0, 0, -19.0), Vector3.ONE * 0.0001)
+
+
+# #207 (decisão #240, opção C): o adiantamento entre dois passos usa a velocidade de marcha, a do
+# bloco, não a da ficha. A cavalaria (1,5) de um bloco com infantaria marcha a 1,0 e é desenhada
+# alinhada com a infantaria; se o desenho adiantasse a 1,5, ela iria à frente e voltaria a cada passo.
+func test_a_cavalaria_de_bloco_misturado_e_adiantada_pela_velocidade_de_marcha() -> void:
+	const DO_BLOCO := 1.0
+	var infantaria := _inimigo(1, 0, 5.0, INFANTARIA, 1.0)
+	var cavalaria := _inimigo(3, 0, 5.0, CAVALARIA, 1.5)
+	infantaria.marchar_em_bloco(DO_BLOCO)
+	cavalaria.marchar_em_bloco(DO_BLOCO)
+	desenho.atualizar(_lista([infantaria, cavalaria]), 0.5, 0.0)
+	var z_da_infantaria := desenho.posicao_da_instancia(INFANTARIA, 0).z
+	var z_da_cavalaria := desenho.posicao_da_instancia(CAVALARIA, 0).z
+	assert_almost_eq(z_da_infantaria, -19.5, 0.0001)
+	assert_almost_eq(z_da_cavalaria, z_da_infantaria, 0.0001, "alinhadas ao longo da rota")
 
 
 func test_deslocamento_lateral_na_perpendicular_e_dentro_da_rota() -> void:
@@ -403,7 +421,9 @@ func _rodar_como_a_tela(partida: Partida, id: int, quadros: int) -> Array[Dictio
 func test_o_arqueiro_inimigo_parado_atirando_na_rota_nao_treme_nem_anda() -> void:
 	var partida := Partida.new(fase)
 	desenho.montar(partida.mapa, fase.largura_da_rota)
-	Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.na_rota(0, 10.0))
+	# Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): infantaria atingida agora vai até
+	# ele; antes duas infantarias, depois dois arqueiros (raio 3, ele fica fora: não contra-atacam).
+	Fabrica.tropa_parada(partida, Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]), Posicao.na_rota(0, 10.0))
 	var ficha := Fabrica.inimigo(1.0)
 	ficha.linha = ARQUEIRO
 	ficha.a_distancia = true

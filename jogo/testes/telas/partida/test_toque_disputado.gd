@@ -17,7 +17,7 @@ var _vp: SubViewport
 func _fase() -> FichaFase:
 	var grupos: Array[FichaGrupoDeOnda] = []
 	for rota in 3:
-		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota, 0.0, 1.0))
+		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
@@ -60,6 +60,15 @@ func _centro_da_torre(tela: TelaPartida, ponto: int) -> Vector2:
 						altura, torre.pos.y + fundo * DesenhoDeTorres.RAIO_DA_TORRE))
 				area = Rect2(canto, Vector2.ZERO) if primeiro else area.expand(canto)
 				primeiro = false
+	# Mudou em 12/12/2026, pedido do John (#264): o corpo da torre desenhada também conta, um sprite
+	# que sobe no "para cima" da câmera com o arqueiro acima do topo e a largura do desenho do nível.
+	# Antes, só a caixa do cilindro.
+	var camera := tela.vista.camera
+	var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
+	var cima := camera.global_basis.y * (DesenhoDeTorres.altura_do_nivel(torre.nivel) + DesenhoDeTorres.ARQUEIRO_ACIMA_DO_TOPO)
+	var lado := camera.global_basis.x * DesenhoDeTorres.meia_largura_desenhada(torre.nivel)
+	for canto in [chao - lado, chao + lado, chao - lado + cima, chao + lado + cima]:
+		area = area.expand(camera.unproject_position(canto))
 	return area.get_center()
 
 
@@ -191,7 +200,7 @@ func test_com_tropa_selecionada_o_toque_na_torre_com_outra_tropa_ao_lado_abre_o_
 	tela.tocar_no_mapa(_centro_da_torre(tela, 1))
 	assert_true(_card_aberto(tela), "abre o card da torre")
 	assert_eq(_ordens(tela), 0, "a ordem não é dada")
-	assert_eq(tela.tropa_selecionada, selecionada.id, "a seleção continua")
+	assert_eq(tela.tropa_selecionada, 0, "#200: o card tira a seleção")
 	assert_ne(ao_lado.id, selecionada.id)
 
 

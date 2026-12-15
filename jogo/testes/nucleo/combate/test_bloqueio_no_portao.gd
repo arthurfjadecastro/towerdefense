@@ -6,7 +6,7 @@ extends GutTest
 # 5 u nas duas. Inimigo e infantaria de teste: raio 3, 0,05 u por passo. O inimigo nasce em s = 0
 # antes da chamada 1 e anda depois da etapa de bloqueio: na chamada k o bloqueio vê
 # s = 0,05 × (k − 1).
-# Tropa comprada sem mover a bandeira: o ponto de defesa é o portão. A distância a pé do portão a um
+# Tropa comprada e não mandada: o ponto de defesa é o portão. A distância a pé do portão a um
 # inimigo dentro do círculo é a distância em linha reta: ≤ 3 quando falta 3 u ou menos até o portão.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")

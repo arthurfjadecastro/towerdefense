@@ -16,7 +16,7 @@ const NOMES_DAS_LINHAS := {
 ## Um tamanho de pixel só para todas as unidades: o que dá à infantaria de Troia esta altura visível,
 ## em unidades de mapa. As outras saem do tamanho da própria arte (a cavalaria, maior).
 const ALTURA_DA_INFANTARIA := 1.8
-## A altura visível da infantaria de Troia quando a folha dela falta (a da arte de 2026-12-08).
+## A altura visível da infantaria de Troia quando a folha dela falta (a da arte atual).
 const ALTURA_VISIVEL_DE_RESERVA := 46.0
 
 static var _padrao: FolhasDasUnidades

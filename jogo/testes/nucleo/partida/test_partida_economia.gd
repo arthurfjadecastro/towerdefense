@@ -12,12 +12,8 @@ var eventos: Array[Evento]
 
 func before_each() -> void:
 	inimigo = Fabrica.inimigo()
-	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)], 10.0))
 	eventos = []
-
-
-func _onda_b_sem_atraso() -> FichaOnda:
-	return Fabrica.onda([Fabrica.grupo(inimigo, 2, 1, 0.0, 1.0)])
 
 
 func _partida_sem_ondas() -> void:
@@ -63,7 +59,7 @@ func test_renda_conta_a_partir_do_passo_da_chamada() -> void:
 
 
 func test_renda_vem_da_ficha_da_fase() -> void:
-	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)], 10.0)
 	fase.renda_de_comida_por_segundo = 3
 	fase.renda_de_ouro_por_segundo = 0
 	partida = Partida.new(fase)
@@ -247,7 +243,7 @@ func test_premio_depois_da_ultima_onda_comecar_e_zero() -> void:
 
 
 func test_antecipar_em_cadeia_com_tres_ondas() -> void:
-	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso(), Fabrica.onda_a(inimigo)], 10.0))
+	partida = Partida.new(Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo), Fabrica.onda_a(inimigo)], 10.0))
 	partida.chamar_primeira_onda()
 	assert_eq(partida.antecipar_onda(), Recusa.NENHUMA)
 	assert_eq(partida.economia.comida, 1013, "renda 10 + extra 3")
@@ -350,7 +346,7 @@ func test_renda_em_pausa_por_quadros_e_zero() -> void:
 
 
 func test_dado_negativo_nao_mexe_no_saldo_nem_no_registro() -> void:
-	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)], 10.0)
 	fase.renda_de_comida_por_segundo = -2
 	fase.renda_de_ouro_por_segundo = -2
 	partida = Partida.new(fase)
@@ -362,11 +358,11 @@ func test_dado_negativo_nao_mexe_no_saldo_nem_no_registro() -> void:
 
 
 func test_premio_nunca_e_negativo() -> void:
-	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), _onda_b_sem_atraso()], 10.0)
+	var fase := Fabrica.fase_com_ondas([Fabrica.onda_a(inimigo), Fabrica.onda_b(inimigo)], 10.0)
 	fase.renda_de_comida_por_segundo = -2
 	fase.renda_de_ouro_por_segundo = -2
 	fase.extra_da_antecipacao = -0.1
 	# 180 passos pulados numa janela de 200 passos (o último número é a janela, não a espera).
-	var premio := Premio.de_antecipar(fase, _onda_b_sem_atraso(), 180, 200)
+	var premio := Premio.de_antecipar(fase, Fabrica.onda_b(inimigo), 180, 200)
 	assert_eq(premio.comida, 0)
 	assert_eq(premio.ouro, 0)

@@ -3,6 +3,7 @@ extends GutTest
 # Infantaria de teste: velocidade 1, velocidade base 1 → 0,05 u por passo.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 
 var partida: Partida
 
@@ -42,8 +43,7 @@ func test_inimigo_nasce_livre_e_sem_espera() -> void:
 
 
 func test_andando_as_unidades_acompanham_o_bloco_ate_a_chegada() -> void:
-	partida.mover_bandeira(Vector2(0, -15))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -15)), Recusa.NENHUMA)
 	var tropa := partida.tropas.em_campo[0]
 	# Do portão (0,0) até rota 0, s = 10: 5 u no castelo + 10 u de rota = 15 u = 300 passos.
 	for n in 300:

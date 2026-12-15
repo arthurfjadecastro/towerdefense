@@ -27,42 +27,60 @@ func test_o_raio_e_um_disco_translucido_no_chao() -> void:
 	var disco: MeshInstance3D = desenho.get_node("Raio")
 	assert_eq(disco.position.x, 3.0)
 	assert_eq(disco.position.z, -4.0)
-	assert_gt(disco.position.y, 0.012, "acima do círculo do castelo")
+	assert_gt(disco.position.y, VistaDoMapa.Y_DA_BORDA_DO_CASTELO, "acima da área do castelo e da borda dela")
 	var material := disco.material_override as StandardMaterial3D
-	assert_eq(material.albedo_color, Color(1, 1, 1, 0.22))
+	# O véu é o miolo da malha (com o aro, #255), a cor por vértice.
+	assert_true(ContornoEscuro.cor_do_miolo(disco.mesh).is_equal_approx(ContornoEscuro.em_8_bits(Color(1, 1, 1, 0.22))))
 	assert_eq(material.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED)
 	assert_ne(material.transparency, BaseMaterial3D.TRANSPARENCY_DISABLED)
 
 
-func test_o_caminho_vira_uma_faixa_de_0_4_entre_os_pontos() -> void:
+## Mudou em 12/12/2026, pedido do John (#264): o caminho é tracejado, não uma faixa amarela; antes uma
+## faixa amarela translúcida de 0,4 por trecho, depois traços brancos de `TRACO_DO_CAMINHO` com vãos de
+## `VAO_DO_CAMINHO`, seguindo os trechos.
+func test_o_caminho_e_tracejado_em_branco_ao_longo_dos_pontos() -> void:
 	var pontos := PackedVector2Array([Vector2(0, -7), Vector2(0, -5), Vector2(-5, 0)])
 	desenho.mostrar_caminho(pontos)
 	assert_true(desenho.caminho_visivel())
 	assert_eq(desenho.pontos_do_caminho(), pontos)
-	var faixas: Array[MeshInstance3D] = []
-	for filho in desenho.get_node("Caminho").get_children():
-		if filho.visible and filho.name.begins_with("Faixa"):
-			faixas.append(filho)
-	assert_eq(faixas.size(), 2)
-	assert_almost_eq((faixas[0].mesh as BoxMesh).size, Vector3(0.4, 0.02, 2.0), Vector3.ONE * 0.001)
-	assert_almost_eq(faixas[0].position.x, 0.0, 0.001)
-	assert_almost_eq(faixas[0].position.z, -6.0, 0.001)
-	assert_eq((faixas[0].material_override as StandardMaterial3D).albedo_color, Color(1, 0.9, 0.2, 0.8))
+	var tracos := _tracos_visiveis()
+	var comprimento := 2.0 + Vector2(0, -5).distance_to(Vector2(-5, 0))
+	var passo := DesenhoDaSelecao.TRACO_DO_CAMINHO + DesenhoDaSelecao.VAO_DO_CAMINHO
+	assert_eq(tracos.size(), floori((comprimento + DesenhoDaSelecao.VAO_DO_CAMINHO) / passo), "um traço a cada traço e vão")
+	var caixa := tracos[0].mesh.get_aabb()
+	assert_almost_eq(caixa.size.z, DesenhoDaSelecao.TRACO_DO_CAMINHO + 2.0 * ContornoEscuro.LARGURA, 0.001, "o traço e o contorno das pontas, sem escala")
+	assert_eq(tracos[0].scale, Vector3.ONE)
+	assert_almost_eq(tracos[0].position.x, 0.0, 0.001, "o primeiro no primeiro trecho")
+	assert_almost_eq(tracos[0].position.z, -7.0 + DesenhoDaSelecao.TRACO_DO_CAMINHO / 2.0, 0.001)
+	var miolo := ContornoEscuro.cor_do_miolo(tracos[0].mesh)
+	assert_true(miolo.is_equal_approx(ContornoEscuro.em_8_bits(DesenhoDaSelecao.COR_DO_CAMINHO)), "o branco do traço")
+	assert_gt(miolo.b, 0.9, "não é amarelo")
+	for traco in tracos:
+		var no_mapa := Vector2(traco.position.x, traco.position.z)
+		var perto := minf(Geometry2D.get_closest_point_to_segment(no_mapa, pontos[0], pontos[1]).distance_to(no_mapa),
+				Geometry2D.get_closest_point_to_segment(no_mapa, pontos[1], pontos[2]).distance_to(no_mapa))
+		assert_lt(perto, 0.001, "cada traço em cima do caminho")
 
 
 func test_esconder_o_caminho_e_mostrar_outro_menor_reaproveita_as_pecas() -> void:
-	desenho.mostrar_caminho(PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(3, 0)]))
-	desenho.mostrar_caminho(PackedVector2Array([Vector2(0, 0), Vector2(5, 0)]))
-	var visiveis := 0
-	for filho in desenho.get_node("Caminho").get_children():
-		if filho.visible and filho.name.begins_with("Faixa"):
-			visiveis += 1
-	assert_eq(visiveis, 1)
+	desenho.mostrar_caminho(PackedVector2Array([Vector2(0, 0), Vector2(10, 0)]))
+	var antes := desenho.get_node("Caminho").get_child_count()
+	desenho.mostrar_caminho(PackedVector2Array([Vector2(0, 0), Vector2(3, 0)]))
+	assert_eq(desenho.get_node("Caminho").get_child_count(), antes, "nenhuma peça nova")
+	assert_lt(_tracos_visiveis().size(), antes)
 	desenho.esconder_caminho()
 	assert_false(desenho.caminho_visivel())
 	assert_eq(desenho.pontos_do_caminho().size(), 0)
 	for filho in desenho.get_node("Caminho").get_children():
 		assert_false(filho.visible)
+
+
+func _tracos_visiveis() -> Array[MeshInstance3D]:
+	var tracos: Array[MeshInstance3D] = []
+	for filho in desenho.get_node("Caminho").get_children():
+		if filho.visible and filho.name.begins_with("Faixa"):
+			tracos.append(filho)
+	return tracos
 
 
 func test_caminho_de_um_ponto_so_nao_aparece() -> void:

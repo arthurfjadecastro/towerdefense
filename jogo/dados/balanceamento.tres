@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="FichaBalanceamento" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_balanceamento.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+vida_dos_inimigos = 1.0
+ataque_dos_inimigos = 1.0
+defesa_dos_inimigos = 1.0
+comida_do_abate = 0.702
+ouro_do_abate = 0.75
+vida_das_tropas = 1.0
+ataque_das_tropas = 1.0
+defesa_das_tropas = 1.0
+custo_das_tropas = 1.0
+ataque_da_torre = 1.0
+raio_da_torre = 1.0
+custo_da_torre = 1.0
+minimo_de_unidades_por_tropa = 2
+maximo_de_unidades_por_tropa = 10

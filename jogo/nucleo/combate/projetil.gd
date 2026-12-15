@@ -5,6 +5,9 @@ extends RefCounted
 ## Crescente a partir de 1, na ordem de lançamento.
 var id: int
 var pos: Vector2
+## De onde saiu (o ponto de quem atirou, no lançamento). Só para a tela (#264): o arco do voo de toda
+## flecha, e a da torre saindo do arqueiro do topo.
+var origem: Vector2
 ## De que lado é o alvo: um inimigo (flecha da torre e do arqueiro do jogador) ou uma unidade do
 ## jogador (flecha do arqueiro inimigo).
 var lado_do_alvo := FichaUnidade.Lado.INIMIGO

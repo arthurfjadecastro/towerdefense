@@ -2,7 +2,7 @@ class_name Evento
 extends RefCounted
 ## Coisa que aconteceu na partida, para a tela contar. A tela só lê; nada aqui muda a regra.
 
-enum Tipo { INIMIGO_ENTROU, INIMIGO_CHEGOU, FIM_DE_FASE, ONDA_COMECOU, ONDA_ANTECIPADA, INIMIGO_MORREU, TROPA_CRIADA, TROPA_CHEGOU, UNIDADE_MORREU, TROPA_ELIMINADA, TORRE_CONSTRUIDA, TORRE_EVOLUIDA, UNIDADE_ATINGIDA_DE_LONGE }
+enum Tipo { INIMIGO_ENTROU, INIMIGO_CHEGOU, FIM_DE_FASE, ONDA_COMECOU, ONDA_ANTECIPADA, INIMIGO_MORREU, TROPA_CRIADA, TROPA_CHEGOU, UNIDADE_MORREU, TROPA_ELIMINADA, TORRE_CONSTRUIDA, TORRE_EVOLUIDA, UNIDADE_ATINGIDA_DE_LONGE, TROPA_JUNTADA }
 
 var tipo: Tipo
 ## Passo da partida em que aconteceu.
@@ -20,5 +20,6 @@ var rota: int = -1
 ## atirador (0 se já não existe) e `rota` a rota dele; `tropa` é a tropa da unidade, guardada aqui
 ## porque a unidade pode já ter morrido quando a tela lê o evento.
 var valor: int
-## UNIDADE_ATINGIDA_DE_LONGE: id da tropa da unidade atingida; 0 nos outros.
+## UNIDADE_ATINGIDA_DE_LONGE: id da tropa da unidade atingida; TROPA_JUNTADA (#264): id da tropa que
+## saiu de campo, com `valor` o id da que ficou com as unidades dela; 0 nos outros.
 var tropa: int

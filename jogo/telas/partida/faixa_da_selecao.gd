@@ -27,5 +27,5 @@ func montar(dono: Node) -> void:
 	texto.visible = false
 	texto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A tropa em marcha acrescenta o estado ao texto: se não cabe numa linha, vai para a segunda (a
-	# faixa cresce para cima, dentro da área que a tela reserva) em vez de ser cortada.
+	# faixa cresce para cima) em vez de ser cortada.
 	texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

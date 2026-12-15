@@ -39,6 +39,11 @@ func _inimigo(id: int, s: float, defesa: float = 0.0) -> Inimigo:
 	inimigo.rota = 0
 	inimigo.s = s
 	inimigo.vida = inimigo.ficha.vida
+	# Desde 12/12/2026 (#264, força por onda) o inimigo guarda a vida máxima, o ataque e a defesa com
+	# que nasceu; criado à mão, recebe os da ficha.
+	inimigo.vida_maxima = inimigo.ficha.vida
+	inimigo.ataque = inimigo.ficha.ataque
+	inimigo.defesa = defesa
 	inimigos.append(inimigo)
 	return inimigo
 

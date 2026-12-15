@@ -1,5 +1,5 @@
 extends GutTest
-# Ajuda (GDD §11.3, "concentrar vários no mesmo alvo"): depois dos bloqueios do passo, cada
+# Ajuda (GDD §11.3; desde 14/12/2026, #264, distribuída entre os bloqueados): depois dos bloqueios do passo, cada
 # unidade corpo a corpo livre de tropa parada no ponto que tem ao alcance um inimigo já bloqueado
 # passa a bater nele sem virar a bloqueadora. O inimigo bloqueado bate só no bloqueador.
 #
@@ -15,6 +15,7 @@ extends GutTest
 #   pelo golpe da bloqueadora. No um contra um morreria no 10º golpe, na 180 + 9 × 20 = 360.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
 const Ajuda := preload("res://testes/apoio/ajuda.gd")
 
 const BLOQUEIO := 141
@@ -104,7 +105,9 @@ func test_morto_o_inimigo_as_tres_voltam_aos_lugares() -> void:
 	Ajuda.assert_pontos(self, PackedVector2Array([tropa.unidades[0].pos, tropa.unidades[1].pos, tropa.unidades[2].pos]), [Vector2(1, -15), Vector2(0, -15), Vector2(-1, -15)])
 
 
-func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_ajudam_o_mais_avancado() -> void:
+## Mudou em 14/12/2026, pedido do John (#264, combate distribuído): as que sobram ajudam o bloqueado com
+## menos atacantes (empate, o mais avançado); antes, as duas iam no mais avançado.
+func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_se_dividem() -> void:
 	var quatro := Fabrica.lista([Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria(), Fabrica.infantaria()])
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, quatro)
 	var atras := _inimigo()
@@ -117,8 +120,8 @@ func test_dois_inimigos_e_quatro_infantarias_as_que_sobram_ajudam_o_mais_avancad
 	Ajuda.rodar(partida, 1)
 	assert_eq(na_frente.bloqueador, tropa.unidades[1].id)
 	assert_eq(atras.bloqueador, tropa.unidades[2].id)
-	assert_eq(tropa.unidades[0].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
-	assert_eq(tropa.unidades[3].alvo, na_frente.id, "a que sobra ajuda o mais avançado")
+	assert_eq(tropa.unidades[0].alvo, na_frente.id, "a primeira que sobra: empate, o mais avançado")
+	assert_eq(tropa.unidades[3].alvo, atras.id, "a segunda: o que tem menos atacantes")
 
 
 func test_arqueiros_nao_viram_ajudantes() -> void:
@@ -127,9 +130,12 @@ func test_arqueiros_nao_viram_ajudantes() -> void:
 	var inimigo := _inimigo()
 	inimigo.s = 8.0
 	Ajuda.rodar(partida, 1)
-	# Em (0,-17): as infantarias em x = 1,5 e 0,5; bloqueia a de x = 0,5 e a outra ajuda.
-	assert_eq(inimigo.bloqueador, tropa.unidades[1].id)
-	assert_eq(tropa.unidades[0].alvo, inimigo.id)
+	# Mudou em 12/12/2026, pedido do John (#264): no bloco as infantarias ficam na frente, em
+	# (±0,5;-15), e os arqueiros atrás. As duas empatam na distância e bloqueia a de menor id, a
+	# primeira; a outra ajuda. Antes, os quatro lado a lado: as infantarias em x = 1,5 e 0,5, e
+	# bloqueava a de x = 0,5, a segunda.
+	assert_eq(inimigo.bloqueador, tropa.unidades[0].id)
+	assert_eq(tropa.unidades[1].alvo, inimigo.id)
 	assert_eq(tropa.unidades[2].alvo, 0, "arqueiro não ajuda corpo a corpo")
 	assert_eq(tropa.unidades[3].alvo, 0, "arqueiro não ajuda corpo a corpo")
 
@@ -142,8 +148,7 @@ func test_tropa_andando_nao_ajuda_e_passa_pelo_bloqueado() -> void:
 	# da travessia e 20 de rota, 400 chamadas; ela passa pelo bloqueado perto da 360 sem ajudar e
 	# chega na 400, quando ele já morreu.
 	var parada := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [Fabrica.infantaria()])
-	partida.mover_bandeira(Vector2(0, -20))
-	partida.comprar_tropa(Fabrica.duas_infantarias())
+	assert_eq(TropaNoPonto.comprar_e_mandar(partida, Fabrica.duas_infantarias(), Vector2(0, -20)), Recusa.NENHUMA)
 	var andando := partida.tropas.em_campo[1]
 	var inimigo := _inimigo()
 	_ate_a_chamada(BLOQUEIO)
