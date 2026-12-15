@@ -2,7 +2,7 @@
 
 Nov 26, 2026 · @John
 
-Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio). Em 06/12/2026 entrou a mudança pedida pelo John na issue #166 (compra da tropa: botão Confirmar e tropa esperando no portão). Em 13/12/2026 entrou a mudança pedida pelo John na issue #264 (60 segundos entre ondas, antes 75).
+Atualizado em 05/12/2026 com as decisões dos pedidos #67 (ondas, sinalizador e antecipação), #58 e #68 (2ª evolução da torre), #64, #65, #66, #128 e #129 (combate), #142, #143, #145 e #156 (ordem de mover), #146 (arqueiro alcançado), #147 (duração da fase), #148 (torre), #149 (raio mostrado na seleção), #69 (pausa tática), #83 e #84 (portão e vitória), #92 e #135 (presets) e #105 (bloqueio). Em 06/12/2026 entrou a mudança pedida pelo John na issue #166 (compra da tropa: botão Confirmar e tropa esperando no portão). Em 13/12/2026 entrou a mudança pedida pelo John na issue #264 (60 segundos entre ondas, antes 75). Em 15/12/2026 entrou tudo o que foi decidido na versão em teste do Marco 1 até a versão base de teste (57fbca9): Marco 1 sem bandeira, sem presets e sem renda por tempo; compra pelo Comprar tropa; arrasto, ordem de ataque, junção de tropas e contra-ataque; arqueiros que atiram em marcha; combate e mira distribuídos; ondas em blocos; 7 pontos de torre e o balanceamento da praia. A seção 22 lista cada mudança e onde ela está.
 
 Documento único com as definições do jogo até 26/11/2026. Itens marcados como **Pendente** ainda não foram decididos; valores marcados como **ponto de partida** serão ajustados no teste.
 
@@ -41,10 +41,10 @@ O MVP testa o núcleo: movimentação, disposição do mapa e das torres, funcio
 
 ### 2.2 O que entra
 
-- **Fase:** a praia de Troia, com 12 a 13 minutos, 10 ondas e 3 rotas. As ondas não usam necessariamente as três rotas ao mesmo tempo.
+- **Fase:** a praia de Troia, com 10 a 11 minutos, 10 ondas e 3 rotas. As ondas não usam necessariamente as três rotas ao mesmo tempo.
 - **Inimigos:** só fracos, com níveis (o mesmo inimigo fica mais resistente nas ondas finais). Espelham infantaria, arqueiro e cavalaria. Cada um tira 1 vida do castelo.
 - **Castelo:** três eras (nomes provisórios), pagas com Ouro.
-- **Tropas:** infantaria, cavalaria e arqueiros, com evoluções fixas (sem a ramificação final). Tropas de 2 a 10 unidades, controle coletivo, bloco único, botão Repetir última tropa e presets por faixa de recurso.
+- **Tropas:** infantaria, cavalaria e arqueiros, com evoluções fixas (sem a ramificação final). Tropas de 2 a 10 unidades, controle coletivo, bloco único, botão Repetir última tropa e presets por faixa de recurso. No Marco 1 não há presets (decisão do John, #221) nem bandeira (#252).
 - **Herói:** Heitor, sem nenhuma habilidade (nem ativa nem passiva), respawn de 60 segundos pago com Favor.
 - **Deus:** nenhum. O retorno de Comida por unidade morta fica no padrão de 15%.
 - **Torre:** um tipo, com 2 flechas por disparo (3 depois da 2ª evolução), em pontos fixos.
@@ -65,7 +65,7 @@ Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo her�
 - Regras de mapa: tamanho dos raios, posição dos pontos de torre, comprimento das rotas.
 - Dano e alcance da torre.
 - Interface mínima: painel do castelo, cartas, HUD, sinalizador e pausas.
-- Bandeira de ponto de encontro: posição inicial e área de toque.
+- Bandeira de ponto de encontro: posição inicial e área de toque. No Marco 1 não há bandeira; falta decidir se ela sai também do MVP (#260).
 
 ### 2.5 Critério de sucesso
 
@@ -77,7 +77,7 @@ O núcleo passa se a testadora pedir para jogar de novo sem sugestão, souber ex
 - **Motor:** Godot.
 - **Plataforma:** celular e tablet; só Android no início, iOS depois.
 - **Conexão:** offline até o lançamento; online obrigatório em produção. Se a conexão cair, o jogo pausa e oferece continuar.
-- **Arte:** há algumas artes; o estilo final não está fechado.
+- **Arte:** o Marco 1 já tem o mapa pintado da praia com água animada, seis unidades animadas em 8 direções, três torres, flechas com voo em arco e impacto; o estilo final não está fechado.
 - **Construção do combate em duas etapas:** primeiro uma versão mínima (um bloqueio por inimigo), depois a completa, com redistribuição e sobreposição de raios.
 
 ## 3. Estrutura da partida
@@ -140,18 +140,21 @@ Três recursos dentro da partida, que zeram ao fim da fase.
 | Castelo para a 3ª era | 800 de Ouro |
 | Saldo inicial | 1.000 de Ouro e 1.000 de Comida |
 
-O custo da tropa é a soma das unidades. O saldo inicial, o número de torres e o de rotas variam por fase; os valores acima servem para o primeiro teste (outro exemplo: 500 de Ouro).
+**No Marco 1 não há renda por tempo** (decisão do John, #208): Comida e Ouro vêm só do saldo inicial, dos abates e do retorno por unidade morta. O mecanismo continua no jogo, com valor zero.
+
+O custo da tropa é a soma das unidades. Na praia do Marco 1, o saldo inicial é 1.229 de Comida e 750 de Ouro. O saldo inicial, o número de torres e o de rotas variam por fase; os valores acima servem para o primeiro teste (outro exemplo: 500 de Ouro).
 
 ### 4.2 Abate e renda
 
 - **Inimigo fraco:** 15 a 20 de Comida e 8 a 10 de Ouro. O Ouro é baixo de propósito, para ser disputado entre torre, era e evolução.
 - **Inimigo forte:** 3 vezes o fraco (45 a 60 de Comida, 24 a 30 de Ouro). Elites e chefes dão recompensa maior (valores pendentes).
 - O ganho por abate cresce conforme a onda.
-- **Renda por tempo:** 1 de Comida e 1 de Ouro por segundo, a partir do momento em que o jogador chama a primeira onda.
+- **Renda por tempo:** 1 de Comida e 1 de Ouro por segundo, a partir do momento em que o jogador chama a primeira onda. No Marco 1, zero.
+- **Na praia do Marco 1 (versão base de teste):** o abate rende 70,2% da Comida e 75% do Ouro da ficha do inimigo. A partir da 7ª onda, a Comida do abate cresce 5% por onda, somado: +5% na 7ª, +10% na 8ª, +15% na 9ª e +20% na 10ª. Esses ajustes gerais ficam num arquivo de balanceamento só.
 
 ### 4.3 Antecipação
 
-Ao antecipar, o jogador recebe na hora a renda do tempo pulado (inclusive o Favor) mais um extra de até 10% do que a onda rende em abates. O extra é proporcional ao tempo antecipado, contado dentro da janela de 15 segundos em que o sinalizador aparece: máximo logo que o sinalizador aparece, que é mais difícil, e perto de zero no fim da janela.
+Ao antecipar, o jogador recebe na hora a renda do tempo pulado (inclusive o Favor) mais um extra de até 10% do que a onda rende em abates. O extra é proporcional ao tempo antecipado, contado dentro da janela de 15 segundos em que o sinalizador aparece: máximo logo que o sinalizador aparece, que é mais difícil, e perto de zero no fim da janela. No Marco 1, sem renda por tempo, antecipar paga só o extra.
 
 ### 4.4 Retorno por unidade morta
 
@@ -176,9 +179,10 @@ Cada unidade que morre devolve 15% do seu custo em Comida, por unidade, na hora.
 
 - O jogador escolhe unidades nas cartas e monta a tropa. Durante a montagem o saldo não muda: a tela mostra o custo acumulado, abatido só ao confirmar.
 - Uma carta fica vermelha quando o saldo não cobre o acumulado mais ela. O botão Confirmar só habilita com 2 unidades (máximo 10).
+- **No Marco 1:** a montagem tem 10 lugares e o botão de compra é o **Comprar tropa**, com o preço; o Repetir carrega a última composição na montagem, e a compra é pelo Comprar tropa. Toda tropa comprada vai para a frente do portão e espera ali até receber uma ordem.
 - A compra é instantânea: ao confirmar, a tropa sai do castelo e vai para a bandeira. Com a bandeira no lugar inicial (o portão), a tropa vai para a frente do portão e espera ali; depois o jogador toca nela e a encaminha para uma rota. Com a bandeira marcada em outro ponto, a tropa vai sozinha para a bandeira.
 - **Repetir última tropa:** um botão recompra a última composição.
-- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. O que ele salva fica guardado no aparelho, e a próxima partida já começa com os presets que ele salvou. Na partida: castelo, preset, confirmar. O botão é o Confirmar, com o preço da tropa; o destino aparece junto dele, por exemplo "A tropa vai para a bandeira, na rota A".
+- **Presets por faixa de recurso:** há lugares para pouco, médio e muito recurso, que começam vazios: o jogador monta e salva os seus. O que ele salva fica guardado no aparelho, e a próxima partida já começa com os presets que ele salvou. Na partida: castelo, preset, confirmar. O botão é o Confirmar, com o preço da tropa; o destino aparece junto dele, por exemplo "A tropa vai para a bandeira, na rota A". Os presets estão fora do Marco 1 (#221) e guardados para depois (#227).
 - **Sem reforço:** uma tropa incompleta não é completada; o jogador produz outra.
 - **Sem teto de tropas no mapa:** a Comida é o limite natural.
 
@@ -186,18 +190,24 @@ Cada unidade que morre devolve 15% do seu custo em Comida, por unidade, na hora.
 
 Há uma única bandeira (o estandarte), definida no painel do castelo e visível no mapa. Tudo o que for produzido vai para ela. Bandeira esquecida numa rota calma é erro de estratégia do jogador, sem aviso automático.
 
+**No Marco 1 não há bandeira** (decisão do John, #252): toda tropa comprada espera na frente do portão. Se a bandeira sai também do MVP está em aberto (#260).
+
 ### 5.3 Comando e movimento
 
 - Tocar na tropa e depois no mapa mostra o caminho e a move.
+- **Arrasto:** apertar numa tropa e arrastar mostra a linha da tropa até o dedo. Soltar no chão manda a tropa para lá; soltar no castelo, para o portão; soltar na barra do topo ou fora do chão cancela.
+- **Ordem de ataque:** no arrasto, com o dedo sobre um inimigo, aparecem espadas cruzadas e um anel vermelho nele; soltar é ordem de ataque. Com uma tropa selecionada, tocar num inimigo também ataca. A tropa vai pelas rotas até o ponto de encontro, calculado na hora da ordem: no corpo a corpo, onde os dois chegam juntos; só com arqueiros, onde o inimigo entra no raio. No ponto, o bloqueio começa pelo alvo; morto o alvo, a tropa fica onde a luta terminou.
+- **Junção de tropas:** arrastar uma tropa sobre outra parada no ponto dela mostra dois anéis dourados unidos; soltar manda a tropa até a outra, e ao chegar as unidades passam para ela, sem limite de unidades. Soltar ao lado só move. Uma nova ordem, ou a outra tropa morta ou movida, desfaz a junção. Tocar em outra tropa só troca a seleção.
+- **Caminho da marcha:** só aparece com a tropa em marcha selecionada, tracejado, de onde ela está até o destino.
 - **Controle coletivo:** não há movimento individual enquanto a tropa tiver 2 ou mais unidades.
 - **Área de movimento:** a tropa pode ir a qualquer ponto das rotas e ao raio do castelo. Ficar perto de uma torre é vantagem, não regra.
 - **Ponto de defesa:** o lugar para onde o jogador mandou a tropa. Depois de cada combate, ela volta para lá.
-- **No caminho:** a ordem do jogador é inviolável. A tropa enviada vai até o destino sem parar, mesmo que haja inimigo no trajeto. O inimigo que ela não barrar não é bloqueado e segue para o castelo: cabe ao jogador escolher o lugar e o movimento da tropa. Enquanto anda, a tropa não ataca e não é atacada por ninguém; só a flecha que já estava no ar ainda acerta. As torres são exceção: continuam atirando nos inimigos enquanto a tropa passa. Chegando ao destino, ela ataca quem estiver dentro do raio.
-- **No MVP, a tropa anda em bloco único.** Formações e postura ficam para depois (seção 20).
+- **No caminho:** a ordem do jogador é inviolável. A tropa enviada vai até o destino sem parar, mesmo que haja inimigo no trajeto. O inimigo que ela não barrar não é bloqueado e segue para o castelo: cabe ao jogador escolher o lugar e o movimento da tropa. Enquanto anda, o corpo a corpo da tropa não ataca e não é atacado; só a flecha que já estava no ar ainda acerta. As torres continuam atirando nos inimigos enquanto a tropa passa. **Arqueiros em marcha (Marco 1):** o arqueiro da tropa em marcha para e atira assim que um inimigo entra no raio, e a tropa segue; o arqueiro inimigo também atira nas unidades em marcha que estiverem no raio dele. Chegando ao destino, ela ataca quem estiver dentro do raio.
+- **No MVP, a tropa anda em bloco único.** Formações e postura ficam para depois (seção 20). No bloco, cada linha fica nas suas fileiras: cavalaria na frente, infantaria no meio e arqueiros atrás.
 
 ### 5.4 Posição e identificação
 
-- **Sem sobreposição:** se já há uma tropa no ponto, a próxima fica ao lado, acima ou abaixo, em fileiras. Cada tropa tem área de toque própria e continua bloqueando mesmo deslocada para o lado.
+- **Sem sobreposição:** se já há uma tropa no ponto, a próxima fica ao lado, acima ou abaixo, em fileiras. Cada tropa tem área de toque própria e continua bloqueando mesmo deslocada para o lado. Numa rota estreita, as vagas ficam em fila na própria rota, seguindo o caminho; as que não cabem antes do fim da rota seguem no campo aberto do castelo, no caminho até o portão, sem passar dele.
 - **Porta-estandarte:** cada tropa tem um membro com uma bandeira que mostra o emblema do tipo, sempre visível. Isso garante a leitura também para quem tem daltonismo.
 - **Cores:** a cor-base indica o tipo (cavalaria vermelho, arqueiros verde, infantaria laranja, mista com tom próprio), e cada tropa recebe um tom único enquanto estiver no mapa. A forma final depende da arte.
 
@@ -219,7 +229,7 @@ O inimigo corpo a corpo excedente não segue a rota: para e ataca qualquer unida
 | --- | --- |
 | Infantaria | 1; passa a 2 na última evolução |
 | Cavalaria | 1; passa a 2 na última evolução |
-| Arqueiro | 0; só bloqueia se for alcançado, mantendo ataque e intervalo. Alcançado, vira o bloqueador daquele inimigo, que passa a contar como bloqueado. A penalidade é morrer rápido |
+| Arqueiro | 0; só bloqueia se for alcançado e a tropa dele não tiver mais corpo a corpo vivo, mantendo ataque e intervalo. Alcançado, vira o bloqueador daquele inimigo, que passa a contar como bloqueado. Com corpo a corpo vivo na tropa, o inimigo que o alcança bate nele sem ser bloqueado, e ele segue atirando. A penalidade é morrer rápido |
 | Herói | 2; 3 como possível evolução ou item |
 
 ### 5.7 Evolução de tropas
@@ -288,7 +298,8 @@ Recuperação de vida (depois do MVP): o herói recupera vida aos poucos, coisa 
 
 ## 9. Torres
 
-- Construídas só em pontos fixos ao longo das rotas, cerca de 3 a 4 por fase (varia por fase). Custam 300 de Ouro.
+- Construídas só em pontos fixos ao longo das rotas, junto à borda da rota (varia por fase). A praia do Marco 1 tem 7 pontos, dois ou três por rota. Custam 300 de Ouro.
+- **Na praia do Marco 1:** a torre lança 2 flechas de 11,25 de ataque, com raio 6,75; a 1ª evolução passa a 14,25 e 7,875; a 2ª dá a terceira flecha. No topo da torre há um arqueiro por flecha do disparo, e cada flecha sai de um deles.
 - Pode-se construir num ponto de rota ainda fechada, como risco de decisão.
 - **Torre x arqueiros:** a torre não exige recompra e ataca mais rápido, porque lança mais de uma flecha por disparo (duas; três na 2ª evolução). O intervalo entre os disparos não precisa ser menor que o do arqueiro.
 - **Disparo:** várias flechas em sequência; a torre do MVP começa com 2 flechas por disparo e passa a 3 na 2ª evolução.
@@ -310,6 +321,7 @@ Cada evolução mostra um card com ganhos, mudança visual e custo. Novos tipos 
 
 - Tela vertical, câmera elevada, castelo completo na base, portão voltado para a zona de combate. Sem ataques pela retaguarda.
 - O raio do castelo recebe várias entradas de rota. Os finais de rota são espaçados, e o inimigo chegar ao fim da rota deve ser de fato um problema. Depois do fim da rota, o inimigo ainda cruza o círculo do castelo até o portão, onde tira a vida; uma tropa no portão é a última defesa das três rotas.
+- **Campo do castelo:** dentro do raio do castelo, em meia-lua de uma lateral à outra, o campo é aberto: as rotas terminam na borda. O portão abre quando uma tropa em marcha passa perto dele.
 - O MVP tem 3 rotas; nas outras fases, o número de rotas varia. As ondas podem chegar por rotas diferentes em momentos diferentes.
 - **Ponto de torre duplo:** o raio de uma torre pode atingir duas rotas, mas a base dela não é caminhável, e a tropa precisa contornar para ir de uma rota à outra.
 - **Rota fechada:** aparece no mapa desde o início, com um portão ou escombros. Antes de abrir, o jogo mostra de onde os inimigos vão sair e quais são, como no Kingdom Rush.
@@ -348,11 +360,11 @@ O inimigo sempre segue a rota em direção ao castelo e só para quando algo do 
 
 ### 11.4 Arqueiros
 
-- **Arqueiro do jogador:** não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (seção 11.1). Se um inimigo corpo a corpo o alcança, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
+- **Arqueiro do jogador:** não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (seção 11.1). Se um inimigo corpo a corpo o alcança e a tropa dele ainda tem corpo a corpo vivo, o inimigo bate nele sem ser bloqueado e ele segue atirando. Sem corpo a corpo vivo na tropa, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
 - **Mira distribuída:** o arqueiro do jogador que não está bloqueando mira, entre os inimigos ao alcance, o que tem menos flechas já miradas; no empate, o mais avançado. As flechas se espalham entre os inimigos.
 - **Inimigo contra arqueiros do jogador:** o inimigo corpo a corpo ataca o arqueiro que entrar no raio dele. Se o arqueiro sair do raio ou morrer, o inimigo ataca outra unidade do jogador que esteja no raio dele; sem nenhuma, volta à rota.
 - **Arqueiro inimigo:** mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota (seção 11.1). Quando tem um alvo no alcance, para de andar e ataca; quando o alvo morre, sai do alcance ou recua (seção 11.5), volta a seguir a rota. Só ataca unidades e heróis, nunca torre nem castelo.
-- **Não há perseguição automática** ao arqueiro inimigo que atira de fora do raio: cabe ao jogador mover a tropa até ele. Por isso, a tela precisa deixar claro quando uma tropa está sendo atingida de longe.
+- **Contra-ataque (Marco 1):** a tropa corpo a corpo parada, atingida de longe por um arqueiro inimigo vivo da mesma rota, vai até ele, sem sair da rota. O alvo de um contra-ataque anterior não impede o seguinte, e a ordem de ataque do jogador vale mais. A tropa que vai juntar-se a outra não contra-ataca. Contra arqueiro de outra rota não há perseguição automática: cabe ao jogador mover a tropa. A tela precisa deixar claro quando uma tropa está sendo atingida de longe.
 
 ### 11.5 Retirada e movimento durante o combate
 
@@ -385,6 +397,8 @@ Escala recomendada para a tabela de status (ponto de partida): defesa de 0 a 200
 - Elites e chefes não têm regra própria de combate: são só mais fortes.
 - No Capítulo 1, os inimigos são o exército grego, e os chefes são heróis gregos. Criaturas mitológicas podem vir dos deuses que apoiam os gregos.
 - A cada onda sobem a dificuldade e a quantidade. A partir de certa onda aparecem inimigos melhorados, um sinal para evoluir, não um muro.
+- **Força por onda (praia do Marco 1):** os inimigos ficam 2% mais fortes a cada onda, somado, em vida, ataque e defesa.
+- **Ondas em blocos (Marco 1):** em cada rota, os inimigos de todos os grupos da onda entram numa fila misturada, cortada em blocos de até 5, que entram em intervalos iguais. Cada bloco anda na velocidade do inimigo mais lento dele. A praia tem 537 inimigos, de 30 a 69 por onda.
 - Cada região tem inimigos próprios. Inimigos novos são apresentados e entram numa biblioteca consultável fora da partida.
 - **Ondas por fase:** de 10 a 15, conforme a dificuldade; a fase do MVP tem 10, em 10 a 11 minutos (10 ondas de 60 segundos, mais a preparação antes da primeira).
 - **Ondas 1 e 2 são de farm:** só inimigos fracos, poucos, para o jogador juntar recurso.
@@ -393,10 +407,11 @@ Escala recomendada para a tabela de status (ponto de partida): defesa de 0 a 200
 
 ## 13. Interface e tutorial
 
-- **Painel do castelo:** tocar no castelo abre um painel inferior com as abas **Treinar** e **Evoluções**, e a ação de definir a bandeira. O campo continua parcialmente visível.
-- **Treinar:** carrossel de cartas com arte, nome, função, status, custo e ação. Abaixo, a composição da tropa (por exemplo 6/10), o custo acumulado e os botões Limpar, Repetir última tropa e Confirmar. Os presets ficam no mesmo painel, com o destino no botão.
+- **Painel do castelo:** tocar no castelo abre um painel inferior com as abas **Treinar** e **Evoluções**, e a ação de definir a bandeira. No Marco 1, as abas são **Tropas** e **Evoluções** (esta ainda "em breve"), sem bandeira. O campo continua parcialmente visível.
+- **Treinar:** carrossel de cartas com arte, nome, função, status, custo e ação. Abaixo, a composição da tropa (por exemplo 6/10), o custo acumulado e os botões Limpar, Repetir última tropa e Confirmar. Os presets ficam no mesmo painel, com o destino no botão. No Marco 1: 10 lugares e os botões Limpar, Repetir e Comprar tropa, sem presets.
 - **Evoluções:** eras do castelo e evoluções de tropa, com cards. A torre evolui tocando nela no mapa.
-- **HUD:** recursos e onda no topo; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
+- **Sinalizador (Marco 1):** tocar nele abre o painel da onda e traceja a rota dela até o portão.
+- **HUD:** recursos e onda no topo; no Marco 1, pausa e velocidade também na barra do topo; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
 - **Melhorias:** tela fora da partida onde o jogador gasta as estrelas (seção 15.1).
 
 ### 13.1 Tutorial
@@ -564,7 +579,7 @@ Riscos a observar:
 - Tabela de status (tropas, herói, torre, inimigos) e lista das 10 ondas.
 - Regras de mapa: raios, pontos de torre, comprimento das rotas; dano e alcance da torre.
 - Interface mínima; posição inicial, área de toque e regras da bandeira (existe desde o início? pode ser removida?).
-- Tropa sem bandeira definida: para no portão ou vai a um ponto padrão?
+- Tropa sem bandeira definida: para no portão ou vai a um ponto padrão? No Marco 1, sem bandeira, ela para no portão; falta decidir para o MVP (#260).
 - Se o jogador pode dar todos os comandos durante a espera entre ondas.
 
 **Para o jogo**
@@ -590,7 +605,7 @@ Ideias aprovadas na direção, guardadas para detalhar mais tarde. Nada aqui foi
 
 - **Constelações:** a mesma árvore de Melhorias apresentada como constelações temáticas (por exemplo, Órion, Hércules e Ártemis), inspiradas na árvore passiva do Path of Exile, com estrelas maiores como marcos.
 - **Formação e postura:** menu da tropa no HUD com posicionamento, formação (coluna, fileira, bloco) e postura, como no Age of Mythology.
-- **Reagrupamento** ou união de tropas incompletas.
+- **Reagrupamento** de tropas incompletas. A junção de duas tropas já entrou no Marco 1 (seção 5.3).
 - **Bônus temporários com Favor** (exemplo: +10% de ataque e defesa por 3 ondas).
 - **Evolução que cura:** ao evoluir uma tropa, as unidades em campo recuperam toda a vida, como no Kingdom Rush.
 - **Novos tipos de torre** em pacotes de expansão: torre de magia ligada a Apolo, gelo, veneno, óleo quente.
@@ -613,3 +628,32 @@ Material de apoio, sem valor de decisão. O que vale é este documento.
 - [Avaliação de 25/11/2026](https://claude.ai/artifact/4D7YfoWHY4W1y2wCHH4AMk): banca de 6 avaliadores e propostas de ondas e economia.
 - [Pesquisa de fórmulas de combate e Age of Mythology](https://claude.ai/code/artifact/0505d188-cc73-4081-a2d2-8f2e7c51c84c).
 - Pesquisa de evolução, estrelas e monetização: no projeto, em claude/pesquisa-evolucao-estrelas-monetizacao.md.
+
+## 22. Mudanças da versão em teste do Marco 1
+
+Decididas pelo John e pelo Arthur na versão em teste do Marco 1 (#264), até a versão base de teste de 14/12/2026 (57fbca9). O texto de cada seção já traz a regra; esta lista só diz onde.
+
+| Mudança | Antes | Agora | Seção |
+| --- | --- | --- | --- |
+| Bandeira de encontro | Tropa nova vai para a bandeira | Sem bandeira no Marco 1; a tropa espera no portão (#252; MVP em aberto, #260) | 5.1, 5.2 |
+| Presets de tropa | No painel do castelo | Fora do Marco 1 (#221), guardados (#227) | 5.1, 13 |
+| Compra | Botão Confirmar; Repetir compra | 10 lugares e botão Comprar tropa; Repetir carrega | 5.1, 13 |
+| Renda por tempo | 1 de Comida e 1 de Ouro por segundo | Zero; só abate e retorno (#208) | 4 |
+| Espera entre ondas | 75 s | 60 s | 3, 12 |
+| Duração da fase | 12 a 13 min | 10 a 11 min | 2.2, 12 |
+| Saldo inicial da praia | 1.000 e 1.000 | 1.229 de Comida e 750 de Ouro | 4.1 |
+| Abate | Valores da ficha | 70,2% da Comida e 75% do Ouro; Comida +5% por onda a partir da 7ª | 4.2 |
+| Força dos inimigos | Níveis por onda | Mais 2% por onda, somado | 12 |
+| Ondas | Grupos com atraso | Blocos de até 5, misturados; 537 inimigos | 12 |
+| Pontos de torre | 3 a 4 | 7 na praia, junto à borda da rota | 9 |
+| Torre | 2 flechas, valores a definir | 11,25 de ataque e raio 6,75; um arqueiro no topo por flecha | 9 |
+| Mover tropa | Tocar na tropa e no mapa | Também por arrasto | 5.3 |
+| Ordem de ataque | Não havia | Espadas cruzadas sobre o inimigo | 5.3 |
+| Junção de tropas | Ideia para depois | Arrastar uma tropa sobre outra parada | 5.3, 20 |
+| Arqueiros em marcha | Tropa em marcha não ataca | O arqueiro para e atira; a tropa segue | 5.3 |
+| Arqueiro alcançado | Bloqueia sempre | Bloqueia só sem corpo a corpo vivo na tropa | 5.6, 11.4 |
+| Contra-ataque | Sem perseguição automática | Vai até o arqueiro inimigo da mesma rota que atira | 11.4 |
+| Combate e mira distribuídos | Todos no mesmo inimigo | Ajudantes, flechas e inimigos se dividem entre os alvos | 5.6, 11.3, 11.4 |
+| Bloco e fila na rota | Bloco único | Linhas em fileiras; fila na rota e no campo do castelo | 5.3, 5.4 |
+| Campo do castelo | Rotas até o portão | Campo aberto em meia-lua; portão que abre | 10 |
+| Arte | Algumas artes | Mapa pintado, unidades, torres e tiros | 2.6 |
