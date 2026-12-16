@@ -125,3 +125,14 @@ func test_o_heroi_selecionado_nao_se_junta_nem_recebe_juncao() -> void:
 	assert_false(tela._selecao.pode_juntar(outra))
 	tela._selecao.selecionar(outra)
 	assert_false(tela._selecao.pode_juntar(heroi))
+
+
+## Com um painel de baixo aberto (o castelo) o retrato sai, como a faixa da seleção; fechado, volta.
+func test_o_retrato_sai_com_o_painel_de_baixo_aberto() -> void:
+	var tela := await _montar()
+	tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
+	_quadro(tela)
+	assert_false(_retrato(tela).visible)
+	tela._paineis.fechar()
+	_quadro(tela)
+	assert_true(_retrato(tela).visible)

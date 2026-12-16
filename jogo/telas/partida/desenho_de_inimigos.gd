@@ -54,6 +54,11 @@ const TEMPO_DA_SUAVIZACAO := 0.2
 ## Folga, em segundos de jogo, na conta de quem andou no último passo: o tempo de jogo é uma soma de
 ## frações e não pode fazer quem anda parecer parado.
 const FOLGA_DO_PASSO := 0.0001
+## O chefe (#278): a arte dele é mais alta que a da infantaria (62 contra 49 px visíveis); a área do toque
+## e o nome sobem junto. O nome fica acima da cabeça e da barra de vida, com a folga do número das tropas.
+const ALTURA_DO_CHEFE := 62.0 / 49.0
+const FOLGA_DO_NOME := DesenhoDeTropas.FOLGA_DO_NUMERO
+const COR_DO_NOME_DO_CHEFE := Color(1, 0.45, 0.35)
 
 ## De onde vêm as folhas (os testes põem as suas antes de `montar`).
 var folhas := FolhasDasUnidades.padrao()
@@ -66,6 +71,11 @@ var _largura_da_rota := 1.0
 ## quantas estão em uso.
 var _malhas: Dictionary = {}
 var _artes: Dictionary = {}
+## O chefe (#278): a arte dele (nula sem a folha: usa a da linha), as peças dele e o nome em cima.
+var _arte_do_chefe: ArteDaUnidade
+var _pecas_do_chefe: Array[Node3D] = []
+var _usadas_do_chefe := 0
+var _nome_do_chefe: Label3D
 var _pecas: Dictionary = {}
 var _usadas: Dictionary = {}
 var _lado: AnimacaoDoLado
@@ -116,6 +126,9 @@ func montar(mapa: Mapa, largura_da_rota: float) -> void:
 	_malhas.clear()
 	_artes.clear()
 	_pecas.clear()
+	_pecas_do_chefe.clear()
+	_arte_do_chefe = folhas.arte_do_chefe()
+	_nome_do_chefe = null
 	_usadas.clear()
 	_lado.limpar()
 	_materiais.clear()
@@ -166,17 +179,27 @@ func receber_flechas(em_voo: Array[Projetil]) -> void:
 func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta := TEMPO_DA_SUAVIZACAO) -> void:
 	for linha in _usadas:
 		_usadas[linha] = 0
+	_usadas_do_chefe = 0
+	var chefe_desenhado := false
 	_quadro += 1
 	_pontos_dos_grupos.clear()
 	_lugares_dos_grupos.clear()
 	_lado.comecar_quadro()
 	for inimigo in inimigos:
 		var linha := inimigo.ficha.linha
-		var peca := _peca(linha, _usadas[linha])
-		_usadas[linha] += 1
+		var arte := _arte_de(inimigo.ficha)
+		var peca: Node3D
+		if inimigo.ficha.chefe and _arte_do_chefe != null:
+			peca = _peca_do_chefe(_usadas_do_chefe)
+			_usadas_do_chefe += 1
+		else:
+			peca = _peca(linha, _usadas[linha])
+			_usadas[linha] += 1
 		var posicao := _posicao_de(inimigo, avanco_em_u, agora, delta)
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
-		var arte: ArteDaUnidade = _artes[linha]
+		if inimigo.ficha.chefe:
+			chefe_desenhado = true
+			_mostrar_o_nome(inimigo.ficha.nome, posicao)
 		var para_o_alvo := _para_o_alvo(inimigo, posicao)
 		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, para_o_alvo, inimigo.espera, inimigo.vida,
 				modulado_de(inimigo.ficha.nivel, escuro))
@@ -200,6 +223,11 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		for i in range(_usadas[linha], pecas.size()):
 			if pecas[i].visible:
 				pecas[i].visible = false
+	for i in range(_usadas_do_chefe, _pecas_do_chefe.size()):
+		if _pecas_do_chefe[i].visible:
+			_pecas_do_chefe[i].visible = false
+	if not chefe_desenhado and _nome_do_chefe != null and _nome_do_chefe.visible:
+		_nome_do_chefe.visible = false
 	_lado.terminar_quadro(agora, _tamanho_do_pixel)
 	_centros_dos_grupos.clear()
 	_quantos_dos_grupos.clear()
@@ -243,6 +271,8 @@ func area_na_tela(inimigo: Inimigo, camera: Camera3D) -> Rect2:
 	if pe == Vector3.INF:
 		return Rect2()
 	var tamanho: Vector3 = TAMANHOS[inimigo.ficha.linha]
+	if inimigo.ficha.chefe:
+		tamanho *= ALTURA_DO_CHEFE
 	var area := Rect2()
 	var primeiro := true
 	for altura in [0.0, tamanho.y]:
@@ -387,7 +417,7 @@ func _posicao_de(inimigo: Inimigo, avanco_em_u: float, agora: float, delta: floa
 		desvio = deslocamento_do_lugar(_ultimo_lugar)
 	ponto += _desvio_suavizado(marca, desvio, delta)
 	var altura := 0.0
-	if _artes[inimigo.ficha.linha] == null:
+	if _arte_de(inimigo.ficha) == null:
 		altura = (TAMANHOS[inimigo.ficha.linha] as Vector3).y / 2.0
 	var posicao := Vector3(ponto.x, altura, ponto.y)
 	marca.posicao = posicao
@@ -472,3 +502,49 @@ static func _cor_de(linha: FichaUnidade.Linha, nivel: int) -> Color:
 	if nivel >= 3:
 		return base.darkened(ESCURECER_NIVEL_3)
 	return base
+
+
+## A arte de um inimigo: a do chefe para ele (#278; a da linha, se a folha dele falta), a da linha para os
+## outros.
+func _arte_de(ficha: FichaUnidade) -> ArteDaUnidade:
+	if ficha.chefe and _arte_do_chefe != null:
+		return _arte_do_chefe
+	return _artes[ficha.linha]
+
+
+func _peca_do_chefe(indice: int) -> Node3D:
+	while _pecas_do_chefe.size() <= indice:
+		var nova := PecaDeArte.nova(false)
+		nova.visible = false
+		add_child(nova)
+		_pecas_do_chefe.append(nova)
+	return _pecas_do_chefe[indice]
+
+
+func _mostrar_o_nome(nome: String, posicao: Vector3) -> void:
+	var altura := (TAMANHOS[FichaUnidade.Linha.INFANTARIA] as Vector3).y * ALTURA_DO_CHEFE + FOLGA_DO_NOME
+	var onde := Vector3(posicao.x, altura, posicao.z)
+	# Criado só quando o chefe aparece: montar de novo não deixa nó nenhum.
+	if _nome_do_chefe == null:
+		_nome_do_chefe = Label3D.new()
+		_nome_do_chefe.name = "NomeDoChefe"
+		_nome_do_chefe.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_nome_do_chefe.no_depth_test = true
+		_nome_do_chefe.shaded = false
+		_nome_do_chefe.font_size = DesenhoDeTropas.TAMANHO_DA_FONTE
+		_nome_do_chefe.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
+		_nome_do_chefe.outline_size = DesenhoDeTropas.CONTORNO
+		_nome_do_chefe.modulate = COR_DO_NOME_DO_CHEFE
+		_nome_do_chefe.visible = false
+		add_child(_nome_do_chefe)
+	if _nome_do_chefe.text != nome:
+		_nome_do_chefe.text = nome
+	if _nome_do_chefe.position != onde:
+		_nome_do_chefe.position = onde
+	if not _nome_do_chefe.visible:
+		_nome_do_chefe.visible = true
+
+
+## O nome do chefe no mapa (para os testes): o texto, ou vazio se escondido.
+func nome_do_chefe_visivel() -> String:
+	return _nome_do_chefe.text if _nome_do_chefe != null and _nome_do_chefe.visible else ""

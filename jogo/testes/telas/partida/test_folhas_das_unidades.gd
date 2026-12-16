@@ -76,13 +76,14 @@ func test_sem_a_infantaria_de_troia_o_tamanho_de_pixel_e_o_de_reserva() -> void:
 ## Carregar todas antes da partida: depois disso, pedir uma arte não lê mais o disco (os arquivos
 ## podem até sumir).
 ## Mudou em 16/12/2026, pedido do John (#277): entra a folha do herói; antes 6 procuradas, depois 7.
+## E no mesmo dia (#278) a do chefe; antes 7, depois 8.
 func test_carregar_todas_le_as_seis_de_uma_vez() -> void:
 	_gravar("troia_infantaria", _medidas("troia_infantaria"))
 	_gravar("grecia_cavalaria", _medidas("grecia_cavalaria"))
 	var folhas := FolhasDasUnidades.new(PASTA)
 	assert_eq(folhas.procuradas(), 0)
 	folhas.carregar_todas()
-	assert_eq(folhas.procuradas(), 7, "os dois lados, as três linhas, e o herói")
+	assert_eq(folhas.procuradas(), 8, "os dois lados, as três linhas, o herói e o chefe")
 	for arquivo in DirAccess.get_files_at(PASTA):
 		DirAccess.remove_absolute(PASTA + arquivo)
 	assert_not_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))

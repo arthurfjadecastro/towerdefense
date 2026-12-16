@@ -12,6 +12,8 @@ const INIMIGOS: Array[StringName] = [
 ]
 
 const FASES: Array[StringName] = [&"praia_de_troia"]
+## Os chefes (#278).
+const CHEFES: Array[StringName] = [&"aquiles"]
 ## Os heróis do jogador (#277).
 const HEROIS: Array[StringName] = [&"heitor"]
 
@@ -34,6 +36,8 @@ static func unidade(id: StringName) -> FichaUnidade:
 	if TROPAS.has(id):
 		return _unidade_pronta(_PASTA_TROPAS % id)
 	if INIMIGOS.has(id):
+		return _unidade_pronta(_PASTA_INIMIGOS % id)
+	if CHEFES.has(id):
 		return _unidade_pronta(_PASTA_INIMIGOS % id)
 	if HEROIS.has(id):
 		return _unidade_pronta(_PASTA_HEROIS % id)

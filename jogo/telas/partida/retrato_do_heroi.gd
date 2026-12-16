@@ -41,6 +41,7 @@ var favor: Label
 var textos_refeitos := 0
 
 var _partida: Partida
+var _tem_heroi := false
 ## A folha do rosto e a região dele nela; nula sem a arte (só o círculo).
 var _folha: Texture2D
 var _regiao_do_rosto := Rect2()
@@ -67,6 +68,7 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, dono: Node) -> void:
 	offset_top = offset_bottom - altura
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	visible = partida.heroi.ficha() != null
+	_tem_heroi = visible
 	_achar_o_rosto(folhas)
 
 	botao_do_retrato = Button.new()
@@ -85,6 +87,13 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, dono: Node) -> void:
 			ALTURA_DO_FAVOR), TAMANHO_DO_FAVOR, dono)
 	favor.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	atualizar()
+
+
+## Com um painel de baixo aberto o retrato sai, como a faixa da seleção: o painel não o cobre pela metade.
+func mostrar(com_painel_aberto: bool) -> void:
+	var deve := _tem_heroi and not com_painel_aberto
+	if visible != deve:
+		visible = deve
 
 
 ## Chamar a cada quadro.

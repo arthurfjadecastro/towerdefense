@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="FichaFase" load_steps=80 format=3]
+[gd_resource type="Resource" script_class="FichaFase" load_steps=82 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
@@ -21,6 +21,7 @@
 [ext_resource type="Resource" path="res://dados/eras/fortificacao.tres" id="era2"]
 [ext_resource type="Resource" path="res://dados/eras/conquista.tres" id="era3"]
 [ext_resource type="Resource" path="res://dados/herois/heitor.tres" id="heitor"]
+[ext_resource type="Resource" path="res://dados/inimigos/aquiles.tres" id="aquiles"]
 
 [sub_resource type="Resource" id="o1_r1_g0"]
 script = ExtResource("grupo")
@@ -328,9 +329,15 @@ inimigo = ExtResource("arq2")
 quantidade = 9
 rota = 2
 
+[sub_resource type="Resource" id="o10_r1_chefe"]
+script = ExtResource("grupo")
+inimigo = ExtResource("aquiles")
+quantidade = 1
+rota = 1
+
 [sub_resource type="Resource" id="onda_10"]
 script = ExtResource("onda")
-grupos = Array[ExtResource("grupo")]([SubResource("o10_r0_g0"), SubResource("o10_r0_g1"), SubResource("o10_r0_g2"), SubResource("o10_r1_g0"), SubResource("o10_r1_g1"), SubResource("o10_r1_g2"), SubResource("o10_r2_g0"), SubResource("o10_r2_g1")])
+grupos = Array[ExtResource("grupo")]([SubResource("o10_r0_g0"), SubResource("o10_r0_g1"), SubResource("o10_r0_g2"), SubResource("o10_r1_g0"), SubResource("o10_r1_g1"), SubResource("o10_r1_g2"), SubResource("o10_r2_g0"), SubResource("o10_r2_g1"), SubResource("o10_r1_chefe")])
 
 [sub_resource type="Resource" id="preset_1"]
 script = ExtResource("preset")

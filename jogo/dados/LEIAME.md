@@ -14,6 +14,7 @@ Dados do jogo (valores e configurações) em arquivos e `Resource`s sem lógica 
 | A catapulta: dano da pedra em cada inimigo da área (`ataque_por_flecha`), raio da área (`area`), raio interno (quem está mais perto não é mirado), pedras por disparo (`flechas_por_disparo`), tempo de voo (`segundos_de_voo`) e pausa entre as pedras | `torres/catapulta.tres`; quais torres a fase oferece, em `torre` e `outras_torres` do `fases/<fase>.tres` |
 | O herói (Heitor, #277): vida, ataque, defesa, bloqueio, raio, velocidade | `herois/heitor.tres`; qual herói a fase usa, em `heroi` do `fases/<fase>.tres` |
 | O Favor e a volta do herói: Favor no começo, renda por segundo (a partir da primeira onda), espera depois da queda e Favor para reviver | `fases/<fase>.tres` (`favor_inicial`, `renda_de_favor_por_segundo`, `segundos_para_reviver`, `favor_para_reviver`) |
+| O chefe (Aquiles, #278): vida, ataque, defesa, abate; força e abate não crescem por onda | `inimigos/aquiles.tres`; em que onda e rota ele entra, no grupo `o10_r1_chefe` do `fases/<fase>.tres` (sempre no último bloco da rota) |
 | Uma unidade só (valor base) | `unidades/<tropa>.tres`, `inimigos/<inimigo>.tres`, `torres/torre.tres` ou `torres/catapulta.tres` |
 
 O `Catalogo` (`catalogo.gd`) aplica o `balanceamento.tres` ao carregar as fichas e a fase: o jogo usa o valor da ficha vezes o multiplicador, e os números inteiros (custos, Comida e Ouro do abate) arredondam para cima.

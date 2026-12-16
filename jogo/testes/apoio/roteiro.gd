@@ -381,7 +381,10 @@ class Conferencia:
 		teste.assert_true(menores_vidas >= 0 and maiores_vidas <= fase.vidas,
 				"vidas entre 0 e %d (de %d a %d)" % [fase.vidas, menores_vidas, maiores_vidas])
 		if r.resultado == Partida.Estado.DERROTA:
-			teste.assert_eq(r.vidas_no_fim, 0, "sem desistir, a derrota é com as vidas em zero")
+			# Mudou em 16/12/2026, pedido de John (#278): o chefe que chega ao castelo também derrota.
+			# Antes só as vidas em zero; depois as vidas em zero ou o chefe no castelo.
+			teste.assert_true(r.vidas_no_fim == 0 or p.castelo.chefe_chegou,
+					"sem desistir, a derrota é com as vidas em zero ou com o chefe no castelo (vidas %d)" % r.vidas_no_fim)
 		else:
 			teste.assert_eq(r.resultado, Partida.Estado.VITORIA)
 			teste.assert_eq(p.inimigos.size(), 0, "vitória sem inimigo vivo")

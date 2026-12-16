@@ -3,6 +3,8 @@ extends RefCounted
 ## O castelo (GDD §3.4 e §10): as vidas, o inimigo que chega ao portão e as estrelas. E as eras
 ## (#272, GDD §8): pagas em Ouro no toque, com uma obra; a era nova só vale no fim dela.
 
+## O chefe chegou ao castelo (#278): a fase termina em derrota, mesmo com vidas sobrando.
+var chefe_chegou := false
 var vidas: int
 ## A era que vale, a partir de 1 (a primeira das eras da fase). Os testes de tela escrevem nela.
 var era := 1
@@ -37,6 +39,8 @@ func receber_chegadas(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 		inimigos.erase(inimigo)
 		# Com as vidas já em zero (duas chegadas no mesmo passo) a chegada ainda conta
 		# no registro e no evento, com zero vidas tiradas.
+		if inimigo.ficha.chefe:
+			chefe_chegou = true
 		var tiradas := mini(inimigo.ficha.vidas_que_tira, vidas)
 		vidas -= tiradas
 		_registro.registrar_chegada(inimigo.rota, inimigo.onda, tiradas)
@@ -44,8 +48,9 @@ func receber_chegadas(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 	return chegaram
 
 
+## Sem vidas, ou com o chefe no castelo (#278, GDD §4.4): derrota na hora.
 func caiu() -> bool:
-	return vidas <= 0
+	return vidas <= 0 or chefe_chegou
 
 
 ## A ficha da era seguinte à que vale, ou nula na última (ou numa fase sem eras).

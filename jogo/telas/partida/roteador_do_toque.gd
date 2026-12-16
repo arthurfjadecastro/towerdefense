@@ -51,6 +51,15 @@ func tocar(ponto_da_tela: Vector2) -> int:
 		if do_inimigo < INF and do_inimigo < da_torre:
 			_selecao.atacar(_selecao.inimigo_tocado(ponto_da_tela))
 			return 0
+	# Sem seleção, o toque no chefe (#278) abre o card dele; numa tropa, continua sendo selecionar.
+	if not _selecao.tem_selecao() and da_tropa == INF and _paineis.card_do_chefe != null:
+		var do_inimigo := _selecao.distancia_ate_o_inimigo_tocado(ponto_da_tela)
+		if do_inimigo < INF and do_inimigo < da_torre:
+			var tocado := _selecao.inimigo_tocado(ponto_da_tela)
+			if _e_chefe(tocado):
+				_paineis.abrir(DonoDosPaineis.PainelAberto.CHEFE)
+				_paineis.card_do_chefe.abrir(tocado)
+				return 0
 	if da_tropa < INF and _nao_perde(da_tropa, da_torre):
 		var tocada := _selecao.tropa_tocada(ponto_da_tela)
 		_selecao.tocar_na_tropa(ponto_da_tela)
@@ -79,3 +88,10 @@ func tocar(ponto_da_tela: Vector2) -> int:
 ## `a` não perde para `b`: está mais perto, ou empata.
 static func _nao_perde(a: float, b: float) -> bool:
 	return a < b or is_equal_approx(a, b)
+
+
+func _e_chefe(id_do_inimigo: int) -> bool:
+	for inimigo in _partida.inimigos:
+		if inimigo.id == id_do_inimigo:
+			return inimigo.ficha.chefe
+	return false

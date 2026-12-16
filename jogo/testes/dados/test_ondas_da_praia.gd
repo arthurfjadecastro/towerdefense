@@ -54,8 +54,13 @@ func test_dez_ondas_e_a_espera() -> void:
 # Mudou no #207: o triplo de inimigos em cada grupo triplica o orçamento, antes 10 + 3 por onda
 # (10 a 37), depois 3 × (10 + 3 por onda) (30 a 111).
 func test_orcamento_de_cada_onda() -> void:
+	# Mudou em 16/12/2026, pedido de John (#278): Aquiles entra na onda 10 fora do orçamento dos comuns.
+	# Antes a onda 10 tinha 111 pontos; depois 111 dos comuns mais os 3 do chefe.
 	for n in range(1, 11):
-		assert_eq(ficha.ondas[n - 1].pontos(), 3 * (10 + 3 * (n - 1)), "pontos da onda %d" % n)
+		var chefe := ficha.ondas[n - 1].chefe()
+		var do_chefe := chefe.pontos_de_onda if chefe != null else 0
+		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, 3 * (10 + 3 * (n - 1)), "pontos da onda %d" % n)
+	assert_eq(ficha.ondas[9].pontos(), 114, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -96,7 +101,8 @@ func test_total_de_inimigos() -> void:
 	for onda in ficha.ondas:
 		total += onda.quantidade_total()
 	# Mudou no #207: o triplo de cada grupo, antes 179, depois 537.
-	assert_eq(total, 537)
+	# Mudou em 16/12/2026, pedido de John (#278): Aquiles na onda 10; antes 537, depois 538.
+	assert_eq(total, 538)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -185,7 +191,8 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	for onda in ficha.ondas:
 		quantidades.append(onda.quantidade_total())
 	# Mudou no #207: o triplo de cada grupo, antes [10, 13, 16, 17, 18, 19, 20, 21, 22, 23].
-	assert_eq(quantidades, [30, 39, 48, 51, 54, 57, 60, 63, 66, 69] as Array[int])
+	# Mudou em 16/12/2026, pedido de John (#278): Aquiles na onda 10; antes 69 nela, depois 70.
+	assert_eq(quantidades, [30, 39, 48, 51, 54, 57, 60, 63, 66, 70] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a

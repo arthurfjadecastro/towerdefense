@@ -40,6 +40,10 @@ func test_todo_inimigo_da_pasta_de_dados_tem_plural_na_tabela() -> void:
 		if ficha == null:
 			continue
 		achados += 1
+		# Mudou em 16/12/2026, pedido de John (#278): o chefe é nome próprio e só vem um por fase, sem
+		# plural. Antes todo inimigo da pasta tinha plural na tabela; depois o chefe fica de fora.
+		if ficha.chefe:
+			continue
 		assert_true(Textos.PLURAIS_DOS_INIMIGOS.has(ficha.nome), "plural de %s (%s)" % [ficha.nome, nome_do_arquivo])
 		assert_ne(Textos.PLURAIS_DOS_INIMIGOS.get(ficha.nome, ficha.nome), ficha.nome, "o plural de %s difere do singular" % ficha.nome)
 	assert_gte(achados, Catalogo.INIMIGOS.size(), "a pasta tem pelo menos os inimigos do catálogo")

@@ -45,9 +45,13 @@ static func nome_da_rota(indice: int) -> String:
 	return str(indice + 1)
 
 
-## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
+## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1". A onda
+## do chefe (#278) é avisada antes, na primeira linha: "Onda do chefe: Aquiles".
 static func texto(onda: FichaOnda) -> String:
 	var linhas: Array[String] = []
+	var chefe := onda.chefe() if onda != null else null
+	if chefe != null:
+		linhas.append("Onda do chefe: %s" % chefe.nome)
 	for linha in por_rota(onda):
 		var partes: Array[String] = []
 		for item in linha["itens"]:

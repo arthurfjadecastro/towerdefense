@@ -57,6 +57,8 @@ var _fase: FichaFase
 var _barra: BarraDoTopo
 ## O retrato do herói (#277), no canto inferior esquerdo, sobre o mapa.
 var _retrato: RetratoDoHeroi
+## O card do chefe (#278), embaixo, no lugar dos outros painéis.
+var _card_do_chefe: CardDoChefe
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
@@ -250,7 +252,9 @@ func _process(delta: float) -> void:
 	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, partida.era, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
+	_retrato.mostrar(_paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM)
 	_retrato.atualizar()
+	_card_do_chefe.atualizar()
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
 	_pausas.atualizar()
@@ -472,7 +476,13 @@ func _montar_interface() -> void:
 	desenho_de_catapultas.desenho_de_torres = _torres.desenho_de_torres
 	_torres.aberto.connect(_ao_abrir_o_card)
 
+	_card_do_chefe = CardDoChefe.new()
+	PecasDePainel.ancorar_embaixo(_card_do_chefe)
+	add_child(_card_do_chefe)
+	_card_do_chefe.montar(partida, folhas, self)
+
 	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
+	_paineis.card_do_chefe = _card_do_chefe
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
 
 	_pausas = LigacaoDasPausas.new(partida, _barra, _torres, self)

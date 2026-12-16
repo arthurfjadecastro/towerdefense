@@ -298,3 +298,37 @@ func test_o_favor_da_praia_do_gdd() -> void:
 	assert_eq(praia.renda_de_favor_por_segundo, 1)
 	assert_eq(praia.segundos_para_reviver, 60.0)
 	assert_eq(praia.favor_para_reviver, 150)
+
+
+func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
+	# #278 (desenho confirmado pelo John em 16/12/2026): vida 2400, ataque 60, defesa 50, sem poderes,
+	# abate 3 vezes o fraco de nível 1 (72 e 36 na ficha, com o balanceamento do abate por cima).
+	var aquiles := Catalogo.unidade(&"aquiles")
+	assert_not_null(aquiles)
+	assert_true(aquiles.chefe)
+	assert_eq(aquiles.nome, "Aquiles")
+	assert_eq(aquiles.lado, FichaUnidade.Lado.INIMIGO)
+	assert_eq(aquiles.vida, 2400.0)
+	assert_eq(aquiles.ataque, 60.0)
+	assert_eq(aquiles.defesa, 50.0)
+	assert_false(aquiles.a_distancia)
+	var fraco := load("res://dados/inimigos/fraco_infantaria_1.tres") as FichaUnidade
+	var base := load("res://dados/inimigos/aquiles.tres") as FichaUnidade
+	assert_eq(base.comida_por_abate, fraco.comida_por_abate * 3)
+	assert_eq(base.ouro_por_abate, fraco.ouro_por_abate * 3)
+	var heitor := Catalogo.unidade(&"heitor")
+	assert_gt(aquiles.vida, heitor.vida * 3, "bem acima do Heitor")
+
+
+func test_o_aquiles_vem_so_na_ultima_onda_da_praia_pela_rota_do_meio() -> void:
+	var ondas := Catalogo.fase(&"praia_de_troia").ondas
+	for n in ondas.size() - 1:
+		assert_null(ondas[n].chefe(), "onda %d" % (n + 1))
+	var ultima := ondas[ondas.size() - 1]
+	assert_eq(ultima.chefe(), Catalogo.unidade(&"aquiles"))
+	var quantos := 0
+	for grupo in ultima.grupos:
+		if grupo.inimigo.chefe:
+			quantos += grupo.quantidade
+			assert_eq(grupo.rota, 1)
+	assert_eq(quantos, 1)

@@ -38,6 +38,9 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## O herói do jogador (#277): entra sozinho numa tropa no começo da partida, não se junta com outra
 ## tropa, não evolui com a linha e, ao cair, revive pagando Favor (`Heroi`).
 @export var heroi: bool
+## Só para inimigos: o chefe (#278, GDD §10.3), que entra no último bloco da rota dele, tem força e
+## abate fixos (sem o aumento por onda) e, se chega ao castelo, encerra a fase em derrota.
+@export var chefe: bool
 ## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
 @export var pontos_de_onda: int
 @export var comida_por_abate: int

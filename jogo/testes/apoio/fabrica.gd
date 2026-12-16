@@ -150,6 +150,21 @@ static func fase_com_heroi() -> FichaFase:
 	return f
 
 
+## O chefe (#278) com os números aprovados: vida 2400, ataque 60, defesa 50; o resto como o inimigo de
+## teste, com o abate 3 vezes o do fraco (72 de Comida, 36 de Ouro).
+static func chefe() -> FichaUnidade:
+	var c := inimigo()
+	c.id = &"chefe_de_teste"
+	c.nome = "Aquiles"
+	c.chefe = true
+	c.vida = 2400.0
+	c.ataque = 60.0
+	c.defesa = 50.0
+	c.comida_por_abate = 72
+	c.ouro_por_abate = 36
+	return c
+
+
 ## As três eras do castelo (#272) com números redondos: Fundação (a de começo, 0), Fortificação (500)
 ## e Conquista (800), cada obra de 5 s (100 passos).
 static func eras() -> Array[FichaEra]:

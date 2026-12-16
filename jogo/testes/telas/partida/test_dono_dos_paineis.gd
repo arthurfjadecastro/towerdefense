@@ -1,5 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# Um painel aberto de cada vez: castelo, card da torre e painel da onda (GDD §13).
+# Um painel aberto de cada vez: castelo, card da torre, painel da onda e card do chefe (GDD §13, #278).
+# Mudou em 16/12/2026, pedido de John (#278): o card do chefe entrou na exclusão. Antes três painéis,
+# depois quatro.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -10,6 +12,8 @@ const PONTO_DE_TORRE := Vector2(-10, -10)
 var _vp: SubViewport
 ## Cada toque no sinalizador longe do anterior, para nunca virar toque duplo.
 var _agora_ms := 0
+## O chefe que o card do chefe mostra, criado no primeiro `_abrir(CHEFE)`.
+var _chefe: Inimigo
 
 
 func _fase() -> FichaFase:
@@ -21,6 +25,7 @@ func _fase() -> FichaFase:
 
 
 func _montar() -> TelaPartida:
+	_chefe = null
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, 1920)
 	add_child_autofree(_vp)
@@ -44,19 +49,26 @@ func _abrir(tela: TelaPartida, qual: Painel) -> void:
 		Painel.ONDA:
 			_agora_ms += 5000
 			tela.tocar_sinalizador(0, _agora_ms)
+		Painel.CHEFE:
+			# Como o roteador do toque: o dono fecha os outros e o card abre no chefe.
+			if _chefe == null:
+				_chefe = tela.partida.criar_inimigo(Fabrica.chefe(), 1)
+			assert_true(tela._paineis.abrir(qual), "abre CHEFE")
+			assert_true(tela._paineis.card_do_chefe.abrir(_chefe.id), "o card abre no chefe")
 
 
-## Os três painéis, na ordem do enum, como estão na tela agora.
+## Os quatro painéis, na ordem do enum, como estão na tela agora.
 func _visiveis(tela: TelaPartida) -> Array[bool]:
 	return [
 		tela.get_node("%PainelDoCastelo").visible,
 		tela.get_node("%CardDaTorre").visible,
 		tela.get_node("%PainelDaOnda").visible,
+		tela._paineis.card_do_chefe.visible,
 	]
 
 
 func _so(qual: Painel) -> Array[bool]:
-	var esperado: Array[bool] = [false, false, false]
+	var esperado: Array[bool] = [false, false, false, false]
 	esperado[Painel.values().find(qual) - 1] = true
 	return esperado
 
@@ -71,7 +83,7 @@ func test_abrir_cada_painel_com_cada_outro_aberto_fecha_o_outro() -> void:
 			var nome := "%s depois de %s" % [Painel.find_key(segundo), Painel.find_key(primeiro)]
 			assert_eq(_visiveis(tela), _so(segundo), "só o segundo aberto: " + nome)
 			assert_eq(tela._paineis.aberto(), segundo, "aberto() diz qual: " + nome)
-	assert_eq(DonoDosPaineis.PAINEIS.size(), 3, "a matriz cobre os três painéis")
+	assert_eq(DonoDosPaineis.PAINEIS.size(), 4, "a matriz cobre os quatro painéis")
 
 
 func test_fechar_sem_argumento_fecha_todos() -> void:
@@ -79,7 +91,7 @@ func test_fechar_sem_argumento_fecha_todos() -> void:
 	for qual in DonoDosPaineis.PAINEIS:
 		_abrir(tela, qual)
 		tela._paineis.fechar()
-		assert_eq(_visiveis(tela), [false, false, false] as Array[bool], Painel.find_key(qual))
+		assert_eq(_visiveis(tela), [false, false, false, false] as Array[bool], Painel.find_key(qual))
 		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
 
 
@@ -125,7 +137,7 @@ func test_fechar_o_que_esta_aberto_fecha_cada_painel_e_a_selecao() -> void:
 	for qual in DonoDosPaineis.PAINEIS:
 		_abrir(tela, qual)
 		tela._paineis.fechar_o_que_esta_aberto()
-		assert_eq(_visiveis(tela), [false, false, false] as Array[bool], Painel.find_key(qual))
+		assert_eq(_visiveis(tela), [false, false, false, false] as Array[bool], Painel.find_key(qual))
 		assert_eq(tela._paineis.aberto(), Painel.NENHUM)
 	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(TropaNoPonto.mandar_a_comprada(tela.partida, Vector2(0, -15)), Recusa.NENHUMA)
