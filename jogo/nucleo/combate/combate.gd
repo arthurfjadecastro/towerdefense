@@ -38,6 +38,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 ## que presa (a presa vem depois).
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_soltar_pendurados(inimigos, indices)
+	_acompanhar_perseguicoes(tropas, indices.inimigo_por_id)
 	var medidas := _medir(tropas, inimigos, indices.inimigo_por_id)
 	_bloquear_livres(medidas, indices.inimigo_por_id)
 	_distribuir_ajuda(medidas, inimigos)
@@ -46,11 +47,34 @@ func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: Indice
 	_passagens.acompanhar(medidas)
 
 
+## A perseguição de cada unidade que contra-ataca (#280; GDD v0.11, §11.4), com as posições do começo do
+## passo. O arqueiro que não vale mais (morto, chegado ao portão, fora do caminho, de outra rota ou além do
+## fim da rota: `Tropas.vale_perseguir`) encerra a perseguição, e a unidade passa a voltar ao lugar dela
+## (`Unidade.voltando`). Em contato com ele, sem alvo: se ele não tem bloqueador, ela o bloqueia; se já
+## tem (outra chegou antes), ela ajuda. Antes de medir os livres, para o arqueiro bloqueado já sair deles.
+func _acompanhar_perseguicoes(tropas: Tropas, inimigo_por_id: Dictionary) -> void:
+	for tropa in tropas.em_campo:
+		for unidade in tropa.unidades:
+			if unidade.contra_ataque == 0:
+				continue
+			var arqueiro: Inimigo = inimigo_por_id.get(unidade.contra_ataque)
+			if arqueiro == null or not tropas.vale_perseguir(tropa, arqueiro):
+				unidade.contra_ataque = 0
+				unidade.voltando = true
+			elif unidade.alvo == 0 and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(arqueiro)):
+				if arqueiro.bloqueador == 0:
+					_bloquear(arqueiro, unidade)
+				else:
+					unidade.alvo = arqueiro.id
+
+
 ## O que não muda no passo, medido uma vez (as decisões rodam em todo passo com todas as tropas e
 ## todos os inimigos): as tropas paradas no ponto de defesa, as unidades delas que podem bloquear e
 ## o maior raio entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na
 ## primeira consulta. A tropa em marcha (fora do ponto de defesa, a recém-comprada também) não entra:
 ## é aqui, num lugar só, que ela fica fora do combate (#142 e #145; decidido no #156, opção A).
+## A unidade que persegue um arqueiro (`Unidade.contra_ataque`, #280) não é apta a bloquear nem a ajudar:
+## está dedicada a ele (o revide de sempre continua valendo para ela).
 ## Nenhuma etapa da decisão a vê, então ninguém a bloqueia nem a toma como presa, e ela não bloqueia,
 ## não ajuda nem atira (GDD v0.11, §7.3 e §11.5; #280); os vínculos que ela tinha a ordem já desfez
 ## (`soltar_tropa`). Só o arqueiro inimigo a alcança: ele mira as unidades em marcha no raio dele, por
@@ -69,7 +93,7 @@ func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary
 			alvos[tropa.alvo_da_ordem] = true
 		var grupo := MedidasDoPasso.Grupo.new(tropa, _mapa)
 		for unidade in tropa.unidades:
-			if _pode_bloquear(unidade) and not _e_bloqueadora(unidade, inimigo_por_id):
+			if _pode_bloquear(unidade) and unidade.contra_ataque == 0 and not _e_bloqueadora(unidade, inimigo_por_id):
 				grupo.aptas.append(unidade)
 				grupo.raio_das_aptas = maxf(grupo.raio_das_aptas, unidade.ficha.raio)
 		grupos.append(grupo)
@@ -344,14 +368,16 @@ func _soltar_quem_o_atacava(tropas: Tropas, inimigo: Inimigo) -> void:
 ## Nada mais: sem lentidão, ataque de oportunidade, custo ou recarga, a espera de cada um não é
 ## mexida e a flecha no ar segue o voo (GDD §11.7). A ordem para onde ela já está também encerra o
 ## combate, que volta na decisão seguinte, com quem estiver no raio (#143, opção B). Chamada depois
-## de as `Tropas` darem o ponto novo. Vale igual para o ponto dado pelo jogo: o contra-ataque (#237) e a
-## volta dele (#280).
+## de as `Tropas` darem o ponto novo. Apaga também a perseguição e a volta do contra-ataque das unidades
+## (#280): a ordem do jogador vale mais, e elas seguem a tropa como qualquer unidade sem alvo.
 func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	# Chaves inteiras, só consultadas.
 	var da_tropa: Dictionary = {}
 	for unidade in tropa.unidades:
 		da_tropa[unidade.id] = true
 		unidade.alvo = 0
+		unidade.contra_ataque = 0
+		unidade.voltando = false
 	for inimigo in inimigos:
 		if da_tropa.has(inimigo.bloqueador):
 			inimigo.bloqueador = 0

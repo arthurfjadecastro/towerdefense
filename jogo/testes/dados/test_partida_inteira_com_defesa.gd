@@ -171,7 +171,7 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 			var perdida := vida_antes - _vida_de(mandada)
 			if perdida > 0.0:
 				j.vida_perdida_em_marcha += perdida
-				if ainda_no_ar.is_empty():
+				if ainda_no_ar.is_empty() and not _flechou_a_queima_roupa(p, mandada):
 					j.perdas_sem_flecha_da_ordem += 1
 			if mandada.unidades.is_empty():
 				j.morreu_em_marcha = p.relogio.passo
@@ -197,6 +197,22 @@ static func _flechas_contra(p: Partida, tropa: Tropa) -> Array[Projetil]:
 		if flecha.lado_do_alvo == FichaUnidade.Lado.JOGADOR and ids.has(flecha.alvo):
 			flechas.append(flecha)
 	return flechas
+
+
+## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): a perda sem flecha no ar no começo do
+## passo só vale como corpo a corpo se nenhum arqueiro inimigo atirou neste passo ao alcance de uma unidade
+## da tropa (a espera dele acabou de voltar ao intervalo, menos o passo). Com a mira distribuída e o
+## contra-ataque só da unidade, a partida mudou e a marcha da ordem passa rente a arqueiros parados: a flecha
+## sai e chega no mesmo passo (a menos de 1 u), e nunca estava no ar no começo dele. Antes, essa cena não
+## acontecia na partida, e a conta ficava só com as flechas já no ar.
+static func _flechou_a_queima_roupa(p: Partida, tropa: Tropa) -> bool:
+	for inimigo in p.inimigos:
+		if not inimigo.ficha.a_distancia or inimigo.espera != Relogio.passos_de(inimigo.ficha.intervalo) - 1:
+			continue
+		for unidade in tropa.unidades:
+			if p.mapa.ponto_do(inimigo).distance_to(unidade.pos) <= inimigo.ficha.raio:
+				return true
+	return false
 
 
 static func _vida_de(tropa: Tropa) -> float:
@@ -467,12 +483,13 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# por fonte, antes "18, 10, 0, 23", depois "45, 50, 0, 89"; abates do herói, antes 2, depois 8; quedas
 	# do herói, 1, não mudam; vidas perdidas por onda, antes "0, 13, 3, 4", depois "0, 3, 0, 13, 0, 4";
 	# evoluções de torre, antes 2, depois 6.
-	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 5409)
-	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 6)
-	assert_eq(r.valor_de("abates por fonte"), "45, 50, 0, 89")
+	# Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): contra-ataque só da unidade atingida e mira distribuída do arqueiro inimigo; antes, a tropa inteira ia até o arqueiro e voltava, e os arqueiros inimigos miravam a unidade mais próxima; depois, só a unidade atingida sai do bloco e cada arqueiro inimigo mira uma unidade diferente. Passa de derrota a vitória: resultado, antes derrota no passo 5409, na 6ª onda, depois vitória no passo 10514, com as 10 ondas e 14 vidas; abates por fonte, antes "45, 50, 0, 89", depois "72, 278, 0, 174"; vidas perdidas por onda, antes "0, 3, 0, 13, 0, 4", depois "0, 3, 0, 3"; abates do herói (8), quedas do herói (1) e evoluções de torre (6) não mudam.
+	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	assert_eq(r.passos, 10514)
+	assert_eq(p.vidas, 14)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "72, 278, 0, 174")
 	assert_eq(r.abates_do_heroi, 8)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 3, 0, 13, 0, 4")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 3, 0, 3")
 	assert_eq(r.evolucoes_de_torre, 6)

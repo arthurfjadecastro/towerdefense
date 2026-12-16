@@ -127,6 +127,8 @@ func test_duas_tropas_esperando_no_portao_juntam_no_passo_seguinte() -> void:
 
 
 ## Achado da revisão: a origem que chega não pode ser puxada pelo contra-ataque antes de juntar.
+## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): o contra-ataque é da unidade atingida
+## (`Tropas.contra_atacar(unidade, ...)`), e a regra continua: quem vai juntar não sai.
 func test_a_origem_a_caminho_da_juncao_nao_contra_ataca() -> void:
 	var origem := Fabrica.tropa_parada_na_rota_0(partida, 5.0)
 	var destino := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
@@ -134,7 +136,8 @@ func test_a_origem_a_caminho_da_juncao_nao_contra_ataca() -> void:
 	var atirador := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	atirador.s = 2.0
 	origem.posicao = origem.ponto_de_defesa.copia()
-	assert_false(partida.tropas.contra_atacar(origem, atirador), "quem vai juntar não sai atrás do atirador")
+	assert_false(partida.tropas.contra_atacar(origem.unidades[0], atirador, partida.inimigos), "quem vai juntar não sai atrás do atirador")
+	assert_eq(origem.unidades[0].contra_ataque, 0)
 	assert_eq(origem.juntar_com, destino.id)
 
 

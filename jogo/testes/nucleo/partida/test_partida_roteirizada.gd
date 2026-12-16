@@ -280,8 +280,13 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# fonte, antes "250.0, 780.0, 70.0, 0.0", depois "280.0, 660.0, 70.0, 0.0"; unidades perdidas por
 	# linha, antes "3, 2, 2", depois "4, 2, 2"; por linha do inimigo, antes "1, 5, 1", depois "2, 4, 2".
 	# Vitória, 16 vidas e 9 abates não mudam.
-	assert_eq(a.registro.passos, 1124)
-	assert_eq(a.registro.valor_de("abates por fonte"), "5, 4, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "280.0, 660.0, 70.0, 0.0")
+	# Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): contra-ataque só da unidade atingida e mira distribuída do arqueiro inimigo; antes, a tropa inteira ia até o arqueiro; depois, só a unidade atingida sai do bloco (e as seis que saíram nesta partida morreram no caminho, sob as flechas e a escolta), e cada arqueiro inimigo mira uma unidade diferente.
+	# Passos, antes 1124, depois 1171; abates por fonte, antes "5, 4, 0, 0", depois "4, 5, 0, 0"; dano por fonte,
+	# antes "280.0, 660.0, 70.0, 0.0", depois "190.0, 840.0, 60.0, 0.0"; unidades perdidas por linha do
+	# inimigo, antes "2, 4, 2", depois "1, 6, 1". Vitória, 16 vidas, 9 abates e unidades perdidas por linha
+	# ("4, 2, 2") não mudam.
+	assert_eq(a.registro.passos, 1171)
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 5, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "190.0, 840.0, 60.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 6, 1")
