@@ -32,6 +32,8 @@ var combate: Combate
 ## As flechas em voo, das torres e dos arqueiros.
 var projeteis: Projeteis
 var castelo: Castelo
+## O nível de cada linha de tropa e as fichas evoluídas (#273).
+var evolucoes: EvolucoesDasTropas
 ## Era do castelo (#272, GDD §8), que as evoluções da torre podem exigir; mora no castelo. Os testes
 ## de tela escrevem por aqui para pular a obra.
 var era: int:
@@ -54,6 +56,8 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
+	evolucoes = EvolucoesDasTropas.new(ficha_da_fase, economia, registro, eventos)
+	tropas.evolucoes = evolucoes
 	var dano := DanoDoPasso.new(registro)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos, dano)
 	projeteis = Projeteis.new(mapa, dano)
@@ -223,7 +227,7 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 ## Cópia da última tropa comprada (vazia antes da primeira compra), sem comprar nada: é o que Repetir
 ## carrega na montagem (#203). A compra vem depois, pelo botão de comprar.
 func ultima_tropa() -> Array[FichaUnidade]:
-	return tropas.ultima_composicao.duplicate()
+	return evolucoes.atuais(tropas.ultima_composicao)
 
 
 ## Compra de novo a última tropa comprada; conta como compra por Repetir. A tela chama quando a
@@ -274,6 +278,38 @@ func recusa_de_evoluir_era() -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	return castelo.recusa_de_evoluir_era(economia)
+
+
+## Evolui a linha de `ficha` (#273, GDD §7.7): as unidades em campo e as próximas compras. Devolve uma `Recusa`.
+func evoluir_tropa(ficha: FichaUnidade) -> StringName:
+	return _comandar(&"evoluir_tropa", evolucoes.evoluir.bind(ficha, era, tropas.em_campo), { "unidade": str(ficha.id) })
+
+
+## A recusa que `evoluir_tropa` daria agora, sem fazer nada.
+func recusa_de_evoluir_tropa(ficha: FichaUnidade) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return evolucoes.recusa_de_evoluir(ficha, era)
+
+
+func nivel_da_linha(linha: FichaUnidade.Linha) -> int:
+	return evolucoes.nivel_da_linha(linha)
+
+
+## A ficha de `ficha` no nível atual da linha dela.
+func ficha_atual(ficha: FichaUnidade) -> FichaUnidade:
+	return evolucoes.ficha_atual(ficha)
+
+
+## A ficha da próxima evolução da linha de `ficha`, ou nula.
+func proxima_ficha(ficha: FichaUnidade) -> FichaUnidade:
+	return evolucoes.proxima_ficha(ficha)
+
+
+## O Ouro da próxima evolução da linha de `ficha`; -1 se não há.
+func custo_da_evolucao(ficha: FichaUnidade) -> int:
+	return evolucoes.custo_da_evolucao(ficha)
 
 
 ## A recusa que `construir_torre` daria agora, sem fazer nada.

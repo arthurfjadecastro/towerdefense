@@ -29,6 +29,12 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 @export var velocidade_do_projetil: float
 ## Só para tropas do jogador (GDD §4.1).
 @export var custo_comida: int
+## Só para tropas do jogador (#273, GDD §7.7): o Ouro de cada evolução da linha, na ordem (a 1ª exige a
+## Fortificação, a 2ª a Conquista). Vazio: a linha não evolui.
+@export var custos_das_evolucoes: PackedInt32Array
+## O bloqueio depois de cada evolução, na ordem dos custos (GDD §7.6: infantaria e cavalaria passam a 2
+## na 2ª). Vazio, ou mais curto que os custos: o bloqueio não muda.
+@export var bloqueios_das_evolucoes: PackedInt32Array
 ## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
 @export var pontos_de_onda: int
 @export var comida_por_abate: int

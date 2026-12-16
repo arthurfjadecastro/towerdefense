@@ -74,6 +74,14 @@ func carregar(lista: Array[FichaUnidade]) -> bool:
 	return true
 
 
+## Troca a ficha de cada vaga ocupada pelo que `trocar` devolve para ela (#273: a ficha evoluída da
+## linha). As vagas vazias continuam vazias.
+func trocar_fichas(trocar: Callable) -> void:
+	for i in _vagas.size():
+		if _vagas[i] != null:
+			_vagas[i] = trocar.call(_vagas[i])
+
+
 func limpar() -> void:
 	_vagas.fill(null)
 

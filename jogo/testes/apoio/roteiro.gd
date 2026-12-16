@@ -60,6 +60,8 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.evoluir_torre(d["ponto"])
 		&"evoluir_era":
 			return p.evoluir_era()
+		&"evoluir_tropa":
+			return p.evoluir_tropa(ficha_de.call(d["unidade"]))
 		&"desistir":
 			return p.desistir()
 	return &"comando_desconhecido"

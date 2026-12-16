@@ -730,3 +730,42 @@ func test_fechar_cancela_a_confirmacao_da_era() -> void:
 	assert_eq((tela.get_node("%BotaoEvoluirEra") as Button).text, "Evoluir para Fortificação · 500 de Ouro")
 	tela.get_node("%BotaoEvoluirEra").pressed.emit()
 	assert_eq(tela.partida.castelo.era_em_obra, 0)
+
+
+# --- #273: a evolução das tropas na carta, na tela inteira ---
+
+## Com a Fortificação, a seta da carta abre a janela; Confirmar paga o Ouro, a linha evolui, a carta
+## passa a mostrar a Comida nova e a compra seguinte sai evoluída.
+func test_evoluir_a_infantaria_pela_carta() -> void:
+	var tela := await _montar()
+	tela.partida.era = 2
+	_abrir(tela)
+	tela._process(0.05)
+	var seta := tela.get_node("%SetaDaCarta0") as Button
+	assert_true(seta.is_visible_in_tree())
+	assert_eq(seta.text, "▲ 130")
+	var ouro := tela.partida.economia.ouro
+	seta.pressed.emit()
+	tela.get_node("%BotaoConfirmarEvolucao").pressed.emit()
+	tela._process(0.05)
+	assert_eq(tela.partida.economia.ouro, ouro - 130)
+	assert_eq(tela.partida.nivel_da_linha(FichaUnidade.Linha.INFANTARIA), 1)
+	assert_false(seta.visible, "a 2ª exige a Conquista")
+	assert_eq((tela.get_node("%DivisaDaCarta0") as Label).text, "I")
+	var detalhe := tela.get_node("%Carta0").find_child("Detalhe", true, false) as Label
+	assert_true(detalhe.text.ends_with("84 de Comida"), detalhe.text)
+	var comida := tela.partida.economia.comida
+	_carta(tela, 0, 2)
+	tela._process(0.05)
+	_comprar(tela)
+	assert_eq(tela.partida.economia.comida, comida - 168)
+	assert_eq(tela.partida.tropas.em_campo[-1].unidades[0].ficha.nivel, 2)
+
+
+## Sem a era, nenhuma carta mostra a seta.
+func test_sem_a_fortificacao_nao_ha_seta_nas_cartas() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela._process(0.05)
+	for i in 3:
+		assert_false(tela.get_node("%%SetaDaCarta%d" % i).visible, "carta %d" % i)

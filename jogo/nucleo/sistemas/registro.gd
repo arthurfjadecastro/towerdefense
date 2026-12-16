@@ -55,6 +55,9 @@ var ouro_gasto_em_torres := 0
 ## Eras do castelo compradas (#272) e o Ouro gasto nelas.
 var evolucoes_de_era := 0
 var ouro_gasto_em_eras := 0
+## Evoluções de tropa compradas (#273) e o Ouro gasto nelas.
+var evolucoes_de_tropa := 0
+var ouro_gasto_em_evolucoes_de_tropa := 0
 ## Bloqueio (GDD §11.3, hipótese H-05), por onda do inimigo (índice = número da onda, 0 = fora de
 ## onda; cresce conforme a necessidade): inimigos que atacaram sem estar bloqueados (decisão #64)
 ## e passagens por uma tropa sem serem bloqueados por ela.
@@ -178,6 +181,11 @@ func registrar_evolucao_de_era(custo: int) -> void:
 	ouro_gasto_em_eras += custo
 
 
+func registrar_evolucao_de_tropa(custo: int) -> void:
+	evolucoes_de_tropa += 1
+	ouro_gasto_em_evolucoes_de_tropa += custo
+
+
 func registrar_fim(final: int, vidas: int, passos_rodados: int, estrelas_: int) -> void:
 	resultado = final
 	vidas_no_fim = vidas
@@ -247,6 +255,8 @@ func linhas() -> Array:
 		["ouro gasto em torres", str(ouro_gasto_em_torres)],
 		["evoluções de era", str(evolucoes_de_era)],
 		["ouro gasto em eras", str(ouro_gasto_em_eras)],
+		["evoluções de tropa", str(evolucoes_de_tropa)],
+		["ouro gasto em evoluções de tropa", str(ouro_gasto_em_evolucoes_de_tropa)],
 		["atacaram sem bloqueio por onda", _lista_em_texto(atacaram_sem_bloqueio_por_onda)],
 		["passaram sem bloqueio por onda", _lista_em_texto(passaram_sem_bloqueio_por_onda)],
 	]

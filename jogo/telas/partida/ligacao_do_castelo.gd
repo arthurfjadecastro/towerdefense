@@ -27,6 +27,8 @@ var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
 var _saldo_visto := SALDO_AINDA_NAO_VISTO
 var _pode_repetir := false
+## A versão das evoluções das tropas já passada às cartas (#273).
+var _versao_vista := 0
 
 
 func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
@@ -36,6 +38,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	painel.repetir.connect(_ao_repetir)
 	painel.fechar.connect(fechar)
 	painel.evoluir_era.connect(_ao_evoluir_era)
+	painel.evoluir_tropa.connect(_ao_evoluir_tropa)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 
 
@@ -65,17 +68,37 @@ func atualizar() -> void:
 	var saldo := _partida.economia.comida
 	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
 	var mudou_a_lista := not is_same(ultima, _ultima_vista)
-	if mudou_a_lista or saldo != _saldo_visto:
-		if mudou_a_lista:
-			_custo_da_ultima = Composicao.custo_de(ultima)
+	var evoluiu := _partida.evolucoes.versao != _versao_vista
+	if evoluiu:
+		_versao_vista = _partida.evolucoes.versao
+		painel.trocar_cartas(_partida.evolucoes.atuais(painel.cartas()))
+	if mudou_a_lista or evoluiu or saldo != _saldo_visto:
+		if mudou_a_lista or evoluiu:
+			# A última tropa sai, por Repetir, com a ficha atual de cada linha (#273).
+			_custo_da_ultima = Composicao.custo_de(_partida.ultima_tropa())
 		_ultima_vista = ultima
 		_saldo_visto = saldo
-		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
+		_pode_repetir = Composicao.cabe_no_saldo(_partida.ultima_tropa(), saldo)
 		refeitos += 1
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _pode_repetir)
 	var castelo := _partida.castelo
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
+	_mostrar_as_evolucoes_das_cartas()
 	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
+
+
+## A seta, a divisa e a borda de cada carta (#273), pela regra do núcleo.
+func _mostrar_as_evolucoes_das_cartas() -> void:
+	var cartas := painel.cartas()
+	for i in cartas.size():
+		var ficha := cartas[i]
+		painel.mostrar_evolucao_da_carta(i, _partida.nivel_da_linha(ficha.linha), _partida.custo_da_evolucao(ficha),
+				_partida.recusa_de_evoluir_tropa(ficha), _partida.proxima_ficha(ficha))
+
+
+## O Confirmar da janela da evolução (#273): a linha da carta evolui; recusada, nada muda.
+func _ao_evoluir_tropa(indice: int) -> void:
+	_partida.evoluir_tropa(painel.cartas()[indice])
 
 
 ## O Confirmar da aba das eras (#272): a partida paga e começa a obra; recusada, nada muda.

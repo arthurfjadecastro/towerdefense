@@ -17,6 +17,8 @@ signal repetir
 signal fechar
 ## O jogador confirmou a evolução do castelo para a era seguinte (#272).
 signal evoluir_era
+## O jogador confirmou, na janela da evolução, a evolução da linha da carta `indice` (#273).
+signal evoluir_tropa(indice: int)
 
 enum Aba { TROPAS, EVOLUCOES }
 ## De onde veio a montagem: montada à mão, ou a última tropa que Repetir carregou, sem mudança.
@@ -52,6 +54,8 @@ const FUNDO_ALFA := 0.9
 ## GDD §5.1: a carta sem saldo fica vermelha; a carta de uma tropa cheia fica só desligada, no tom
 ## normal apagado (cheia não é falta de saldo).
 const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
+## O preço da seta de evolução sem Ouro (#273, GDD §7.7).
+const COR_DO_PRECO_SEM_OURO := Color(1.0, 0.42, 0.36)
 const ESCURECER_A_CARTA_CHEIA := 0.35
 const OPACIDADE_DA_CARTA_CHEIA := 0.6
 ## Uma linha curta com a função da unidade (GDD §5.5 e §13); texto da tela, não da ficha.
@@ -75,6 +79,12 @@ const COR_DO_TEXTO_DO_COMPRAR_ACESO := Color.WHITE
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
+## Por carta: os rótulos que mudam com a ficha (detalhe e atributos) e a evolução (#273).
+var _rotulos_das_cartas: Array = []
+var _evolucoes_das_cartas: Array[EvolucaoDaCarta] = []
+var _janela: JanelaDaEvolucao
+## A carta cuja evolução a janela mostra.
+var _carta_da_janela := -1
 ## Por carta: por que mais uma unidade não entra (vazio se entra) e os dois estilos de carta desligada.
 var _motivos_das_cartas: Array[StringName] = []
 var _estilos_sem_saldo: Array[StyleBox] = []
@@ -137,6 +147,11 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_montar_as_acoes(_conteudo_das_tropas, raiz)
 	_conteudo_das_evolucoes = _conteudo("ConteudoEvolucoes", coluna, raiz)
 	_montar_as_evolucoes(_conteudo_das_evolucoes, raiz)
+	# Por cima de tudo (filha do painel, depois da coluna): a janela da evolução de tropa.
+	_janela = JanelaDaEvolucao.new()
+	add_child(_janela)
+	_janela.montar(raiz)
+	_janela.confirmada.connect(func() -> void: evoluir_tropa.emit(_carta_da_janela))
 	if dono != null:
 		owner = dono
 	mostrar_aba(Aba.TROPAS)
@@ -159,6 +174,45 @@ func composicao() -> Composicao:
 	return _composicao
 
 
+## As fichas das cartas, na ordem (as atuais, depois de `trocar_cartas`).
+func cartas() -> Array[FichaUnidade]:
+	return _cartas
+
+
+## Troca as fichas das cartas (#273: a ficha evoluída da linha, na mesma ordem) e as da montagem, pela
+## linha: os números das cartas e o custo passam aos da ficha nova.
+func trocar_cartas(fichas: Array[FichaUnidade]) -> void:
+	_cartas = fichas
+	for i in _cartas.size():
+		var ficha := _cartas[i]
+		PecasDePainel.atribuir(_rotulos_das_cartas[i][0], _detalhe_da_carta(ficha))
+		PecasDePainel.atribuir(_rotulos_das_cartas[i][1], _atributos_da_carta(ficha))
+		_botoes_das_cartas[i].text = "%s\n%s\n%s" % [ficha.nome, _detalhe_da_carta(ficha), _atributos_da_carta(ficha)]
+	_composicao.trocar_fichas(func(velha: FichaUnidade) -> FichaUnidade:
+		for ficha in _cartas:
+			if ficha.linha == velha.linha:
+				return ficha
+		return velha)
+	_sujo = true
+	_atualizar_tudo()
+
+
+## A seta, a divisa e a borda da carta `indice` (#273). `custo` < 0 ou `proxima` nula: não há próxima.
+func mostrar_evolucao_da_carta(indice: int, nivel: int, custo: int, recusa: StringName, proxima: FichaUnidade) -> void:
+	_evolucoes_das_cartas[indice].mostrar(nivel, custo, recusa, proxima)
+
+
+## Só para os testes: a tela não usa. A cor da borda da carta agora.
+func cor_da_borda_da_carta(indice: int) -> Color:
+	return _evolucoes_das_cartas[indice].cor_da_borda()
+
+
+func _abrir_a_janela(indice: int) -> void:
+	var evolucao := _evolucoes_das_cartas[indice]
+	_carta_da_janela = indice
+	_janela.abrir(_cartas[indice], evolucao.proxima, evolucao.custo)
+
+
 func aba() -> Aba:
 	return _aba
 
@@ -167,6 +221,8 @@ func aba() -> Aba:
 func mostrar_aba(qual: Aba) -> void:
 	_conteudo_das_evolucoes.custom_minimum_size.y = _conteudo_das_tropas.get_combined_minimum_size().y
 	_aba = qual
+	if _janela != null:
+		_janela.hide()
 	if eras != null:
 		eras.cancelar_confirmacao()
 	_conteudo_das_tropas.visible = qual == Aba.TROPAS
@@ -203,6 +259,7 @@ func limpar_montagem() -> void:
 func _ao_mudar_a_visibilidade() -> void:
 	if visible:
 		return
+	_janela.hide()
 	if _aba != Aba.TROPAS:
 		mostrar_aba(Aba.TROPAS)
 	if not _aviso.is_empty():
@@ -496,8 +553,14 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	coluna.add_theme_constant_override("separation", 0)
 	carta.add_child(coluna)
 	_rotulo_de_dentro("Nome", TAMANHO_DO_NOME_DA_CARTA, coluna).text = ficha.nome
-	_rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, coluna).text = _detalhe_da_carta(ficha)
-	_rotulo_de_dentro("Atributos", TAMANHO_DOS_ATRIBUTOS_DA_CARTA, coluna).text = _atributos_da_carta(ficha)
+	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, coluna)
+	detalhe.text = _detalhe_da_carta(ficha)
+	var atributos := _rotulo_de_dentro("Atributos", TAMANHO_DOS_ATRIBUTOS_DA_CARTA, coluna)
+	atributos.text = _atributos_da_carta(ficha)
+	_rotulos_das_cartas.append([detalhe, atributos])
+	var evolucao := EvolucaoDaCarta.new(carta, indice, normal, dono, COR_DO_PRECO_SEM_OURO)
+	evolucao.tocada.connect(_abrir_a_janela.bind(indice))
+	_evolucoes_das_cartas.append(evolucao)
 	carta.pressed.connect(_ao_tocar_na_carta.bind(indice))
 	return carta
 

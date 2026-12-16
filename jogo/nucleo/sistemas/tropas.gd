@@ -7,6 +7,9 @@ extends RefCounted
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
+## As evoluções das linhas (#273): a compra sai com a ficha atual de cada unidade. Nula (sistemas
+## montados fora da partida, nos testes): a compra usa as fichas dadas.
+var evolucoes: EvolucoesDasTropas
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
@@ -218,6 +221,8 @@ func comprar_a_ultima() -> StringName:
 ## de defesa no portão (a menor vaga livre entre as que esperam ali, #252), põe as unidades nos lugares
 ## do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
+	if evolucoes != null:
+		unidades = evolucoes.atuais(unidades)
 	var custo := Composicao.custo_de(unidades)
 	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA

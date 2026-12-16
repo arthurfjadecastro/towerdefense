@@ -19,6 +19,7 @@ bloqueio = 0
 a_distancia = true
 velocidade_do_projetil = 20.0
 custo_comida = 50
+custos_das_evolucoes = PackedInt32Array(90, 160)
 pontos_de_onda = 0
 comida_por_abate = 0
 ouro_por_abate = 0

@@ -8,6 +8,8 @@ Dados do jogo (valores e configurações) em arquivos e `Resource`s sem lógica 
 | O ritmo e a economia da fase (vidas do castelo, estrelas, espera entre ondas, aumento por onda, recursos iniciais, renda, retorno, extra da antecipação) | `fases/<fase>.tres`, no bloco do começo, logo depois do nome |
 | As ondas da fase (que inimigos, quantos, por qual rota) | `fases/<fase>.tres`, nos `onda_N` |
 | As eras do castelo (nome, custo em Ouro, segundos da obra, o que libera) | `eras/<era>.tres`; quais eras a fase usa, no `eras` do `fases/<fase>.tres` |
+| A evolução das tropas: custo em Ouro de cada evolução e o bloqueio depois dela | `unidades/<tropa>.tres`, em `custos_das_evolucoes` e `bloqueios_das_evolucoes` |
+| Quanto cada evolução de tropa dá (+15% de vida, ataque e defesa) e quanto sobe a Comida (+20%) | `fases/<fase>.tres` (`ganho_por_evolucao_de_tropa`, `aumento_de_comida_por_evolucao_de_tropa`; sem a linha, valem 0,15 e 0,2) |
 | Que era uma evolução da torre exige | `torres/torre.tres`, no `era_exigida` do nível (0 = nenhuma; 2 = Fortificação) |
 | Uma unidade só (valor base) | `unidades/<tropa>.tres`, `inimigos/<inimigo>.tres` ou `torres/torre.tres` |
 

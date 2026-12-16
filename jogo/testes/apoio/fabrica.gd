@@ -193,6 +193,11 @@ static func tropa_de(linha: FichaUnidade.Linha, custo: int) -> FichaUnidade:
 	# A flecha do arqueiro anda 1 u por passo, como a da torre.
 	u.velocidade_do_projetil = 20.0 if u.a_distancia else 0.0
 	u.custo_comida = custo
+	# As evoluções do GDD v0.11 §7.7 (#273); infantaria e cavalaria bloqueiam 2 na 2ª.
+	var evolucoes := { FichaUnidade.Linha.INFANTARIA: [130, 220], FichaUnidade.Linha.ARQUEIRO: [90, 160], FichaUnidade.Linha.CAVALARIA: [200, 350] }
+	u.custos_das_evolucoes = PackedInt32Array(evolucoes[linha])
+	if linha != FichaUnidade.Linha.ARQUEIRO:
+		u.bloqueios_das_evolucoes = PackedInt32Array([1, 2])
 	return u
 
 

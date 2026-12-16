@@ -44,6 +44,11 @@ extends Resource
 @export var extra_da_antecipacao: float
 ## As eras do castelo (#272, GDD §8), na ordem; a primeira é a de começo. Vazio: o castelo não evolui.
 @export var eras: Array[FichaEra]
+## Evolução das tropas (#273, GDD §7.7, pedido do John em 16/12/2026): vida, ataque e defesa ganham esta
+## fração a cada evolução, acumulada (1,15 e 1,15 × 1,15), e a Comida da unidade sobe esta outra,
+## também acumulada (infantaria 70, 84 e 101), arredondada ao inteiro mais próximo.
+@export var ganho_por_evolucao_de_tropa: float = 0.15
+@export var aumento_de_comida_por_evolucao_de_tropa: float = 0.2
 
 @export_group("Mapa e ondas")
 @export var rotas: Array[PackedVector2Array]
