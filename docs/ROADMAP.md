@@ -18,7 +18,7 @@ O trabalho avança por marcos. Só se sai de um marco quando o "Sai quando" dele
 
 | Marco | Objetivo | Sai quando | Status |
 |---|---|---|---|
-| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Ajustes do núcleo esgotados e teste do Marco 1 com veredito | **Concluído** em 2026-12-15: release na main (PR #265). O veredito do teste ficou pendente no pedido #283 |
+| 1 · Núcleo | Combate, economia, torre e produção de tropas jogáveis | Ajustes do núcleo esgotados e teste do Marco 1 com veredito | **Concluído** em 2026-12-15: release na main (PR #265) e veredito do teste dado: produzir tropas é escolha (#283) |
 | 2 · Eras | Eras do castelo, evoluções de tropa e de torre, catapulta, herói com Favor e chefe na última onda; Ouro vira disputa | Histórias do marco entregues e teste do Marco 2 feito | **Em andamento** desde 2026-12-15 |
 | 3 · MVP completo | Tutorial e venda de torre | Teste completo do GDD §2.5 com veredito | Planejado |
 
@@ -29,7 +29,7 @@ As cenas que mostram que o marco chegou lá.
 **Marco 1 · Núcleo**
 
 - (a) Abrir o link no celular e jogar a praia de Troia inteira, da primeira tropa até a tela de resultado (atingido).
-- (b) Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1: produzir tropas é escolha ou tarefa? (pendente: pedido #283)
+- (b) Arthur e John jogam a mesma versão, seguem o roteiro e dão o veredito do Marco 1: produzir tropas é escolha ou tarefa? (atingido: escolha, decidido pelo John em 2026-12-15, no pedido #283)
 
 **Marco 2 · Eras**
 
@@ -116,6 +116,7 @@ Fechar um marco é raro e só acontece com o "ok" do Arthur e do John. O fechame
 
 | Data | Marco | O que mudou | Por quê |
 |---|---|---|---|
+| 2026-12-15 | 1 | Veredito do teste do Marco 1: produzir tropas é escolha, não tarefa (H-01 confirmou). O Marco 1 fica sem pendência | Decisão do John no pedido #283, depois da virada do roadmap |
 | 2026-12-15 | 1 e 2 | Marco 1 fechado: release na main (PR #265, #264); 14 issues abertas foram fechadas (11 histórias entregues, o épico #57 e duas superadas, #204 e #205) e a dos duelos (#167) foi para `futuro`. Marco 2 · Eras aberto, com a linha `versao-em-teste/marco-2` (PR #285, release #284). Herói e Favor passam do Marco 3 para o Marco 2 | Decisão dos dois no pedido #270 e "pode virar" do Arthur (#286); planejamento do Marco 2 pelo John (#271, GDD v0.11 §3.7). O veredito do teste do Marco 1 segue pendente com o John (#283) |
 | 2026-12-11 | 1 | Dentro do marco, o Arthur e o John pedem e o agente executa na hora, numa linha única do marco (`versao-em-teste/marco-1`, PR #265); a aprovação fica só na release (#264) | Decisão do Arthur, a pedido do John (#261) |
 | 2026-12-09 | 1 | Saem as sprints; a esteira vira Kanban por marcos; o Marco 1 entrou na main e segue em ajustes | Decisão do Arthur (#211) |
