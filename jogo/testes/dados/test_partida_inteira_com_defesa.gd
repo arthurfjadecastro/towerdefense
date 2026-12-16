@@ -7,6 +7,7 @@ extends GutTest
 # para atravessar as dez ondas qualquer que seja o equilíbrio; quem ganha na fase real é a âncora do
 # fim do arquivo.
 
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -165,19 +166,20 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
 		var ainda_no_ar := _flechas_contra(p, mandada) if em_marcha else flechas_da_ordem
 		p.avancar_passo()
+		var eventos_do_passo := p.recolher_eventos()
 		if em_marcha:
 			if p.mapa.ponto_de(mandada.posicao).is_equal_approx(antes):
 				j.sem_andar += 1
 			var perdida := vida_antes - _vida_de(mandada)
 			if perdida > 0.0:
 				j.vida_perdida_em_marcha += perdida
-				if ainda_no_ar.is_empty() and not _flechou_a_queima_roupa(p, mandada):
+				if ainda_no_ar.is_empty() and not _flechada_neste_passo(eventos_do_passo, mandada):
 					j.perdas_sem_flecha_da_ordem += 1
 			if mandada.unidades.is_empty():
 				j.morreu_em_marcha = p.relogio.passo
 			elif p.tropas.esta_no_ponto(mandada):
 				j.chegou = p.relogio.passo
-		j.conferencia.depois_do_passo(p)
+		j.conferencia.depois_do_passo(p, eventos_do_passo)
 		if p.ondas.iniciadas > j.resumos.size():
 			j.resumos.append(Roteiro.resumo_do_estado(p))
 	j.milissegundos = Time.get_ticks_msec() - inicio
@@ -200,18 +202,14 @@ static func _flechas_contra(p: Partida, tropa: Tropa) -> Array[Projetil]:
 
 
 ## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): a perda sem flecha no ar no começo do
-## passo só vale como corpo a corpo se nenhum arqueiro inimigo atirou neste passo ao alcance de uma unidade
-## da tropa (a espera dele acabou de voltar ao intervalo, menos o passo). Com a mira distribuída e o
-## contra-ataque só da unidade, a partida mudou e a marcha da ordem passa rente a arqueiros parados: a flecha
-## sai e chega no mesmo passo (a menos de 1 u), e nunca estava no ar no começo dele. Antes, essa cena não
-## acontecia na partida, e a conta ficava só com as flechas já no ar.
-static func _flechou_a_queima_roupa(p: Partida, tropa: Tropa) -> bool:
-	for inimigo in p.inimigos:
-		if not inimigo.ficha.a_distancia or inimigo.espera != Relogio.passos_de(inimigo.ficha.intervalo) - 1:
-			continue
-		for unidade in tropa.unidades:
-			if p.mapa.ponto_do(inimigo).distance_to(unidade.pos) <= inimigo.ficha.raio:
-				return true
+## passo só vale como corpo a corpo se, neste passo, nenhuma flecha de inimigo chegou numa unidade da tropa
+## (evento `UNIDADE_ATINGIDA_DE_LONGE` do passo com o id da tropa). Com a mira distribuída e o contra-ataque
+## só da unidade, a partida mudou e a marcha da ordem passa rente a arqueiros parados: a flecha sai e
+## chega no mesmo passo (a menos de 1 u) e nunca estava no ar no começo dele.
+static func _flechada_neste_passo(eventos: Array[Evento], tropa: Tropa) -> bool:
+	for evento in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE):
+		if evento.tropa == tropa.id:
+			return true
 	return false
 
 

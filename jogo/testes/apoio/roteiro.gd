@@ -328,12 +328,14 @@ class Conferencia:
 	## Id do inimigo -> [rota, onda].
 	var _de_onde := {}
 
-	func depois_do_passo(p: Partida) -> void:
+	## `eventos_do_passo`, se dados, são os eventos que o chamador já recolheu da partida neste passo (a
+	## fila se esvazia ao recolher): valem no lugar de recolher de novo.
+	func depois_do_passo(p: Partida, eventos_do_passo: Array[Evento] = []) -> void:
 		if vidas_por_rota.is_empty():
 			for _i in p.mapa.rotas.size():
 				vidas_por_rota.append(0)
 				chegadas_por_rota.append(0)
-		for evento in p.recolher_eventos():
+		for evento in (eventos_do_passo if not eventos_do_passo.is_empty() else p.recolher_eventos()):
 			match evento.tipo:
 				Evento.Tipo.INIMIGO_ENTROU:
 					entraram += 1

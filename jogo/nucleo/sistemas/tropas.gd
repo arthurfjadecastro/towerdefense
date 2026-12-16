@@ -116,13 +116,14 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 
 ## Contra-ataque (#237, #280; GDD v0.11, §11.4; decisões do John #290 e #292): a `unidade` atingida de longe
 ## pelo `atirador` sai do bloco e vai sozinha até ele, pela rota; a tropa não sai do ponto de defesa. Dado
-## pelo jogo: não conta como ordem do jogador. Só vai a unidade viva de corpo a corpo, sem alvo (quem
+## pelo jogo: não conta como ordem do jogador. Só vai a unidade viva de corpo a corpo e com capacidade de
+## bloqueio (`bloqueio` >= 1: quem não bloqueia não teria como lutar com ele), sem alvo (quem
 ## bloqueia ou ajuda não larga a luta), de tropa parada no ponto, sem junção pendente, com o atirador
 ## perseguível (`vale_perseguir`). Quem já persegue um arqueiro que continua valendo (`inimigos`: os que
 ## estão em campo) não troca: o primeiro vale até morrer ou sair. A ordem de ataque do jogador na tropa
 ## (`alvo_da_ordem`) não impede. Devolve se ela foi.
 func contra_atacar(unidade: Unidade, atirador: Inimigo, inimigos: Array[Inimigo]) -> bool:
-	if unidade.vida <= 0.0 or not unidade.ficha.e_corpo_a_corpo() or unidade.alvo != 0:
+	if unidade.vida <= 0.0 or not unidade.ficha.e_corpo_a_corpo() or unidade.ficha.bloqueio < 1 or unidade.alvo != 0:
 		return false
 	var tropa := por_id(unidade.tropa)
 	if tropa == null or tropa.juntar_com != 0 or not esta_no_ponto(tropa) or not vale_perseguir(tropa, atirador):
@@ -363,12 +364,13 @@ func colocar_no_lugar(tropa: Tropa) -> void:
 
 
 ## Um passo de movimento das unidades, depois do das tropas (`inimigo_por_id`: o índice do passo). Com
-## alvo vivo, a unidade anda em linha reta até o contato com ele. Sem alvo, e perseguindo um arqueiro
-## (`Unidade.contra_ataque`, #280), anda pela rota até o contato com ele (`Mapa.andar_pela_rota`). Acabada
-## a perseguição (`Unidade.voltando`), volta pela rota ao lugar dela no bloco e termina exatamente nele.
-## Senão, anda para o seu lugar no bloco. O lugar anda junto com a tropa, e a unidade é pelo menos tão
-## rápida quanto a tropa; sem alvo e fora do lugar ela se reagrupa mais rápido (fator da fase), senão quem
-## ficou para trás nunca alcançaria o bloco em movimento. A volta usa a mesma velocidade.
+## alvo vivo, a unidade anda em linha reta até o contato com ele (a prioridade de sempre; a volta pendente
+## espera). Sem alvo, e perseguindo um arqueiro (`Unidade.contra_ataque`, #280), anda pela rota até o
+## contato com ele (`Mapa.andar_pela_rota`). Acabada a perseguição (`Unidade.voltando`), volta pela rota ao
+## lugar dela no bloco e termina exatamente nele, e só aí a marca apaga. Senão, anda para o seu lugar no
+## bloco (e apaga a marca, se o ponto de defesa é no castelo). O lugar anda junto com a tropa, e a unidade
+## é pelo menos tão rápida quanto a tropa; sem alvo e fora do lugar ela se reagrupa mais rápido (fator da
+## fase), senão quem ficou para trás nunca alcançaria o bloco em movimento. A volta usa a mesma velocidade.
 func mover_unidades(inimigo_por_id: Dictionary) -> void:
 	for tropa in em_campo:
 		var pontos := lugares(tropa)
@@ -376,9 +378,10 @@ func mover_unidades(inimigo_por_id: Dictionary) -> void:
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
-			var perseguido: Inimigo = inimigo_por_id.get(unidade.contra_ataque)
+			var perseguido: Inimigo = null
+			if unidade.contra_ataque != 0:
+				perseguido = inimigo_por_id.get(unidade.contra_ataque)
 			if inimigo_por_id.has(unidade.alvo):
-				unidade.voltando = false
 				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			elif perseguido != null:
 				unidade.pos = _mapa.andar_pela_rota(unidade.pos, _mapa.ponto_do(perseguido), perseguido.rota, passo, _fase.contato_corpo_a_corpo)
@@ -386,6 +389,7 @@ func mover_unidades(inimigo_por_id: Dictionary) -> void:
 				unidade.pos = _mapa.andar_pela_rota(unidade.pos, pontos[i], tropa.ponto_de_defesa.rota, passo * _fase.fator_de_reagrupamento)
 				unidade.voltando = unidade.pos != pontos[i]
 			else:
+				unidade.voltando = false
 				unidade.pos = Mapa.aproximar(unidade.pos, pontos[i], passo * _fase.fator_de_reagrupamento)
 
 

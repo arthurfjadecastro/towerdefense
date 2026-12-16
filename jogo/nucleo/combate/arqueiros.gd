@@ -123,7 +123,8 @@ func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo], em_march
 ## O id da unidade viva a até `raio` de `ponto` com menos miras em `miras` (id -> quantas); empate, a mais
 ## próxima; empate, menor id; 0 se ninguém. As tropas paradas inteiras longe demais são puladas pelo
 ## círculo das unidades; a conta de cada candidata roda por inimigo, por tropa e por unidade em todo passo,
-## por isso fica escrita aqui, sem chamada.
+## por isso a comparação das candidatas aparece duas vezes, uma para as tropas paradas e outra para as em
+## marcha, de propósito: repetida em vez de chamada, para não pagar uma chamada por candidata.
 func _unidade_menos_mirada(medidas: MedidasDoPasso, em_marcha: Array[Tropa], ponto: Vector2, raio: float, miras: Dictionary) -> int:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	var escolhida: Unidade = null

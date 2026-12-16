@@ -26,6 +26,8 @@ var linha_do_ultimo_dano := -1
 ## (morto, fora de campo, fora do caminho ou além do fim da rota; vira `voltando`) e com qualquer ordem
 ## do jogador à tropa (`Combate.soltar_tropa`).
 var contra_ataque := 0
-## Acabou a perseguição: ela volta ao lugar dela no bloco pela rota, sem cortar curva. Apaga ao chegar ao
-## lugar, ao ganhar alvo, ao sair de novo e com ordem do jogador.
+## Acabou a perseguição: ela volta ao lugar dela no bloco pela rota, sem cortar curva. Com alvo vivo (o
+## revide) ela vai ao alvo e a volta fica pendente. Apaga só ao chegar ao lugar, ao sair de novo em
+## contra-ataque e com ordem do jogador (`Combate.soltar_tropa`); com o ponto de defesa no castelo, o
+## reagrupamento a apaga.
 var voltando := false

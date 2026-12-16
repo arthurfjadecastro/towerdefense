@@ -568,3 +568,125 @@ func test_na_curva_a_unidade_que_persegue_e_a_que_volta_nao_cortam_caminho() -> 
 			break
 	Ajuda.assert_vetor(self, atingida.pos, lugar)
 	assert_lte(pior_na_volta, teto + 0.001, "na volta nunca ficou mais longe da linha que o teto")
+
+
+## A rota em L dos testes de curva: de (-20,-20) a (0,-20) e daí a (0,-5).
+func _partida_com_rota_em_l() -> Partida:
+	var fase := Fabrica.fase_de_teste()
+	fase.rotas[0] = PackedVector2Array([Vector2(-20, -20), Vector2(0, -20), Vector2(0, -5)])
+	return Partida.new(fase)
+
+
+## Revisão (#280): a volta pela rota não some quando o revide dá alvo à unidade. Na rota em L, um inimigo
+## corpo a corpo parado em s = 18 encosta nela no caminho e ela o bloqueia; o arqueiro morre durante essa
+## luta (a volta fica pendente, com alvo vivo); morto o inimigo, ela volta pela rota, sem cortar o canto, e
+## termina exatamente no lugar.
+func test_a_volta_pendente_durante_o_revide_continua_pela_rota_e_nao_corta_a_curva() -> void:
+	partida = _partida_com_rota_em_l()
+	var tropa := _tropa_forte(25.0)
+	var arqueiro := _arqueiro_inimigo()
+	var ficha := Fabrica.inimigo(0.0)
+	ficha.vida = 100.0
+	var do_revide := partida.criar_inimigo(ficha, 0)
+	do_revide.s = 18.0
+	assert_true(_ate_a_flechada(600))
+	var atingida := _quem_foi(tropa)
+	var lugar := partida.tropas.lugares(tropa)[tropa.unidades.find(atingida)]
+	assert_true(_ate_lutar_com(atingida, do_revide, 3000), "o revide: ela bloqueia o inimigo no caminho")
+	assert_eq(atingida.contra_ataque, arqueiro.id)
+	arqueiro.vida = 0.0
+	Ajuda.rodar(partida, 2)
+	assert_false(partida.inimigos.has(arqueiro), "o arqueiro morreu durante a luta do revide")
+	assert_eq(atingida.contra_ataque, 0)
+	assert_true(atingida.voltando, "a volta fica pendente enquanto ela luta")
+	assert_eq(atingida.alvo, do_revide.id)
+	assert_true(_ate_sair(do_revide), "o inimigo do revide morreu")
+	assert_true(atingida.voltando, "e a volta continua pela rota")
+	var teto := maxf(_distancia_da_linha(0, atingida.pos), _distancia_da_linha(0, lugar))
+	var pior := 0.0
+	for _i in 3000:
+		partida.avancar_passo()
+		pior = maxf(pior, _distancia_da_linha(0, atingida.pos))
+		if atingida.pos == lugar:
+			break
+	Ajuda.assert_vetor(self, atingida.pos, lugar)
+	assert_lte(pior, teto + 0.001, "na volta nunca ficou mais longe da linha que o teto")
+	assert_false(atingida.voltando)
+
+
+## Revisão (#280): o arqueiro morre (outra fonte) no passo em que ela o alcança: nada fica pendurado.
+func test_arqueiro_morto_no_passo_em_que_ela_encosta_nao_deixa_nada_pendurado() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	var atingida := _quem_foi(tropa)
+	var lugar := partida.tropas.lugares(tropa)[tropa.unidades.find(atingida)]
+	for _i in 2000:
+		partida.avancar_passo()
+		if atingida.pos.distance_to(partida.mapa.ponto_do(arqueiro)) <= partida.fase.contato_corpo_a_corpo + Mapa.FOLGA_DO_ALCANCE:
+			break
+	assert_eq(atingida.alvo, 0, "ainda não decidiu o contato")
+	arqueiro.vida = 0.0
+	partida.avancar_passo()
+	assert_false(partida.inimigos.has(arqueiro))
+	partida.avancar_passo()
+	assert_eq(atingida.alvo, 0)
+	assert_eq(atingida.contra_ataque, 0)
+	assert_true(_ate_o_lugar(tropa, atingida))
+	Ajuda.assert_vetor(self, atingida.pos, lugar)
+
+
+## Revisão (#280): a unidade que bloqueia o arqueiro morre; ele fica livre, volta a mirar o bloco e a partida
+## segue.
+func test_a_perseguidora_morre_bloqueando_e_o_arqueiro_volta_a_atirar_no_bloco() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	var atingida := _quem_foi(tropa)
+	var outra := tropa.unidades[1] if atingida == tropa.unidades[0] else tropa.unidades[0]
+	assert_true(_ate_lutar_com(atingida, arqueiro))
+	assert_eq(arqueiro.bloqueador, atingida.id)
+	var vida_da_outra := outra.vida
+	atingida.vida = 0.0
+	partida.avancar_passo()
+	assert_false(tropa.unidades.has(atingida), "morreu")
+	assert_eq(arqueiro.bloqueador, 0, "ele ficou livre")
+	arqueiro.espera = 0
+	Ajuda.rodar(partida, 60)
+	assert_lt(outra.vida, vida_da_outra, "e voltou a atirar numa unidade do bloco")
+	_assert_tropa_parada_em(tropa, 10.0)
+
+
+## Revisão (#280): a unidade que volta e ganha alvo pelo revide luta e, depois, completa a volta pela rota
+## até o lugar exato.
+func test_a_unidade_que_volta_e_ganha_alvo_luta_e_completa_a_volta() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	var atingida := _quem_foi(tropa)
+	var lugar := partida.tropas.lugares(tropa)[tropa.unidades.find(atingida)]
+	assert_true(_ate_lutar_com(atingida, arqueiro))
+	arqueiro.vida = 0.0
+	partida.avancar_passo()
+	var ficha := Fabrica.inimigo(0.0)
+	ficha.vida = 30.0
+	var no_caminho := partida.criar_inimigo(ficha, 0)
+	no_caminho.s = 6.5
+	assert_true(_ate_lutar_com(atingida, no_caminho), "voltando, ela bloqueia quem a encosta")
+	assert_true(atingida.voltando, "a volta fica pendente")
+	assert_true(_ate_sair(no_caminho))
+	assert_true(_ate_o_lugar(tropa, atingida))
+	Ajuda.assert_vetor(self, atingida.pos, lugar)
+	Ajuda.rodar(partida, 2)
+	assert_false(atingida.voltando)
+
+
+## Revisão (#280): quem não bloqueia (bloqueio 0) não sai: não teria como lutar com o arqueiro.
+func test_unidade_sem_capacidade_de_bloqueio_nao_contra_ataca() -> void:
+	var ficha := Fabrica.infantaria()
+	ficha.bloqueio = 0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [ficha, ficha])
+	var atirador := _arqueiro_inimigo()
+	atirador.s = 3.0
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], atirador, partida.inimigos))
+	assert_eq(tropa.unidades[0].contra_ataque, 0)

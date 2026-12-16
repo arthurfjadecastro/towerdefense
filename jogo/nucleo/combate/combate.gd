@@ -73,13 +73,13 @@ func _acompanhar_perseguicoes(tropas: Tropas, inimigo_por_id: Dictionary) -> voi
 ## o maior raio entre elas, e os inimigos livres; a distância de cada par (tropa, livre), na
 ## primeira consulta. A tropa em marcha (fora do ponto de defesa, a recém-comprada também) não entra:
 ## é aqui, num lugar só, que ela fica fora do combate (#142 e #145; decidido no #156, opção A).
-## A unidade que persegue um arqueiro (`Unidade.contra_ataque`, #280) não é apta a bloquear nem a ajudar:
-## está dedicada a ele (o revide de sempre continua valendo para ela).
 ## Nenhuma etapa da decisão a vê, então ninguém a bloqueia nem a toma como presa, e ela não bloqueia,
 ## não ajuda nem atira (GDD v0.11, §7.3 e §11.5; #280); os vínculos que ela tinha a ordem já desfez
 ## (`soltar_tropa`). Só o arqueiro inimigo a alcança: ele mira as unidades em marcha no raio dele, por
 ## fora das medidas (`Arqueiros.mirar`, #264). Chegando, ela entra na decisão do passo seguinte. A torre
 ## é exceção (#156): não olha tropa e continua atirando em quem passa por ela.
+## A unidade que persegue um arqueiro (`Unidade.contra_ataque`, #280) também fica fora das aptas: não
+## bloqueia nem ajuda, está dedicada a ele (o revide de sempre continua valendo para ela).
 func _medir(tropas: Tropas, inimigos: Array[Inimigo], inimigo_por_id: Dictionary) -> MedidasDoPasso:
 	var grupos: Array[MedidasDoPasso.Grupo] = []
 	var alvos: Dictionary = {}
