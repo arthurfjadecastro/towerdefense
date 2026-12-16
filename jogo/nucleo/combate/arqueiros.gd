@@ -25,24 +25,21 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ##   qualquer rota (#145, opção C), o com menos flechas já miradas no passo; empate, o mais avançado
 ##   (menor falta até o portão; empate, menor id). Combate distribuído, #264 (antes, o mais avançado).
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). Os grupos são só
-## das tropas paradas no ponto: o arqueiro de tropa em marcha não atira, e ninguém mira nela.
-## `unidade_por_id` é o índice do passo, só para consulta.
+## das tropas paradas no ponto: o arqueiro de tropa em marcha não para nem atira, só ataca ao chegar
+## (GDD v0.11, §7.3 e §11.5). `unidade_por_id` é o índice do passo, só para consulta.
 ##
-## Mudou em 12/12/2026, pedido do John (#264): o arqueiro da tropa em marcha para e atira assim que um
-## inimigo entra no raio dele (`_mirar_em_marcha`), e o arqueiro inimigo mira também as unidades das
-## tropas em marcha no raio dele.
+## Mudou em 12/12/2026, pedido do John (#264): o arqueiro inimigo mira também as unidades das tropas em
+## marcha no raio dele (`tropas`, para achar as em marcha; nulo, só as paradas).
+## Mudou em 15/12/2026, pedido do John (#280): saiu o "para e atira" do arqueiro da tropa em marcha, que
+## tinha entrado em 12/12/2026 (#264); a tropa segue inteira até o destino sem atirar.
 func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Dictionary, tropas: Tropas = null) -> void:
 	var em_marcha: Array[Tropa] = []
 	if tropas != null:
 		for tropa in tropas.em_campo:
 			if not tropa.unidades.is_empty() and not tropas.esta_no_ponto(tropa):
 				em_marcha.append(tropa)
-			else:
-				for unidade in tropa.unidades:
-					unidade.atirando_parado = false
 	_mirar_unidades(medidas, inimigos, em_marcha)
 	_mirar_quem_encostou(inimigos, unidade_por_id)
-	_mirar_em_marcha(em_marcha, inimigos)
 	# O arqueiro só tem alvo quando bloqueia: mira o inimigo que segura.
 	for grupo in medidas.grupos:
 		for unidade in grupo.tropa.unidades:
@@ -64,7 +61,7 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 				ordenados = _mapa.do_mais_avancado(inimigos)
 				for inimigo in ordenados:
 					pontos.append(_mapa.ponto_do(inimigo))
-				miradas = _miradas(medidas, em_marcha)
+				miradas = _miradas(medidas)
 				preparado = true
 			var alvo := _menos_mirado_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio, miradas)
 			if alvo != null:
@@ -102,9 +99,9 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 
 ## Arqueiro inimigo (GDD §11.4) livre, com alguma unidade viva do jogador a até o raio dele em
 ## linha reta, da posição dele até ela (decisão #128): mira a mais próxima (empate, menor id), e
-## por isso não anda neste passo. Só de tropa parada no ponto: na tropa em marcha ele não atira
-## (decidido no #156, opção A; a que recua, decisão #66, é uma delas). Só unidades: nunca a torre
-## nem o castelo.
+## por isso não anda neste passo. De tropa parada no ponto ou em marcha (`em_marcha`; desde 12/12/2026,
+## #264; GDD v0.11, §7.3: "o arqueiro inimigo atira nas unidades em marcha que estiverem no raio
+## dele"; a que recua, §11.5, é uma delas). Só unidades: nunca a torre nem o castelo.
 ## Bloqueado, luta corpo a corpo com o bloqueador.
 func _mirar_unidades(medidas: MedidasDoPasso, inimigos: Array[Inimigo], em_marcha: Array[Tropa] = []) -> void:
 	for inimigo in inimigos:
@@ -136,27 +133,6 @@ static func _mais_proxima_com_as_em_marcha(atual: int, medidas: MedidasDoPasso, 
 				escolhida = unidade.id
 				menor = distancia
 	return escolhida
-
-
-## Arqueiros das tropas em marcha: com um inimigo a até o raio dele, em linha reta da posição dele, o
-## arqueiro para (`Unidade.atirando_parado`) e, pronto, mira o mais avançado entre eles (empate, menor
-## id). Sem ninguém no raio, volta a acompanhar a tropa.
-func _mirar_em_marcha(em_marcha: Array[Tropa], inimigos: Array[Inimigo]) -> void:
-	if em_marcha.is_empty():
-		return
-	var ordenados := _mapa.do_mais_avancado(inimigos)
-	for tropa in em_marcha:
-		for unidade in tropa.unidades:
-			unidade.atirando_parado = false
-			if unidade.vida <= 0.0 or unidade.ficha.e_corpo_a_corpo():
-				continue
-			var limite := unidade.ficha.raio + Mapa.FOLGA_DO_ALCANCE
-			for inimigo in ordenados:
-				if inimigo.vida > 0.0 and unidade.pos.distance_to(_mapa.ponto_do(inimigo)) <= limite:
-					unidade.atirando_parado = true
-					if _pronto(unidade) and unidade.mira == 0:
-						unidade.mira = inimigo.id
-					break
 
 
 ## O id da unidade viva mais próxima de `ponto` a até `raio` (empate, menor id); 0 se ninguém. As
@@ -193,14 +169,12 @@ static func _pronto(unidade: Unidade) -> bool:
 	return unidade.ficha.a_distancia and unidade.espera == 0 and unidade.vida > 0.0
 
 
-## Quantos arqueiros do jogador já miram cada inimigo neste passo (tropas paradas e em marcha).
-static func _miradas(medidas: MedidasDoPasso, em_marcha: Array[Tropa]) -> Dictionary:
+## Quantos arqueiros do jogador já miram cada inimigo neste passo. Só os das tropas paradas: em marcha
+## ninguém mira (#280).
+static func _miradas(medidas: MedidasDoPasso) -> Dictionary:
 	var miradas: Dictionary = {}
-	var tropas: Array[Tropa] = em_marcha.duplicate()
 	for grupo in medidas.grupos:
-		tropas.append(grupo.tropa)
-	for tropa in tropas:
-		for unidade in tropa.unidades:
+		for unidade in grupo.tropa.unidades:
 			if unidade.mira != 0:
 				miradas[unidade.mira] = miradas.get(unidade.mira, 0) + 1
 	return miradas

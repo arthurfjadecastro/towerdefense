@@ -370,9 +370,6 @@ func mover_unidades(inimigo_por_id: Dictionary) -> void:
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
-			# O arqueiro da tropa em marcha com inimigo no raio para e atira (`Arqueiros`).
-			if unidade.atirando_parado:
-				continue
 			if inimigo_por_id.has(unidade.alvo):
 				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
 			else:

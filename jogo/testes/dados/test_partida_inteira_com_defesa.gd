@@ -451,10 +451,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# duas vezes). Continua derrota no passo 3203, na onda 3, com 3 evoluções; abates por fonte, antes
 	# "15, 21, 0, 25", depois "16, 19, 0, 24"; vidas perdidas por onda, antes "0, 10, 7, 3", depois
 	# "0, 13, 4, 3". A partida acaba antes de o roteiro chegar à compra da era.
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Continua derrota na onda 3, mais cedo: passo, antes 3203, depois 3053; abates por fonte, antes
+	# "16, 19, 0, 24", depois "18, 11, 0, 23"; vidas perdidas por onda, antes "0, 13, 4, 3", depois
+	# "0, 15, 3, 2"; evoluções, antes 3, depois 2.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3203)
+	assert_eq(r.passos, 3053)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "16, 19, 0, 24")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 4, 3")
-	assert_eq(r.evolucoes_de_torre, 3)
+	assert_eq(r.valor_de("abates por fonte"), "18, 11, 0, 23")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 15, 3, 2")
+	assert_eq(r.evolucoes_de_torre, 2)

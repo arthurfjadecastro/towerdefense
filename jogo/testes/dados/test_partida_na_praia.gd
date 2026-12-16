@@ -128,11 +128,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Abates, antes 26 ("6, 20, 0, 0"), depois 23 ("15, 8, 0, 0"); unidades perdidas por linha, antes
 	# "3, 0, 0", depois "6, 2, 0"; atacaram sem bloqueio por onda, antes "0, 4", depois "0, 9". Vidas, 16,
 	# não mudam.
-	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.abates, 23)
-	assert_eq(a.registro.valor_de("abates por fonte"), "15, 8, 0, 0")
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Vidas, antes 16, depois 15; abates, antes 23 ("15, 8, 0, 0"), depois 22 ("17, 5, 0, 0"); atacaram
+	# sem bloqueio por onda, antes "0, 9", depois "0, 6". As perdas "6, 2, 0" não mudam, e ninguém passa
+	# sem bloqueio.
+	assert_eq(a.vidas, 15)
+	assert_eq(a.registro.abates, 22)
+	assert_eq(a.registro.valor_de("abates por fonte"), "17, 5, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 2, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 6")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -207,13 +211,16 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# fortes por onda (antes 5%).
 	# Derrota mais tarde: passo, antes 1329, depois 1729; abates, antes 5 ("2, 3, 0, 0"), depois 7
 	# ("3, 4, 0, 0"). As perdas não mudam.
-	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 1729)
-	assert_eq(a.registro.abates, 7)
 	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
 	# dividem entre os alvos em vez de concentrar.
 	# Abates por fonte, antes "3, 4, 0, 0", depois "2, 5, 0, 0"; o resto não muda.
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 5, 0, 0")
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Derrota mais cedo: passo, antes 1729, depois 1529; abates, antes 7 ("2, 5, 0, 0"), depois 5
+	# ("3, 2, 0, 0"). As perdas não mudam.
+	assert_eq(a.estado, Partida.Estado.DERROTA)
+	assert_eq(a.registro.passos, 1529)
+	assert_eq(a.registro.abates, 5)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 2, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -301,10 +308,13 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# fortes por onda (antes 5%).
 	# Abates, antes 13, depois 19; chegadas por rota, antes "0, 17, 5", depois "5, 11, 5"; derrota mais
 	# tarde, antes no passo 1663, depois no 1967.
-	assert_eq(pa.registro.abates, 19)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 11, 5")
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Continuam chegando no passo 780; abates, antes 19, depois 15; chegadas por rota, antes "5, 11, 5",
+	# depois "0, 15, 5"; derrota, antes no passo 1967, depois no 1963.
+	assert_eq(pa.registro.abates, 15)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 15, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 1967)
+	assert_eq(pa.registro.passos, 1963)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

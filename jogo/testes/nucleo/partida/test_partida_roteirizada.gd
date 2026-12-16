@@ -268,7 +268,6 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# Dano por fonte, antes "250.0, 750.0, 70.0, 0.0", depois "260.0, 740.0, 70.0, 0.0"; o resto não muda.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
 	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.passos, 1160)
 	assert_eq(a.registro.abates, 9)
 	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
 	# dividem entre os alvos em vez de concentrar.
@@ -276,7 +275,13 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# 70.0, 0.0", depois "250.0, 780.0, 70.0, 0.0"; unidades perdidas por linha, antes "4, 2, 2", depois
 	# "3, 2, 2"; por linha do inimigo, antes "0, 7, 1", depois "1, 5, 1". Vitória, vidas, passos e
 	# abates não mudam.
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 1, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "250.0, 780.0, 70.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 2, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 5, 1")
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Passos, antes 1160, depois 1124; abates por fonte, antes "4, 4, 1, 0", depois "5, 4, 0, 0"; dano por
+	# fonte, antes "250.0, 780.0, 70.0, 0.0", depois "280.0, 660.0, 70.0, 0.0"; unidades perdidas por
+	# linha, antes "3, 2, 2", depois "4, 2, 2"; por linha do inimigo, antes "1, 5, 1", depois "2, 4, 2".
+	# Vitória, 16 vidas e 9 abates não mudam.
+	assert_eq(a.registro.passos, 1124)
+	assert_eq(a.registro.valor_de("abates por fonte"), "5, 4, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "280.0, 660.0, 70.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "2, 4, 2")

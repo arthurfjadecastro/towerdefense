@@ -239,9 +239,12 @@ func test_20_tropas_em_marcha_cruzando_60_inimigos_rodam_200_passos_em_menos_de_
 	# de 10 arqueiros de raio 60 (paradas, alcançariam o mapa todo) nas três rotas, de s = 1 a s = 19,
 	# mandadas antes do primeiro passo para a outra ponta da sua rota, a 10 u ou mais, cruzando 60
 	# inimigos imortais, um terço arqueiros (raio 7). Mudou em 12/12/2026, pedido do John (#264): antes,
-	# em marcha, ninguém lutava e nenhuma flecha nascia; depois os arqueiros em marcha param e atiram com
-	# inimigo no raio, e os arqueiros inimigos miram tropa em marcha. O caso fica mais pesado: só o tempo
-	# é conferido, e as flechas, contadas.
+	# em marcha, ninguém lutava e nenhuma flecha nascia; depois os arqueiros inimigos miram tropa em
+	# marcha (e os arqueiros em marcha paravam e atiravam com inimigo no raio).
+	# Mudou em 15/12/2026, pedido do John (#280; GDD v0.11, §7.3 e §11.5): os arqueiros em marcha não
+	# atiram mais; só os inimigos atiram nela. Antes, flechas dos dois lados; depois, só contra unidades
+	# do jogador, nenhuma contra inimigo (nos 200 passos toda tropa anda: as de s = 10, a 10 u da ponta,
+	# chegam no último).
 	var partida := Partida.new(Fabrica.fase_de_teste())
 	var arqueiro := Fabrica.arqueiro()
 	arqueiro.raio = 60.0
@@ -256,13 +259,19 @@ func test_20_tropas_em_marcha_cruzando_60_inimigos_rodam_200_passos_em_menos_de_
 		var ponta := rota.ponto_em(0.0) if tropa.ponto_de_defesa.s > rota.comprimento / 2.0 else rota.ponto_em(rota.comprimento)
 		assert_eq(partida.mover_tropa(tropa.id, ponta), Recusa.NENHUMA)
 	var inicio := Time.get_ticks_msec()
-	var flechas := 0
+	var flechas_nela := 0
+	var flechas_dela := 0
 	for _i in 200:
 		partida.avancar_passo()
-		flechas += partida.projeteis.em_voo.size()
+		for flecha in partida.projeteis.em_voo:
+			if flecha.lado_do_alvo == FichaUnidade.Lado.JOGADOR:
+				flechas_nela += 1
+			else:
+				flechas_dela += 1
 	var gasto := Time.get_ticks_msec() - inicio
 	gut.p("20 tropas em marcha cruzando 60 inimigos, 200 passos: %d ms" % gasto)
-	assert_gt(flechas, 0, "em marcha, os arqueiros dos dois lados atiram")
+	assert_gt(flechas_nela, 0, "os arqueiros inimigos atiram na tropa em marcha")
+	assert_eq(flechas_dela, 0, "em marcha, os arqueiros dela não atiram")
 	assert_lt(gasto, LIMITE_EM_MS)
 
 
