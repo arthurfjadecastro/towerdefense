@@ -1123,7 +1123,9 @@ func test_legivel_no_celular() -> void:
 	_montar()
 	await wait_process_frames(2)
 	var carta := _no("Carta0")
-	assert_eq(carta.get_global_rect().size.y, 200.0, "a carta com 200 px")
+	# Mudou em 16/12/2026, revisão do #280: a carta passou de 200 para 224 px (botões − e + de 64 x 56).
+	assert_eq(carta.get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA), "a carta com a altura da constante")
+	assert_eq(PainelDoCastelo.ALTURA_DA_CARTA, 224)
 	assert_gte((carta.find_child("Nome", true, false) as Label).get_theme_font_size("font_size"), 32)
 	for nome in ["Detalhe", "Vida", "Ataque", "Defesa"]:
 		assert_gte((carta.find_child(nome, true, false) as Label).get_theme_font_size("font_size"), 28, nome)
@@ -1359,6 +1361,17 @@ func test_o_centro_da_carta_nao_cai_em_botao_do_multiplicador_nem_da_seta() -> v
 		var centro := (_no("Carta%d" % i) as Control).get_global_rect().get_center()
 		for botao in [_menos(i), _mais(i), _no("SetaDaCarta%d" % i)]:
 			assert_false((botao as Control).get_global_rect().has_point(centro), "%s no centro da carta %d" % [botao.name, i])
+
+
+## Para o dedo (revisão do #280): cada botão do multiplicador tem pelo menos 64 x 56 px de área de toque.
+func test_os_botoes_do_multiplicador_tem_64_por_56_de_area_de_toque() -> void:
+	_montar()
+	await wait_process_frames(2)
+	for i in 3:
+		for botao in [_menos(i), _mais(i)]:
+			var caixa := (botao as Control).get_global_rect()
+			assert_gte(caixa.size.x, 64.0, "largura de %s" % botao.name)
+			assert_gte(caixa.size.y, 56.0, "altura de %s" % botao.name)
 
 
 func test_o_multiplicador_cabe_na_carta_com_area_de_toque_e_nao_cobre_nada() -> void:

@@ -134,12 +134,12 @@ func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	assert_eq(castelo.refeitos, antes, "dez quadros iguais")
 	tela.partida.economia.comida += 7
 	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: a conta de Repetir é refeita uma vez")
+	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: o contador anda uma vez (o Repetir não depende do saldo)")
 	MontagemPelaTela.montar(tela, [0, 0])
 	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
 
 
-## Compras seguidas com o painel aberto: cada uma refaz a conta de Repetir uma vez (lista nova e saldo
+## Compras seguidas com o painel aberto: cada uma conta uma vez em `refeitos` (lista nova e saldo
 ## novo); entre elas, quadros iguais não refazem nada.
 func test_compras_seguidas_com_o_painel_aberto_refazem_uma_vez_por_compra() -> void:
 	var tela := await _montar()

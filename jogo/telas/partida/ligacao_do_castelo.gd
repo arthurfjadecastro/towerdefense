@@ -19,12 +19,15 @@ var etiqueta: Node3D:
 		etiqueta = valor
 		_mostrar_a_etiqueta()
 
-## Quantas vezes a conta da última tropa foi refeita (só quando algo muda).
+## Quantas vezes o quadro refez o que a ligação guarda (o custo da última tropa, quando a lista ou as fichas
+## mudam) ou viu o saldo mudar. O Repetir não depende do saldo (carrega sempre, #280): o contador só conta,
+## para os testes conferirem que quadros iguais não refazem nada.
 var refeitos := 0
 
 var _partida: Partida
 var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
+## O último saldo visto, só para o `refeitos` contar a mudança dele (nada mais depende dele).
 var _saldo_visto := SALDO_AINDA_NAO_VISTO
 ## A versão das evoluções das tropas já passada às cartas (#273).
 var _versao_vista := 0
@@ -65,7 +68,7 @@ func atualizar() -> void:
 		return
 	var ultima := _partida.tropas.ultima_composicao
 	var saldo := _partida.economia.comida
-	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
+	# A última tropa é uma lista nova a cada compra: a mesma lista e o mesmo saldo não refazem nada.
 	var mudou_a_lista := not is_same(ultima, _ultima_vista)
 	var evoluiu := _partida.evolucoes.versao != _versao_vista
 	if evoluiu:

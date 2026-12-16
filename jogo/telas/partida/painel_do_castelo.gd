@@ -40,12 +40,12 @@ const TAMANHO_DA_IMAGEM_DA_CARTA := 92
 const FOLGA_DA_IMAGEM := 2
 const TAMANHO_DO_ICONE_DO_STATUS := 28
 const MARGEM_DE_DENTRO_DA_CARTA := 8
-## O multiplicador da carta (#280): os botões − e + com o número entre eles, embaixo do custo. Altura da seta
-## de evoluir (40), para o toque; o número ocupa uma largura fixa, para a carta não mudar de jeito
+## O multiplicador da carta (#280): os botões − e + com o número entre eles, embaixo do custo. Pelo menos 64 x 56 de área
+## de toque, para o dedo (revisão do #280); o número ocupa uma largura fixa, para a carta não mudar de jeito
 ## entre ×1 e ×10.
 const MULTIPLICADOR_MINIMO := 1
-const ALTURA_DO_BOTAO_DO_MULTIPLICADOR := 40
-const LARGURA_DO_BOTAO_DO_MULTIPLICADOR := 56
+const ALTURA_DO_BOTAO_DO_MULTIPLICADOR := 56
+const LARGURA_DO_BOTAO_DO_MULTIPLICADOR := 64
 const LARGURA_DO_NUMERO_DO_MULTIPLICADOR := 70
 const TAMANHO_DO_TEXTO_DO_MULTIPLICADOR := 30
 const MARGEM_DE_DENTRO_DO_MULTIPLICADOR := 4
@@ -84,7 +84,9 @@ const DESTINO_DA_TROPA := "A tropa espera no portão"
 const TEXTO_DA_ABA_DAS_ERAS := "Eras e Tecnologias"
 const ALTURA_DO_BOTAO := 120
 ## Mudou em 16/12/2026, pedido do John (#276): de 176 para 200, com a imagem e os ícones.
-const ALTURA_DA_CARTA := 200
+## Mudou em 16/12/2026, revisão do #280: de 200 para 224, para os botões − e + de 64 x 56 caberem sem cobrir
+## o centro da carta.
+const ALTURA_DA_CARTA := 224
 const LARGURA_DO_BOTAO_DO_TOPO := 190
 const MARGEM := 6
 const SEPARACAO := 6
