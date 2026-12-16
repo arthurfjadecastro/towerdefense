@@ -462,12 +462,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# comanda), abate 2 e cai uma vez. Continua derrota na onda 3: passo, antes 3053, depois 3054; abates
 	# por fonte, antes "18, 11, 0, 22", depois "18, 10, 0, 23", mais 2 do herói; vidas perdidas por onda,
 	# antes "0, 15, 3, 2", depois "0, 13, 3, 4". Evoluções não mudam.
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%).
+	# Continua derrota, bem mais tarde: passo, antes 3054, depois 5409; ondas, antes 3, depois 6; abates
+	# por fonte, antes "18, 10, 0, 23", depois "45, 50, 0, 89"; abates do herói, antes 2, depois 8; quedas
+	# do herói, 1, não mudam; vidas perdidas por onda, antes "0, 13, 3, 4", depois "0, 3, 0, 13, 0, 4";
+	# evoluções de torre, antes 2, depois 6.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3054)
+	assert_eq(r.passos, 5409)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "18, 10, 0, 23")
-	assert_eq(r.abates_do_heroi, 2)
+	assert_eq(p.ondas.iniciadas, 6)
+	assert_eq(r.valor_de("abates por fonte"), "45, 50, 0, 89")
+	assert_eq(r.abates_do_heroi, 8)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 3, 4")
-	assert_eq(r.evolucoes_de_torre, 2)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 3, 0, 13, 0, 4")
+	assert_eq(r.evolucoes_de_torre, 6)

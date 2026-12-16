@@ -184,11 +184,14 @@ func test_economia_da_praia() -> void:
 	# Mudou em 13/12/2026, pedido do John (#264: comida 30% a mais): antes 1050, depois 1365.
 	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando): antes 1365,
 	# depois 1229 (1365 x 0,9 = 1228,5, para cima).
-	assert_eq(ficha.comida_inicial, 1229)
-	assert_eq(ficha.ouro_inicial, 750)
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): Comida e Ouro
+	# difíceis de juntar; Comida do começo antes 1229, depois 1500; Ouro antes 750, depois 900; retorno por
+	# unidade morta antes 15%, depois 25%.
+	assert_eq(ficha.comida_inicial, 1500)
+	assert_eq(ficha.ouro_inicial, 900)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
-	assert_eq(ficha.retorno_por_unidade_morta, 0.15)
+	assert_eq(ficha.retorno_por_unidade_morta, 0.25)
 	assert_eq(ficha.fator_de_reagrupamento, 1.5)
 	assert_eq(ficha.extra_da_antecipacao, 0.10)
 

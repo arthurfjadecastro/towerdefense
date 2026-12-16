@@ -343,7 +343,9 @@ func _praia_com_torres() -> Partida:
 	for _i in EVOLUCOES_DA_TORRE_SOZINHA:
 		acoes.append({ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) })
 	acoes.append_array([
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 0) },
+		# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
+		# o Ouro que sobra depois da torre e das duas evoluções, antes 0 (750 − 150 − 300 − 300), depois 150.
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 150) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.SEM_OURO) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])

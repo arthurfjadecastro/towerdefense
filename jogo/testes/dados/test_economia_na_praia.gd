@@ -18,15 +18,16 @@ func _praia() -> Partida:
 ## a Comida do começo, antes 1050, depois 1365; o Ouro não muda.
 ## Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 ## a Comida do começo, antes 1365, depois 1229.
+## Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): antes 1229 e 750, depois 1500 e 900.
 func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
 	var p := _praia()
-	assert_eq(p.economia.comida, 1229)
-	assert_eq(p.economia.ouro, 750)
+	assert_eq(p.economia.comida, 1500)
+	assert_eq(p.economia.ouro, 900)
 	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
 	var mudou_no_passo := -1
 	while p.em_curso() and p.relogio.passo < 20000:
 		p.avancar_passo()
-		if mudou_no_passo < 0 and (p.economia.comida != 1229 or p.economia.ouro != 750):
+		if mudou_no_passo < 0 and (p.economia.comida != 1500 or p.economia.ouro != 900):
 			mudou_no_passo = p.relogio.passo
 	assert_gt(p.relogio.passo, 600, "a partida passou de 600 passos depois da primeira onda")
 	assert_eq(p.registro.abates, 0, "nenhum abate")
@@ -75,14 +76,17 @@ func test_antecipar_paga_so_o_extra() -> void:
 	var premio := p.premio_de_antecipar_agora()
 	assert_eq(premio.comida, Economia.parte_de(onda.comida_em_abates(), fase.extra_da_antecipacao))
 	assert_eq(premio.ouro, Economia.parte_de(onda.ouro_em_abates(), fase.extra_da_antecipacao))
-	# A onda 2 são 39 infantarias de nível 1: 663 de Comida e 351 de Ouro em abates; 10% arredondado.
-	assert_eq(onda.comida_em_abates(), 663)
-	assert_eq(onda.ouro_em_abates(), 351)
-	assert_eq([premio.comida, premio.ouro], [66, 35])
+	# A onda 2 são 39 infantarias de nível 1; 10% arredondado.
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%): o abate a 100%
+	# (24 e 12); em abates, antes 663 e 351, depois 936 (39 x 24) e 468 (39 x 12); o extra, antes 66 e 35,
+	# depois 94 (93,6) e 47 (46,8); no meio da janela, antes 33 e 18, depois 47 (46,8) e 23 (23,4).
+	assert_eq(onda.comida_em_abates(), 936)
+	assert_eq(onda.ouro_em_abates(), 468)
+	assert_eq([premio.comida, premio.ouro], [94, 47])
 	for _i in janela / 2:
 		p.avancar_passo()
 	var no_meio := p.premio_de_antecipar_agora()
-	assert_eq([no_meio.comida, no_meio.ouro], [33, 18], "no meio da janela, metade do extra (5%)")
+	assert_eq([no_meio.comida, no_meio.ouro], [47, 23], "no meio da janela, metade do extra (5%)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)

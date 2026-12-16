@@ -213,7 +213,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# antes 24, 27 e 30, depois 22, 24 e 27 (o arquivo vezes 0,8775, para cima).
 	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702);
 	# antes 22, 24 e 27, depois 17, 19 e 22 (24, 27 e 30 vezes 0,702, para cima).
-	var por_nivel := { 1: [17, 9], 2: [19, 12], 3: [22, 12] }
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
+	# o abate volta ao valor do arquivo; antes 17 e 9, 19 e 12, 22 e 12; depois 24 e 12, 27 e 15, 30 e 15.
+	var por_nivel := { 1: [24, 12], 2: [27, 15], 3: [30, 15] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
@@ -281,9 +283,11 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	assert_true(heitor.heroi)
 	assert_eq(heitor.nome, "Heitor")
 	assert_eq(heitor.lado, FichaUnidade.Lado.JOGADOR)
-	assert_eq(heitor.vida, 600.0)
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): herói com pouca
+	# vida e defesa; vida antes 600, depois 1200; defesa antes 35, depois 60; o ataque fica 45.
+	assert_eq(heitor.vida, 1200.0)
 	assert_eq(heitor.ataque, 45.0)
-	assert_eq(heitor.defesa, 35.0)
+	assert_eq(heitor.defesa, 60.0)
 	assert_eq(heitor.bloqueio, 1)
 	assert_false(heitor.a_distancia)
 	assert_eq(heitor.raio, Catalogo.unidade(&"infantaria").raio)
@@ -317,7 +321,9 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	assert_eq(base.comida_por_abate, fraco.comida_por_abate * 3)
 	assert_eq(base.ouro_por_abate, fraco.ouro_por_abate * 3)
 	var heitor := Catalogo.unidade(&"heitor")
-	assert_gt(aquiles.vida, heitor.vida * 3, "bem acima do Heitor")
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%): com o Heitor
+	# em 1200 de vida, o Aquiles tem o dobro; antes mais que o triplo (600), depois mais que o Heitor.
+	assert_gt(aquiles.vida, heitor.vida, "acima do Heitor")
 
 
 func test_o_aquiles_vem_so_na_ultima_onda_da_praia_pela_rota_do_meio() -> void:
