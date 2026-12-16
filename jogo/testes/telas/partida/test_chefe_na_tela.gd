@@ -122,7 +122,11 @@ func test_com_tropa_selecionada_o_toque_no_chefe_e_ordem_de_ataque() -> void:
 
 func test_a_onda_do_chefe_e_avisada_antes() -> void:
 	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 3, 0), Fabrica.grupo(Fabrica.chefe(), 1, 1)]
-	var texto := ResumoDaOnda.texto(Fabrica.onda(grupos))
-	assert_true(texto.begins_with("Onda do chefe: Aquiles\n"), texto)
+	# Mudou em 16/12/2026, pedido de John (#279): o aviso saiu do texto das rotas para uma linha vermelha à
+	# parte no painel. Antes o texto começava por "Onda do chefe: Aquiles"; depois o aviso vem de
+	# `ResumoDaOnda.aviso` e o texto tem só as rotas.
+	var onda := Fabrica.onda(grupos)
+	assert_eq(ResumoDaOnda.aviso(onda), "Onda do chefe: Aquiles")
+	assert_true(ResumoDaOnda.texto(onda).begins_with("Rota "), ResumoDaOnda.texto(onda))
 	assert_eq(BarraDoTopo.texto_da_onda(true, 9, 10, 30, "Aquiles"), "Onda 9 de 10 · Aquiles em 30 s")
 	assert_eq(BarraDoTopo.texto_da_onda(true, 8, 10, 30), "Onda 8 de 10 · próxima em 30 s")

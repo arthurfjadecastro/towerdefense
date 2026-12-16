@@ -36,6 +36,14 @@ func chefe() -> FichaUnidade:
 	return null
 
 
+## A rota por onde vem o chefe da onda (#279), ou -1 sem chefe.
+func rota_do_chefe() -> int:
+	for grupo in grupos:
+		if grupo.quantidade > 0 and grupo.inimigo != null and grupo.inimigo.chefe:
+			return grupo.rota
+	return -1
+
+
 func quantidade_total() -> int:
 	var total := 0
 	for grupo in grupos:

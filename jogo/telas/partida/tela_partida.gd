@@ -82,6 +82,8 @@ var _iniciadas_no_rotulo := -1
 ## Quantas vezes o rótulo do botão da onda foi refeito (os testes conferem).
 var rotulos_do_botao_refeitos := 0
 var _resumo_da_proxima := ""
+## O aviso da onda do chefe (#279), vazio numa onda comum.
+var _aviso_da_proxima := ""
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
@@ -337,6 +339,7 @@ func _atualizar_proxima_onda() -> void:
 		var proxima := partida.ondas.proxima()
 		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
 		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
+		_aviso_da_proxima = ResumoDaOnda.aviso(proxima)
 		recomposicoes_do_resumo += 1
 		if not ResumoDaOnda.rotas(proxima).has(desenho_da_rota_da_onda.rota_mostrada()):
 			desenho_da_rota_da_onda.esconder()
@@ -349,7 +352,7 @@ func _atualizar_proxima_onda() -> void:
 
 func _atualizar_painel() -> void:
 	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _resumo_da_proxima, _rotulo_do_botao_da_onda(),
-			partida.recusa_de_pedir_onda() == Recusa.NENHUMA)
+			partida.recusa_de_pedir_onda() == Recusa.NENHUMA, _aviso_da_proxima)
 
 
 func _rotulo_do_botao_da_onda() -> String:
