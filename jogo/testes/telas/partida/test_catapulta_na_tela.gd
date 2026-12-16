@@ -1,6 +1,6 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # A catapulta na tela (#275): o card do ponto vazio oferece a torre de flechas e a catapulta, e a
-# catapulta construída é desenhada (provisória) com as pedras em arco.
+# catapulta construída é desenhada (sprite da arte, ou caixas sem a arte) com as pedras em arco.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -182,7 +182,9 @@ func test_a_pedra_voa_em_arco_e_some_ao_cair() -> void:
 
 
 func test_o_braco_gira_no_lancamento() -> void:
+	# Reserva (sem a arte): a catapulta de caixas, com o braço que gira.
 	var tela := await _montar()
+	tela.desenho_de_catapultas.arte = null
 	_construir_catapulta(tela)
 	tela._process(0.0)
 	var parado := tela.desenho_de_catapultas.angulo_do_braco(0)
@@ -193,14 +195,118 @@ func test_o_braco_gira_no_lancamento() -> void:
 	assert_ne(tela.desenho_de_catapultas.angulo_do_braco(0), parado)
 
 
-func test_a_cor_muda_com_a_era() -> void:
+# Mudou em 16/12/2026, decisão do John (#291): a era do castelo não muda o visual da catapulta.
+func test_a_catapulta_nao_muda_com_a_era() -> void:
 	var tela := await _montar()
 	_construir_catapulta(tela)
 	tela._process(0.0)
-	var na_fundacao := tela.desenho_de_catapultas.cor_da_catapulta(0)
+	var sprite := tela.desenho_de_catapultas.sprite_da_catapulta(0)
+	var textura := sprite.texture
+	var modulacao := sprite.modulate
+	assert_not_null(textura)
 	tela.partida.era = 2
 	tela._process(0.0)
-	assert_ne(tela.desenho_de_catapultas.cor_da_catapulta(0), na_fundacao)
+	assert_eq(sprite.texture, textura, "a mesma textura")
+	assert_eq(sprite.modulate, modulacao, "a mesma modulação")
+	# A reserva de caixas também não muda de cor.
+	tela.desenho_de_catapultas.arte = null
+	tela.partida.era = 1
+	tela._process(0.0)
+	var cor := tela.desenho_de_catapultas.cor_da_reserva(0)
+	tela.partida.era = 2
+	tela._process(0.0)
+	assert_eq(tela.desenho_de_catapultas.cor_da_reserva(0), cor)
+
+
+func test_cada_nivel_usa_a_catapulta_do_seu_nivel() -> void:
+	var tela := await _montar()
+	tela.partida.economia.ouro = 5000
+	_construir_catapulta(tela)
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_eq(desenho.arte.niveis(), 3)
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[0])
+	_comprar(tela)
+	tela._process(0.0)
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[1])
+	tela.partida.era = 2
+	tela._process(0.0)
+	_comprar(tela)
+	tela._process(0.0)
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[2])
+	assert_ne(desenho.arte.paradas[0], desenho.arte.paradas[2])
+
+
+func test_a_catapulta_fica_no_alto_atras_do_parapeito_e_no_pixel_da_torre() -> void:
+	var tela := await _montar()
+	_construir_catapulta(tela)
+	tela._process(0.0)
+	var camera := tela.get_viewport().get_camera_3d()
+	assert_not_null(camera)
+	var para_a_camera := camera.global_basis.z
+	var sprite := tela.desenho_de_catapultas.sprite_da_catapulta(0)
+	var torres := tela.desenho_de_torres
+	assert_true(sprite.visible)
+	assert_gt(sprite.global_position.y, 1.0, "acima do chão")
+	assert_almost_eq(sprite.global_position.x, PONTO_1.x, 0.001)
+	assert_lt(sprite.global_position.dot(para_a_camera), torres.frente_da_peca(0).global_position.dot(para_a_camera),
+			"atrás do parapeito da frente")
+	assert_gt(sprite.global_position.dot(para_a_camera), torres.corpo_da_peca(0).global_position.dot(para_a_camera),
+			"na frente do corpo")
+	assert_almost_eq(sprite.pixel_size, torres.corpo_da_peca(0).pixel_size, 0.00001, "o pixel do corpo da torre")
+	assert_false(tela.desenho_de_catapultas.caixas_visiveis(0), "sem as caixas")
+
+
+func test_a_catapulta_espelha_com_o_alvo_a_direita_e_nao_com_o_alvo_a_esquerda() -> void:
+	# A arte arremessa para a esquerda da tela; o inimigo desce pelo x = 0.
+	var tela := await _montar()
+	_construir_catapulta(tela, PONTO_1)
+	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 15.0
+	tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_false(tela.desenho_de_catapultas.esta_espelhada(0), "alvo à esquerda da torre")
+	var tela_da_esquerda := await _montar()
+	_construir_catapulta(tela_da_esquerda, PONTO_0)
+	var outro := tela_da_esquerda.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	outro.s = 15.0
+	tela_da_esquerda.partida.avancar_passo()
+	tela_da_esquerda._process(0.0)
+	assert_true(tela_da_esquerda.desenho_de_catapultas.esta_espelhada(0), "alvo à direita da torre")
+
+
+func test_a_pose_solta_vale_so_logo_depois_do_lancamento() -> void:
+	var tela := await _montar()
+	_construir_catapulta(tela)
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_false(desenho.esta_solta(0), "parada, com a pedra no copo")
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[0])
+	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 15.0
+	tela.partida.avancar_passo()
+	tela._process(0.1)
+	assert_true(desenho.esta_solta(0), "solta no lançamento")
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.soltas[0])
+	# A janela da pose solta, em passos de jogo (o tempo da animação é o do relógio da partida).
+	for _i in ceili((DesenhoDeCatapultas.SUBIDA_DO_BRACO + DesenhoDeCatapultas.VOLTA_DO_BRACO) / Relogio.DURACAO_DO_PASSO) + 1:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_false(desenho.esta_solta(0), "volta à parada")
+	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[0])
+
+
+func test_sem_os_arquivos_de_arte_a_catapulta_de_caixas_continua() -> void:
+	assert_null(ArteDasCatapultas.carregar("res://arte/nao_existe/"), "pasta sem os arquivos")
+	var tela := await _montar()
+	tela.desenho_de_catapultas.arte = null
+	_construir_catapulta(tela)
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_eq(desenho.catapultas_visiveis(), 1)
+	assert_true(desenho.caixas_visiveis(0), "as caixas")
+	assert_false(desenho.sprite_da_catapulta(0).visible, "sem o sprite")
+	assert_eq(desenho.cor_da_reserva(0), DesenhoDeCatapultas.COR_DO_REFORCO)
 
 
 func test_a_sombra_da_pedra_anda_no_chao_e_cresce_na_descida() -> void:

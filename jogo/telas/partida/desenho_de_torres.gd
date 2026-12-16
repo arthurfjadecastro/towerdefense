@@ -67,8 +67,11 @@ var _arqueiros: Array[Sprite3D] = []
 var _quantos_arqueiros: Array[int] = []
 var _frentes: Array[Sprite3D] = []
 var _animacoes: Dictionary = {}
-## O "para cima" da câmera no último quadro (o dos sprites).
+## O "para cima" e o "para a câmera" da câmera no último quadro (os dos sprites).
 var _para_cima := Vector3.UP
+var _para_a_camera := Vector3(0, 0, 1)
+## O tamanho do pixel do corpo da torre `i` (`ESCALA_DA_TORRE` já aplicada).
+var _pixels: Array[float] = []
 var _alturas: Array[float] = []
 ## O alto de cada torre, onde ficam os arqueiros ou a catapulta (#275).
 var _topos: Array[Vector3] = []
@@ -161,6 +164,26 @@ func topo_da_torre(pos_da_torre: Vector2) -> Vector3:
 				return Vector3(pos_da_torre.x, _alturas[i], pos_da_torre.y)
 			return _topos[i]
 	return Vector3.INF
+
+
+## Com a arte: o tamanho do pixel do corpo da torre no ponto `pos_da_torre`, o que a catapulta (#275) usa
+## também; 0 sem a arte ou sem torre ali.
+func pixel_da_torre(pos_da_torre: Vector2) -> float:
+	if arte == null:
+		return 0.0
+	for i in mini(_pontos.size(), _pixels.size()):
+		if _pontos[i].is_equal_approx(pos_da_torre):
+			return _pixels[i]
+	return 0.0
+
+
+## O "para cima" e o "para a câmera" dos sprites no último quadro.
+func para_cima() -> Vector3:
+	return _para_cima
+
+
+func para_a_camera() -> Vector3:
+	return _para_a_camera
 
 
 func regeracoes() -> int:
@@ -298,6 +321,7 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		para_a_camera = camera.global_basis.z
 		para_cima = camera.global_basis.y
 	_para_cima = para_cima
+	_para_a_camera = para_a_camera
 	for i in torres.size():
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, arte.niveis() - 1)
@@ -310,10 +334,13 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		_niveis[i] = nivel
 		_alturas[i] = altura_do_nivel(nivel)
 		_pontos[i] = torre.pos
+		while _pixels.size() <= i:
+			_pixels.append(0.0)
 		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
 		var corpo := _corpos[i]
 		var frente := _frentes[i]
 		var tamanho_da_torre := tamanho * ESCALA_DA_TORRE
+		_pixels[i] = tamanho_da_torre
 		_pintar_sprite(corpo, arte.corpos[nivel], arte.base_x[nivel], tamanho_da_torre)
 		_pintar_sprite(frente, arte.frentes[nivel], arte.base_x[nivel], tamanho_da_torre)
 		if corpo.position != chao:

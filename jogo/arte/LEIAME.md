@@ -50,6 +50,8 @@ As três torres (1 = base, 2 e 3 = evoluções), geradas no PixelLab em 2026-12-
 
 Para trocar uma torre, basta gravar PNGs com os mesmos nomes e acertar as medidas no `torres.json`. A importação segue a mesma regra das unidades.
 
+- **A catapulta (#275).** `torres/catapulta_<nível>.png` é a catapulta parada (com a pedra no copo) e `torres/catapulta_<nível>_solta.png`, a pose logo depois do lançamento, no mesmo quadro (mesmo tamanho e mesma âncora). Ela fica no alto da torre do mesmo nível, no pixel da torre, e a arte arremessa para a esquerda da tela (o jogo espelha quando o alvo está à direita). `torres/catapultas.json` traz, por nível, a largura, a altura, o meio dos pés da máquina (`base_x`, em px a partir da esquerda; os pés ficam na última linha) e o `assento` (quantos px abaixo dos pés do arqueiro da torre ficam os pés da máquina). Vêm de `C:/sistemas/arte-pixellab/troia-producao/marco2/catapulta/` (fora do repositório), montados pelo roteiro `preparar_para_o_jogo.py`. A era do castelo não muda o visual da catapulta (pedido #291).
+
 ## `projeteis/` (#264)
 
 Desenhados por roteiro em 2026-12-13 (`C:/sistemas/arte-pixellab/troia-producao/tiros/gerar_tiros.py`, fora do repositório), sem gerador:

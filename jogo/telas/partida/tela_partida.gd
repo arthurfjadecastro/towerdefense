@@ -22,6 +22,7 @@ var folhas := FolhasDasUnidades.padrao()
 ## A arte das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam antes de
 ## entrar na árvore). Com a flecha vêm a da torre, a do inimigo e o impacto.
 var arte_das_torres := ArteDasTorres.carregar()
+var arte_das_catapultas := ArteDasCatapultas.carregar()
 var arte_da_flecha: Texture2D = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA)
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
@@ -33,7 +34,7 @@ var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
 var desenho_de_flechas: DesenhoDeFlechas
-## A catapulta e as pedras (#275), desenho provisório.
+## A catapulta e as pedras (#275).
 var desenho_de_catapultas: DesenhoDeCatapultas
 ## Id da tropa selecionada com o dedo, ou 0.
 var tropa_selecionada: int:
@@ -251,7 +252,7 @@ func _process(delta: float) -> void:
 	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho, tempo_de_jogo)
-	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, partida.era, tempo_de_jogo)
+	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_retrato.mostrar(_paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM)
@@ -477,6 +478,7 @@ func _montar_interface() -> void:
 	_torres.desenho_de_torres.ficha = partida.fase.torre
 	desenho_de_flechas.desenho_de_torres = _torres.desenho_de_torres
 	desenho_de_catapultas.desenho_de_torres = _torres.desenho_de_torres
+	desenho_de_catapultas.arte = arte_das_catapultas
 	_torres.aberto.connect(_ao_abrir_o_card)
 
 	_card_do_chefe = CardDoChefe.new()
