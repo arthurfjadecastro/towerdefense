@@ -296,6 +296,52 @@ func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void
 	assert_true(_painel(tela).visible, "o toque não vazou para o mapa (lá, seria vazio e fecharia)")
 
 
+## #280: o toque de verdade no mais e no menos da carta não vaza para o mapa e não põe unidade; o toque na
+## carta depois põe as unidades do multiplicador.
+func test_clique_de_verdade_no_mais_nao_vaza_nem_poe_unidade_e_a_carta_poe_as_do_multiplicador() -> void:
+	var tela := await _painel_aberto_em_1440()
+	var mais: Control = tela.get_node("%MaisDaCarta0")
+	var ponto_do_mais := mais.get_global_rect().get_center()
+	assert_true(tela.vista.toca_o_chao(ponto_do_mais))
+	assert_false(tela.vista.castelo_na_tela(ponto_do_mais), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(ponto_do_mais)
+	await _clicar(ponto_do_mais)
+	assert_eq(_painel(tela).multiplicador_da_carta(0), 3)
+	assert_eq(_painel(tela).composicao().quantidade(), 0, "o mais não põe unidade")
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_true(_painel(tela).visible, "o toque não vazou para o mapa")
+	await _clicar((tela.get_node("%Carta0") as Control).get_global_rect().get_center())
+	assert_eq(_painel(tela).composicao().quantidade(), 3, "a carta pôs as três")
+
+
+## #280 (GDD v0.11, §7.2): o Repetir carrega a última tropa mesmo sem recurso; o Treinar tropa fica
+## desligado, vermelho e com "Falta Comida", e nada é cobrado. Com o recurso de volta, treina.
+func test_repetir_sem_recurso_carrega_a_ultima_e_o_treinar_so_liga_quando_ha_recurso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	tela.partida.economia.comida = 50
+	tela._process(0.05)
+	var repetir: Button = tela.get_node("%BotaoRepetir")
+	assert_false(repetir.disabled, "ligado, mesmo sem recurso")
+	repetir.pressed.emit()
+	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa(), "carregou a última inteira")
+	var treinar := MontagemPelaTela.botao_de_comprar(tela)
+	assert_true(treinar.disabled)
+	assert_eq(treinar.find_child("Detalhe", true, false).text, "Falta Comida")
+	assert_eq((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	var comandos := tela.partida.comandos.size()
+	_comprar(tela)
+	assert_eq(tela.partida.comandos.size(), comandos, "nada foi pedido")
+	assert_eq(tela.partida.economia.comida, 50, "nada foi cobrado")
+	tela.partida.economia.comida = 1000
+	tela._process(0.05)
+	assert_false(treinar.disabled)
+	_comprar(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir")
+
+
 func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
 	var tela := await _painel_aberto_em_1440()
 	# Na borda de cima do painel, no meio: ali o chão do mapa existe (nas pontas, não).

@@ -7,6 +7,7 @@ const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 const NO_PORTAO := "A tropa espera no portão"
 
 var _painel: PainelDoCastelo
+var _vp: SubViewport
 var _fichas: Array[FichaUnidade]
 ## Cada compra pedida pelo painel: [unidades, origem].
 var _compras: Array = []
@@ -30,6 +31,7 @@ func _montar(largura := 1080) -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(largura, 1920)
 	add_child_autofree(vp)
+	_vp = vp
 	_fichas = Fabrica.lista([_ficha(Fabrica.infantaria(), "Infantaria"),
 			_ficha(Fabrica.arqueiro(), "Arqueiro"), _ficha(Fabrica.cavalaria(), "Cavalaria")])
 	_painel = PainelDoCastelo.new()
@@ -208,24 +210,32 @@ func _ultima() -> Array[FichaUnidade]:
 	return Fabrica.lista([_fichas[0], _fichas[1], _fichas[1]])
 
 
+# Mudou em 16/12/2026, decisão do John (#280; GDD v0.11, §7.2): o Repetir carrega sempre.
+# Antes: com o saldo em 189 (a última custa 190) o Repetir desligava e o toque não pedia nada; agora fica
+# ligado e o toque pede.
 func test_repetir_mostra_o_custo_e_avisa() -> void:
 	_montar()
-	_painel.atualizar(1000, true, 190, true)
+	_painel.atualizar(1000, true, 190)
 	assert_eq(_no("BotaoRepetir").text, "Repetir (190)")
 	assert_false(_no("BotaoRepetir").disabled)
 	_no("BotaoRepetir").pressed.emit()
 	assert_eq(_repeticoes, 1)
-	_painel.atualizar(189, true, 190, false)
-	assert_true(_no("BotaoRepetir").disabled)
+	_painel.atualizar(189, true, 190)
+	assert_false(_no("BotaoRepetir").disabled, "sem recurso, o Repetir continua ligado")
 	_no("BotaoRepetir").pressed.emit()
-	assert_eq(_repeticoes, 1)
+	assert_eq(_repeticoes, 2)
 
 
-func test_repetir_so_liga_quando_quem_conhece_a_lista_diz_que_pode() -> void:
+# Mudou em 16/12/2026, decisão do John (#280; GDD v0.11, §7.2): o Repetir carrega sempre.
+# Antes: o Repetir só ligava quando quem conhece a lista dizia que cabia no saldo (um booleano); agora liga
+# sempre que existe última tropa.
+func test_repetir_liga_sempre_que_existe_ultima_tropa() -> void:
 	_montar()
-	_painel.atualizar(10000, true, 190, false)
-	assert_true(_no("BotaoRepetir").disabled, "o painel não faz a conta: obedece ao booleano")
-	_painel.atualizar(10000, true, 190, true)
+	_painel.atualizar(10000, false, 0)
+	assert_true(_no("BotaoRepetir").disabled, "sem última tropa")
+	_painel.atualizar(0, true, 190)
+	assert_false(_no("BotaoRepetir").disabled, "com última tropa e sem saldo")
+	_painel.atualizar(10000, true, 190)
 	assert_false(_no("BotaoRepetir").disabled)
 
 
@@ -264,13 +274,48 @@ func test_mexer_na_montagem_depois_de_carregar_a_ultima_conta_como_montagem() ->
 		_painel.limpar_montagem()
 
 
-func test_a_ultima_acima_do_saldo_nao_entra_na_montagem() -> void:
+# Mudou em 16/12/2026, decisão do John (#280; GDD v0.11, §7.2): o Repetir carrega sempre.
+# Antes: com o saldo em 169 (a última custa 170) a montagem não mudava; agora a última entra inteira.
+func test_a_ultima_acima_do_saldo_entra_inteira_na_montagem() -> void:
 	_montar()
 	_tocar_carta(2)
-	# A última custa 170.
 	_painel.atualizar(169, false, 0)
 	_painel.carregar_a_ultima(_ultima())
-	assert_eq(_painel.composicao().unidades, Fabrica.lista([_fichas[2]]), "nada mudou")
+	assert_eq(_painel.composicao().unidades, _ultima(), "a última, inteira, no lugar da montagem")
+
+
+## Sem recurso para a última tropa: ela carrega, o Treinar tropa fica desligado, vermelho e com o motivo, e
+## nada é cobrado (GDD v0.11, §7.2: "O botão carrega sempre, mesmo sem recurso suficiente").
+func test_repetir_sem_recurso_carrega_e_o_treinar_fica_vermelho_com_falta_comida() -> void:
+	_montar()
+	_painel.atualizar(100, true, 170)
+	_no("BotaoRepetir").pressed.emit()
+	_painel.carregar_a_ultima(_ultima())
+	assert_eq(_painel.composicao().unidades, _ultima())
+	var treinar := _no("BotaoComprarTropa") as Button
+	assert_true(treinar.disabled)
+	assert_eq(_linha("Detalhe").text, "Falta Comida")
+	assert_eq((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	_comprar()
+	assert_eq(_compras.size(), 0, "nada é pedido nem cobrado")
+
+
+func test_o_treinar_so_fica_vermelho_quando_falta_recurso() -> void:
+	_montar()
+	var treinar := _no("BotaoComprarTropa") as Button
+	# Desligado por falta de unidades, com saldo: sem vermelho.
+	assert_true(treinar.disabled)
+	assert_true(treinar.get_theme_stylebox("disabled") != null)
+	assert_ne((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	# Com saldo para a última: ligado, sem vermelho.
+	_painel.carregar_a_ultima(_ultima())
+	assert_false(treinar.disabled)
+	assert_ne((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	# O saldo cai abaixo do custo: vermelho; volta: some.
+	_painel.atualizar(100, false, 0)
+	assert_eq((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	_painel.atualizar(1000, false, 0)
+	assert_ne((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
 
 
 func test_carregar_a_ultima_tira_o_aviso() -> void:
@@ -884,7 +929,7 @@ func test_fechar_e_reabrir_volta_para_a_aba_tropas() -> void:
 ## Só o botão compra: Repetir, trocar de aba e fechar não pedem compra.
 func test_so_o_botao_comprar_tropa_pede_a_compra() -> void:
 	_montar()
-	_painel.atualizar(1000, true, 190, true)
+	_painel.atualizar(1000, true, 190)
 	_no("BotaoRepetir").pressed.emit()
 	_painel.carregar_a_ultima(_ultima())
 	_aba("AbaEvolucoes").pressed.emit()
@@ -1113,3 +1158,245 @@ func test_a_divisa_nao_cobre_o_emblema() -> void:
 func test_sem_a_arte_a_carta_fica_sem_imagem_e_nao_quebra() -> void:
 	_montar()
 	assert_null(_painel.imagem_da_carta(0))
+
+
+# --- O multiplicador da carta (#280; GDD v0.11, §7.2) ---
+
+func _mais(indice: int) -> Button:
+	return _no("MaisDaCarta%d" % indice) as Button
+
+
+func _menos(indice: int) -> Button:
+	return _no("MenosDaCarta%d" % indice) as Button
+
+
+## Um toque de verdade (apertar e soltar) no centro de `controle`, pelo viewport do painel.
+func _clicar_em(controle: Control) -> void:
+	var ponto := controle.get_global_rect().get_center()
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = ponto
+		evento.global_position = ponto
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+
+
+func test_o_multiplicador_de_cada_carta_comeca_em_1() -> void:
+	_montar()
+	for i in 3:
+		assert_eq(_painel.multiplicador_da_carta(i), 1, "carta %d" % i)
+		assert_eq((_no("MultiplicadorDaCarta%d" % i) as Label).text, "×1")
+		assert_true(_menos(i).disabled, "no 1 o menos fica desligado")
+		assert_false(_mais(i).disabled)
+
+
+func test_mais_sobe_e_menos_desce_so_na_carta_dele() -> void:
+	_montar()
+	_mais(1).pressed.emit()
+	_mais(1).pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(1), 3)
+	assert_eq((_no("MultiplicadorDaCarta1") as Label).text, "×3")
+	assert_eq(_painel.multiplicador_da_carta(0), 1)
+	assert_eq(_painel.multiplicador_da_carta(2), 1)
+	assert_false(_menos(1).disabled)
+	_menos(1).pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(1), 2)
+	_menos(1).pressed.emit()
+	_menos(1).pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(1), 1, "o menos para no 1")
+	assert_true(_menos(1).disabled)
+
+
+func test_o_multiplicador_vai_de_1_a_10() -> void:
+	_montar()
+	for _i in 20:
+		_mais(0).pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(0), Composicao.MAXIMO_DE_UNIDADES)
+	assert_true(_mais(0).disabled, "no 10 o mais fica desligado")
+	assert_false(_menos(0).disabled)
+	assert_eq((_no("MultiplicadorDaCarta0") as Label).text, "×10")
+
+
+## O tema precisa ter os dois sinais, senão o jogador vê um quadrado no lugar do − ou do ×.
+func test_a_fonte_tem_os_sinais_do_multiplicador() -> void:
+	_montar()
+	var fonte := _menos(0).get_theme_font("font")
+	assert_true(fonte.has_char(0x2212), "−")
+	assert_true(fonte.has_char(0x00D7), "×")
+	assert_true(fonte.has_char(ord("+")), "+")
+
+
+func test_mexer_no_multiplicador_nao_poe_unidade_no_slot() -> void:
+	_montar()
+	_mais(0).pressed.emit()
+	_menos(0).pressed.emit()
+	assert_eq(_painel.composicao().quantidade(), 0)
+
+
+func test_o_toque_de_verdade_no_mais_e_no_menos_nao_chega_na_carta() -> void:
+	_montar()
+	await wait_process_frames(2)
+	await _clicar_em(_mais(0))
+	await _clicar_em(_mais(0))
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "o toque no mais subiu o multiplicador")
+	assert_eq(_painel.composicao().quantidade(), 0, "e não pôs unidade")
+	await _clicar_em(_menos(0))
+	assert_eq(_painel.multiplicador_da_carta(0), 2)
+	assert_eq(_painel.composicao().quantidade(), 0)
+	# O toque na carta, fora dos botões, põe: o multiplicador está em 2.
+	var carta := _no("Carta0") as Control
+	var ponto := Vector2(carta.get_global_rect().position.x + 150.0, carta.get_global_rect().end.y - 20.0)
+	for pressionado in [true, false]:
+		var evento := InputEventMouseButton.new()
+		evento.button_index = MOUSE_BUTTON_LEFT
+		evento.pressed = pressionado
+		evento.position = ponto
+		evento.global_position = ponto
+		_vp.push_input(evento)
+	await wait_process_frames(1)
+	assert_eq(_painel.composicao().quantidade(), 2, "a carta pôs as duas")
+
+
+func test_tocar_na_carta_poe_tantas_unidades_quanto_o_multiplicador() -> void:
+	_montar()
+	for _i in 2:
+		_mais(1).pressed.emit()
+	_tocar_carta(1)
+	assert_eq(_painel.composicao().unidades, Fabrica.lista([_fichas[1], _fichas[1], _fichas[1]]))
+	_tocar_carta(0)
+	assert_eq(_painel.composicao().quantidade(), 4, "a carta 0 segue em ×1")
+
+
+func test_com_poucos_lugares_livres_entram_so_os_que_cabem() -> void:
+	_montar()
+	_tocar_carta(1, 8, 100000)
+	for _i in 2:
+		_mais(1).pressed.emit()
+	_tocar_carta(1, 1, 100000)
+	assert_eq(_painel.composicao().quantidade(), 10, "×3 com 2 lugares livres põe 2")
+
+
+func test_com_saldo_para_uma_so_entra_uma() -> void:
+	_montar()
+	for _i in 2:
+		_mais(1).pressed.emit()
+	# O arqueiro custa 50: com 60 de saldo, cabe um.
+	_painel.atualizar(60, false, 0)
+	assert_false(_no("Carta1").disabled)
+	MontagemPelaTela.montar(_painel, [1])
+	assert_eq(_painel.composicao().quantidade(), 1, "×3 com saldo para 1 põe 1")
+	assert_true(_no("Carta1").disabled, "e agora nem uma cabe")
+	assert_eq(_painel.motivo_da_carta(1), Composicao.SEM_SALDO)
+
+
+func test_o_multiplicador_funciona_com_a_carta_desligada() -> void:
+	_montar()
+	_tocar_carta(1, 10, 100000)
+	assert_true(_no("Carta1").disabled)
+	_mais(1).pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(1), 2)
+	assert_false(_mais(1).disabled)
+
+
+func test_o_multiplicador_fica_salvo_ao_fechar_trocar_de_aba_treinar_limpar_e_evoluir() -> void:
+	_montar()
+	_mais(0).pressed.emit()
+	_mais(0).pressed.emit()
+	_mais(2).pressed.emit()
+	_painel.visible = false
+	_painel.visible = true
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "fechar e abrir")
+	_aba("AbaEvolucoes").pressed.emit()
+	_aba("AbaTropas").pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "mudar de aba")
+	_tocar_carta(0)
+	assert_eq(_painel.composicao().quantidade(), 3)
+	_comprar()
+	assert_eq(_compras.size(), 1)
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "treinar")
+	_painel.limpar_montagem()
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "limpar (a tela limpa depois da compra)")
+	_tocar_carta(2)
+	_no("BotaoLimpar").pressed.emit()
+	assert_eq(_painel.multiplicador_da_carta(2), 2, "o botão Limpar")
+	var evoluida := _fichas[0].duplicate() as FichaUnidade
+	evoluida.custo_comida = 84
+	_painel.trocar_cartas(Fabrica.lista([evoluida, _fichas[1], _fichas[2]]))
+	assert_eq(_painel.multiplicador_da_carta(0), 3, "evoluir a carta")
+	assert_eq((_no("MultiplicadorDaCarta0") as Label).text, "×3")
+	assert_eq(_painel.multiplicador_da_carta(1), 1)
+
+
+func test_tirar_uma_unidade_do_slot_tira_so_ela_e_nao_mexe_no_multiplicador() -> void:
+	_montar()
+	for _i in 2:
+		_mais(1).pressed.emit()
+	_tocar_carta(1)
+	_tirar(1)
+	assert_eq(_painel.composicao().quantidade(), 2, "saiu só aquela unidade")
+	assert_null(_painel.composicao().vagas()[1])
+	assert_not_null(_painel.composicao().vagas()[0])
+	assert_not_null(_painel.composicao().vagas()[2])
+	assert_eq(_painel.multiplicador_da_carta(1), 3)
+
+
+func test_uma_tela_nova_comeca_com_o_multiplicador_em_1() -> void:
+	_montar()
+	_mais(0).pressed.emit()
+	_montar()
+	assert_eq(_painel.multiplicador_da_carta(0), 1)
+
+
+## Os botões do multiplicador têm a área de toque da seta de evoluir e cabem na carta sem cobrir o resto.
+## O centro da carta, onde o jogador toca, não cai em botão nenhum (o toque ali tem de pôr a unidade).
+func test_o_centro_da_carta_nao_cai_em_botao_do_multiplicador_nem_da_seta() -> void:
+	_montar()
+	_painel.mostrar_evolucao_da_carta(0, 2, 200, Recusa.NENHUMA, _fichas[0])
+	await wait_process_frames(2)
+	for i in 3:
+		var centro := (_no("Carta%d" % i) as Control).get_global_rect().get_center()
+		for botao in [_menos(i), _mais(i), _no("SetaDaCarta%d" % i)]:
+			assert_false((botao as Control).get_global_rect().has_point(centro), "%s no centro da carta %d" % [botao.name, i])
+
+
+func test_o_multiplicador_cabe_na_carta_com_area_de_toque_e_nao_cobre_nada() -> void:
+	_montar()
+	_painel.mostrar_evolucao_da_carta(0, 2, 200, Recusa.NENHUMA, _fichas[0])
+	await wait_process_frames(2)
+	for i in 3:
+		var carta := _no("Carta%d" % i) as Control
+		var caixa := carta.get_global_rect()
+		var partes: Array[Control] = [_menos(i), _no("MultiplicadorDaCarta%d" % i), _mais(i)]
+		for parte in partes:
+			assert_true(caixa.encloses(parte.get_global_rect()), "%s %s dentro da carta %d %s" % [parte.name, parte.get_global_rect(), i, caixa])
+			assert_gte(parte.get_global_rect().size.y, EvolucaoDaCarta.TAMANHO_DA_SETA.y, "altura de %s" % parte.name)
+		for botao in [_menos(i), _mais(i)]:
+			assert_gte(botao.get_global_rect().size.x, 48.0, "largura de %s" % botao.name)
+		# Em ordem, da esquerda para a direita, sem se cobrir.
+		assert_lt(_menos(i).get_global_rect().end.x, partes[1].get_global_rect().position.x + 1.0)
+		assert_lt(partes[1].get_global_rect().end.x, _mais(i).get_global_rect().position.x + 1.0)
+		# Sem cobrir o resto da carta.
+		var outros: Array[Control] = [_no("SetaDaCarta%d" % i), _no("DivisaDaCarta%d" % i)]
+		for nome in ["EmblemaDaCarta", "ImagemDaCarta", "Nome", "Detalhe", "Vida", "Ataque", "Defesa"]:
+			outros.append(carta.find_child(nome, true, false) as Control)
+		for botao in partes:
+			for outro in outros:
+				if outro.name == "Nome" or outro.name == "Detalhe":
+					# O texto ocupa só o que escreve, não a largura toda do rótulo.
+					var texto := Rect2(outro.get_global_rect().position, Vector2((outro as Label).get_minimum_size().x, outro.size.y))
+					assert_false(texto.intersects(botao.get_global_rect()), "%s cobre %s da carta %d" % [botao.name, outro.name, i])
+				elif outro.visible:
+					assert_false(outro.get_global_rect().intersects(botao.get_global_rect()), "%s %s cobre %s %s da carta %d" % [botao.name, botao.get_global_rect(), outro.name, outro.get_global_rect(), i])
+
+
+func test_o_painel_nao_muda_de_altura_com_o_multiplicador() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var antes := _painel.get_global_rect().size.y
+	for _i in 9:
+		_mais(0).pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(_painel.get_global_rect().size.y, antes)
+	assert_eq(_no("Carta0").get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA))

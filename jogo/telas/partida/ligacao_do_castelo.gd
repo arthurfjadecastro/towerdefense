@@ -26,7 +26,6 @@ var _partida: Partida
 var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
 var _saldo_visto := SALDO_AINDA_NAO_VISTO
-var _pode_repetir := false
 ## A versão das evoluções das tropas já passada às cartas (#273).
 var _versao_vista := 0
 
@@ -78,9 +77,8 @@ func atualizar() -> void:
 			_custo_da_ultima = Composicao.custo_de(_partida.ultima_tropa())
 		_ultima_vista = ultima
 		_saldo_visto = saldo
-		_pode_repetir = Composicao.cabe_no_saldo(_partida.ultima_tropa(), saldo)
 		refeitos += 1
-	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _pode_repetir)
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima)
 	var castelo := _partida.castelo
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
 	_mostrar_as_evolucoes_das_cartas()

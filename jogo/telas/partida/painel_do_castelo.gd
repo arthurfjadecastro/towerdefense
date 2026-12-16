@@ -6,8 +6,11 @@ extends PanelContainer
 ## (#203, decisão do pedido #221); o núcleo ainda os tem.
 ## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo e a última tropa
 ## de quem o usa e avisa o que o jogador quer por sinais.
-## Só o Treinar tropa compra: Repetir carrega a montagem. A montagem só some quando a tela manda
-## (`limpar_montagem`), depois que a partida aceitou a compra.
+## Só o Treinar tropa compra: Repetir carrega a montagem, mesmo sem recurso para ela (o Treinar tropa
+## fica desligado e vermelho). A montagem só some quando a tela manda (`limpar_montagem`), depois que a
+## partida aceitou a compra.
+## Cada carta tem um multiplicador (#280, GDD §7.2): os botões − e + escolhem de 1 a 10, e um toque na
+## carta põe até essa quantidade de unidades. Ele fica salvo enquanto o painel existir (a partida).
 ## Todo botão, carta e lugar tem altura fixa, para o painel não mudar de tamanho enquanto se joga.
 
 ## `origem` diz de onde veio a montagem que vai ser comprada (para o registro da partida).
@@ -37,6 +40,17 @@ const TAMANHO_DA_IMAGEM_DA_CARTA := 92
 const FOLGA_DA_IMAGEM := 2
 const TAMANHO_DO_ICONE_DO_STATUS := 28
 const MARGEM_DE_DENTRO_DA_CARTA := 8
+## O multiplicador da carta (#280): os botões − e + com o número entre eles, embaixo do custo. Altura da seta
+## de evoluir (40), para o toque; o número ocupa uma largura fixa, para a carta não mudar de jeito
+## entre ×1 e ×10.
+const MULTIPLICADOR_MINIMO := 1
+const ALTURA_DO_BOTAO_DO_MULTIPLICADOR := 40
+const LARGURA_DO_BOTAO_DO_MULTIPLICADOR := 56
+const LARGURA_DO_NUMERO_DO_MULTIPLICADOR := 70
+const TAMANHO_DO_TEXTO_DO_MULTIPLICADOR := 30
+const MARGEM_DE_DENTRO_DO_MULTIPLICADOR := 4
+const TEXTO_DO_MENOS := "\u2212"
+const TEXTO_DO_MAIS := "+"
 ## A cor de cada tipo (GDD §7.4): infantaria laranja, arqueiros verde, cavalaria vermelho.
 const CORES_DOS_TIPOS := {
 	FichaUnidade.Linha.INFANTARIA: Color(0.85, 0.47, 0.12),
@@ -97,6 +111,12 @@ const COR_DO_TEXTO_DO_COMPRAR_ACESO := Color.WHITE
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
+## Por carta (#280): o multiplicador (de 1 a `Composicao.MAXIMO_DE_UNIDADES`) e os nós dele. Só a
+## carta nova de uma tela nova volta para 1; `trocar_cartas` e a montagem não mexem nele.
+var _multiplicadores: Array[int] = []
+var _botoes_do_menos: Array[Button] = []
+var _botoes_do_mais: Array[Button] = []
+var _rotulos_do_multiplicador: Array[Label] = []
 ## Por carta: os rótulos que mudam com a ficha (o custo e os três status) e a evolução (#273).
 var _rotulos_das_cartas: Array = []
 ## Por carta (#276): a faixa do tipo e a imagem da unidade.
@@ -119,7 +139,6 @@ var _origem := Origem.MONTAGEM
 var _saldo := 0
 var _tem_ultima := false
 var _custo_da_ultima := 0
-var _pode_repetir_agora := false
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
 var _estilo_em_destaque: StyleBox
@@ -137,6 +156,10 @@ var _acao_do_comprar: Label
 var _destino_do_comprar: Label
 ## Se o Treinar tropa está com o fundo de destaque (ligado).
 var _comprar_em_destaque := false
+## Se o Treinar tropa está vermelho: falta recurso (Comida) para a montagem.
+var _comprar_sem_saldo := false
+## O estilo vermelho do Treinar tropa desligado por falta de recurso, feito uma vez.
+var _estilo_do_comprar_sem_saldo: StyleBox
 ## Texto que toma a segunda linha do Treinar tropa (com a montagem vazia, logo depois da compra) até a
 ## próxima ação no painel: a tropa que espera no portão.
 var _aviso := ""
@@ -181,11 +204,9 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_atualizar_tudo()
 
 
-## Chamado a cada quadro pela tela. `pode_repetir` vem pronto de quem conhece a lista da última tropa.
-func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, pode_repetir := false) -> void:
-	if saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima \
-			or pode_repetir != _pode_repetir_agora:
-		_pode_repetir_agora = pode_repetir
+## Chamado a cada quadro pela tela.
+func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int) -> void:
+	if saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima:
 		_saldo = saldo_de_comida
 		_tem_ultima = tem_ultima
 		_custo_da_ultima = custo_da_ultima
@@ -260,13 +281,12 @@ func mostrar_aviso(texto: String) -> void:
 	_atualizar_tudo()
 
 
-## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Treinar tropa. Não
-## muda nada se ela não cabe no saldo.
+## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Treinar tropa. Carrega
+## sempre, mesmo sem recurso para ela (GDD v0.11, §7.2; #280): sem recurso, o Treinar tropa fica
+## desligado e vermelho.
 func carregar_a_ultima(unidades: Array[FichaUnidade]) -> void:
-	if not Composicao.cabe_no_saldo(unidades, _saldo):
-		return
-	_composicao.carregar(unidades)
-	_mexeu_na_montagem(Origem.ULTIMA_TROPA)
+	if _composicao.carregar(unidades):
+		_mexeu_na_montagem(Origem.ULTIMA_TROPA)
 
 
 ## O Limpar, e a tela depois de uma compra aceita.
@@ -288,13 +308,37 @@ func _ao_mudar_a_visibilidade() -> void:
 		_atualizar_tudo()
 
 
+## Põe até `multiplicador_da_carta(indice)` unidades: as que couberem (lugares livres e saldo, pela regra do
+## núcleo, `Composicao.cabe`). Se nem uma cabe, nada muda.
 func _ao_tocar_na_carta(indice: int) -> void:
 	var ficha := _cartas[indice]
+	var entrou := false
 	# `pressed.emit()` passa por cima de botão desligado: a regra é conferida aqui também.
-	if not _composicao.cabe(ficha, _saldo):
-		return
-	_composicao.adicionar(ficha)
-	_mexeu_na_montagem()
+	for _i in _multiplicadores[indice]:
+		if not _composicao.cabe(ficha, _saldo):
+			break
+		_composicao.adicionar(ficha)
+		entrou = true
+	if entrou:
+		_mexeu_na_montagem()
+
+
+## O multiplicador da carta `indice` (1 a 10): quantas unidades um toque na carta põe.
+func multiplicador_da_carta(indice: int) -> int:
+	return _multiplicadores[indice]
+
+
+func _ao_mudar_o_multiplicador(indice: int, passo: int) -> void:
+	_multiplicadores[indice] = clampi(_multiplicadores[indice] + passo, MULTIPLICADOR_MINIMO,
+			Composicao.MAXIMO_DE_UNIDADES)
+	_mostrar_o_multiplicador(indice)
+
+
+func _mostrar_o_multiplicador(indice: int) -> void:
+	var valor := _multiplicadores[indice]
+	PecasDePainel.atribuir(_rotulos_do_multiplicador[indice], "×%d" % valor)
+	_botoes_do_menos[indice].disabled = valor <= MULTIPLICADOR_MINIMO
+	_botoes_do_mais[indice].disabled = valor >= Composicao.MAXIMO_DE_UNIDADES
 
 
 ## Tocar num lugar ocupado tira aquela unidade; num vazio, nada.
@@ -326,8 +370,9 @@ func _pode_comprar() -> bool:
 	return Composicao.cabe_no_saldo(_composicao.unidades, _saldo)
 
 
+## O Repetir não olha o saldo: liga sempre que existe última tropa (GDD v0.11, §7.2).
 func _pode_repetir() -> bool:
-	return _tem_ultima and _pode_repetir_agora
+	return _tem_ultima
 
 
 func _atualizar_tudo() -> void:
@@ -361,6 +406,7 @@ func _atualizar_o_comprar() -> void:
 	PecasDePainel.atribuir(_acao_do_comprar, acao)
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
+	_pintar_o_comprar_sem_saldo(not pode and detalhe == MOTIVO_DO_SALDO)
 	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
 	if pode != _comprar_em_destaque:
 		_comprar_em_destaque = pode
@@ -372,6 +418,18 @@ func _atualizar_o_comprar() -> void:
 		var letra := COR_DO_TEXTO_DO_COMPRAR_ACESO if pode else COR_DO_TEXTO_DA_CARTA
 		for rotulo in [_acao_do_comprar, _destino_do_comprar]:
 			rotulo.add_theme_color_override("font_color", letra)
+
+
+## GDD §7.2: o Treinar tropa fica vermelho quando falta recurso. Desligado, ele mostra o fundo vermelho
+## das cartas sem saldo (`COR_DA_CARTA_SEM_SALDO`); com o recurso (ou desligado por outro motivo), o do tema.
+func _pintar_o_comprar_sem_saldo(sem_saldo: bool) -> void:
+	if sem_saldo == _comprar_sem_saldo:
+		return
+	_comprar_sem_saldo = sem_saldo
+	if sem_saldo:
+		_botao_comprar.add_theme_stylebox_override("disabled", _estilo_do_comprar_sem_saldo)
+	else:
+		_botao_comprar.remove_theme_stylebox_override("disabled")
 
 
 ## Sem Comida para chegar ao mínimo (nem com a carta mais barata), pedir unidades seria pedir o
@@ -512,6 +570,9 @@ func _montar_os_estilos_do_comprar_aceso(botao: Button) -> void:
 			estilo.bg_color = cores[estado]
 			estilo.border_color = cores[estado]
 		_estilos_do_comprar_aceso[estado] = estilo
+	_estilo_do_comprar_sem_saldo = botao.get_theme_stylebox("disabled", "Button").duplicate()
+	if _estilo_do_comprar_sem_saldo is StyleBoxFlat:
+		_estilo_do_comprar_sem_saldo.bg_color = COR_DA_CARTA_SEM_SALDO
 
 
 func _montar_as_evolucoes(pai: Control, dono: Node) -> void:
@@ -667,11 +728,21 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	imagem.texture = _imagem_da_unidade(ficha)
 	meio.add_child(imagem)
 	_imagens_das_cartas.append(imagem)
-	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, meio)
+	# À direita da imagem: o custo e, embaixo dele, o multiplicador (#280).
+	var direita := VBoxContainer.new()
+	direita.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	direita.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Encostada embaixo: o multiplicador fica na parte de baixo da carta e o centro dela, onde o jogador
+	# toca, não cai em botão nenhum.
+	direita.alignment = BoxContainer.ALIGNMENT_END
+	direita.add_theme_constant_override("separation", 0)
+	meio.add_child(direita)
+	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, direita)
 	detalhe.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	detalhe.autowrap_mode = TextServer.AUTOWRAP_OFF
 	detalhe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detalhe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_montar_o_multiplicador(indice, direita, dono)
 	# Os três status, um em cada terço.
 	var status := HBoxContainer.new()
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -697,6 +768,48 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	_evolucoes_das_cartas.append(evolucao)
 	carta.pressed.connect(_ao_tocar_na_carta.bind(indice))
 	return carta
+
+
+## O multiplicador da carta `indice` (#280): − ×N +, em fila, à esquerda. Os botões têm a altura da seta de
+## evoluir ou mais e pegam o toque (o toque neles não chega à carta); o número não pega.
+## Nomes únicos: `%MenosDaCarta<i>`, `%MultiplicadorDaCarta<i>`, `%MaisDaCarta<i>`.
+func _montar_o_multiplicador(indice: int, pai: Control, dono: Node) -> void:
+	var fila := HBoxContainer.new()
+	fila.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fila.add_theme_constant_override("separation", 4)
+	pai.add_child(fila)
+	var menos := _botao_do_multiplicador("MenosDaCarta%d" % indice, TEXTO_DO_MENOS, fila, dono)
+	menos.pressed.connect(_ao_mudar_o_multiplicador.bind(indice, -1))
+	var numero := Label.new()
+	numero.name = "MultiplicadorDaCarta%d" % indice
+	numero.unique_name_in_owner = true
+	numero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	numero.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	numero.custom_minimum_size.x = LARGURA_DO_NUMERO_DO_MULTIPLICADOR
+	numero.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO_DO_MULTIPLICADOR)
+	numero.add_theme_color_override("font_color", COR_DO_TEXTO_DA_CARTA)
+	fila.add_child(numero)
+	numero.owner = dono
+	var mais := _botao_do_multiplicador("MaisDaCarta%d" % indice, TEXTO_DO_MAIS, fila, dono)
+	mais.pressed.connect(_ao_mudar_o_multiplicador.bind(indice, 1))
+	_multiplicadores.append(MULTIPLICADOR_MINIMO)
+	_botoes_do_menos.append(menos)
+	_botoes_do_mais.append(mais)
+	_rotulos_do_multiplicador.append(numero)
+	_mostrar_o_multiplicador(indice)
+
+
+func _botao_do_multiplicador(nome: String, texto: String, pai: Control, dono: Node) -> Button:
+	var botao := PecasDePainel.botao(nome, texto, ALTURA_DO_BOTAO_DO_MULTIPLICADOR,
+			TAMANHO_DO_TEXTO_DO_MULTIPLICADOR, pai, dono)
+	botao.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_MULTIPLICADOR
+	# A margem de dentro do tema (32 px de cada lado) não deixa o sinal caber num botão pequeno.
+	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+		var estilo: StyleBox = botao.get_theme_stylebox(estado, "Button").duplicate()
+		estilo.set_content_margin_all(MARGEM_DE_DENTRO_DO_MULTIPLICADOR)
+		botao.add_theme_stylebox_override(estado, estilo)
+	return botao
 
 
 ## Um botão só tem uma fonte: o `text` guarda as duas linhas, sem aparecer, e dois rótulos
