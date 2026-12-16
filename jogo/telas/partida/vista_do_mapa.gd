@@ -164,6 +164,8 @@ var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
 var _muralha: Sprite3D
 var _arte_fechada: Texture2D
 var _arte_aberta: Texture2D
+## A era do castelo que está desenhada (a partir de 1): `atualizar_era` a muda.
+var _era_desenhada := 1
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -549,6 +551,7 @@ func _montar_castelo(fase: FichaFase) -> void:
 	_muralha = null
 	_arte_aberta = null
 	portao_aberto = false
+	_era_desenhada = 1
 	var textura: Texture2D = null
 	if _cenario != null and _cenario.arte_do_castelo != null:
 		textura = _cenario.arte_do_castelo
@@ -614,6 +617,34 @@ func atualizar_portao(tropas: Array[Tropa]) -> void:
 		return
 	portao_aberto = aberto
 	_muralha.texture = _arte_aberta if aberto else _arte_fechada
+
+
+## A era do castelo que está desenhada na muralha (a partir de 1).
+func era_desenhada() -> int:
+	return _era_desenhada
+
+
+## A muralha troca de desenho quando a era do castelo muda (`Castelo.era`: durante a obra vale a era
+## antiga). A arte fechada e a aberta são as da era (`_arte_da_era`), e a textura respeita o portão aberto.
+## Só grava quando a era muda. Sem cenário pintado, sem muralha em sprite ou sem artes de era: não faz nada.
+func atualizar_era(era: int) -> void:
+	if _muralha == null or _cenario == null or era == _era_desenhada:
+		return
+	if _cenario.artes_do_castelo_das_eras.is_empty() and _cenario.artes_do_castelo_aberto_das_eras.is_empty():
+		return
+	_era_desenhada = era
+	_arte_fechada = _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
+	_arte_aberta = _arte_da_era(_cenario.arte_do_castelo_aberto, _cenario.artes_do_castelo_aberto_das_eras, era)
+	_muralha.texture = _arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada
+
+
+## A arte da `era` numa lista de artes (a partir da era 2; `da_era_1` é a da era 1): a da era, ou a da
+## anterior que existir, até a da era 1.
+func _arte_da_era(da_era_1: Texture2D, das_eras: Array[Texture2D], era: int) -> Texture2D:
+	for posicao in range(mini(era - 2, das_eras.size() - 1), -1, -1):
+		if das_eras[posicao] != null:
+			return das_eras[posicao]
+	return da_era_1
 
 
 ## A área do castelo (a malha plana do polígono da regra) e a borda do arco: uma faixa clara da largura

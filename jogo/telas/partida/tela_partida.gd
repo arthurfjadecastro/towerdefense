@@ -249,6 +249,7 @@ func _process(delta: float) -> void:
 	# A água do cenário anda com o mesmo tempo das unidades: para na pausa, dobra em 2x.
 	vista.atualizar_cenario(tempo_de_jogo)
 	vista.marca_da_era.mostrar(partida.castelo, _fase.eras.size(), tempo_de_jogo)
+	vista.atualizar_era(partida.castelo.era)
 	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho, tempo_de_jogo)

@@ -29,6 +29,8 @@ O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, anim
 
 `castelo/troia_castelo.png`: o castelo de Troia, gerado no PixelLab em 2026-12-08 e recortado na parte desenhada pelo empacotador. A origem fica fora do repositório, em `C:/sistemas/arte-pixellab/entrada/`.
 
+`castelo/troia_castelo_era_2.png` e `troia_castelo_era_3.png` (e as `_aberto`, com o portão aberto): a muralha das eras Fortificação (portão reforçado de ferro) e Conquista (portão de bronze e ouro, faixas douradas e flâmulas com o sol), usadas por `VistaDoMapa.atualizar_era` quando `Castelo.era` muda; a era 1 é `troia_castelo.png`. Regra do molde: as artes das eras têm 274×116 px, os mesmos pixels opacos da era 1, a mesma linha da etiqueta (46) e o mesmo retângulo do portão, porque o castelo não pode crescer (o desenho fica colado embaixo da tela e, mais alto, cobriria as tropas que esperam no portão); o teste `test_castelo_por_era.gd` confere. Origem: `C:/sistemas/arte-pixellab/troia-producao/marco2/castelo/` (roteiros `mascara_no_molde.py` e `montar_no_molde.py`, PixelLab `inpaint_image`, 16/12/2026).
+
 ## `cenarios/<id da fase>/` (#255)
 
 O cenário pintado de uma fase, numa pasta com o `id` dela. Hoje só a Praia de Troia: ver `cenarios/praia_de_troia/LEIAME.md` (de onde veio cada arquivo, o md5 e a importação). A mesma regra de importação, mais: a máscara da água guarda números, não cor, e a pintura do chão e a água não passam pelo `fix_alpha_border`.
