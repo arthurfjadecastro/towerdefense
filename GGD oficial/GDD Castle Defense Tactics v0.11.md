@@ -608,7 +608,7 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 ### 11.2 Início e fim do combate
 
 - O combate começa quando os raios se cruzam e só termina quando uma das unidades morre ou quando o jogador dá uma ordem.
-- Depois do combate, a tropa volta ao seu ponto de defesa. Exceção: depois de uma ordem de ataque, ela fica onde a luta terminou (7.3). A tropa que fez um contra-ataque volta ao ponto de defesa (11.4).
+- Depois do combate, a tropa volta ao seu ponto de defesa. Exceção: depois de uma ordem de ataque, ela fica onde a luta terminou (7.3). A unidade que fez um contra-ataque volta ao lugar dela no bloco (11.4); a tropa não sai do ponto de defesa.
 - O inimigo que fica livre procura outra unidade dentro do raio dele; sem nenhuma, segue para o castelo.
 
 ### 11.3 Bloqueio
@@ -629,8 +629,8 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 - Arqueiro do jogador: não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (11.1). Se um inimigo corpo a corpo o alcança e a tropa dele ainda tem corpo a corpo vivo, o inimigo bate nele sem ser bloqueado, e ele segue atirando. Sem corpo a corpo vivo na tropa, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
 - Mira distribuída: o arqueiro do jogador que não está bloqueando mira, entre os inimigos ao alcance, o que tem menos flechas já miradas; no empate, o mais avançado. As flechas se espalham entre os inimigos.
 - Inimigo contra arqueiros do jogador: o inimigo corpo a corpo ataca o arqueiro que entrar no raio dele. Se o arqueiro sair do raio ou morrer, o inimigo ataca outra unidade do jogador que esteja no raio; sem nenhuma, volta à rota.
-- Arqueiro inimigo: mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota. Quando tem um alvo no alcance, para de andar e ataca, inclusive tropas em marcha; quando o alvo morre ou sai do alcance, volta a seguir a rota. Só ataca unidades e heróis, nunca torre nem castelo.
-- Contra-ataque: a tropa corpo a corpo parada, atingida de longe por um arqueiro inimigo vivo da mesma rota, vai até ele, sem sair da rota. O alvo de um contra-ataque anterior não impede o seguinte, e a ordem do jogador vale mais. A tropa que vai juntar-se a outra não contra-ataca. Depois do contra-ataque, a tropa volta ao ponto de defesa. Contra arqueiro de outra rota não há perseguição automática: cabe ao jogador mover a tropa. A tela precisa deixar claro quando uma tropa está sendo atingida de longe.
+- Arqueiro inimigo: mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota. Quando tem um alvo no alcance, para de andar e ataca, inclusive tropas em marcha; quando o alvo morre ou sai do alcance, volta a seguir a rota. A mira se distribui: cada arqueiro inimigo livre escolhe a unidade do alcance que tem menos arqueiros inimigos mirando nela, e, em empate, a mais próxima. Dois arqueiros não miram a mesma unidade enquanto houver outra livre no alcance; sem unidade livre, ele atira numa já mirada, a de menos miras. A distribuição se refaz o tempo todo: quando um alvo morre ou uma unidade fica livre, cada arqueiro troca para uma unidade livre, se houver. Só ataca unidades e heróis, nunca torre nem castelo.
+- Contra-ataque: quando a flecha de um arqueiro inimigo vivo da mesma rota acerta uma unidade de corpo a corpo de uma tropa parada no ponto de defesa, só essa unidade sai do bloco: vai até ele pela rota, sem cortar caminho, luta com ele e, quando ele morre ou sai de campo, volta pela rota ao lugar dela no bloco. A tropa não sai do ponto de defesa, e as outras unidades ficam onde estão. O arqueiro do jogador atingido não sai do lugar. A tropa em marcha não contra-ataca, nem a que vai juntar-se a outra, e quem já está em luta corpo a corpo não larga quem bloqueia. Se um inimigo encosta na unidade no caminho, ela o bloqueia e depois retoma a perseguição. A ordem do jogador vale mais: a unidade larga a perseguição e acompanha a tropa. Contra arqueiro de outra rota não há perseguição automática: cabe ao jogador mover a tropa. A tela precisa deixar claro quando uma tropa está sendo atingida de longe.
 
 ### 11.5 Retirada e movimento durante o combate
 
@@ -948,7 +948,7 @@ Testadores: John, Arthur e, no Marco 3, novas pessoas, inclusive a esposa do Joh
 | O toque duplo no sinalizador antecipa ondas sem querer?                                                      | 4.1        |
 | O jogador percebe quando uma tropa está levando flechadas de longe, inclusive em marcha?                     | 11.4, 11.5 |
 | A ordem inviolável de mover deixa passar inimigos de um jeito que frustra?                                   | 7.3        |
-| O contra-ataque automático desfaz a linha de defesa?                                                         | 11.4       |
+| A unidade que sai sozinha no contra-ataque morre demais no caminho, sem ajuda do bloco?                      | 11.4       |
 
 ## 20. Pendências
 
