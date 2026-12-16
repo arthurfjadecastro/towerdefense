@@ -31,6 +31,8 @@ var torres: Torres
 var combate: Combate
 ## As flechas em voo, das torres e dos arqueiros.
 var projeteis: Projeteis
+## As pedras da catapulta em voo (#275).
+var pedras: Pedras
 var castelo: Castelo
 ## O nível de cada linha de tropa e as fichas evoluídas (#273).
 var evolucoes: EvolucoesDasTropas
@@ -61,7 +63,8 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	var dano := DanoDoPasso.new(registro)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos, dano)
 	projeteis = Projeteis.new(mapa, dano)
-	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos)
+	pedras = Pedras.new(mapa, dano)
+	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos, pedras)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
@@ -100,11 +103,12 @@ func avancar_passo() -> void:
 	combate.mover_inimigos_fora_da_rota(inimigos, _indices)
 	tropas.mover()
 	tropas.mover_unidades(_indices.inimigo_por_id)
-	torres.disparar()
+	torres.disparar(_indices)
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
 	var chegaram := projeteis.avancar(_indices)
 	_avisar_as_flechadas(chegaram)
+	pedras.avancar(inimigos)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
@@ -257,9 +261,14 @@ func atacar_inimigo(id_da_tropa: int, id_do_inimigo: int) -> StringName:
 	return _comandar(&"atacar_inimigo", _atacar.bind(id_da_tropa, id_do_inimigo), { "tropa": id_da_tropa, "inimigo": id_do_inimigo })
 
 
-## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
-func construir_torre(indice: int) -> StringName:
-	return _comandar(&"construir_torre", torres.construir.bind(indice), { "ponto": indice })
+## Constrói a torre do `tipo` (índice em `FichaFase.tipos_de_torre`: 0 = a de flechas, 1 = a
+## catapulta, #275) no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`. O comando só leva o
+## tipo quando não é o 0, e fica como antes da catapulta.
+func construir_torre(indice: int, tipo: int = 0) -> StringName:
+	var dados := { "ponto": indice }
+	if tipo != 0:
+		dados["tipo"] = tipo
+	return _comandar(&"construir_torre", torres.construir.bind(indice, tipo), dados)
 
 
 ## Evolui a torre do ponto `indice` (GDD §9). Devolve uma `Recusa`.
@@ -313,11 +322,11 @@ func custo_da_evolucao(ficha: FichaUnidade) -> int:
 
 
 ## A recusa que `construir_torre` daria agora, sem fazer nada.
-func recusa_de_construir_torre(indice: int) -> StringName:
+func recusa_de_construir_torre(indice: int, tipo: int = 0) -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa != Recusa.NENHUMA:
 		return recusa
-	return torres.recusa_de_construir(indice)
+	return torres.recusa_de_construir(indice, tipo)
 
 
 ## A recusa que `evoluir_torre` daria agora, sem fazer nada.

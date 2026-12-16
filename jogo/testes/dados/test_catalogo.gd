@@ -225,3 +225,46 @@ func test_todo_inimigo_fraco_tira_uma_vida() -> void:
 	# GDD §3.4: o inimigo comum tira 1 vida do castelo.
 	for id in Catalogo.INIMIGOS:
 		assert_eq(Catalogo.unidade(id).vidas_que_tira, 1, "vidas que %s tira" % id)
+
+
+func test_a_praia_oferece_a_catapulta_depois_da_torre_de_flechas() -> void:
+	# #275 (pedido do John): o ponto vazio oferece a torre de flechas e a catapulta.
+	var tipos := Catalogo.fase(&"praia_de_troia").tipos_de_torre()
+	assert_eq(tipos.size(), 2)
+	assert_eq(tipos[0].id, &"torre")
+	assert_eq(tipos[1].id, &"catapulta")
+	assert_eq(tipos[1], Catalogo.catapulta())
+
+
+func test_catapulta_com_os_numeros_aprovados() -> void:
+	# #275, aprovado pelo John em 16/12/2026: preço 450; pedra com 1 s de voo; 0,3 s entre as pedras.
+	# Por nível: custo, dano em área, área, intervalo, raio, raio interno, pedras, era exigida.
+	var catapulta := Catalogo.catapulta()
+	assert_eq(catapulta.nome, "Catapulta")
+	assert_eq(catapulta.custo_ouro, 450)
+	assert_true(catapulta.lanca_pedras())
+	assert_almost_eq(catapulta.segundos_de_voo, 1.0, 0.0001)
+	assert_almost_eq(catapulta.pausa_entre_flechas, 0.3, 0.0001)
+	var esperado := [
+		[0, 10.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
+		[225, 12.0, 1.75, 2.3, 11.25, 3.5, 1, 0],
+		[400, 14.0, 2.0, 2.1, 12.0, 3.5, 2, 2],
+	]
+	assert_eq(catapulta.niveis.size(), 3)
+	for n in esperado.size():
+		var nivel := catapulta.niveis[n]
+		var e: Array = esperado[n]
+		assert_eq(nivel.custo_ouro, e[0], "custo do nível %d" % n)
+		assert_almost_eq(nivel.ataque_por_flecha, e[1], 0.0001, "dano do nível %d" % n)
+		assert_almost_eq(nivel.area, e[2], 0.0001, "área do nível %d" % n)
+		assert_almost_eq(nivel.intervalo, e[3], 0.0001, "intervalo do nível %d" % n)
+		assert_almost_eq(nivel.raio, e[4], 0.0001, "raio do nível %d" % n)
+		assert_almost_eq(nivel.raio_interno, e[5], 0.0001, "raio interno do nível %d" % n)
+		assert_eq(nivel.flechas_por_disparo, e[6], "pedras do nível %d" % n)
+		assert_eq(nivel.era_exigida, e[7], "era do nível %d" % n)
+
+
+func test_a_torre_de_flechas_nao_lanca_pedras() -> void:
+	assert_false(Catalogo.torre().lanca_pedras())
+	assert_eq(Catalogo.torre().niveis[0].area, 0.0)
+	assert_eq(Catalogo.torre().niveis[0].raio_interno, 0.0)

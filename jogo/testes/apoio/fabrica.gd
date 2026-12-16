@@ -84,6 +84,44 @@ static func nivel_de_torre(custo: int, ataque: float, flechas: int, raio: float)
 	return n
 
 
+## A catapulta (#275) com os números aprovados: preço 450; a pedra cai 1 s (20 passos) depois de
+## lançada, no ponto onde o alvo estava, e as de um disparo saem a cada 0,3 s (6 passos). Base: dano 10
+## em área de raio 1,5, um disparo a cada 2,5 s, raio 10,5 e raio interno 3,5; 1ª evolução (225): 12,
+## área 1,75, 2,3 s, raio 11,25; 2ª evolução (400): 14, área 2, 2,1 s, raio 12 e duas pedras, exige a
+## era 2.
+static func catapulta() -> FichaTorre:
+	var t := FichaTorre.new()
+	t.id = &"catapulta_de_teste"
+	t.nome = "Catapulta"
+	t.custo_ouro = 450
+	t.segundos_de_voo = 1.0
+	t.pausa_entre_flechas = 0.3
+	t.niveis = [
+		nivel_de_catapulta(0, 10.0, 1.5, 2.5, 10.5, 1, 0),
+		nivel_de_catapulta(225, 12.0, 1.75, 2.3, 11.25, 1, 0),
+		nivel_de_catapulta(400, 14.0, 2.0, 2.1, 12.0, 2, 2),
+	]
+	return t
+
+
+static func nivel_de_catapulta(custo: int, dano: float, area: float, intervalo: float, raio: float, pedras: int, era_exigida: int) -> FichaNivelTorre:
+	var n := nivel_de_torre(custo, dano, pedras, raio)
+	n.intervalo = intervalo
+	n.area = area
+	n.raio_interno = 3.5
+	n.era_exigida = era_exigida
+	return n
+
+
+## A fase de teste com as eras e a catapulta como segundo tipo de torre, e um terceiro ponto de torre
+## em (2,-10), a 2 u da rota 0 (dentro do raio interno da catapulta).
+static func fase_com_catapulta() -> FichaFase:
+	var f := fase_com_eras()
+	f.outras_torres = [catapulta()]
+	f.pontos_de_torre = PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(2, -10)])
+	return f
+
+
 ## As três eras do castelo (#272) com números redondos: Fundação (a de começo, 0), Fortificação (500)
 ## e Conquista (800), cada obra de 5 s (100 passos).
 static func eras() -> Array[FichaEra]:

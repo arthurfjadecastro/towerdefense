@@ -16,6 +16,7 @@ const FASES: Array[StringName] = [&"praia_de_troia"]
 const _PASTA_TROPAS := "res://dados/unidades/%s.tres"
 const _PASTA_INIMIGOS := "res://dados/inimigos/%s.tres"
 const _TORRE := "res://dados/torres/torre.tres"
+const _CATAPULTA := "res://dados/torres/catapulta.tres"
 const _PASTA_FASES := "res://dados/fases/%s.tres"
 const _BALANCEAMENTO := "res://dados/balanceamento.tres"
 
@@ -36,6 +37,11 @@ static func unidade(id: StringName) -> FichaUnidade:
 
 static func torre() -> FichaTorre:
 	return _torre_pronta(_TORRE)
+
+
+## A catapulta (#275), o segundo tipo de torre.
+static func catapulta() -> FichaTorre:
+	return _torre_pronta(_CATAPULTA)
 
 
 ## Ficha de uma fase, ou nulo se o id não existe. A torre, os inimigos das ondas e as tropas dos
@@ -70,6 +76,10 @@ static func _torre_pronta(caminho: String) -> FichaTorre:
 static func _fase_pronta(base: FichaFase) -> FichaFase:
 	var pronta := base.duplicate() as FichaFase
 	pronta.torre = _torre_pronta(base.torre.resource_path)
+	var outras: Array[FichaTorre] = []
+	for outra in base.outras_torres:
+		outras.append(_torre_pronta(outra.resource_path))
+	pronta.outras_torres = outras
 	var ondas: Array[FichaOnda] = []
 	for onda in base.ondas:
 		var nova := onda.duplicate() as FichaOnda

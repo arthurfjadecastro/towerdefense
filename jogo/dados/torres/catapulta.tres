@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="FichaTorre" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_torre.gd" id="1"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_nivel_torre.gd" id="2"]
+
+[sub_resource type="Resource" id="base"]
+script = ExtResource("2")
+custo_ouro = 0
+ataque_por_flecha = 10.0
+flechas_por_disparo = 1
+intervalo = 2.5
+raio = 10.5
+area = 1.5
+raio_interno = 3.5
+
+[sub_resource type="Resource" id="evolucao_1"]
+script = ExtResource("2")
+custo_ouro = 225
+ataque_por_flecha = 12.0
+flechas_por_disparo = 1
+intervalo = 2.3
+raio = 11.25
+area = 1.75
+raio_interno = 3.5
+
+[sub_resource type="Resource" id="evolucao_2"]
+script = ExtResource("2")
+custo_ouro = 400
+ataque_por_flecha = 14.0
+flechas_por_disparo = 2
+intervalo = 2.1
+raio = 12.0
+area = 2.0
+raio_interno = 3.5
+era_exigida = 2
+
+[resource]
+script = ExtResource("1")
+id = &"catapulta"
+nome = "Catapulta"
+custo_ouro = 450
+niveis = Array[ExtResource("2")]([SubResource("base"), SubResource("evolucao_1"), SubResource("evolucao_2")])
+segundos_de_voo = 1.0
+pausa_entre_flechas = 0.3

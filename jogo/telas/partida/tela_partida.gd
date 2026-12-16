@@ -33,6 +33,8 @@ var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
 var desenho_de_flechas: DesenhoDeFlechas
+## A catapulta e as pedras (#275), desenho provisório.
+var desenho_de_catapultas: DesenhoDeCatapultas
 ## Id da tropa selecionada com o dedo, ou 0.
 var tropa_selecionada: int:
 	get:
@@ -140,6 +142,10 @@ func _ready() -> void:
 		desenho_de_flechas.textura_do_impacto = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DO_IMPACTO)
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
+	desenho_de_catapultas = DesenhoDeCatapultas.new()
+	desenho_de_catapultas.name = "DesenhoDeCatapultas"
+	desenho_de_catapultas.desenho_de_inimigos = desenho
+	add_child(desenho_de_catapultas)
 	var aquecimento := AquecimentoDosMateriais.new()
 	aquecimento.name = "AquecimentoDosMateriais"
 	add_child(aquecimento)
@@ -239,6 +245,7 @@ func _process(delta: float) -> void:
 	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho, tempo_de_jogo)
+	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, partida.era, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_atualizar_proxima_onda()

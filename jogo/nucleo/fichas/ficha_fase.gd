@@ -68,9 +68,11 @@ extends Resource
 		tem_centro_do_castelo = true
 @export var tem_centro_do_castelo := false
 @export var pontos_de_torre: PackedVector2Array
-## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
+## A torre que se constrói nos pontos desta fase (GDD §9), a de flechas. Sem ela, nenhum
 ## ponto aceita construção.
 @export var torre: FichaTorre
+## Os outros tipos de torre que o ponto vazio oferece, depois da `torre` (#275: a catapulta).
+@export var outras_torres: Array[FichaTorre]
 ## Só para a tela e para as fileiras.
 @export var largura_da_rota: float
 ## Área do mapa. É regra (#201): fora dela não há castelo, e a tropa no castelo para a meia largura da
@@ -113,3 +115,13 @@ func problemas() -> PackedStringArray:
 				msgs.append("A onda %d, grupo %d, precisa de pelo menos 1 inimigo (tem %d)." % [n + 1, g + 1, grupos[g].quantidade])
 	return msgs
 
+
+## Os tipos de torre que se constroem nos pontos, na ordem da escolha: a `torre` e as `outras_torres`.
+## O índice nesta lista é o `tipo` de `Partida.construir_torre`. Vazia se a fase não tem torre.
+func tipos_de_torre() -> Array[FichaTorre]:
+	var tipos: Array[FichaTorre] = []
+	if torre == null:
+		return tipos
+	tipos.append(torre)
+	tipos.append_array(outras_torres)
+	return tipos

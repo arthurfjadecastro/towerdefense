@@ -55,7 +55,7 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 		&"atacar_inimigo":
 			return p.atacar_inimigo(d["tropa"], d["inimigo"])
 		&"construir_torre":
-			return p.construir_torre(d["ponto"])
+			return p.construir_torre(d["ponto"], d.get("tipo", 0))
 		&"evoluir_torre":
 			return p.evoluir_torre(d["ponto"])
 		&"evoluir_era":

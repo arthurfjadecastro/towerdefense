@@ -54,7 +54,8 @@ var arte: ArteDasTorres
 var folhas: FolhasDasUnidades
 ## Para virar o arqueiro do topo para a peça desenhada do alvo.
 var desenho_de_inimigos: DesenhoDeInimigos
-## A ficha da torre da fase: quantas flechas cada nível dispara (= quantos arqueiros no topo). Nula: um.
+## Reserva para a torre sem ficha própria (`Torre.ficha`): quantas flechas cada nível dispara (= quantos
+## arqueiros no topo). Nula: um. A catapulta (#275) não é desenhada aqui: é do `DesenhoDeCatapultas`.
 var ficha: FichaTorre
 
 var _pecas: Array[MeshInstance3D] = []
@@ -113,6 +114,12 @@ func atualizar(torres: Array[Torre], agora := 0.0) -> void:
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, ALTURAS.size() - 1)
 		var peca := _peca(i)
+		if _e_catapulta(torre):
+			# A catapulta (#275) é do `DesenhoDeCatapultas`.
+			_pontos[i] = torre.pos
+			if peca.visible:
+				peca.visible = false
+			continue
 		if _niveis[i] != nivel:
 			_niveis[i] = nivel
 			_alturas[i] = ALTURAS[nivel]
@@ -294,6 +301,10 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		_niveis[i] = nivel
 		_alturas[i] = altura_do_nivel(nivel)
 		_pontos[i] = torre.pos
+		if _e_catapulta(torre):
+			# A catapulta (#275) é do `DesenhoDeCatapultas`.
+			_esconder_sprites(i)
+			continue
 		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
 		var corpo := _corpos[i]
 		var frente := _frentes[i]
@@ -308,8 +319,9 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		var quantos := 0
 		if arte_do_arqueiro != null:
 			quantos = 1
-			if ficha != null and not ficha.niveis.is_empty():
-				quantos = clampi(ficha.niveis[clampi(torre.nivel, 0, ficha.niveis.size() - 1)].flechas_por_disparo,
+			var da_torre := torre.ficha if torre.ficha != null else ficha
+			if da_torre != null and not da_torre.niveis.is_empty():
+				quantos = clampi(da_torre.niveis[clampi(torre.nivel, 0, da_torre.niveis.size() - 1)].flechas_por_disparo,
 						1, MAXIMO_DE_ARQUEIROS)
 		_quantos_arqueiros[i] = quantos
 		for k in range(quantos, MAXIMO_DE_ARQUEIROS):
@@ -342,11 +354,23 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 			if not arqueiro.visible:
 				arqueiro.visible = true
 	for i in range(torres.size(), _corpos.size()):
+		_esconder_sprites(i)
+
+
+func _esconder_sprites(i: int) -> void:
+	if _corpos[i].visible:
 		_corpos[i].visible = false
+	if _frentes[i].visible:
 		_frentes[i].visible = false
-		_quantos_arqueiros[i] = 0
-		for k in MAXIMO_DE_ARQUEIROS:
-			_arqueiros[i * MAXIMO_DE_ARQUEIROS + k].visible = false
+	_quantos_arqueiros[i] = 0
+	for k in MAXIMO_DE_ARQUEIROS:
+		var arqueiro := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
+		if arqueiro.visible:
+			arqueiro.visible = false
+
+
+static func _e_catapulta(torre: Torre) -> bool:
+	return torre.ficha != null and torre.ficha.lanca_pedras()
 
 
 ## Só grava o que mudou.

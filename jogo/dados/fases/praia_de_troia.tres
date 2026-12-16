@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="FichaFase" load_steps=77 format=3]
+[gd_resource type="Resource" script_class="FichaFase" load_steps=79 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
@@ -14,6 +14,8 @@
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_2.tres" id="inf2"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_3.tres" id="inf3"]
 [ext_resource type="Resource" path="res://dados/torres/torre.tres" id="torre"]
+[ext_resource type="Resource" path="res://dados/torres/catapulta.tres" id="catapulta"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_torre.gd" id="ficha_torre"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_era.gd" id="era"]
 [ext_resource type="Resource" path="res://dados/eras/fundacao.tres" id="era1"]
 [ext_resource type="Resource" path="res://dados/eras/fortificacao.tres" id="era2"]
@@ -372,6 +374,7 @@ centro_do_castelo = Vector2(0, 36)
 tem_centro_do_castelo = true
 pontos_de_torre = PackedVector2Array(-12.53, -21.25, 11.32, -11.55, -6.09, -1.17, 5.56, 15.23, -16.74, -8.33, -3.49, -12.99, 17.13, 3.75)
 torre = ExtResource("torre")
+outras_torres = Array[ExtResource("ficha_torre")]([ExtResource("catapulta")])
 largura_da_rota = 5.0
 limites = Rect2(-20, -36, 40, 72)
 ondas = Array[ExtResource("onda")]([SubResource("onda_1"), SubResource("onda_2"), SubResource("onda_3"), SubResource("onda_4"), SubResource("onda_5"), SubResource("onda_6"), SubResource("onda_7"), SubResource("onda_8"), SubResource("onda_9"), SubResource("onda_10")])
