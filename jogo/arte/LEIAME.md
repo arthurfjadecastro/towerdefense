@@ -17,6 +17,14 @@ python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/troia-prod
 
 O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, animação que falta vira `parado` (ou a pose parada da direção) e unidade sem folha continua como caixa. Depois de regerar, abra o projeto no Godot (ou rode `--import`) para atualizar os `.import`, que entram no commit: sem mipmaps, sem compressão com perda (`compress/mode=0`, `detect_3d/compress_to=0`).
 
+### Heitor e Aquiles (#277, #278)
+
+`unidades/troia_heroi.png` e `.json`: o Heitor, herói do jogador. `unidades/grecia_chefe.png` e `.json`: o Aquiles, chefe da última onda. Gerados no PixelLab em 2026-12-15 (pedido do Arthur), no estilo das infantarias de cada lado (`style_character_id`), com as mesmas cinco animações em 8 direções e o ataque começando pelo golpe (10 quadros). São mais altos que a infantaria: 58 e 62 px de altura visível, contra 46 e 49.
+
+- Mesma receita e mesmo empacotador das seis unidades; a origem fica em `C:/sistemas/arte-pixellab/troia-producao/marco2/herois/` (`prontos/troia_heroi.zip` e `prontos/grecia_chefe.zip`, as pranchas de `revisao/` e o registro do lote 9 no `REGISTRO.md`).
+- Defeitos conhecidos, que o gerador não resolveu em duas tentativas: o ataque para o lado oeste nos dois (a lança sai com a ponta para trás), a reação do Heitor para leste (sem lança em quatro quadros) e uma queda de cada um (Heitor para nordeste, Aquiles para oeste), que vira para a câmera.
+- Em 2026-12-15 as folhas ainda não eram usadas pelo jogo: entram com as histórias do herói (#277) e do chefe (#278).
+
 ## `castelo/` (#197)
 
 `castelo/troia_castelo.png`: o castelo de Troia, gerado no PixelLab em 2026-12-08 e recortado na parte desenhada pelo empacotador. A origem fica fora do repositório, em `C:/sistemas/arte-pixellab/entrada/`.
