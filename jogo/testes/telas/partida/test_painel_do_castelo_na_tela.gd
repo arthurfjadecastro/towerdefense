@@ -769,3 +769,19 @@ func test_sem_a_fortificacao_nao_ha_seta_nas_cartas() -> void:
 	tela._process(0.05)
 	for i in 3:
 		assert_false(tela.get_node("%%SetaDaCarta%d" % i).visible, "carta %d" % i)
+
+
+
+func test_na_tela_cada_carta_mostra_a_imagem_parada_da_unidade() -> void:
+	# #276: a imagem da unidade vem da arte do mapa (o lado do jogador, parada, de frente).
+	var tela := await _montar()
+	for i in 3:
+		var imagem := _painel(tela).imagem_da_carta(i)
+		assert_not_null(imagem, "carta %d" % i)
+		assert_true(imagem is AtlasTexture, "um quadro da folha")
+		# Recortada em volta da figura, não a célula inteira com a folga das animações.
+		var arte := tela.folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, [FichaUnidade.Linha.INFANTARIA,
+				FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA][i])
+		var regiao := (imagem as AtlasTexture).region
+		assert_lte(regiao.size.y, float(arte.altura_visivel + 4), "carta %d" % i)
+		assert_almost_eq(regiao.size.x, regiao.size.y, 0.01, "quadrada")

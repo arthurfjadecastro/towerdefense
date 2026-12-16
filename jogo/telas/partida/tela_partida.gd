@@ -450,6 +450,7 @@ func _montar_interface() -> void:
 	var painel_do_castelo := PainelDoCastelo.new()
 	PecasDePainel.ancorar_embaixo(painel_do_castelo)
 	add_child(painel_do_castelo)
+	painel_do_castelo.folhas = folhas
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
 	_castelo.etiqueta = vista.etiqueta_do_castelo

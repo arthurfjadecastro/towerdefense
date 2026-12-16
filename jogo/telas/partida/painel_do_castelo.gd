@@ -26,8 +26,31 @@ enum Origem { MONTAGEM, ULTIMA_TROPA }
 
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
-## A linha dos atributos é a mais larga: com 26 cabe na carta de 325 px, com 28 quebraria em duas.
-const TAMANHO_DOS_ATRIBUTOS_DA_CARTA := 26
+## Os números dos três status da carta (#276), cada um com o seu ícone.
+const TAMANHO_DOS_STATUS_DA_CARTA := 28
+## A carta da tropa (#276, GDD §7.2): a faixa do alto na cor do tipo, com o emblema e o nome; a imagem
+## da unidade e o custo; os três status embaixo.
+const ALTURA_DA_FAIXA_DA_CARTA := 46
+const TAMANHO_DO_EMBLEMA := 38
+const TAMANHO_DA_IMAGEM_DA_CARTA := 92
+## Pixels da arte em volta da figura, no recorte da imagem da carta.
+const FOLGA_DA_IMAGEM := 2
+const TAMANHO_DO_ICONE_DO_STATUS := 28
+const MARGEM_DE_DENTRO_DA_CARTA := 8
+## A cor de cada tipo (GDD §7.4): infantaria laranja, arqueiros verde, cavalaria vermelho.
+const CORES_DOS_TIPOS := {
+	FichaUnidade.Linha.INFANTARIA: Color(0.85, 0.47, 0.12),
+	FichaUnidade.Linha.ARQUEIRO: Color(0.24, 0.55, 0.22),
+	FichaUnidade.Linha.CAVALARIA: Color(0.72, 0.16, 0.14),
+}
+## O emblema de cada tipo, desenhado (provisório): escudo, arco e ferradura.
+const EMBLEMAS := {
+	FichaUnidade.Linha.INFANTARIA: IconeDaCarta.Forma.ESCUDO,
+	FichaUnidade.Linha.ARQUEIRO: IconeDaCarta.Forma.ARCO,
+	FichaUnidade.Linha.CAVALARIA: IconeDaCarta.Forma.FERRADURA,
+}
+const FORMAS_DOS_STATUS := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA]
+const NOMES_DOS_STATUS := ["Vida", "Ataque", "Defesa"]
 const TAMANHO_DO_BOTAO := 28
 ## A segunda linha do Comprar tropa (destino, motivo ou aviso) é menor que a primeira, mas nunca
 ## abaixo de 26.
@@ -46,7 +69,8 @@ const DESTINO_DA_TROPA := "A tropa espera no portão"
 ## O texto da aba das eras (#272; antes "Evoluções", que só avisava "em breve").
 const TEXTO_DA_ABA_DAS_ERAS := "Eras e Tecnologias"
 const ALTURA_DO_BOTAO := 120
-const ALTURA_DA_CARTA := 176
+## Mudou em 16/12/2026, pedido do John (#276): de 176 para 200, com a imagem e os ícones.
+const ALTURA_DA_CARTA := 200
 const LARGURA_DO_BOTAO_DO_TOPO := 190
 const MARGEM := 6
 const SEPARACAO := 6
@@ -58,12 +82,6 @@ const COR_DA_CARTA_SEM_SALDO := Color(0.42, 0.12, 0.1)
 const COR_DO_PRECO_SEM_OURO := Color(1.0, 0.42, 0.36)
 const ESCURECER_A_CARTA_CHEIA := 0.35
 const OPACIDADE_DA_CARTA_CHEIA := 0.6
-## Uma linha curta com a função da unidade (GDD §5.5 e §13); texto da tela, não da ficha.
-const FUNCAO_DA_LINHA := {
-	FichaUnidade.Linha.INFANTARIA: "Linha de frente",
-	FichaUnidade.Linha.ARQUEIRO: "Dano à distância",
-	FichaUnidade.Linha.CAVALARIA: "Reação rápida",
-}
 const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 ## A aba selecionada: o dourado da borda dos botões, cheio, com a letra escura.
 const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
@@ -79,8 +97,13 @@ const COR_DO_TEXTO_DO_COMPRAR_ACESO := Color.WHITE
 
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
-## Por carta: os rótulos que mudam com a ficha (detalhe e atributos) e a evolução (#273).
+## Por carta: os rótulos que mudam com a ficha (o custo e os três status) e a evolução (#273).
 var _rotulos_das_cartas: Array = []
+## Por carta (#276): a faixa do tipo e a imagem da unidade.
+var _faixas_das_cartas: Array[StyleBoxFlat] = []
+var _imagens_das_cartas: Array[TextureRect] = []
+## A arte das unidades, para a imagem da carta (#276); nula (os testes do painel sozinho): sem imagem.
+var folhas: FolhasDasUnidades
 var _evolucoes_das_cartas: Array[EvolucaoDaCarta] = []
 var _janela: JanelaDaEvolucao
 ## A carta cuja evolução a janela mostra.
@@ -184,10 +207,7 @@ func cartas() -> Array[FichaUnidade]:
 func trocar_cartas(fichas: Array[FichaUnidade]) -> void:
 	_cartas = fichas
 	for i in _cartas.size():
-		var ficha := _cartas[i]
-		PecasDePainel.atribuir(_rotulos_das_cartas[i][0], _detalhe_da_carta(ficha))
-		PecasDePainel.atribuir(_rotulos_das_cartas[i][1], _atributos_da_carta(ficha))
-		_botoes_das_cartas[i].text = "%s\n%s\n%s" % [ficha.nome, _detalhe_da_carta(ficha), _atributos_da_carta(ficha)]
+		_escrever_a_carta(i)
 	_composicao.trocar_fichas(func(velha: FichaUnidade) -> FichaUnidade:
 		for ficha in _cartas:
 			if ficha.linha == velha.linha:
@@ -464,6 +484,7 @@ func _montar_as_cartas(pai: Control, dono: Node) -> void:
 	var linha_das_cartas := _faixa(pai)
 	for i in _cartas.size():
 		_botoes_das_cartas.append(_carta(i, linha_das_cartas, dono))
+		_escrever_a_carta(i)
 
 
 ## Limpar, Repetir e Comprar tropa.
@@ -518,20 +539,67 @@ func _conteudo(nome: String, pai: Control, dono: Node) -> VBoxContainer:
 	return conteudo
 
 
-## A função e o custo; os atributos vão em outra linha, menor, para a carta não crescer.
+## O custo (#276: sem a função da unidade, pedido do John).
 func _detalhe_da_carta(ficha: FichaUnidade) -> String:
-	return "%s\n%d de Comida" % [FUNCAO_DA_LINHA.get(ficha.linha, ""), ficha.custo_comida]
+	return "%d de Comida" % ficha.custo_comida
 
 
-func _atributos_da_carta(ficha: FichaUnidade) -> String:
-	return "Vida %d · Atq %d · Def %d" % [roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa)]
+static func _numeros_dos_status(ficha: FichaUnidade) -> Array[int]:
+	var numeros: Array[int] = [roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa)]
+	return numeros
 
 
-## A carta é um botão com o texto desenhado por três rótulos (o nome é maior que o resto, e um
-## botão só tem uma fonte). O `text` do botão guarda o texto inteiro, sem aparecer.
+## Os textos da carta `indice` a partir da ficha dela: o custo, os status e o `text` do botão.
+func _escrever_a_carta(indice: int) -> void:
+	var ficha := _cartas[indice]
+	var rotulos: Array = _rotulos_das_cartas[indice]
+	PecasDePainel.atribuir(rotulos[0], _detalhe_da_carta(ficha))
+	var numeros := _numeros_dos_status(ficha)
+	for k in numeros.size():
+		PecasDePainel.atribuir(rotulos[k + 1], str(numeros[k]))
+	_botoes_das_cartas[indice].text = "%s\n%s\nVida %d · Atq %d · Def %d" % [ficha.nome, _detalhe_da_carta(ficha),
+			numeros[0], numeros[1], numeros[2]]
+
+
+## A cor do tipo da carta `indice` (#276), a da faixa do alto.
+func cor_do_tipo_da_carta(indice: int) -> Color:
+	return _faixas_das_cartas[indice].bg_color
+
+
+## A imagem da unidade na carta `indice` (#276), ou nula sem a arte.
+func imagem_da_carta(indice: int) -> Texture2D:
+	return _imagens_das_cartas[indice].texture
+
+
+## O quadro parado, de frente, da unidade do jogador da linha de `ficha`; nulo sem a arte.
+func _imagem_da_unidade(ficha: FichaUnidade) -> Texture2D:
+	if folhas == null:
+		return null
+	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, ficha.linha)
+	if arte == null or not arte.valida():
+		return null
+	var estado := AnimacaoDaUnidade.Estado.PARADO
+	var folha := arte.textura(estado, DirecaoDaArte.SUL)
+	if folha == null:
+		return null
+	var quadro := AtlasTexture.new()
+	quadro.atlas = folha
+	# Só a figura: um quadrado da altura visível, em pé sobre os pés, dentro da célula (a célula tem
+	# folga em volta para as animações).
+	var celula := arte.regiao(estado, DirecaoDaArte.SUL, 0)
+	var lado := minf(float(arte.altura_visivel + FOLGA_DA_IMAGEM * 2), minf(celula.size.x, celula.size.y))
+	var canto := Vector2(arte.pes.x - lado / 2.0, arte.pes.y + FOLGA_DA_IMAGEM - lado)
+	canto = canto.clamp(Vector2.ZERO, celula.size - Vector2(lado, lado))
+	quadro.region = Rect2(celula.position + canto, Vector2(lado, lado))
+	return quadro
+
+
+## A carta é um botão com o texto desenhado por rótulos e ícones (#276): a faixa do tipo com o emblema
+## e o nome, a imagem da unidade com o custo e os três status. O `text` do botão guarda o texto inteiro,
+## sem aparecer.
 func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	var ficha := _cartas[indice]
-	var carta := _botao("Carta%d" % indice, "%s\n%s\n%s" % [ficha.nome, _detalhe_da_carta(ficha), _atributos_da_carta(ficha)], pai, dono)
+	var carta := _botao("Carta%d" % indice, "", pai, dono)
 	carta.custom_minimum_size.y = ALTURA_DA_CARTA
 	_esconder_o_texto_do_botao(carta)
 	var vermelho: StyleBox = carta.get_theme_stylebox("disabled", "Button").duplicate()
@@ -547,17 +615,83 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	_estilos_cheios.append(apagado)
 	_motivos_das_cartas.append(&"?")
 	var coluna := VBoxContainer.new()
-	coluna.set_anchors_preset(Control.PRESET_FULL_RECT)
 	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
-	coluna.add_theme_constant_override("separation", 0)
+	coluna.add_theme_constant_override("separation", 2)
 	carta.add_child(coluna)
-	_rotulo_de_dentro("Nome", TAMANHO_DO_NOME_DA_CARTA, coluna).text = ficha.nome
-	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, coluna)
-	detalhe.text = _detalhe_da_carta(ficha)
-	var atributos := _rotulo_de_dentro("Atributos", TAMANHO_DOS_ATRIBUTOS_DA_CARTA, coluna)
-	atributos.text = _atributos_da_carta(ficha)
-	_rotulos_das_cartas.append([detalhe, atributos])
+	coluna.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for lado in ["offset_left", "offset_top"]:
+		coluna.set(lado, MARGEM_DE_DENTRO_DA_CARTA)
+	for lado in ["offset_right", "offset_bottom"]:
+		coluna.set(lado, -MARGEM_DE_DENTRO_DA_CARTA)
+	# A faixa do tipo: o emblema e o nome, à esquerda; a seta de evoluir fica por cima, à direita.
+	var faixa := PanelContainer.new()
+	faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	faixa.custom_minimum_size.y = ALTURA_DA_FAIXA_DA_CARTA
+	var cor_da_faixa := StyleBoxFlat.new()
+	cor_da_faixa.bg_color = CORES_DOS_TIPOS.get(ficha.linha, Color(0.4, 0.4, 0.4))
+	cor_da_faixa.set_corner_radius_all(6)
+	cor_da_faixa.content_margin_left = 4
+	faixa.add_theme_stylebox_override("panel", cor_da_faixa)
+	coluna.add_child(faixa)
+	_faixas_das_cartas.append(cor_da_faixa)
+	var cabecalho := HBoxContainer.new()
+	cabecalho.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cabecalho.add_theme_constant_override("separation", 6)
+	faixa.add_child(cabecalho)
+	var emblema := IconeDaCarta.new(EMBLEMAS.get(ficha.linha, IconeDaCarta.Forma.ESCUDO), TAMANHO_DO_EMBLEMA,
+			cor_da_faixa.bg_color.darkened(0.35))
+	emblema.name = "EmblemaDaCarta"
+	emblema.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cabecalho.add_child(emblema)
+	var nome := _rotulo_de_dentro("Nome", TAMANHO_DO_NOME_DA_CARTA, cabecalho)
+	nome.text = ficha.nome
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nome.autowrap_mode = TextServer.AUTOWRAP_OFF
+	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nome.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nome.add_theme_color_override("font_outline_color", Color.BLACK)
+	nome.add_theme_constant_override("outline_size", 6)
+	# O meio: a imagem da unidade e o custo.
+	var meio := HBoxContainer.new()
+	meio.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	meio.add_theme_constant_override("separation", 8)
+	coluna.add_child(meio)
+	var imagem := TextureRect.new()
+	imagem.name = "ImagemDaCarta"
+	imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	imagem.custom_minimum_size = Vector2(TAMANHO_DA_IMAGEM_DA_CARTA, TAMANHO_DA_IMAGEM_DA_CARTA)
+	imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	imagem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	imagem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	imagem.texture = _imagem_da_unidade(ficha)
+	meio.add_child(imagem)
+	_imagens_das_cartas.append(imagem)
+	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, meio)
+	detalhe.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	detalhe.autowrap_mode = TextServer.AUTOWRAP_OFF
+	detalhe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detalhe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Os três status, um em cada terço.
+	var status := HBoxContainer.new()
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.add_child(status)
+	var rotulos: Array = [detalhe]
+	for k in NOMES_DOS_STATUS.size():
+		var parte := HBoxContainer.new()
+		parte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		parte.alignment = BoxContainer.ALIGNMENT_CENTER
+		parte.add_theme_constant_override("separation", 4)
+		status.add_child(parte)
+		var icone := IconeDaCarta.new(FORMAS_DOS_STATUS[k], TAMANHO_DO_ICONE_DO_STATUS)
+		icone.name = "IconeDoStatus%d" % k
+		icone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		parte.add_child(icone)
+		var numero := _rotulo_de_dentro(NOMES_DOS_STATUS[k], TAMANHO_DOS_STATUS_DA_CARTA, parte)
+		numero.autowrap_mode = TextServer.AUTOWRAP_OFF
+		rotulos.append(numero)
+	_rotulos_das_cartas.append(rotulos)
 	var evolucao := EvolucaoDaCarta.new(carta, indice, normal, dono, COR_DO_PRECO_SEM_OURO)
 	evolucao.tocada.connect(_abrir_a_janela.bind(indice))
 	_evolucoes_das_cartas.append(evolucao)

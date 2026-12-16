@@ -75,10 +75,13 @@ func _altura_do_painel() -> float:
 # --- Cartas e montagem ---
 
 func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> void:
+	# Mudou em 16/12/2026, pedido do John (#276): a carta não mostra mais a função ("Linha de frente",
+	# "Dano à distância", "Reação rápida"); antes "Infantaria\nLinha de frente\n70 de Comida\n...",
+	# depois "Infantaria\n70 de Comida\n...".
 	_montar()
-	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 200 · Atq 20 · Def 20")
-	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 200 · Atq 20 · Def 20")
-	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 200 · Atq 20 · Def 20")
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 200 · Atq 20 · Def 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 200 · Atq 20 · Def 20")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 200 · Atq 20 · Def 20")
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar_vazio(i), "lugar %d vazio" % i)
 	assert_true(_no("BotaoComprarTropa").disabled)
@@ -101,9 +104,15 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	_painel = PainelDoCastelo.new()
 	vp.add_child(_painel)
 	_painel.montar(fichas)
-	assert_eq(_no("Carta0").text, "Infantaria\nLinha de frente\n70 de Comida\nVida 180 · Atq 18 · Def 20")
-	assert_eq(_no("Carta1").text, "Arqueiro\nDano à distância\n50 de Comida\nVida 81 · Atq 9 · Def 0")
-	assert_eq(_no("Carta2").text, "Cavalaria\nReação rápida\n110 de Comida\nVida 256 · Atq 21 · Def 25")
+	# Mudou em 16/12/2026, pedido do John (#276): a carta não mostra mais a função ("Linha de frente",
+	# "Dano à distância", "Reação rápida"); antes "Infantaria\nLinha de frente\n70 de Comida\n...",
+	# depois "Infantaria\n70 de Comida\n...".
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 18 · Def 20")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 9 · Def 0")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 21 · Def 25")
+	for i in 3:
+		var numeros := [[180, 18, 20], [81, 9, 0], [256, 21, 25]][i] as Array
+		assert_eq(_status(i), PackedStringArray([str(numeros[0]), str(numeros[1]), str(numeros[2])]), "carta %d" % i)
 
 
 func test_comprar_tropa_mostra_o_custo_da_montagem_e_o_destino() -> void:
@@ -387,12 +396,14 @@ func test_a_carta_volta_ao_normal_quando_a_tropa_deixa_de_estar_cheia() -> void:
 		assert_eq(_no("Carta%d" % i).modulate, Color.WHITE)
 
 
-func test_cada_carta_mostra_a_funcao_da_unidade() -> void:
+func test_a_carta_mostra_o_custo_e_nao_a_funcao() -> void:
+	# Mudou em 16/12/2026, pedido do John (#276): antes a carta mostrava a função da unidade ("Linha de
+	# frente" etc.) acima do custo; depois, só o custo.
 	_montar()
-	var funcoes := ["Linha de frente", "Dano à distância", "Reação rápida"]
+	var custos := ["70 de Comida", "50 de Comida", "110 de Comida"]
 	for i in 3:
 		var detalhe: Label = _no("Carta%d" % i).find_child("Detalhe", true, false)
-		assert_true(detalhe.text.begins_with(funcoes[i]), "carta %d: %s" % [i, detalhe.text])
+		assert_eq(detalhe.text, custos[i], "carta %d" % i)
 
 
 ## A carta e o painel têm a mesma altura em todo estado, e os atributos cabem numa linha só.
@@ -413,13 +424,14 @@ func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
 		for i in 3:
 			var carta: Control = _no("Carta%d" % i)
 			assert_eq(carta.get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA), "carta %d: %s" % [i, estado])
-			var soma := 0.0
-			for nome in ["Nome", "Detalhe", "Atributos"]:
-				soma += (carta.find_child(nome, true, false) as Label).get_minimum_size().y
-			assert_lte(soma, carta.get_global_rect().size.y, "o texto cabe na carta %d: %s" % [i, estado])
-			var atributos: Label = carta.find_child("Atributos", true, false)
-			assert_eq(atributos.get_line_count(), 1, "atributos numa linha só: carta %d" % i)
-			assert_eq((carta.find_child("Detalhe", true, false) as Label).get_line_count(), 2, "função e custo")
+			# Mudou em 16/12/2026, pedido do John (#276): a carta nova tem a faixa (nome), o meio (imagem e
+			# custo) e os três status; antes três rótulos de texto (nome, função e custo, atributos). Cada
+			# parte tem de caber dentro da carta, e o custo numa linha só (antes duas, com a função).
+			var caixa := carta.get_global_rect()
+			for nome in ["Nome", "Detalhe", "Vida", "Ataque", "Defesa", "ImagemDaCarta", "EmblemaDaCarta"]:
+				var parte := carta.find_child(nome, true, false) as Control
+				assert_true(caixa.encloses(parte.get_global_rect()), "%s dentro da carta %d: %s" % [nome, i, estado])
+			assert_eq((carta.find_child("Detalhe", true, false) as Label).get_line_count(), 1, "o custo")
 
 
 # --- O botão Comprar tropa (T13, #166, #203) ---
@@ -1011,3 +1023,93 @@ func test_o_nome_cabe_no_lugar() -> void:
 		var tamanho := lugar.get_theme_font_size("font_size")
 		assert_gte(tamanho, 26)
 		assert_lte(fonte.get_string_size(lugar.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tamanho).x, largura, lugar.text)
+
+
+
+# --- A carta da tropa (#276, GDD §7.2 e §14.1) ---
+
+
+func _status(indice: int) -> PackedStringArray:
+	var carta := _no("Carta%d" % indice)
+	var textos := PackedStringArray()
+	for nome in ["Vida", "Ataque", "Defesa"]:
+		textos.append((carta.find_child(nome, true, false) as Label).text)
+	return textos
+
+
+func test_a_carta_tem_a_cor_e_o_emblema_do_tipo() -> void:
+	# GDD §7.4: infantaria laranja, arqueiros verde, cavalaria vermelho; o emblema não depende da cor.
+	_montar()
+	var linhas := [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA]
+	var formas := [IconeDaCarta.Forma.ESCUDO, IconeDaCarta.Forma.ARCO, IconeDaCarta.Forma.FERRADURA]
+	for i in 3:
+		assert_eq(_painel.cor_do_tipo_da_carta(i), PainelDoCastelo.CORES_DOS_TIPOS[linhas[i]], "cor da carta %d" % i)
+		var emblema := _no("Carta%d" % i).find_child("EmblemaDaCarta", true, false) as IconeDaCarta
+		assert_eq(emblema.forma, formas[i], "emblema da carta %d" % i)
+	assert_ne(PainelDoCastelo.CORES_DOS_TIPOS[linhas[0]], PainelDoCastelo.CORES_DOS_TIPOS[linhas[1]])
+	assert_ne(PainelDoCastelo.CORES_DOS_TIPOS[linhas[1]], PainelDoCastelo.CORES_DOS_TIPOS[linhas[2]])
+
+
+func test_os_tres_status_ficam_embaixo_com_o_icone_de_cada_um() -> void:
+	_montar()
+	await wait_process_frames(2)
+	assert_eq(_status(0), PackedStringArray(["200", "20", "20"]))
+	var carta := _no("Carta0")
+	var vida := carta.find_child("Vida", true, false) as Label
+	var detalhe := carta.find_child("Detalhe", true, false) as Label
+	assert_gt(vida.get_global_rect().position.y, detalhe.get_global_rect().position.y, "embaixo do custo")
+	var formas := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA]
+	for k in 3:
+		var icone := carta.find_child("IconeDoStatus%d" % k, true, false) as IconeDaCarta
+		assert_eq(icone.forma, formas[k])
+
+
+func test_os_status_mudam_quando_a_tropa_evolui() -> void:
+	_montar()
+	var evoluida := _fichas[0].duplicate() as FichaUnidade
+	evoluida.vida = 230.0
+	evoluida.ataque = 23.0
+	evoluida.defesa = 23.0
+	_painel.trocar_cartas(Fabrica.lista([evoluida, _fichas[1], _fichas[2]]))
+	assert_eq(_status(0), PackedStringArray(["230", "23", "23"]))
+
+
+func test_legivel_no_celular() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var carta := _no("Carta0")
+	assert_eq(carta.get_global_rect().size.y, 200.0, "a carta com 200 px")
+	assert_gte((carta.find_child("Nome", true, false) as Label).get_theme_font_size("font_size"), 32)
+	for nome in ["Detalhe", "Vida", "Ataque", "Defesa"]:
+		assert_gte((carta.find_child(nome, true, false) as Label).get_theme_font_size("font_size"), 28, nome)
+	for nome in ["ImagemDaCarta"]:
+		assert_gte((carta.find_child(nome, true, false) as Control).get_global_rect().size.y, 80.0, nome)
+	assert_gte((carta.find_child("EmblemaDaCarta", true, false) as Control).get_global_rect().size.y, 36.0)
+
+
+func test_a_seta_de_evoluir_nao_cobre_o_nome() -> void:
+	_montar()
+	_painel.mostrar_evolucao_da_carta(2, 0, 200, Recusa.NENHUMA, _fichas[2])
+	await wait_process_frames(2)
+	var carta := _no("Carta2")
+	var nome := carta.find_child("Nome", true, false) as Label
+	var seta := _no("SetaDaCarta2")
+	var texto := Rect2(nome.get_global_rect().position, Vector2(nome.get_minimum_size().x, nome.size.y))
+	assert_false(texto.intersects(seta.get_global_rect()), "nome %s, seta %s" % [texto, seta.get_global_rect()])
+
+
+func test_a_divisa_nao_cobre_o_emblema() -> void:
+	_montar()
+	_painel.mostrar_evolucao_da_carta(0, 1, 200, Recusa.NENHUMA, _fichas[0])
+	await wait_process_frames(2)
+	var carta := _no("Carta0")
+	var emblema := carta.find_child("EmblemaDaCarta", true, false) as Control
+	var divisa := _no("DivisaDaCarta0")
+	assert_true(divisa.visible)
+	assert_false(divisa.get_global_rect().intersects(emblema.get_global_rect()))
+	assert_true(carta.get_global_rect().encloses(divisa.get_global_rect()))
+
+
+func test_sem_a_arte_a_carta_fica_sem_imagem_e_nao_quebra() -> void:
+	_montar()
+	assert_null(_painel.imagem_da_carta(0))

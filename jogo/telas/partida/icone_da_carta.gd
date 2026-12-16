@@ -1,0 +1,79 @@
+class_name IconeDaCarta
+extends Control
+## Os ícones desenhados da carta da tropa (#276), provisórios até a arte chegar: o emblema do tipo
+## (escudo, arco, ferradura), num círculo da cor do tipo, e os dos três status (coração, espada,
+## escudo de defesa). Desenhados com formas simples, nítidos em qualquer tamanho.
+
+enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA }
+
+const COR_DO_SIMBOLO := Color(1, 0.97, 0.9)
+const COR_DO_CONTORNO := Color(0.08, 0.05, 0.03)
+const CORES_DOS_STATUS := {
+	Forma.CORACAO: Color(0.9, 0.22, 0.24),
+	Forma.ESPADA: Color(0.82, 0.84, 0.88),
+	Forma.DEFESA: Color(0.42, 0.62, 0.9),
+}
+
+var forma := Forma.ESCUDO:
+	set(valor):
+		forma = valor
+		queue_redraw()
+## O fundo redondo do emblema; transparente nos ícones dos status.
+var cor_do_fundo := Color(0, 0, 0, 0):
+	set(valor):
+		cor_do_fundo = valor
+		queue_redraw()
+
+
+func _init(forma_: Forma = Forma.ESCUDO, tamanho := 32.0, fundo := Color(0, 0, 0, 0)) -> void:
+	forma = forma_
+	cor_do_fundo = fundo
+	custom_minimum_size = Vector2(tamanho, tamanho)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _draw() -> void:
+	var lado := minf(size.x, size.y)
+	var centro := size / 2.0
+	if cor_do_fundo.a > 0.0:
+		draw_circle(centro, lado / 2.0, COR_DO_CONTORNO)
+		draw_circle(centro, lado / 2.0 - 2.0, cor_do_fundo)
+		lado *= 0.62
+	var cor: Color = CORES_DOS_STATUS.get(forma, COR_DO_SIMBOLO)
+	# Em unidades de -1 a 1 em volta do centro.
+	var u := lado / 2.0
+	match forma:
+		Forma.ESCUDO, Forma.DEFESA:
+			_poligono(centro, u, [Vector2(-0.8, -0.9), Vector2(0.8, -0.9), Vector2(0.8, 0.1), Vector2(0, 0.95),
+					Vector2(-0.8, 0.1)], cor)
+			if forma == Forma.ESCUDO:
+				draw_line(centro + Vector2(0, -0.7) * u, centro + Vector2(0, 0.65) * u, cor_do_fundo, u * 0.22)
+				draw_line(centro + Vector2(-0.6, -0.2) * u, centro + Vector2(0.6, -0.2) * u, cor_do_fundo, u * 0.22)
+		Forma.ARCO:
+			draw_arc(centro + Vector2(0.35, 0) * u, u * 0.95, PI * 0.62, PI * 1.38, 16, cor, u * 0.22)
+			var ponta_de_cima := centro + Vector2(0.35, 0) * u + Vector2.from_angle(PI * 1.38) * u * 0.95
+			var ponta_de_baixo := centro + Vector2(0.35, 0) * u + Vector2.from_angle(PI * 0.62) * u * 0.95
+			draw_line(ponta_de_cima, ponta_de_baixo, cor, maxf(1.0, u * 0.07))
+			draw_line(centro + Vector2(-0.6, 0) * u, centro + Vector2(0.9, 0) * u, cor, u * 0.12)
+			_poligono(centro, u, [Vector2(0.95, 0), Vector2(0.6, -0.22), Vector2(0.6, 0.22)], cor)
+		Forma.FERRADURA:
+			draw_arc(centro + Vector2(0, 0.1) * u, u * 0.62, PI * 0.95, PI * 2.05, 18, cor, u * 0.34)
+			draw_line(centro + Vector2(-0.62, 0.05) * u, centro + Vector2(-0.62, 0.85) * u, cor, u * 0.34)
+			draw_line(centro + Vector2(0.62, 0.05) * u, centro + Vector2(0.62, 0.85) * u, cor, u * 0.34)
+		Forma.CORACAO:
+			draw_circle(centro + Vector2(-0.42, -0.3) * u, u * 0.5, cor)
+			draw_circle(centro + Vector2(0.42, -0.3) * u, u * 0.5, cor)
+			_poligono(centro, u, [Vector2(-0.88, -0.12), Vector2(0.88, -0.12), Vector2(0, 0.92)], cor)
+		Forma.ESPADA:
+			var ponta := centro + Vector2(0.85, -0.85) * u
+			var cabo := centro + Vector2(-0.55, 0.55) * u
+			draw_line(cabo, ponta, cor, u * 0.24)
+			draw_line(centro + Vector2(-0.75, 0.15) * u, centro + Vector2(-0.15, 0.75) * u, Color(0.75, 0.55, 0.2), u * 0.22)
+			draw_line(cabo, centro + Vector2(-0.9, 0.9) * u, Color(0.45, 0.3, 0.15), u * 0.22)
+
+
+func _poligono(centro: Vector2, u: float, pontos: Array, cor: Color) -> void:
+	var lista := PackedVector2Array()
+	for p in pontos:
+		lista.append(centro + (p as Vector2) * u)
+	draw_colored_polygon(lista, cor)

@@ -66,10 +66,16 @@ func _init(carta: Button, indice: int, estilo: StyleBox, dono: Node, cor_sem_our
 	divisa.add_theme_color_override("font_color", COR_DA_DIVISA)
 	divisa.add_theme_color_override("font_outline_color", Color.BLACK)
 	divisa.add_theme_constant_override("outline_size", 6)
-	divisa.position = Vector2(MARGEM * 2, MARGEM)
 	divisa.visible = false
 	carta.add_child(divisa)
 	divisa.owner = dono
+	# Embaixo da seta, à direita do custo (#276: o canto de cima à esquerda é do emblema).
+	divisa.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	divisa.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	divisa.offset_left = -TAMANHO_DA_SETA.x - MARGEM
+	divisa.offset_right = -MARGEM * 2
+	divisa.offset_top = MARGEM + TAMANHO_DA_SETA.y + 4
+	divisa.offset_bottom = divisa.offset_top + TAMANHO_DA_SETA.y + 8
 
 
 ## `custo` < 0: não há próxima evolução. `recusa` é a do núcleo para evoluir agora.
