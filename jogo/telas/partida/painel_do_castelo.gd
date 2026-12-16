@@ -1,12 +1,12 @@
 class_name PainelDoCastelo
 extends PanelContainer
 ## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Eras e Tecnologias e o Fechar no topo.
-## Na aba Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Comprar
+## Na aba Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Treinar
 ## tropa. A aba Eras e Tecnologias (`Aba.EVOLUCOES`, #272) mostra as eras do castelo (`AbaDasEras`). Os presets saíram do painel no Marco 1
 ## (#203, decisão do pedido #221); o núcleo ainda os tem.
 ## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo e a última tropa
 ## de quem o usa e avisa o que o jogador quer por sinais.
-## Só o Comprar tropa compra: Repetir carrega a montagem. A montagem só some quando a tela manda
+## Só o Treinar tropa compra: Repetir carrega a montagem. A montagem só some quando a tela manda
 ## (`limpar_montagem`), depois que a partida aceitou a compra.
 ## Todo botão, carta e lugar tem altura fixa, para o painel não mudar de tamanho enquanto se joga.
 
@@ -52,18 +52,18 @@ const EMBLEMAS := {
 const FORMAS_DOS_STATUS := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA]
 const NOMES_DOS_STATUS := ["Vida", "Ataque", "Defesa"]
 const TAMANHO_DO_BOTAO := 28
-## A segunda linha do Comprar tropa (destino, motivo ou aviso) é menor que a primeira, mas nunca
+## A segunda linha do Treinar tropa (destino, motivo ou aviso) é menor que a primeira, mas nunca
 ## abaixo de 26.
 const TAMANHO_DO_DESTINO_DO_COMPRAR := 26
 const MARGEM_DO_TEXTO_DO_COMPRAR := 8
-## O Comprar tropa é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
+## O Treinar tropa é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
 const PESO_DO_COMPRAR := 2.5
-const TEXTO_DO_COMPRAR := "Comprar tropa"
+const TEXTO_DO_COMPRAR := "Treinar tropa"
 const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
 ## Com o resto do mínimo: "Escolha mais 1 unidade".
 const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
-## A segunda linha do Comprar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
+## A segunda linha do Treinar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
 ## tropa comprada nasce no portão e espera ali a ordem do jogador (#233, #252).
 const DESTINO_DA_TROPA := "A tropa espera no portão"
 ## O texto da aba das eras (#272; antes "Evoluções", que só avisava "em breve").
@@ -86,7 +86,7 @@ const COR_DO_TEXTO_DA_CARTA := Color(0.97, 0.94, 0.9)
 ## A aba selecionada: o dourado da borda dos botões, cheio, com a letra escura.
 const COR_DA_ABA_EM_DESTAQUE := Color(0.78, 0.6, 0.25)
 const COR_DO_TEXTO_DA_ABA_EM_DESTAQUE := Color(0.12, 0.1, 0.08)
-## O Comprar tropa aceso (#234): azul, longe em matiz do dourado da aba e das cores dos lugares ocupados.
+## O Treinar tropa aceso (#234): azul, longe em matiz do dourado da aba e das cores dos lugares ocupados.
 ## O foco fica como o normal. Hover é um pouco mais claro e pressionado um pouco mais escuro que o azul
 ## base, e os três mantêm contraste de pelo menos 4,5:1 com a letra branca (o teste confere).
 const COR_DO_COMPRAR_ACESO := Color(0.16, 0.42, 0.78)
@@ -123,7 +123,7 @@ var _pode_repetir_agora := false
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
 var _estilo_em_destaque: StyleBox
-## Estilos do Comprar tropa aceso por estado (normal, hover, pressed, focus), feitos uma vez.
+## Estilos do Treinar tropa aceso por estado (normal, hover, pressed, focus), feitos uma vez.
 var _estilos_do_comprar_aceso := {}
 var _conteudo_das_tropas: VBoxContainer
 var _conteudo_das_evolucoes: VBoxContainer
@@ -135,9 +135,9 @@ var _botao_repetir: Button
 var _botao_comprar: Button
 var _acao_do_comprar: Label
 var _destino_do_comprar: Label
-## Se o Comprar tropa está com o fundo de destaque (ligado).
+## Se o Treinar tropa está com o fundo de destaque (ligado).
 var _comprar_em_destaque := false
-## Texto que toma a segunda linha do Comprar tropa (com a montagem vazia, logo depois da compra) até a
+## Texto que toma a segunda linha do Treinar tropa (com a montagem vazia, logo depois da compra) até a
 ## próxima ação no painel: a tropa que espera no portão.
 var _aviso := ""
 ## Só refaz os textos e os estados quando algo que eles mostram mudou.
@@ -252,7 +252,7 @@ func mostrar_aba(qual: Aba) -> void:
 
 
 ## A tela chama depois de uma compra aceita que deixou a tropa esperando no portão. Com a montagem
-## vazia, o texto vai na segunda linha do Comprar tropa e sai na próxima ação no painel (carta, lugar,
+## vazia, o texto vai na segunda linha do Treinar tropa e sai na próxima ação no painel (carta, lugar,
 ## Repetir, Limpar) ou ao fechá-lo. Os lugares continuam à vista.
 func mostrar_aviso(texto: String) -> void:
 	_aviso = texto
@@ -260,7 +260,7 @@ func mostrar_aviso(texto: String) -> void:
 	_atualizar_tudo()
 
 
-## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Comprar tropa. Não
+## Repetir (#203): põe a última tropa na montagem, sem comprar; a compra é pelo Treinar tropa. Não
 ## muda nada se ela não cabe no saldo.
 func carregar_a_ultima(unidades: Array[FichaUnidade]) -> void:
 	if not Composicao.cabe_no_saldo(unidades, _saldo):
@@ -444,7 +444,7 @@ func _fundo_de(botao: Button) -> Color:
 
 
 ## Põe o estilo dourado cheio nos quatro estados do botão da aba e a letra escura, ou tira os dois e
-## volta ao tema. Só as abas passam por aqui: o Comprar tropa aceso tem estilos próprios
+## volta ao tema. Só as abas passam por aqui: o Treinar tropa aceso tem estilos próprios
 ## (`_estilos_do_comprar_aceso`), e a letra dele é a dos rótulos de dentro.
 func _destacar(botao: Button, em_destaque: bool) -> void:
 	for estado in [&"normal", &"hover", &"pressed", &"focus"]:
@@ -487,7 +487,7 @@ func _montar_as_cartas(pai: Control, dono: Node) -> void:
 		_escrever_a_carta(i)
 
 
-## Limpar, Repetir e Comprar tropa.
+## Limpar, Repetir e Treinar tropa.
 func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	var acoes := _faixa(pai)
 	_botao_limpar = _botao("BotaoLimpar", "Limpar", acoes, dono)
@@ -726,7 +726,7 @@ func _esconder_o_texto_do_botao(botao: Button) -> void:
 		botao.add_theme_color_override(cor, Color(0, 0, 0, 0))
 
 
-## Um rótulo que desenha parte do texto de um botão (carta, Comprar tropa): centrado, quebrando por
+## Um rótulo que desenha parte do texto de um botão (carta, Treinar tropa): centrado, quebrando por
 ## palavra, sem pegar o toque.
 func _rotulo_de_dentro(nome: String, tamanho: int, pai: Control) -> Label:
 	var rotulo := Label.new()

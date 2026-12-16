@@ -3,7 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
-## A segunda linha do Comprar tropa quando dá para comprar: fixa desde o #233 (a tropa comprada espera no portão).
+## A segunda linha do Treinar tropa quando dá para comprar: fixa desde o #233 (a tropa comprada espera no portão).
 const NO_PORTAO := "A tropa espera no portão"
 
 var _painel: PainelDoCastelo
@@ -85,7 +85,7 @@ func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> vo
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar_vazio(i), "lugar %d vazio" % i)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa\nEscolha 2 unidades")
+	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\nEscolha 2 unidades")
 	assert_true(_no("BotaoRepetir").disabled)
 	assert_eq(_no("BotaoRepetir").text, "Repetir")
 
@@ -120,7 +120,7 @@ func test_comprar_tropa_mostra_o_custo_da_montagem_e_o_destino() -> void:
 	_tocar_carta(0, 2)
 	_tocar_carta(1)
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 190 de Comida\nA tropa espera no portão")
+	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa · 190 de Comida\nA tropa espera no portão")
 
 
 func test_com_uma_unidade_so_comprar_fica_desligado() -> void:
@@ -235,7 +235,7 @@ func test_carregar_a_ultima_poe_a_tropa_na_montagem_sem_comprar() -> void:
 	assert_eq(_painel.composicao().unidades, _ultima())
 	assert_eq(_compras.size(), 0, "carregar não compra")
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 170 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 170 de Comida")
 
 
 func test_a_ultima_comprada_sem_mudanca_vai_como_ultima_tropa() -> void:
@@ -434,13 +434,13 @@ func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
 			assert_eq((carta.find_child("Detalhe", true, false) as Label).get_line_count(), 1, "o custo")
 
 
-# --- O botão Comprar tropa (T13, #166, #203) ---
+# --- O botão Treinar tropa (T13, #166, #203) ---
 
 func test_comprar_sem_montagem_pede_duas_unidades_e_fica_desligado() -> void:
 	_montar()
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa\nEscolha 2 unidades")
+	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\nEscolha 2 unidades")
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Comprar tropa")
+	assert_eq(_linha("Acao").text, "Treinar tropa")
 	assert_eq(_linha("Detalhe").text, "Escolha 2 unidades")
 
 
@@ -448,16 +448,16 @@ func test_comprar_com_uma_unidade_mostra_o_preco_e_pede_mais_uma() -> void:
 	_montar()
 	_tocar_carta(0)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 70 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 70 de Comida")
 	assert_eq(_linha("Detalhe").text, "Escolha mais 1 unidade")
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa · 70 de Comida\nEscolha mais 1 unidade")
+	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa · 70 de Comida\nEscolha mais 1 unidade")
 
 
 func test_comprar_com_duas_unidades_e_saldo_liga_e_mostra_preco_e_destino() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 140 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 140 de Comida")
 	assert_eq(_linha("Detalhe").text, NO_PORTAO)
 
 
@@ -466,7 +466,7 @@ func test_comprar_sem_saldo_para_a_montagem_desliga_e_diz_falta_comida() -> void
 	_tocar_carta(0, 2)
 	_painel.atualizar(139, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 140 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 140 de Comida")
 	assert_eq(_linha("Detalhe").text, "Falta Comida")
 	_painel.atualizar(140, false, 0)
 	assert_false(_no("BotaoComprarTropa").disabled)
@@ -493,11 +493,11 @@ func test_sem_comida_para_nenhuma_carta_o_motivo_e_falta_comida() -> void:
 func test_montar_limpar_e_montar_de_novo_nunca_mostra_preco_velho() -> void:
 	_montar()
 	_tocar_carta(2, 2)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 220 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 220 de Comida")
 	_no("BotaoLimpar").pressed.emit()
-	assert_eq(_linha("Acao").text, "Comprar tropa")
+	assert_eq(_linha("Acao").text, "Treinar tropa")
 	_tocar_carta(1, 2)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 100 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 100 de Comida")
 
 
 func test_dez_quadros_iguais_nao_refazem_o_texto_do_comprar() -> void:
@@ -692,7 +692,7 @@ func test_comprar_ligado_fica_em_destaque_e_desligado_nao() -> void:
 	assert_ne(_linha("Acao").get_theme_color("font_color"), PainelDoCastelo.COR_DO_TEXTO_DO_COMPRAR_ACESO)
 
 
-## O `text` do Comprar tropa só guarda as duas linhas: quem desenha são os rótulos de dentro. Em
+## O `text` do Treinar tropa só guarda as duas linhas: quem desenha são os rótulos de dentro. Em
 ## destaque ou não, a letra do próprio botão continua transparente (senão o texto sai duas vezes).
 func test_o_texto_guardado_no_comprar_nunca_aparece() -> void:
 	_montar()
@@ -725,7 +725,7 @@ func test_a_montagem_nao_aceita_ficha_do_inimigo_e_o_botao_segue_o_que_ela_tem()
 const AVISO := "Tropa no portão: feche e toque nela"
 
 
-## A segunda linha do botão Comprar tropa, onde o aviso aparece.
+## A segunda linha do botão Treinar tropa, onde o aviso aparece.
 func _aviso_a_vista() -> String:
 	return _linha("Detalhe").text
 
@@ -735,7 +735,7 @@ func test_o_aviso_do_portao_vai_na_segunda_linha_do_comprar_e_some_na_proxima_ac
 	assert_eq(_aviso_a_vista(), "Escolha 2 unidades")
 	_painel.mostrar_aviso(AVISO)
 	assert_eq(_aviso_a_vista(), AVISO, "no lugar de Escolha 2 unidades")
-	assert_eq(_no("BotaoComprarTropa").text, "Comprar tropa\n" + AVISO)
+	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\n" + AVISO)
 	assert_null(_painel.find_child("AvisoDoPainel", true, false), "não há mais o rótulo à parte")
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar(i).is_visible_in_tree(), "os lugares não somem: lugar %d" % i)
@@ -975,7 +975,7 @@ func test_tocar_num_lugar_ocupado_o_esvazia_e_a_proxima_unidade_entra_nele() -> 
 	assert_eq(_lugar(0).text, "Infantaria")
 	assert_eq(_lugar(2).text, "Cavalaria")
 	assert_eq(_painel.composicao().custo(), 180)
-	assert_eq(_linha("Acao").text, "Comprar tropa · 180 de Comida")
+	assert_eq(_linha("Acao").text, "Treinar tropa · 180 de Comida")
 	_tocar_carta(0)
 	assert_eq(_lugar(1).text, "Infantaria", "a próxima entra no buraco")
 

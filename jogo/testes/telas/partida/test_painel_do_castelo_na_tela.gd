@@ -120,7 +120,7 @@ func test_a_tropa_comprada_aparece_no_desenho() -> void:
 	assert_eq(tela.desenho_de_tropas.pecas_visiveis(), 2)
 
 
-# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Comprar tropa.
+# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Treinar tropa.
 func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_do_botao() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
@@ -152,7 +152,7 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
-## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
+## A segunda linha do Treinar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
 ## teste e no mapa da praia, também nos quadros seguintes.
 ## Mudou no #252: antes conferia também depois de mudar por fora a regra que escolhia antes o ponto das
 ## próximas compras; a regra saiu.
@@ -160,12 +160,12 @@ func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> voi
 	for praia in [false, true]:
 		var tela := await _montar(1920, praia)
 		_abrir(tela)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa\nEscolha 2 unidades")
 		_carta(tela, 0, 2)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
 		for _quadro in 3:
 			tela._process(0.05)
-			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão",
+			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão",
 					"nos quadros seguintes, praia %s" % praia)
 
 
@@ -317,7 +317,7 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-## T13 (#166): na tela inteira, o Comprar tropa com o pior texto (tropa cheia de cavalarias; o destino é
+## T13 (#166): na tela inteira, o Treinar tropa com o pior texto (tropa cheia de cavalarias; o destino é
 ## um só desde o #233) cabe no botão, sem cortar, nas quatro alturas.
 func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 	for altura in ALTURAS:
@@ -329,7 +329,7 @@ func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 		await wait_process_frames(2)
 		var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 		var contexto := "altura %d" % altura
-		assert_eq(botao.text, "Comprar tropa · 1100 de Comida\nA tropa espera no portão", contexto)
+		assert_eq(botao.text, "Treinar tropa · 1100 de Comida\nA tropa espera no portão", contexto)
 		assert_false(botao.disabled, contexto)
 		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
 		var acao: Label = botao.find_child("Acao", true, false)
@@ -349,7 +349,7 @@ const ROTA_B := Vector2(-15, 0)
 const ROTA_C := Vector2(15, 0)
 
 
-## A segunda linha do Comprar tropa, onde o aviso aparece.
+## A segunda linha do Treinar tropa, onde o aviso aparece.
 func _texto_do_alto(tela: TelaPartida) -> String:
 	return MontagemPelaTela.botao_de_comprar(tela).find_child("Detalhe", true, false).text
 
@@ -470,7 +470,7 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 
 # --- Revisão da T13: a compra pela montagem que Repetir carregou segue a mesma regra do aviso ---
 
-## Repetir carrega a última tropa e o Comprar tropa a compra (#203).
+## Repetir carrega a última tropa e o Treinar tropa a compra (#203).
 func _repetir(tela: TelaPartida) -> void:
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
@@ -546,15 +546,15 @@ func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_comprar_com_o_motivo() -> v
 	tela._process(0.05)
 	var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
-	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nFalta Comida")
+	assert_eq(botao.text, "Treinar tropa · 140 de Comida\nFalta Comida")
 	tela.partida.economia.comida = 140
 	tela._process(0.05)
 	assert_false(botao.disabled)
-	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+	assert_eq(botao.text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
 	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")
 
 
-# --- #203: abas, 10 lugares e Comprar tropa, na tela inteira ---
+# --- #203: abas, 10 lugares e Treinar tropa, na tela inteira ---
 
 func test_abrir_o_castelo_mostra_as_abas_com_tropas_selecionada() -> void:
 	var tela := await _montar()

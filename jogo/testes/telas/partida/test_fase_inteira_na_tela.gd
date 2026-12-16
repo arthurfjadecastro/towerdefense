@@ -312,7 +312,7 @@ func _evoluir_a_era(tela: TelaPartida) -> void:
 	assert_ne(tela.partida.castelo.era_em_obra, em_obra, "a obra da era começou pelo painel")
 
 
-## Abre o painel do castelo, toca nas cartas e em Comprar tropa.
+## Abre o painel do castelo, toca nas cartas e em Treinar tropa.
 func _treinar(tela: TelaPartida, cartas: Array) -> void:
 	await _abrir_o_castelo(tela)
 	MontagemPelaTela.montar_e_comprar(tela, cartas, _tocar_no_botao)
@@ -417,7 +417,7 @@ func _gastar(tela: TelaPartida) -> bool:
 	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	var compradas := p.registro.tropas_compradas
 	await _abrir_o_castelo(tela)
-	# Repetir só carrega a montagem; a compra é pelo Comprar tropa (#203).
+	# Repetir só carrega a montagem; a compra é pelo Treinar tropa (#203).
 	if _reforco_por_repetir(p):
 		_apertar(tela, "BotaoRepetir")
 		MontagemPelaTela.comprar(tela, _tocar_no_botao)

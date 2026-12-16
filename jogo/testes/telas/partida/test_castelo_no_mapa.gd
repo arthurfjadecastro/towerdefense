@@ -111,7 +111,7 @@ func test_nao_ha_barra_de_acoes_nem_botoes_do_canto_nem_faixa_do_modo() -> void:
 ## escrevem a palavra). Nenhum nó da tela tem a palavra no nome, e nenhum texto de nó, visível ou não (a
 ## tela da partida, o painel do castelo, a tela de resultado e o painel do registro estão todos na árvore
 ## da tela), a tem: com o painel do castelo fechado e aberto (com uma tropa montada, a segunda linha do
-## Comprar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada para uma rota e, no
+## Treinar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada para uma rota e, no
 ## fim da partida, na tela de resultado e no painel do registro.
 func test_a_tela_nao_tem_bandeira() -> void:
 	var palavra := "bandeira"

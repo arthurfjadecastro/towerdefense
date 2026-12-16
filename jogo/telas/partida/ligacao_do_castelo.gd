@@ -6,7 +6,7 @@ extends RefCounted
 ## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
 ## Depois de uma compra aceita (a tropa nasce no portão e espera ali): o que fazer em seguida. Vai na
-## segunda linha do botão Comprar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
+## segunda linha do botão Treinar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
 ## isso é curto.
 const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão: feche e toque nela"
 ## O saldo visto antes da primeira conta: nenhum saldo de Comida é negativo.
@@ -106,7 +106,7 @@ func _ao_evoluir_era() -> void:
 	_partida.evoluir_era()
 
 
-## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa
+## A única compra do painel (o botão Treinar tropa). A origem vai para o registro: a última tropa
 ## que Repetir carregou sem mudança (conferida aqui: a lista enviada tem de ser a última tropa, senão
 ## conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto para a próxima.
 ## Recusada: nada muda.
@@ -121,7 +121,7 @@ func _ao_comprar(unidades: Array[FichaUnidade], origem: PainelDoCastelo.Origem) 
 	_depois_da_compra(recusa)
 
 
-## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Comprar tropa.
+## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Treinar tropa.
 func _ao_repetir() -> void:
 	painel.carregar_a_ultima(_partida.ultima_tropa())
 
