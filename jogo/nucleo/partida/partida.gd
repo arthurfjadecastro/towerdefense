@@ -34,6 +34,8 @@ var projeteis: Projeteis
 ## As pedras da catapulta em voo (#275).
 var pedras: Pedras
 var castelo: Castelo
+## O herói e a volta dele pelo Favor (#277).
+var heroi: Heroi
 ## O nível de cada linha de tropa e as fichas evoluídas (#273).
 var evolucoes: EvolucoesDasTropas
 ## Era do castelo (#272, GDD §8), que as evoluções da torre podem exigir; mora no castelo. Os testes
@@ -57,6 +59,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
+	economia.favor = ficha_da_fase.favor_inicial
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
 	evolucoes = EvolucoesDasTropas.new(ficha_da_fase, economia, registro, eventos)
 	tropas.evolucoes = evolucoes
@@ -68,6 +71,7 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
+	heroi = Heroi.new(ficha_da_fase, mapa, relogio, tropas, economia, registro, eventos)
 
 
 ## Nem vitória nem derrota ainda.
@@ -91,7 +95,7 @@ func avancar_passo() -> void:
 		return
 	castelo.avancar_obra()
 	_etapa_de_ondas()
-	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
+	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo, fase.renda_de_favor_por_segundo)
 	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
 	tropas.juntar_as_que_chegaram()
 	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
@@ -111,6 +115,7 @@ func avancar_passo() -> void:
 	pedras.avancar(inimigos)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
+	heroi.avancar()
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
@@ -294,6 +299,19 @@ func evoluir_torre(indice: int) -> StringName:
 ## Paga a era seguinte do castelo e começa a obra dela (#272). Devolve uma `Recusa`.
 func evoluir_era() -> StringName:
 	return _comandar(&"evoluir_era", castelo.evoluir_era.bind(economia), { "era": castelo.era + 1 })
+
+
+## Paga o Favor e põe o herói caído de novo no portão (#277). Devolve uma `Recusa`.
+func reviver_heroi() -> StringName:
+	return _comandar(&"reviver_heroi", heroi.reviver)
+
+
+## A recusa que `reviver_heroi` daria agora, sem fazer nada.
+func recusa_de_reviver_heroi() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return heroi.recusa_de_reviver()
 
 
 ## A recusa que `evoluir_era` daria agora, sem fazer nada.

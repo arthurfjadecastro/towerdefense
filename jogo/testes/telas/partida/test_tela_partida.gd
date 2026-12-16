@@ -389,7 +389,8 @@ func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
 	tela.folhas = folhas
 	_vp.add_child(tela)
 	tela.set_process(false)
-	assert_eq(folhas.procuradas(), 6)
+	# Mudou em 16/12/2026, pedido do John (#277): a folha do herói também; antes 6, depois 7.
+	assert_eq(folhas.procuradas(), 7)
 	assert_same(tela.desenho.folhas, folhas)
 	assert_same(tela.desenho_de_tropas.folhas, folhas)
 

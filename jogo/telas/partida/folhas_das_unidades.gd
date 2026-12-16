@@ -13,6 +13,8 @@ const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.ARQUEIRO: "arqueiro",
 	FichaUnidade.Linha.CAVALARIA: "cavalaria",
 }
+## A folha do herói (#277), do lado de Troia: `troia_heroi`.
+const NOME_DO_HEROI := "heroi"
 ## Um tamanho de pixel só para todas as unidades: o que dá à infantaria de Troia esta altura visível,
 ## em unidades de mapa. As outras saem do tamanho da própria arte (a cavalaria, maior).
 const ALTURA_DA_INFANTARIA := 1.8
@@ -26,6 +28,8 @@ var _pasta: String
 ## Duas chaves em vez do nome montado: `arte` é chamada por unidade a cada quadro, sem criar texto.
 var _artes: Dictionary = {}
 var _procurar := true
+var _heroi: ArteDaUnidade
+var _heroi_procurado := false
 
 
 func _init(pasta := PASTA) -> void:
@@ -53,17 +57,41 @@ func arte(lado: String, linha: FichaUnidade.Linha) -> ArteDaUnidade:
 	return do_lado[linha]
 
 
-## Procura as seis de uma vez (os dois lados, as três linhas): a partida chama antes do primeiro
-## quadro, para não ler o disco no meio do jogo.
+## A arte do herói (#277), ou nula se a folha falta.
+func arte_do_heroi() -> ArteDaUnidade:
+	if not _heroi_procurado:
+		_heroi_procurado = true
+		_heroi = carregar(_pasta, "%s_%s" % [LADO_DO_JOGADOR, NOME_DO_HEROI]) if _procurar else null
+	return _heroi
+
+
+func definir_heroi(a_arte: ArteDaUnidade) -> void:
+	_heroi_procurado = true
+	_heroi = a_arte
+
+
+## A arte de uma unidade do jogador: a do herói para ele (a da linha, se a folha dele falta), a da linha
+## para os outros.
+func arte_do_jogador(ficha: FichaUnidade) -> ArteDaUnidade:
+	if ficha.heroi:
+		var do_heroi := arte_do_heroi()
+		if do_heroi != null:
+			return do_heroi
+	return arte(LADO_DO_JOGADOR, ficha.linha)
+
+
+## Procura as sete de uma vez (os dois lados, as três linhas, e o herói): a partida chama antes do
+## primeiro quadro, para não ler o disco no meio do jogo.
 func carregar_todas() -> void:
 	for lado in [LADO_DO_JOGADOR, LADO_DO_INIMIGO]:
 		for linha: FichaUnidade.Linha in NOMES_DAS_LINHAS:
 			arte(lado, linha)
+	arte_do_heroi()
 
 
 ## Quantas artes já foram procuradas (achadas ou não).
 func procuradas() -> int:
-	var total := 0
+	var total := 1 if _heroi_procurado else 0
 	for lado in _artes:
 		total += (_artes[lado] as Dictionary).size()
 	return total

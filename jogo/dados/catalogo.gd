@@ -12,9 +12,12 @@ const INIMIGOS: Array[StringName] = [
 ]
 
 const FASES: Array[StringName] = [&"praia_de_troia"]
+## Os heróis do jogador (#277).
+const HEROIS: Array[StringName] = [&"heitor"]
 
 const _PASTA_TROPAS := "res://dados/unidades/%s.tres"
 const _PASTA_INIMIGOS := "res://dados/inimigos/%s.tres"
+const _PASTA_HEROIS := "res://dados/herois/%s.tres"
 const _TORRE := "res://dados/torres/torre.tres"
 const _CATAPULTA := "res://dados/torres/catapulta.tres"
 const _PASTA_FASES := "res://dados/fases/%s.tres"
@@ -32,6 +35,8 @@ static func unidade(id: StringName) -> FichaUnidade:
 		return _unidade_pronta(_PASTA_TROPAS % id)
 	if INIMIGOS.has(id):
 		return _unidade_pronta(_PASTA_INIMIGOS % id)
+	if HEROIS.has(id):
+		return _unidade_pronta(_PASTA_HEROIS % id)
 	return null
 
 
@@ -80,6 +85,8 @@ static func _fase_pronta(base: FichaFase) -> FichaFase:
 	for outra in base.outras_torres:
 		outras.append(_torre_pronta(outra.resource_path))
 	pronta.outras_torres = outras
+	if base.heroi != null:
+		pronta.heroi = _unidade_pronta(base.heroi.resource_path)
 	var ondas: Array[FichaOnda] = []
 	for onda in base.ondas:
 		var nova := onda.duplicate() as FichaOnda

@@ -2,10 +2,13 @@ extends GutTest
 # A economia da praia de Troia jogada (#208, pedido do John): sem renda por segundo, o saldo só muda
 # com compra, abate, retorno e prêmio; antecipar paga só o extra sobre o que a onda rende em abates.
 # Lê os `.tres` da fase, por isso mora em `testes/dados`.
+# Sem o herói (#277, em 16/12/2026): o cenário destes testes é de antes dele (`FaseDeEnsaio.sem_heroi`).
+
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 
 
 func _praia() -> Partida:
-	return Partida.new(Catalogo.fase(&"praia_de_troia"))
+	return Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 
 
 ## Sem tropas nem torres não há abate: a partida inteira, da primeira onda até a derrota, com o saldo

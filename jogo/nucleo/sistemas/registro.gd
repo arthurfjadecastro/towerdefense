@@ -48,6 +48,14 @@ var abates_por_fonte: Array[int] = []
 ## Unidades do jogador mortas, pela linha delas e pela linha do inimigo do último dano.
 var unidades_perdidas_por_linha: Array[int] = [0, 0, 0]
 var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
+## O herói (#277): o dano e os abates dele (fora das listas por fonte), as quedas, as vezes que voltou,
+## e o Favor recebido por tempo e o gasto em revivê-lo.
+var dano_do_heroi := 0.0
+var abates_do_heroi := 0
+var quedas_do_heroi := 0
+var revividas_do_heroi := 0
+var favor_por_tempo := 0
+var favor_gasto := 0
 ## Torres construídas e evoluções compradas (GDD §9), e o Ouro gasto nas duas coisas.
 var torres_construidas := 0
 var evolucoes_de_torre := 0
@@ -83,17 +91,31 @@ func registrar_chegada(rota: int, onda: int, vidas: int) -> void:
 	vidas_perdidas_por_onda[onda] += vidas
 
 
-## Dano que de fato saiu da vida de um inimigo; de `Fonte.Tipo.NENHUMA`, em nenhuma posição.
+## Dano que de fato saiu da vida de um inimigo; de `Fonte.Tipo.NENHUMA`, em nenhuma posição; do
+## herói, no dano dele.
 func registrar_dano_por_fonte(fonte: Fonte.Tipo, dano: float) -> void:
-	if fonte != Fonte.Tipo.NENHUMA:
+	if fonte == Fonte.Tipo.HEROI:
+		dano_do_heroi += dano
+	elif fonte != Fonte.Tipo.NENHUMA:
 		dano_por_fonte[fonte] += dano
 
 
 ## Abate pela fonte do último dano; de `Fonte.Tipo.NENHUMA`, em nenhuma posição. O total de
 ## abates é contado pela `Economia`, junto com a recompensa.
 func registrar_abate_por_fonte(fonte: Fonte.Tipo) -> void:
-	if fonte != Fonte.Tipo.NENHUMA:
+	if fonte == Fonte.Tipo.HEROI:
+		abates_do_heroi += 1
+	elif fonte != Fonte.Tipo.NENHUMA:
 		abates_por_fonte[fonte] += 1
+
+
+func registrar_queda_do_heroi() -> void:
+	quedas_do_heroi += 1
+
+
+func registrar_heroi_revivido(favor: int) -> void:
+	revividas_do_heroi += 1
+	favor_gasto += favor
 
 
 ## Um inimigo que atacou sem estar bloqueado (decisão #64), na onda dele.
@@ -194,9 +216,10 @@ func registrar_fim(final: int, vidas: int, passos_rodados: int, estrelas_: int) 
 
 
 ## As receitas da `Economia`, já sem negativos.
-func registrar_renda_por_tempo(de_comida: int, de_ouro: int) -> void:
+func registrar_renda_por_tempo(de_comida: int, de_ouro: int, de_favor: int = 0) -> void:
 	comida_por_tempo += de_comida
 	ouro_por_tempo += de_ouro
+	favor_por_tempo += de_favor
 
 
 ## Um inimigo morto e a recompensa dele.
@@ -259,6 +282,12 @@ func linhas() -> Array:
 		["ouro gasto em evoluções de tropa", str(ouro_gasto_em_evolucoes_de_tropa)],
 		["atacaram sem bloqueio por onda", _lista_em_texto(atacaram_sem_bloqueio_por_onda)],
 		["passaram sem bloqueio por onda", _lista_em_texto(passaram_sem_bloqueio_por_onda)],
+		["dano do herói", "%.1f" % dano_do_heroi],
+		["abates do herói", str(abates_do_heroi)],
+		["quedas do herói", str(quedas_do_heroi)],
+		["revividas do herói", str(revividas_do_heroi)],
+		["favor por tempo", str(favor_por_tempo)],
+		["favor gasto", str(favor_gasto)],
 	]
 
 

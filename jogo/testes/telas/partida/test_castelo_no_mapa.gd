@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # e #252: saem, nesta ordem, o toque, o desenho e a regra que escolhia antes o ponto das próximas compras
 # (ver o desenho do #252). A tropa comprada nasce no portão e espera ali até o jogador mandá-la.
 
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
@@ -23,13 +24,15 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-## `praia`: a praia de Troia de verdade (as rotas, o castelo e as torres que o jogador vê).
-func _montar(altura := 1920, praia := false) -> TelaPartida:
+## `praia`: a praia de Troia de verdade (as rotas, o castelo e as torres que o jogador vê); sem
+## `com_heroi`, sem o Heitor no portão (#277).
+func _montar(altura := 1920, praia := false, com_heroi := true) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(Catalogo.fase(&"praia_de_troia") if praia else _fase())
+	var fase := Catalogo.fase(&"praia_de_troia") if praia else _fase()
+	tela.configurar_fase(fase if com_heroi else FaseDeEnsaio.sem_heroi(fase))
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -784,8 +787,11 @@ func test_os_enfeites_nao_cobrem_rota_ponto_de_torre_nem_o_portao_e_a_etiqueta_d
 ## desenho, uma tenda sobre a etiqueta, uma tenda à frente das tropas paradas no portão (cobre) e a
 ## mesma atrás delas (não cobre), uma tocha sobre a muralha à frente dela (cobre) e a mesma atrás dela
 ## (escondida pela muralha: não cobre). Sem isso, os zeros dos testes acima não provariam nada.
+## Mudou em 16/12/2026, pedido do John (#277): sem o Heitor, que ocupa a vaga 0 do portão; com ele, a
+## tropa de teste ia para a vaga ao lado e a tenda de trás saía da caixa dela (antes 1920 e a praia,
+## depois o mesmo sem o herói).
 func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> void:
-	var tela := await _montar(1920, true)
+	var tela := await _montar(1920, true, false)
 	var fase := tela.partida.fase
 	var ponto_3 := fase.pontos_de_torre[3]
 	var alvos := _alvos_dos_enfeites(tela)

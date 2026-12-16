@@ -62,6 +62,8 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.evoluir_era()
 		&"evoluir_tropa":
 			return p.evoluir_tropa(ficha_de.call(d["unidade"]))
+		&"reviver_heroi":
+			return p.reviver_heroi()
 		&"desistir":
 			return p.desistir()
 	return &"comando_desconhecido"
@@ -355,7 +357,7 @@ class Conferencia:
 	func conferir(teste: GutTest, p: Partida) -> void:
 		var r := p.registro
 		var fase := p.fase
-		teste.assert_eq(Conferencia.soma(r.abates_por_fonte), r.abates, "abates por fonte somam os abates")
+		teste.assert_eq(Conferencia.soma(r.abates_por_fonte) + r.abates_do_heroi, r.abates, "abates por fonte e do herói somam os abates")
 		teste.assert_eq(r.abates, morreram, "abates = inimigos mortos vistos")
 		teste.assert_eq(r.inimigos_criados, entraram, "criados = inimigos que entraram")
 		teste.assert_eq(r.inimigos_criados, r.abates + Conferencia.soma(r.chegadas_por_rota) + p.inimigos.size(),

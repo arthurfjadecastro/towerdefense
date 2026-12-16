@@ -38,6 +38,8 @@ var descricoes_refeitas := 0
 var _descricao_da_tropa := 0
 var _descricao_das_unidades := -1
 var _descricao_da_situacao: StringName = &""
+## A vida do herói descrita (#277), em inteiro: a descrição dele muda com ela.
+var _descricao_da_vida := -1
 
 
 func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas,
@@ -144,8 +146,10 @@ func pode_juntar(id: int) -> bool:
 		return false
 	var origem := _partida.tropas.por_id(tropa)
 	var destino := _partida.tropas.por_id(id)
+	# O herói (#277) não se junta, nem recebe quem se junta.
 	return (origem != null and destino != null and not origem.unidades.is_empty()
-			and not destino.unidades.is_empty() and destino.juntar_com == 0
+			and not destino.unidades.is_empty() and not origem.e_heroi() and not destino.e_heroi()
+			and destino.juntar_com == 0
 			and _partida.tropas.esta_no_ponto(destino))
 
 
@@ -177,6 +181,7 @@ func atualizar() -> void:
 			_descricao_da_tropa = 0
 			_descricao_das_unidades = -1
 			_descricao_da_situacao = &""
+			_descricao_da_vida = -1
 			_texto.text = ""
 	else:
 		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
@@ -235,10 +240,12 @@ func _raio_da(da_tropa: Tropa) -> float:
 ## terminar a marcha.
 func _mostrar_a_descricao(da_tropa: Tropa) -> void:
 	var situacao := da_tropa.situacao(_partida.mapa)
+	var vida := ceili(da_tropa.unidades[0].vida) if da_tropa.e_heroi() else -1
 	if (da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades
-			and situacao == _descricao_da_situacao):
+			and situacao == _descricao_da_situacao and vida == _descricao_da_vida):
 		return
 	_descricao_da_tropa = da_tropa.id
+	_descricao_da_vida = vida
 	_descricao_das_unidades = da_tropa.unidades.size()
 	_descricao_da_situacao = situacao
 	descricoes_refeitas += 1
@@ -246,7 +253,10 @@ func _mostrar_a_descricao(da_tropa: Tropa) -> void:
 
 
 ## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum; em marcha, o estado.
+## O herói (#277): "Heitor · Vida 540/600 · Ataque 45 · Defesa 35 · Bloqueia 2".
 func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
+	if da_tropa.e_heroi():
+		return _descricao_do_heroi(da_tropa.unidades[0], situacao)
 	var partes := PackedStringArray()
 	for linha in NOMES_DAS_LINHAS:
 		var quantas := 0
@@ -256,6 +266,15 @@ func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
 		if quantas > 0:
 			partes.append(Textos.contagem(quantas, NOMES_DAS_LINHAS[linha]))
 	var texto := "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
+	if situacao == &"andando":
+		texto += " · " + TEXTO_ANDANDO
+	return texto
+
+
+static func _descricao_do_heroi(heroi: Unidade, situacao: StringName) -> String:
+	var ficha := heroi.ficha
+	var texto := "%s · Vida %d/%d · Ataque %d · Defesa %d · Bloqueia %d" % [ficha.nome, ceili(heroi.vida),
+			roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa), ficha.bloqueio]
 	if situacao == &"andando":
 		texto += " · " + TEXTO_ANDANDO
 	return texto

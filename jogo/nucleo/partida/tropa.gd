@@ -28,6 +28,11 @@ var ponto_de_volta: Posicao
 var juntar_com := 0
 
 
+## A tropa do herói (#277): ele sozinho.
+func e_heroi() -> bool:
+	return unidades.size() == 1 and unidades[0].ficha.heroi
+
+
 ## A composição, na ordem.
 func fichas() -> Array[FichaUnidade]:
 	var lista: Array[FichaUnidade] = []

@@ -245,7 +245,7 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 		# O arqueiro que bloqueia não golpeia: atira no que segura (`Arqueiros`), com o ataque e o
 		# intervalo de sempre (GDD §5.6).
 		if alvo != null and unidade.espera == 0 and not unidade.ficha.a_distancia and MedidasDoPasso.em_contato(_fase, unidade, _mapa.ponto_do(alvo)):
-			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.defesa), Fonte.de_linha(unidade.ficha.linha))
+			_dano.somar_dano(alvo, Dano.por_golpe(unidade.ficha.ataque, alvo.defesa), Fonte.de_unidade(unidade.ficha))
 			unidade.espera = Relogio.passos_de(unidade.ficha.intervalo)
 	for inimigo in inimigos:
 		# O bloqueado bate só no bloqueador; a presa só existe sem bloqueador.
@@ -313,8 +313,10 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, comida))
 	for unidade in tropas.retirar_mortas():
 		_passar_o_bloqueio(tropas, inimigos, unidade)
-		_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
-		_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
+		# O herói (#277) não tem retorno nem é unidade perdida da linha: a queda dele é do `Heroi`.
+		if not unidade.ficha.heroi:
+			_economia.receber_retorno(Economia.parte_de(unidade.ficha.custo_comida, _fase.retorno_por_unidade_morta))
+			_registro.registrar_unidade_perdida(unidade.ficha.linha, unidade.linha_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.UNIDADE_MORREU, 0, -1, unidade.id)
 	for tropa in tropas.retirar_vazias():
 		Passagens.esquecer_tropa(inimigos, tropa.id)

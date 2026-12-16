@@ -1,6 +1,8 @@
 extends GutTest
 # A fase real rodando de ponta a ponta, sem defesa e com defesa: só os testes de dados leem os `.tres`.
+# Sem o herói (#277, em 16/12/2026): o cenário destes testes é de antes dele (`FaseDeEnsaio.sem_heroi`).
 
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -10,7 +12,7 @@ const EVOLUCOES_DA_TORRE_SOZINHA := 2
 
 
 func _praia_sem_defesa() -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: p.chamar_primeira_onda() },
 	]
@@ -39,7 +41,7 @@ func test_praia_sem_defesa_mesmo_registro_e_mesmos_comandos() -> void:
 ## lá, no mesmo passo. As duas compras vêm antes das duas ordens para que cada uma nasça no portão na
 ## mesma vaga que vai ocupar no ponto (0 e 1), como antes.
 func _praia_com_defesa() -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	var centro := partida.mapa.rotas[1]
 	var meio := centro.ponto_em(centro.comprimento / 2.0)
 	var inf := Catalogo.unidade(&"infantaria")
@@ -146,7 +148,7 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 ## regra que escolhia antes o ponto das próximas compras (retirada no #252); depois comprada e mandada
 ## para lá no mesmo passo.
 func _praia_com_tres_e_tres() -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	var centro := partida.mapa.rotas[1]
 	var meio := centro.ponto_em(centro.comprimento / 2.0)
 	var inf := Catalogo.unidade(&"infantaria")
@@ -233,7 +235,7 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 ## 3000 passos. Devolve a partida e, da primeira tropa, em quantos passos da marcha ela ficou sem
 ## andar e o passo em que chegou.
 func _praia_mandadas_rota_acima() -> Array:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	var centro := partida.mapa.rotas[1]
 	var acima := centro.ponto_em(centro.comprimento / 4.0)
 	var inf := Catalogo.unidade(&"infantaria")
@@ -331,7 +333,7 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 ## Mudou em 16/12/2026 (#274): a 2ª evolução exige a Fortificação; aqui a era é escrita direto (sem pagar
 ## os 500 nem esperar a obra), para a âncora seguir medindo só a torre. Os números não mudam.
 func _praia_com_torres() -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
 		# A 2ª evolução exige a Fortificação (#274), que o Ouro do começo não paga junto: o teste é da torre
@@ -409,7 +411,7 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 
 
 func test_praia_comeca_com_os_tres_presets_vazios() -> void:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	assert_eq(partida.tropas.quantidade_de_presets(), 3)
 	for i in 3:
 		assert_true(partida.tropas.preset_vazio(i))
@@ -421,10 +423,10 @@ func test_praia_comeca_com_os_tres_presets_vazios() -> void:
 
 
 func test_praia_salvar_e_comprar_o_preset_e_outra_partida_comeca_vazia() -> void:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	assert_eq(partida.salvar_preset(0, Fabrica.duas_infantarias()), Recusa.NENHUMA)
 	assert_eq(partida.comprar_preset(0), Recusa.NENHUMA)
 	assert_eq(partida.registro.compras_por_preset, 1)
-	var outra := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var outra := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	assert_true(outra.tropas.preset_vazio(0))
 	assert_eq(outra.comprar_preset(0), Recusa.PRESET_VAZIO)

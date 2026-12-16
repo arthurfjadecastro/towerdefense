@@ -1,13 +1,15 @@
 extends GutTest
 # #252: na praia, quem espera no portão forma fileiras para a frente, rumo às rotas, e cabe no chão: toda
 # unidade fica na área do castelo ou na faixa de uma rota, e dentro dos limites do mapa.
+# Sem o herói (#277, em 16/12/2026): o cenário destes testes é de antes dele (`FaseDeEnsaio.sem_heroi`).
 
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const Faixa := preload("res://testes/apoio/faixa_da_rota_com_travessia.gd")
 
 
 ## Uma partida na praia com `quantas` tropas de 10 infantarias compradas e esperando no portão.
 func _esperando(quantas: int) -> Partida:
-	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
+	var partida := Partida.new(FaseDeEnsaio.sem_heroi(Catalogo.fase(&"praia_de_troia")))
 	partida.economia.comida = 100000
 	var dez: Array[FichaUnidade] = []
 	for _i in 10:

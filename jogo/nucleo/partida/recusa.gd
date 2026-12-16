@@ -26,3 +26,10 @@ const NIVEL_MAXIMO := &"nivel_maximo"
 const ERA_INSUFICIENTE := &"era_insuficiente"
 ## Eras do castelo (#272): a obra da era seguinte ainda não acabou.
 const OBRA_EM_ANDAMENTO := &"obra_em_andamento"
+## Herói (#277): a fase não tem herói; ele não se junta com outra tropa; reviver com ele em campo, antes
+## do fim da espera, ou sem o Favor.
+const SEM_HEROI := &"sem_heroi"
+const HEROI_NAO_JUNTA := &"heroi_nao_junta"
+const HEROI_EM_CAMPO := &"heroi_em_campo"
+const HEROI_EM_ESPERA := &"heroi_em_espera"
+const SEM_FAVOR := &"sem_favor"

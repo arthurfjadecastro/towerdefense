@@ -357,9 +357,9 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
 	var p := j.partida
 	var r := p.registro
-	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' vidas perdidas por onda '%s' evoluções %d" % [
+	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' do herói %d quedas do herói %d vidas perdidas por onda '%s' evoluções %d" % [
 			r.valor_de("resultado"), r.passos, p.vidas, p.ondas.iniciadas, r.valor_de("abates por fonte"),
-			r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
+			r.abates_do_heroi, r.quedas_do_heroi, r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
 	j.conferencia.conferir(self, p)
 	# Mudou no #202: torre com metade do raio e do ataque; antes vitória com 20 vidas no passo 14887;
 	# depois derrota na onda 3 no passo 4078. Antes 10 ondas, 537 abates ("23, 298, 0, 216") e nenhuma
@@ -458,10 +458,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 15/12/2026, pedido do John (#280): depois do contra-ataque a tropa volta ao ponto de defesa
 	# (GDD v0.11, §11.4; antes ficava onde a luta terminava). Abates por fonte, antes "18, 11, 0, 23",
 	# depois "18, 11, 0, 22"; o resto não muda (derrota no passo 3053, na onda 3).
+	# Mudou em 16/12/2026, pedido do John (#277): o Heitor começa parado no portão (o roteiro não o
+	# comanda), abate 2 e cai uma vez. Continua derrota na onda 3: passo, antes 3053, depois 3054; abates
+	# por fonte, antes "18, 11, 0, 22", depois "18, 10, 0, 23", mais 2 do herói; vidas perdidas por onda,
+	# antes "0, 15, 3, 2", depois "0, 13, 3, 4". Evoluções não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3053)
+	assert_eq(r.passos, 3054)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "18, 11, 0, 22")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 15, 3, 2")
+	assert_eq(r.valor_de("abates por fonte"), "18, 10, 0, 23")
+	assert_eq(r.abates_do_heroi, 2)
+	assert_eq(r.quedas_do_heroi, 1)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 3, 4")
 	assert_eq(r.evolucoes_de_torre, 2)

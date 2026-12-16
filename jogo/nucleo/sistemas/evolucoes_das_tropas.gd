@@ -87,7 +87,7 @@ func evoluir(ficha: FichaUnidade, era: int, tropas: Array[Tropa]) -> StringName:
 	versao += 1
 	for tropa in tropas:
 		for unidade in tropa.unidades:
-			if unidade.ficha.lado == FichaUnidade.Lado.JOGADOR and unidade.ficha.linha == ficha.linha:
+			if unidade.ficha.lado == FichaUnidade.Lado.JOGADOR and not unidade.ficha.heroi and unidade.ficha.linha == ficha.linha:
 				var nova := ficha_atual(unidade.ficha)
 				unidade.vida = unidade.vida / unidade.ficha.vida * nova.vida
 				unidade.ficha = nova

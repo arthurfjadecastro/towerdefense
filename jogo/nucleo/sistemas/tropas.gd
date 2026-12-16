@@ -62,6 +62,8 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	if tropa == destino:
 		return Recusa.MESMA_TROPA
+	if tropa.e_heroi() or destino.e_heroi():
+		return Recusa.HEROI_NAO_JUNTA
 	# Parado no ponto e sem junção própria pendente: quem vai juntar com outra é como se já estivesse em marcha.
 	if not esta_no_ponto(destino) or destino.juntar_com != 0:
 		return Recusa.TROPA_EM_MARCHA
@@ -287,9 +289,10 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. A tropa
-## defende o lugar onde nasce; para outro ponto, `definir_ponto`. Guarda cópia da posição.
-func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição (a do herói, #277,
+## não: `guardar_como_ultima` falso). A tropa defende o lugar onde nasce; para outro ponto,
+## `definir_ponto`. Guarda cópia da posição.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao, guardar_como_ultima: bool = true) -> Tropa:
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
@@ -304,7 +307,8 @@ func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
 		unidade.tropa = tropa.id
 		tropa.unidades.append(unidade)
 	em_campo.append(tropa)
-	ultima_composicao = unidades.duplicate()
+	if guardar_como_ultima:
+		ultima_composicao = unidades.duplicate()
 	return tropa
 
 

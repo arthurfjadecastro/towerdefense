@@ -55,6 +55,8 @@ var recomposicoes_do_resumo := 0
 
 var _fase: FichaFase
 var _barra: BarraDoTopo
+## O retrato do herói (#277), no canto inferior esquerdo, sobre o mapa.
+var _retrato: RetratoDoHeroi
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
@@ -248,6 +250,7 @@ func _process(delta: float) -> void:
 	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, partida.era, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
+	_retrato.atualizar()
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
 	_pausas.atualizar()
@@ -430,6 +433,11 @@ func _montar_interface() -> void:
 			_faixa_da_selecao.texto)
 	_selecao.desenho_de_inimigos = desenho
 	_arrasto = ArrastoDaTropa.new(partida, vista, _barra, _selecao, desenho_de_tropas, mira_do_arrasto)
+
+	_retrato = RetratoDoHeroi.new()
+	add_child(_retrato)
+	_retrato.montar(partida, folhas, self)
+	_retrato.heroi_tocado.connect(_selecao.selecionar)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"

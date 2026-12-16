@@ -268,3 +268,31 @@ func test_a_torre_de_flechas_nao_lanca_pedras() -> void:
 	assert_false(Catalogo.torre().lanca_pedras())
 	assert_eq(Catalogo.torre().niveis[0].area, 0.0)
 	assert_eq(Catalogo.torre().niveis[0].raio_interno, 0.0)
+
+
+func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
+	# #277 (desenho confirmado pelo John em 16/12/2026): vida 600, ataque 45, defesa 35, bloqueia 2
+	# (GDD §7.6), corpo a corpo como a infantaria, sem custo de Comida.
+	var heitor := Catalogo.unidade(&"heitor")
+	assert_not_null(heitor)
+	assert_eq(Catalogo.fase(&"praia_de_troia").heroi, heitor)
+	assert_true(heitor.heroi)
+	assert_eq(heitor.nome, "Heitor")
+	assert_eq(heitor.lado, FichaUnidade.Lado.JOGADOR)
+	assert_eq(heitor.vida, 600.0)
+	assert_eq(heitor.ataque, 45.0)
+	assert_eq(heitor.defesa, 35.0)
+	assert_eq(heitor.bloqueio, 2)
+	assert_false(heitor.a_distancia)
+	assert_eq(heitor.raio, Catalogo.unidade(&"infantaria").raio)
+	assert_eq(heitor.velocidade, 1.0)
+	assert_eq(heitor.custo_comida, 0)
+
+
+func test_o_favor_da_praia_do_gdd() -> void:
+	# GDD v0.11 §5.5: 100 no início, 1 por segundo; reviver custa 150 depois de 60 s.
+	var praia := Catalogo.fase(&"praia_de_troia")
+	assert_eq(praia.favor_inicial, 100)
+	assert_eq(praia.renda_de_favor_por_segundo, 1)
+	assert_eq(praia.segundos_para_reviver, 60.0)
+	assert_eq(praia.favor_para_reviver, 150)

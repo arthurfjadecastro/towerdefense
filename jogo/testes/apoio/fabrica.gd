@@ -122,6 +122,33 @@ static func fase_com_catapulta() -> FichaFase:
 	return f
 
 
+## O herói (#277) com os números sugeridos na issue: vida 600, ataque 45, defesa 35, bloqueia 2; o resto
+## como a infantaria de teste, sem custo de Comida.
+static func heroi() -> FichaUnidade:
+	var h := infantaria()
+	h.id = &"heroi_de_teste"
+	h.nome = "Heitor"
+	h.heroi = true
+	h.vida = 600.0
+	h.ataque = 45.0
+	h.defesa = 35.0
+	h.bloqueio = 2
+	h.custo_comida = 0
+	return h
+
+
+## A fase de teste com o herói e o Favor (#277): 100 de Favor no início, 1 por segundo, reviver a 150
+## depois de 60 s.
+static func fase_com_heroi() -> FichaFase:
+	var f := fase_com_eras()
+	f.heroi = heroi()
+	f.favor_inicial = 100
+	f.renda_de_favor_por_segundo = 1
+	f.segundos_para_reviver = 60.0
+	f.favor_para_reviver = 150
+	return f
+
+
 ## As três eras do castelo (#272) com números redondos: Fundação (a de começo, 0), Fortificação (500)
 ## e Conquista (800), cada obra de 5 s (100 passos).
 static func eras() -> Array[FichaEra]:

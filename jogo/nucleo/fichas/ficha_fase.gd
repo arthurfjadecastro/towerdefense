@@ -42,6 +42,14 @@ extends Resource
 @export var aumento_de_comida_por_onda: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
+## O herói (#277): a ficha dele (sem ficha, a fase não tem herói), o Favor no começo e a renda por
+## segundo dele (a partir da primeira onda, como a Comida e o Ouro), a espera depois da queda e o Favor
+## para reviver.
+@export var heroi: FichaUnidade
+@export var favor_inicial: int
+@export var renda_de_favor_por_segundo: int
+@export var segundos_para_reviver: float
+@export var favor_para_reviver: int
 ## As eras do castelo (#272, GDD §8), na ordem; a primeira é a de começo. Vazio: o castelo não evolui.
 @export var eras: Array[FichaEra]
 ## Evolução das tropas (#273, GDD §7.7, pedido do John em 16/12/2026): vida, ataque e defesa ganham esta
