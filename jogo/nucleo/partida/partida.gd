@@ -114,6 +114,7 @@ func avancar_passo() -> void:
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
+	_voltar_dos_contra_ataques()
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
 	_conferir_fim_de_fase(relogio.passo + 1)
@@ -145,6 +146,20 @@ func _contra_atacar(chegaram: Array[Projetil]) -> void:
 		var tropa := tropas.por_id(unidade.tropa)
 		if tropa != null and tropas.contra_atacar(tropa, atirador):
 			combate.soltar_tropa(tropa, inimigos)
+
+
+## A volta do contra-ataque (#280; GDD v0.11, §11.4): a tropa cujo contra-ataque acabou recebe de volta o
+## ponto de defesa de antes (`Tropas.voltar_dos_contra_ataques`) e o combate solta os vínculos dela,
+## como numa ordem. Não é comando do jogador.
+## No fim do passo, depois de tudo que tira inimigo de campo (as mortes e as chegadas ao portão): a
+## lista `inimigos` já diz quem segue vivo, coisa que os índices do passo, montados no começo, não dizem.
+## E depois de `_contra_atacar`: a flechada de outro atirador que chega no passo em que o alvo morre
+## puxa a tropa até ele (contra-ataque em cadeia) em vez de ela voltar. Dada aqui, a volta vale a partir
+## do passo seguinte: a tropa já está em marcha na decisão dele (`Combate._medir`), anda no movimento
+## dele, e a ordem do jogador que vier entre os dois passos vale mais (apaga a volta).
+func _voltar_dos_contra_ataques() -> void:
+	for tropa in tropas.voltar_dos_contra_ataques(inimigos):
+		combate.soltar_tropa(tropa, inimigos)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:

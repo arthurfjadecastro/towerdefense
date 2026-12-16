@@ -342,7 +342,8 @@ func _soltar_quem_o_atacava(tropas: Tropas, inimigo: Inimigo) -> void:
 ## Nada mais: sem lentidão, ataque de oportunidade, custo ou recarga, a espera de cada um não é
 ## mexida e a flecha no ar segue o voo (GDD §11.7). A ordem para onde ela já está também encerra o
 ## combate, que volta na decisão seguinte, com quem estiver no raio (#143, opção B). Chamada depois
-## de as `Tropas` darem o ponto novo.
+## de as `Tropas` darem o ponto novo. Vale igual para o ponto dado pelo jogo: o contra-ataque (#237) e a
+## volta dele (#280).
 func soltar_tropa(tropa: Tropa, inimigos: Array[Inimigo]) -> void:
 	# Chaves inteiras, só consultadas.
 	var da_tropa: Dictionary = {}

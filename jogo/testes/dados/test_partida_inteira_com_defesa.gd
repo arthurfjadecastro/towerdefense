@@ -455,10 +455,13 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Continua derrota na onda 3, mais cedo: passo, antes 3203, depois 3053; abates por fonte, antes
 	# "16, 19, 0, 24", depois "18, 11, 0, 23"; vidas perdidas por onda, antes "0, 13, 4, 3", depois
 	# "0, 15, 3, 2"; evoluções, antes 3, depois 2.
+	# Mudou em 15/12/2026, pedido do John (#280): depois do contra-ataque a tropa volta ao ponto de defesa
+	# (GDD v0.11, §11.4; antes ficava onde a luta terminava). Abates por fonte, antes "18, 11, 0, 23",
+	# depois "18, 11, 0, 22"; o resto não muda (derrota no passo 3053, na onda 3).
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	assert_eq(r.passos, 3053)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "18, 11, 0, 23")
+	assert_eq(r.valor_de("abates por fonte"), "18, 11, 0, 22")
 	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 15, 3, 2")
 	assert_eq(r.evolucoes_de_torre, 2)

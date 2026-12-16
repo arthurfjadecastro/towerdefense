@@ -7,7 +7,8 @@ var id: int
 var unidades: Array[Unidade] = []
 ## Nasce no portão.
 var posicao: Posicao
-## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3).
+## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3). Durante um
+## contra-ataque é o ponto de encontro com o atirador, e o de antes fica em `ponto_de_volta`.
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
@@ -17,6 +18,11 @@ var alvo_da_ordem := 0
 ## O `alvo_da_ordem` veio de um contra-ataque (dado pelo jogo), não do jogador: não impede o
 ## contra-ataque seguinte (#264).
 var alvo_do_contra_ataque := false
+## O ponto de defesa de antes do contra-ataque (#280; GDD v0.11, §11.4: "Depois do contra-ataque, a tropa
+## volta ao ponto de defesa"); nulo = não há volta pendente. Guardado quando o jogo dá o contra-ataque
+## (`Tropas.contra_atacar`), e num contra-ataque em cadeia vale o primeiro. Sai com qualquer ordem do
+## jogador e com a volta (`Tropas.voltar_dos_contra_ataques`).
+var ponto_de_volta: Posicao
 ## Id da tropa com que esta vai se juntar (#264); 0 = nenhuma. Ao chegar ao ponto dela, as unidades
 ## desta passam para ela (`Tropas.juntar_as_que_chegaram`). Sai com outra ordem.
 var juntar_com := 0
