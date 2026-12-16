@@ -255,6 +255,16 @@ func test_a_catapulta_fica_no_alto_atras_do_parapeito_e_no_pixel_da_torre() -> v
 			"na frente do corpo")
 	assert_almost_eq(sprite.pixel_size, torres.corpo_da_peca(0).pixel_size, 0.00001, "o pixel do corpo da torre")
 	assert_false(tela.desenho_de_catapultas.caixas_visiveis(0), "sem as caixas")
+	# A âncora: o meio dos pés da máquina (`base_x`, última linha da arte) fica no ponto do sprite.
+	var arte := tela.desenho_de_catapultas.arte
+	assert_eq(sprite.offset, Vector2(-arte.base_x[0], 0.0), "ancorada pelo meio dos pés")
+	# O assento: os pés da máquina ficam `assento` px abaixo dos pés do arqueiro, no "para cima" da câmera,
+	# e um pouco para a câmera, como os arqueiros. (No nível 1 o assento é 0: o teste põe 6 para ver a conta.)
+	arte.assentos[0] = 6.0
+	tela._process(0.0)
+	var esperado := torres.topo_da_torre(PONTO_1) - torres.para_cima() * (6.0 * sprite.pixel_size) \
+			+ torres.para_a_camera() * DesenhoDeTorres.AVANCO_DO_ARQUEIRO
+	assert_almost_eq(sprite.position.distance_to(esperado), 0.0, 0.0001, "6 px abaixo dos pés do arqueiro")
 
 
 func test_a_catapulta_espelha_com_o_alvo_a_direita_e_nao_com_o_alvo_a_esquerda() -> void:
@@ -266,6 +276,10 @@ func test_a_catapulta_espelha_com_o_alvo_a_direita_e_nao_com_o_alvo_a_esquerda()
 	tela.partida.avancar_passo()
 	tela._process(0.0)
 	assert_false(tela.desenho_de_catapultas.esta_espelhada(0), "alvo à esquerda da torre")
+	var arte := tela.desenho_de_catapultas.arte
+	var sprite := tela.desenho_de_catapultas.sprite_da_catapulta(0)
+	assert_false(sprite.flip_h, "sem espelho no sprite")
+	assert_eq(sprite.offset, Vector2(-arte.base_x[0], 0.0))
 	var tela_da_esquerda := await _montar()
 	_construir_catapulta(tela_da_esquerda, PONTO_0)
 	var outro := tela_da_esquerda.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
@@ -273,6 +287,10 @@ func test_a_catapulta_espelha_com_o_alvo_a_direita_e_nao_com_o_alvo_a_esquerda()
 	tela_da_esquerda.partida.avancar_passo()
 	tela_da_esquerda._process(0.0)
 	assert_true(tela_da_esquerda.desenho_de_catapultas.esta_espelhada(0), "alvo à direita da torre")
+	var espelhado := tela_da_esquerda.desenho_de_catapultas.sprite_da_catapulta(0)
+	assert_true(espelhado.flip_h, "o sprite é que vira")
+	# Virada, o meio dos pés passa a ser a largura menos o `base_x`: a máquina não sai do lugar.
+	assert_eq(espelhado.offset, Vector2(-(arte.larguras[0] - arte.base_x[0]), 0.0))
 
 
 func test_a_pose_solta_vale_so_logo_depois_do_lancamento() -> void:
