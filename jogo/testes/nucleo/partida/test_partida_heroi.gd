@@ -4,7 +4,7 @@ extends GutTest
 # com outra nem evolui com a linha. Ao cair, espera `segundos_para_reviver` e então volta ao portão
 # pagando `favor_para_reviver` de Favor. O Favor começa em `favor_inicial` e rende
 # `renda_de_favor_por_segundo` a partir do começo da primeira onda, como a Comida e o Ouro.
-# Fase de teste com o herói da `Fabrica`: vida 600, ataque 45, defesa 35, bloqueia 2; Favor 100, +1 por
+# Fase de teste com o herói da `Fabrica`: vida 600, ataque 45, defesa 35, bloqueia 1; Favor 100, +1 por
 # segundo, reviver a 150 depois de 60 s (1200 passos).
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -100,12 +100,9 @@ func test_a_evolucao_da_infantaria_nao_muda_o_heroi() -> void:
 	assert_eq(unidade.ficha.ataque, 45.0)
 
 
-func test_o_heroi_bloqueia_dois_inimigos() -> void:
-	# GDD §7.6: o herói bloqueia 2. O combate ainda segura um inimigo por unidade (`Combate._e_bloqueadora`;
-	# vale também para a infantaria e a cavalaria na 2ª evolução, #273): a capacidade maior que 1 é outra
-	# mudança do combate, avisada ao John em 16/12/2026.
-	pending("bloqueio maior que 1 ainda não existe no combate")
-	return
+## Mudou em 16/12/2026, pedido do John: o herói bloqueia 1 (antes o teste pedia 2, do GDD §7.6, e
+## ficava pendente porque o combate segura um inimigo por unidade); depois confere 1.
+func test_o_heroi_bloqueia_um_inimigo() -> void:
 	var tropa := _heroi_parado_na_rota_0(13.0)
 	for _i in 3:
 		partida.criar_inimigo(Fabrica.inimigo(), 0).s = 10.0
@@ -115,7 +112,8 @@ func test_o_heroi_bloqueia_dois_inimigos() -> void:
 	for inimigo in partida.inimigos:
 		if inimigo.bloqueador == id:
 			bloqueados += 1
-	assert_eq(bloqueados, 2)
+	assert_eq(bloqueados, 1)
+	assert_eq(tropa.unidades[0].ficha.bloqueio, 1)
 
 
 func test_o_abate_do_heroi_conta_na_fonte_do_heroi() -> void:

@@ -79,10 +79,10 @@ func test_tocar_no_retrato_seleciona_o_heroi_e_mostra_os_status() -> void:
 	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
 	_quadro(tela)
 	assert_eq(tela.tropa_selecionada, tela.partida.heroi.tropa().id)
-	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 600/600 · Ataque 45 · Defesa 35 · Bloqueia 2")
+	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 600/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
 	tela.partida.heroi.tropa().unidades[0].vida = 412.3
 	_quadro(tela)
-	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 413/600 · Ataque 45 · Defesa 35 · Bloqueia 2")
+	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 413/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
 
 
 func test_caido_mostra_a_contagem_e_depois_reviver() -> void:

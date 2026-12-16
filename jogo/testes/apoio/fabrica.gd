@@ -122,7 +122,8 @@ static func fase_com_catapulta() -> FichaFase:
 	return f
 
 
-## O herói (#277) com os números sugeridos na issue: vida 600, ataque 45, defesa 35, bloqueia 2; o resto
+## O herói (#277) com os números sugeridos na issue: vida 600, ataque 45, defesa 35, bloqueia 1 (pedido do
+## John em 16/12/2026); o resto
 ## como a infantaria de teste, sem custo de Comida.
 static func heroi() -> FichaUnidade:
 	var h := infantaria()
@@ -132,7 +133,7 @@ static func heroi() -> FichaUnidade:
 	h.vida = 600.0
 	h.ataque = 45.0
 	h.defesa = 35.0
-	h.bloqueio = 2
+	h.bloqueio = 1
 	h.custo_comida = 0
 	return h
 
