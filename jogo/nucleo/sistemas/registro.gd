@@ -52,6 +52,9 @@ var unidades_perdidas_por_linha_do_inimigo: Array[int] = [0, 0, 0]
 var torres_construidas := 0
 var evolucoes_de_torre := 0
 var ouro_gasto_em_torres := 0
+## Eras do castelo compradas (#272) e o Ouro gasto nelas.
+var evolucoes_de_era := 0
+var ouro_gasto_em_eras := 0
 ## Bloqueio (GDD §11.3, hipótese H-05), por onda do inimigo (índice = número da onda, 0 = fora de
 ## onda; cresce conforme a necessidade): inimigos que atacaram sem estar bloqueados (decisão #64)
 ## e passagens por uma tropa sem serem bloqueados por ela.
@@ -170,6 +173,11 @@ func registrar_evolucao_de_torre(custo: int) -> void:
 
 
 ## `final` é um `Partida.Estado`.
+func registrar_evolucao_de_era(custo: int) -> void:
+	evolucoes_de_era += 1
+	ouro_gasto_em_eras += custo
+
+
 func registrar_fim(final: int, vidas: int, passos_rodados: int, estrelas_: int) -> void:
 	resultado = final
 	vidas_no_fim = vidas
@@ -237,6 +245,8 @@ func linhas() -> Array:
 		["torres construídas", str(torres_construidas)],
 		["evoluções de torre", str(evolucoes_de_torre)],
 		["ouro gasto em torres", str(ouro_gasto_em_torres)],
+		["evoluções de era", str(evolucoes_de_era)],
+		["ouro gasto em eras", str(ouro_gasto_em_eras)],
 		["atacaram sem bloqueio por onda", _lista_em_texto(atacaram_sem_bloqueio_por_onda)],
 		["passaram sem bloqueio por onda", _lista_em_texto(passaram_sem_bloqueio_por_onda)],
 	]

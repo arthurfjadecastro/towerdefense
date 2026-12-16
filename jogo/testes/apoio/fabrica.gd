@@ -84,6 +84,33 @@ static func nivel_de_torre(custo: int, ataque: float, flechas: int, raio: float)
 	return n
 
 
+## As três eras do castelo (#272) com números redondos: Fundação (a de começo, 0), Fortificação (500)
+## e Conquista (800), cada obra de 5 s (100 passos).
+static func eras() -> Array[FichaEra]:
+	var lista: Array[FichaEra] = [
+		era("Fundação", 0, 0.0, ""),
+		era("Fortificação", 500, 5.0, "a 2ª evolução da torre"),
+		era("Conquista", 800, 5.0, "nada ainda"),
+	]
+	return lista
+
+
+static func era(nome: String, custo: int, segundos: float, libera: String) -> FichaEra:
+	var e := FichaEra.new()
+	e.nome = nome
+	e.custo_ouro = custo
+	e.segundos_da_obra = segundos
+	e.libera = libera
+	return e
+
+
+## A fase de teste com as três eras de `eras()`.
+static func fase_com_eras() -> FichaFase:
+	var f := fase_de_teste()
+	f.eras = eras()
+	return f
+
+
 ## Um registro novo, para os sistemas montados fora da partida.
 static func registro(numero_de_rotas: int = 3) -> Registro:
 	return Registro.new(numero_de_rotas)

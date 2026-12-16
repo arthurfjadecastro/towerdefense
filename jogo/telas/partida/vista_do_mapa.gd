@@ -147,6 +147,8 @@ var agua_ligada := true
 var agua: AguaDoCenario
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
 var etiqueta_do_castelo: Label3D
+## A marca da era (#272, provisória), filha da etiqueta: a tela a atualiza a cada quadro.
+var marca_da_era: MarcaDaEra
 ## O portão do castelo aberto (a arte do portão aberto do cenário à vista): `atualizar_portao` decide.
 var portao_aberto := false
 
@@ -590,6 +592,10 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
 	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
 	add_child(etiqueta_do_castelo)
+	# Logo abaixo da etiqueta: acima dela ficam as tropas paradas no portão.
+	marca_da_era = MarcaDaEra.new()
+	marca_da_era.offset = etiqueta_do_castelo.offset - Vector2(0, DesenhoDeTropas.TAMANHO_DA_FONTE)
+	etiqueta_do_castelo.add_child(marca_da_era)
 
 
 ## A tela chama a cada quadro com as tropas em campo: o portão abre enquanto alguma delas, em marcha

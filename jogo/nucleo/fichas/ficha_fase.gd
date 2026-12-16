@@ -42,6 +42,8 @@ extends Resource
 @export var aumento_de_comida_por_onda: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
+## As eras do castelo (#272, GDD §8), na ordem; a primeira é a de começo. Vazio: o castelo não evolui.
+@export var eras: Array[FichaEra]
 
 @export_group("Mapa e ondas")
 @export var rotas: Array[PackedVector2Array]

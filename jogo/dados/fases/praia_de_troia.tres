@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="FichaFase" load_steps=73 format=3]
+[gd_resource type="Resource" script_class="FichaFase" load_steps=77 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_fase.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_grupo_de_onda.gd" id="grupo"]
@@ -14,6 +14,10 @@
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_2.tres" id="inf2"]
 [ext_resource type="Resource" path="res://dados/inimigos/fraco_infantaria_3.tres" id="inf3"]
 [ext_resource type="Resource" path="res://dados/torres/torre.tres" id="torre"]
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_era.gd" id="era"]
+[ext_resource type="Resource" path="res://dados/eras/fundacao.tres" id="era1"]
+[ext_resource type="Resource" path="res://dados/eras/fortificacao.tres" id="era2"]
+[ext_resource type="Resource" path="res://dados/eras/conquista.tres" id="era3"]
 
 [sub_resource type="Resource" id="o1_r1_g0"]
 script = ExtResource("grupo")
@@ -360,6 +364,7 @@ aumento_por_onda = 0.02
 primeira_onda_do_aumento_de_comida = 7
 aumento_de_comida_por_onda = 0.05
 extra_da_antecipacao = 0.1
+eras = Array[ExtResource("era")]([ExtResource("era1"), ExtResource("era2"), ExtResource("era3")])
 rotas = Array[PackedVector2Array]([PackedVector2Array(-15.5, -32, -16.2, -18, -11, -2, -12.4, 11, -8.8244, 18.052), PackedVector2Array(0, -32, 3.3, -20, -3.3, -4.5, 0, 9, 0, 16), PackedVector2Array(15.5, -32, 13.3, -20, 16.2, -4.5, 11, 11, 8.3105, 17.8084)])
 portao = Vector2(0, 27)
 raio_do_castelo = 20.0

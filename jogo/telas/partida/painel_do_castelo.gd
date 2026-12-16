@@ -1,8 +1,8 @@
 class_name PainelDoCastelo
 extends PanelContainer
-## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Evoluções e o Fechar no topo. Na aba
-## Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Comprar
-## tropa. A aba Evoluções só avisa que vem depois. Os presets saíram do painel no Marco 1
+## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Eras e Tecnologias e o Fechar no topo.
+## Na aba Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Comprar
+## tropa. A aba Eras e Tecnologias (`Aba.EVOLUCOES`, #272) mostra as eras do castelo (`AbaDasEras`). Os presets saíram do painel no Marco 1
 ## (#203, decisão do pedido #221); o núcleo ainda os tem.
 ## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo e a última tropa
 ## de quem o usa e avisa o que o jogador quer por sinais.
@@ -15,14 +15,13 @@ signal comprar(unidades: Array[FichaUnidade], origem: Origem)
 ## O jogador tocou em Repetir: quem conhece a última tropa a entrega em `carregar_a_ultima`.
 signal repetir
 signal fechar
+## O jogador confirmou a evolução do castelo para a era seguinte (#272).
+signal evoluir_era
 
 enum Aba { TROPAS, EVOLUCOES }
 ## De onde veio a montagem: montada à mão, ou a última tropa que Repetir carregou, sem mudança.
 enum Origem { MONTAGEM, ULTIMA_TROPA }
 
-## A letra do texto da aba Evoluções. Era 26 na linha "Tropa N de 10" que saiu (ela dividia a faixa
-## do topo com os botões); sozinho no meio da aba, o texto fica com a letra dos botões, 28.
-const TAMANHO_DO_TEXTO := 28
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## A linha dos atributos é a mais larga: com 26 cabe na carta de 325 px, com 28 quebraria em duas.
@@ -42,7 +41,8 @@ const MOTIVO_DO_SALDO := "Falta Comida"
 ## A segunda linha do Comprar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
 ## tropa comprada nasce no portão e espera ali a ordem do jogador (#233, #252).
 const DESTINO_DA_TROPA := "A tropa espera no portão"
-const TEXTO_DAS_EVOLUCOES := "Evoluções das tropas: em breve."
+## O texto da aba das eras (#272; antes "Evoluções", que só avisava "em breve").
+const TEXTO_DA_ABA_DAS_ERAS := "Eras e Tecnologias"
 const ALTURA_DO_BOTAO := 120
 const ALTURA_DA_CARTA := 176
 const LARGURA_DO_BOTAO_DO_TOPO := 190
@@ -94,6 +94,8 @@ var _estilo_em_destaque: StyleBox
 var _estilos_do_comprar_aceso := {}
 var _conteudo_das_tropas: VBoxContainer
 var _conteudo_das_evolucoes: VBoxContainer
+## A aba das eras (#272), dentro de `_conteudo_das_evolucoes`; quem conhece a partida a reabastece.
+var eras: AbaDasEras
 var _lugares: LugaresDaMontagem
 var _botao_limpar: Button
 var _botao_repetir: Button
@@ -165,6 +167,8 @@ func aba() -> Aba:
 func mostrar_aba(qual: Aba) -> void:
 	_conteudo_das_evolucoes.custom_minimum_size.y = _conteudo_das_tropas.get_combined_minimum_size().y
 	_aba = qual
+	if eras != null:
+		eras.cancelar_confirmacao()
 	_conteudo_das_tropas.visible = qual == Aba.TROPAS
 	_conteudo_das_evolucoes.visible = qual == Aba.EVOLUCOES
 	for i in _botoes_das_abas.size():
@@ -386,7 +390,7 @@ func _montar_o_topo(pai: Control, dono: Node) -> void:
 	var topo := _faixa(pai)
 	for aba in [Aba.TROPAS, Aba.EVOLUCOES]:
 		var nome := "AbaTropas" if aba == Aba.TROPAS else "AbaEvolucoes"
-		var botao_da_aba := _botao(nome, "Tropas" if aba == Aba.TROPAS else "Evoluções", topo, dono)
+		var botao_da_aba := _botao(nome, "Tropas" if aba == Aba.TROPAS else TEXTO_DA_ABA_DAS_ERAS, topo, dono)
 		botao_da_aba.pressed.connect(mostrar_aba.bind(aba))
 		_botoes_das_abas.append(botao_da_aba)
 	_estilo_em_destaque = _botoes_das_abas[0].get_theme_stylebox("normal", "Button").duplicate()
@@ -433,11 +437,11 @@ func _montar_os_estilos_do_comprar_aceso(botao: Button) -> void:
 
 
 func _montar_as_evolucoes(pai: Control, dono: Node) -> void:
-	var evolucoes := PecasDePainel.rotulo("TextoDasEvolucoes", TAMANHO_DO_TEXTO, pai, dono)
-	evolucoes.text = TEXTO_DAS_EVOLUCOES
-	evolucoes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	evolucoes.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	evolucoes.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	eras = AbaDasEras.new()
+	eras.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pai.add_child(eras)
+	eras.montar(dono)
+	eras.evoluir.connect(evoluir_era.emit)
 
 
 func _faixa(pai: Control) -> HBoxContainer:

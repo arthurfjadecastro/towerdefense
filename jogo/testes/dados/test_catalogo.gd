@@ -168,11 +168,14 @@ func test_primeira_evolucao_da_torre_da_mais_raio_e_mais_ataque() -> void:
 	assert_gt(torre.niveis[1].ataque_por_flecha, torre.niveis[0].ataque_por_flecha)
 
 
-func test_no_marco_1_nenhuma_evolucao_da_torre_exige_era() -> void:
-	# Proposta aguardando o John (#68): o GDD §9 pede a 2ª era para a 2ª evolução,
-	# mas as eras são do Marco 2 e a D2 pôs as duas evoluções no Marco 1.
-	for nivel in Catalogo.torre().niveis:
-		assert_eq(nivel.era_exigida, 0)
+func test_a_2a_evolucao_da_torre_exige_a_fortificacao() -> void:
+	# Mudou em 16/12/2026, pedido do John (#274, Marco 2): com as eras no jogo, a 2ª evolução passa a
+	# exigir a Fortificação (era 2), como no GDD v0.11 §8.4; antes nenhum nível exigia era (0, 0, 0),
+	# depois 0, 0, 2.
+	var niveis := Catalogo.torre().niveis
+	assert_eq(niveis[0].era_exigida, 0)
+	assert_eq(niveis[1].era_exigida, 0)
+	assert_eq(niveis[2].era_exigida, 2)
 
 
 func test_segunda_evolucao_da_torre_da_a_terceira_flecha() -> void:

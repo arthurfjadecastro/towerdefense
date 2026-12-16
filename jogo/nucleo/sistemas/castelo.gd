@@ -1,8 +1,16 @@
 class_name Castelo
 extends RefCounted
-## O castelo (GDD §3.4 e §10): as vidas, o inimigo que chega ao portão e as estrelas.
+## O castelo (GDD §3.4 e §10): as vidas, o inimigo que chega ao portão e as estrelas. E as eras
+## (#272, GDD §8): pagas em Ouro no toque, com uma obra; a era nova só vale no fim dela.
 
 var vidas: int
+## A era que vale, a partir de 1 (a primeira das eras da fase). Os testes de tela escrevem nela.
+var era := 1
+## A era em obra, ou 0 sem obra.
+var era_em_obra := 0
+## Passos que faltam para a obra acabar, e quantos ela tem ao todo.
+var passos_da_obra := 0
+var _passos_da_obra_ao_todo := 0
 
 var _fase: FichaFase
 var _mapa: Mapa
@@ -38,6 +46,69 @@ func receber_chegadas(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 
 func caiu() -> bool:
 	return vidas <= 0
+
+
+## A ficha da era seguinte à que vale, ou nula na última (ou numa fase sem eras).
+func proxima_era() -> FichaEra:
+	return _fase.eras[era] if era < _fase.eras.size() else null
+
+
+## O nome da era que vale (vazio numa fase sem eras).
+func nome_da_era() -> String:
+	return _fase.eras[era - 1].nome if era - 1 < _fase.eras.size() else ""
+
+
+## Quanto da obra já andou, de 0 a 1 (0 sem obra).
+func fracao_da_obra() -> float:
+	if era_em_obra == 0 or _passos_da_obra_ao_todo == 0:
+		return 0.0
+	return 1.0 - float(passos_da_obra) / _passos_da_obra_ao_todo
+
+
+## Por que `evoluir_era` recusaria agora, nesta ordem: obra em andamento, nível máximo e sem Ouro.
+func recusa_de_evoluir_era(economia: Economia) -> StringName:
+	if era_em_obra != 0:
+		return Recusa.OBRA_EM_ANDAMENTO
+	var proxima := proxima_era()
+	if proxima == null:
+		return Recusa.NIVEL_MAXIMO
+	if not economia.pode_pagar_ouro(proxima.custo_ouro):
+		return Recusa.SEM_OURO
+	return Recusa.NENHUMA
+
+
+## Paga a era seguinte e começa a obra dela. Devolve uma `Recusa`.
+func evoluir_era(economia: Economia) -> StringName:
+	var recusa := recusa_de_evoluir_era(economia)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var proxima := proxima_era()
+	var pagou := economia.pagar_ouro(proxima.custo_ouro)
+	assert(pagou, "o Ouro foi conferido antes: cobre o custo")
+	_registro.registrar_evolucao_de_era(proxima.custo_ouro)
+	era_em_obra = era + 1
+	_passos_da_obra_ao_todo = Relogio.passos_de(proxima.segundos_da_obra)
+	passos_da_obra = _passos_da_obra_ao_todo
+	_eventos.emitir(Evento.Tipo.ERA_EM_OBRA, 0, -1, era_em_obra)
+	if passos_da_obra <= 0:
+		_concluir_obra()
+	return Recusa.NENHUMA
+
+
+## Um passo da obra, no começo do passo da partida; no último, a era nova passa a valer.
+func avancar_obra() -> void:
+	if era_em_obra == 0:
+		return
+	passos_da_obra -= 1
+	if passos_da_obra <= 0:
+		_concluir_obra()
+
+
+func _concluir_obra() -> void:
+	era = era_em_obra
+	era_em_obra = 0
+	passos_da_obra = 0
+	_eventos.emitir(Evento.Tipo.ERA_SUBIU, 0, -1, era)
 
 
 ## Pelas vidas que sobraram, com os limites da fase. Só valem na vitória: quem sabe dela é a `Partida`.

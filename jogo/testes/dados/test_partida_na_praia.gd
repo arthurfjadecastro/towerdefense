@@ -4,6 +4,9 @@ extends GutTest
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
+## A torre sozinha evolui as duas vezes no começo (300 + 150 + 300, os 750 do Ouro inicial). Até o #274
+## vinha de `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE`, que passou a 1 (a 2ª evolução exige a Fortificação).
+const EVOLUCOES_DA_TORRE_SOZINHA := 2
 
 
 func _praia_sem_defesa() -> Partida:
@@ -315,12 +318,17 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 ## Mudou no #250: com 750 de Ouro cabem a torre e as duas evoluções (300 + 150 + 300); antes evoluída uma
 ## vez, com a segunda evolução recusada por falta de Ouro; depois evoluída duas vezes, com o Ouro em 0 e
 ## outra torre (no ponto 0) recusada por falta de Ouro.
+## Mudou em 16/12/2026 (#274): a 2ª evolução exige a Fortificação; aqui a era é escrita direto (sem pagar
+## os 500 nem esperar a obra), para a âncora seguir medindo só a torre. Os números não mudam.
 func _praia_com_torres() -> Partida:
 	var partida := Partida.new(Catalogo.fase(&"praia_de_troia"))
 	var acoes: Array[Dictionary] = [
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.construir_torre(2), Recusa.NENHUMA) },
+		# A 2ª evolução exige a Fortificação (#274), que o Ouro do começo não paga junto: o teste é da torre
+		# sozinha, então pula a era escrevendo nela, como os testes de tela.
+		{ "passo": 0, "fazer": func(p: Partida) -> void: p.era = 2 },
 	]
-	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
+	for _i in EVOLUCOES_DA_TORRE_SOZINHA:
 		acoes.append({ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.evoluir_torre(2), Recusa.NENHUMA) })
 	acoes.append_array([
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 0) },
@@ -343,7 +351,7 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	assert_gt(a.registro.dano_por_fonte[Fonte.Tipo.TORRE], 0.0, "a torre fere")
 	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.TORRE], a.registro.abates, "sem tropas, todo abate é da torre")
 	assert_eq(a.registro.valor_de("torres construídas"), "1")
-	assert_eq(a.registro.evolucoes_de_torre, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE)
+	assert_eq(a.registro.evolucoes_de_torre, EVOLUCOES_DA_TORRE_SOZINHA)
 	# Âncoras de regressão. Mudou no #202 (torre com metade do raio e do ataque, uma rota por torre):
 	# antes torres nos pontos 0 e 3, em curso no passo 2000 com 12 vidas, 16 abates da torre e
 	# chegadas "0, 8, 0"; depois uma torre no ponto 2 evoluída duas vezes: em curso no passo 2000, 4

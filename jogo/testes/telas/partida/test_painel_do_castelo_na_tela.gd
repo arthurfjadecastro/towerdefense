@@ -16,7 +16,9 @@ func _fase() -> FichaFase:
 	for rota in 3:
 		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
-	return Fabrica.fase_com_ondas(ondas, 10.0)
+	var fase := Fabrica.fase_com_ondas(ondas, 10.0)
+	fase.eras = Fabrica.eras()
+	return fase
 
 
 func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
@@ -682,3 +684,49 @@ func test_de_1920_a_3000_o_painel_nao_cobre_barra_nem_sinalizadores_e_tocar_fora
 		_vp.queue_free()
 	assert_eq(falhas, [] as Array[String])
 	gut.p("altura do painel: %.0f; menor folga até a barra ou um sinalizador: %.0f px, em %d" % [maior, folga.x, folga.y])
+
+
+# --- #272: a aba Eras e Tecnologias, na tela inteira ---
+
+## Dois cliques de verdade no botão (Evoluir, Confirmar) pagam a Fortificação e abrem a obra; o botão
+## conta os segundos e, no fim da obra, a era nova acende.
+func test_evoluir_a_era_pela_aba_com_cliques_de_verdade() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	await wait_process_frames(2)
+	var botao := tela.get_node("%BotaoEvoluirEra") as Button
+	var ouro := tela.partida.economia.ouro
+	await _clicar(botao.get_global_rect().get_center())
+	tela._process(0.05)
+	assert_eq(tela.partida.castelo.era_em_obra, 0, "o primeiro toque só pede confirmação")
+	assert_eq(botao.text, "Confirmar: Fortificação · 500 de Ouro")
+	await _clicar(botao.get_global_rect().get_center())
+	tela._process(0.05)
+	assert_eq(tela.partida.economia.ouro, ouro - 500)
+	assert_eq(tela.partida.castelo.era_em_obra, 2)
+	assert_eq(tela.partida.comandos[-1].nome, &"evoluir_era")
+	assert_true(botao.disabled)
+	assert_eq(botao.text, "Construindo Fortificação… 5 s")
+	for _i in Relogio.passos_de(5.0):
+		tela.partida.avancar_passo()
+	tela._process(0.05)
+	assert_eq(tela.partida.era, 2)
+	assert_true(_painel(tela).eras.era_acesa(2))
+
+
+## Fechar o painel no meio da confirmação: ao reabrir, o botão volta ao primeiro toque.
+func test_fechar_cancela_a_confirmacao_da_era() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	tela.get_node("%BotaoEvoluirEra").pressed.emit()
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	assert_eq((tela.get_node("%BotaoEvoluirEra") as Button).text, "Evoluir para Fortificação · 500 de Ouro")
+	tela.get_node("%BotaoEvoluirEra").pressed.emit()
+	assert_eq(tela.partida.castelo.era_em_obra, 0)

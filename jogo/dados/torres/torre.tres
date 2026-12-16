@@ -26,6 +26,7 @@ ataque_por_flecha = 14.25
 flechas_por_disparo = 3
 intervalo = 1.0
 raio = 7.875
+era_exigida = 2
 
 [resource]
 script = ExtResource("1")

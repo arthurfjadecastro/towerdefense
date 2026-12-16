@@ -88,12 +88,17 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 ## Mudou no #252: antes cada tropa era comprada para o ponto pela regra que escolhia antes o ponto das
 ## próximas compras (retirada no #252, ver o desenho); depois cada tropa é comprada e mandada para o
 ## ponto no mesmo passo.
+## Mudou em 16/12/2026 (#274, a 2ª evolução exige a Fortificação): antes a primeira torre evoluída duas
+## vezes; depois evoluída uma vez e a segunda torre construída (`Roteiro.TORRES_DO_COMECO`), os mesmos 750.
 func _montar_a_defesa(p: Partida) -> void:
 	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
 	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
 	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
 		assert_eq(p.evoluir_torre(primeira), Recusa.NENHUMA)
-	assert_eq(p.recusa_de_construir_torre(Roteiro.PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
+	for n in range(1, Roteiro.TORRES_DO_COMECO):
+		assert_eq(p.construir_torre(Roteiro.PONTOS_DE_TORRE[n]), Recusa.NENHUMA)
+	var seguinte: int = Roteiro.PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]
+	assert_eq(p.recusa_de_construir_torre(seguinte), Recusa.SEM_OURO, "a próxima torre fica para o Ouro dos abates")
 	for rota: int in Roteiro.ROTAS_DO_COMECO:
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_inf(), _inf(), _inf()]), Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_arq(), _arq()]), Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
@@ -102,7 +107,7 @@ func _montar_a_defesa(p: Partida) -> void:
 
 ## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
 ## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
-## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
+## nível; com todas no máximo que a era deixa, compra a era seguinte, #274); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
 ## reforço para a frente dela. Mudou no #252: antes o reforço era comprado para a frente
 ## dela pela regra que escolhia antes o ponto das próximas compras (retirada no #252); depois o reforço
 ## é comprado e mandado, no mesmo passo.
@@ -114,6 +119,8 @@ func _gastar(p: Partida) -> void:
 		else:
 			assert_eq(p.evoluir_torre(ponto), Recusa.NENHUMA)
 		ponto = Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
+	if Roteiro.vez_da_era(p, Roteiro.PONTOS_DE_TORRE):
+		assert_eq(p.evoluir_era(), Recusa.NENHUMA)
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
@@ -439,10 +446,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# e o aumento por onda a partir da 7ª (antes da 4ª). Derrota mais cedo: passo, antes 3543, depois 3203;
 	# ondas, antes 4, depois 3; abates por fonte, antes "13, 28, 0, 33", depois "15, 21, 0, 25"; vidas
 	# perdidas por onda, antes "0, 8, 8, 4", depois "0, 10, 7, 3". Evoluções não mudam.
+	# Mudou em 16/12/2026, pedido do John (#272 e #274): a 2ª evolução da torre exige a Fortificação, e o
+	# roteiro abre com a primeira torre evoluída uma vez e a segunda construída (antes a primeira evoluída
+	# duas vezes). Continua derrota no passo 3203, na onda 3, com 3 evoluções; abates por fonte, antes
+	# "15, 21, 0, 25", depois "16, 19, 0, 24"; vidas perdidas por onda, antes "0, 10, 7, 3", depois
+	# "0, 13, 4, 3". A partida acaba antes de o roteiro chegar à compra da era.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	assert_eq(r.passos, 3203)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "15, 21, 0, 25")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 10, 7, 3")
+	assert_eq(r.valor_de("abates por fonte"), "16, 19, 0, 24")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 13, 4, 3")
 	assert_eq(r.evolucoes_de_torre, 3)

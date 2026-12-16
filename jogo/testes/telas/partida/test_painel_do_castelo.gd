@@ -773,7 +773,8 @@ func _aba(nome: String) -> Button:
 func test_ao_abrir_ha_as_abas_tropas_e_evolucoes_com_tropas_selecionada() -> void:
 	_montar()
 	assert_eq(_aba("AbaTropas").text, "Tropas")
-	assert_eq(_aba("AbaEvolucoes").text, "Evoluções")
+	# Mudou em 16/12/2026, pedido do John (#272): antes "Evoluções", depois "Eras e Tecnologias" (GDD §8).
+	assert_eq(_aba("AbaEvolucoes").text, "Eras e Tecnologias")
 	assert_eq(_painel.aba(), PainelDoCastelo.Aba.TROPAS)
 	assert_true(_painel.aba_em_destaque(PainelDoCastelo.Aba.TROPAS))
 	assert_false(_painel.aba_em_destaque(PainelDoCastelo.Aba.EVOLUCOES))
@@ -813,16 +814,17 @@ func test_o_painel_nao_tem_preset_nem_salvar_preset() -> void:
 	assert_false(_painel.has_method("definir_presets"))
 
 
-func test_a_aba_evolucoes_avisa_que_vem_em_breve_e_nao_tem_o_que_comprar() -> void:
+## Mudou em 16/12/2026, pedido do John (#272): antes a aba só avisava "Evoluções das tropas: em breve."
+## (`TextoDasEvolucoes`); depois ela mostra as eras do castelo e o botão de evoluir a era.
+func test_a_aba_eras_mostra_as_eras_e_nao_tem_o_que_comprar_de_tropa() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	_aba("AbaEvolucoes").pressed.emit()
 	assert_eq(_painel.aba(), PainelDoCastelo.Aba.EVOLUCOES)
 	assert_true(_painel.aba_em_destaque(PainelDoCastelo.Aba.EVOLUCOES))
 	assert_false(_painel.aba_em_destaque(PainelDoCastelo.Aba.TROPAS))
-	var texto := _no("TextoDasEvolucoes") as Label
-	assert_true(texto.is_visible_in_tree())
-	assert_eq(texto.text, "Evoluções das tropas: em breve.")
+	assert_null(_painel.find_child("TextoDasEvolucoes", true, false), "o aviso de em breve saiu")
+	assert_true(_no("BotaoEvoluirEra").is_visible_in_tree())
 	var tocaveis := ["BotaoComprarTropa", "BotaoLimpar", "BotaoRepetir"]
 	for i in 3:
 		tocaveis.append("Carta%d" % i)

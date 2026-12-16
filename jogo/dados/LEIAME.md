@@ -7,6 +7,8 @@ Dados do jogo (valores e configurações) em arquivos e `Resource`s sem lógica 
 | Algo para todos de uma vez (vida, ataque ou defesa de todos os inimigos ou de todas as tropas, o que o abate rende, custo das tropas, ataque, raio ou custo da torre, mínimo e máximo de unidades por tropa) | `balanceamento.tres`: multiplicadores sobre as fichas, 1 = como está na ficha |
 | O ritmo e a economia da fase (vidas do castelo, estrelas, espera entre ondas, aumento por onda, recursos iniciais, renda, retorno, extra da antecipação) | `fases/<fase>.tres`, no bloco do começo, logo depois do nome |
 | As ondas da fase (que inimigos, quantos, por qual rota) | `fases/<fase>.tres`, nos `onda_N` |
+| As eras do castelo (nome, custo em Ouro, segundos da obra, o que libera) | `eras/<era>.tres`; quais eras a fase usa, no `eras` do `fases/<fase>.tres` |
+| Que era uma evolução da torre exige | `torres/torre.tres`, no `era_exigida` do nível (0 = nenhuma; 2 = Fortificação) |
 | Uma unidade só (valor base) | `unidades/<tropa>.tres`, `inimigos/<inimigo>.tres` ou `torres/torre.tres` |
 
 O `Catalogo` (`catalogo.gd`) aplica o `balanceamento.tres` ao carregar as fichas e a fase: o jogo usa o valor da ficha vezes o multiplicador, e os números inteiros (custos, Comida e Ouro do abate) arredondam para cima.

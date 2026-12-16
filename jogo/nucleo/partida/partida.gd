@@ -32,8 +32,13 @@ var combate: Combate
 ## As flechas em voo, das torres e dos arqueiros.
 var projeteis: Projeteis
 var castelo: Castelo
-## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
-var era := 1
+## Era do castelo (#272, GDD §8), que as evoluções da torre podem exigir; mora no castelo. Os testes
+## de tela escrevem por aqui para pular a obra.
+var era: int:
+	get:
+		return castelo.era
+	set(valor):
+		castelo.era = valor
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
@@ -77,6 +82,7 @@ func avancar(delta_real: float) -> int:
 func avancar_passo() -> void:
 	if not em_curso():
 		return
+	castelo.avancar_obra()
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
 	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
@@ -255,6 +261,19 @@ func construir_torre(indice: int) -> StringName:
 ## Evolui a torre do ponto `indice` (GDD §9). Devolve uma `Recusa`.
 func evoluir_torre(indice: int) -> StringName:
 	return _comandar(&"evoluir_torre", torres.evoluir.bind(indice, era), { "ponto": indice })
+
+
+## Paga a era seguinte do castelo e começa a obra dela (#272). Devolve uma `Recusa`.
+func evoluir_era() -> StringName:
+	return _comandar(&"evoluir_era", castelo.evoluir_era.bind(economia), { "era": castelo.era + 1 })
+
+
+## A recusa que `evoluir_era` daria agora, sem fazer nada.
+func recusa_de_evoluir_era() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return castelo.recusa_de_evoluir_era(economia)
 
 
 ## A recusa que `construir_torre` daria agora, sem fazer nada.

@@ -151,18 +151,26 @@ func _mostrar() -> void:
 		return
 	var proximo := ficha.niveis[torre.nivel + 1]
 	card.mostrar("Evoluir torre", _linhas_da_evolucao(atual, proximo), proximo.custo_ouro,
-			recusa == Recusa.NENHUMA, _motivo(recusa, proximo.era_exigida))
+			recusa == Recusa.NENHUMA, _motivo(recusa, _nome_da_era(proximo.era_exigida)))
 	# O disco do próximo nível só aparece quando ele alcança mais longe.
 	desenho_de_torres.mostrar_raio(torre.pos, atual.raio, proximo.raio if proximo.raio > atual.raio else 0.0)
 
 
+## A era `numero` pelo nome dela na fase (#272: "Fortificação"); numa fase sem eras, "a 2ª era".
+func _nome_da_era(numero: int) -> String:
+	var eras := _partida.fase.eras
+	if numero >= 1 and numero <= eras.size():
+		return eras[numero - 1].nome
+	return "a %dª era" % numero
+
+
 ## O texto que explica a recusa no card (vazio quando não há o que explicar).
-static func _motivo(recusa: StringName, era_exigida := 0) -> String:
+static func _motivo(recusa: StringName, era_exigida := "") -> String:
 	match recusa:
 		Recusa.SEM_OURO:
 			return MOTIVO_SEM_OURO
 		Recusa.ERA_INSUFICIENTE:
-			return "Exige a %dª era" % era_exigida
+			return "Exige %s" % era_exigida
 		Recusa.PAUSA:
 			return MOTIVO_DA_PAUSA
 	return ""

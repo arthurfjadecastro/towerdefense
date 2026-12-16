@@ -24,3 +24,5 @@ const SEM_OURO := &"sem_ouro"
 const SEM_TORRE := &"sem_torre"
 const NIVEL_MAXIMO := &"nivel_maximo"
 const ERA_INSUFICIENTE := &"era_insuficiente"
+## Eras do castelo (#272): a obra da era seguinte ainda não acabou.
+const OBRA_EM_ANDAMENTO := &"obra_em_andamento"

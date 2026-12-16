@@ -290,6 +290,19 @@ func _abrir_o_castelo(tela: TelaPartida) -> void:
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
 
 
+## A era seguinte pela aba Eras e Tecnologias do painel do castelo (#272): Evoluir e Confirmar.
+func _evoluir_a_era(tela: TelaPartida) -> void:
+	var em_obra := tela.partida.castelo.era_em_obra
+	await _abrir_o_castelo(tela)
+	_apertar(tela, "AbaEvolucoes")
+	tela._process(0.0)
+	_apertar(tela, "BotaoEvoluirEra")
+	tela._process(0.0)
+	_apertar(tela, "BotaoEvoluirEra")
+	_apertar(tela, "BotaoFecharCastelo")
+	assert_ne(tela.partida.castelo.era_em_obra, em_obra, "a obra da era começou pelo painel")
+
+
 ## Abre o painel do castelo, toca nas cartas e em Comprar tropa.
 func _treinar(tela: TelaPartida, cartas: Array) -> void:
 	await _abrir_o_castelo(tela)
@@ -344,6 +357,9 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 ## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
 ## pelo card `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre
 ## fica recusada por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
+## Mudou em 16/12/2026 (#274, a 2ª evolução exige a Fortificação): antes a primeira torre evoluída duas
+## vezes; depois evoluída uma vez e a segunda torre construída (`Roteiro.TORRES_DO_COMECO`), os mesmos 750,
+## e a terceira fica para o Ouro dos abates.
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
@@ -351,7 +367,10 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
 		await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
 	assert_eq(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]).nivel, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "a primeira torre evoluiu pelo card")
-	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
+	for n in range(1, Roteiro.TORRES_DO_COMECO):
+		await _comprar_no_card(tela, PONTOS_DE_TORRE[n])
+		assert_not_null(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[n]), "a torre do ponto %d foi construída pelo card" % PONTOS_DE_TORRE[n])
+	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]), Recusa.SEM_OURO, "a próxima torre fica para o Ouro dos abates")
 	for rota: int in ROTAS_DEFENDIDAS:
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
 		_mandar_a_comprada(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
@@ -382,6 +401,8 @@ func _gastar(tela: TelaPartida) -> bool:
 		if agora == nivel:
 			break
 		ponto_da_torre = Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
+	if Roteiro.vez_da_era(p, PONTOS_DE_TORRE):
+		await _evoluir_a_era(tela)
 	if not _cabe_o_reforco(tela):
 		return false
 	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)

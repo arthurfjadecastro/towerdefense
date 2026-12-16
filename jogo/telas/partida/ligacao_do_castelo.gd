@@ -35,6 +35,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	painel.comprar.connect(_ao_comprar)
 	painel.repetir.connect(_ao_repetir)
 	painel.fechar.connect(fechar)
+	painel.evoluir_era.connect(_ao_evoluir_era)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 
 
@@ -72,6 +73,14 @@ func atualizar() -> void:
 		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
 		refeitos += 1
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _pode_repetir)
+	var castelo := _partida.castelo
+	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
+	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
+
+
+## O Confirmar da aba das eras (#272): a partida paga e começa a obra; recusada, nada muda.
+func _ao_evoluir_era() -> void:
+	_partida.evoluir_era()
 
 
 ## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa

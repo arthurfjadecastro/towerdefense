@@ -58,6 +58,8 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.construir_torre(d["ponto"])
 		&"evoluir_torre":
 			return p.evoluir_torre(d["ponto"])
+		&"evoluir_era":
+			return p.evoluir_era()
 		&"desistir":
 			return p.desistir()
 	return &"comando_desconhecido"
@@ -117,7 +119,13 @@ const PONTOS_DE_TORRE := [2, 0, 1]
 ## Ouro inicial ou os custos da torre mudarem, os testes acusam: a montagem dos testes de ponta a ponta
 ## afirma que a segunda torre é recusada por falta de Ouro logo depois dela, e `_praia_com_torres`, em
 ## `test_partida_na_praia.gd`, afirma o Ouro em 0 e a mesma recusa.
-const EVOLUCOES_DA_PRIMEIRA_TORRE := 2
+## Mudou em 16/12/2026, pedido do John (#274): a 2ª evolução da torre exige a Fortificação (500 de Ouro,
+## #272), que o Ouro do começo não paga junto. Antes 2 (construir e evoluir duas vezes, 750); depois 1, e
+## a segunda torre sai no começo também (`TORRES_DO_COMECO`): 300 + 150 + 300 = 750, todo o Ouro inicial;
+## a terceira torre só sai com o Ouro dos abates e das antecipações.
+const EVOLUCOES_DA_PRIMEIRA_TORRE := 1
+## Torres construídas no começo (a primeira evoluída `EVOLUCOES_DA_PRIMEIRA_TORRE` vezes). Antes do #274, 1.
+const TORRES_DO_COMECO := 2
 ## Mudou no #208: as rotas que recebem tropas no começo (3 infantarias na frente e 2 arqueiros atrás,
 ## 310 de Comida cada), dentro dos 700 de Comida; antes as três rotas (930).
 ## Conferido no #250 (1050 de Comida no começo): continuam as duas rotas (620); os 430 que sobram pagam
@@ -200,6 +208,17 @@ static func torre_a_evoluir(p: Partida) -> Torre:
 		if escolhida == null or torre.nivel < escolhida.nivel:
 			escolhida = torre
 	return escolhida
+
+
+## Vez da era (#272, #274): todas as torres dos `pontos` construídas, nenhuma compra de torre possível e
+## alguma evolução esperando a era do castelo. O roteiro então compra a era seguinte (quando o Ouro dá).
+static func vez_da_era(p: Partida, pontos: Array) -> bool:
+	if ponto_sem_torre(p, pontos) >= 0 or torre_a_evoluir(p) != null:
+		return false
+	for torre in p.torres.construidas:
+		if p.recusa_de_evoluir_torre(torre.ponto) == Recusa.ERA_INSUFICIENTE:
+			return p.recusa_de_evoluir_era() == Recusa.NENHUMA
+	return false
 
 
 ## O primeiro dos `pontos`, na ordem, ainda sem torre; -1 se todos têm.
@@ -352,7 +371,7 @@ class Conferencia:
 		teste.assert_eq(p.economia.comida, fase.comida_inicial + r.comida_por_tempo + r.comida_por_abate
 				+ r.comida_por_retorno + r.comida_por_antecipacao - r.comida_gasta_em_tropas, "conta da Comida")
 		teste.assert_eq(p.economia.ouro, fase.ouro_inicial + r.ouro_por_tempo + r.ouro_por_abate
-				+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres, "conta do Ouro")
+				+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres - r.ouro_gasto_em_eras, "conta do Ouro")
 		teste.assert_true(menor_comida >= 0, "Comida nunca negativa (menor %d)" % menor_comida)
 		teste.assert_true(menor_ouro >= 0, "Ouro nunca negativo (menor %d)" % menor_ouro)
 		teste.assert_true(menores_vidas >= 0 and maiores_vidas <= fase.vidas,
