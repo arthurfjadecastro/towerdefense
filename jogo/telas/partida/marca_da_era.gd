@@ -1,9 +1,10 @@
 class_name MarcaDaEra
 extends Label3D
-## O visual provisório das eras no castelo (#272, pedido do John em 16/12/2026; a arte do castelo troca por era
-## em `VistaDoMapa.atualizar_era`): na muralha, logo abaixo da etiqueta `Castelo` (acima dela ficam as tropas paradas no
-## portão), a era que vale ("Era II") e, durante a obra, o quanto ela andou ("Obra 40%"), pulsando de
-## leve. Filha da etiqueta: some com ela quando o painel do castelo abre. Numa fase sem eras, não aparece.
+## O texto das eras no castelo (#272, pedido do John em 16/12/2026; o desenho da muralha troca por era em
+## `VistaDoMapa.atualizar_era`): na muralha, logo abaixo da etiqueta `Castelo` (acima dela ficam as tropas
+## paradas no portão), a era que vale ("Era II") e, durante a obra, o quanto ela andou ("Obra 40%"),
+## pulsando de leve. Filha da etiqueta: some com ela quando o painel do castelo abre. Numa fase sem eras,
+## não aparece.
 
 const NUMEROS := ["I", "II", "III", "IV", "V"]
 const TEXTO_DA_ERA := "Era %s"

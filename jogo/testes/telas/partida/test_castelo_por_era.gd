@@ -130,8 +130,9 @@ func test_o_portao_abre_com_a_arte_aberta_da_era_em_uso_e_fecha_na_mesma_era() -
 	assert_eq(muralha.texture.resource_path, PASTA + "troia_castelo_era_3.png", "fechou na era 3")
 
 
-## A regra do molde: a arte de cada era tem o tamanho da era 1 e nenhum pixel opaco fora do contorno
-## dela (fechada com fechada, aberta com aberta): é o que garante que a era nova não cobre o que a 1 não cobria.
+## A regra do molde: a arte de cada era tem o tamanho da era 1 e os mesmos pixels opacos (fechada com
+## fechada, aberta com aberta): a era nova não cobre o que a 1 não cobria (nenhum opaco fora do contorno) e
+## o castelo não muda de forma de uma era para a outra (nenhum buraco dentro dele).
 func test_as_artes_das_eras_cabem_no_molde_da_era_1() -> void:
 	var cenario := _cenario_da_praia()
 	assert_eq(cenario.artes_do_castelo_das_eras.size(), 2, "eras 2 e 3 (fechadas)")
@@ -153,11 +154,17 @@ func _conferir_o_molde(era_1: Texture2D, das_eras: Array, tipo: String) -> void:
 		if imagem.get_size() != molde.get_size():
 			continue
 		var fora := 0
+		var buracos := 0
 		for y in imagem.get_height():
 			for x in imagem.get_width():
-				if imagem.get_pixel(x, y).a > 0.0 and molde.get_pixel(x, y).a <= 0.0:
+				var opaco := imagem.get_pixel(x, y).a > 0.0
+				var no_molde := molde.get_pixel(x, y).a > 0.0
+				if opaco and not no_molde:
 					fora += 1
+				elif no_molde and not opaco:
+					buracos += 1
 		assert_eq(fora, 0, rotulo + ": pixels opacos fora do contorno da era 1")
+		assert_eq(buracos, 0, rotulo + ": pixels transparentes dentro do contorno da era 1")
 
 
 func test_cenario_sem_artes_de_era_nao_troca_nada_e_nao_da_erro() -> void:
@@ -169,8 +176,10 @@ func test_cenario_sem_artes_de_era_nao_troca_nada_e_nao_da_erro() -> void:
 	var antes := muralha.texture
 	vista.atualizar_era(2)
 	assert_eq(muralha.texture, antes)
+	assert_eq(vista.era_desenhada(), 1, "sem artes de era, a era desenhada não anda")
 	vista.atualizar_era(3)
 	assert_eq(muralha.texture, antes)
+	assert_eq(vista.era_desenhada(), 1)
 
 
 func test_com_so_a_arte_da_era_2_a_era_3_usa_a_da_era_2() -> void:
@@ -179,12 +188,15 @@ func test_com_so_a_arte_da_era_2_a_era_3_usa_a_da_era_2() -> void:
 	cenario.artes_do_castelo_aberto_das_eras = [_arte("troia_castelo_era_2_aberto.png")] as Array[Texture2D]
 	var vista := _vista_com(cenario)
 	var muralha := vista.get_node("Castelo") as Sprite3D
+	assert_eq(muralha.texture, cenario.arte_do_castelo, "começa na da era 1")
 	vista.atualizar_era(3)
 	assert_eq(vista.era_desenhada(), 3)
-	assert_eq(muralha.texture, cenario.artes_do_castelo_das_eras[0])
-	vista.portao_aberto = false
-	vista.atualizar_era(2)
-	assert_eq(muralha.texture, cenario.artes_do_castelo_das_eras[0])
+	assert_eq(muralha.texture, cenario.artes_do_castelo_das_eras[0], "a era 3 não tem arte: usa a da era 2")
+	# Com o portão aberto, a reserva vale também para a arte aberta.
+	vista.portao_aberto = true
+	vista.atualizar_era(1)
+	vista.atualizar_era(3)
+	assert_eq(muralha.texture, cenario.artes_do_castelo_aberto_das_eras[0], "aberta, a da era 2")
 
 
 func test_posicao_nula_na_lista_usa_a_arte_da_era_anterior() -> void:
