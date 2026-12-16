@@ -133,13 +133,19 @@ func test_fase_so_com_a_torre_de_flechas_nao_mostra_a_escolha() -> void:
 # --- O desenho ---
 
 
-func test_a_catapulta_e_desenhada_no_lugar_da_torre() -> void:
+func test_a_catapulta_fica_no_alto_de_uma_torre_sem_arqueiros() -> void:
+	# Pedido do John: a torre da catapulta é como a de flechas, com a catapulta no lugar dos arqueiros.
 	var tela := await _montar()
 	_construir_catapulta(tela)
 	tela._process(0.05)
 	assert_eq(tela.desenho_de_catapultas.catapultas_visiveis(), 1)
 	assert_eq(tela.desenho_de_catapultas.posicao_da_catapulta(0), PONTO_1)
-	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 0, "sem o corpo da torre de flechas")
+	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 1, "o corpo da torre")
+	assert_eq(tela.desenho_de_torres.arqueiros_da_peca(0), 0, "sem arqueiros no topo")
+	var topo := tela.desenho_de_torres.topo_da_torre(PONTO_1)
+	assert_ne(topo, Vector3.INF)
+	assert_gt(topo.y, 1.0, "acima do chão")
+	assert_eq(tela.desenho_de_catapultas.raiz_da_catapulta(0).position, topo)
 
 
 func test_torre_de_flechas_e_catapulta_lado_a_lado() -> void:
@@ -148,7 +154,8 @@ func test_torre_de_flechas_e_catapulta_lado_a_lado() -> void:
 	_comprar(tela)
 	_construir_catapulta(tela)
 	tela._process(0.05)
-	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 1)
+	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 2, "os dois corpos de torre")
+	assert_eq(tela.desenho_de_torres.arqueiros_da_peca(0), 2, "a de flechas com os arqueiros")
 	assert_eq(tela.desenho_de_catapultas.catapultas_visiveis(), 1)
 
 
@@ -161,11 +168,11 @@ func test_a_pedra_voa_em_arco_e_some_ao_cair() -> void:
 	tela._process(0.0)
 	assert_eq(tela.desenho_de_catapultas.pedras_visiveis(), 1)
 	var no_comeco := tela.desenho_de_catapultas.posicao_da_pedra(0)
+	assert_gt(no_comeco.y, tela.desenho_de_torres.topo_da_torre(PONTO_1).y, "sai do alto da torre")
 	for _i in 9:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
 	var no_meio := tela.desenho_de_catapultas.posicao_da_pedra(0)
-	assert_gt(no_meio.y, no_comeco.y, "sobe no meio do voo")
 	assert_lt(no_meio.x, no_comeco.x, "rumo ao alvo, em x = 0")
 	for _i in 10:
 		tela.partida.avancar_passo()
@@ -194,3 +201,54 @@ func test_a_cor_muda_com_a_era() -> void:
 	tela.partida.era = 2
 	tela._process(0.0)
 	assert_ne(tela.desenho_de_catapultas.cor_da_catapulta(0), na_fundacao)
+
+
+func test_a_sombra_da_pedra_anda_no_chao_e_cresce_na_descida() -> void:
+	# Pedido do John: ver a pedra indo e caindo.
+	var tela := await _montar()
+	_construir_catapulta(tela)
+	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 15.0
+	tela.partida.avancar_passo()
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_eq(desenho.sombras_visiveis(), 1)
+	var sombra_no_comeco := desenho.posicao_da_sombra(0)
+	for _i in 9:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	var no_meio := desenho.escala_da_sombra(0)
+	assert_lt(desenho.posicao_da_sombra(0).x, sombra_no_comeco.x, "a sombra vai rumo ao alvo")
+	for _i in 8:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_gt(desenho.escala_da_sombra(0), no_meio, "maior com a pedra perto do chão")
+	for _i in 2:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(desenho.sombras_visiveis(), 0, "some com a pedra")
+
+
+func test_a_poeira_da_queda_cresce_e_some() -> void:
+	var tela := await _montar()
+	_construir_catapulta(tela)
+	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 15.0
+	tela.partida.avancar_passo()
+	tela._process(0.0)
+	for _i in 19:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_eq(desenho.impactos_visiveis(), 1)
+	var escala := desenho.escala_do_impacto(0)
+	var alfa := desenho.alfa_do_impacto(0)
+	for _i in 4:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_gt(desenho.escala_do_impacto(0), escala, "cresce")
+	assert_lt(desenho.alfa_do_impacto(0), alfa, "esmaece")
+	for _i in 8:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(desenho.impactos_visiveis(), 0, "sumiu depois de 0,5 s")

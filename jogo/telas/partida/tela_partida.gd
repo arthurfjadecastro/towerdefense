@@ -460,6 +460,7 @@ func _montar_interface() -> void:
 	_torres.desenho_de_torres.desenho_de_inimigos = desenho
 	_torres.desenho_de_torres.ficha = partida.fase.torre
 	desenho_de_flechas.desenho_de_torres = _torres.desenho_de_torres
+	desenho_de_catapultas.desenho_de_torres = _torres.desenho_de_torres
 	_torres.aberto.connect(_ao_abrir_o_card)
 
 	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)

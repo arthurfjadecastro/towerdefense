@@ -70,6 +70,8 @@ var _animacoes: Dictionary = {}
 ## O "para cima" da câmera no último quadro (o dos sprites).
 var _para_cima := Vector3.UP
 var _alturas: Array[float] = []
+## O alto de cada torre, onde ficam os arqueiros ou a catapulta (#275).
+var _topos: Array[Vector3] = []
 ## O nível e o ponto em que cada peça foi pintada, para só mexer no que mudou.
 var _niveis: Array[int] = []
 var _pontos: Array[Vector2] = []
@@ -114,12 +116,6 @@ func atualizar(torres: Array[Torre], agora := 0.0) -> void:
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, ALTURAS.size() - 1)
 		var peca := _peca(i)
-		if _e_catapulta(torre):
-			# A catapulta (#275) é do `DesenhoDeCatapultas`.
-			_pontos[i] = torre.pos
-			if peca.visible:
-				peca.visible = false
-			continue
 		if _niveis[i] != nivel:
 			_niveis[i] = nivel
 			_alturas[i] = ALTURAS[nivel]
@@ -154,6 +150,17 @@ func mostrar_raio(centro_no_mapa: Vector2, raio: float, raio_do_proximo: float =
 func esconder_raio() -> void:
 	_raio.visible = false
 	_raio_do_proximo.visible = false
+
+
+## O alto da torre no ponto `pos_da_torre` (onde fica a catapulta, #275): com a arte, onde ficariam os
+## pés dos arqueiros; sem ela, o topo do cilindro. `Vector3.INF` sem torre ali.
+func topo_da_torre(pos_da_torre: Vector2) -> Vector3:
+	for i in mini(_pontos.size(), _topos.size()):
+		if _pontos[i].is_equal_approx(pos_da_torre) and (arte != null or _pecas[i].visible):
+			if arte == null:
+				return Vector3(pos_da_torre.x, _alturas[i], pos_da_torre.y)
+			return _topos[i]
+	return Vector3.INF
 
 
 func regeracoes() -> int:
@@ -273,6 +280,7 @@ func _peca(indice: int) -> MeshInstance3D:
 		_alturas.append(0.0)
 		_niveis.append(-1)
 		_pontos.append(Vector2.INF)
+		_topos.append(Vector3.INF)
 	return _pecas[indice]
 
 
@@ -298,13 +306,10 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 			_alturas.append(0.0)
 			_niveis.append(-1)
 			_pontos.append(Vector2.INF)
+			_topos.append(Vector3.INF)
 		_niveis[i] = nivel
 		_alturas[i] = altura_do_nivel(nivel)
 		_pontos[i] = torre.pos
-		if _e_catapulta(torre):
-			# A catapulta (#275) é do `DesenhoDeCatapultas`.
-			_esconder_sprites(i)
-			continue
 		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
 		var corpo := _corpos[i]
 		var frente := _frentes[i]
@@ -323,16 +328,21 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 			if da_torre != null and not da_torre.niveis.is_empty():
 				quantos = clampi(da_torre.niveis[clampi(torre.nivel, 0, da_torre.niveis.size() - 1)].flechas_por_disparo,
 						1, MAXIMO_DE_ARQUEIROS)
+		# A torre da catapulta (#275, pedido do John): o mesmo corpo, sem arqueiros; a catapulta fica no
+		# topo, desenhada pelo `DesenhoDeCatapultas`.
+		if _e_catapulta(torre):
+			quantos = 0
 		_quantos_arqueiros[i] = quantos
 		for k in range(quantos, MAXIMO_DE_ARQUEIROS):
 			var sobra := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
 			if sobra.visible:
 				sobra.visible = false
-		if quantos == 0:
-			continue
 		var pes := arte.pes_do_arqueiro[nivel]
 		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho_da_torre
 		var no_topo := chao + Vector3((pes.x - arte.base_x[nivel]) * tamanho_da_torre, 0.0, 0.0) + para_cima * altura_dos_pes
+		_topos[i] = no_topo
+		if quantos == 0:
+			continue
 		var para_o_alvo := Vector2.ZERO
 		if torre.alvo != 0 and desenho_de_inimigos != null:
 			para_o_alvo = AnimacaoDoLado.para_o_ponto(torre.pos, desenho_de_inimigos.ponto_desenhado(torre.alvo))
