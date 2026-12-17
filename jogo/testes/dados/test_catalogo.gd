@@ -215,7 +215,10 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# antes 22, 24 e 27, depois 17, 19 e 22 (24, 27 e 30 vezes 0,702, para cima).
 	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
 	# o abate volta ao valor do arquivo; antes 17 e 9, 19 e 12, 22 e 12; depois 24 e 12, 27 e 15, 30 e 15.
-	var por_nivel := { 1: [24, 12], 2: [27, 15], 3: [30, 15] }
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo):
+	# o abate 25% maior; antes 24 e 12, 27 e 15, 30 e 15; depois 30 e 15, 34 e 19 (33,75 e 18,75), 38 e 19
+	# (37,5 e 18,75).
+	var por_nivel := { 1: [30, 15], 2: [34, 19], 3: [38, 19] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
@@ -285,13 +288,18 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	assert_eq(heitor.lado, FichaUnidade.Lado.JOGADOR)
 	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): herói com pouca
 	# vida e defesa; vida antes 600, depois 1200; defesa antes 35, depois 60; o ataque fica 45.
-	assert_eq(heitor.vida, 1200.0)
-	assert_eq(heitor.ataque, 45.0)
-	assert_eq(heitor.defesa, 60.0)
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): vida antes 1200,
+	# depois 1800; ataque antes 45, depois 60; defesa antes 60, depois 80.
+	assert_eq(heitor.vida, 1800.0)
+	assert_eq(heitor.ataque, 60.0)
+	assert_eq(heitor.defesa, 80.0)
 	assert_eq(heitor.bloqueio, 1)
 	assert_false(heitor.a_distancia)
 	assert_eq(heitor.raio, Catalogo.unidade(&"infantaria").raio)
-	assert_eq(heitor.velocidade, 1.0)
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): velocidade antes 1,0, depois 1,5
+	# (50% mais rápido); regenera 10 de vida por segundo (regra nova; antes não regenerava).
+	assert_eq(heitor.velocidade, 1.5)
+	assert_eq(heitor.regeneracao_por_segundo, 10.0)
 	assert_eq(heitor.custo_comida, 0)
 
 
@@ -338,3 +346,13 @@ func test_o_aquiles_vem_so_na_ultima_onda_da_praia_pela_rota_do_meio() -> void:
 			quantos += grupo.quantidade
 			assert_eq(grupo.rota, 1)
 	assert_eq(quantos, 1)
+
+
+## Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): as tropas 30% mais rápidas; infantaria e
+## arqueiro antes 1,0, depois 1,3; cavalaria antes 1,6, depois 2,1 (1,6 x 1,3 = 2,08). Os inimigos não mudam.
+func test_a_velocidade_das_tropas_do_jogador() -> void:
+	assert_eq(Catalogo.unidade(&"infantaria").velocidade, 1.3)
+	assert_eq(Catalogo.unidade(&"arqueiro").velocidade, 1.3)
+	assert_eq(Catalogo.unidade(&"cavalaria").velocidade, 2.1)
+	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").velocidade, 1.0)
+	assert_eq(Catalogo.unidade(&"fraco_cavalaria_1").velocidade, 1.5)

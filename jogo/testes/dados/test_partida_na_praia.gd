@@ -134,11 +134,15 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Vidas, antes 16, depois 15; abates, antes 23 ("15, 8, 0, 0"), depois 22 ("17, 5, 0, 0"); atacaram
 	# sem bloqueio por onda, antes "0, 9", depois "0, 6". As perdas "6, 2, 0" não mudam, e ninguém passa
 	# sem bloqueio.
-	assert_eq(a.vidas, 15)
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo).
+	# Vidas, antes 15, depois 20; abates por fonte, antes "17, 5, 0, 0", depois "16, 6, 0, 0" (22, não muda);
+	# unidades perdidas por linha, antes "6, 2, 0", depois "6, 4, 0"; atacaram sem bloqueio por onda, antes
+	# "0, 6", depois "0, 12".
+	assert_eq(a.vidas, 20)
 	assert_eq(a.registro.abates, 22)
-	assert_eq(a.registro.valor_de("abates por fonte"), "17, 5, 0, 0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 2, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 6")
+	assert_eq(a.registro.valor_de("abates por fonte"), "16, 6, 0, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 12")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -298,7 +302,9 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Continuam cruzando sem parar e chegam no mesmo passo 780. Abates, antes 15, depois 20;
 	# chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 2263, depois
 	# no 2267.
-	assert_eq(a[2], 780, "e chega no passo 780")
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): as tropas 30%
+	# mais rápidas chegam antes; passo, antes 780, depois 646.
+	assert_eq(a[2], 646, "e chega no passo 646")
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
 	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
 	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
@@ -345,8 +351,10 @@ func _praia_com_torres() -> Partida:
 	acoes.append_array([
 		# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
 		# o Ouro que sobra depois da torre e das duas evoluções, antes 0 (750 − 150 − 300 − 300), depois 150.
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 150) },
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.SEM_OURO) },
+		# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): sobram 450 de
+		# Ouro (antes 150) e a segunda torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 450) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])
 	Roteiro.rodar(partida, 2000, acoes)

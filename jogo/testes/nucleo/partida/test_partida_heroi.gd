@@ -222,3 +222,47 @@ func test_cair_de_novo_conta_de_novo() -> void:
 	_derrubar()
 	assert_eq(partida.registro.quedas_do_heroi, 2)
 	assert_eq(partida.heroi.passos_para_reviver(), 1200)
+
+
+# A regeneração (pedido do John em 17/12/2026, regra nova): o herói em campo recupera
+# `regeneracao_por_segundo` de vida por segundo, também lutando, até a vida cheia; caído, não.
+func _com_regeneracao(por_segundo: float) -> void:
+	var fase := Fabrica.fase_com_heroi()
+	fase.heroi.regeneracao_por_segundo = por_segundo
+	partida = Partida.new(fase)
+
+
+func test_o_heroi_ferido_regenera_a_cada_segundo() -> void:
+	_com_regeneracao(10.0)
+	var unidade := _tropa_do_heroi().unidades[0]
+	unidade.vida = 300.0
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_almost_eq(unidade.vida, 310.0, 0.001, "10 de vida em 1 s")
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO * 2)
+	assert_almost_eq(unidade.vida, 330.0, 0.001, "mais 20 em 2 s")
+
+
+func test_a_regeneracao_para_na_vida_cheia() -> void:
+	_com_regeneracao(10.0)
+	var unidade := _tropa_do_heroi().unidades[0]
+	unidade.vida = 598.0
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_eq(unidade.vida, 600.0)
+
+
+func test_sem_regeneracao_na_ficha_a_vida_nao_volta() -> void:
+	var unidade := _tropa_do_heroi().unidades[0]
+	unidade.vida = 300.0
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_eq(unidade.vida, 300.0)
+
+
+func test_caido_nao_regenera_e_volta_com_a_vida_cheia() -> void:
+	_com_regeneracao(10.0)
+	_derrubar()
+	assert_eq(partida.heroi.estado, Heroi.Estado.CAIDO)
+	assert_null(_tropa_do_heroi())
+	Ajuda.rodar(partida, Relogio.passos_de(60.0))
+	partida.economia.favor = 150
+	assert_eq(partida.reviver_heroi(), Recusa.NENHUMA)
+	assert_eq(_tropa_do_heroi().unidades[0].vida, 600.0)

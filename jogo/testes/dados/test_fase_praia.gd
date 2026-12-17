@@ -159,8 +159,10 @@ func test_infantaria_chega_ao_portao_em_28_a_40_s() -> void:
 ## #250 (pedido do John): todos 40% mais rápidos. A velocidade em campo é o multiplicador da ficha vezes
 ## a base da fase; as fichas não mudam (1,0 é a infantaria), só a base.
 func test_velocidades_em_campo_na_praia() -> void:
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): as tropas do
+	# jogador 30% mais rápidas; antes 1,68, 1,68 e 2,688; depois 2,184 (1,3 x 1,68), 2,184 e 3,528 (2,1 x 1,68).
 	var esperado := {
-		&"infantaria": 1.68, &"arqueiro": 1.68, &"cavalaria": 2.688,
+		&"infantaria": 2.184, &"arqueiro": 2.184, &"cavalaria": 3.528,
 		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
 	}
 	for id: StringName in esperado:
@@ -187,8 +189,10 @@ func test_economia_da_praia() -> void:
 	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): Comida e Ouro
 	# difíceis de juntar; Comida do começo antes 1229, depois 1500; Ouro antes 750, depois 900; retorno por
 	# unidade morta antes 15%, depois 25%.
-	assert_eq(ficha.comida_inicial, 1500)
-	assert_eq(ficha.ouro_inicial, 900)
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): Comida do começo antes 1500,
+	# depois 2000; Ouro antes 900, depois 1200.
+	assert_eq(ficha.comida_inicial, 2000)
+	assert_eq(ficha.ouro_inicial, 1200)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
 	assert_eq(ficha.retorno_por_unidade_morta, 0.25)

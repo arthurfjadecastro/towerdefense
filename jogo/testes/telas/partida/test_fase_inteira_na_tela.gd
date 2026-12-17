@@ -379,7 +379,9 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	for n in range(1, Roteiro.TORRES_DO_COMECO):
 		await _comprar_no_card(tela, PONTOS_DE_TORRE[n])
 		assert_not_null(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[n]), "a torre do ponto %d foi construída pelo card" % PONTOS_DE_TORRE[n])
-	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]), Recusa.SEM_OURO, "a próxima torre fica para o Ouro dos abates")
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): com 1200 de Ouro
+	# no começo, a próxima torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
+	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]), Recusa.NENHUMA, "a próxima torre já cabe no Ouro do começo")
 	for rota: int in ROTAS_DEFENDIDAS:
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
 		_mandar_a_comprada(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))

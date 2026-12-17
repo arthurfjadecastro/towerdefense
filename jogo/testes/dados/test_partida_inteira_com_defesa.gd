@@ -99,7 +99,9 @@ func _montar_a_defesa(p: Partida) -> void:
 	for n in range(1, Roteiro.TORRES_DO_COMECO):
 		assert_eq(p.construir_torre(Roteiro.PONTOS_DE_TORRE[n]), Recusa.NENHUMA)
 	var seguinte: int = Roteiro.PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]
-	assert_eq(p.recusa_de_construir_torre(seguinte), Recusa.SEM_OURO, "a próxima torre fica para o Ouro dos abates")
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): com 1200 de Ouro
+	# no começo, a próxima torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
+	assert_eq(p.recusa_de_construir_torre(seguinte), Recusa.NENHUMA, "a próxima torre já cabe no Ouro do começo")
 	for rota: int in Roteiro.ROTAS_DO_COMECO:
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_inf(), _inf(), _inf()]), Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_arq(), _arq()]), Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
@@ -482,12 +484,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# do herói, 1, não mudam; vidas perdidas por onda, antes "0, 13, 3, 4", depois "0, 3, 0, 13, 0, 4";
 	# evoluções de torre, antes 2, depois 6.
 	# Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): contra-ataque só da unidade atingida e mira distribuída do arqueiro inimigo; antes, a tropa inteira ia até o arqueiro e voltava, e os arqueiros inimigos miravam a unidade mais próxima; depois, só a unidade atingida sai do bloco e cada arqueiro inimigo mira uma unidade diferente. Passa de derrota a vitória: resultado, antes derrota no passo 5409, na 6ª onda, depois vitória no passo 10514, com as 10 ondas e 14 vidas; abates por fonte, antes "45, 50, 0, 89", depois "72, 278, 0, 174"; vidas perdidas por onda, antes "0, 3, 0, 13, 0, 4", depois "0, 3, 0, 3"; abates do herói (8), quedas do herói (1) e evoluções de torre (6) não mudam.
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo).
+	# Continua vitória, sem perder vida: passo, antes 10514, depois 10445; vidas, antes 14, depois 20;
+	# abates por fonte, antes "72, 278, 0, 174", depois "87, 320, 0, 131"; abates do herói, antes 8,
+	# depois 0, e quedas do herói, antes 1, depois 0 (nenhum inimigo chega ao portão, onde ele espera);
+	# vidas perdidas por onda, antes "0, 3, 0, 3", depois nenhuma. Evoluções de torre (6) não mudam.
 	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 10514)
-	assert_eq(p.vidas, 14)
+	assert_eq(r.passos, 10445)
+	assert_eq(p.vidas, 20)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "72, 278, 0, 174")
-	assert_eq(r.abates_do_heroi, 8)
-	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 3, 0, 3")
+	assert_eq(r.valor_de("abates por fonte"), "87, 320, 0, 131")
+	assert_eq(r.abates_do_heroi, 0)
+	assert_eq(r.quedas_do_heroi, 0)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "")
 	assert_eq(r.evolucoes_de_torre, 6)

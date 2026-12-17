@@ -49,7 +49,11 @@ func ficha() -> FichaUnidade:
 ## Depois das mortes do passo que está rodando: a tropa dele fora de campo é a queda. A espera conta
 ## do fim deste passo (o valor que o relógio terá ao contá-lo).
 func avancar() -> void:
-	if estado != Estado.EM_CAMPO or _tropas.por_id(_id_da_tropa) != null:
+	if estado != Estado.EM_CAMPO:
+		return
+	var em_campo := _tropas.por_id(_id_da_tropa)
+	if em_campo != null:
+		_regenerar(em_campo)
 		return
 	estado = Estado.CAIDO
 	passo_da_queda = _relogio.passo + 1
@@ -89,6 +93,16 @@ func reviver() -> StringName:
 	_entrar()
 	_eventos.emitir(Evento.Tipo.HEROI_VOLTOU, 0, -1, _id_da_tropa)
 	return Recusa.NENHUMA
+
+
+## A vida que volta neste passo (`regeneracao_por_segundo` dividida pelos passos do segundo), até a cheia.
+func _regenerar(tropa: Tropa) -> void:
+	var por_segundo := _fase.heroi.regeneracao_por_segundo
+	if por_segundo <= 0.0:
+		return
+	for unidade in tropa.unidades:
+		if unidade.vida > 0.0 and unidade.vida < unidade.ficha.vida:
+			unidade.vida = minf(unidade.ficha.vida, unidade.vida + por_segundo / Relogio.PASSOS_POR_SEGUNDO)
 
 
 func _entrar() -> void:
