@@ -4,8 +4,8 @@ extends Node3D
 ## (o corpo é o do `DesenhoDeTorres`); no lugar deles, um sprite da catapulta do nível da torre (pedido do
 ## John no #291: um desenho por nível, e a era do castelo não muda o visual), atrás do parapeito da frente,
 ## em duas poses: parada (a pedra no copo) e solta (logo depois do lançamento). A arte arremessa para a
-## esquerda da tela; com o alvo à direita da torre, o sprite se espelha. A pedra voa em arco, da torre ao
-## ponto da queda, e deixa uma marca no chão por um instante. Sem a arte (ou sem torre desenhada), a
+## esquerda da tela; com o alvo à direita da torre, o sprite se espelha. A pedra, uma rocha irregular,
+## voa em arco, rolando, da torre ao ponto da queda, e na queda levanta poeira em toda a área. Sem a arte (ou sem torre desenhada), a
 ## reserva: uma base de madeira com duas colunas e o braço com a concha, tudo em caixas sem luz, que gira no
 ## lançamento e cresce um pouco a cada evolução. Mesmo molde do `DesenhoDeTorres`: peças reaproveitadas, as
 ## que sobram ficam escondidas.
@@ -29,21 +29,33 @@ const VOLTA_DO_BRACO := 0.6
 const COR_DA_MADEIRA := Color(0.42, 0.28, 0.16)
 const COR_DO_BRACO := Color(0.72, 0.53, 0.32)
 const COR_DO_REFORCO := Color(0.24, 0.16, 0.1)
-## A pedra: raio, cor, altura de saída acima do alto da torre (ou do chão, sem torre desenhada) e quanto
-## o arco sobe (no meio do voo, além da linha reta).
+## A pedra (pedido do John em 17/12/2026: uma rocha, não uma bola): um icosaedro com os cantos puxados
+## para fora ou para dentro (`CANTOS_DA_ROCHA`, fixos, para a rocha ser sempre a mesma), de faces
+## lisas, claras em cima, médias dos lados e escuras embaixo. Raio, altura de saída acima do alto da
+## torre (ou do chão, sem torre desenhada) e quanto o arco sobe (no meio do voo, além da linha reta).
 const RAIO_DA_PEDRA := 0.9
-const COR_DA_PEDRA := Color(0.36, 0.34, 0.32)
-## O brilho da pedra (uma esfera menor, mais clara, para cima e para a frente), para ela ter volume.
-const COR_DO_BRILHO := Color(0.66, 0.63, 0.58)
+const CANTOS_DA_ROCHA := [1.12, 0.78, 1.0, 0.86, 1.18, 0.92, 0.8, 1.08, 0.95, 1.15, 0.82, 1.02]
+const COR_DA_PEDRA_CLARA := Color(0.64, 0.6, 0.54)
+const COR_DA_PEDRA := Color(0.45, 0.42, 0.38)
+const COR_DA_PEDRA_ESCURA := Color(0.27, 0.25, 0.23)
+## Quantas voltas a rocha dá no voo (em x; em y, um pouco menos), para rolar no ar.
+const VOLTAS_NO_VOO := 1.5
 ## A sombra no chão, embaixo da pedra: pequena com a pedra no alto, do tamanho dela na queda. Mostra
 ## onde a pedra vai cair e quando.
 const COR_DA_SOMBRA := Color(0, 0, 0, 0.4)
 const Y_DA_SOMBRA := 0.06
 const ALTURA_DE_SAIDA := 1.5
 const ALTURA_DO_ARCO := 8.0
-## A queda: uma nuvem de poeira que cresce de `INICIO_DO_IMPACTO` do raio da área até ele inteiro e some
-## em `DURACAO_DO_IMPACTO` s, com o miolo mais escuro.
-const DURACAO_DO_IMPACTO := 0.5
+## A queda: uma marca de poeira no chão que cresce de `INICIO_DO_IMPACTO` do raio da área até ele inteiro
+## e some em `DURACAO_DO_IMPACTO` s, com o miolo mais escuro; e `NUVENS_DA_QUEDA` nuvens de poeira que
+## saem do ponto da queda para os lados, até a beira da área, sobem, crescem e somem junto.
+const DURACAO_DO_IMPACTO := 0.8
+const NUVENS_DA_QUEDA := 6
+const COR_DA_NUVEM := Color(0.84, 0.74, 0.58, 0.85)
+## A nuvem: raio (em fração da área) ao sair e no fim, e a altura no fim.
+const NUVEM_AO_SAIR := 0.25
+const NUVEM_NO_FIM := 0.55
+const SUBIDA_DA_NUVEM := 1.8
 const INICIO_DO_IMPACTO := 0.3
 const COR_DO_IMPACTO := Color(0.78, 0.66, 0.48, 0.75)
 const COR_DO_MIOLO := Color(0.3, 0.22, 0.14, 0.75)
@@ -76,14 +88,19 @@ var _no_ar_antes: Array[Pedra] = []
 var _sombras: Array[MeshInstance3D] = []
 var _impactos: Array[MeshInstance3D] = []
 var _inicio_dos_impactos: Array[float] = []
-var _material_do_brilho: StandardMaterial3D
+## Por queda: as nuvens de poeira (uma lista de `NUVENS_DA_QUEDA`), o material delas e a área.
+var _nuvens: Array[Array] = []
+var _materiais_das_nuvens: Array[StandardMaterial3D] = []
+var _areas_dos_impactos: Array[float] = []
 var _material_da_sombra: StandardMaterial3D
 var _material_da_pedra: StandardMaterial3D
+var _malha_da_rocha: ArrayMesh
 
 
 func _init() -> void:
-	_material_da_pedra = _material(COR_DA_PEDRA)
-	_material_do_brilho = _material(COR_DO_BRILHO)
+	_material_da_pedra = _material(Color.WHITE)
+	_material_da_pedra.vertex_color_use_as_albedo = true
+	_malha_da_rocha = _rocha()
 	_material_da_sombra = _material(COR_DA_SOMBRA)
 	_material_da_sombra.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
@@ -150,6 +167,35 @@ func pedras_visiveis() -> int:
 
 func posicao_da_pedra(indice: int) -> Vector3:
 	return _pedras[indice].position
+
+
+func rotacao_da_pedra(indice: int) -> Vector3:
+	return _pedras[indice].rotation
+
+
+func malha_da_pedra(indice: int) -> Mesh:
+	return _pedras[indice].mesh
+
+
+## As nuvens de poeira à mostra, de todas as quedas.
+func nuvens_visiveis() -> int:
+	var n := 0
+	for nuvens in _nuvens:
+		for nuvem: MeshInstance3D in nuvens:
+			if nuvem.visible:
+				n += 1
+	return n
+
+
+## A nuvem `nuvem` da queda `impacto`: quanto se afastou do ponto da queda, no chão, e a altura.
+func afastamento_da_nuvem(impacto: int, nuvem: int) -> float:
+	var posicao := (_nuvens[impacto][nuvem] as MeshInstance3D).position
+	var centro := _impactos[impacto].position
+	return Vector2(posicao.x - centro.x, posicao.z - centro.z).length()
+
+
+func altura_da_nuvem(impacto: int, nuvem: int) -> float:
+	return (_nuvens[impacto][nuvem] as MeshInstance3D).position.y
 
 
 func sombras_visiveis() -> int:
@@ -287,6 +333,9 @@ func _pintar_pedras(pedras: Pedras, agora: float) -> void:
 		var posicao := saida.lerp(queda, f) + Vector3.UP * (4.0 * ALTURA_DO_ARCO * f * (1.0 - f))
 		if peca.position != posicao:
 			peca.position = posicao
+		# Cada pedra começa virada de um jeito (pelo id), para duas no ar não rolarem iguais.
+		var giro := (f * VOLTAS_NO_VOO + pedra.id * 0.37) * TAU
+		peca.rotation = Vector3(giro, giro * 0.6, giro * 0.25)
 		if not peca.visible:
 			peca.visible = true
 		# A sombra anda no chão, da torre ao ponto da queda, e cresce com a pedra descendo.
@@ -317,13 +366,26 @@ func _pintar_impacto(k: int, agora: float) -> void:
 	var t := (agora - _inicio_dos_impactos[k]) / DURACAO_DO_IMPACTO
 	if t >= 1.0 or t < 0.0:
 		impacto.visible = false
+		for nuvem: MeshInstance3D in _nuvens[k]:
+			nuvem.visible = false
 		return
-	var escala := lerpf(INICIO_DO_IMPACTO, 1.0, 1.0 - pow(1.0 - t, 2.0))
+	var saida := 1.0 - pow(1.0 - t, 2.0)
+	var escala := lerpf(INICIO_DO_IMPACTO, 1.0, saida)
 	impacto.scale = Vector3(escala, 1.0, escala)
 	var alfa := 1.0 - t
 	(impacto.material_override as StandardMaterial3D).albedo_color.a = COR_DO_IMPACTO.a * alfa
 	var miolo := impacto.get_child(0) as MeshInstance3D
 	(miolo.material_override as StandardMaterial3D).albedo_color.a = COR_DO_MIOLO.a * alfa
+	_materiais_das_nuvens[k].albedo_color.a = COR_DA_NUVEM.a * alfa
+	var area := _areas_dos_impactos[k]
+	var raio := area * lerpf(NUVEM_AO_SAIR, NUVEM_NO_FIM, saida)
+	for j in NUVENS_DA_QUEDA:
+		var nuvem := _nuvens[k][j] as MeshInstance3D
+		var rumo := Vector2.RIGHT.rotated(TAU * (j + 0.5 * (j % 2)) / NUVENS_DA_QUEDA)
+		var longe := area * lerpf(0.15, 0.85, saida)
+		nuvem.position = impacto.position + Vector3(rumo.x * longe, raio * 0.6 + SUBIDA_DA_NUVEM * saida, rumo.y * longe)
+		nuvem.scale = Vector3.ONE * raio
+		nuvem.visible = true
 
 
 func _marcar_impacto(pedra: Pedra, agora: float) -> void:
@@ -341,6 +403,19 @@ func _marcar_impacto(pedra: Pedra, agora: float) -> void:
 		miolo.visible = true
 		_impactos.append(impacto_novo)
 		_inicio_dos_impactos.append(0.0)
+		_areas_dos_impactos.append(0.0)
+		var material_da_nuvem := _material(COR_DA_NUVEM)
+		material_da_nuvem.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_materiais_das_nuvens.append(material_da_nuvem)
+		var nuvens: Array[MeshInstance3D] = []
+		for j in NUVENS_DA_QUEDA:
+			var bola := SphereMesh.new()
+			bola.radius = 1.0
+			bola.height = 2.0
+			bola.radial_segments = 10
+			bola.rings = 5
+			nuvens.append(_nova_peca("NuvemDaQueda%d_%d" % [k, j], bola, material_da_nuvem, self))
+		_nuvens.append(nuvens)
 	var impacto := _impactos[k]
 	var malha_do_impacto := impacto.mesh as CylinderMesh
 	malha_do_impacto.top_radius = pedra.area
@@ -351,6 +426,7 @@ func _marcar_impacto(pedra: Pedra, agora: float) -> void:
 	impacto.position = Vector3(pedra.destino.x, Y_DO_IMPACTO, pedra.destino.y)
 	impacto.visible = true
 	_inicio_dos_impactos[k] = agora
+	_areas_dos_impactos[k] = pedra.area
 	_pintar_impacto(k, agora)
 
 
@@ -366,23 +442,58 @@ func _disco(raio: float) -> CylinderMesh:
 
 func _pedra(indice: int) -> MeshInstance3D:
 	while _pedras.size() <= indice:
-		var malha := SphereMesh.new()
-		malha.radius = RAIO_DA_PEDRA
-		malha.height = RAIO_DA_PEDRA * 2.0
-		malha.radial_segments = 12
-		malha.rings = 6
-		var pedra := _nova_peca("Pedra%d" % _pedras.size(), malha, _material_da_pedra, self)
-		var malha_do_brilho := SphereMesh.new()
-		malha_do_brilho.radius = RAIO_DA_PEDRA * 0.45
-		malha_do_brilho.height = RAIO_DA_PEDRA * 0.9
-		malha_do_brilho.radial_segments = 8
-		malha_do_brilho.rings = 4
-		var brilho := _nova_peca("Brilho", malha_do_brilho, _material_do_brilho, pedra)
-		brilho.position = Vector3(-0.3, 0.35, 0.4) * RAIO_DA_PEDRA
-		brilho.visible = true
+		var pedra := _nova_peca("Pedra%d" % _pedras.size(), _malha_da_rocha, _material_da_pedra, self)
 		_pedras.append(pedra)
 		_sombras.append(_nova_peca("SombraDaPedra%d" % _sombras.size(), _disco(RAIO_DA_PEDRA), _material_da_sombra, self))
 	return _pedras[indice]
+
+
+## A rocha: os 12 cantos do icosaedro, cada um a `RAIO_DA_PEDRA` × `CANTOS_DA_ROCHA[i]` do centro, e
+## as 20 faces lisas, com a cor pela direção da face (para cima, clara; para baixo, escura).
+static func _rocha() -> ArrayMesh:
+	var p := (1.0 + sqrt(5.0)) / 2.0
+	var cantos: Array[Vector3] = [
+		Vector3(-1, p, 0), Vector3(1, p, 0), Vector3(-1, -p, 0), Vector3(1, -p, 0),
+		Vector3(0, -1, p), Vector3(0, 1, p), Vector3(0, -1, -p), Vector3(0, 1, -p),
+		Vector3(p, 0, -1), Vector3(p, 0, 1), Vector3(-p, 0, -1), Vector3(-p, 0, 1),
+	]
+	for i in cantos.size():
+		cantos[i] = cantos[i].normalized() * RAIO_DA_PEDRA * float(CANTOS_DA_ROCHA[i])
+	var faces := [
+		[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
+		[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5],
+		[2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+	]
+	var vertices := PackedVector3Array()
+	var cores := PackedColorArray()
+	for face: Array in faces:
+		var a := cantos[face[0]]
+		var b := cantos[face[1]]
+		var c := cantos[face[2]]
+		# Godot desenha a face de frente com os cantos em sentido horário: ordena para a normal
+		# (b − a) × (c − a) apontar para dentro, o que deixa a face de fora de frente para a câmera.
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.dot(a + b + c) > 0.0:
+			var troca := b
+			b = c
+			c = troca
+		else:
+			normal = -normal
+		var cor := COR_DA_PEDRA
+		if normal.y > 0.35:
+			cor = COR_DA_PEDRA_CLARA
+		elif normal.y < -0.35:
+			cor = COR_DA_PEDRA_ESCURA
+		for v in [a, b, c]:
+			vertices.append(v)
+			cores.append(cor)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = cores
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return malha
 
 
 func _garantir_catapulta(indice: int) -> void:

@@ -372,7 +372,69 @@ func test_a_poeira_da_queda_cresce_e_some() -> void:
 	tela._process(0.0)
 	assert_gt(desenho.escala_do_impacto(0), escala, "cresce")
 	assert_lt(desenho.alfa_do_impacto(0), alfa, "esmaece")
-	for _i in 8:
+	# Mudou em 17/12/2026, pedido de John (poeira em área quando a pedra cai): a poeira dura mais para ser
+	# vista; antes sumia em 0,5 s (12 passos depois), depois em 0,8 s (17 passos depois).
+	for _i in 13:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
-	assert_eq(desenho.impactos_visiveis(), 0, "sumiu depois de 0,5 s")
+	assert_eq(desenho.impactos_visiveis(), 0, "sumiu depois de 0,8 s")
+
+
+## Pedido do John (17/12/2026): uma rocha sendo jogada, não uma bola.
+func _lancar(tela: TelaPartida) -> void:
+	_construir_catapulta(tela)
+	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
+	inimigo.s = 15.0
+	tela.partida.avancar_passo()
+	tela._process(0.0)
+
+
+func test_a_pedra_e_uma_rocha_irregular_com_faces_de_tons_diferentes() -> void:
+	var tela := await _montar()
+	await _lancar(tela)
+	var malha := tela.desenho_de_catapultas.malha_da_pedra(0)
+	assert_true(malha is ArrayMesh, "malha própria, não esfera")
+	var vertices: PackedVector3Array = malha.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var cores: PackedColorArray = malha.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var menor := INF
+	var maior := 0.0
+	for v in vertices:
+		menor = minf(menor, v.length())
+		maior = maxf(maior, v.length())
+	assert_gt(maior / menor, 1.25, "irregular: uns cantos saltam mais que outros")
+	var tons := {}
+	for cor in cores:
+		tons[cor.to_html()] = true
+	assert_gte(tons.size(), 3, "faces claras em cima e escuras embaixo")
+
+
+func test_a_rocha_gira_no_voo() -> void:
+	var tela := await _montar()
+	await _lancar(tela)
+	var desenho := tela.desenho_de_catapultas
+	var no_comeco := desenho.rotacao_da_pedra(0)
+	for _i in 9:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_gt(desenho.rotacao_da_pedra(0).distance_to(no_comeco), 1.0, "rola no ar")
+
+
+func test_a_queda_levanta_nuvens_de_poeira_que_se_espalham_sobem_e_somem() -> void:
+	var tela := await _montar()
+	await _lancar(tela)
+	for _i in 19:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	var desenho := tela.desenho_de_catapultas
+	assert_eq(desenho.nuvens_visiveis(), DesenhoDeCatapultas.NUVENS_DA_QUEDA)
+	var longe := desenho.afastamento_da_nuvem(0, 0)
+	var alto := desenho.altura_da_nuvem(0, 0)
+	for _i in 4:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_gt(desenho.afastamento_da_nuvem(0, 0), longe, "se espalha para os lados")
+	assert_gt(desenho.altura_da_nuvem(0, 0), alto, "sobe")
+	for _i in 13:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(desenho.nuvens_visiveis(), 0, "some com a marca no chão")

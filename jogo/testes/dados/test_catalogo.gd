@@ -255,10 +255,12 @@ func test_catapulta_com_os_numeros_aprovados() -> void:
 	assert_true(catapulta.lanca_pedras())
 	assert_almost_eq(catapulta.segundos_de_voo, 1.0, 0.0001)
 	assert_almost_eq(catapulta.pausa_entre_flechas, 0.3, 0.0001)
+	# Mudou em 17/12/2026, pedido de John (catapultas fortes demais): dano pela metade; antes 10, 12 e 14,
+	# depois 5, 6 e 7. O resto não muda.
 	var esperado := [
-		[0, 10.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
-		[225, 12.0, 1.75, 2.3, 11.25, 3.5, 1, 0],
-		[400, 14.0, 2.0, 2.1, 12.0, 3.5, 2, 2],
+		[0, 5.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
+		[225, 6.0, 1.75, 2.3, 11.25, 3.5, 1, 0],
+		[400, 7.0, 2.0, 2.1, 12.0, 3.5, 2, 2],
 	]
 	assert_eq(catapulta.niveis.size(), 3)
 	for n in esperado.size():
