@@ -83,8 +83,13 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 ## (−10%), arqueiro 90 e 14 (−10%), cavalaria 320 e 26 (−20%).
 ## Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30%, antes 12,6, depois 8,8 (30% a
 ## menos sobre 12,6 dá 8,82; a ficha usa uma casa decimal, ficou 8,8).
+## Mudou em 17/12/2026, pedido de John (tropa forte demais): ataque das tropas −20%, na ficha de cada
+## uma (o multiplicador do balanceamento pegaria o Heitor também). Infantaria antes 18, depois 15,0 (−17%, decisão do John
+## para a meta M5 do nível 2 continuar valendo);
+## arqueiro antes 8,8, depois 7,9 (−10% só nele, decisão do John para o arqueiro ainda abater: 7,92, uma
+## casa como a ficha); cavalaria antes 20,8, depois 16,6 (16,64).
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
-	var esperado := { &"infantaria": [180.0, 18.0], &"arqueiro": [81.0, 8.8], &"cavalaria": [256.0, 20.8] }
+	var esperado := { &"infantaria": [180.0, 15.0], &"arqueiro": [81.0, 7.9], &"cavalaria": [256.0, 16.6] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -290,7 +295,9 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	# vida e defesa; vida antes 600, depois 1200; defesa antes 35, depois 60; o ataque fica 45.
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): vida antes 1200,
 	# depois 1800; ataque antes 45, depois 60; defesa antes 60, depois 80.
-	assert_eq(heitor.vida, 1800.0)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): vida antes 1800,
+	# depois 1260 (1800 x 0,7).
+	assert_eq(heitor.vida, 1260.0)
 	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): ataque antes 60, depois 50.
 	assert_eq(heitor.ataque, 50.0)
 	assert_eq(heitor.defesa, 80.0)
@@ -361,3 +368,4 @@ func test_a_velocidade_das_tropas_do_jogador() -> void:
 	assert_eq(Catalogo.unidade(&"cavalaria").velocidade, 2.73)
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").velocidade, 1.0)
 	assert_eq(Catalogo.unidade(&"fraco_cavalaria_1").velocidade, 1.5)
+

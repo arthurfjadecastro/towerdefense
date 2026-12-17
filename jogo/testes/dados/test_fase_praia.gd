@@ -130,7 +130,9 @@ func test_pontos_das_rotas_dentro_dos_limites() -> void:
 ## Mudou no #250 (pedido do John): tropas e inimigos 40% mais rápidos pela base da fase; antes 1,2,
 ## depois 1,68 unidade de mapa por segundo.
 func test_numeros_da_fase() -> void:
-	assert_almost_eq(ficha.velocidade_base, 1.68, 0.001)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base,
+	# antes 1,68, depois 2,016 (1,68 x 1,2), para tropas, herói e inimigos.
+	assert_almost_eq(ficha.velocidade_base, 2.016, 0.001)
 	assert_almost_eq(ficha.raio_do_castelo, 20.0, 0.001)
 	assert_true(ficha.tem_centro_do_castelo)
 	assert_eq(ficha.centro_do_castelo, Vector2(0, 36))
@@ -141,19 +143,23 @@ func test_numeros_da_fase() -> void:
 
 ## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 41,8 a
 ## 43,2 s na prática), depois de 28 a 40 s (cerca de 30 s).
-func test_infantaria_atravessa_cada_rota_em_28_a_40_s() -> void:
+## Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base 20%
+## mais rápida; a faixa, antes de 28 a 40 s (cerca de 30 s), depois de 23 a 34 s (cerca de 25 s).
+func test_infantaria_atravessa_cada_rota_em_23_a_34_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
-		assert_between(tempo, 28.0, 40.0, "tempo da rota %d" % i)
+		assert_between(tempo, 23.0, 34.0, "tempo da rota %d" % i)
 
 
 ## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 51,0 a
 ## 53,7 s na prática), depois de 28 a 40 s (de 36 a 38 s).
-func test_infantaria_chega_ao_portao_em_28_a_40_s() -> void:
+## Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base 20%
+## mais rápida; a faixa, antes de 28 a 40 s (de 36 a 38 s), depois de 23 a 34 s (de 30 a 32 s).
+func test_infantaria_chega_ao_portao_em_23_a_34_s() -> void:
 	# Rota mais a travessia do castelo (#201: a meia-lua não pode tirar o tempo da faixa).
 	for i in mapa.rotas.size():
 		var tempo := mapa.comprimento_ate_o_portao(i) / ficha.velocidade_base
-		assert_between(tempo, 28.0, 40.0, "tempo até o portão da rota %d" % i)
+		assert_between(tempo, 23.0, 34.0, "tempo até o portão da rota %d" % i)
 
 
 ## #250 (pedido do John): todos 40% mais rápidos. A velocidade em campo é o multiplicador da ficha vezes
@@ -164,8 +170,11 @@ func test_velocidades_em_campo_na_praia() -> void:
 	var esperado := {
 		# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): antes 2,184,
 		# 2,184 e 3,528; depois 2,8392 (1,69 x 1,68), 2,8392 e 4,5864 (2,73 x 1,68).
-		&"infantaria": 2.8392, &"arqueiro": 2.8392, &"cavalaria": 4.5864,
-		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
+		# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): tudo 20%
+		# mais rápido pela base (2,016); tropas antes 2,8392, 2,8392 e 4,5864, depois 3,40704 (1,69 x 2,016),
+		# 3,40704 e 5,50368 (2,73 x 2,016); inimigos antes 1,68, 1,68 e 2,52, depois 2,016, 2,016 e 3,024.
+		&"infantaria": 3.40704, &"arqueiro": 3.40704, &"cavalaria": 5.50368,
+		&"fraco_infantaria_1": 2.016, &"fraco_arqueiro_1": 2.016, &"fraco_cavalaria_1": 3.024,
 	}
 	for id: StringName in esperado:
 		var em_campo := Catalogo.unidade(id).velocidade * ficha.velocidade_base

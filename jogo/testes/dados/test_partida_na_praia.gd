@@ -138,14 +138,17 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Vidas, antes 15, depois 20; abates por fonte, antes "17, 5, 0, 0", depois "16, 6, 0, 0" (22, não muda);
 	# unidades perdidas por linha, antes "6, 2, 0", depois "6, 4, 0"; atacaram sem bloqueio por onda, antes
 	# "0, 6", depois "0, 12".
-	assert_eq(a.vidas, 20)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): vidas,
+	# antes 20, depois 12; abates, antes 21 ("15, 6, 0, 0"), depois 17 ("14, 3, 0, 0"); atacaram sem bloqueio
+	# por onda, antes "0, 8", depois "0, 9". Infantaria −17% e arqueiro −10%, decisões do John.
+	assert_eq(a.vidas, 12)
 	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 22
 	# ("16, 6, 0, 0"), depois 21 ("15, 6, 0, 0"); atacaram sem bloqueio por onda, antes "0, 12", depois
 	# "0, 8". Vidas (20) e perdas ("6, 4, 0") não mudam.
-	assert_eq(a.registro.abates, 21)
-	assert_eq(a.registro.valor_de("abates por fonte"), "15, 6, 0, 0")
+	assert_eq(a.registro.abates, 17)
+	assert_eq(a.registro.valor_de("abates por fonte"), "14, 3, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 8")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -227,9 +230,12 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_re
 	# Derrota mais cedo: passo, antes 1729, depois 1529; abates, antes 7 ("2, 5, 0, 0"), depois 5
 	# ("3, 2, 0, 0"). As perdas não mudam.
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.registro.passos, 1529)
-	assert_eq(a.registro.abates, 5)
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 2, 0, 0")
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): derrota
+	# mais cedo: passo, antes 1529, depois 1408; abates, antes 5 ("3, 2, 0, 0"), depois 4 ("1, 3, 0, 0"). Com
+	# o arqueiro a −20% (7,0) os arqueiros não abatiam ninguém; o John decidiu −10% só no arqueiro (7,9).
+	assert_eq(a.registro.passos, 1408)
+	assert_eq(a.registro.abates, 4)
+	assert_eq(a.registro.valor_de("abates por fonte"), "1, 3, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -309,7 +315,9 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# mais rápidas chegam antes; passo, antes 780, depois 646.
 	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): passo, antes 646,
 	# depois 543.
-	assert_eq(a[2], 543, "e chega no passo 543")
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): antes 543,
+	# depois 486.
+	assert_eq(a[2], 486, "e chega no passo 486")
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
 	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
 	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
@@ -327,10 +335,12 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 15,
 	# depois 20; chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 1963,
 	# depois no 1967.
-	assert_eq(pa.registro.abates, 20)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): abates,
+	# antes 20, depois 16; derrota, antes no passo 1967, depois no 1839.
+	assert_eq(pa.registro.abates, 16)
 	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 1967)
+	assert_eq(pa.registro.passos, 1839)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -407,7 +417,9 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# vidas, depois derrota no passo 1663 com 0 vidas; abates da torre, antes 14, depois 16; dano da
 	# torre, antes 1983,2, depois 2272,0; chegadas, antes "0, 18, 0", depois "0, 18, 5".
 	assert_eq(a.estado, Partida.Estado.DERROTA)
-	assert_eq(a.relogio.passo, 1963)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): passo,
+	# antes 1963, depois 1836; abates, antes 16, depois 14; dano da torre, antes 2243,2, depois 1910,2.
+	assert_eq(a.relogio.passo, 1836)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -421,8 +433,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# dia foram desfeitos), inimigos 2% mais fortes por onda (antes 3%) e Comida do abate +5% por onda a
 	# partir da 4ª.
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
-	assert_eq(a.registro.abates, 16)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2243.2")
+	assert_eq(a.registro.abates, 14)
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 1910.2")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

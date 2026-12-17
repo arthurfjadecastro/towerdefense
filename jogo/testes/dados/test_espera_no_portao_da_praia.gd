@@ -165,4 +165,6 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 		# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
 		# dividem entre os alvos em vez de concentrar.
 		# A tropa da frente sobra com mais unidades: antes 3 das 10, depois 8.
-		assert_eq((da_frente[0] as Tropa).unidades.size(), 8, "com 8 das 10 unidades")
+		# Mudou em 17/12/2026, pedido de John (ataque das tropas menor: infantaria −17%, arqueiro −10%, cavalaria −20%): a tropa leva mais tempo para matar
+		# e perde mais uma unidade; antes 8 das 10, depois 7.
+		assert_eq((da_frente[0] as Tropa).unidades.size(), 7, "com 7 das 10 unidades")
