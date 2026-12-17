@@ -162,7 +162,9 @@ func test_velocidades_em_campo_na_praia() -> void:
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): as tropas do
 	# jogador 30% mais rápidas; antes 1,68, 1,68 e 2,688; depois 2,184 (1,3 x 1,68), 2,184 e 3,528 (2,1 x 1,68).
 	var esperado := {
-		&"infantaria": 2.184, &"arqueiro": 2.184, &"cavalaria": 3.528,
+		# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): antes 2,184,
+		# 2,184 e 3,528; depois 2,8392 (1,69 x 1,68), 2,8392 e 4,5864 (2,73 x 1,68).
+		&"infantaria": 2.8392, &"arqueiro": 2.8392, &"cavalaria": 4.5864,
 		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
 	}
 	for id: StringName in esperado:

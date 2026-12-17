@@ -139,10 +139,13 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# unidades perdidas por linha, antes "6, 2, 0", depois "6, 4, 0"; atacaram sem bloqueio por onda, antes
 	# "0, 6", depois "0, 12".
 	assert_eq(a.vidas, 20)
-	assert_eq(a.registro.abates, 22)
-	assert_eq(a.registro.valor_de("abates por fonte"), "16, 6, 0, 0")
+	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 22
+	# ("16, 6, 0, 0"), depois 21 ("15, 6, 0, 0"); atacaram sem bloqueio por onda, antes "0, 12", depois
+	# "0, 8". Vidas (20) e perdas ("6, 4, 0") não mudam.
+	assert_eq(a.registro.abates, 21)
+	assert_eq(a.registro.valor_de("abates por fonte"), "15, 6, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 12")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 8")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -304,7 +307,9 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# no 2267.
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): as tropas 30%
 	# mais rápidas chegam antes; passo, antes 780, depois 646.
-	assert_eq(a[2], 646, "e chega no passo 646")
+	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): passo, antes 646,
+	# depois 543.
+	assert_eq(a[2], 543, "e chega no passo 543")
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8).
 	# Abates, antes 20, depois 19; chegadas por rota, antes "5, 10, 5", depois "5, 11, 5".
 	# Mudou em 12/12/2026, pedido do John (#264: mais difícil e mais curta): abate rendendo a metade e
@@ -319,10 +324,13 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
 	# Continuam chegando no passo 780; abates, antes 19, depois 15; chegadas por rota, antes "5, 11, 5",
 	# depois "0, 15, 5"; derrota, antes no passo 1967, depois no 1963.
-	assert_eq(pa.registro.abates, 15)
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 15, 5")
+	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 15,
+	# depois 20; chegadas por rota, antes "0, 15, 5", depois "5, 10, 5"; derrota, antes no passo 1963,
+	# depois no 1967.
+	assert_eq(pa.registro.abates, 20)
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 10, 5")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 1963)
+	assert_eq(pa.registro.passos, 1967)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

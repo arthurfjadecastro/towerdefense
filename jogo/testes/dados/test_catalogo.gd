@@ -291,15 +291,18 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): vida antes 1200,
 	# depois 1800; ataque antes 45, depois 60; defesa antes 60, depois 80.
 	assert_eq(heitor.vida, 1800.0)
-	assert_eq(heitor.ataque, 60.0)
+	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): ataque antes 60, depois 50.
+	assert_eq(heitor.ataque, 50.0)
 	assert_eq(heitor.defesa, 80.0)
 	assert_eq(heitor.bloqueio, 1)
 	assert_false(heitor.a_distancia)
 	assert_eq(heitor.raio, Catalogo.unidade(&"infantaria").raio)
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): velocidade antes 1,0, depois 1,5
 	# (50% mais rápido); regenera 10 de vida por segundo (regra nova; antes não regenerava).
-	assert_eq(heitor.velocidade, 1.5)
-	assert_eq(heitor.regeneracao_por_segundo, 10.0)
+	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): velocidade antes
+	# 1,5, depois 1,95 (+30%); regeneração antes 10 por segundo, depois 2.
+	assert_eq(heitor.velocidade, 1.95)
+	assert_eq(heitor.regeneracao_por_segundo, 2.0)
 	assert_eq(heitor.custo_comida, 0)
 
 
@@ -351,8 +354,10 @@ func test_o_aquiles_vem_so_na_ultima_onda_da_praia_pela_rota_do_meio() -> void:
 ## Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): as tropas 30% mais rápidas; infantaria e
 ## arqueiro antes 1,0, depois 1,3; cavalaria antes 1,6, depois 2,1 (1,6 x 1,3 = 2,08). Os inimigos não mudam.
 func test_a_velocidade_das_tropas_do_jogador() -> void:
-	assert_eq(Catalogo.unidade(&"infantaria").velocidade, 1.3)
-	assert_eq(Catalogo.unidade(&"arqueiro").velocidade, 1.3)
-	assert_eq(Catalogo.unidade(&"cavalaria").velocidade, 2.1)
+	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): +30% de novo;
+	# infantaria e arqueiro antes 1,3, depois 1,69; cavalaria antes 2,1, depois 2,73.
+	assert_eq(Catalogo.unidade(&"infantaria").velocidade, 1.69)
+	assert_eq(Catalogo.unidade(&"arqueiro").velocidade, 1.69)
+	assert_eq(Catalogo.unidade(&"cavalaria").velocidade, 2.73)
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").velocidade, 1.0)
 	assert_eq(Catalogo.unidade(&"fraco_cavalaria_1").velocidade, 1.5)
