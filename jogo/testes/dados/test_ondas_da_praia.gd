@@ -63,8 +63,10 @@ func test_orcamento_de_cada_onda() -> void:
 		var chefe := ficha.ondas[n - 1].chefe()
 		var do_chefe := chefe.pontos_de_onda if chefe != null else 0
 		# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro do orçamento;
-		# antes 3 × (10 + 3 por onda), de 30 a 111; depois 6 × (10 + 3 por onda), de 60 a 222.
-		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, 6 * (10 + 3 * (n - 1)), "pontos da onda %d" % n)
+		# antes 3 × (10 + 3 por onda), de 30 a 111; depois as ondas 1 a 3 continuam (ondas de farme, decisão
+		# do John) e da 4ª em diante 6 × (10 + 3 por onda), de 114 a 222.
+		var vezes := 3 if n <= 3 else 6
+		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, vezes * (10 + 3 * (n - 1)), "pontos da onda %d" % n)
 	assert_eq(ficha.ondas[9].pontos(), 225, "a onda 10 com Aquiles")
 
 
@@ -140,8 +142,9 @@ func test_total_de_inimigos() -> void:
 	# Mudou no #207: o triplo de cada grupo, antes 179, depois 537.
 	# Mudou em 16/12/2026, pedido de John (#278): Aquiles na onda 10; antes 537, depois 538.
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro de cada onda;
-	# antes 538, depois 1075 (os comuns, 537, dobram para 1074, e o Aquiles continua um só).
-	assert_eq(total, 1075)
+	# antes 538, depois 958 (as ondas 1 a 3, de farme, continuam com 117; da 4ª à 10ª os comuns, 420,
+	# dobram para 840, e o Aquiles continua um só).
+	assert_eq(total, 958)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -166,25 +169,26 @@ func test_blocos_da_mesma_rota_nao_se_sobrepoem() -> void:
 # proporção da rota (2 para 1), antes 5 blocos só de infantaria e depois 3 só de arqueiros (grupos
 # [0, 0, 0, 0, 0, 1, 1, 1]), depois todo bloco com os dois: infantarias [3, 4, 3, 3, 3, 3, 2, 3] e
 # arqueiros [2, 1, 2, 2, 1, 1, 2, 1]; quantidades, instantes e a rota C não mudam.
-# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o centro tem 40
-# infantarias e 20 arqueiros em 3 pelotões de 20 (13 ou 14 infantarias e 7 ou 6 arqueiros), a cada 20 s;
-# antes 8 blocos de 4 ou 5. A rota C tem 24 cavalarias e 12 arqueiros em 2 pelotões de 18, a cada 30 s,
-# na velocidade dos arqueiros (1,0); antes 3 blocos de 4 cavalarias, a cada 20 s, na velocidade delas (1,5).
+# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange; as ondas 1 a 3 são de farme, no
+# tamanho de antes): o centro tem 20 infantarias e 10 arqueiros em 2 pelotões de 15 (10 infantarias e 5
+# arqueiros), a cada 30 s; antes 8 blocos de 4 ou 5. A rota C tem 12 cavalarias e 6 arqueiros num pelotão
+# de 18, na velocidade dos arqueiros (1,0); antes 3 blocos de 4 cavalarias, a cada 20 s, na velocidade
+# delas (1,5).
 func test_os_blocos_da_onda_3() -> void:
 	var onda := ficha.ondas[2]
 	var blocos := _blocos(onda)
 	var centro := Blocos.da_rota(blocos, 1)
-	assert_eq(Blocos.quantidades(centro), [20, 20, 20] as Array[int])
-	assert_eq(Blocos.instantes(centro), [0.0, 20.0, 40.0] as Array[float])
-	assert_eq(Blocos.do_grupo_por_bloco(centro, 0), [13, 14, 13] as Array[int], "as infantarias de cada pelotão")
-	assert_eq(Blocos.do_grupo_por_bloco(centro, 1), [7, 6, 7] as Array[int], "os arqueiros de cada pelotão")
-	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0] as Array[float])
+	assert_eq(Blocos.quantidades(centro), [15, 15] as Array[int])
+	assert_eq(Blocos.instantes(centro), [0.0, 30.0] as Array[float])
+	assert_eq(Blocos.do_grupo_por_bloco(centro, 0), [10, 10] as Array[int], "as infantarias de cada pelotão")
+	assert_eq(Blocos.do_grupo_por_bloco(centro, 1), [5, 5] as Array[int], "os arqueiros de cada pelotão")
+	assert_eq(Blocos.velocidades(centro), [1.0, 1.0] as Array[float])
 	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
-	assert_eq(Blocos.quantidades(rota_c), [18, 18] as Array[int])
-	assert_eq(Blocos.instantes(rota_c), [0.0, 30.0] as Array[float])
-	assert_eq(Blocos.velocidades(rota_c), [1.0, 1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
+	assert_eq(Blocos.quantidades(rota_c), [18] as Array[int])
+	assert_eq(Blocos.instantes(rota_c), [0.0] as Array[float])
+	assert_eq(Blocos.velocidades(rota_c), [1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
 
@@ -234,8 +238,9 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	# Mudou no #207: o triplo de cada grupo, antes [10, 13, 16, 17, 18, 19, 20, 21, 22, 23].
 	# Mudou em 16/12/2026, pedido de John (#278): Aquiles na onda 10; antes 69 nela, depois 70.
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro;
-	# antes [30, 39, 48, 51, 54, 57, 60, 63, 66, 70], depois [60, 78, 96, 102, 108, 114, 120, 126, 132, 139].
-	assert_eq(quantidades, [60, 78, 96, 102, 108, 114, 120, 126, 132, 139] as Array[int])
+	# antes [30, 39, 48, 51, 54, 57, 60, 63, 66, 70], depois [30, 39, 48, 102, 108, 114, 120, 126, 132, 139]
+	# (as ondas 1 a 3 são de farme e não dobram).
+	assert_eq(quantidades, [30, 39, 48, 102, 108, 114, 120, 126, 132, 139] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a

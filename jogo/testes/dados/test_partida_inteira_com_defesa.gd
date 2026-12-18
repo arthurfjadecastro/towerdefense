@@ -496,12 +496,21 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# (infantaria −17% e arqueiro −10%, decisões do John). Passo, antes 10443, depois 10410; abates por fonte,
 	# antes "82, 319, 0, 137", depois "133, 263, 0, 142". O resto não muda (vitória com 20 vidas, herói sem
 	# abate nem queda, 6 evoluções).
-	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 10410)
-	assert_eq(p.vidas, 20)
-	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "133, 263, 0, 142")
-	assert_eq(r.abates_do_heroi, 0)
-	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "")
-	assert_eq(r.evolucoes_de_torre, 6)
+	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros em toda rota; as
+	# ondas 1 a 3 de farme e o dobro de inimigos da 4ª em diante; abate −40%; Aquiles com status dobrados).
+	# Decisão do John: enviar e registrar a âncora como está, e refazer o roteiro depois, a partir do jogo
+	# dele. O roteiro fixo, feito para os blocos de 5, não segura os pelotões: passa de vitória a derrota.
+	# Resultado, antes vitória no passo 10410, com 20 vidas e as 10 ondas, depois derrota no passo 3108, na
+	# 3ª onda; abates por fonte, antes "133, 263, 0, 142", depois "8, 10, 0, 28"; abates do herói, antes 0,
+	# depois 14; quedas do herói, antes 0, depois 1; vidas perdidas por onda, antes nenhuma, depois
+	# "0, 0, 14, 6" (a posição 0 é fora de onda: 14 na onda 2 e 6 na 3); evoluções de torre, antes 6,
+	# depois 3.
+	assert_eq(r.resultado, Partida.Estado.DERROTA)
+	assert_eq(r.passos, 3108)
+	assert_eq(p.vidas, 0)
+	assert_eq(p.ondas.iniciadas, 3)
+	assert_eq(r.valor_de("abates por fonte"), "8, 10, 0, 28")
+	assert_eq(r.abates_do_heroi, 14)
+	assert_eq(r.quedas_do_heroi, 1)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 14, 6")
+	assert_eq(r.evolucoes_de_torre, 3)

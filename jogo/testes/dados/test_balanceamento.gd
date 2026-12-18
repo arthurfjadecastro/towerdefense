@@ -91,9 +91,9 @@ func test_o_balanceamento_do_jogo() -> void:
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): abate 25% maior; antes 1,0 e 1,0,
 	# depois 1,25 e 1,25.
 	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões e muita comida sobrando): abate
-	# −60%; antes 1,25 e 1,25, depois 0,5 e 0,5.
-	assert_eq(b.comida_do_abate, 0.5)
-	assert_eq(b.ouro_do_abate, 0.5)
+	# −40%; antes 1,25 e 1,25, depois 0,75 e 0,75.
+	assert_eq(b.comida_do_abate, 0.75)
+	assert_eq(b.ouro_do_abate, 0.75)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
@@ -107,7 +107,8 @@ func test_o_catalogo_entrega_as_fichas_com_o_balanceamento() -> void:
 	assert_eq(base.ouro_por_abate, 12, "no arquivo, o valor base")
 	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%): antes 9 (12 x 0,75), depois 12.
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): antes 12, depois 15 (12 x 1,25).
-	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 15, "no jogo, 12 x 1,25")
+	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões, abate −40%): antes 15, depois 9 (12 x 0,75).
+	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 9, "no jogo, 12 x 0,75")
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1"), Catalogo.unidade(&"fraco_infantaria_1"),
 			"sempre a mesma ficha pronta")
 

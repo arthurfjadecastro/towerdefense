@@ -285,8 +285,12 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# antes "280.0, 660.0, 70.0, 0.0", depois "190.0, 840.0, 60.0, 0.0"; unidades perdidas por linha do
 	# inimigo, antes "2, 4, 2", depois "1, 6, 1". Vitória, 16 vidas, 9 abates e unidades perdidas por linha
 	# ("4, 2, 2") não mudam.
+	# Mudou em 18/12/2026, pedido de John (pelotões em falange): dentro do bloco, o corpo a corpo entra
+	# primeiro e os arqueiros depois (antes, na ordem da ficha da onda); abates por fonte, antes "4, 5, 0, 0",
+	# depois "3, 6, 0, 0"; dano por fonte, antes "190.0, 840.0, 60.0, 0.0", depois "180.0, 850.0, 60.0, 0.0".
+	# O resto não muda.
 	assert_eq(a.registro.passos, 1171)
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 5, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "190.0, 840.0, 60.0, 0.0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "180.0, 850.0, 60.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 6, 1")

@@ -235,11 +235,8 @@ func test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo() -> vo
 ## Ouro", depois 10% de 468 = 46,8 → 47 e 10% de 234 = 23,4 → 23.
 ## Mudou de novo em 12/12/2026, pedido do John (#264): o abate rende 18 e 9; antes "+47 Comida, +23
 ## Ouro", depois 10% de 702 = 70,2 → 70 e 10% de 351 = 35,1 → 35.
-## Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões, abate −60%): sem defesa, a onda 1 (60 inimigos)
-## tira as 20 vidas antes da janela da onda 2; antes a praia do catálogo, depois a praia de ensaio
-## (`FaseDeEnsaio`: as mesmas ondas e a mesma economia, com vidas que não acabam).
 func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mesmo() -> void:
-	var tela := await _montar(1920, FaseDeEnsaio.praia())
+	var tela := await _montar(1920)
 	var p := tela.partida
 	p.chamar_primeira_onda()
 	while p.em_curso() and p.recusa_de_pedir_onda() != Recusa.NENHUMA:
@@ -258,15 +255,15 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# antes +66 de Comida e +35 de Ouro, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
 	# Mudou em 17/12/2026, pedido de John (abate 25% maior): antes +94 de Comida e +47 de Ouro, depois +117
 	# e +59 (10% de 39 x 30 e de 39 x 15, 58,5 para cima).
-	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões, abate −60%): a onda 2 tem 78 inimigos de 12 e 6;
-	# antes +117 e +59, depois +94 e +47 (10% de 936 e de 468).
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +47 Ouro)")
+	# Mudou em 18/12/2026, pedido de John (abate −40%, 1,25 → 0,75): antes +117 e +59, depois +70 e +35
+	# (10% de 39 x 18 = 702 e de 39 x 9 = 351).
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+70 Comida, +35 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 94)
-	assert_eq(p.economia.ouro, ouro + 47)
+	assert_eq(p.economia.comida, comida + 70)
+	assert_eq(p.economia.ouro, ouro + 35)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o

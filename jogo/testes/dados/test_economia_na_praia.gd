@@ -38,13 +38,11 @@ func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
 
 
 ## Avança da primeira onda até o primeiro passo da janela de antecipação da onda 2.
-## Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões, abate −60%): sem defesa, os 60 inimigos da onda 1
-## tiram as 20 vidas antes da janela da onda 2, e o laço não tinha saída. Antes a praia do catálogo,
-## depois a praia de ensaio (`FaseDeEnsaio`: as mesmas ondas e a mesma economia, com vidas que não
-## acabam), e o laço para se a partida acabar.
 func _na_janela_da_onda_2() -> Partida:
-	var p := Partida.new(FaseDeEnsaio.sem_heroi(FaseDeEnsaio.praia()))
+	var p := _praia()
 	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
+	# Mudou em 18/12/2026 (pelotões em falange): o laço para se a partida acabar antes da janela, em vez
+	# de rodar para sempre; aí o teste falha dizendo por quê.
 	while p.em_curso() and p.recusa_de_pedir_onda() != Recusa.NENHUMA:
 		p.avancar_passo()
 	assert_true(p.em_curso(), "a partida corre na janela da onda 2")
@@ -89,17 +87,17 @@ func test_antecipar_paga_so_o_extra() -> void:
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): em abates, antes
 	# 936 e 468, depois 1170 (39 x 30) e 585 (39 x 15); o extra, antes 94 e 47, depois 117 e 59 (58,5); no
 	# meio da janela, antes 47 e 23, depois 59 (58,5) e 29 (29,25).
-	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões, abate −60%): a onda 2 são 78
-	# inimigos de nível 1 (52 infantarias e 26 arqueiros), 12 de Comida e 6 de Ouro cada; em abates, antes
-	# 1170 e 585, depois 936 e 468; o extra, antes 117 e 59, depois 94 (93,6) e 47 (46,8); no meio da
-	# janela, antes 59 e 29, depois 47 (46,8) e 23 (23,4).
-	assert_eq(onda.comida_em_abates(), 936)
-	assert_eq(onda.ouro_em_abates(), 468)
-	assert_eq([premio.comida, premio.ouro], [94, 47])
+	# Mudou em 18/12/2026, pedido de John (abate −40%, 1,25 → 0,75; a onda 2 é de farme e continua com 39
+	# inimigos de nível 1, agora 26 infantarias e 13 arqueiros): 18 de Comida e 9 de Ouro cada; em abates,
+	# antes 1170 e 585, depois 702 e 351; o extra, antes 117 e 59, depois 70 (70,2) e 35 (35,1); no meio da
+	# janela, antes 59 e 29, depois 35 (35,1) e 18 (17,55).
+	assert_eq(onda.comida_em_abates(), 702)
+	assert_eq(onda.ouro_em_abates(), 351)
+	assert_eq([premio.comida, premio.ouro], [70, 35])
 	for _i in janela / 2:
 		p.avancar_passo()
 	var no_meio := p.premio_de_antecipar_agora()
-	assert_eq([no_meio.comida, no_meio.ouro], [47, 23], "no meio da janela, metade do extra (5%)")
+	assert_eq([no_meio.comida, no_meio.ouro], [35, 18], "no meio da janela, metade do extra (5%)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)
