@@ -206,7 +206,11 @@ func test_atacante_de_outra_rota_nao_tira_a_unidade_da_rota() -> void:
 	_assert_tropa_parada_em(tropa, 19.0)
 
 
-func test_tropa_no_castelo_nao_contra_ataca() -> void:
+## Mudou em 18/12/2026, pedido de John (defesa do castelo): o arqueiro que invadiu a área do castelo ou
+## está na borda da rota tira a tropa inteira do castelo (`test_defesa_do_castelo.gd`); este, parado longe
+## na rota (s perto de 15, a borda começa em 17), continua não tirando. O teste não muda; antes
+## `test_tropa_no_castelo_nao_contra_ataca`.
+func test_tropa_no_castelo_nao_contra_ataca_o_arqueiro_longe_na_rota() -> void:
 	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2(0, -3)))
 	var arqueiro := _arqueiro_inimigo()
 	arqueiro.s = 13.0

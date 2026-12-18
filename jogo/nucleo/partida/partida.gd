@@ -118,6 +118,7 @@ func avancar_passo() -> void:
 	heroi.avancar()
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
+	_voltar_ao_castelo()
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -148,7 +149,19 @@ func _contra_atacar(chegaram: Array[Projetil]) -> void:
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
 		if atirador == null or not inimigos.has(atirador) or unidade == null:
 			continue
+		# No castelo (pedido do John, 18/12/2026): a tropa inteira sai contra o invasor.
+		if tropas.defender_o_castelo(unidade, atirador):
+			combate.soltar_tropa(tropas.por_id(unidade.tropa), inimigos)
+			continue
 		tropas.contra_atacar(unidade, atirador, inimigos)
+
+
+## A tropa que saiu do castelo atrás de um arqueiro invasor volta quando ele sai de campo (`Tropas`).
+func _voltar_ao_castelo() -> void:
+	var vivos: Dictionary = {}
+	for inimigo in inimigos:
+		vivos[inimigo.id] = true
+	tropas.voltar_ao_castelo(vivos)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:

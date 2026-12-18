@@ -3,6 +3,10 @@ extends RefCounted
 ## As tropas do jogador em campo, a última composição comprada e os presets (GDD §5.1 a §5.3), e o
 ## lugar e o passo de cada unidade no bloco (GDD §5.4). A tropa comprada defende o portão (#252).
 
+## Defesa do castelo (pedido do John, 18/12/2026): até quantos u antes do fim da rota o arqueiro inimigo
+## ainda está "na borda" dela e tira a tropa do castelo (`defender_o_castelo`).
+const BORDA_DA_ROTA := 3.0
+
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
@@ -48,6 +52,7 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	definir_ponto(tropa, _mapa.posicao_mais_proxima(ponto))
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = 0
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -73,6 +78,7 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	tropa.vaga = destino.vaga
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = destino.id
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -110,6 +116,7 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
 	tropa.alvo_da_ordem = inimigo.id
 	tropa.juntar_com = 0
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -135,6 +142,57 @@ func contra_atacar(unidade: Unidade, atirador: Inimigo, inimigos: Array[Inimigo]
 	unidade.contra_ataque = atirador.id
 	unidade.voltando = false
 	return true
+
+
+## Defesa do castelo (pedido do John, 18/12/2026): a tropa parada no castelo, atingida pelo arqueiro
+## `atirador` que invadiu a área do castelo ou está na borda da rota (a até `BORDA_DA_ROTA` u do fim dela),
+## sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar) e guarda o ponto para onde volta (`Tropa.volta_ao_castelo`). Não é ordem do jogador
+## e não conta no registro. Não sai: o herói (ele tem a regra dele), a tropa em marcha ou com junção
+## pendente, a que já saiu atrás de outro, a sem corpo a corpo vivo que bloqueie e a que tem unidade em luta
+## corpo a corpo (a defesa vem primeiro). A `unidade` atingida tem de estar viva. Devolve se ela saiu; quem
+## chama solta os vínculos dela (`Combate.soltar_tropa`).
+func defender_o_castelo(unidade: Unidade, atirador: Inimigo) -> bool:
+	var tropa := por_id(unidade.tropa)
+	if tropa == null or unidade.vida <= 0.0 or not tropa.ponto_de_defesa.esta_no_castelo() or tropa.e_heroi():
+		return false
+	if tropa.juntar_com != 0 or tropa.volta_ao_castelo != null or not esta_no_ponto(tropa):
+		return false
+	if atirador.fora_da_rota or atirador.s < _mapa.rotas[atirador.rota].comprimento - BORDA_DA_ROTA:
+		return false
+	var quem_bloqueia := false
+	for da_tropa in tropa.unidades:
+		if da_tropa.alvo != 0:
+			return false
+		if da_tropa.vida > 0.0 and da_tropa.ficha.e_corpo_a_corpo() and da_tropa.ficha.bloqueio >= 1:
+			quem_bloqueia = true
+	if not quem_bloqueia:
+		return false
+	var volta := tropa.ponto_de_defesa.copia()
+	var onde := Posicao.na_rota(atirador.rota, atirador.s)
+	if atirador.s > _mapa.rotas[atirador.rota].comprimento:
+		onde = _mapa.posicao_mais_proxima(_mapa.ponto_no_caminho(atirador.rota, atirador.s))
+	definir_ponto(tropa, onde)
+	tropa.alvo_da_ordem = atirador.id
+	tropa.volta_ao_castelo = volta
+	return true
+
+
+## Fim da defesa do castelo: a tropa que saiu atrás do arqueiro invasor volta ao ponto dela no castelo
+## quando ele não está mais em campo (`vivos`: os ids dos inimigos em campo) e nenhuma unidade dela está
+## em luta corpo a corpo. Sem ordem do jogador nem registro.
+func voltar_ao_castelo(vivos: Dictionary) -> void:
+	for tropa in em_campo:
+		if tropa.volta_ao_castelo == null or vivos.has(tropa.alvo_da_ordem):
+			continue
+		var em_luta := false
+		for unidade in tropa.unidades:
+			if unidade.alvo != 0:
+				em_luta = true
+		if em_luta:
+			continue
+		definir_ponto(tropa, tropa.volta_ao_castelo)
+		tropa.alvo_da_ordem = 0
+		tropa.volta_ao_castelo = null
 
 
 ## O arqueiro `inimigo`, em campo, vale como alvo do contra-ataque de uma unidade da `tropa` (#280): o ponto

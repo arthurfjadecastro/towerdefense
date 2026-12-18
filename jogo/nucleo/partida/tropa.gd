@@ -18,6 +18,10 @@ var alvo_da_ordem := 0
 ## Id da tropa com que esta vai se juntar (#264); 0 = nenhuma. Ao chegar ao ponto dela, as unidades
 ## desta passam para ela (`Tropas.juntar_as_que_chegaram`). Sai com outra ordem.
 var juntar_com := 0
+## Defesa do castelo (pedido do John, 18/12/2026): o ponto no castelo de onde a tropa saiu inteira atrás
+## de um arqueiro invasor (`Tropas.defender_o_castelo`); com ele morto ou fora de campo e a luta acabada,
+## ela volta para cá (`Tropas.voltar_ao_castelo`). Nulo = nenhuma. Sai com qualquer ordem do jogador.
+var volta_ao_castelo: Posicao = null
 
 
 ## A tropa do herói (#277): ele sozinho.
