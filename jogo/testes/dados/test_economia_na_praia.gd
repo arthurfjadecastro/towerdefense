@@ -91,13 +91,16 @@ func test_antecipar_paga_so_o_extra() -> void:
 	# inimigos de nível 1, agora 26 infantarias e 13 arqueiros): 18 de Comida e 9 de Ouro cada; em abates,
 	# antes 1170 e 585, depois 702 e 351; o extra, antes 117 e 59, depois 70 (70,2) e 35 (35,1); no meio da
 	# janela, antes 59 e 29, depois 35 (35,1) e 18 (17,55).
-	assert_eq(onda.comida_em_abates(), 702)
-	assert_eq(onda.ouro_em_abates(), 351)
-	assert_eq([premio.comida, premio.ouro], [70, 35])
+	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): o abate volta a 30 e 15; em
+	# abates, antes 702 e 351, depois 1170 e 585; o extra, antes 70 e 35, depois 117 e 59; no meio, antes 35
+	# e 18, depois 59 e 29.
+	assert_eq(onda.comida_em_abates(), 1170)
+	assert_eq(onda.ouro_em_abates(), 585)
+	assert_eq([premio.comida, premio.ouro], [117, 59])
 	for _i in janela / 2:
 		p.avancar_passo()
 	var no_meio := p.premio_de_antecipar_agora()
-	assert_eq([no_meio.comida, no_meio.ouro], [35, 18], "no meio da janela, metade do extra (5%)")
+	assert_eq([no_meio.comida, no_meio.ouro], [59, 29], "no meio da janela, metade do extra (5%)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)

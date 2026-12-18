@@ -226,7 +226,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões e muita comida sobrando): abate
 	# −40% (1,25 → 0,75); antes 30 e 15, 34 e 19, 38 e 19; depois 18 e 9, 21 e 12 (20,25 e 11,25), 23 e 12
 	# (22,5 e 11,25).
-	var por_nivel := { 1: [18, 9], 2: [21, 12], 3: [23, 12] }
+	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes 18 e 9, 21 e 12, 23 e 12;
+	# depois de volta a 30 e 15, 34 e 19, 38 e 19.
+	var por_nivel := { 1: [30, 15], 2: [34, 19], 3: [38, 19] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
