@@ -528,12 +528,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# antes 10, depois 6; abates por fonte, antes "120, 381, 0, 220", depois "56, 59, 0, 106"; abates do
 	# herói, antes 7, depois 5; vidas perdidas por onda, antes 1 na onda 9 e 14 na 10, depois 6 na onda 4
 	# e 14 na 5. Quedas do herói (0) e evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): continua derrota, mais tarde; passo, antes 5226, depois 6707; ondas, antes 6, depois 7; abates
+	# por fonte, antes "56, 59, 0, 106", depois "78, 115, 0, 152"; abates do herói, antes 5, depois 11;
+	# quedas do herói, antes 0, depois 1; vidas perdidas por onda, antes 6 na onda 4 e 14 na 5, depois 3 na
+	# 5, 10 na 6 e 7 na 7. Vidas (0) e evoluções de torre (6) não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 5226)
+	assert_eq(r.passos, 6707)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 6)
-	assert_eq(r.valor_de("abates por fonte"), "56, 59, 0, 106")
-	assert_eq(r.abates_do_heroi, 5)
-	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 6, 14")
+	assert_eq(p.ondas.iniciadas, 7)
+	assert_eq(r.valor_de("abates por fonte"), "78, 115, 0, 152")
+	assert_eq(r.abates_do_heroi, 11)
+	assert_eq(r.quedas_do_heroi, 1)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 3, 10, 7")
 	assert_eq(r.evolucoes_de_torre, 6)
