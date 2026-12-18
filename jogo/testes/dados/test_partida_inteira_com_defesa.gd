@@ -523,12 +523,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# fonte, antes "33, 34, 0, 85", depois "120, 381, 0, 220"; abates do herói, antes 18, depois 7; vidas
 	# perdidas por onda, antes "0, 0, 0, 0, 20", depois 1 na onda 9 e 14 na 10. Quedas do herói (0) e
 	# evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda). O roteiro fixo compra o mesmo com menos renda e perde mais cedo (o John, jogando, venceu com
+	# 20 vidas e sobra na 093d184): passo, antes 10741, depois 5226; vidas, antes 5, depois 0; ondas,
+	# antes 10, depois 6; abates por fonte, antes "120, 381, 0, 220", depois "56, 59, 0, 106"; abates do
+	# herói, antes 7, depois 5; vidas perdidas por onda, antes 1 na onda 9 e 14 na 10, depois 6 na onda 4
+	# e 14 na 5. Quedas do herói (0) e evoluções de torre (6) não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 10741)
-	assert_eq(p.vidas, 5)
-	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "120, 381, 0, 220")
-	assert_eq(r.abates_do_heroi, 7)
+	assert_eq(r.passos, 5226)
+	assert_eq(p.vidas, 0)
+	assert_eq(p.ondas.iniciadas, 6)
+	assert_eq(r.valor_de("abates por fonte"), "56, 59, 0, 106")
+	assert_eq(r.abates_do_heroi, 5)
 	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 14")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 6, 14")
 	assert_eq(r.evolucoes_de_torre, 6)

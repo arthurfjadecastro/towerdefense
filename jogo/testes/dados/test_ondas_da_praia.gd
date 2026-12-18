@@ -15,6 +15,7 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): as rotas
 ## da onda 10 têm 37, 37 e 30 inimigos, 3 pelotões nas de 37; antes 45 s, depois 2 × 60 / 3 = 40 s.
 ## Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5; 4 pelotões nas rotas de 37: antes 40 s, depois 3 × 60 / 4 = 45 s.
+## Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): pelotões de até 12; as rotas de 37 continuam com 4 pelotões (45 s).
 const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 60.0 / 4
 
 var ficha: FichaFase
@@ -96,22 +97,24 @@ func test_cada_grupo_e_valido() -> void:
 # Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): antes blocos de até 5, depois pelotões de até 20.
 # Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes até 20, depois até 15.
 # Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5: antes até 15, depois até 10.
-func test_ondas_sem_problemas_e_pelotoes_de_ate_10() -> void:
+# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes até 10, depois até 12.
+func test_ondas_sem_problemas_e_pelotoes_de_ate_12() -> void:
 	assert_eq(ficha.problemas(), PackedStringArray())
-	assert_eq(ficha.tamanho_do_bloco, 10)
+	assert_eq(ficha.tamanho_do_bloco, 12)
 	assert_eq(ficha.unidades_por_fileira, 5, "a falange em fileiras de 5")
 
 
 ## Pedido do John (18/12/2026): os inimigos chegam em pelotões.
 ## Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes de 15 a 20, depois de 10 a 15.
 ## Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5: antes de 10 a 15, depois de 6 a 10.
-func test_todo_pelotao_da_praia_tem_de_6_a_10_inimigos() -> void:
+## Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes de 6 a 10, depois de 7 a 12.
+func test_todo_pelotao_da_praia_tem_de_7_a_12_inimigos() -> void:
 	for n in ficha.ondas.size():
 		for bloco in _blocos(ficha.ondas[n]):
 			var quantos := 0
 			for parte in bloco.partes:
 				quantos += parte.quantidade
-			assert_between(quantos, 6, 10, "onda %d, rota %d, %.0f s" % [n + 1, bloco.rota, bloco.instante])
+			assert_between(quantos, 7, 12, "onda %d, rota %d, %.0f s" % [n + 1, bloco.rota, bloco.instante])
 
 
 ## Pedido do John (18/12/2026): em toda rota de toda onda, infantaria ou cavalaria na frente e
@@ -198,16 +201,17 @@ func test_os_blocos_da_onda_3() -> void:
 	var onda := ficha.ondas[2]
 	var blocos := _blocos(onda)
 	var centro := Blocos.da_rota(blocos, 1)
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): o centro em 3 pelotões de 11 (3 ou 4 arqueiros), a cada 20 s; antes 4 de 8 ou 9, a cada 15 s.
+	# A rota C continua em 2 pelotões de 8 e 7.
 	var tamanhos := Blocos.quantidades(centro)
-	assert_eq(tamanhos.size(), 4)
-	assert_eq(Blocos.instantes(centro), [0.0, 15.0, 30.0, 45.0] as Array[float])
+	assert_eq(tamanhos, [11, 11, 11] as Array[int])
+	assert_eq(Blocos.instantes(centro), [0.0, 20.0, 40.0] as Array[float])
 	var infantarias := Blocos.do_grupo_por_bloco(centro, 0)
 	var arqueiros := Blocos.do_grupo_por_bloco(centro, 1)
-	for j in 4:
-		assert_between(tamanhos[j], 8, 9, "o pelotão %d" % j)
+	for j in 3:
 		assert_eq(infantarias[j] + arqueiros[j], tamanhos[j])
-		assert_between(arqueiros[j], 2, 3, "os arqueiros do pelotão %d" % j)
-	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0, 1.0] as Array[float])
+		assert_between(arqueiros[j], 3, 4, "os arqueiros do pelotão %d" % j)
+	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0] as Array[float])
 	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)

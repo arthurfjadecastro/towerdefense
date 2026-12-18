@@ -260,13 +260,14 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# Mudou em 18/12/2026, pedido de John (abate −40%, 1,25 → 0,75): antes +117 e +59, depois +70 e +35
 	# (10% de 39 x 18 = 702 e de 39 x 9 = 351).
 	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes +70 e +35, depois +117 e +59.
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+117 Comida, +59 Ouro)")
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes +117 e +59, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +47 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 117)
-	assert_eq(p.economia.ouro, ouro + 59)
+	assert_eq(p.economia.comida, comida + 94)
+	assert_eq(p.economia.ouro, ouro + 47)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
