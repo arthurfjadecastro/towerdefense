@@ -39,8 +39,12 @@ func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
 
 
 ## Avança da primeira onda até o primeiro passo da janela de antecipação da onda 2.
+## Mudou de novo em 18/12/2026, decisão do Claude a pedido do John (pelotões de até 10): com pelotões
+## menores a onda 1 chega antes e, sem defesa, a partida acabava antes do meio da janela da onda 2;
+## antes a praia com as vidas dela, depois a de ensaio (`FaseDeEnsaio.praia`, vidas que não se esgotam
+## e sem força por onda, que a praia já não tem). A economia é a mesma da fase real.
 func _na_janela_da_onda_2() -> Partida:
-	var p := _praia()
+	var p := Partida.new(FaseDeEnsaio.sem_heroi(FaseDeEnsaio.praia()))
 	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
 	# Mudou em 18/12/2026 (pelotões em falange): o laço para se a partida acabar antes da janela, em vez
 	# de rodar para sempre; aí o teste falha dizendo por quê.

@@ -515,12 +515,20 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# "28, 23, 0, 65", depois "33, 34, 0, 85"; abates do herói, antes 17, depois 18; quedas do herói, antes 1,
 	# depois 0; vidas perdidas por onda, antes "0, 0, 0, 8, 12", depois "0, 0, 0, 0, 20" (as 20 na onda 4).
 	# Evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito
+	# difícil, mas quero uma falange mesmo que menor"): 1,5× de inimigos da 4ª onda em diante (antes o
+	# dobro), sem a força de +2% por onda e pelotões de até 10, em 2 fileiras de 5 (antes até 15).
+	# Continua derrota, mas só no fim: o Aquiles chega ao portão na 10ª onda, com 5 vidas sobrando.
+	# Passo, antes 4603, depois 10741; vidas, antes 0, depois 5; ondas, antes 5, depois 10; abates por
+	# fonte, antes "33, 34, 0, 85", depois "120, 381, 0, 220"; abates do herói, antes 18, depois 7; vidas
+	# perdidas por onda, antes "0, 0, 0, 0, 20", depois 1 na onda 9 e 14 na 10. Quedas do herói (0) e
+	# evoluções de torre (6) não mudam.
 	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 4603)
-	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 5)
-	assert_eq(r.valor_de("abates por fonte"), "33, 34, 0, 85")
-	assert_eq(r.abates_do_heroi, 18)
+	assert_eq(r.passos, 10741)
+	assert_eq(p.vidas, 5)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "120, 381, 0, 220")
+	assert_eq(r.abates_do_heroi, 7)
 	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 20")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 14")
 	assert_eq(r.evolucoes_de_torre, 6)

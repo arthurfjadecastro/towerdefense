@@ -64,7 +64,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros; abate −40%): a onda 1, em dois pelotões de 15,
 	# passa pelas duas tropas e tira as 20 vidas antes do fim do roteiro; antes o roteiro ia até o passo
 	# 1500, depois a partida acaba em derrota no passo 1218.
-	assert_eq(a.relogio.passo, 1218)
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): passo, antes 1218, depois 1418.
+	assert_eq(a.relogio.passo, 1418)
 	assert_gt(a.registro.abates, 0)
 	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
 	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
@@ -151,12 +152,14 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 22
 	# ("16, 6, 0, 0"), depois 21 ("15, 6, 0, 0"); atacaram sem bloqueio por onda, antes "0, 12", depois
 	# "0, 8". Vidas (20) e perdas ("6, 4, 0") não mudam.
-	assert_eq(a.registro.abates, 3)
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): abates, antes 3 ("3, 0, 0, 0"), depois 10 ("7, 3, 0, 0"); atacaram sem bloqueio por onda,
+	# antes "0, 10", depois "0, 9". Vidas (0) e perdas ("6, 4, 0") não mudam.
+	assert_eq(a.registro.abates, 10)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
 	# "2, 1, 0, 0", depois "3, 0, 0, 0".
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 0, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "7, 3, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 10")
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -185,11 +188,13 @@ func _praia_com_tres_e_tres() -> Partida:
 # tropa de 6 antes de os arqueiros abaterem; antes o teste conferia que os arqueiros abatiam (mais de 0),
 # depois confere que não abatem (0). Antes
 # `test_praia_com_tres_infantarias_e_tres_arqueiros_os_arqueiros_abatem_e_e_reproduzivel`.
+# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): com pelotões menores os arqueiros voltam a abater; antes conferia 0, depois volta a
+# conferir mais de 0, como antes da falange.
 func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	var a := _praia_com_tres_e_tres()
 	var b := _praia_com_tres_e_tres()
 	assert_ne(a.estado, Partida.Estado.EM_CURSO)
-	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 0)
+	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 0)
 	# Âncoras de regressão, tiradas da execução na N9b: mudam com qualquer regra do combate, das
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
@@ -248,9 +253,10 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# o arqueiro a −20% (7,0) os arqueiros não abatiam ninguém; o John decidiu −10% só no arqueiro (7,9).
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros; abate −40%): derrota mais cedo, passo, antes
 	# 1408, depois 1208; abates, antes 4 ("1, 3, 0, 0"), depois nenhum. As perdas não mudam.
-	assert_eq(a.registro.passos, 1208)
-	assert_eq(a.registro.abates, 0)
-	assert_eq(a.registro.valor_de("abates por fonte"), "0, 0, 0, 0")
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): passo, antes 1208, depois 1408; abates, antes nenhum, depois 1 ("0, 1, 0, 0").
+	assert_eq(a.registro.passos, 1408)
+	assert_eq(a.registro.abates, 1)
+	assert_eq(a.registro.valor_de("abates por fonte"), "0, 1, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
@@ -355,10 +361,11 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros; abate −40%): abates, antes 16, depois 4;
 	# chegadas por rota, antes "5, 10, 5", depois "0, 20, 0"; derrota mais cedo, antes no passo 1839,
 	# depois no 1426. Continuam chegando no passo 486, sem parar.
-	assert_eq(pa.registro.abates, 4)
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): abates, antes 4, depois 10; derrota mais tarde, antes no passo 1426, depois no 1513.
+	assert_eq(pa.registro.abates, 10)
 	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 20, 0")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
-	assert_eq(pa.registro.passos, 1426)
+	assert_eq(pa.registro.passos, 1513)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -442,7 +449,9 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros; abate −40%): passo, antes 1836, depois 1218;
 	# abates, antes 14, depois 4; dano da torre, antes 1910,2, depois 585,5; chegadas por rota, antes
 	# "0, 18, 5", depois "0, 21, 0" (a derrota vem ainda na onda 1).
-	assert_eq(a.relogio.passo, 1218)
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): passo, antes 1218, depois 1418; abates, antes 4, depois 6; dano da torre, antes 695,9,
+	# depois 936,5; chegadas por rota, antes "0, 21, 0", depois "0, 24, 0".
+	assert_eq(a.relogio.passo, 1418)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -456,11 +465,11 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# dia foram desfeitos), inimigos 2% mais fortes por onda (antes 3%) e Comida do abate +5% por onda a
 	# partir da 4ª.
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
-	assert_eq(a.registro.abates, 4)
+	assert_eq(a.registro.abates, 6)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 695.9")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 21, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 936.5")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 24, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
