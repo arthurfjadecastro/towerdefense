@@ -98,43 +98,43 @@ grupos = Array[ExtResource("grupo")]([SubResource("o3_r1_g0"), SubResource("o3_r
 [sub_resource type="Resource" id="o4_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 24
+quantidade = 18
 rota = 0
 
 [sub_resource type="Resource" id="o4_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf2")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o4_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o4_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 20
+quantidade = 15
 rota = 1
 
 [sub_resource type="Resource" id="o4_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 19
+quantidade = 14
 rota = 1
 
 [sub_resource type="Resource" id="o4_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav1")
-quantidade = 10
+quantidade = 8
 rota = 2
 
 [sub_resource type="Resource" id="o4_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 5
+quantidade = 4
 rota = 2
 
 [sub_resource type="Resource" id="onda_4"]
@@ -144,37 +144,37 @@ grupos = Array[ExtResource("grupo")]([SubResource("o4_r0_g0"), SubResource("o4_r
 [sub_resource type="Resource" id="o5_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav1")
-quantidade = 24
+quantidade = 18
 rota = 0
 
 [sub_resource type="Resource" id="o5_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o5_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf2")
-quantidade = 24
+quantidade = 18
 rota = 1
 
 [sub_resource type="Resource" id="o5_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o5_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 24
+quantidade = 18
 rota = 2
 
 [sub_resource type="Resource" id="o5_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 2
 
 [sub_resource type="Resource" id="onda_5"]
@@ -184,43 +184,43 @@ grupos = Array[ExtResource("grupo")]([SubResource("o5_r0_g0"), SubResource("o5_r
 [sub_resource type="Resource" id="o6_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 18
+quantidade = 14
 rota = 0
 
 [sub_resource type="Resource" id="o6_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf2")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o6_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 10
+quantidade = 8
 rota = 0
 
 [sub_resource type="Resource" id="o6_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 20
+quantidade = 15
 rota = 1
 
 [sub_resource type="Resource" id="o6_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 16
+quantidade = 12
 rota = 1
 
 [sub_resource type="Resource" id="o6_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav2")
-quantidade = 24
+quantidade = 18
 rota = 2
 
 [sub_resource type="Resource" id="o6_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 14
+quantidade = 10
 rota = 2
 
 [sub_resource type="Resource" id="onda_6"]
@@ -230,55 +230,55 @@ grupos = Array[ExtResource("grupo")]([SubResource("o6_r0_g0"), SubResource("o6_r
 [sub_resource type="Resource" id="o7_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 24
+quantidade = 18
 rota = 0
 
 [sub_resource type="Resource" id="o7_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq2")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o7_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 4
+quantidade = 3
 rota = 0
 
 [sub_resource type="Resource" id="o7_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf3")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o7_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 16
+quantidade = 12
 rota = 1
 
 [sub_resource type="Resource" id="o7_r1_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o7_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav1")
-quantidade = 16
+quantidade = 12
 rota = 2
 
 [sub_resource type="Resource" id="o7_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav2")
-quantidade = 12
+quantidade = 9
 rota = 2
 
 [sub_resource type="Resource" id="o7_r2_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 2
 
 [sub_resource type="Resource" id="onda_7"]
@@ -288,49 +288,49 @@ grupos = Array[ExtResource("grupo")]([SubResource("o7_r0_g0"), SubResource("o7_r
 [sub_resource type="Resource" id="o8_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 16
+quantidade = 12
 rota = 0
 
 [sub_resource type="Resource" id="o8_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf2")
-quantidade = 18
+quantidade = 14
 rota = 0
 
 [sub_resource type="Resource" id="o8_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 6
+quantidade = 4
 rota = 0
 
 [sub_resource type="Resource" id="o8_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav3")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o8_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 14
+quantidade = 10
 rota = 1
 
 [sub_resource type="Resource" id="o8_r1_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 14
+quantidade = 10
 rota = 1
 
 [sub_resource type="Resource" id="o8_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 28
+quantidade = 21
 rota = 2
 
 [sub_resource type="Resource" id="o8_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq2")
-quantidade = 18
+quantidade = 14
 rota = 2
 
 [sub_resource type="Resource" id="onda_8"]
@@ -340,49 +340,49 @@ grupos = Array[ExtResource("grupo")]([SubResource("o8_r0_g0"), SubResource("o8_r
 [sub_resource type="Resource" id="o9_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav1")
-quantidade = 20
+quantidade = 16
 rota = 0
 
 [sub_resource type="Resource" id="o9_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav2")
-quantidade = 18
+quantidade = 12
 rota = 0
 
 [sub_resource type="Resource" id="o9_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 10
+quantidade = 8
 rota = 0
 
 [sub_resource type="Resource" id="o9_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf3")
-quantidade = 18
+quantidade = 14
 rota = 1
 
 [sub_resource type="Resource" id="o9_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 20
+quantidade = 14
 rota = 1
 
 [sub_resource type="Resource" id="o9_r1_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 10
+quantidade = 8
 rota = 1
 
 [sub_resource type="Resource" id="o9_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 18
+quantidade = 13
 rota = 2
 
 [sub_resource type="Resource" id="o9_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq2")
-quantidade = 18
+quantidade = 14
 rota = 2
 
 [sub_resource type="Resource" id="onda_9"]
@@ -392,49 +392,49 @@ grupos = Array[ExtResource("grupo")]([SubResource("o9_r0_g0"), SubResource("o9_r
 [sub_resource type="Resource" id="o10_r0_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf2")
-quantidade = 18
+quantidade = 14
 rota = 0
 
 [sub_resource type="Resource" id="o10_r0_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf3")
-quantidade = 6
+quantidade = 4
 rota = 0
 
 [sub_resource type="Resource" id="o10_r0_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 14
+quantidade = 10
 rota = 0
 
 [sub_resource type="Resource" id="o10_r0_g3"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 0
 
 [sub_resource type="Resource" id="o10_r1_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav3")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o10_r1_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav1")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o10_r1_g2"]
 script = ExtResource("grupo")
 inimigo = ExtResource("cav2")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o10_r1_g3"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq1")
-quantidade = 12
+quantidade = 9
 rota = 1
 
 [sub_resource type="Resource" id="o10_r1_g4"]
@@ -446,13 +446,13 @@ rota = 1
 [sub_resource type="Resource" id="o10_r2_g0"]
 script = ExtResource("grupo")
 inimigo = ExtResource("inf1")
-quantidade = 22
+quantidade = 16
 rota = 2
 
 [sub_resource type="Resource" id="o10_r2_g1"]
 script = ExtResource("grupo")
 inimigo = ExtResource("arq2")
-quantidade = 18
+quantidade = 14
 rota = 2
 
 [sub_resource type="Resource" id="onda_10"]

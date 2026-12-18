@@ -12,7 +12,9 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## depois do começo); antes 48 s, depois 40 s.
 ## Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): 4 pelotões nas rotas de
 ## 50 e 49; antes 40 s, depois 3 × 60 / 4 = 45 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 60.0 / 4
+## Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): as rotas
+## da onda 10 têm 37, 37 e 30 inimigos, 3 pelotões nas de 37; antes 45 s, depois 2 × 60 / 3 = 40 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 2 * 60.0 / 3
 
 var ficha: FichaFase
 
@@ -67,9 +69,13 @@ func test_orcamento_de_cada_onda() -> void:
 		# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro do orçamento;
 		# antes 3 × (10 + 3 por onda), de 30 a 111; depois as ondas 1 a 3 continuam (ondas de farme, decisão
 		# do John) e da 4ª em diante 6 × (10 + 3 por onda), de 114 a 222.
-		var vezes := 3 if n <= 3 else 6
-		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, vezes * (10 + 3 * (n - 1)), "pontos da onda %d" % n)
-	assert_eq(ficha.ondas[9].pontos(), 225, "a onda 10 com Aquiles")
+		# Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): da 4ª
+		# em diante, 4,5 × (10 + 3 por onda), arredondado ao inteiro de uma divisão em grupos inteiros; antes
+		# 114 a 222, depois 86 a 166.
+		var pontos := [30, 39, 48, 86, 99, 113, 126, 140, 153, 166]
+		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
+		assert_almost_eq(float(pontos[n - 1]), (3.0 if n <= 3 else 4.5) * (10 + 3 * (n - 1)), 1.0, "perto da conta, onda %d" % n)
+	assert_eq(ficha.ondas[9].pontos(), 169, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -148,7 +154,8 @@ func test_total_de_inimigos() -> void:
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro de cada onda;
 	# antes 538, depois 958 (as ondas 1 a 3, de farme, continuam com 117; da 4ª à 10ª os comuns, 420,
 	# dobram para 840, e o Aquiles continua um só).
-	assert_eq(total, 958)
+	# Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): antes 958, depois 748.
+	assert_eq(total, 748)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -251,7 +258,9 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, o dobro de inimigos, infantaria ou cavalaria com arqueiros em toda rota): o dobro;
 	# antes [30, 39, 48, 51, 54, 57, 60, 63, 66, 70], depois [30, 39, 48, 102, 108, 114, 120, 126, 132, 139]
 	# (as ondas 1 a 3 são de farme e não dobram).
-	assert_eq(quantidades, [30, 39, 48, 102, 108, 114, 120, 126, 132, 139] as Array[int])
+	# Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): antes
+	# [30, 39, 48, 102, 108, 114, 120, 126, 132, 139], depois [30, 39, 48, 77, 81, 86, 90, 94, 99, 104].
+	assert_eq(quantidades, [30, 39, 48, 77, 81, 86, 90, 94, 99, 104] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a
