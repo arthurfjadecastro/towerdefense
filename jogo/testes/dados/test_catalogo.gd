@@ -165,7 +165,10 @@ func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): o ataque de toda
 	# torre vezes 1,2 (`ataque_da_torre` do balanceamento); antes 11,25, 14,25 e 14,25, depois 13,5, 17,1 e
 	# 17,1. Raio, flechas e intervalo não mudam.
-	var esperado := [[13.5, 6.75, 2], [17.1, 7.875, 2], [17.1, 7.875, 3]]
+	# Mudou em 18/12/2026, pedido de John (a catapulta combinada mata demais e a torre de flechas fica inútil; cada uma com um papel: a de flechas caça o mais forte, com +40% de dano, e a catapulta fica para a massa, com área −25%): o ataque da ficha vezes 1,4 (11,25 → 15,75 e 14,25 → 19,95); no jogo, antes 13,5, 17,1 e 17,1,
+	# depois 18,9, 23,94 e 23,94.
+	# Mudou em 18/12/2026, pedido de John ("inverter o raio delas, a torre de flechas passa a ter o raio maior"): o raio, antes 6,75, 7,875 e 7,875 (hoje o da catapulta), depois 10,5, 11,25 e 12,0 (o dela antes).
+	var esperado := [[18.9, 10.5, 2], [23.94, 11.25, 2], [23.94, 12.0, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
@@ -272,9 +275,12 @@ func test_catapulta_com_os_numeros_aprovados() -> void:
 	var esperado := [
 		# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): o dano da
 		# catapulta vezes 1,2 (`ataque_da_torre`); antes 5, 6 e 7, depois 6, 7,2 e 8,4.
-		[0, 6.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
-		[225, 7.2, 1.75, 2.3, 11.25, 3.5, 1, 0],
-		[400, 8.4, 2.0, 2.1, 12.0, 3.5, 2, 2],
+		# Mudou em 18/12/2026, pedido de John (a catapulta combinada mata demais e a torre de flechas fica inútil; cada uma com um papel: a de flechas caça o mais forte, com +40% de dano, e a catapulta fica para a massa, com área −25%): área antes 1,5, 1,75 e 2,0, depois 1,125, 1,3125 e 1,5.
+		# Mudou em 18/12/2026, pedido de John ("inverter o raio delas, a torre de flechas passa a ter o raio maior"): o raio, antes 10,5, 11,25 e 12,0, depois 6,75, 7,875 e 7,875 (o da torre de flechas antes); o
+		# raio interno (3,5) não muda.
+		[0, 6.0, 1.125, 2.5, 6.75, 3.5, 1, 0],
+		[225, 7.2, 1.3125, 2.3, 7.875, 3.5, 1, 0],
+		[400, 8.4, 1.5, 2.1, 7.875, 3.5, 2, 2],
 	]
 	assert_eq(catapulta.niveis.size(), 3)
 	for n in esperado.size():

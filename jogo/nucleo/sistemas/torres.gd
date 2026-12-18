@@ -153,7 +153,8 @@ func _lancar(torre: Torre, indices: IndicesDoPasso) -> void:
 	_pedras.lancar(torre.pos, _mapa.ponto_do(alvo), nivel.ataque_por_flecha, nivel.area, passos)
 
 
-## Trava de alvo (GDD §9, ao pé da letra), antes do movimento. A mira de cada torre perde quem
+## Trava de alvo (GDD §9, ao pé da letra), antes do movimento. A torre de flechas, depois da trava,
+## troca para um mais forte que esteja na mira (`_o_mais_forte`); a catapulta fica só na trava. A mira de cada torre perde quem
 ## morreu, chegou ao castelo ou saiu do raio e ganha, no fim, quem entrou (no mesmo passo, menor
 ## id primeiro). Sem alvo, ou com o alvo morto, a torre trava no primeiro da mira; com o alvo vivo
 ## fora do raio, no mais próximo dentro dele; com o alvo vivo no raio, não troca, nem bloqueado.
@@ -164,14 +165,18 @@ func escolher_alvos(inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		if inimigo.vida > 0.0:
 			_pontos[inimigo.id] = _mapa.ponto_do(inimigo)
+	var por_id: Dictionary = {}
+	for inimigo in inimigos:
+		por_id[inimigo.id] = inimigo
 	for torre in construidas:
 		_atualizar_mira(torre, inimigos)
-		if _distancias.has(torre.alvo):
-			continue
-		if _pontos.has(torre.alvo):
-			torre.alvo = _mais_proximo(torre.na_mira, _distancias)
-		else:
-			torre.alvo = torre.na_mira[0] if not torre.na_mira.is_empty() else 0
+		if not _distancias.has(torre.alvo):
+			if _pontos.has(torre.alvo):
+				torre.alvo = _mais_proximo(torre.na_mira, _distancias)
+			else:
+				torre.alvo = torre.na_mira[0] if not torre.na_mira.is_empty() else 0
+		if not torre.ficha.lanca_pedras():
+			torre.alvo = _o_mais_forte(torre.alvo, torre.na_mira, por_id)
 
 
 ## O raio é medido em linha reta do ponto da torre (decidido no #65): ela alcança outra rota. Deixa em
@@ -198,6 +203,20 @@ func _atualizar_mira(torre: Torre, inimigos: Array[Inimigo]) -> void:
 	for inimigo in inimigos:
 		if _distancias.has(inimigo.id) and not _ja_estavam.has(inimigo.id):
 			mira.append(inimigo.id)
+
+
+## A torre de flechas caça o mais forte (pedido do John, 18/12/2026): o inimigo da mira de mais vida
+## máxima. O `alvo` da trava fica se nenhum outro for mais forte que ele (entre iguais vale a trava);
+## senão, o mais forte que entrou primeiro na mira.
+static func _o_mais_forte(alvo: int, na_mira: Array[int], por_id: Dictionary) -> int:
+	var escolhido := alvo
+	var maior: float = por_id[alvo].vida_maxima if por_id.has(alvo) and na_mira.has(alvo) else -INF
+	for id in na_mira:
+		var inimigo: Inimigo = por_id[id]
+		if inimigo.vida_maxima > maior:
+			escolhido = id
+			maior = inimigo.vida_maxima
+	return escolhido
 
 
 ## O id mais próximo da torre entre os da mira; empate, menor id. 0 se a mira está vazia.

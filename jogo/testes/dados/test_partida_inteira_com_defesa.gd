@@ -532,12 +532,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# por fonte, antes "56, 59, 0, 106", depois "78, 115, 0, 152"; abates do herói, antes 5, depois 11;
 	# quedas do herói, antes 0, depois 1; vidas perdidas por onda, antes 6 na onda 4 e 14 na 5, depois 3 na
 	# 5, 10 na 6 e 7 na 7. Vidas (0) e evoluções de torre (6) não mudam.
-	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 6707)
-	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 7)
-	assert_eq(r.valor_de("abates por fonte"), "78, 115, 0, 152")
-	assert_eq(r.abates_do_heroi, 11)
-	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 3, 10, 7")
+	# Mudou em 18/12/2026, pedido de John (cada torre com um papel: a de flechas caça o mais forte, com +40% de dano e o raio que era da catapulta; a catapulta com área −25% e o raio que era da torre de flechas). O roteiro só constrói torres de flechas, e elas passam a alcançar e ferir bem mais: passa de
+	# derrota a vitória. Resultado, antes derrota no passo 6707, na 7ª onda, depois vitória no passo 10531,
+	# com as 10 ondas e 20 vidas; abates por fonte, antes "78, 115, 0, 152", depois "112, 338, 0, 298";
+	# abates do herói, antes 11, depois 0; quedas do herói, antes 1, depois 0; vidas perdidas por onda,
+	# antes 3 na onda 5, 10 na 6 e 7 na 7, depois nenhuma. Evoluções de torre (6) não mudam.
+	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	assert_eq(r.passos, 10531)
+	assert_eq(p.vidas, 20)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "112, 338, 0, 298")
+	assert_eq(r.abates_do_heroi, 0)
+	assert_eq(r.quedas_do_heroi, 0)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "")
 	assert_eq(r.evolucoes_de_torre, 6)
