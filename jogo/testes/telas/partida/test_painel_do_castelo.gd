@@ -111,11 +111,13 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	# depois "Infantaria\n70 de Comida\n...".
 	# Mudou em 17/12/2026, pedido de John (ataque das tropas −20%): antes Atq 18, 9 e 21, depois 15, 8 e 17
 	# (15,0, 7,9 e 16,6 arredondados; infantaria com −17% e arqueiro com −10%, decisões do John).
-	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 20")
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Def antes 20, 0 e 25,
+	# depois 24, 0 e 30.
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 24")
 	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 8 · Def 0")
-	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 17 · Def 25")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 17 · Def 30")
 	for i in 3:
-		var numeros := [[180, 15, 20], [81, 8, 0], [256, 17, 25]][i] as Array
+		var numeros := [[180, 15, 24], [81, 8, 0], [256, 17, 30]][i] as Array
 		assert_eq(_status(i), PackedStringArray([str(numeros[0]), str(numeros[1]), str(numeros[2])]), "carta %d" % i)
 
 

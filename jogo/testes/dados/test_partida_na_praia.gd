@@ -152,7 +152,9 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# ("16, 6, 0, 0"), depois 21 ("15, 6, 0, 0"); atacaram sem bloqueio por onda, antes "0, 12", depois
 	# "0, 8". Vidas (20) e perdas ("6, 4, 0") não mudam.
 	assert_eq(a.registro.abates, 3)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 1, 0, 0")
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
+	# "2, 1, 0, 0", depois "3, 0, 0, 0".
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 0, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 10")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
@@ -387,7 +389,9 @@ func _praia_com_torres() -> Partida:
 		# o Ouro que sobra depois da torre e das duas evoluções, antes 0 (750 − 150 − 300 − 300), depois 150.
 		# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): sobram 450 de
 		# Ouro (antes 150) e a segunda torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 450) },
+		# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): sobram 1250 de Ouro
+		# (antes 450).
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 1250) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])
@@ -453,7 +457,9 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# partir da 4ª.
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
 	assert_eq(a.registro.abates, 4)
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 585.5")
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
+	# depois 695,9.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 695.9")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 21, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

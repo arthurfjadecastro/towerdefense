@@ -114,8 +114,11 @@ func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
 
 ## #209: o balanceamento mexe só em vida e ataque; a defesa de todos fica como era.
 func test_a_defesa_de_ninguem_mudou() -> void:
+	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): na ficha de cada
+	# tropa (o multiplicador do balanceamento pegaria o Heitor também); infantaria antes 20, depois 24;
+	# cavalaria antes 25, depois 30; o arqueiro tem 0 e fica 0.
 	var esperado := {
-		&"infantaria": 20.0, &"arqueiro": 0.0, &"cavalaria": 25.0,
+		&"infantaria": 24.0, &"arqueiro": 0.0, &"cavalaria": 30.0,
 		&"fraco_infantaria_1": 10.0, &"fraco_infantaria_2": 25.0, &"fraco_infantaria_3": 40.0,
 		&"fraco_arqueiro_1": 0.0, &"fraco_arqueiro_2": 10.0, &"fraco_arqueiro_3": 20.0,
 		&"fraco_cavalaria_1": 15.0, &"fraco_cavalaria_2": 30.0, &"fraco_cavalaria_3": 45.0,
@@ -159,7 +162,10 @@ func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
 	# (a ficha usa casas decimais): 7,5 x 1,5 = 11,25; 4,5 x 1,5 = 6,75; 9,5 x 1,5 = 14,25;
 	# 5,25 x 1,5 = 7,875. Flechas, intervalo e custos não mudam.
 	var niveis := Catalogo.torre().niveis
-	var esperado := [[11.25, 6.75, 2], [14.25, 7.875, 2], [14.25, 7.875, 3]]
+	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): o ataque de toda
+	# torre vezes 1,2 (`ataque_da_torre` do balanceamento); antes 11,25, 14,25 e 14,25, depois 13,5, 17,1 e
+	# 17,1. Raio, flechas e intervalo não mudam.
+	var esperado := [[13.5, 6.75, 2], [17.1, 7.875, 2], [17.1, 7.875, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
@@ -263,9 +269,11 @@ func test_catapulta_com_os_numeros_aprovados() -> void:
 	# Mudou em 17/12/2026, pedido de John (catapultas fortes demais): dano pela metade; antes 10, 12 e 14,
 	# depois 5, 6 e 7. O resto não muda.
 	var esperado := [
-		[0, 5.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
-		[225, 6.0, 1.75, 2.3, 11.25, 3.5, 1, 0],
-		[400, 7.0, 2.0, 2.1, 12.0, 3.5, 2, 2],
+		# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): o dano da
+		# catapulta vezes 1,2 (`ataque_da_torre`); antes 5, 6 e 7, depois 6, 7,2 e 8,4.
+		[0, 6.0, 1.5, 2.5, 10.5, 3.5, 1, 0],
+		[225, 7.2, 1.75, 2.3, 11.25, 3.5, 1, 0],
+		[400, 8.4, 2.0, 2.1, 12.0, 3.5, 2, 2],
 	]
 	assert_eq(catapulta.niveis.size(), 3)
 	for n in esperado.size():

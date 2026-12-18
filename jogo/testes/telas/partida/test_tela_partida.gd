@@ -214,16 +214,18 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## a Comida do começo, antes 1365, depois 1229.
 ## Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): antes 1229 e 750, depois 1500 e 900.
 ## Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): antes 1500 e 900, depois 2000 e 1200.
-func test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo() -> void:
+## Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro antes 1200, depois 2000.
+## Antes `test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo`.
+func test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
 	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 1200")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
 	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 1200")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 
 
 ## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o

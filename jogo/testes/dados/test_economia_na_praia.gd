@@ -23,12 +23,13 @@ func _praia() -> Partida:
 func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
 	var p := _praia()
 	assert_eq(p.economia.comida, 2000)
-	assert_eq(p.economia.ouro, 1200)
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro antes 1200, depois 2000.
+	assert_eq(p.economia.ouro, 2000)
 	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
 	var mudou_no_passo := -1
 	while p.em_curso() and p.relogio.passo < 20000:
 		p.avancar_passo()
-		if mudou_no_passo < 0 and (p.economia.comida != 2000 or p.economia.ouro != 1200):
+		if mudou_no_passo < 0 and (p.economia.comida != 2000 or p.economia.ouro != 2000):
 			mudou_no_passo = p.relogio.passo
 	assert_gt(p.relogio.passo, 600, "a partida passou de 600 passos depois da primeira onda")
 	assert_eq(p.registro.abates, 0, "nenhum abate")

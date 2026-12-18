@@ -60,7 +60,8 @@ func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	# depois 10,0 s.
 	# Mudou em 12/12/2026, pedido do John (#264): ataque da torre 50% maior (7,5 para 11,25 por flecha);
 	# antes 10,0 s, depois 7,0 s.
-	_meta_a_refazer(tempo, 7.0, "3 a 4 s", 202)
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): antes 7,0 s, depois 6,0 s.
+	_meta_a_refazer(tempo, 6.0, "3 a 4 s", 202)
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:
@@ -91,4 +92,6 @@ func test_m7_caso_base_mata_um_arqueiro_em_7_a_9_s() -> void:
 func test_m8_caso_base_mata_uma_cavalaria_em_30_a_36_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"cavalaria"))
 	# Mudou no #209: caso base com +25% de ataque e cavalaria com −20% de vida; antes 34 s, depois 22 s.
-	_meta_a_refazer(tempo, 22.0, "30 a 36 s", 209)
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): cavalaria com defesa 30 (antes
+	# 25); antes 22 s, depois 23 s.
+	_meta_a_refazer(tempo, 23.0, "30 a 36 s", 209)
