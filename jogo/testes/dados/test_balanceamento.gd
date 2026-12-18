@@ -90,8 +90,10 @@ func test_o_balanceamento_do_jogo() -> void:
 	# ao valor da ficha; Comida antes 0,702, depois 1,0; Ouro antes 0,75, depois 1,0.
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): abate 25% maior; antes 1,0 e 1,0,
 	# depois 1,25 e 1,25.
-	assert_eq(b.comida_do_abate, 1.25)
-	assert_eq(b.ouro_do_abate, 1.25)
+	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões e muita comida sobrando): abate
+	# −60%; antes 1,25 e 1,25, depois 0,5 e 0,5.
+	assert_eq(b.comida_do_abate, 0.5)
+	assert_eq(b.ouro_do_abate, 0.5)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:

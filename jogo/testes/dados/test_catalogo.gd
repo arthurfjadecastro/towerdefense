@@ -223,7 +223,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo):
 	# o abate 25% maior; antes 24 e 12, 27 e 15, 30 e 15; depois 30 e 15, 34 e 19 (33,75 e 18,75), 38 e 19
 	# (37,5 e 18,75).
-	var por_nivel := { 1: [30, 15], 2: [34, 19], 3: [38, 19] }
+	# Mudou em 18/12/2026, pedido de John (o dobro de inimigos em pelotões e muita comida sobrando): abate
+	# −60% (1,25 → 0,5); antes 30 e 15, 34 e 19, 38 e 19; depois 12 e 6, 14 e 8 (13,5 e 7,5), 15 e 8 (7,5).
+	var por_nivel := { 1: [12, 6], 2: [14, 8], 3: [15, 8] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
@@ -332,9 +334,11 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	assert_true(aquiles.chefe)
 	assert_eq(aquiles.nome, "Aquiles")
 	assert_eq(aquiles.lado, FichaUnidade.Lado.INIMIGO)
-	assert_eq(aquiles.vida, 2400.0)
-	assert_eq(aquiles.ataque, 60.0)
-	assert_eq(aquiles.defesa, 50.0)
+	# Mudou em 18/12/2026, pedido de John (Aquiles com todos os status dobrados): antes vida 2400, ataque 60 e
+	# defesa 50; depois 4800, 120 e 100.
+	assert_eq(aquiles.vida, 4800.0)
+	assert_eq(aquiles.ataque, 120.0)
+	assert_eq(aquiles.defesa, 100.0)
 	assert_false(aquiles.a_distancia)
 	var fraco := load("res://dados/inimigos/fraco_infantaria_1.tres") as FichaUnidade
 	var base := load("res://dados/inimigos/aquiles.tres") as FichaUnidade

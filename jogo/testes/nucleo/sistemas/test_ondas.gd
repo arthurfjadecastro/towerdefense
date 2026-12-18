@@ -573,3 +573,80 @@ func test_antecipar_no_passo_em_que_a_onda_comeca_sozinha_nao_paga() -> void:
 func test_a_janela_nao_vale_antes_da_primeira_onda() -> void:
 	var antes := Ondas.new(_fase_com_janela(15.0), Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
 	assert_false(antes._na_janela(0), "sem contagem (-1 passos) não há janela")
+
+
+# --- A falange (pedido do John, 18/12/2026): pelotões em fileiras de 5, a frente corpo a corpo e os
+# arqueiros atrás; cada fileira entra quando a da frente andou o espaço entre unidades ---
+
+
+## Ondas sobre a fase de teste com blocos de até 20.
+func _ondas_de_pelotao(fichas: Array[FichaOnda]) -> Ondas:
+	var fase := Fabrica.fase_com_ondas(fichas, ESPERA / float(Relogio.PASSOS_POR_SEGUNDO))
+	fase.tamanho_do_bloco = 20
+	return Ondas.new(fase, Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+
+
+func _arqueiro_inimigo() -> FichaUnidade:
+	var a := Fabrica.inimigo()
+	a.id = &"arqueiro_inimigo_de_teste"
+	a.linha = FichaUnidade.Linha.ARQUEIRO
+	a.a_distancia = true
+	return a
+
+
+## As fichas que entram em cada passo, na ordem da fila, de `passo` até `passo + passos`.
+func _fileiras(o: Ondas, passo: int, passos: int) -> Dictionary:
+	var por_passo := {}
+	for p in range(passo, passo + passos):
+		var fichas: Array = []
+		for entrada in o.entradas_de(p):
+			fichas.append(entrada.ficha.id)
+		if not fichas.is_empty():
+			por_passo[p - passo] = fichas
+	return por_passo
+
+
+func test_o_pelotao_entra_em_fileiras_de_5_com_os_arqueiros_atras() -> void:
+	# Os arqueiros vêm primeiro na ficha da onda, mas entram atrás: 12 infantarias e 8 arqueiros, um
+	# pelotão de 20 em 4 fileiras. Velocidade 1 e espaço 1: uma fileira a cada 1 s.
+	var arqueiro := _arqueiro_inimigo()
+	var o := _ondas_de_pelotao([Fabrica.onda([Fabrica.grupo(arqueiro, 8, 0), Fabrica.grupo(inimigo, 12, 0)])])
+	o.iniciar_proxima(0)
+	var d := Relogio.passos_de(1.0)
+	var i := inimigo.id
+	var a := arqueiro.id
+	assert_eq(_fileiras(o, 0, ESPERA), {
+		0: [i, i, i, i, i],
+		d: [i, i, i, i, i],
+		2 * d: [i, i, a, a, a],
+		3 * d: [a, a, a, a, a],
+	})
+
+
+func test_a_fileira_espera_conforme_a_velocidade_do_pelotao() -> void:
+	# Velocidade 2 (o pelotão anda 2 u por s): a fileira de trás entra 0,5 s depois.
+	var rapido := Fabrica.inimigo(2.0)
+	var o := _ondas_de_pelotao([Fabrica.onda([Fabrica.grupo(rapido, 10, 0)])])
+	o.iniciar_proxima(0)
+	assert_eq(o.entradas_de(0).size(), 5)
+	assert_eq(o.entradas_de(Relogio.passos_de(0.5)).size(), 5)
+
+
+func test_o_chefe_entra_por_ultimo_atras_dos_arqueiros() -> void:
+	var arqueiro := _arqueiro_inimigo()
+	var chefe := Fabrica.chefe()
+	var o := _ondas_de_pelotao([Fabrica.onda([
+		Fabrica.grupo(chefe, 1, 0), Fabrica.grupo(arqueiro, 5, 0), Fabrica.grupo(inimigo, 4, 0)])])
+	o.iniciar_proxima(0)
+	var d := Relogio.passos_de(1.0)
+	var i := inimigo.id
+	var a := arqueiro.id
+	assert_eq(_fileiras(o, 0, ESPERA), {0: [i, i, i, i, a], d: [a, a, a, a, chefe.id]})
+
+
+func test_blocos_de_ate_5_entram_numa_fileira_so() -> void:
+	# Como antes da falange: o bloco inteiro no mesmo passo.
+	var arqueiro := _arqueiro_inimigo()
+	var o := _ondas([Fabrica.onda([Fabrica.grupo(arqueiro, 2, 0), Fabrica.grupo(inimigo, 3, 0)])])
+	o.iniciar_proxima(0)
+	assert_eq(o.entradas_de(0).size(), 5)
