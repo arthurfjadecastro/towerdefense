@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797602350|3456078';
+const CACHE_VERSION = '1797614393|2643571';
 /** @type {string} */
 const CACHE_PREFIX = 'Tower Defense Ta-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
