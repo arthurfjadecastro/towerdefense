@@ -3,6 +3,8 @@ extends "res://testes/apoio/base_de_tela.gd"
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
 
+## Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): o botão de compra se chama "Confirmar
+## Tropa" (antes "Treinar tropa"); os textos esperados neste arquivo trocaram só esse nome.
 ## A segunda linha do Treinar tropa quando dá para comprar: fixa desde o #233 (a tropa comprada espera no portão).
 const NO_PORTAO := "A tropa espera no portão"
 
@@ -81,13 +83,15 @@ func test_ao_montar_tem_tres_cartas_com_o_texto_certo_e_a_montagem_vazia() -> vo
 	# "Dano à distância", "Reação rápida"); antes "Infantaria\nLinha de frente\n70 de Comida\n...",
 	# depois "Infantaria\n70 de Comida\n...".
 	_montar()
-	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 200 · Atq 20 · Def 20")
-	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 200 · Atq 20 · Def 20")
-	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 200 · Atq 20 · Def 20")
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): a carta mostra também a velocidade
+	# (" · Vel 1,0" no fim) e o botão se chama "Confirmar Tropa" (antes "Treinar tropa").
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 200 · Atq 20 · Def 20 · Vel 1,0")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 200 · Atq 20 · Def 20 · Vel 1,0")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 200 · Atq 20 · Def 20 · Vel 1,0")
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar_vazio(i), "lugar %d vazio" % i)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\nEscolha 2 unidades")
+	assert_eq(_no("BotaoComprarTropa").text, "Confirmar Tropa\nEscolha 2 unidades")
 	assert_true(_no("BotaoRepetir").disabled)
 	assert_eq(_no("BotaoRepetir").text, "Repetir")
 
@@ -113,9 +117,11 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	# (15,0, 7,9 e 16,6 arredondados; infantaria com −17% e arqueiro com −10%, decisões do John).
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Def antes 20, 0 e 25,
 	# depois 24, 0 e 30.
-	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 24")
-	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 8 · Def 0")
-	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 17 · Def 30")
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): mais a velocidade, com uma casa
+	# (1,69, 1,69 e 2,73 aparecem como 1,7, 1,7 e 2,7).
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 24 · Vel 1,7")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 8 · Def 0 · Vel 1,7")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 17 · Def 30 · Vel 2,7")
 	for i in 3:
 		var numeros := [[180, 15, 24], [81, 8, 0], [256, 17, 30]][i] as Array
 		assert_eq(_status(i), PackedStringArray([str(numeros[0]), str(numeros[1]), str(numeros[2])]), "carta %d" % i)
@@ -126,7 +132,7 @@ func test_comprar_tropa_mostra_o_custo_da_montagem_e_o_destino() -> void:
 	_tocar_carta(0, 2)
 	_tocar_carta(1)
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa · 190 de Comida\nA tropa espera no portão")
+	assert_eq(_no("BotaoComprarTropa").text, "Confirmar Tropa · 190 de Comida\nA tropa espera no portão")
 
 
 func test_com_uma_unidade_so_comprar_fica_desligado() -> void:
@@ -249,7 +255,7 @@ func test_carregar_a_ultima_poe_a_tropa_na_montagem_sem_comprar() -> void:
 	assert_eq(_painel.composicao().unidades, _ultima())
 	assert_eq(_compras.size(), 0, "carregar não compra")
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 170 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 170 de Comida")
 
 
 func test_a_ultima_comprada_sem_mudanca_vai_como_ultima_tropa() -> void:
@@ -337,9 +343,12 @@ func test_fechar_avisa() -> void:
 	assert_eq(_fechamentos, 1)
 
 
-## O topo fica [Tropas] [Evoluções] [Fechar], nessa ordem, e as três peças ocupam a largura do painel.
+## O topo fica [Tropas] [Evoluções], nessa ordem, e as duas abas ocupam a largura do painel.
 ## Mudou no #252: o botão que saiu no #225 deixou de ser conferido aqui; a guarda da tela
 ## (`test_castelo_no_mapa.gd`) confere os nós e os textos do painel.
+## Mudou em 19/12/2026, pedido do John (arrumação, #284): o Fechar virou o X do cabeçalho
+## (`test_painel_do_castelo_arrumacao.gd`) e as abas têm 80 de altura; antes [Tropas] [Evoluções] [Fechar],
+## com 120.
 func test_o_topo_tem_tropas_evolucoes_e_fechar() -> void:
 	_montar()
 	await wait_process_frames(2)
@@ -347,14 +356,14 @@ func test_o_topo_tem_tropas_evolucoes_e_fechar() -> void:
 	var nomes: Array[String] = []
 	for filho in topo.get_children():
 		nomes.append(str(filho.name))
-	assert_eq(nomes, ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo"] as Array[String])
+	assert_eq(nomes, ["AbaTropas", "AbaEvolucoes"] as Array[String])
 	var faixa := topo.get_global_rect()
 	assert_almost_eq(_no("AbaTropas").get_global_rect().position.x, faixa.position.x, 1.0, "a primeira encosta à esquerda")
-	assert_almost_eq(_no("BotaoFecharCastelo").get_global_rect().end.x, faixa.end.x, 1.0, "o Fechar encosta à direita")
+	assert_almost_eq(_no("AbaEvolucoes").get_global_rect().end.x, faixa.end.x, 1.0, "a segunda encosta à direita")
 	var coluna := topo.get_parent() as Control
 	assert_almost_eq(faixa.size.x, coluna.get_global_rect().size.x, 1.0, "a faixa ocupa a largura do painel")
-	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo"]:
-		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
+	for nome in ["AbaTropas", "AbaEvolucoes"]:
+		assert_gte(_no(nome).get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_ABA), nome)
 
 
 func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
@@ -363,9 +372,13 @@ func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
 	var rect := _painel.get_global_rect()
 	assert_gte(rect.position.x, 0.0)
 	assert_lte(rect.end.x, 1080.0)
-	for nome in ["AbaTropas", "AbaEvolucoes", "BotaoFecharCastelo", "BotaoLimpar",
-			"BotaoRepetir", "BotaoComprarTropa"]:
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): as abas com 80 e o X com 88 de
+	# lado (antes abas e Fechar com 120); os botões de baixo continuam com 120.
+	for nome in ["BotaoLimpar", "BotaoRepetir", "BotaoComprarTropa"]:
 		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
+	for nome in ["AbaTropas", "AbaEvolucoes"]:
+		assert_gte(_no(nome).get_global_rect().size.y, 80.0, nome)
+	assert_gte(_no("BotaoFecharCastelo").get_global_rect().size.y, 88.0, "o X")
 	for i in 3:
 		assert_gte(_no("Carta%d" % i).get_global_rect().size.y, 120.0, "carta %d" % i)
 
@@ -487,9 +500,9 @@ func test_a_funcao_nao_faz_a_carta_nem_o_painel_crescer() -> void:
 
 func test_comprar_sem_montagem_pede_duas_unidades_e_fica_desligado() -> void:
 	_montar()
-	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\nEscolha 2 unidades")
+	assert_eq(_no("BotaoComprarTropa").text, "Confirmar Tropa\nEscolha 2 unidades")
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Treinar tropa")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa")
 	assert_eq(_linha("Detalhe").text, "Escolha 2 unidades")
 
 
@@ -497,16 +510,16 @@ func test_comprar_com_uma_unidade_mostra_o_preco_e_pede_mais_uma() -> void:
 	_montar()
 	_tocar_carta(0)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 70 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 70 de Comida")
 	assert_eq(_linha("Detalhe").text, "Escolha mais 1 unidade")
-	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa · 70 de Comida\nEscolha mais 1 unidade")
+	assert_eq(_no("BotaoComprarTropa").text, "Confirmar Tropa · 70 de Comida\nEscolha mais 1 unidade")
 
 
 func test_comprar_com_duas_unidades_e_saldo_liga_e_mostra_preco_e_destino() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	assert_false(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 140 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 140 de Comida")
 	assert_eq(_linha("Detalhe").text, NO_PORTAO)
 
 
@@ -515,7 +528,7 @@ func test_comprar_sem_saldo_para_a_montagem_desliga_e_diz_falta_comida() -> void
 	_tocar_carta(0, 2)
 	_painel.atualizar(139, false, 0)
 	assert_true(_no("BotaoComprarTropa").disabled)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 140 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 140 de Comida")
 	assert_eq(_linha("Detalhe").text, "Falta Comida")
 	_painel.atualizar(140, false, 0)
 	assert_false(_no("BotaoComprarTropa").disabled)
@@ -542,11 +555,11 @@ func test_sem_comida_para_nenhuma_carta_o_motivo_e_falta_comida() -> void:
 func test_montar_limpar_e_montar_de_novo_nunca_mostra_preco_velho() -> void:
 	_montar()
 	_tocar_carta(2, 2)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 220 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 220 de Comida")
 	_no("BotaoLimpar").pressed.emit()
-	assert_eq(_linha("Acao").text, "Treinar tropa")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa")
 	_tocar_carta(1, 2)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 100 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 100 de Comida")
 
 
 func test_dez_quadros_iguais_nao_refazem_o_texto_do_comprar() -> void:
@@ -784,7 +797,7 @@ func test_o_aviso_do_portao_vai_na_segunda_linha_do_comprar_e_some_na_proxima_ac
 	assert_eq(_aviso_a_vista(), "Escolha 2 unidades")
 	_painel.mostrar_aviso(AVISO)
 	assert_eq(_aviso_a_vista(), AVISO, "no lugar de Escolha 2 unidades")
-	assert_eq(_no("BotaoComprarTropa").text, "Treinar tropa\n" + AVISO)
+	assert_eq(_no("BotaoComprarTropa").text, "Confirmar Tropa\n" + AVISO)
 	assert_null(_painel.find_child("AvisoDoPainel", true, false), "não há mais o rótulo à parte")
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		assert_true(_lugar(i).is_visible_in_tree(), "os lugares não somem: lugar %d" % i)
@@ -833,9 +846,11 @@ func _aba(nome: String) -> Button:
 
 func test_ao_abrir_ha_as_abas_tropas_e_evolucoes_com_tropas_selecionada() -> void:
 	_montar()
-	assert_eq(_aba("AbaTropas").text, "Tropas")
 	# Mudou em 16/12/2026, pedido do John (#272): antes "Evoluções", depois "Eras e Tecnologias" (GDD §8).
-	assert_eq(_aba("AbaEvolucoes").text, "Eras e Tecnologias")
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): antes "Tropas" e "Eras e
+	# Tecnologias", depois "Treinar Unidades" e "Evoluir Castelo".
+	assert_eq(_aba("AbaTropas").text, "Treinar Unidades")
+	assert_eq(_aba("AbaEvolucoes").text, "Evoluir Castelo")
 	assert_eq(_painel.aba(), PainelDoCastelo.Aba.TROPAS)
 	assert_true(_painel.aba_em_destaque(PainelDoCastelo.Aba.TROPAS))
 	assert_false(_painel.aba_em_destaque(PainelDoCastelo.Aba.EVOLUCOES))
@@ -852,14 +867,16 @@ func test_a_aba_em_destaque_tem_outro_fundo() -> void:
 	assert_eq(_painel.cor_de_fundo_da_aba(PainelDoCastelo.Aba.TROPAS), evolucoes)
 
 
-## Os textos que saíram: o título "Castelo" e a linha "Tropa N de 10 · X de Comida".
+## O texto que saiu: a linha "Tropa N de 10 · X de Comida".
+## Mudou em 19/12/2026, pedido do John (arrumação, #284): o título "Castelo" voltou, no cabeçalho
+## (`test_painel_do_castelo_arrumacao.gd`), e a contagem é o "N / 10 unidades" da Composição da Tropa.
+## Antes o teste conferia também que nenhum texto era "Castelo".
 func test_nao_ha_titulo_castelo_nem_o_texto_da_montagem() -> void:
 	_montar()
 	_tocar_carta(0, 2)
 	assert_null(_painel.find_child("TextoDaMontagem", true, false))
 	for no in _painel.find_children("*", "Control", true, false):
 		var texto := str(no.get("text")) if no.get("text") != null else ""
-		assert_ne(texto, "Castelo", "título: %s" % no.name)
 		assert_false(texto.begins_with("Tropa ") and texto.contains(" de 10"), "contagem: %s" % no.name)
 
 
@@ -1024,7 +1041,7 @@ func test_tocar_num_lugar_ocupado_o_esvazia_e_a_proxima_unidade_entra_nele() -> 
 	assert_eq(_lugar(0).text, "Infantaria")
 	assert_eq(_lugar(2).text, "Cavalaria")
 	assert_eq(_painel.composicao().custo(), 180)
-	assert_eq(_linha("Acao").text, "Treinar tropa · 180 de Comida")
+	assert_eq(_linha("Acao").text, "Confirmar Tropa · 180 de Comida")
 	_tocar_carta(0)
 	assert_eq(_lugar(1).text, "Infantaria", "a próxima entra no buraco")
 
@@ -1106,9 +1123,15 @@ func test_os_tres_status_ficam_embaixo_com_o_icone_de_cada_um() -> void:
 	var carta := _no("Carta0")
 	var vida := carta.find_child("Vida", true, false) as Label
 	var detalhe := carta.find_child("Detalhe", true, false) as Label
-	assert_gt(vida.get_global_rect().position.y, detalhe.get_global_rect().position.y, "embaixo do custo")
-	var formas := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA]
-	for k in 3:
+	var imagem := carta.find_child("ImagemDaCarta", true, false) as Control
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): os status ficam embaixo da
+	# imagem e o custo embaixo deles, como na referência; antes os status ficavam embaixo do custo. A
+	# velocidade é o quarto, com a bota.
+	assert_gt(vida.get_global_rect().position.y, imagem.get_global_rect().position.y, "embaixo da imagem")
+	assert_lt(vida.get_global_rect().position.y, detalhe.get_global_rect().position.y, "acima do custo")
+	var formas := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA,
+			IconeDaCarta.Forma.VELOCIDADE]
+	for k in 4:
 		var icone := carta.find_child("IconeDoStatus%d" % k, true, false) as IconeDaCarta
 		assert_eq(icone.forma, formas[k])
 
@@ -1128,10 +1151,12 @@ func test_legivel_no_celular() -> void:
 	await wait_process_frames(2)
 	var carta := _no("Carta0")
 	# Mudou em 16/12/2026, revisão do #280: a carta passou de 200 para 224 px (botões − e + de 64 x 56).
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): a carta em pé passou de 224 para
+	# 336 px.
 	assert_eq(carta.get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA), "a carta com a altura da constante")
-	assert_eq(PainelDoCastelo.ALTURA_DA_CARTA, 224)
+	assert_eq(PainelDoCastelo.ALTURA_DA_CARTA, 336)
 	assert_gte((carta.find_child("Nome", true, false) as Label).get_theme_font_size("font_size"), 32)
-	for nome in ["Detalhe", "Vida", "Ataque", "Defesa"]:
+	for nome in ["Detalhe", "Vida", "Ataque", "Defesa", "Velocidade"]:
 		assert_gte((carta.find_child(nome, true, false) as Label).get_theme_font_size("font_size"), 28, nome)
 	for nome in ["ImagemDaCarta"]:
 		assert_gte((carta.find_child(nome, true, false) as Control).get_global_rect().size.y, 80.0, nome)

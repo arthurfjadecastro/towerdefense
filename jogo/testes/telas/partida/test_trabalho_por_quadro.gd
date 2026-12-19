@@ -136,7 +136,8 @@ func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	_quadros(tela)
 	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: o contador anda uma vez (o Repetir não depende do saldo)")
 	MontagemPelaTela.montar(tela, [0, 0])
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): antes "Treinar tropa".
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 
 
 ## Compras seguidas com o painel aberto: cada uma conta uma vez em `refeitos` (lista nova e saldo

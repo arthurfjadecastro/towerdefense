@@ -21,6 +21,9 @@ func _fase() -> FichaFase:
 	return fase
 
 
+## Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): o botão de compra se chama "Confirmar
+## Tropa" (antes "Treinar tropa"); os textos esperados neste arquivo trocaram só esse nome.
+
 func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
@@ -160,12 +163,12 @@ func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> voi
 	for praia in [false, true]:
 		var tela := await _montar(1920, praia)
 		_abrir(tela)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa\nEscolha 2 unidades")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa\nEscolha 2 unidades")
 		_carta(tela, 0, 2)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 		for _quadro in 3:
 			tela._process(0.05)
-			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Treinar tropa · 140 de Comida\nA tropa espera no portão",
+			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão",
 					"nos quadros seguintes, praia %s" % praia)
 
 
@@ -314,6 +317,23 @@ func test_clique_de_verdade_no_mais_nao_vaza_nem_poe_unidade_e_a_carta_poe_as_do
 	assert_eq(_painel(tela).composicao().quantidade(), 3, "a carta pôs as três")
 
 
+## O Selecionar da carta (arrumação de 19/12/2026, pedido do John, #284): um clique de verdade nele põe as
+## unidades do multiplicador uma vez só (o toque não chega também à carta) e não vaza para o mapa.
+func test_clique_de_verdade_no_selecionar_poe_as_do_multiplicador_uma_vez_e_nao_vaza() -> void:
+	var tela := await _painel_aberto_em_1440()
+	var selecionar: Control = tela.get_node("%SelecionarCarta1")
+	var ponto := selecionar.get_global_rect().get_center()
+	assert_true(tela.vista.toca_o_chao(ponto))
+	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(ponto)
+	assert_eq(_painel(tela).composicao().quantidade(), 1, "um clique, uma unidade")
+	await _clicar(tela.get_node("%MaisDaCarta1").get_global_rect().get_center())
+	await _clicar(ponto)
+	assert_eq(_painel(tela).composicao().quantidade(), 3, "com ×2, mais duas")
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_true(_painel(tela).visible, "o toque não vazou para o mapa")
+
+
 ## #280 (GDD v0.11, §7.2): o Repetir carrega a última tropa mesmo sem recurso; o Treinar tropa fica
 ## desligado, vermelho e com "Falta Comida", e nada é cobrado. Com o recurso de volta, treina.
 func test_repetir_sem_recurso_carrega_a_ultima_e_o_treinar_so_liga_quando_ha_recurso() -> void:
@@ -344,9 +364,12 @@ func test_repetir_sem_recurso_carrega_a_ultima_e_o_treinar_so_liga_quando_ha_rec
 
 func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
 	var tela := await _painel_aberto_em_1440()
-	# Na borda de cima do painel, no meio: ali o chão do mapa existe (nas pontas, não).
-	var rect := _painel(tela).get_global_rect()
-	var ponto := Vector2(rect.get_center().x, rect.position.y + 3)
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): o painel ficou mais alto e, em 1440, a
+	# borda de cima dele caiu sobre o rio, onde não há chão. O ponto vazio passou a ser a faixa do título
+	# "Unidades Disponíveis", à direita do texto (o rótulo não pega o toque; o painel pega); antes, a borda de
+	# cima do painel, no meio.
+	var titulo := (tela.get_node("%TituloDasUnidades") as Control).get_global_rect()
+	var ponto := Vector2(titulo.get_center().x + 200, titulo.get_center().y)
 	assert_true(tela.vista.toca_o_chao(ponto))
 	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
 	await _clicar(ponto)
@@ -375,7 +398,7 @@ func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 		await wait_process_frames(2)
 		var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 		var contexto := "altura %d" % altura
-		assert_eq(botao.text, "Treinar tropa · 1100 de Comida\nA tropa espera no portão", contexto)
+		assert_eq(botao.text, "Confirmar Tropa · 1100 de Comida\nA tropa espera no portão", contexto)
 		assert_false(botao.disabled, contexto)
 		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
 		var acao: Label = botao.find_child("Acao", true, false)
@@ -592,11 +615,11 @@ func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_comprar_com_o_motivo() -> v
 	tela._process(0.05)
 	var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
-	assert_eq(botao.text, "Treinar tropa · 140 de Comida\nFalta Comida")
+	assert_eq(botao.text, "Confirmar Tropa · 140 de Comida\nFalta Comida")
 	tela.partida.economia.comida = 140
 	tela._process(0.05)
 	assert_false(botao.disabled)
-	assert_eq(botao.text, "Treinar tropa · 140 de Comida\nA tropa espera no portão")
+	assert_eq(botao.text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")
 
 

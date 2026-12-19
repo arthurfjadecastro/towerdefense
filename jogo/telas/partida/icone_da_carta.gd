@@ -1,10 +1,11 @@
 class_name IconeDaCarta
 extends Control
 ## Os ícones desenhados da carta da tropa (#276), provisórios até a arte chegar: o emblema do tipo
-## (escudo, arco, ferradura), num círculo da cor do tipo, e os dos três status (coração, espada,
-## escudo de defesa). Desenhados com formas simples, nítidos em qualquer tamanho.
+## (escudo, arco, ferradura), num círculo da cor do tipo, e os dos status (coração, espada, escudo de
+## defesa e, desde a arrumação do painel de 19/12/2026, a bota da velocidade). O castelo do cabeçalho do
+## painel e o "i" da dica também. Desenhados com formas simples, nítidos em qualquer tamanho.
 
-enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA }
+enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA, VELOCIDADE, CASTELO, INFORMACAO }
 
 const COR_DO_SIMBOLO := Color(1, 0.97, 0.9)
 const COR_DO_CONTORNO := Color(0.08, 0.05, 0.03)
@@ -12,6 +13,9 @@ const CORES_DOS_STATUS := {
 	Forma.CORACAO: Color(0.9, 0.22, 0.24),
 	Forma.ESPADA: Color(0.82, 0.84, 0.88),
 	Forma.DEFESA: Color(0.42, 0.62, 0.9),
+	Forma.VELOCIDADE: Color(0.93, 0.78, 0.4),
+	Forma.CASTELO: Color(0.86, 0.84, 0.8),
+	Forma.INFORMACAO: Color(0.45, 0.7, 0.95),
 }
 
 var forma := Forma.ESCUDO:
@@ -70,6 +74,28 @@ func _draw() -> void:
 			draw_line(cabo, ponta, cor, u * 0.24)
 			draw_line(centro + Vector2(-0.75, 0.15) * u, centro + Vector2(-0.15, 0.75) * u, Color(0.75, 0.55, 0.2), u * 0.22)
 			draw_line(cabo, centro + Vector2(-0.9, 0.9) * u, Color(0.45, 0.3, 0.15), u * 0.22)
+		Forma.VELOCIDADE:
+			# A bota (cano largo, bico arredondado e sola escura), com dois traços de movimento atrás.
+			_poligono(centro, u, [Vector2(-0.35, -0.95), Vector2(0.3, -0.95), Vector2(0.3, 0.05), Vector2(0.7, 0.2),
+					Vector2(0.95, 0.45), Vector2(0.95, 0.7), Vector2(-0.35, 0.7)], cor)
+			_poligono(centro, u, [Vector2(-0.35, 0.7), Vector2(0.95, 0.7), Vector2(0.95, 0.92), Vector2(-0.35, 0.92)],
+					cor.darkened(0.55))
+			draw_line(centro + Vector2(-0.45, -0.7) * u, centro + Vector2(0.4, -0.7) * u, cor.darkened(0.35), u * 0.16)
+			draw_line(centro + Vector2(-1.0, -0.25) * u, centro + Vector2(-0.6, -0.25) * u, cor, u * 0.14)
+			draw_line(centro + Vector2(-1.0, 0.25) * u, centro + Vector2(-0.6, 0.25) * u, cor, u * 0.14)
+		Forma.CASTELO:
+			# Duas torres com ameias e o muro com o portão escuro no meio.
+			_poligono(centro, u, [Vector2(-0.9, 0.9), Vector2(-0.9, -0.6), Vector2(-0.4, -0.6), Vector2(-0.4, -0.1),
+					Vector2(0.4, -0.1), Vector2(0.4, -0.6), Vector2(0.9, -0.6), Vector2(0.9, 0.9)], cor)
+			for x in [-0.9, -0.55, 0.4, 0.75]:
+				_poligono(centro, u, [Vector2(x, -0.6), Vector2(x, -0.85), Vector2(x + 0.15, -0.85),
+						Vector2(x + 0.15, -0.6)], cor)
+			_poligono(centro, u, [Vector2(-0.25, 0.9), Vector2(-0.25, 0.35), Vector2(0.25, 0.35), Vector2(0.25, 0.9)],
+					COR_DO_CONTORNO)
+		Forma.INFORMACAO:
+			draw_arc(centro, u * 0.9, 0.0, TAU, 24, cor, maxf(1.5, u * 0.14))
+			draw_circle(centro + Vector2(0, -0.45) * u, u * 0.13, cor)
+			draw_line(centro + Vector2(0, -0.15) * u, centro + Vector2(0, 0.55) * u, cor, u * 0.2)
 
 
 func _poligono(centro: Vector2, u: float, pontos: Array, cor: Color) -> void:

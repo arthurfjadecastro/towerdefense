@@ -1,9 +1,13 @@
 class_name PainelDoCastelo
 extends PanelContainer
-## O painel do castelo (GDD §5.1 e §13; #203): as abas Tropas e Eras e Tecnologias e o Fechar no topo.
-## Na aba Tropas, as cartas, os 10 lugares da montagem (`LugaresDaMontagem`), Limpar, Repetir e Treinar
-## tropa. A aba Eras e Tecnologias (`Aba.EVOLUCOES`, #272) mostra as eras do castelo (`AbaDasEras`). Os presets saíram do painel no Marco 1
-## (#203, decisão do pedido #221); o núcleo ainda os tem.
+## O painel do castelo (GDD §5.1 e §13; #203). Arrumação no estilo da referência desde 19/12/2026, pedido do
+## John (#284; `arte/referencias/painel-do-castelo/`): o cabeçalho com o castelo, o título e o X; as abas
+## Treinar Unidades e Evoluir Castelo; na aba das tropas, "Unidades Disponíveis" com as cartas (imagem, quatro
+## atributos, custo, multiplicador e Selecionar), "Composição da Tropa" com o contador e os 10 lugares
+## (`LugaresDaMontagem`), o resumo da tropa, a dica e Limpar, Repetir e Confirmar Tropa (antes "Treinar
+## tropa"). O visual final (retratos, moldura, ícones) é o pedido de arte #300.
+## A aba Evoluir Castelo (`Aba.EVOLUCOES`, #272) mostra as eras do castelo (`AbaDasEras`). Os presets saíram
+## do painel no Marco 1 (#203, decisão do pedido #221); o núcleo ainda os tem.
 ## Guarda a `Composicao` que o jogador monta e não conhece a partida: recebe o saldo e a última tropa
 ## de quem o usa e avisa o que o jogador quer por sinais.
 ## Só o Treinar tropa compra: Repetir carrega a montagem, mesmo sem recurso para ela (o Treinar tropa
@@ -29,16 +33,20 @@ enum Origem { MONTAGEM, ULTIMA_TROPA }
 
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
-## Os números dos três status da carta (#276), cada um com o seu ícone.
+## Os números dos quatro status da carta (#276; a velocidade desde 19/12/2026), cada um com o seu ícone.
 const TAMANHO_DOS_STATUS_DA_CARTA := 28
-## A carta da tropa (#276, GDD §7.2): a faixa do alto na cor do tipo, com o emblema e o nome; a imagem
-## da unidade e o custo; os três status embaixo.
+## A carta da tropa (#276, GDD §7.2), em pé desde a arrumação de 19/12/2026: a faixa do alto na cor do
+## tipo, com o emblema e o nome; a imagem da unidade; os quatro status; o custo; o multiplicador; Selecionar.
 const ALTURA_DA_FAIXA_DA_CARTA := 46
 const TAMANHO_DO_EMBLEMA := 38
-const TAMANHO_DA_IMAGEM_DA_CARTA := 92
+const TAMANHO_DA_IMAGEM_DA_CARTA := 80
 ## Pixels da arte em volta da figura, no recorte da imagem da carta.
 const FOLGA_DA_IMAGEM := 2
-const TAMANHO_DO_ICONE_DO_STATUS := 28
+const TAMANHO_DO_ICONE_DO_STATUS := 24
+## O Selecionar da carta: faz o mesmo que tocar na carta.
+const TEXTO_DO_SELECIONAR := "Selecionar"
+const ALTURA_DO_SELECIONAR := 48
+const TAMANHO_DO_SELECIONAR := 28
 const MARGEM_DE_DENTRO_DA_CARTA := 8
 ## O multiplicador da carta (#280): os botões − e + com o número entre eles, embaixo do custo. Pelo menos 64 x 56 de área
 ## de toque, para o dedo (revisão do #280); o número ocupa uma largura fixa, para a carta não mudar de jeito
@@ -63,8 +71,9 @@ const EMBLEMAS := {
 	FichaUnidade.Linha.ARQUEIRO: IconeDaCarta.Forma.ARCO,
 	FichaUnidade.Linha.CAVALARIA: IconeDaCarta.Forma.FERRADURA,
 }
-const FORMAS_DOS_STATUS := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA]
-const NOMES_DOS_STATUS := ["Vida", "Ataque", "Defesa"]
+const FORMAS_DOS_STATUS := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA,
+		IconeDaCarta.Forma.VELOCIDADE]
+const NOMES_DOS_STATUS := ["Vida", "Ataque", "Defesa", "Velocidade"]
 const TAMANHO_DO_BOTAO := 28
 ## A segunda linha do Treinar tropa (destino, motivo ou aviso) é menor que a primeira, mas nunca
 ## abaixo de 26.
@@ -72,7 +81,8 @@ const TAMANHO_DO_DESTINO_DO_COMPRAR := 26
 const MARGEM_DO_TEXTO_DO_COMPRAR := 8
 ## O Treinar tropa é o botão que mais pede texto: leva mais da faixa de ações que Limpar e Repetir (peso 1).
 const PESO_DO_COMPRAR := 2.5
-const TEXTO_DO_COMPRAR := "Treinar tropa"
+## Mudou em 19/12/2026, pedido do John (arrumação): antes "Treinar tropa".
+const TEXTO_DO_COMPRAR := "Confirmar Tropa"
 const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
 ## Com o resto do mínimo: "Escolha mais 1 unidade".
 const MOTIVO_DE_FALTAR := "Escolha mais %s"
@@ -80,16 +90,47 @@ const MOTIVO_DO_SALDO := "Falta Comida"
 ## A segunda linha do Treinar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
 ## tropa comprada nasce no portão e espera ali a ordem do jogador (#233, #252).
 const DESTINO_DA_TROPA := "A tropa espera no portão"
-## O texto da aba das eras (#272; antes "Evoluções", que só avisava "em breve").
-const TEXTO_DA_ABA_DAS_ERAS := "Eras e Tecnologias"
+## Os textos das abas. Mudou em 19/12/2026, pedido do John (arrumação): antes "Tropas" e "Eras e
+## Tecnologias" (#272; antes ainda "Evoluções"). "Melhorias", da referência, fica fora do MVP.
+const TEXTO_DA_ABA_DAS_TROPAS := "Treinar Unidades"
+const TEXTO_DA_ABA_DAS_ERAS := "Evoluir Castelo"
+## Mudou em 19/12/2026, pedido do John (arrumação): as abas com 80 de altura (antes 120, como os botões).
+const ALTURA_DA_ABA := 80
+## O cabeçalho (arrumação de 19/12/2026): o castelo, o título, o subtítulo e o X no lugar do Fechar.
+const TITULO_DO_PAINEL := "Castelo"
+const SUBTITULO_DO_PAINEL := "Recrute unidades e forme sua tropa."
+const TEXTO_DO_FECHAR := "X"
+const LADO_DO_FECHAR := 88
+const TAMANHO_DO_TITULO := 36
+const TAMANHO_DO_SUBTITULO := 26
+const TAMANHO_DO_ICONE_DO_CASTELO := 60
+## Os títulos das seções, o contador, o resumo e a dica.
+const TITULO_DAS_UNIDADES := "Unidades Disponíveis"
+const TITULO_DA_COMPOSICAO := "Composição da Tropa"
+const TITULO_DO_RESUMO := "Resumo da Tropa"
+const TEXTO_DA_DICA := "Selecione de %d a %d unidades para formar a tropa."
+const TAMANHO_DO_TITULO_DA_SECAO := 26
+const TAMANHO_DO_RESUMO := 28
+const TAMANHO_DA_DICA := 26
+const COR_DO_TITULO := Color(0.93, 0.82, 0.55)
+const COR_DA_DICA := Color(0.85, 0.82, 0.76)
+## O resumo de uma montagem vazia.
+const SEM_VALOR := "-"
+## O Limpar aceso, vermelho escuro como na referência; desligado, o do tema.
+const COR_DO_LIMPAR := Color(0.5, 0.14, 0.12)
+const COR_DO_LIMPAR_COM_HOVER := Color(0.56, 0.17, 0.14)
+const COR_DO_LIMPAR_PRESSIONADO := Color(0.42, 0.11, 0.09)
 const ALTURA_DO_BOTAO := 120
 ## Mudou em 16/12/2026, pedido do John (#276): de 176 para 200, com a imagem e os ícones.
 ## Mudou em 16/12/2026, revisão do #280: de 200 para 224, para os botões − e + de 64 x 56 caberem sem cobrir
 ## o centro da carta.
-const ALTURA_DA_CARTA := 224
-const LARGURA_DO_BOTAO_DO_TOPO := 190
+## Mudou em 19/12/2026, pedido do John (arrumação): de 224 para 336, a carta em pé com a imagem, os quatro
+## status, o custo, o multiplicador e o Selecionar, um embaixo do outro.
+const ALTURA_DA_CARTA := 336
 const MARGEM := 6
-const SEPARACAO := 6
+## Mudou em 19/12/2026, pedido do John (arrumação): de 6 para 4, para o painel com mais faixas caber
+## embaixo da barra do topo.
+const SEPARACAO := 4
 const FUNDO_ALFA := 0.9
 ## GDD §5.1: a carta sem saldo fica vermelha; a carta de uma tropa cheia fica só desligada, no tom
 ## normal apagado (cheia não é falta de saldo).
@@ -119,6 +160,11 @@ var _multiplicadores: Array[int] = []
 var _botoes_do_menos: Array[Button] = []
 var _botoes_do_mais: Array[Button] = []
 var _rotulos_do_multiplicador: Array[Label] = []
+## Por carta: o botão Selecionar (arrumação de 19/12/2026).
+var _botoes_selecionar: Array[Button] = []
+var _contador: Label
+## Vida, ataque, defesa e velocidade do resumo da tropa.
+var _rotulos_do_resumo: Array[Label] = []
 ## Por carta: os rótulos que mudam com a ficha (o custo e os três status) e a evolução (#273).
 var _rotulos_das_cartas: Array = []
 ## Por carta (#276): a faixa do tipo e a imagem da unidade.
@@ -184,14 +230,19 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	PecasDePainel.margem(MARGEM, self).add_child(coluna)
-	# De cima para baixo: abas e Fechar; na aba Tropas, cartas, lugares e ações; a aba Evoluções.
+	# De cima para baixo: o cabeçalho e as abas; na aba das tropas, as cartas, a composição, o resumo, a
+	# dica e as ações; a aba das eras.
+	_montar_o_cabecalho(coluna, raiz)
 	_montar_o_topo(coluna, raiz)
 	_conteudo_das_tropas = _conteudo("ConteudoTropas", coluna, raiz)
+	_titulo_da_secao("TituloDasUnidades", TITULO_DAS_UNIDADES, _conteudo_das_tropas, raiz)
 	_montar_as_cartas(_conteudo_das_tropas, raiz)
+	_montar_o_titulo_da_composicao(_conteudo_das_tropas, raiz)
 	_lugares = LugaresDaMontagem.new()
 	_conteudo_das_tropas.add_child(_lugares)
 	_lugares.montar(raiz)
 	_lugares.tocado.connect(_ao_tocar_no_lugar)
+	_montar_o_resumo(_conteudo_das_tropas, raiz)
 	_montar_as_acoes(_conteudo_das_tropas, raiz)
 	_conteudo_das_evolucoes = _conteudo("ConteudoEvolucoes", coluna, raiz)
 	_montar_as_evolucoes(_conteudo_das_evolucoes, raiz)
@@ -384,6 +435,8 @@ func _atualizar_tudo() -> void:
 	for i in _botoes_das_cartas.size():
 		_atualizar_a_carta(i)
 	_lugares.mostrar(_composicao.vagas())
+	PecasDePainel.atribuir(_contador, "%d / %d unidades" % [_composicao.quantidade(), Composicao.MAXIMO_DE_UNIDADES])
+	_atualizar_o_resumo()
 	_atualizar_o_comprar()
 	_botao_limpar.disabled = _composicao.quantidade() == 0
 	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
@@ -462,6 +515,7 @@ func _atualizar_a_carta(indice: int) -> void:
 	var carta := _botoes_das_cartas[indice]
 	var motivo := Composicao.motivo_de_nao_caber(_composicao.unidades, _cartas[indice], _saldo)
 	carta.disabled = motivo != &""
+	_botoes_selecionar[indice].disabled = carta.disabled
 	if motivo == _motivos_das_cartas[indice]:
 		return
 	_motivos_das_cartas[indice] = motivo
@@ -521,23 +575,134 @@ func _destacar(botao: Button, em_destaque: bool) -> void:
 
 # --- As faixas do painel, de cima para baixo ---
 
-## As abas e o Fechar na mesma faixa, que as três ocupam inteira: as abas crescem, o Fechar tem
-## largura fixa.
+## O cabeçalho: o castelo desenhado, o título e o subtítulo, e o X encostado à direita.
+func _montar_o_cabecalho(pai: Control, dono: Node) -> void:
+	var cabecalho := _faixa(pai)
+	cabecalho.name = "CabecalhoDoCastelo"
+	cabecalho.unique_name_in_owner = true
+	cabecalho.owner = dono
+	cabecalho.add_theme_constant_override("separation", 12)
+	var icone := IconeDaCarta.new(IconeDaCarta.Forma.CASTELO, TAMANHO_DO_ICONE_DO_CASTELO)
+	icone.name = "IconeDoCastelo"
+	icone.unique_name_in_owner = true
+	icone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cabecalho.add_child(icone)
+	icone.owner = dono
+	var textos := VBoxContainer.new()
+	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	textos.alignment = BoxContainer.ALIGNMENT_CENTER
+	textos.add_theme_constant_override("separation", 0)
+	cabecalho.add_child(textos)
+	var titulo := PecasDePainel.rotulo("TituloDoCastelo", TAMANHO_DO_TITULO, textos, dono)
+	titulo.text = TITULO_DO_PAINEL
+	titulo.add_theme_color_override("font_color", COR_DO_TEXTO_DA_CARTA)
+	var subtitulo := PecasDePainel.rotulo("SubtituloDoCastelo", TAMANHO_DO_SUBTITULO, textos, dono)
+	subtitulo.text = SUBTITULO_DO_PAINEL
+	subtitulo.add_theme_color_override("font_color", COR_DA_DICA)
+	var botao_fechar := PecasDePainel.botao("BotaoFecharCastelo", TEXTO_DO_FECHAR, LADO_DO_FECHAR, TAMANHO_DO_TITULO,
+			cabecalho, dono)
+	botao_fechar.custom_minimum_size.x = LADO_DO_FECHAR
+	botao_fechar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+		var estilo: StyleBox = botao_fechar.get_theme_stylebox(estado, "Button").duplicate()
+		estilo.set_content_margin_all(4)
+		botao_fechar.add_theme_stylebox_override(estado, estilo)
+	botao_fechar.pressed.connect(fechar.emit)
+
+
+## As abas, que ocupam a faixa inteira.
 func _montar_o_topo(pai: Control, dono: Node) -> void:
 	var topo := _faixa(pai)
 	for aba in [Aba.TROPAS, Aba.EVOLUCOES]:
 		var nome := "AbaTropas" if aba == Aba.TROPAS else "AbaEvolucoes"
-		var botao_da_aba := _botao(nome, "Tropas" if aba == Aba.TROPAS else TEXTO_DA_ABA_DAS_ERAS, topo, dono)
+		var botao_da_aba := _botao(nome, TEXTO_DA_ABA_DAS_TROPAS if aba == Aba.TROPAS else TEXTO_DA_ABA_DAS_ERAS,
+				topo, dono)
+		botao_da_aba.custom_minimum_size.y = ALTURA_DA_ABA
 		botao_da_aba.pressed.connect(mostrar_aba.bind(aba))
 		_botoes_das_abas.append(botao_da_aba)
 	_estilo_em_destaque = _botoes_das_abas[0].get_theme_stylebox("normal", "Button").duplicate()
 	if _estilo_em_destaque is StyleBoxFlat:
 		_estilo_em_destaque.bg_color = COR_DA_ABA_EM_DESTAQUE
 		_estilo_em_destaque.border_color = COR_DA_ABA_EM_DESTAQUE
-	var botao_fechar := _botao("BotaoFecharCastelo", "Fechar", topo, dono)
-	botao_fechar.size_flags_horizontal = Control.SIZE_SHRINK_END
-	botao_fechar.custom_minimum_size.x = LARGURA_DO_BOTAO_DO_TOPO
-	botao_fechar.pressed.connect(fechar.emit)
+
+
+## Um título de seção, à esquerda, no dourado claro.
+func _titulo_da_secao(nome: String, texto: String, pai: Control, dono: Node) -> Label:
+	var titulo := PecasDePainel.rotulo(nome, TAMANHO_DO_TITULO_DA_SECAO, pai, dono)
+	titulo.text = texto
+	titulo.add_theme_color_override("font_color", COR_DO_TITULO)
+	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return titulo
+
+
+## "Composição da Tropa" à esquerda e a dica, com o "i", à direita (na mesma faixa, para o painel caber
+## embaixo da barra do topo).
+func _montar_o_titulo_da_composicao(pai: Control, dono: Node) -> void:
+	var faixa := _faixa(pai)
+	_titulo_da_secao("TituloDaComposicao", TITULO_DA_COMPOSICAO, faixa, dono)
+	_montar_a_dica(faixa, dono)
+
+
+## "Resumo da Tropa" e, na mesma faixa, vida, ataque, defesa e velocidade da montagem, com os ícones das
+## cartas, e o contador à direita.
+func _montar_o_resumo(pai: Control, dono: Node) -> void:
+	var faixa := _faixa(pai)
+	faixa.add_theme_constant_override("separation", 16)
+	var titulo := _titulo_da_secao("TituloDoResumo", TITULO_DO_RESUMO, faixa, dono)
+	titulo.size_flags_horizontal = Control.SIZE_FILL
+	var nomes := ["ResumoVida", "ResumoAtaque", "ResumoDefesa", "ResumoVelocidade"]
+	for k in nomes.size():
+		var parte := HBoxContainer.new()
+		parte.add_theme_constant_override("separation", 4)
+		faixa.add_child(parte)
+		var icone := IconeDaCarta.new(FORMAS_DOS_STATUS[k], TAMANHO_DO_ICONE_DO_STATUS)
+		icone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		parte.add_child(icone)
+		var valor := PecasDePainel.rotulo(nomes[k], TAMANHO_DO_RESUMO, parte, dono)
+		valor.add_theme_color_override("font_color", COR_DO_TEXTO_DA_CARTA)
+		valor.custom_minimum_size.x = 64
+		_rotulos_do_resumo.append(valor)
+	# O contador "N / 10 unidades" encostado à direita.
+	_contador = PecasDePainel.rotulo("ContadorDaMontagem", TAMANHO_DO_RESUMO, faixa, dono)
+	_contador.add_theme_color_override("font_color", COR_DO_TEXTO_DA_CARTA)
+	_contador.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_contador.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+## A dica do mínimo e do máximo, com o "i", na faixa `faixa`.
+func _montar_a_dica(faixa: Control, dono: Node) -> void:
+	var icone := IconeDaCarta.new(IconeDaCarta.Forma.INFORMACAO, TAMANHO_DO_ICONE_DO_STATUS)
+	icone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	faixa.add_child(icone)
+	var dica := PecasDePainel.rotulo("DicaDaMontagem", TAMANHO_DA_DICA, faixa, dono)
+	dica.text = TEXTO_DA_DICA % [Composicao.MINIMO_DE_UNIDADES, Composicao.MAXIMO_DE_UNIDADES]
+	dica.add_theme_color_override("font_color", COR_DA_DICA)
+
+
+## Vida e ataque somados, defesa na média e a menor velocidade (a tropa anda no passo da mais lenta, GDD
+## §5.2). Montagem vazia: "-".
+func _atualizar_o_resumo() -> void:
+	var unidades := _composicao.unidades
+	var textos := [SEM_VALOR, SEM_VALOR, SEM_VALOR, SEM_VALOR]
+	if not unidades.is_empty():
+		var vida := 0.0
+		var ataque := 0.0
+		var defesa := 0.0
+		var menor := INF
+		for ficha in unidades:
+			vida += ficha.vida
+			ataque += ficha.ataque
+			defesa += ficha.defesa
+			menor = minf(menor, ficha.velocidade)
+		textos = [str(roundi(vida)), str(roundi(ataque)), str(roundi(defesa / unidades.size())),
+				texto_da_velocidade(menor)]
+	for k in textos.size():
+		PecasDePainel.atribuir(_rotulos_do_resumo[k], textos[k])
+
+
+## A velocidade com uma casa e vírgula: 1,69 vira "1,7".
+static func texto_da_velocidade(velocidade: float) -> String:
+	return ("%.1f" % velocidade).replace(".", ",")
 
 
 func _montar_as_cartas(pai: Control, dono: Node) -> void:
@@ -551,6 +716,7 @@ func _montar_as_cartas(pai: Control, dono: Node) -> void:
 func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	var acoes := _faixa(pai)
 	_botao_limpar = _botao("BotaoLimpar", "Limpar", acoes, dono)
+	_pintar(_botao_limpar, COR_DO_LIMPAR, COR_DO_LIMPAR_COM_HOVER, COR_DO_LIMPAR_PRESSIONADO)
 	_botao_limpar.pressed.connect(limpar_montagem)
 	_botao_repetir = _botao("BotaoRepetir", "Repetir", acoes, dono)
 	_botao_repetir.pressed.connect(_ao_tocar_em_repetir)
@@ -559,6 +725,17 @@ func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	_montar_os_estilos_do_comprar_aceso(_botao_comprar)
 	_texto_em_duas_linhas(_botao_comprar)
 	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
+
+
+## Os estilos do botão aceso numa cor (normal e foco, hover, pressionado); o desligado fica o do tema.
+func _pintar(botao: Button, normal: Color, hover: Color, pressionado: Color) -> void:
+	var cores := {&"normal": normal, &"focus": normal, &"hover": hover, &"pressed": pressionado}
+	for estado in cores:
+		var estilo: StyleBox = botao.get_theme_stylebox("normal", "Button").duplicate()
+		if estilo is StyleBoxFlat:
+			estilo.bg_color = cores[estado]
+			estilo.border_color = cores[estado]
+		botao.add_theme_stylebox_override(estado, estilo)
 
 
 func _montar_os_estilos_do_comprar_aceso(botao: Button) -> void:
@@ -620,8 +797,10 @@ func _escrever_a_carta(indice: int) -> void:
 	var numeros := _numeros_dos_status(ficha)
 	for k in numeros.size():
 		PecasDePainel.atribuir(rotulos[k + 1], str(numeros[k]))
-	_botoes_das_cartas[indice].text = "%s\n%s\nVida %d · Atq %d · Def %d" % [ficha.nome, _detalhe_da_carta(ficha),
-			numeros[0], numeros[1], numeros[2]]
+	var velocidade := texto_da_velocidade(ficha.velocidade)
+	PecasDePainel.atribuir(rotulos[4], velocidade)
+	_botoes_das_cartas[indice].text = "%s\n%s\nVida %d · Atq %d · Def %d · Vel %s" % [ficha.nome,
+			_detalhe_da_carta(ficha), numeros[0], numeros[1], numeros[2], velocidade]
 
 
 ## A cor do tipo da carta `indice` (#276), a da faixa do alto.
@@ -714,48 +893,32 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	nome.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	nome.add_theme_color_override("font_outline_color", Color.BLACK)
 	nome.add_theme_constant_override("outline_size", 6)
-	# O meio: a imagem da unidade e o custo.
-	var meio := HBoxContainer.new()
-	meio.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meio.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	meio.add_theme_constant_override("separation", 8)
-	coluna.add_child(meio)
+	# A imagem da unidade, centrada, no meio da carta (onde o jogador toca).
 	var imagem := TextureRect.new()
 	imagem.name = "ImagemDaCarta"
 	imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	imagem.custom_minimum_size = Vector2(TAMANHO_DA_IMAGEM_DA_CARTA, TAMANHO_DA_IMAGEM_DA_CARTA)
+	imagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	imagem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	imagem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	imagem.texture = _imagem_da_unidade(ficha)
-	meio.add_child(imagem)
+	coluna.add_child(imagem)
 	_imagens_das_cartas.append(imagem)
-	# À direita da imagem: o custo e, embaixo dele, o multiplicador (#280).
-	var direita := VBoxContainer.new()
-	direita.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	direita.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Encostada embaixo: o multiplicador fica na parte de baixo da carta e o centro dela, onde o jogador
-	# toca, não cai em botão nenhum.
-	direita.alignment = BoxContainer.ALIGNMENT_END
-	direita.add_theme_constant_override("separation", 0)
-	meio.add_child(direita)
-	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, direita)
-	detalhe.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	detalhe.autowrap_mode = TextServer.AUTOWRAP_OFF
-	detalhe.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detalhe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_montar_o_multiplicador(indice, direita, dono)
-	# Os três status, um em cada terço.
+	# Os quatro status, um em cada quarto.
 	var status := HBoxContainer.new()
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_theme_constant_override("separation", 0)
 	coluna.add_child(status)
+	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, coluna)
+	detalhe.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var rotulos: Array = [detalhe]
 	for k in NOMES_DOS_STATUS.size():
 		var parte := HBoxContainer.new()
 		parte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		parte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		parte.alignment = BoxContainer.ALIGNMENT_CENTER
-		parte.add_theme_constant_override("separation", 4)
+		parte.add_theme_constant_override("separation", 2)
 		status.add_child(parte)
 		var icone := IconeDaCarta.new(FORMAS_DOS_STATUS[k], TAMANHO_DO_ICONE_DO_STATUS)
 		icone.name = "IconeDoStatus%d" % k
@@ -764,6 +927,22 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 		var numero := _rotulo_de_dentro(NOMES_DOS_STATUS[k], TAMANHO_DOS_STATUS_DA_CARTA, parte)
 		numero.autowrap_mode = TextServer.AUTOWRAP_OFF
 		rotulos.append(numero)
+	# O custo fica embaixo dos status (foi criado antes para ser o primeiro dos rótulos).
+	coluna.move_child(detalhe, status.get_index() + 1)
+	# O multiplicador (#280), centrado, e o Selecionar embaixo de tudo.
+	var linha_do_multiplicador := HBoxContainer.new()
+	linha_do_multiplicador.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_do_multiplicador.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.add_child(linha_do_multiplicador)
+	_montar_o_multiplicador(indice, linha_do_multiplicador, dono)
+	var selecionar := PecasDePainel.botao("SelecionarCarta%d" % indice, TEXTO_DO_SELECIONAR, ALTURA_DO_SELECIONAR,
+			TAMANHO_DO_SELECIONAR, coluna, dono)
+	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
+		var estilo: StyleBox = selecionar.get_theme_stylebox(estado, "Button").duplicate()
+		estilo.set_content_margin_all(MARGEM_DE_DENTRO_DO_MULTIPLICADOR)
+		selecionar.add_theme_stylebox_override(estado, estilo)
+	selecionar.pressed.connect(_ao_tocar_na_carta.bind(indice))
+	_botoes_selecionar.append(selecionar)
 	_rotulos_das_cartas.append(rotulos)
 	var evolucao := EvolucaoDaCarta.new(carta, indice, normal, dono, COR_DO_PRECO_SEM_OURO)
 	evolucao.tocada.connect(_abrir_a_janela.bind(indice))
