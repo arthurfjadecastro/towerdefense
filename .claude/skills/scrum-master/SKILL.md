@@ -21,7 +21,7 @@ Em até cerca de 25 linhas, nesta ordem:
 
 ## Durante o dia
 
-- Pedido do marco atual (ajuste, correção, mudança no que está em teste): não vira pedido de resposta nem issue. Siga a skill `ajustar` e execute.
+- Pedido do marco atual (ajuste, correção, mudança no que está em teste): não vira pedido de resposta nem issue. Siga a skill `ajustar` e execute. A exceção é o pedido de arte nova na sessão sem o PixelLab, que vira issue `Arte:` (`docs/TUTORIAL.md#arte-nova-quem-pede-e-quem-gera`).
 - Surgiu dúvida que só um stakeholder resolve e que alguém queira registrar? Não assuma: proponha criar um pedido (skill `pedir`) e espere o "sim".
 - Pedido pronto para registrar: proponha registrar (skill `responder`), com o "ok" de quem está na lista.
 - Pedido em conflito: mostre as respostas lado a lado e proponha conversar, escolher uma terceira opção ou adiar. Diga de quem é a voz final pela área do assunto: técnica (Godot, ferramentas, build, esteira) é o Arthur; negócio e regras do jogo (GDD, escopo, números) é o John. Se o assunto misturar as duas áreas, pergunte aos dois qual pesa mais. Se aceitarem a voz final, quem ficou com a outra opção muda a própria resposta pelo `responder` e o pedido fica pronto para registrar; você nunca escolhe a opção nem responde por ninguém. Detalhes em `docs/TUTORIAL.md#voz-final-por-área`.
