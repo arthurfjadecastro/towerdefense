@@ -61,7 +61,8 @@ func test_a_arte_entra_so_em_multiplo_inteiro() -> void:
 
 
 func test_o_icone_que_nao_cabe_sem_reduzir_continua_desenhado_por_codigo() -> void:
-	# Os status da carta têm 24 px e a arte, 32: reduzir borraria o pixel. A arte entra quando o lugar tiver 32.
+	# Um ícone de 24 px com arte de 32: reduzir borraria o pixel, então fica o desenho. (Os status da carta e do
+	# resumo passaram a 32 px em 19/12/2026, pedido do John, e usam a arte: ver os testes do fim do arquivo.)
 	var pequeno := IconeDaCarta.new(IconeDaCarta.Forma.CORACAO, 24.0)
 	autofree(pequeno)
 	assert_null(pequeno.arte())
@@ -196,3 +197,87 @@ func test_a_moldura_nao_muda_o_tamanho_do_painel() -> void:
 	_montar()
 	await wait_process_frames(2)
 	assert_lte(_painel.size.y, 1440.0 - 316.0 - 96.0, "altura do painel")
+
+
+# --- O resto do conjunto ligado (pedido do John, 19/12/2026, #300) ---
+
+const ARTES_DOS_STATUS := ["icone_vida.png", "icone_ataque.png", "icone_defesa.png", "icone_velocidade.png"]
+
+
+func _no(nome: String) -> Node:
+	return _painel.get_node("%" + nome)
+
+
+func test_os_status_da_carta_usam_a_arte_em_tamanho_real() -> void:
+	_montar()
+	await wait_process_frames(2)
+	for i in 3:
+		for k in 4:
+			var icone := _carta(i).find_child("IconeDoStatus%d" % k, true, false) as IconeDaCarta
+			assert_not_null(icone.arte(), "carta %d, status %d" % [i, k])
+			if icone.arte() != null:
+				assert_eq(icone.arte().resource_path, PASTA + ARTES_DOS_STATUS[k])
+			assert_eq(icone.escala_da_arte(), 1, "carta %d, status %d: uma vez" % [i, k])
+
+
+func test_os_quatro_status_cabem_na_carta() -> void:
+	_montar()
+	await wait_process_frames(2)
+	for i in 3:
+		var carta := _carta(i).get_global_rect()
+		for k in 4:
+			var icone := _carta(i).find_child("IconeDoStatus%d" % k, true, false) as Control
+			assert_true(carta.encloses(icone.get_global_rect()), "carta %d, ícone %d" % [i, k])
+		var velocidade := _carta(i).find_child("Velocidade", true, false) as Control
+		assert_true(carta.encloses(velocidade.get_global_rect()), "carta %d, velocidade" % i)
+
+
+func test_os_icones_do_resumo_usam_a_arte() -> void:
+	_montar()
+	var nomes := ["ResumoVida", "ResumoAtaque", "ResumoDefesa", "ResumoVelocidade"]
+	for k in 4:
+		var icone := (_no(nomes[k]) as Node).get_parent().get_child(0) as IconeDaCarta
+		assert_not_null(icone.arte(), nomes[k])
+		if icone.arte() != null:
+			assert_eq(icone.arte().resource_path, PASTA + ARTES_DOS_STATUS[k])
+
+
+func test_o_custo_da_carta_tem_o_icone_da_comida() -> void:
+	_montar()
+	for i in 3:
+		var icone := _carta(i).find_child("IconeDaComida", true, false) as IconeDaCarta
+		assert_not_null(icone, "carta %d" % i)
+		if icone != null:
+			assert_not_null(icone.arte())
+			if icone.arte() != null:
+				assert_eq(icone.arte().resource_path, PASTA + "icone_comida.png")
+
+
+func test_as_abas_tem_o_icone_de_cada_uma() -> void:
+	_montar()
+	var tropas := _no("AbaTropas") as Button
+	var eras := _no("AbaEvolucoes") as Button
+	assert_not_null(tropas.icon)
+	assert_not_null(eras.icon)
+	if tropas.icon != null and eras.icon != null:
+		assert_eq(tropas.icon.resource_path, PASTA + "icone_treinar.png")
+		assert_eq(eras.icon.resource_path, PASTA + "icone_evoluir_castelo.png")
+
+
+func test_o_x_usa_a_arte_no_dobro() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var fechar := _no("BotaoFecharCastelo") as Button
+	assert_not_null(fechar.icon)
+	if fechar.icon != null:
+		assert_eq(fechar.icon.resource_path, PASTA + "icone_fechar.png")
+	assert_eq(fechar.text, "", "a arte no lugar da letra")
+	assert_true(fechar.expand_icon)
+	assert_eq(fechar.get_theme_constant("icon_max_width"), 64, "32 px da arte, duas vezes")
+	assert_eq(fechar.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "sem borrar o pixel")
+
+
+func test_o_painel_continua_cabendo_embaixo_da_barra_do_topo() -> void:
+	_montar()
+	await wait_process_frames(2)
+	assert_lte(_painel.size.y, 1440.0 - 316.0 - 96.0, "altura do painel com os ícones de 32")

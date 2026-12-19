@@ -57,7 +57,9 @@ const TAMANHO_DO_EMBLEMA := 38
 const TAMANHO_DA_IMAGEM_DA_CARTA := 80
 ## Pixels da arte em volta da figura, no recorte da imagem da carta.
 const FOLGA_DA_IMAGEM := 2
-const TAMANHO_DO_ICONE_DO_STATUS := 24
+## Mudou em 19/12/2026, pedido do John (#300): de 24 para 32, o tamanho da arte dos ícones, que entra uma
+## vez, sem reduzir (com 24 ficava o desenho por código). Vale para a carta, o resumo, a comida e o "i".
+const TAMANHO_DO_ICONE_DO_STATUS := 32
 ## O Selecionar da carta: faz o mesmo que tocar na carta.
 const TEXTO_DO_SELECIONAR := "Selecionar"
 const ALTURA_DO_SELECIONAR := 48
@@ -114,7 +116,12 @@ const ALTURA_DA_ABA := 80
 ## O cabeçalho (arrumação de 19/12/2026): o castelo, o título, o subtítulo e o X no lugar do Fechar.
 const TITULO_DO_PAINEL := "Castelo"
 const SUBTITULO_DO_PAINEL := "Recrute unidades e forme sua tropa."
+## O X é a arte `icone_fechar.png` (#300) no dobro (64 px), sem letra; sem a arte, a letra "X".
 const TEXTO_DO_FECHAR := "X"
+const ARTE_DO_FECHAR := "icone_fechar.png"
+const LADO_DA_ARTE_DO_FECHAR := 64
+## Os ícones das abas (#300), em tamanho real, à esquerda do texto.
+const ARTES_DAS_ABAS := ["icone_treinar.png", "icone_evoluir_castelo.png"]
 const LADO_DO_FECHAR := 88
 const TAMANHO_DO_TITULO := 36
 const TAMANHO_DO_SUBTITULO := 26
@@ -622,6 +629,15 @@ func _montar_o_cabecalho(pai: Control, dono: Node) -> void:
 			cabecalho, dono)
 	botao_fechar.custom_minimum_size.x = LADO_DO_FECHAR
 	botao_fechar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var arte_do_fechar := _arte(ARTE_DO_FECHAR)
+	if arte_do_fechar != null:
+		botao_fechar.text = ""
+		botao_fechar.icon = arte_do_fechar
+		botao_fechar.expand_icon = true
+		botao_fechar.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		botao_fechar.add_theme_constant_override("icon_max_width", LADO_DA_ARTE_DO_FECHAR)
+		# Só o X: sem letra no botão, o filtro sem borrar não pega texto nenhum.
+		botao_fechar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
 		var estilo: StyleBox = botao_fechar.get_theme_stylebox(estado, "Button").duplicate()
 		estilo.set_content_margin_all(4)
@@ -637,6 +653,8 @@ func _montar_o_topo(pai: Control, dono: Node) -> void:
 		var botao_da_aba := _botao(nome, TEXTO_DA_ABA_DAS_TROPAS if aba == Aba.TROPAS else TEXTO_DA_ABA_DAS_ERAS,
 				topo, dono)
 		botao_da_aba.custom_minimum_size.y = ALTURA_DA_ABA
+		# O ícone da aba (#300), em tamanho real (32 px), sem esticar.
+		botao_da_aba.icon = _arte(ARTES_DAS_ABAS[aba])
 		botao_da_aba.pressed.connect(mostrar_aba.bind(aba))
 		_botoes_das_abas.append(botao_da_aba)
 	_estilo_em_destaque = _botoes_das_abas[0].get_theme_stylebox("normal", "Button").duplicate()
@@ -989,7 +1007,17 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	status.add_theme_constant_override("separation", 0)
 	coluna.add_child(status)
-	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, coluna)
+	# O custo, com o ícone da comida (#300) à esquerda, centrado.
+	var linha_do_custo := HBoxContainer.new()
+	linha_do_custo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_do_custo.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_do_custo.add_theme_constant_override("separation", 6)
+	coluna.add_child(linha_do_custo)
+	var comida := IconeDaCarta.new(IconeDaCarta.Forma.COMIDA, TAMANHO_DO_ICONE_DO_STATUS)
+	comida.name = "IconeDaComida"
+	comida.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha_do_custo.add_child(comida)
+	var detalhe := _rotulo_de_dentro("Detalhe", TAMANHO_DO_DETALHE_DA_CARTA, linha_do_custo)
 	detalhe.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var rotulos: Array = [detalhe]
 	for k in NOMES_DOS_STATUS.size():
@@ -1007,7 +1035,7 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 		numero.autowrap_mode = TextServer.AUTOWRAP_OFF
 		rotulos.append(numero)
 	# O custo fica embaixo dos status (foi criado antes para ser o primeiro dos rótulos).
-	coluna.move_child(detalhe, status.get_index() + 1)
+	coluna.move_child(linha_do_custo, status.get_index() + 1)
 	# O multiplicador (#280), centrado, e o Selecionar embaixo de tudo.
 	var linha_do_multiplicador := HBoxContainer.new()
 	linha_do_multiplicador.mouse_filter = Control.MOUSE_FILTER_IGNORE

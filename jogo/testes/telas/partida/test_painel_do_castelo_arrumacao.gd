@@ -57,7 +57,8 @@ func test_o_cabecalho_tem_o_titulo_o_subtitulo_e_o_x_a_direita() -> void:
 	assert_eq(_texto("TituloDoCastelo"), "Castelo")
 	assert_eq(_texto("SubtituloDoCastelo"), "Recrute unidades e forme sua tropa.")
 	var fechar := _no("BotaoFecharCastelo") as Button
-	assert_eq(fechar.text, "X")
+	# Mudou em 19/12/2026, pedido do John (#300): o X é a arte, sem letra; antes o texto "X".
+	assert_eq(fechar.text, "")
 	assert_true(_no("IconeDoCastelo").is_visible_in_tree(), "o ícone do castelo no cabeçalho")
 	var cabecalho := _no("CabecalhoDoCastelo").get_global_rect()
 	assert_almost_eq(fechar.get_global_rect().end.x, cabecalho.end.x, 1.0, "o X encosta à direita do cabeçalho")

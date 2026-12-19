@@ -7,7 +7,7 @@ extends Control
 ## inteiro do tamanho dela, para o pixel não borrar. Quando a arte não cabe no ícone sem reduzir (ou a
 ## forma não tem arte), fica o desenho de formas simples, nítido em qualquer tamanho.
 
-enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA, VELOCIDADE, CASTELO, INFORMACAO }
+enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA, VELOCIDADE, CASTELO, INFORMACAO, COMIDA }
 
 const PASTA_DA_ARTE := "res://arte/painel/"
 ## A arte de cada forma; o "i" da dica não tem.
@@ -20,6 +20,7 @@ const ARTES := {
 	Forma.DEFESA: "icone_defesa.png",
 	Forma.VELOCIDADE: "icone_velocidade.png",
 	Forma.CASTELO: "icone_castelo.png",
+	Forma.COMIDA: "icone_comida.png",
 }
 const COR_DO_SIMBOLO := Color(1, 0.97, 0.9)
 const COR_DO_CONTORNO := Color(0.08, 0.05, 0.03)
@@ -30,6 +31,7 @@ const CORES_DOS_STATUS := {
 	Forma.VELOCIDADE: Color(0.93, 0.78, 0.4),
 	Forma.CASTELO: Color(0.86, 0.84, 0.8),
 	Forma.INFORMACAO: Color(0.45, 0.7, 0.95),
+	Forma.COMIDA: Color(0.88, 0.66, 0.36),
 }
 
 ## As artes já carregadas, por nome de arquivo, para todos os ícones.
@@ -147,6 +149,11 @@ func _draw() -> void:
 			draw_arc(centro, u * 0.9, 0.0, TAU, 24, cor, maxf(1.5, u * 0.14))
 			draw_circle(centro + Vector2(0, -0.45) * u, u * 0.13, cor)
 			draw_line(centro + Vector2(0, -0.15) * u, centro + Vector2(0, 0.55) * u, cor, u * 0.2)
+		Forma.COMIDA:
+			# Um pão redondo, com dois cortes (só sem a arte).
+			draw_circle(centro + Vector2(0, 0.1) * u, u * 0.8, cor)
+			draw_line(centro + Vector2(-0.4, -0.2) * u, centro + Vector2(-0.1, 0.3) * u, cor.darkened(0.4), u * 0.12)
+			draw_line(centro + Vector2(0.1, -0.2) * u, centro + Vector2(0.4, 0.3) * u, cor.darkened(0.4), u * 0.12)
 
 
 func _poligono(centro: Vector2, u: float, pontos: Array, cor: Color) -> void:
