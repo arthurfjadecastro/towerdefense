@@ -16,6 +16,7 @@ Use o GitHub só por `gh api` (REST): `gh issue`, `gh pr` e `gh repo` usam Graph
    - **Ajuste**: número, dado ou texto do que o jogo já tem ("aumente o ganho de ouro em 30%", "troque o nome da tropa"). Segue o caminho curto.
    - **Correção**: algo do que está em teste não funciona como deveria (bug do marco atual).
    - **Mecânica nova**: regra que o jogo ainda não tem. Na dúvida entre ajuste e mecânica nova, é mecânica nova.
+   - **Arte nova**: imagem ou animação de personagem, torre, castelo, cenário ou efeito. Confira se a sessão tem as ferramentas do PixelLab (nomes começando por `mcp__pixellab__`). Sem elas (o normal na nuvem), não desenhe no lugar, nem por script nem por código, e não faça arte provisória, a não ser que a pessoa peça uma provisória com essa palavra: chame a skill `novo`, que registra a issue `Arte:`. Com elas (PC do Arthur), gere, confira no tamanho real da tela, envie por esta skill e responda na issue com a imagem, o gasto e o saldo. O que o jogo já desenha por código (anéis, barras, linhas, poeira) não é arte nova: é ajuste. Regra em `docs/TUTORIAL.md` ("Arte nova: quem pede e quem gera").
    - **Fora do marco**: para outro marco, para depois ou fora do MVP, ou bug de outra coisa. Não execute: chame a skill `novo`, que registra como `futuro`.
    - Mudança na própria esteira (`tools/`, `.claude/`, `CLAUDE.md`, documentos de processo) não é ajuste do marco: vai para a versão principal por PR próprio, com a aprovação do Arthur.
    - Pedido vago ("deixe mais difícil"): pergunte o quê e quanto antes de mexer.
