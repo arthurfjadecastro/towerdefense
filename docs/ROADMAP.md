@@ -94,6 +94,7 @@ Quem decide o ajuste são vocês.
 |---|---|
 | É ajuste, correção ou mudança no que está em teste no marco atual | O agente executa na hora, na branch do marco (skill `ajustar`). Não vira issue: o registro é o commit no PR do marco |
 | É mecânica nova do marco atual | Desenho curto confirmado no chat por quem pediu, testes primeiro, uma revisão; depois como o ajuste (skill `ajustar`) |
+| É arte nova (imagem ou animação que entra no jogo como arquivo) | Quem gera é a sessão com o PixelLab. Na sessão sem ele, vira issue `Arte:` (skill `novo`), mesmo sendo do marco atual: `docs/TUTORIAL.md#arte-nova-quem-pede-e-quem-gera` |
 | Não é do marco atual (outro marco, para depois, fora do MVP) | Issue com a etiqueta `futuro` (skill `novo`). Não entra na fila de execução |
 | Muda o objetivo do marco | Para tudo e decide junto: replanejar ou adiar |
 | Tem dúvida real se funciona | Vira hipótese a testar (etiqueta `hipotese`) |
