@@ -268,7 +268,6 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# Dano por fonte, antes "250.0, 750.0, 70.0, 0.0", depois "260.0, 740.0, 70.0, 0.0"; o resto não muda.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
 	assert_eq(a.vidas, 16)
-	assert_eq(a.registro.passos, 1160)
 	assert_eq(a.registro.abates, 9)
 	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
 	# dividem entre os alvos em vez de concentrar.
@@ -276,7 +275,22 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# 70.0, 0.0", depois "250.0, 780.0, 70.0, 0.0"; unidades perdidas por linha, antes "4, 2, 2", depois
 	# "3, 2, 2"; por linha do inimigo, antes "0, 7, 1", depois "1, 5, 1". Vitória, vidas, passos e
 	# abates não mudam.
-	assert_eq(a.registro.valor_de("abates por fonte"), "4, 4, 1, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "250.0, 780.0, 70.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 2, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 5, 1")
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Passos, antes 1160, depois 1124; abates por fonte, antes "4, 4, 1, 0", depois "5, 4, 0, 0"; dano por
+	# fonte, antes "250.0, 780.0, 70.0, 0.0", depois "280.0, 660.0, 70.0, 0.0"; unidades perdidas por
+	# linha, antes "3, 2, 2", depois "4, 2, 2"; por linha do inimigo, antes "1, 5, 1", depois "2, 4, 2".
+	# Vitória, 16 vidas e 9 abates não mudam.
+	# Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): contra-ataque só da unidade atingida e mira distribuída do arqueiro inimigo; antes, a tropa inteira ia até o arqueiro; depois, só a unidade atingida sai do bloco (e as seis que saíram nesta partida morreram no caminho, sob as flechas e a escolta), e cada arqueiro inimigo mira uma unidade diferente.
+	# Passos, antes 1124, depois 1171; abates por fonte, antes "5, 4, 0, 0", depois "4, 5, 0, 0"; dano por fonte,
+	# antes "280.0, 660.0, 70.0, 0.0", depois "190.0, 840.0, 60.0, 0.0"; unidades perdidas por linha do
+	# inimigo, antes "2, 4, 2", depois "1, 6, 1". Vitória, 16 vidas, 9 abates e unidades perdidas por linha
+	# ("4, 2, 2") não mudam.
+	# Mudou em 18/12/2026, pedido de John (pelotões em falange): dentro do bloco, o corpo a corpo entra
+	# primeiro e os arqueiros depois (antes, na ordem da ficha da onda); abates por fonte, antes "4, 5, 0, 0",
+	# depois "3, 6, 0, 0"; dano por fonte, antes "190.0, 840.0, 60.0, 0.0", depois "180.0, 850.0, 60.0, 0.0".
+	# O resto não muda.
+	assert_eq(a.registro.passos, 1171)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "180.0, 850.0, 60.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 2, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "1, 6, 1")

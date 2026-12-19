@@ -13,6 +13,10 @@ const NOMES_DAS_LINHAS := {
 	FichaUnidade.Linha.ARQUEIRO: "arqueiro",
 	FichaUnidade.Linha.CAVALARIA: "cavalaria",
 }
+## As folhas especiais, fora das linhas: a do herói (#277), `troia_heroi`, e a do chefe (#278),
+## `grecia_chefe`.
+const NOME_DO_HEROI := "troia_heroi"
+const NOME_DO_CHEFE := "grecia_chefe"
 ## Um tamanho de pixel só para todas as unidades: o que dá à infantaria de Troia esta altura visível,
 ## em unidades de mapa. As outras saem do tamanho da própria arte (a cavalaria, maior).
 const ALTURA_DA_INFANTARIA := 1.8
@@ -26,6 +30,8 @@ var _pasta: String
 ## Duas chaves em vez do nome montado: `arte` é chamada por unidade a cada quadro, sem criar texto.
 var _artes: Dictionary = {}
 var _procurar := true
+## Por nome de folha especial: a arte, ou nulo quando não há; só entra depois de procurada.
+var _especiais: Dictionary = {}
 
 
 func _init(pasta := PASTA) -> void:
@@ -53,17 +59,53 @@ func arte(lado: String, linha: FichaUnidade.Linha) -> ArteDaUnidade:
 	return do_lado[linha]
 
 
-## Procura as seis de uma vez (os dois lados, as três linhas): a partida chama antes do primeiro
-## quadro, para não ler o disco no meio do jogo.
+## A arte do herói (#277), ou nula se a folha falta.
+func arte_do_heroi() -> ArteDaUnidade:
+	return _especial(NOME_DO_HEROI)
+
+
+## A arte do chefe (#278), ou nula se a folha falta.
+func arte_do_chefe() -> ArteDaUnidade:
+	return _especial(NOME_DO_CHEFE)
+
+
+func definir_heroi(a_arte: ArteDaUnidade) -> void:
+	_especiais[NOME_DO_HEROI] = a_arte
+
+
+func definir_chefe(a_arte: ArteDaUnidade) -> void:
+	_especiais[NOME_DO_CHEFE] = a_arte
+
+
+func _especial(nome: String) -> ArteDaUnidade:
+	if not _especiais.has(nome):
+		_especiais[nome] = carregar(_pasta, nome) if _procurar else null
+	return _especiais[nome]
+
+
+## A arte de uma unidade do jogador: a do herói para ele (a da linha, se a folha dele falta), a da linha
+## para os outros.
+func arte_do_jogador(ficha: FichaUnidade) -> ArteDaUnidade:
+	if ficha.heroi:
+		var do_heroi := arte_do_heroi()
+		if do_heroi != null:
+			return do_heroi
+	return arte(LADO_DO_JOGADOR, ficha.linha)
+
+
+## Procura as oito de uma vez (os dois lados, as três linhas, o herói e o chefe): a partida chama
+## antes do primeiro quadro, para não ler o disco no meio do jogo.
 func carregar_todas() -> void:
 	for lado in [LADO_DO_JOGADOR, LADO_DO_INIMIGO]:
 		for linha: FichaUnidade.Linha in NOMES_DAS_LINHAS:
 			arte(lado, linha)
+	arte_do_heroi()
+	arte_do_chefe()
 
 
 ## Quantas artes já foram procuradas (achadas ou não).
 func procuradas() -> int:
-	var total := 0
+	var total := _especiais.size()
 	for lado in _artes:
 		total += (_artes[lado] as Dictionary).size()
 	return total

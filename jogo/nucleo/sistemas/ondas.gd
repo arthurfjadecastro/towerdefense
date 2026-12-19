@@ -67,9 +67,12 @@ func passos_para_a_proxima(passo: int) -> int:
 
 
 ## Começa a próxima onda neste passo e marca as entradas dela: em blocos (`BlocosDaOnda`), com os
-## inimigos de um bloco no mesmo passo e os blocos de cada rota em intervalos iguais ao longo da
-## espera entre ondas, também na última onda e na antecipada (#207). Um bloco pode misturar grupos
-## da rota; cada entrada leva a velocidade do bloco, a do mais lento dele (decisão #240, opção C).
+## blocos de cada rota em intervalos iguais ao longo da espera entre ondas, também na última onda e
+## na antecipada (#207). Um bloco pode misturar grupos da rota; cada entrada leva a velocidade do
+## bloco, a do mais lento dele (decisão #240, opção C). O bloco é um pelotão em falange (pedido do
+## John em 18/12/2026): em fileiras de `unidades_por_fileira`, a frente corpo a corpo, os arqueiros
+## atrás e o chefe por último (`_lugares`); a primeira fileira entra no começo do bloco e cada uma das
+## outras quando a da frente andou `espaco_entre_unidades`, na velocidade do bloco.
 func iniciar_proxima(passo: int) -> void:
 	if not ha_proxima():
 		return
@@ -78,11 +81,10 @@ func iniciar_proxima(passo: int) -> void:
 	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas)
 	for b in blocos.size():
 		var bloco := blocos[b]
-		var inicio_do_bloco := passo + Relogio.passos_de(bloco.instante)
+		var do_bloco: Array[EntradaDeOnda] = []
 		for parte in bloco.partes:
 			for k in range(parte.primeiro_k, parte.primeiro_k + parte.quantidade):
 				var entrada := EntradaDeOnda.new()
-				entrada.passo = inicio_do_bloco
 				entrada.onda = numero
 				entrada.bloco = b
 				entrada.grupo = parte.grupo
@@ -90,7 +92,17 @@ func iniciar_proxima(passo: int) -> void:
 				entrada.ficha = onda.grupos[parte.grupo].inimigo
 				entrada.rota = bloco.rota
 				entrada.velocidade_de_marcha = bloco.velocidade
-				_fila.append(entrada)
+				do_bloco.append(entrada)
+		var segundos_por_fileira := _fase.espaco_entre_unidades / maxf(0.001, bloco.velocidade * _fase.velocidade_base)
+		var por_fileira := maxi(1, _fase.unidades_por_fileira)
+		var ordem := _lugares(do_bloco)
+		for lugar in ordem.size():
+			var entrada := do_bloco[ordem[lugar]]
+			entrada.lugar = lugar
+			@warning_ignore("integer_division")
+			var fileira := lugar / por_fileira
+			entrada.passo = passo + Relogio.passos_de(bloco.instante + fileira * segundos_por_fileira)
+			_fila.append(entrada)
 	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
 	iniciadas = numero
 	_inicio_da_ultima = passo
@@ -190,3 +202,20 @@ func entradas_de(passo: int) -> Array[EntradaDeOnda]:
 ## (a tela no modo de carga, um teste) diz quando a entrada acabou.
 func entrada_encerrada() -> bool:
 	return not ha_proxima() and _fila.is_empty()
+
+
+## A ordem das entradas no pelotão: a frente corpo a corpo, depois os arqueiros (a distância) e o
+## chefe por último; no mesmo posto, a ordem da mistura do bloco. Devolve os índices em `entradas`.
+static func _lugares(entradas: Array[EntradaDeOnda]) -> Array[int]:
+	var ordem: Array[int] = []
+	for posto in 3:
+		for i in entradas.size():
+			if _posto(entradas[i].ficha) == posto:
+				ordem.append(i)
+	return ordem
+
+
+static func _posto(ficha: FichaUnidade) -> int:
+	if ficha.chefe:
+		return 2
+	return 1 if ficha.a_distancia else 0

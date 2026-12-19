@@ -201,6 +201,17 @@ func test_evolucao_que_exige_a_2a_era_desliga_o_botao_com_o_motivo() -> void:
 	assert_eq(_texto(tela, "MotivoDoCard"), "")
 
 
+## #272 e #274: com as eras na fase, o motivo diz o nome da era exigida (sem eras, "Exige a 2ª era").
+func test_com_as_eras_na_fase_o_motivo_diz_o_nome_da_era() -> void:
+	var tela := await _montar(1920, 2)
+	tela.partida.fase.eras = Fabrica.eras()
+	_tocar_ponto(tela, PONTO_0)
+	_comprar(tela)
+	_comprar(tela)
+	assert_true(tela.get_node("%BotaoComprarTorre").disabled)
+	assert_eq(_texto(tela, "MotivoDoCard"), "Exige Fortificação")
+
+
 ## #200, uma seleção por vez: o card tira a seleção, e o toque seguinte na rota não é ordem (fecha o card).
 func test_com_uma_tropa_selecionada_o_toque_no_ponto_abre_o_card_tira_a_selecao_e_nao_manda() -> void:
 	var tela := await _montar()

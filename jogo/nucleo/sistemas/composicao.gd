@@ -74,6 +74,14 @@ func carregar(lista: Array[FichaUnidade]) -> bool:
 	return true
 
 
+## Troca a ficha de cada vaga ocupada pelo que `trocar` devolve para ela (#273: a ficha evoluída da
+## linha). As vagas vazias continuam vazias.
+func trocar_fichas(trocar: Callable) -> void:
+	for i in _vagas.size():
+		if _vagas[i] != null:
+			_vagas[i] = trocar.call(_vagas[i])
+
+
 func limpar() -> void:
 	_vagas.fill(null)
 
@@ -125,7 +133,7 @@ static func e_valida(unidades_: Array[FichaUnidade]) -> bool:
 	return true
 
 
-## Lista válida cujo custo cabe no saldo: o que Comprar tropa, Repetir e os presets exigem.
+## Lista válida cujo custo cabe no saldo: o que Treinar tropa, Repetir e os presets exigem.
 static func cabe_no_saldo(unidades_: Array[FichaUnidade], saldo_de_comida: int) -> bool:
 	return e_valida(unidades_) and custo_de(unidades_) <= saldo_de_comida
 

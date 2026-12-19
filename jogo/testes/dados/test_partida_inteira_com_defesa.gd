@@ -7,6 +7,7 @@ extends GutTest
 # para atravessar as dez ondas qualquer que seja o equilíbrio; quem ganha na fase real é a âncora do
 # fim do arquivo.
 
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
 const Roteiro := preload("res://testes/apoio/roteiro.gd")
 const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -88,12 +89,19 @@ func _lista(fichas: Array) -> Array[FichaUnidade]:
 ## Mudou no #252: antes cada tropa era comprada para o ponto pela regra que escolhia antes o ponto das
 ## próximas compras (retirada no #252, ver o desenho); depois cada tropa é comprada e mandada para o
 ## ponto no mesmo passo.
+## Mudou em 16/12/2026 (#274, a 2ª evolução exige a Fortificação): antes a primeira torre evoluída duas
+## vezes; depois evoluída uma vez e a segunda torre construída (`Roteiro.TORRES_DO_COMECO`), os mesmos 750.
 func _montar_a_defesa(p: Partida) -> void:
 	var primeira: int = Roteiro.PONTOS_DE_TORRE[0]
 	assert_eq(p.construir_torre(primeira), Recusa.NENHUMA)
 	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
 		assert_eq(p.evoluir_torre(primeira), Recusa.NENHUMA)
-	assert_eq(p.recusa_de_construir_torre(Roteiro.PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
+	for n in range(1, Roteiro.TORRES_DO_COMECO):
+		assert_eq(p.construir_torre(Roteiro.PONTOS_DE_TORRE[n]), Recusa.NENHUMA)
+	var seguinte: int = Roteiro.PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): com 1200 de Ouro
+	# no começo, a próxima torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
+	assert_eq(p.recusa_de_construir_torre(seguinte), Recusa.NENHUMA, "a próxima torre já cabe no Ouro do começo")
 	for rota: int in Roteiro.ROTAS_DO_COMECO:
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_inf(), _inf(), _inf()]), Roteiro.ponto_da_rota(p, rota, Roteiro.FRENTE)), Recusa.NENHUMA)
 		assert_eq(TropaNoPonto.comprar_e_mandar(p, _lista([_arq(), _arq()]), Roteiro.ponto_da_rota(p, rota, Roteiro.ATRAS)), Recusa.NENHUMA)
@@ -102,7 +110,7 @@ func _montar_a_defesa(p: Partida) -> void:
 
 ## Gasta o que tem: compra torre enquanto o Ouro dá, na regra de `Roteiro.torre_a_comprar` (cada torre
 ## construída evolui uma vez antes de a próxima ser construída; com todas construídas, evolui a de menor
-## nível); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
+## nível; com todas no máximo que a era deixa, compra a era seguinte, #274); reforça com o preset (ou com Repetir, alternando) a rota com menos unidades vivas e manda o
 ## reforço para a frente dela. Mudou no #252: antes o reforço era comprado para a frente
 ## dela pela regra que escolhia antes o ponto das próximas compras (retirada no #252); depois o reforço
 ## é comprado e mandado, no mesmo passo.
@@ -114,6 +122,8 @@ func _gastar(p: Partida) -> void:
 		else:
 			assert_eq(p.evoluir_torre(ponto), Recusa.NENHUMA)
 		ponto = Roteiro.torre_a_comprar(p, Roteiro.PONTOS_DE_TORRE)
+	if Roteiro.vez_da_era(p, Roteiro.PONTOS_DE_TORRE):
+		assert_eq(p.evoluir_era(), Recusa.NENHUMA)
 	if not Roteiro.cabe_o_reforco(p):
 		return
 	var frente := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p), Roteiro.FRENTE)
@@ -158,19 +168,20 @@ func _jogar(com_defesa: bool, fase: FichaFase = null) -> Jogada:
 		var vida_antes := _vida_de(mandada) if em_marcha else 0.0
 		var ainda_no_ar := _flechas_contra(p, mandada) if em_marcha else flechas_da_ordem
 		p.avancar_passo()
+		var eventos_do_passo := p.recolher_eventos()
 		if em_marcha:
 			if p.mapa.ponto_de(mandada.posicao).is_equal_approx(antes):
 				j.sem_andar += 1
 			var perdida := vida_antes - _vida_de(mandada)
 			if perdida > 0.0:
 				j.vida_perdida_em_marcha += perdida
-				if ainda_no_ar.is_empty():
+				if ainda_no_ar.is_empty() and not _flechada_neste_passo(eventos_do_passo, mandada):
 					j.perdas_sem_flecha_da_ordem += 1
 			if mandada.unidades.is_empty():
 				j.morreu_em_marcha = p.relogio.passo
 			elif p.tropas.esta_no_ponto(mandada):
 				j.chegou = p.relogio.passo
-		j.conferencia.depois_do_passo(p)
+		j.conferencia.depois_do_passo(p, eventos_do_passo)
 		if p.ondas.iniciadas > j.resumos.size():
 			j.resumos.append(Roteiro.resumo_do_estado(p))
 	j.milissegundos = Time.get_ticks_msec() - inicio
@@ -190,6 +201,18 @@ static func _flechas_contra(p: Partida, tropa: Tropa) -> Array[Projetil]:
 		if flecha.lado_do_alvo == FichaUnidade.Lado.JOGADOR and ids.has(flecha.alvo):
 			flechas.append(flecha)
 	return flechas
+
+
+## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): a perda sem flecha no ar no começo do
+## passo só vale como corpo a corpo se, neste passo, nenhuma flecha de inimigo chegou numa unidade da tropa
+## (evento `UNIDADE_ATINGIDA_DE_LONGE` do passo com o id da tropa). Com a mira distribuída e o contra-ataque
+## só da unidade, a partida mudou e a marcha da ordem passa rente a arqueiros parados: a flecha sai e
+## chega no mesmo passo (a menos de 1 u) e nunca estava no ar no começo dele.
+static func _flechada_neste_passo(eventos: Array[Evento], tropa: Tropa) -> bool:
+	for evento in Ajuda.eventos_do_tipo(eventos, Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE):
+		if evento.tropa == tropa.id:
+			return true
+	return false
 
 
 static func _vida_de(tropa: Tropa) -> float:
@@ -350,9 +373,9 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	var j := _jogar(true, Catalogo.fase(&"praia_de_troia"))
 	var p := j.partida
 	var r := p.registro
-	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' vidas perdidas por onda '%s' evoluções %d" % [
+	gut.p("âncora do equilíbrio: %s passo %d vidas %d ondas %d abates por fonte '%s' do herói %d quedas do herói %d vidas perdidas por onda '%s' evoluções %d" % [
 			r.valor_de("resultado"), r.passos, p.vidas, p.ondas.iniciadas, r.valor_de("abates por fonte"),
-			r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
+			r.abates_do_heroi, r.quedas_do_heroi, r.valor_de("vidas perdidas por onda"), r.evolucoes_de_torre])
 	j.conferencia.conferir(self, p)
 	# Mudou no #202: torre com metade do raio e do ataque; antes vitória com 20 vidas no passo 14887;
 	# depois derrota na onda 3 no passo 4078. Antes 10 ondas, 537 abates ("23, 298, 0, 216") e nenhuma
@@ -439,10 +462,87 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# e o aumento por onda a partir da 7ª (antes da 4ª). Derrota mais cedo: passo, antes 3543, depois 3203;
 	# ondas, antes 4, depois 3; abates por fonte, antes "13, 28, 0, 33", depois "15, 21, 0, 25"; vidas
 	# perdidas por onda, antes "0, 8, 8, 4", depois "0, 10, 7, 3". Evoluções não mudam.
-	assert_eq(r.resultado, Partida.Estado.DERROTA)
-	assert_eq(r.passos, 3203)
-	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 3)
-	assert_eq(r.valor_de("abates por fonte"), "15, 21, 0, 25")
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 10, 7, 3")
-	assert_eq(r.evolucoes_de_torre, 3)
+	# Mudou em 16/12/2026, pedido do John (#272 e #274): a 2ª evolução da torre exige a Fortificação, e o
+	# roteiro abre com a primeira torre evoluída uma vez e a segunda construída (antes a primeira evoluída
+	# duas vezes). Continua derrota no passo 3203, na onda 3, com 3 evoluções; abates por fonte, antes
+	# "15, 21, 0, 25", depois "16, 19, 0, 24"; vidas perdidas por onda, antes "0, 10, 7, 3", depois
+	# "0, 13, 4, 3". A partida acaba antes de o roteiro chegar à compra da era.
+	# Mudou em 15/12/2026, pedido do John (#280): a tropa em marcha não atira mais (os arqueiros só atacam ao chegar; GDD v0.11, §7.3 e §11.5).
+	# Continua derrota na onda 3, mais cedo: passo, antes 3203, depois 3053; abates por fonte, antes
+	# "16, 19, 0, 24", depois "18, 11, 0, 23"; vidas perdidas por onda, antes "0, 13, 4, 3", depois
+	# "0, 15, 3, 2"; evoluções, antes 3, depois 2.
+	# Mudou em 15/12/2026, pedido do John (#280): depois do contra-ataque a tropa volta ao ponto de defesa
+	# (GDD v0.11, §11.4; antes ficava onde a luta terminava). Abates por fonte, antes "18, 11, 0, 23",
+	# depois "18, 11, 0, 22"; o resto não muda (derrota no passo 3053, na onda 3).
+	# Mudou em 16/12/2026, pedido do John (#277): o Heitor começa parado no portão (o roteiro não o
+	# comanda), abate 2 e cai uma vez. Continua derrota na onda 3: passo, antes 3053, depois 3054; abates
+	# por fonte, antes "18, 11, 0, 22", depois "18, 10, 0, 23", mais 2 do herói; vidas perdidas por onda,
+	# antes "0, 15, 3, 2", depois "0, 13, 3, 4". Evoluções não mudam.
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%).
+	# Continua derrota, bem mais tarde: passo, antes 3054, depois 5409; ondas, antes 3, depois 6; abates
+	# por fonte, antes "18, 10, 0, 23", depois "45, 50, 0, 89"; abates do herói, antes 2, depois 8; quedas
+	# do herói, 1, não mudam; vidas perdidas por onda, antes "0, 13, 3, 4", depois "0, 3, 0, 13, 0, 4";
+	# evoluções de torre, antes 2, depois 6.
+	# Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): contra-ataque só da unidade atingida e mira distribuída do arqueiro inimigo; antes, a tropa inteira ia até o arqueiro e voltava, e os arqueiros inimigos miravam a unidade mais próxima; depois, só a unidade atingida sai do bloco e cada arqueiro inimigo mira uma unidade diferente. Passa de derrota a vitória: resultado, antes derrota no passo 5409, na 6ª onda, depois vitória no passo 10514, com as 10 ondas e 14 vidas; abates por fonte, antes "45, 50, 0, 89", depois "72, 278, 0, 174"; vidas perdidas por onda, antes "0, 3, 0, 13, 0, 4", depois "0, 3, 0, 3"; abates do herói (8), quedas do herói (1) e evoluções de torre (6) não mudam.
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo).
+	# Continua vitória, sem perder vida: passo, antes 10514, depois 10445; vidas, antes 14, depois 20;
+	# abates por fonte, antes "72, 278, 0, 174", depois "87, 320, 0, 131"; abates do herói, antes 8,
+	# depois 0, e quedas do herói, antes 1, depois 0 (nenhum inimigo chega ao portão, onde ele espera);
+	# vidas perdidas por onda, antes "0, 3, 0, 3", depois nenhuma. Evoluções de torre (6) não mudam.
+	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): passo, antes
+	# 10445, depois 10443; abates por fonte, antes "87, 320, 0, 131", depois "82, 319, 0, 137". O resto não
+	# muda (vitória com 20 vidas, herói sem abate nem queda, 6 evoluções).
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%):
+	# (infantaria −17% e arqueiro −10%, decisões do John). Passo, antes 10443, depois 10410; abates por fonte,
+	# antes "82, 319, 0, 137", depois "133, 263, 0, 142". O resto não muda (vitória com 20 vidas, herói sem
+	# abate nem queda, 6 evoluções).
+	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros em toda rota; as
+	# ondas 1 a 3 de farme e o dobro de inimigos da 4ª em diante; abate −40%; Aquiles com status dobrados).
+	# Decisão do John: enviar e registrar a âncora como está, e refazer o roteiro depois, a partir do jogo
+	# dele. O roteiro fixo, feito para os blocos de 5, não segura os pelotões: passa de vitória a derrota.
+	# Resultado, antes vitória no passo 10410, com 20 vidas e as 10 ondas, depois derrota no passo 3108, na
+	# 3ª onda; abates por fonte, antes "133, 263, 0, 142", depois "8, 10, 0, 28"; abates do herói, antes 0,
+	# depois 14; quedas do herói, antes 0, depois 1; vidas perdidas por onda, antes nenhuma, depois
+	# "0, 0, 14, 6" (a posição 0 é fora de onda: 14 na onda 2 e 6 na 3); evoluções de torre, antes 6,
+	# depois 3.
+	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de
+	# 10 a 15): continua derrota, mais tarde; passo, antes 3108, depois 4128; ondas, antes 3, depois 4;
+	# abates por fonte, antes "8, 10, 0, 28", depois "28, 23, 0, 65"; abates do herói, antes 14, depois 17;
+	# vidas perdidas por onda, antes "0, 0, 14, 6", depois "0, 0, 0, 8, 12" (8 na onda 3 e 12 na 4);
+	# evoluções de torre, antes 3, depois 6. Quedas do herói (1) não mudam.
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): continua
+	# derrota, mais tarde; passo, antes 4128, depois 4603; ondas, antes 4, depois 5; abates por fonte, antes
+	# "28, 23, 0, 65", depois "33, 34, 0, 85"; abates do herói, antes 17, depois 18; quedas do herói, antes 1,
+	# depois 0; vidas perdidas por onda, antes "0, 0, 0, 8, 12", depois "0, 0, 0, 0, 20" (as 20 na onda 4).
+	# Evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito
+	# difícil, mas quero uma falange mesmo que menor"): 1,5× de inimigos da 4ª onda em diante (antes o
+	# dobro), sem a força de +2% por onda e pelotões de até 10, em 2 fileiras de 5 (antes até 15).
+	# Continua derrota, mas só no fim: o Aquiles chega ao portão na 10ª onda, com 5 vidas sobrando.
+	# Passo, antes 4603, depois 10741; vidas, antes 0, depois 5; ondas, antes 5, depois 10; abates por
+	# fonte, antes "33, 34, 0, 85", depois "120, 381, 0, 220"; abates do herói, antes 18, depois 7; vidas
+	# perdidas por onda, antes "0, 0, 0, 0, 20", depois 1 na onda 9 e 14 na 10. Quedas do herói (0) e
+	# evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda). O roteiro fixo compra o mesmo com menos renda e perde mais cedo (o John, jogando, venceu com
+	# 20 vidas e sobra na 093d184): passo, antes 10741, depois 5226; vidas, antes 5, depois 0; ondas,
+	# antes 10, depois 6; abates por fonte, antes "120, 381, 0, 220", depois "56, 59, 0, 106"; abates do
+	# herói, antes 7, depois 5; vidas perdidas por onda, antes 1 na onda 9 e 14 na 10, depois 6 na onda 4
+	# e 14 na 5. Quedas do herói (0) e evoluções de torre (6) não mudam.
+	# Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): continua derrota, mais tarde; passo, antes 5226, depois 6707; ondas, antes 6, depois 7; abates
+	# por fonte, antes "56, 59, 0, 106", depois "78, 115, 0, 152"; abates do herói, antes 5, depois 11;
+	# quedas do herói, antes 0, depois 1; vidas perdidas por onda, antes 6 na onda 4 e 14 na 5, depois 3 na
+	# 5, 10 na 6 e 7 na 7. Vidas (0) e evoluções de torre (6) não mudam.
+	# Mudou em 18/12/2026, pedido de John (cada torre com um papel: a de flechas caça o mais forte, com +40% de dano e o raio que era da catapulta; a catapulta com área −25% e o raio que era da torre de flechas). O roteiro só constrói torres de flechas, e elas passam a alcançar e ferir bem mais: passa de
+	# derrota a vitória. Resultado, antes derrota no passo 6707, na 7ª onda, depois vitória no passo 10531,
+	# com as 10 ondas e 20 vidas; abates por fonte, antes "78, 115, 0, 152", depois "112, 338, 0, 298";
+	# abates do herói, antes 11, depois 0; quedas do herói, antes 1, depois 0; vidas perdidas por onda,
+	# antes 3 na onda 5, 10 na 6 e 7 na 7, depois nenhuma. Evoluções de torre (6) não mudam.
+	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	assert_eq(r.passos, 10531)
+	assert_eq(p.vidas, 20)
+	assert_eq(p.ondas.iniciadas, 10)
+	assert_eq(r.valor_de("abates por fonte"), "112, 338, 0, 298")
+	assert_eq(r.abates_do_heroi, 0)
+	assert_eq(r.quedas_do_heroi, 0)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "")
+	assert_eq(r.evolucoes_de_torre, 6)

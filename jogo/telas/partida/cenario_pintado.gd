@@ -24,6 +24,13 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## A mesma arte com o portão aberto (do mesmo tamanho): aparece enquanto uma tropa passa por ele
 ## (`VistaDoMapa.atualizar_portao`). Nula: o portão não abre.
 @export var arte_do_castelo_aberto: Texture2D
+## As artes do castelo das eras seguintes, fechadas, na ordem das eras a partir da 2 (a da era 1 é
+## `arte_do_castelo`): pintadas no molde da era 1 (mesmo tamanho e mesmos pixels opacos), para o castelo
+## não crescer nem cobrir o que a era 1 não cobria. Lista vazia ou posição nula: a era usa a arte da era
+## anterior que existir (no fim, a da era 1). `VistaDoMapa.atualizar_era` escolhe.
+@export var artes_do_castelo_das_eras: Array[Texture2D] = []
+## As mesmas artes com o portão aberto, na mesma ordem e com a mesma regra de reserva.
+@export var artes_do_castelo_aberto_das_eras: Array[Texture2D] = []
 ## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: perto da ponta
 ## do arco do portão, sem encostar no que há acima dele (na praia, em `troia_castelo.png`, a 46 de 116;
 ## na arte que ela teve antes, `castelo.png`, a 32 de 69, abaixo do escudo do arco).

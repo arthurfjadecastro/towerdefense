@@ -45,6 +45,13 @@ static func nome_da_rota(indice: int) -> String:
 	return str(indice + 1)
 
 
+## O aviso da onda do chefe (#278, #279): "Onda do chefe: Aquiles"; vazio sem chefe. O painel da onda
+## o mostra numa linha vermelha à parte, acima das rotas.
+static func aviso(onda: FichaOnda) -> String:
+	var chefe := onda.chefe() if onda != null else null
+	return "Onda do chefe: %s" % chefe.nome if chefe != null else ""
+
+
 ## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
 static func texto(onda: FichaOnda) -> String:
 	var linhas: Array[String] = []

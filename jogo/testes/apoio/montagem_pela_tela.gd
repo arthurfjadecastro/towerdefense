@@ -1,5 +1,5 @@
 ## Para os testes: monta e compra tropa pelo painel do castelo, como o jogador (#203). Tocar numa carta
-## põe a unidade no primeiro lugar vazio, tocar num lugar ocupado o esvazia e só o botão Comprar tropa
+## põe a unidade no primeiro lugar vazio, tocar num lugar ocupado o esvazia e só o botão Treinar tropa
 ## compra. Os nomes dos nós ficam aqui, num lugar só.
 ##
 ## `no` é a tela da partida (os nomes únicos valem nela) ou o painel montado sem dono. `toque` recebe

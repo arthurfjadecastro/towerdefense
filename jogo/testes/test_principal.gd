@@ -35,7 +35,9 @@ func test_a_partida_nao_le_nem_grava_os_presets_do_aparelho() -> void:
 	ToqueDireto.tocar_no_castelo(tela)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	MontagemPelaTela.montar_e_comprar(tela, [0, 0])
-	assert_eq(tela.partida.tropas.em_campo.size(), 1)
+	# Mudou em 16/12/2026, pedido do John (#277): o herói já está em campo na praia; antes contava as
+	# tropas em campo (1), depois conta as compradas (1).
+	assert_eq(tela.partida.registro.tropas_compradas, 1)
 	assert_eq(FileAccess.file_exists(PresetsDoJogador.CAMINHO_PADRAO), existia)
 	if existia:
 		assert_eq(FileAccess.get_modified_time(PresetsDoJogador.CAMINHO_PADRAO), modificado)

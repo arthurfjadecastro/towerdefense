@@ -3,10 +3,17 @@ extends RefCounted
 ## As tropas do jogador em campo, a última composição comprada e os presets (GDD §5.1 a §5.3), e o
 ## lugar e o passo de cada unidade no bloco (GDD §5.4). A tropa comprada defende o portão (#252).
 
+## Defesa do castelo (pedido do John, 18/12/2026): até quantos u antes do fim da rota o arqueiro inimigo
+## ainda está "na borda" dela e tira a tropa do castelo (`defender_o_castelo`).
+const BORDA_DA_ROTA := 3.0
+
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
 ## Vazia até a primeira compra.
 var ultima_composicao: Array[FichaUnidade] = []
+## As evoluções das linhas (#273): a compra sai com a ficha atual de cada unidade. Nula (sistemas
+## montados fora da partida, nos testes): a compra usa as fichas dadas.
+var evolucoes: EvolucoesDasTropas
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
@@ -36,6 +43,8 @@ func _init(fase: FichaFase, mapa: Mapa, economia: Economia, registro: Registro, 
 
 ## Manda a tropa para o ponto válido mais próximo do toque (GDD §5.3). Ela anda para lá a partir
 ## de onde está, em bloco: não existe ordem para uma unidade só. Devolve uma `Recusa`.
+## A ordem do jogador vale mais que o contra-ataque: o `Combate.soltar_tropa`, que a `Partida` chama em
+## seguida, apaga a perseguição e a volta das unidades dela (#280).
 func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	var tropa := por_id(id_da_tropa)
 	if tropa == null:
@@ -43,6 +52,7 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	definir_ponto(tropa, _mapa.posicao_mais_proxima(ponto))
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = 0
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -57,6 +67,8 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	if tropa == destino:
 		return Recusa.MESMA_TROPA
+	if tropa.e_heroi() or destino.e_heroi():
+		return Recusa.HEROI_NAO_JUNTA
 	# Parado no ponto e sem junção própria pendente: quem vai juntar com outra é como se já estivesse em marcha.
 	if not esta_no_ponto(destino) or destino.juntar_com != 0:
 		return Recusa.TROPA_EM_MARCHA
@@ -66,6 +78,7 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	tropa.vaga = destino.vaga
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = destino.id
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
@@ -102,44 +115,94 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 		return Recusa.TROPA_INEXISTENTE
 	definir_ponto(tropa, PontoDeEncontro.calcular(_mapa, tropa, inimigo, _fase.velocidade_base))
 	tropa.alvo_da_ordem = inimigo.id
-	tropa.alvo_do_contra_ataque = false
 	tropa.juntar_com = 0
+	tropa.volta_ao_castelo = null
 	_registro.registrar_ordem_de_movimento()
 	return Recusa.NENHUMA
 
 
-## Contra-ataque (#237): a tropa parada, atingida de longe pelo `atirador`, vai sozinha até ele, como na
-## ordem de ataque, mas dada pelo jogo: não conta como ordem do jogador. Só quem tem corpo a corpo vivo,
-## parada num ponto de rota, sem unidade de corpo a corpo já em luta, e com o atirador na mesma rota, no
-## trecho da rota (nunca sai da própria rota). Devolve se ela foi.
-## A ordem de ataque do jogador, com o alvo vivo, vale mais (o combate zera a do alvo morto), menos
-## quando o próprio alvo atira nela: ele parou antes do ponto de encontro e ela vai até ele (#264). O
-## alvo de um contra-ataque anterior não vale mais que o seguinte (#264). A junção vale mais.
-func contra_atacar(tropa: Tropa, atirador: Inimigo) -> bool:
-	if tropa.unidades.is_empty() or tropa.maior_raio(false) < 0.0 or not esta_no_ponto(tropa):
+## Contra-ataque (#237, #280; GDD v0.11, §11.4; decisões do John #290 e #292): a `unidade` atingida de longe
+## pelo `atirador` sai do bloco e vai sozinha até ele, pela rota; a tropa não sai do ponto de defesa. Dado
+## pelo jogo: não conta como ordem do jogador. Só vai a unidade viva de corpo a corpo e com capacidade de
+## bloqueio (`bloqueio` >= 1: quem não bloqueia não teria como lutar com ele), sem alvo (quem
+## bloqueia ou ajuda não larga a luta), de tropa parada no ponto, sem junção pendente, com o atirador
+## perseguível (`vale_perseguir`). Quem já persegue um arqueiro que continua valendo (`inimigos`: os que
+## estão em campo) não troca: o primeiro vale até morrer ou sair. A ordem de ataque do jogador na tropa
+## (`alvo_da_ordem`) não impede. Devolve se ela foi.
+func contra_atacar(unidade: Unidade, atirador: Inimigo, inimigos: Array[Inimigo]) -> bool:
+	if unidade.vida <= 0.0 or not unidade.ficha.e_corpo_a_corpo() or unidade.ficha.bloqueio < 1 or unidade.alvo != 0:
 		return false
-	if tropa.juntar_com != 0:
+	var tropa := por_id(unidade.tropa)
+	if tropa == null or tropa.juntar_com != 0 or not esta_no_ponto(tropa) or not vale_perseguir(tropa, atirador):
 		return false
-	if tropa.alvo_da_ordem != 0 and tropa.alvo_da_ordem != atirador.id and not tropa.alvo_do_contra_ataque:
-		return false
-	var ponto := tropa.ponto_de_defesa
-	if ponto.esta_no_castelo() or atirador.fora_da_rota or atirador.rota != ponto.rota:
-		return false
-	var comprimento := _mapa.rotas[ponto.rota].comprimento
-	if atirador.s > comprimento:
-		return false
-	for unidade in tropa.unidades:
-		if unidade.alvo != 0 and unidade.ficha.e_corpo_a_corpo():
-			return false
-	var encontro := PontoDeEncontro.calcular(_mapa, tropa, atirador, _fase.velocidade_base)
-	if encontro.esta_no_castelo() or encontro.rota != ponto.rota:
-		encontro = Posicao.na_rota(ponto.rota, comprimento)
-	definir_ponto(tropa, encontro)
-	if tropa.alvo_da_ordem != atirador.id:
-		tropa.alvo_do_contra_ataque = true
-	tropa.alvo_da_ordem = atirador.id
-	tropa.juntar_com = 0
+	if unidade.contra_ataque != 0:
+		for inimigo in inimigos:
+			if inimigo.id == unidade.contra_ataque and vale_perseguir(tropa, inimigo):
+				return false
+	unidade.contra_ataque = atirador.id
+	unidade.voltando = false
 	return true
+
+
+## Defesa do castelo (pedido do John, 18/12/2026): a tropa parada no castelo, atingida pelo arqueiro
+## `atirador` que invadiu a área do castelo ou está na borda da rota (a até `BORDA_DA_ROTA` u do fim dela),
+## sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar) e guarda o ponto para onde volta (`Tropa.volta_ao_castelo`). Não é ordem do jogador
+## e não conta no registro. Não sai: o herói (ele tem a regra dele), a tropa em marcha ou com junção
+## pendente, a que já saiu atrás de outro, a sem corpo a corpo vivo que bloqueie e a que tem unidade em luta
+## corpo a corpo (a defesa vem primeiro). A `unidade` atingida tem de estar viva. Devolve se ela saiu; quem
+## chama solta os vínculos dela (`Combate.soltar_tropa`).
+func defender_o_castelo(unidade: Unidade, atirador: Inimigo) -> bool:
+	var tropa := por_id(unidade.tropa)
+	if tropa == null or unidade.vida <= 0.0 or not tropa.ponto_de_defesa.esta_no_castelo() or tropa.e_heroi():
+		return false
+	if tropa.juntar_com != 0 or tropa.volta_ao_castelo != null or not esta_no_ponto(tropa):
+		return false
+	if atirador.fora_da_rota or atirador.s < _mapa.rotas[atirador.rota].comprimento - BORDA_DA_ROTA:
+		return false
+	var quem_bloqueia := false
+	for da_tropa in tropa.unidades:
+		if da_tropa.alvo != 0:
+			return false
+		if da_tropa.vida > 0.0 and da_tropa.ficha.e_corpo_a_corpo() and da_tropa.ficha.bloqueio >= 1:
+			quem_bloqueia = true
+	if not quem_bloqueia:
+		return false
+	var volta := tropa.ponto_de_defesa.copia()
+	var onde := Posicao.na_rota(atirador.rota, atirador.s)
+	if atirador.s > _mapa.rotas[atirador.rota].comprimento:
+		onde = _mapa.posicao_mais_proxima(_mapa.ponto_no_caminho(atirador.rota, atirador.s))
+	definir_ponto(tropa, onde)
+	tropa.alvo_da_ordem = atirador.id
+	tropa.volta_ao_castelo = volta
+	return true
+
+
+## Fim da defesa do castelo: a tropa que saiu atrás do arqueiro invasor volta ao ponto dela no castelo
+## quando ele não está mais em campo (`vivos`: os ids dos inimigos em campo) e nenhuma unidade dela está
+## em luta corpo a corpo. Sem ordem do jogador nem registro.
+func voltar_ao_castelo(vivos: Dictionary) -> void:
+	for tropa in em_campo:
+		if tropa.volta_ao_castelo == null or vivos.has(tropa.alvo_da_ordem):
+			continue
+		var em_luta := false
+		for unidade in tropa.unidades:
+			if unidade.alvo != 0:
+				em_luta = true
+		if em_luta:
+			continue
+		definir_ponto(tropa, tropa.volta_ao_castelo)
+		tropa.alvo_da_ordem = 0
+		tropa.volta_ao_castelo = null
+
+
+## O arqueiro `inimigo`, em campo, vale como alvo do contra-ataque de uma unidade da `tropa` (#280): o ponto
+## de defesa é numa rota (não no castelo) e ele está no caminho, na mesma rota e dentro do trecho dela (nunca
+## sai da própria rota). Fora disso a perseguição acaba e a unidade volta.
+func vale_perseguir(tropa: Tropa, inimigo: Inimigo) -> bool:
+	var ponto := tropa.ponto_de_defesa
+	if ponto.esta_no_castelo() or inimigo.fora_da_rota or inimigo.rota != ponto.rota:
+		return false
+	return inimigo.s <= _mapa.rotas[ponto.rota].comprimento
 
 
 func quantidade_de_presets() -> int:
@@ -218,6 +281,8 @@ func comprar_a_ultima() -> StringName:
 ## de defesa no portão (a menor vaga livre entre as que esperam ali, #252), põe as unidades nos lugares
 ## do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
+	if evolucoes != null:
+		unidades = evolucoes.atuais(unidades)
 	var custo := Composicao.custo_de(unidades)
 	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA
@@ -232,9 +297,10 @@ func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Cria a tropa e as suas unidades e guarda cópia da lista como última composição. A tropa
-## defende o lugar onde nasce; para outro ponto, `definir_ponto`. Guarda cópia da posição.
-func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
+## Cria a tropa e as suas unidades e guarda cópia da lista como última composição (a do herói, #277,
+## não: `guardar_como_ultima` falso). A tropa defende o lugar onde nasce; para outro ponto,
+## `definir_ponto`. Guarda cópia da posição.
+func criar(unidades: Array[FichaUnidade], posicao: Posicao, guardar_como_ultima: bool = true) -> Tropa:
 	var tropa := Tropa.new()
 	tropa.id = _proximo_id_de_tropa
 	_proximo_id_de_tropa += 1
@@ -249,7 +315,8 @@ func criar(unidades: Array[FichaUnidade], posicao: Posicao) -> Tropa:
 		unidade.tropa = tropa.id
 		tropa.unidades.append(unidade)
 	em_campo.append(tropa)
-	ultima_composicao = unidades.duplicate()
+	if guardar_como_ultima:
+		ultima_composicao = unidades.duplicate()
 	return tropa
 
 
@@ -354,23 +421,33 @@ func colocar_no_lugar(tropa: Tropa) -> void:
 		tropa.unidades[i].pos = pontos[i]
 
 
-## Um passo de movimento das unidades, depois do das tropas. Com alvo (`inimigo_por_id`: o índice
-## do passo), a unidade anda em linha reta até o contato com ele; sem alvo, para o seu lugar no
-## bloco. O lugar anda junto com a tropa, e a unidade é pelo menos tão rápida quanto a tropa; sem
-## alvo e fora do lugar ela se reagrupa mais rápido (fator da fase), senão quem ficou para trás nunca
-## alcançaria o bloco em movimento.
+## Um passo de movimento das unidades, depois do das tropas (`inimigo_por_id`: o índice do passo). Com
+## alvo vivo, a unidade anda em linha reta até o contato com ele (a prioridade de sempre; a volta pendente
+## espera). Sem alvo, e perseguindo um arqueiro (`Unidade.contra_ataque`, #280), anda pela rota até o
+## contato com ele (`Mapa.andar_pela_rota`). Acabada a perseguição (`Unidade.voltando`), volta pela rota ao
+## lugar dela no bloco e termina exatamente nele, e só aí a marca apaga. Senão, anda para o seu lugar no
+## bloco (e apaga a marca, se o ponto de defesa é no castelo). O lugar anda junto com a tropa, e a unidade
+## é pelo menos tão rápida quanto a tropa; sem alvo e fora do lugar ela se reagrupa mais rápido (fator da
+## fase), senão quem ficou para trás nunca alcançaria o bloco em movimento. A volta usa a mesma velocidade.
 func mover_unidades(inimigo_por_id: Dictionary) -> void:
 	for tropa in em_campo:
 		var pontos := lugares(tropa)
+		var em_rota := not tropa.ponto_de_defesa.esta_no_castelo()
 		for i in tropa.unidades.size():
 			var unidade := tropa.unidades[i]
 			var passo := unidade.ficha.velocidade * _fase.velocidade_base * Relogio.DURACAO_DO_PASSO
-			# O arqueiro da tropa em marcha com inimigo no raio para e atira (`Arqueiros`).
-			if unidade.atirando_parado:
-				continue
+			var perseguido: Inimigo = null
+			if unidade.contra_ataque != 0:
+				perseguido = inimigo_por_id.get(unidade.contra_ataque)
 			if inimigo_por_id.has(unidade.alvo):
 				unidade.pos = Mapa.aproximar(unidade.pos, _mapa.ponto_do(inimigo_por_id[unidade.alvo]), passo, _fase.contato_corpo_a_corpo)
+			elif perseguido != null:
+				unidade.pos = _mapa.andar_pela_rota(unidade.pos, _mapa.ponto_do(perseguido), perseguido.rota, passo, _fase.contato_corpo_a_corpo)
+			elif unidade.voltando and em_rota:
+				unidade.pos = _mapa.andar_pela_rota(unidade.pos, pontos[i], tropa.ponto_de_defesa.rota, passo * _fase.fator_de_reagrupamento)
+				unidade.voltando = unidade.pos != pontos[i]
 			else:
+				unidade.voltando = false
 				unidade.pos = Mapa.aproximar(unidade.pos, pontos[i], passo * _fase.fator_de_reagrupamento)
 
 

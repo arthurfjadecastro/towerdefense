@@ -81,11 +81,11 @@ O MVP testa o núcleo: movimentação, disposição do mapa e das torres, funcio
 | Fase      | A praia de Troia, com 10 a 11 minutos, 10 ondas de 60 segundos, 3 rotas e 7 pontos de torre. As ondas não usam necessariamente as três rotas ao mesmo tempo                                             | 10.5, 12   |
 | Castelo   | Três eras, pagas com Ouro; 20 vidas                                                                                                                                                                     | 6          |
 | Tropas    | Infantaria, cavalaria e arqueiros, com evoluções fixas (sem a ramificação final). Compra de 2 a 10 unidades, controle coletivo, arrasto, ordem de ataque, junção de tropas e botão Repetir última tropa | 7          |
-| Torres    | Torre de flechas, com 2 flechas por disparo (3 depois da 2ª evolução), e catapulta (Marco 2), em pontos fixos; venda de torre                                                                           | 8          |
-| Herói     | Heitor, sem nenhuma habilidade (nem ativa nem passiva), respawn de 60 segundos pago com Favor                                                                                                           | 9          |
-| Inimigos  | Inimigos comuns, que ficam 2% mais fortes a cada onda. Espelham infantaria, arqueiro e cavalaria. Cada um tira 1 vida do castelo. Um chefe na última onda (Marco 2)                                     | 10         |
+| Torres    | Torre de flechas, com 2 flechas por disparo (3 depois da 2ª evolução), e catapulta (Marco 2), em pontos fixos; venda de torre (Marco 3)                                                                          | 8          |
+| Herói     | Heitor (Marco 2), sem nenhuma habilidade (nem ativa nem passiva), com retrato no HUD e respawn de 60 segundos pago com Favor                                                                                                          | 9          |
+| Inimigos  | Inimigos comuns, em níveis 1 a 3, que ficam 2% mais fortes a cada onda. Espelham infantaria, arqueiro e cavalaria. Cada um tira 1 vida do castelo. Aquiles como chefe na última onda (Marco 2)                                     | 10         |
 | Deus      | Nenhum. O retorno de Comida por unidade morta fica no padrão de 15%                                                                                                                                     | 5.4        |
-| Economia  | Comida e Ouro só do saldo inicial, dos abates e do retorno por unidade morta; Favor de 1 por segundo                                                                                                    | 5          |
+| Economia  | Comida e Ouro só do saldo inicial, dos abates e do retorno por unidade morta; Favor de 1 por segundo (Marco 2)                                                                                                   | 5          |
 | Partida   | Sinalizador, antecipação de onda, pausa de menu, pausa tática e aceleração 2x                                                                                                                           | 4          |
 | Tutorial  | Dicas dentro da própria fase, explicando sinalizador, tropas, posicionamento e movimentação                                                                                                             | 14.3       |
 | Estrelas  | Calculadas pelas vidas do castelo                                                                                                                                                                       | 4.5        |
@@ -124,8 +124,9 @@ O Marco 2 entra sobre o Marco 1 e testa a economia do Ouro com as eras, uma segu
 - Torres atreladas às eras: a 1ª evolução das torres fica livre; a 2ª exige a Fortificação, nos dois tipos de torre (8.3).
 - Evoluções de tropa na própria carta, com a seta de evoluir, a janela pequena de confirmação e as divisas de nível (7.7).
 - Cartas de tropa com a imagem da unidade, o emblema e a cor do tipo e três status embaixo: vida, ataque e defesa. Os demais status ficam na tela de preparação.
-- Herói com status bem acima das tropas, para ajudar de verdade; respawn de 60 segundos por 150 de Favor, mantido assim para o teste.
-- Chefe na última onda: um herói grego com status bem maiores que os do herói do jogador. Se chegar ao castelo, é derrota imediata (4.4).
+- Herói Heitor, sem poderes especiais, com status bem acima das tropas, para ajudar de verdade, em variáveis de balanceamento. O rosto dele fica no HUD: o toque seleciona o herói, que se move como uma tropa (toque, arrasto e ordem de ataque) e pode ir para a batalha; não se junta a tropas; ao tocar nele, aparecem os status simples. Respawn de 60 segundos por 150 de Favor, mantido assim para o teste. O Favor entra no Marco 2: 1 por segundo, 100 no início.
+- Venda de torre: fica para o Marco 3.
+- Chefe na última onda: Aquiles, sem poderes especiais, com status bem maiores que os do herói do jogador, em variáveis de balanceamento. Se chegar ao castelo, é derrota imediata (4.4).
 - Sinalizador mais visual, que deixa claro quando a onda é crítica, como a onda do chefe.
 
 ## 4. Estrutura da partida
@@ -205,7 +206,7 @@ O custo da tropa é a soma das unidades. O saldo inicial, o número de torres e 
 
 ### 5.2 Abate
 
-- Ficha do inimigo fraco: 15 a 20 de Comida e 8 a 10 de Ouro. O Ouro é baixo de propósito, para ser disputado entre torre, era e evolução.
+- Ficha do inimigo fraco: 24, 27 e 30 de Comida e 12, 15 e 15 de Ouro, nos níveis 1, 2 e 3. O Ouro é baixo de propósito, para ser disputado entre torre, era e evolução.
 - Inimigo forte: 3 vezes o fraco. Elite e chefe: também 3 vezes o fraco. Chance de diamante de 10% na elite e de 15% no chefe; o chefe vencido na campanha dá cartas dele (10.1).
 - Na praia, o abate rende 70,2% da Comida e 75% do Ouro da ficha do inimigo. A partir da 7ª onda, a Comida do abate cresce 5% por onda, somado: +5% na 7ª, +10% na 8ª, +15% na 9ª e +20% na 10ª. Esses percentuais são variáveis de balanceamento, ajustadas no arquivo de balanceamento.
 
@@ -440,20 +441,30 @@ A torre evolui tocando nela no mapa. Cada evolução mostra um card com ganhos, 
 
 | **Catapulta** | **Custo (ponto de partida)** | **Exige**           | **Efeito**                |
 |---------------|------------------------------|---------------------|---------------------------|
-| 1ª evolução   | 225 de Ouro                  | Nenhuma era         | Ganhos a definir no teste |
-| 2ª evolução   | 400 de Ouro                  | Era da Fortificação | Segunda pedra por disparo |
+| 1ª evolução   | 225 de Ouro                  | Nenhuma era         | Mais dano, área, raio e cadência |
+| 2ª evolução   | 400 de Ouro                  | Era da Fortificação | Segunda pedra por disparo, com mais dano, área, raio e cadência |
 
 - O bônus final da última evolução é uma tecnologia própria de cada tipo de torre, independente do deus escolhido.
 
 ### 8.4 Status e resistência (ponto de partida, escala do Marco 1)
 
-| **Torre**                      | **Custo** | **Vida**      | **Ataque**       | **Projéteis**        | **Intervalo**             | **Raio**                                             |
-|--------------------------------|-----------|---------------|------------------|----------------------|---------------------------|------------------------------------------------------|
-| Torre de flechas (base)        | 300 Ouro  | não é atacada | 11,25 por flecha | 2                    | 1,5 s                     | 6,75                                                 |
-| Torre de flechas (1ª evolução) | +150 Ouro | não é atacada | 14,25 por flecha | 2                    | 1,5 s                     | 7,875                                                |
-| Torre de flechas (2ª evolução) | +300 Ouro | não é atacada | 14,25 por flecha | 3                    | 1,5 s                     | 7,875                                                |
-| Catapulta                      | 450 Ouro  | não é atacada | A definir        | 1 (2 na 2ª evolução) | Bem maior que o da flecha | Bem maior que o da flecha, com raio interno sem dano |
+Todos os status das torres ficam em variáveis de balanceamento. Nenhuma torre é atacada por inimigos comuns.
 
+| **Torre**                      | **Custo** | **Ataque**         | **Projéteis** | **Intervalo** | **Raio** |
+|--------------------------------|-----------|--------------------|---------------|---------------|----------|
+| Torre de flechas (base)        | 300 Ouro  | 11,25 por flecha   | 2             | 1,0 s         | 6,75     |
+| Torre de flechas (1ª evolução) | +150 Ouro | 14,25 por flecha   | 2             | 1,0 s         | 7,875    |
+| Torre de flechas (2ª evolução) | +300 Ouro | 14,25 por flecha   | 3             | 1,0 s         | 7,875    |
+
+A catapulta sobe aos poucos em todos os status a cada evolução (aprovado pelo John em 15/12/2026):
+
+| **Catapulta** | **Custo** | **Dano em área** | **Área do impacto** | **Intervalo** | **Raio** | **Raio interno sem dano** | **Pedras** |
+|---------------|-----------|------------------|---------------------|---------------|----------|---------------------------|------------|
+| Base          | 450 Ouro  | 10               | 1,5                 | 2,5 s         | 10,5     | 3,5                       | 1          |
+| 1ª evolução   | +225 Ouro | 12               | 1,75                | 2,3 s         | 11,25    | 3,5                       | 1          |
+| 2ª evolução   | +400 Ouro | 14               | 2,0                 | 2,1 s         | 12       | 3,5                       | 2          |
+
+- A catapulta tem animação de alavanca arremessando a pedra, e o visual dela muda com as eras do castelo.
 - O raio da torre de flechas fica acima do raio do arqueiro.
 - Inimigos comuns não destroem torres. Só inimigos específicos, como um chefe, poderão destruí-las ou desabilitá-las por um tempo. O arqueiro inimigo nunca ataca torre.
 
@@ -523,7 +534,7 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 
 | **Tipo**      | **O que é**                                                                                                                                                                          | **Vidas que tira**                    | **Recompensa**                                                                                     | **No MVP**                    |
 |---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------|----------------------------------------------------------------------------------------------------|-------------------------------|
-| Comum (fraco) | Inimigo básico; fica 2% mais forte a cada onda                                                                                                                                       | 1, sempre                             | Ficha de 15 a 20 de Comida e 8 a 10 de Ouro (5.2)                                                  | Sim                           |
+| Comum (fraco) | Inimigo básico, em níveis 1 a 3; fica 2% mais forte a cada onda                                                                                                                                      | 1, sempre                             | Ficha de 24 a 30 de Comida e 12 a 15 de Ouro (5.2)                                                 | Sim                           |
 | Forte         | Mais vida e dano                                                                                                                                                                     | 2                                     | 3 vezes o fraco                                                                                    | Não                           |
 | Elite         | Criatura mitológica forte (nas primeiras fases, uma unidade grega mais forte); às vezes é o desafio da fase. Alerta visual na primeira aparição                                      | 3                                     | 3 vezes o fraco; 10% de chance de dropar 1 diamante                                                | Não                           |
 | Chefe         | Um herói grego, com os poderes dele e status bem maiores que os do herói do jogador; onda avisada antes. Precisa ser derrotado, o que pode ser uma fuga, não necessariamente a morte | Derrota imediata se chegar ao castelo | 3 vezes o fraco; 15% de chance de dropar 1 diamante; na campanha, cartas do chefe ao vencer (16.4) | Sim, na última onda (Marco 2) |
@@ -532,7 +543,8 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 
 ### 10.2 Força e status
 
-- Força por onda: os inimigos ficam 2% mais fortes a cada onda, somado, em vida, ataque e defesa.
+- Níveis: o inimigo comum tem os níveis 1, 2 e 3, com status próprios por nível; os níveis mais altos entram nas ondas finais.
+- Força por onda: além do nível, os inimigos ficam 2% mais fortes a cada onda, somado, em vida, ataque e defesa.
 - A tabela de status dos inimigos usa a escala do Marco 1 e está pendente neste documento: a substituir pelos dados do Marco 1 (3.4).
 - Princípio: o jogador tem número limitado de tropas e de variações, e o desafio vem da quantidade de inimigos. Cada inimigo individual é um pouco mais fraco que a unidade equivalente do jogador.
 
@@ -596,7 +608,7 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 ### 11.2 Início e fim do combate
 
 - O combate começa quando os raios se cruzam e só termina quando uma das unidades morre ou quando o jogador dá uma ordem.
-- Depois do combate, a tropa volta ao seu ponto de defesa. Exceção: depois de uma ordem de ataque, ela fica onde a luta terminou (7.3). A tropa que fez um contra-ataque volta ao ponto de defesa (11.4).
+- Depois do combate, a tropa volta ao seu ponto de defesa. Exceção: depois de uma ordem de ataque, ela fica onde a luta terminou (7.3). A unidade que fez um contra-ataque volta ao lugar dela no bloco (11.4); a tropa não sai do ponto de defesa.
 - O inimigo que fica livre procura outra unidade dentro do raio dele; sem nenhuma, segue para o castelo.
 
 ### 11.3 Bloqueio
@@ -617,8 +629,8 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 - Arqueiro do jogador: não avança para bloquear. Mede o raio em linha reta e alcança inimigo de outra rota (11.1). Se um inimigo corpo a corpo o alcança e a tropa dele ainda tem corpo a corpo vivo, o inimigo bate nele sem ser bloqueado, e ele segue atirando. Sem corpo a corpo vivo na tropa, ele bloqueia mantendo ataque e intervalo: vira o bloqueador desse inimigo, que passa a contar como bloqueado.
 - Mira distribuída: o arqueiro do jogador que não está bloqueando mira, entre os inimigos ao alcance, o que tem menos flechas já miradas; no empate, o mais avançado. As flechas se espalham entre os inimigos.
 - Inimigo contra arqueiros do jogador: o inimigo corpo a corpo ataca o arqueiro que entrar no raio dele. Se o arqueiro sair do raio ou morrer, o inimigo ataca outra unidade do jogador que esteja no raio; sem nenhuma, volta à rota.
-- Arqueiro inimigo: mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota. Quando tem um alvo no alcance, para de andar e ataca, inclusive tropas em marcha; quando o alvo morre ou sai do alcance, volta a seguir a rota. Só ataca unidades e heróis, nunca torre nem castelo.
-- Contra-ataque: a tropa corpo a corpo parada, atingida de longe por um arqueiro inimigo vivo da mesma rota, vai até ele, sem sair da rota. O alvo de um contra-ataque anterior não impede o seguinte, e a ordem do jogador vale mais. A tropa que vai juntar-se a outra não contra-ataca. Depois do contra-ataque, a tropa volta ao ponto de defesa. Contra arqueiro de outra rota não há perseguição automática: cabe ao jogador mover a tropa. A tela precisa deixar claro quando uma tropa está sendo atingida de longe.
+- Arqueiro inimigo: mede o raio em linha reta, igual ao arqueiro do jogador, e alcança unidade do jogador em outra rota. Quando tem um alvo no alcance, para de andar e ataca, inclusive tropas em marcha; quando o alvo morre ou sai do alcance, volta a seguir a rota. A mira se distribui: cada arqueiro inimigo livre escolhe a unidade do alcance que tem menos arqueiros inimigos mirando nela, e, em empate, a mais próxima. Dois arqueiros não miram a mesma unidade enquanto houver outra livre no alcance; sem unidade livre, ele atira numa já mirada, a de menos miras. A distribuição se refaz o tempo todo: quando um alvo morre ou uma unidade fica livre, cada arqueiro troca para uma unidade livre, se houver. Só ataca unidades e heróis, nunca torre nem castelo.
+- Contra-ataque: quando a flecha de um arqueiro inimigo vivo da mesma rota acerta uma unidade de corpo a corpo de uma tropa parada no ponto de defesa, só essa unidade sai do bloco: vai até ele pela rota, sem cortar caminho, luta com ele e, quando ele morre ou sai de campo, volta pela rota ao lugar dela no bloco. A tropa não sai do ponto de defesa, e as outras unidades ficam onde estão. O arqueiro do jogador atingido não sai do lugar. A tropa em marcha não contra-ataca, nem a que vai juntar-se a outra, e quem já está em luta corpo a corpo não larga quem bloqueia. Se um inimigo encosta na unidade no caminho, ela o bloqueia e depois retoma a perseguição. A ordem do jogador vale mais: a unidade larga a perseguição e acompanha a tropa. A ordem de ataque dada à tropa não impede a unidade atingida de ir. A unidade que já persegue um arqueiro segue nele até ele morrer ou sair de campo, mesmo atingida por outro. Quem já está em luta corpo a corpo não larga a luta. Contra arqueiro de outra rota não há perseguição automática: cabe ao jogador mover a tropa. A tela precisa deixar claro quando uma tropa está sendo atingida de longe.
 
 ### 11.5 Retirada e movimento durante o combate
 
@@ -936,7 +948,7 @@ Testadores: John, Arthur e, no Marco 3, novas pessoas, inclusive a esposa do Joh
 | O toque duplo no sinalizador antecipa ondas sem querer?                                                      | 4.1        |
 | O jogador percebe quando uma tropa está levando flechadas de longe, inclusive em marcha?                     | 11.4, 11.5 |
 | A ordem inviolável de mover deixa passar inimigos de um jeito que frustra?                                   | 7.3        |
-| O contra-ataque automático desfaz a linha de defesa?                                                         | 11.4       |
+| A unidade que sai sozinha no contra-ataque morre demais no caminho, sem ajuda do bloco?                      | 11.4       |
 
 ## 20. Pendências
 
@@ -953,7 +965,6 @@ As que bloqueiam o MVP estão na seção 3.4.
 
 - Heróis, deuses e chefes das fases secretas do duelo (15.4), junto com o arquivo de heróis e deuses.
 - Se o aumento de 2% por onda vale também para fortes, elites e chefes.
-- Status da catapulta (ataque, área, intervalo, raio e raio interno) e ganhos da 1ª evolução dela.
 - Custo e efeito das ramificações de tropa e da torre de flechas.
 - Como os tipos novos de torre são liberados (provavelmente por cartas).
 - Velocidade da cavalaria e dos inimigos.
@@ -967,7 +978,7 @@ As que bloqueiam o MVP estão na seção 3.4.
 
 - Ajustar no jogo o Favor para 1 por segundo.
 - Ajustar no jogo a tropa em marcha: a tropa inteira segue até o destino sem atirar; os arqueiros só atacam ao chegar.
-- Ajustar no jogo a tropa que contra-ataca, para voltar ao ponto de defesa.
+- Ajustar no jogo o contra-ataque: só a unidade atingida vai e volta ao lugar dela no bloco, e a tropa não sai do ponto de defesa (feito em 16/12/2026, #280).
 - Passar para este documento as tabelas de status de tropas, herói e inimigos na escala do Marco 1.
 - Quanto tempo a sessão fica guardada quando a conexão cai; validar o login por Google, Apple ou Facebook (18).
 - Renomear o repositório, a pasta e os arquivos para Castle Defense Tactics.
@@ -980,7 +991,6 @@ Sugestões e propostas guardadas para avaliar depois. Nada aqui é regra do jogo
 ### 21.1 Sugestões para avaliar no teste
 
 - Renda por tempo de Comida e Ouro (por exemplo, 1 de cada por segundo), se o teste mostrar a economia apertada demais.
-- Níveis de inimigo (nível 1, 2 e 3, com status por nível) no lugar do aumento de 2% por onda, ou junto com ele.
 - Limite de junção de tropas em 20 unidades e um máximo de tropas em batalha.
 - Tempo mais lento com o painel do castelo aberto, se o teste mostrar pressão demais.
 - Montagem mais rápida: segurar a carta para encher o slot; composições de tropa salvas dentro da partida.

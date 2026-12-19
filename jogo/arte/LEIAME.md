@@ -17,9 +17,19 @@ python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/troia-prod
 
 O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, animação que falta vira `parado` (ou a pose parada da direção) e unidade sem folha continua como caixa. Depois de regerar, abra o projeto no Godot (ou rode `--import`) para atualizar os `.import`, que entram no commit: sem mipmaps, sem compressão com perda (`compress/mode=0`, `detect_3d/compress_to=0`).
 
+### Heitor e Aquiles (#277, #278)
+
+`unidades/troia_heroi.png` e `.json`: o Heitor, herói do jogador. `unidades/grecia_chefe.png` e `.json`: o Aquiles, chefe da última onda. Gerados no PixelLab em 2026-12-15 (pedido do Arthur), no estilo das infantarias de cada lado (`style_character_id`), com as mesmas cinco animações em 8 direções e o ataque começando pelo golpe (10 quadros). São mais altos que a infantaria: 58 e 62 px de altura visível, contra 46 e 49.
+
+- Mesma receita e mesmo empacotador das seis unidades; a origem fica em `C:/sistemas/arte-pixellab/troia-producao/marco2/herois/` (`prontos/troia_heroi.zip` e `prontos/grecia_chefe.zip`, as pranchas de `revisao/` e o registro do lote 9 no `REGISTRO.md`).
+- Defeitos conhecidos, que o gerador não resolveu em duas tentativas: o ataque para o lado oeste nos dois (a lança sai com a ponta para trás), a reação do Heitor para leste (sem lança em quatro quadros) e uma queda de cada um (Heitor para nordeste, Aquiles para oeste), que vira para a câmera.
+- Em 2026-12-15 as folhas ainda não eram usadas pelo jogo: entram com as histórias do herói (#277) e do chefe (#278).
+
 ## `castelo/` (#197)
 
 `castelo/troia_castelo.png`: o castelo de Troia, gerado no PixelLab em 2026-12-08 e recortado na parte desenhada pelo empacotador. A origem fica fora do repositório, em `C:/sistemas/arte-pixellab/entrada/`.
+
+`castelo/troia_castelo_era_2.png` e `troia_castelo_era_3.png` (e as `_aberto`, com o portão aberto): a muralha das eras Fortificação (portão reforçado de ferro) e Conquista (portão de bronze e ouro, faixas douradas e flâmulas com o sol), usadas por `VistaDoMapa.atualizar_era` quando `Castelo.era` muda; a era 1 é `troia_castelo.png`. Regra do molde: as artes das eras têm 274×116 px, os mesmos pixels opacos da era 1, a mesma linha da etiqueta (46) e o mesmo retângulo do portão, porque o castelo não pode crescer (o desenho fica colado embaixo da tela e, mais alto, cobriria as tropas que esperam no portão); o teste `test_castelo_por_era.gd` confere. Origem: `C:/sistemas/arte-pixellab/troia-producao/marco2/castelo/` (roteiros `mascara_no_molde.py` e `montar_no_molde.py`, PixelLab `inpaint_image`, 16/12/2026).
 
 ## `cenarios/<id da fase>/` (#255)
 
@@ -41,6 +51,25 @@ As três torres (1 = base, 2 e 3 = evoluções), geradas no PixelLab em 2026-12-
 - **De onde vêm.** Os candidatos, o roteiro que monta os três arquivos de cada nível (`montar_torres.py`, com a escolha e as medidas em `niveis.json`) e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/torres/` na máquina do Arthur. O gerador não acerta o tamanho pedido: as alturas foram fechadas por roteiro, repetindo ou tirando linhas de alvenaria e de pano (`esticar.py`, `encurtar.py`), e o nível 1 perdeu três colunas para caber no disco.
 
 Para trocar uma torre, basta gravar PNGs com os mesmos nomes e acertar as medidas no `torres.json`. A importação segue a mesma regra das unidades.
+
+- **A catapulta (#275).** `torres/catapulta_<nível>.png` é a catapulta parada (com a pedra no copo) e `torres/catapulta_<nível>_solta.png`, a pose logo depois do lançamento, no mesmo quadro (mesmo tamanho e mesma âncora). Ela fica no alto da torre do mesmo nível, no pixel da torre, e a arte arremessa para a esquerda da tela (o jogo espelha quando o alvo está à direita). `torres/catapultas.json` traz, por nível, a largura, a altura, o meio dos pés da máquina (`base_x`, em px a partir da esquerda; os pés ficam na última linha) e o `assento` (quantos px abaixo dos pés do arqueiro da torre ficam os pés da máquina). Vêm de `C:/sistemas/arte-pixellab/troia-producao/marco2/catapulta/` (fora do repositório), montados pelo roteiro `preparar_para_o_jogo.py`. A era do castelo não muda o visual da catapulta (pedido #291).
+
+## `painel/` (#300)
+
+A arte do painel do castelo, pedida pelo John em 2026-12-18 (issue `Arte:` #300) e gerada no PixelLab no mesmo dia, pela sessão do PC do Arthur. A referência de direção é `arte/referencias/painel-do-castelo/referencia.png`; a arte é pixel art, no estilo das unidades, e não a pintura da referência.
+
+- **Retratos** (128×128, fundo transparente): `retrato_troia_infantaria.png`, `retrato_troia_arqueiro.png` e `retrato_troia_cavalaria.png`. Feitos a partir do desenho de frente de cada unidade do jogo, para a carta mostrar o mesmo soldado do campo. O da cavalaria foi refeito com o cavalo ao lado, porque o primeiro saía igual ao da infantaria.
+- **Molduras** (para esticar por nove fatias): `moldura_do_painel.png` (256×256, borda dourada com grega e cantos em voluta, miolo transparente; margem de 48 px em cada lado, que é até onde vão as volutas dos cantos) e `moldura_da_carta.png` (164×218, borda dourada fina e miolo azul-ardósia; margem de 12 px). `moldura_da_carta_borda.png` é a mesma moldura só com a borda (o miolo transparente), para ir por cima do fundo da carta, que muda de cor com o saldo.
+- **Ícones** (32×32, fundo transparente): dos atributos (`icone_vida`, `icone_ataque`, `icone_defesa`, `icone_velocidade`), das abas (`icone_treinar`, `icone_evoluir_castelo`, `icone_melhorias`), do cabeçalho (`icone_castelo`), os emblemas das linhas (`icone_emblema_infantaria`, `_arqueiro`, `_cavalaria`) e os de apoio (`icone_comida`, `icone_ouro`, `icone_favor`, `icone_cadeado`, `icone_fechar`, `icone_mais`, `icone_tropa`, `icone_alcance`, `icone_tempo`). Há seis alternativas do mesmo conjunto: `icone_ataque_espadas`, `icone_defesa_hoplita`, `icone_treinar_elmo_de_frente`, `icone_castelo_com_torres`, `icone_melhorias_bigorna` e `icone_castelo_brasao`.
+- **No jogo** (ligada em 18/12/2026, sem mudar a arrumação do painel; a tela tem 1080 de largura):
+  - o retrato é a imagem da carta, no tamanho da arte (1 vez), centrado: aparece o meio dele, na altura que a carta dá à imagem;
+  - a moldura do painel fica do lado de fora dele, na margem da tela, em 1 vez (fatia de 48 px, para a voluta do canto não se repetir na borda);
+  - a moldura da carta **não** entrou: a borda da carta é a do tema, que muda de cor com o nível da evolução (bronze, prata e ouro, #273), e a moldura a cobriria;
+  - os emblemas das linhas (1 vez, no círculo da cor do tipo) e o castelo do cabeçalho (2 vezes) vêm do `IconeDaCarta`, que desenha a arte de cada forma **sempre em múltiplo inteiro** e só quando ela cabe sem reduzir;
+  - **ainda desenhados por código:** os ícones dos status da carta e do resumo (o lugar tem 24 px e a arte, 32) e o "i" da dica. A arte dos status entra sozinha quando o lugar tiver 32 px. As abas, o X e os outros ícones do conjunto ainda não têm lugar no painel.
+  - A conferência das peças juntas, fora do jogo, está em `arte/referencias/painel-do-castelo/maquete-da-arte.png`.
+- **Os nomes são o contrato com a tela:** `testes/arte/test_arte_do_painel.gd` fixa os nomes, as medidas e a importação; `testes/telas/partida/test_arte_no_painel_do_castelo.gd`, a ligação com o painel.
+- **De onde vêm.** Os candidatos (os quatro retratos da cavalaria, os 64 ícones do lote e as molduras como vieram), os roteiros `montar_painel.py` e `maquete.py` e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/marco2/painel/` na máquina do Arthur. A importação segue a mesma regra das unidades.
 
 ## `projeteis/` (#264)
 

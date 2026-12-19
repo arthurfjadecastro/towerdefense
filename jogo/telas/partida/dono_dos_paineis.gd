@@ -1,8 +1,8 @@
 class_name DonoDosPaineis
 extends RefCounted
-## Quem decide qual painel está aberto (GDD §13): castelo, card da torre e painel da onda nunca ficam
-## abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez). Abrir um fecha os outros
-## e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por `fechar_o_que_esta_aberto`;
+## Quem decide qual painel está aberto (GDD §13): castelo, card da torre, painel da onda e card do chefe
+## (#278) nunca ficam abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez). Abrir
+## um fecha os outros e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por `fechar_o_que_esta_aberto`;
 ## selecionar uma tropa fecha os painéis pelo `RoteadorDoToque`. Pausa e velocidade ficam na barra do
 ## topo e não somem com painel nenhum. Um painel novo entra em `PainelAberto` e nas duas funções
 ## privadas, em nenhum outro lugar.
@@ -10,10 +10,15 @@ extends RefCounted
 ## O que está aberto é lido dos próprios painéis, que também se fecham sozinhos (pelo botão Fechar ou
 ## pelo fim da partida).
 
-enum PainelAberto { NENHUM, CASTELO, CARD_DA_TORRE, ONDA }
+enum PainelAberto { NENHUM, CASTELO, CARD_DA_TORRE, ONDA, CHEFE }
 
 ## Os painéis que a exclusão cobre.
-const PAINEIS: Array[PainelAberto] = [PainelAberto.CASTELO, PainelAberto.CARD_DA_TORRE, PainelAberto.ONDA]
+const PAINEIS: Array[PainelAberto] = [PainelAberto.CASTELO, PainelAberto.CARD_DA_TORRE, PainelAberto.ONDA,
+		PainelAberto.CHEFE]
+
+## O card do chefe (#278); nulo nos testes que montam os painéis sem ele. Abre sozinho, pelo toque no
+## chefe (como o card da torre): `abrir(CHEFE)` só fecha os outros.
+var card_do_chefe: CardDoChefe
 
 var _partida: Partida
 var _castelo: LigacaoDoCastelo
@@ -94,6 +99,8 @@ func _esta_aberto(qual: PainelAberto) -> bool:
 			return _torres.card.visible
 		PainelAberto.ONDA:
 			return _painel_da_onda.visible
+		PainelAberto.CHEFE:
+			return card_do_chefe != null and card_do_chefe.visible
 	return false
 
 
@@ -105,3 +112,6 @@ func _fechar_um(qual: PainelAberto) -> void:
 			_torres.fechar()
 		PainelAberto.ONDA:
 			_painel_da_onda.visible = false
+		PainelAberto.CHEFE:
+			if card_do_chefe != null:
+				card_do_chefe.fechar_o_card()

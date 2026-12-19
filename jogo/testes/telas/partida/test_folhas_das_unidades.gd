@@ -2,6 +2,7 @@ extends GutTest
 ## Quem carrega as folhas de sprites das unidades (#197): o `.json` de medidas e as texturas que o
 ## empacotador gravou. Aqui numa pasta de teste em `user://`, com folhas pequenas feitas no teste.
 
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const PASTA := "user://teste_folhas_das_unidades/"
 
 
@@ -74,13 +75,15 @@ func test_sem_a_infantaria_de_troia_o_tamanho_de_pixel_e_o_de_reserva() -> void:
 
 ## Carregar todas antes da partida: depois disso, pedir uma arte não lê mais o disco (os arquivos
 ## podem até sumir).
+## Mudou em 16/12/2026, pedido do John (#277): entra a folha do herói; antes 6 procuradas, depois 7.
+## E no mesmo dia (#278) a do chefe; antes 7, depois 8.
 func test_carregar_todas_le_as_seis_de_uma_vez() -> void:
 	_gravar("troia_infantaria", _medidas("troia_infantaria"))
 	_gravar("grecia_cavalaria", _medidas("grecia_cavalaria"))
 	var folhas := FolhasDasUnidades.new(PASTA)
 	assert_eq(folhas.procuradas(), 0)
 	folhas.carregar_todas()
-	assert_eq(folhas.procuradas(), 6, "os dois lados, as três linhas")
+	assert_eq(folhas.procuradas(), 8, "os dois lados, as três linhas, o herói e o chefe")
 	for arquivo in DirAccess.get_files_at(PASTA):
 		DirAccess.remove_absolute(PASTA + arquivo)
 	assert_not_null(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))
@@ -94,3 +97,16 @@ func test_folhas_feitas_a_mao_para_os_testes_de_desenho() -> void:
 	var arte := ArteDaUnidade.new(_medidas("troia_infantaria"))
 	folhas.definir(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA, arte)
 	assert_same(folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA), arte)
+
+
+## #277: o herói usa a folha dele; sem ela, a da linha.
+func test_a_arte_do_jogador_e_a_do_heroi_para_o_heroi() -> void:
+	var folhas := FolhasDasUnidades.padrao()
+	var heroi := Fabrica.heroi()
+	assert_not_null(folhas.arte_do_heroi())
+	assert_same(folhas.arte_do_jogador(heroi), folhas.arte_do_heroi())
+	assert_same(folhas.arte_do_jogador(Fabrica.infantaria()), folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA))
+	var sem := FolhasDasUnidades.vazias()
+	var infantaria := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA)
+	sem.definir(FolhasDasUnidades.LADO_DO_JOGADOR, FichaUnidade.Linha.INFANTARIA, infantaria)
+	assert_same(sem.arte_do_jogador(heroi), infantaria, "sem a folha do herói, a da linha")

@@ -1,0 +1,20 @@
+{
+ "catapulta_1": {
+  "largura": 43,
+  "altura": 41,
+  "base_x": 23.5,
+  "assento": 0
+ },
+ "catapulta_2": {
+  "largura": 63,
+  "altura": 62,
+  "base_x": 34.5,
+  "assento": 6
+ },
+ "catapulta_3": {
+  "largura": 67,
+  "altura": 70,
+  "base_x": 33.0,
+  "assento": 6
+ }
+}

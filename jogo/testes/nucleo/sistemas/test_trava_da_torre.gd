@@ -218,3 +218,54 @@ func test_a_torre_escolhe_o_alvo_pela_posicao_real_dentro_do_circulo() -> void:
 	# O caso espelhado (dentro pela posição real e fora pelo fim da rota) não existe nesta fase: a
 	# travessia vai para o portão, que fica mais longe das torres do que o fim de cada rota.
 
+
+
+## Pedido de John (18/12/2026): a torre de flechas caça o mais forte. No raio, ela mira o inimigo de mais
+## vida máxima e troca para um mais forte que entre; entre iguais, vale a trava de sempre (os testes
+## acima, todos com inimigos iguais).
+func test_a_torre_de_flechas_troca_para_o_mais_forte_que_entra_no_raio() -> void:
+	partida.construir_torre(1)
+	var fraco := _parado(0, 15.0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, fraco.id)
+	var ficha := _duro(0.0)
+	ficha.vida = 2000000.0
+	var forte := partida.criar_inimigo(ficha, 0)
+	forte.s = 16.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, forte.id, "o de mais vida máxima, mesmo tendo entrado depois")
+	forte.vida = 0.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, fraco.id, "morto o forte, volta ao que restou")
+
+
+## O mais forte é o de mais vida máxima, não o de mais vida agora: o ferido continua sendo caçado.
+func test_a_torre_de_flechas_nao_larga_o_forte_ferido() -> void:
+	partida.construir_torre(1)
+	var ficha := _duro(0.0)
+	ficha.vida = 2000000.0
+	var forte := partida.criar_inimigo(ficha, 0)
+	forte.s = 15.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, forte.id)
+	forte.vida = 10.0
+	_parado(0, 16.0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, forte.id)
+
+
+## A catapulta não caça: continua na trava de sempre (o primeiro que entrou).
+func test_a_catapulta_continua_no_primeiro_que_entrou() -> void:
+	var fase := Fabrica.fase_com_catapulta()
+	fase.ouro_inicial = 100000
+	partida = Partida.new(fase)
+	assert_eq(partida.construir_torre(1, 1), Recusa.NENHUMA)
+	var fraco := _parado(0, 15.0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, fraco.id)
+	var ficha := _duro(0.0)
+	ficha.vida = 2000000.0
+	var forte := partida.criar_inimigo(ficha, 0)
+	forte.s = 16.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(_torre().alvo, fraco.id)

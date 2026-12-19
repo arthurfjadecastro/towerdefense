@@ -212,16 +212,20 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## a Comida do começo, antes 1050, depois 1365.
 ## Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 ## a Comida do começo, antes 1365, depois 1229.
-func test_na_praia_a_barra_comeca_com_1229_e_750_e_nao_muda_com_o_tempo() -> void:
+## Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): antes 1229 e 750, depois 1500 e 900.
+## Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): antes 1500 e 900, depois 2000 e 1200.
+## Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro antes 1200, depois 2000.
+## Antes `test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo`.
+func test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
-	assert_eq(tela.get_node("%Comida").text, "Comida 1229")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
-	assert_eq(tela.get_node("%Comida").text, "Comida 1229")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 
 
 ## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
@@ -249,13 +253,21 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# antes +94 de Comida, depois +86.
 	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702):
 	# antes +86 de Comida, depois +66.
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+66 Comida, +35 Ouro)")
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
+	# antes +66 de Comida e +35 de Ouro, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
+	# Mudou em 17/12/2026, pedido de John (abate 25% maior): antes +94 de Comida e +47 de Ouro, depois +117
+	# e +59 (10% de 39 x 30 e de 39 x 15, 58,5 para cima).
+	# Mudou em 18/12/2026, pedido de John (abate −40%, 1,25 → 0,75): antes +117 e +59, depois +70 e +35
+	# (10% de 39 x 18 = 702 e de 39 x 9 = 351).
+	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes +70 e +35, depois +117 e +59.
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes +117 e +59, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +47 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 66)
-	assert_eq(p.economia.ouro, ouro + 35)
+	assert_eq(p.economia.comida, comida + 94)
+	assert_eq(p.economia.ouro, ouro + 47)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
@@ -389,7 +401,9 @@ func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
 	tela.folhas = folhas
 	_vp.add_child(tela)
 	tela.set_process(false)
-	assert_eq(folhas.procuradas(), 6)
+	# Mudou em 16/12/2026, pedido do John (#277): a folha do herói também; antes 6, depois 7. E a do
+	# chefe (#278); antes 7, depois 8.
+	assert_eq(folhas.procuradas(), 8)
 	assert_same(tela.desenho.folhas, folhas)
 	assert_same(tela.desenho_de_tropas.folhas, folhas)
 

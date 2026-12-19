@@ -130,3 +130,67 @@ func test_a_altura_do_card_nao_muda_com_o_estado() -> void:
 		assert_almost_eq(_card.get_global_rect().size.y, altura, 0.5, "%s / %s" % [v[0], v[4]])
 		assert_almost_eq(_card.get_global_rect().end.y, 1920.0 - CardDaTorre.MARGEM_DE_BAIXO, 0.5)
 
+
+
+# --- A escolha do tipo de torre (#275) ---
+
+
+func test_sem_tipos_a_linha_da_escolha_nao_aparece() -> void:
+	await _montar()
+	_construir()
+	_card.mostrar_tipos(PackedStringArray(), -1)
+	assert_false(_no("EscolhaDaTorre").visible)
+
+
+func test_com_dois_tipos_mostra_um_botao_por_tipo_e_o_escolhido_aceso() -> void:
+	await _montar()
+	_construir()
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), 1)
+	assert_true(_no("EscolhaDaTorre").visible)
+	assert_eq((_no("BotaoTipoDaTorre0") as Button).text, "Torre de flechas · 300")
+	assert_eq((_no("BotaoTipoDaTorre1") as Button).text, "Catapulta · 450")
+	assert_false((_no("BotaoTipoDaTorre0") as Button).button_pressed)
+	assert_true((_no("BotaoTipoDaTorre1") as Button).button_pressed)
+
+
+func test_tocar_num_tipo_avisa_qual() -> void:
+	await _montar()
+	_construir()
+	var escolhidos: Array[int] = []
+	_card.escolher_tipo.connect(func(indice: int) -> void: escolhidos.append(indice))
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), 0)
+	(_no("BotaoTipoDaTorre1") as Button).pressed.emit()
+	assert_eq(escolhidos, [1] as Array[int])
+
+
+func test_os_botoes_da_escolha_tem_120_de_altura() -> void:
+	await _montar()
+	_construir()
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), 0)
+	await wait_process_frames(2)
+	for nome in ["BotaoTipoDaTorre0", "BotaoTipoDaTorre1"]:
+		assert_gte(_no(nome).get_global_rect().size.y, 120.0, nome)
+		assert_gte(_no(nome).get_theme_font_size("font_size"), 28, nome)
+
+
+func test_com_a_escolha_a_altura_nao_muda_entre_construir_e_evoluir() -> void:
+	# Na torre construída a linha da escolha fica invisível, mas guarda o lugar: o card não pula.
+	await _montar()
+	_construir()
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), 0)
+	await wait_process_frames(2)
+	var altura := _card.get_global_rect().size.y
+	_card.mostrar("Evoluir catapulta", PackedStringArray(["Raio: 10,5 para 11,25"]), 225, true)
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), -1)
+	await wait_process_frames(2)
+	assert_almost_eq(_card.get_global_rect().size.y, altura, 0.5)
+	assert_eq(_no("EscolhaDaTorre").modulate.a, 0.0, "invisível")
+	assert_true((_no("BotaoTipoDaTorre0") as Button).disabled, "não responde ao toque")
+
+
+func test_o_tipo_escolhido_tem_o_fundo_dourado() -> void:
+	await _montar()
+	_construir()
+	_card.mostrar_tipos(PackedStringArray(["Torre de flechas · 300", "Catapulta · 450"]), 1)
+	var aceso := (_no("BotaoTipoDaTorre1") as Button).get_theme_stylebox(&"pressed") as StyleBoxFlat
+	assert_eq(aceso.bg_color, CardDaTorre.COR_DO_TIPO_ESCOLHIDO)

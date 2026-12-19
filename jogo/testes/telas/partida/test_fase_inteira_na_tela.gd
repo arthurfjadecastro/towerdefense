@@ -82,6 +82,9 @@ class Picos:
 	## Inimigos em campo, por linha: o desenho dos inimigos tem uma lista de peças por linha.
 	var inimigos_por_linha := {}
 	var corpos_de_inimigo := 0
+	## Mudou em 16/12/2026, pedido de John (#278): o chefe tem peças à parte e um nome em cima. Antes
+	## todo inimigo contava na sua linha; depois o chefe conta aqui, e o nome soma uma peça.
+	var chefes := 0
 	## Unidades e tropas com unidades: uma peça por unidade e um número por tropa.
 	var unidades := 0
 	var tropas := 0
@@ -94,8 +97,13 @@ class Picos:
 
 	func amostrar(tela: TelaPartida) -> void:
 		var por_linha := {}
+		var agora_chefes := 0
 		for inimigo in tela.partida.inimigos:
+			if inimigo.ficha.chefe:
+				agora_chefes += 1
+				continue
 			por_linha[inimigo.ficha.linha] = por_linha.get(inimigo.ficha.linha, 0) + 1
+		chefes = maxi(chefes, agora_chefes)
 		for linha in por_linha:
 			inimigos_por_linha[linha] = maxi(inimigos_por_linha.get(linha, 0), por_linha[linha])
 		corpos_de_inimigo = maxi(corpos_de_inimigo, tela.desenho.corpos_visiveis())
@@ -113,9 +121,10 @@ class Picos:
 		var avisos := tela.get_node("DesenhoDosAvisos") as DesenhoDosAvisos
 		linhas_ate_o_atirador = maxi(linhas_ate_o_atirador, avisos.linhas_visiveis())
 
-	## O que a reserva dos inimigos pode ter: o pico de cada linha mais o de corpos.
+	## O que a reserva dos inimigos pode ter: o pico de cada linha mais o de corpos, e o dos chefes com
+	## o nome deles.
 	func limite_dos_inimigos() -> int:
-		var total := corpos_de_inimigo
+		var total := corpos_de_inimigo + chefes + (1 if chefes > 0 else 0)
 		for linha in inimigos_por_linha:
 			total += inimigos_por_linha[linha]
 		return total
@@ -125,8 +134,8 @@ class Picos:
 		return unidades + tropas + corpos_de_unidade
 
 	func como_texto() -> String:
-		return "inimigos por linha %s, %d corpos de inimigo; %d unidades, %d tropas, %d corpos de unidade; %d flechas; %d impactos; %d linhas até o atirador" % [
-				inimigos_por_linha, corpos_de_inimigo, unidades, tropas, corpos_de_unidade, flechas, impactos,
+		return "inimigos por linha %s, %d chefes, %d corpos de inimigo; %d unidades, %d tropas, %d corpos de unidade; %d flechas; %d impactos; %d linhas até o atirador" % [
+				inimigos_por_linha, chefes, corpos_de_inimigo, unidades, tropas, corpos_de_unidade, flechas, impactos,
 				linhas_ate_o_atirador]
 
 
@@ -290,7 +299,20 @@ func _abrir_o_castelo(tela: TelaPartida) -> void:
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
 
 
-## Abre o painel do castelo, toca nas cartas e em Comprar tropa.
+## A era seguinte pela aba Eras e Tecnologias do painel do castelo (#272): Evoluir e Confirmar.
+func _evoluir_a_era(tela: TelaPartida) -> void:
+	var em_obra := tela.partida.castelo.era_em_obra
+	await _abrir_o_castelo(tela)
+	_apertar(tela, "AbaEvolucoes")
+	tela._process(0.0)
+	_apertar(tela, "BotaoEvoluirEra")
+	tela._process(0.0)
+	_apertar(tela, "BotaoEvoluirEra")
+	_apertar(tela, "BotaoFecharCastelo")
+	assert_ne(tela.partida.castelo.era_em_obra, em_obra, "a obra da era começou pelo painel")
+
+
+## Abre o painel do castelo, toca nas cartas e em Treinar tropa.
 func _treinar(tela: TelaPartida, cartas: Array) -> void:
 	await _abrir_o_castelo(tela)
 	MontagemPelaTela.montar_e_comprar(tela, cartas, _tocar_no_botao)
@@ -344,6 +366,9 @@ func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 ## Mudou no #250: antes a primeira torre só construída (300 dos 500 de Ouro); depois construída e evoluída
 ## pelo card `Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE` vezes (750, todo o Ouro inicial), e a segunda torre
 ## fica recusada por falta de Ouro até os abates pagarem. As tropas, 620 dos 1050 de Comida.
+## Mudou em 16/12/2026 (#274, a 2ª evolução exige a Fortificação): antes a primeira torre evoluída duas
+## vezes; depois evoluída uma vez e a segunda torre construída (`Roteiro.TORRES_DO_COMECO`), os mesmos 750,
+## e a terceira fica para o Ouro dos abates.
 func _montar_a_defesa(tela: TelaPartida) -> void:
 	_apertar(tela, "BotaoVelocidade")
 	await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
@@ -351,7 +376,12 @@ func _montar_a_defesa(tela: TelaPartida) -> void:
 	for _i in Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE:
 		await _comprar_no_card(tela, PONTOS_DE_TORRE[0])
 	assert_eq(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[0]).nivel, Roteiro.EVOLUCOES_DA_PRIMEIRA_TORRE, "a primeira torre evoluiu pelo card")
-	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[1]), Recusa.SEM_OURO, "a segunda torre fica para o Ouro dos abates")
+	for n in range(1, Roteiro.TORRES_DO_COMECO):
+		await _comprar_no_card(tela, PONTOS_DE_TORRE[n])
+		assert_not_null(tela.partida.torres.no_ponto(PONTOS_DE_TORRE[n]), "a torre do ponto %d foi construída pelo card" % PONTOS_DE_TORRE[n])
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): com 1200 de Ouro
+	# no começo, a próxima torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
+	assert_eq(tela.partida.recusa_de_construir_torre(PONTOS_DE_TORRE[Roteiro.TORRES_DO_COMECO]), Recusa.NENHUMA, "a próxima torre já cabe no Ouro do começo")
 	for rota: int in ROTAS_DEFENDIDAS:
 		await _treinar(tela, [INFANTARIA, INFANTARIA, INFANTARIA])
 		_mandar_a_comprada(tela, Roteiro.ponto_da_rota(tela.partida, rota, Roteiro.FRENTE))
@@ -382,12 +412,14 @@ func _gastar(tela: TelaPartida) -> bool:
 		if agora == nivel:
 			break
 		ponto_da_torre = Roteiro.torre_a_comprar(p, PONTOS_DE_TORRE)
+	if Roteiro.vez_da_era(p, PONTOS_DE_TORRE):
+		await _evoluir_a_era(tela)
 	if not _cabe_o_reforco(tela):
 		return false
 	var ponto := Roteiro.ponto_da_rota(p, Roteiro.rota_mais_fraca(p, ROTAS_DEFENDIDAS), Roteiro.FRENTE)
 	var compradas := p.registro.tropas_compradas
 	await _abrir_o_castelo(tela)
-	# Repetir só carrega a montagem; a compra é pelo Comprar tropa (#203).
+	# Repetir só carrega a montagem; a compra é pelo Treinar tropa (#203).
 	if _reforco_por_repetir(p):
 		_apertar(tela, "BotaoRepetir")
 		MontagemPelaTela.comprar(tela, _tocar_no_botao)

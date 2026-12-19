@@ -1,0 +1,169 @@
+extends GutTest
+# Defesa do castelo (pedido do John, 18/12/2026): a tropa parada no castelo que leva flechada de um arqueiro
+# inimigo que invadiu a área do castelo, ou que está na borda da rota (a até `Tropas.BORDA_DA_ROTA` u do
+# fim dela), sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar), luta e, com ele morto ou fora de campo, volta ao ponto dela no castelo. Não é
+# comando do jogador. O arqueiro mais longe, na rota, não tira a tropa do castelo: a defesa vem primeiro
+# (`test_contra_ataque.gd`, `test_tropa_no_castelo_nao_contra_ataca_o_arqueiro_longe_na_rota`). Na rota, o contra-ataque continua
+# o de sempre (#280: só a unidade atingida vai).
+#
+# Cena: a fase de teste (rota 0 reta de (0,-25) a (0,-5), 20 u; castelo de raio 5 em volta do portão
+# (0,0)). Arqueiro inimigo de raio 7.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const Ajuda := preload("res://testes/apoio/ajuda.gd")
+
+var partida: Partida
+
+
+func before_each() -> void:
+	partida = Partida.new(Fabrica.fase_de_teste())
+
+
+func _ficha_do_arqueiro(vida := 100.0) -> FichaUnidade:
+	var ficha := Fabrica.inimigo()
+	ficha.id = &"arqueiro_inimigo_de_teste"
+	ficha.linha = FichaUnidade.Linha.ARQUEIRO
+	ficha.a_distancia = true
+	ficha.bloqueio = 0
+	ficha.raio = 7.0
+	ficha.intervalo = 1.2
+	ficha.velocidade_do_projetil = 20.0
+	ficha.vida = vida
+	return ficha
+
+
+func _arqueiro_inimigo(s: float, rota := 0) -> Inimigo:
+	var arqueiro := partida.criar_inimigo(_ficha_do_arqueiro(), rota)
+	arqueiro.s = s
+	return arqueiro
+
+
+func _infantarias_fortes() -> Array[FichaUnidade]:
+	var forte := Fabrica.infantaria()
+	forte.vida = 1000.0
+	return Fabrica.lista([forte, forte])
+
+
+func _tropa_no_castelo(ponto: Vector2, unidades: Array[FichaUnidade] = []) -> Tropa:
+	var lista := unidades if not unidades.is_empty() else _infantarias_fortes()
+	return Fabrica.tropa_parada(partida, lista, Posicao.no_castelo(ponto))
+
+
+func _ate_a_flechada(maximo := 400) -> bool:
+	for _i in maximo:
+		partida.avancar_passo()
+		for evento in partida.recolher_eventos():
+			if evento.tipo == Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE:
+				return true
+	return false
+
+
+func _ate_sair(inimigo: Inimigo, maximo := 3000) -> bool:
+	for _i in maximo:
+		partida.avancar_passo()
+		if not partida.inimigos.has(inimigo):
+			return true
+	return false
+
+
+func _ate_voltar(tropa: Tropa, ponto: Vector2, maximo := 2000) -> bool:
+	for _i in maximo:
+		partida.avancar_passo()
+		if (tropa.ponto_de_defesa.esta_no_castelo() and tropa.ponto_de_defesa.ponto.distance_to(ponto) < 0.001
+				and tropa.esta_no_ponto(partida.mapa)):
+			return true
+	return false
+
+
+func test_o_arqueiro_que_invadiu_o_castelo_tira_a_tropa_inteira_e_ela_volta_ao_ponto_dela() -> void:
+	var casa := Vector2(3, 2)
+	var tropa := _tropa_no_castelo(casa)
+	var arqueiro := _arqueiro_inimigo(16.0)
+	assert_true(_ate_a_flechada())
+	assert_gt(arqueiro.s, partida.mapa.rotas[0].comprimento, "a flechada vem de dentro da área do castelo")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "a tropa inteira vai atrás dele")
+	assert_not_null(tropa.volta_ao_castelo, "e guarda para onde volta")
+	Ajuda.assert_vetor(self, tropa.volta_ao_castelo.ponto, casa)
+	for unidade in tropa.unidades:
+		assert_eq(unidade.contra_ataque, 0, "não é o contra-ataque de uma unidade só")
+	assert_true(partida.comandos.is_empty(), "não é comando do jogador")
+	assert_eq(partida.registro.ordens_de_movimento, 0, "nem ordem de movimento")
+	assert_true(_ate_sair(arqueiro), "o arqueiro morreu")
+	assert_eq(partida.vidas, 20, "morto, não chegou ao portão")
+	assert_true(_ate_voltar(tropa, casa), "e a tropa volta ao ponto dela no castelo")
+	assert_null(tropa.volta_ao_castelo)
+	assert_eq(tropa.alvo_da_ordem, 0)
+	assert_true(partida.comandos.is_empty())
+
+
+func test_o_arqueiro_na_borda_da_rota_tambem_tira_a_tropa() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1))
+	var arqueiro := _arqueiro_inimigo(14.0)
+	assert_true(_ate_a_flechada())
+	var comprimento := partida.mapa.rotas[0].comprimento
+	assert_lte(arqueiro.s, comprimento, "ele ainda está na rota")
+	assert_gte(arqueiro.s, comprimento - Tropas.BORDA_DA_ROTA, "na borda dela")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
+
+
+func test_o_arqueiro_longe_na_rota_nao_tira_a_tropa_do_castelo() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1))
+	var arqueiro := _arqueiro_inimigo(3.0)
+	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro) == false, "longe da borda")
+	assert_eq(tropa.alvo_da_ordem, 0)
+	assert_null(tropa.volta_ao_castelo)
+
+
+func test_quem_esta_em_luta_corpo_a_corpo_nao_sai_do_castelo() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1))
+	var arqueiro := _arqueiro_inimigo(19.0)
+	tropa.unidades[1].alvo = 77
+	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro), "a defesa vem primeiro")
+	tropa.unidades[1].alvo = 0
+	tropa.juntar_com = 99
+	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro), "junção pendente")
+	tropa.juntar_com = 0
+	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+
+
+func test_tropa_so_de_arqueiros_fica_no_castelo() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1), Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	var arqueiro := _arqueiro_inimigo(19.0)
+	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+
+
+func test_a_tropa_na_rota_nao_usa_a_defesa_do_castelo() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 15.0, _infantarias_fortes())
+	var arqueiro := _arqueiro_inimigo(19.0)
+	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+
+
+func test_ja_saindo_contra_um_arqueiro_outro_nao_troca_o_alvo() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1))
+	var primeiro := _arqueiro_inimigo(19.0)
+	var segundo := _arqueiro_inimigo(19.5)
+	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], primeiro))
+	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[1], segundo))
+	assert_eq(tropa.alvo_da_ordem, primeiro.id)
+
+
+func test_a_ordem_do_jogador_apaga_a_volta() -> void:
+	var tropa := _tropa_no_castelo(Vector2(3, 2))
+	var arqueiro := _arqueiro_inimigo(16.0)
+	assert_true(_ate_a_flechada())
+	assert_not_null(tropa.volta_ao_castelo)
+	assert_eq(partida.mover_tropa(tropa.id, Vector2(-3, 2)), Recusa.NENHUMA)
+	assert_null(tropa.volta_ao_castelo, "a ordem do jogador vale mais")
+	assert_eq(tropa.alvo_da_ordem, 0)
+	Ajuda.assert_vetor(self, partida.mapa.ponto_de(tropa.ponto_de_defesa), partida.mapa.ponto_de(partida.mapa.posicao_mais_proxima(Vector2(-3, 2))))
+
+
+func test_a_partida_com_a_defesa_do_castelo_se_repete_igual() -> void:
+	var registros: Array[String] = []
+	for _vez in 2:
+		partida = Partida.new(Fabrica.fase_de_teste())
+		_tropa_no_castelo(Vector2(3, 2))
+		_arqueiro_inimigo(16.0)
+		Ajuda.rodar(partida, 1500)
+		registros.append(partida.registro.como_texto())
+	assert_eq(registros[0], registros[1])

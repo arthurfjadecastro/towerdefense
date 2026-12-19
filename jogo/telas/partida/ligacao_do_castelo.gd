@@ -6,7 +6,7 @@ extends RefCounted
 ## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
 ## Depois de uma compra aceita (a tropa nasce no portão e espera ali): o que fazer em seguida. Vai na
-## segunda linha do botão Comprar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
+## segunda linha do botão Treinar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
 ## isso é curto.
 const AVISO_DA_TROPA_NO_PORTAO := "Tropa no portão: feche e toque nela"
 ## O saldo visto antes da primeira conta: nenhum saldo de Comida é negativo.
@@ -19,14 +19,18 @@ var etiqueta: Node3D:
 		etiqueta = valor
 		_mostrar_a_etiqueta()
 
-## Quantas vezes a conta da última tropa foi refeita (só quando algo muda).
+## Quantas vezes o quadro refez o que a ligação guarda (o custo da última tropa, quando a lista ou as fichas
+## mudam) ou viu o saldo mudar. O Repetir não depende do saldo (carrega sempre, #280): o contador só conta,
+## para os testes conferirem que quadros iguais não refazem nada.
 var refeitos := 0
 
 var _partida: Partida
 var _ultima_vista: Array[FichaUnidade] = []
 var _custo_da_ultima := 0
+## O último saldo visto, só para o `refeitos` contar a mudança dele (nada mais depende dele).
 var _saldo_visto := SALDO_AINDA_NAO_VISTO
-var _pode_repetir := false
+## A versão das evoluções das tropas já passada às cartas (#273).
+var _versao_vista := 0
 
 
 func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
@@ -35,6 +39,8 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	painel.comprar.connect(_ao_comprar)
 	painel.repetir.connect(_ao_repetir)
 	painel.fechar.connect(fechar)
+	painel.evoluir_era.connect(_ao_evoluir_era)
+	painel.evoluir_tropa.connect(_ao_evoluir_tropa)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 
 
@@ -62,19 +68,46 @@ func atualizar() -> void:
 		return
 	var ultima := _partida.tropas.ultima_composicao
 	var saldo := _partida.economia.comida
-	# A última tropa é uma lista nova a cada compra: a mesma lista com o mesmo saldo dá a mesma conta.
+	# A última tropa é uma lista nova a cada compra: a mesma lista e o mesmo saldo não refazem nada.
 	var mudou_a_lista := not is_same(ultima, _ultima_vista)
-	if mudou_a_lista or saldo != _saldo_visto:
-		if mudou_a_lista:
-			_custo_da_ultima = Composicao.custo_de(ultima)
+	var evoluiu := _partida.evolucoes.versao != _versao_vista
+	if evoluiu:
+		_versao_vista = _partida.evolucoes.versao
+		painel.trocar_cartas(_partida.evolucoes.atuais(painel.cartas()))
+	if mudou_a_lista or evoluiu or saldo != _saldo_visto:
+		if mudou_a_lista or evoluiu:
+			# A última tropa sai, por Repetir, com a ficha atual de cada linha (#273).
+			_custo_da_ultima = Composicao.custo_de(_partida.ultima_tropa())
 		_ultima_vista = ultima
 		_saldo_visto = saldo
-		_pode_repetir = Composicao.cabe_no_saldo(ultima, saldo)
 		refeitos += 1
-	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _pode_repetir)
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima)
+	var castelo := _partida.castelo
+	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
+	_mostrar_as_evolucoes_das_cartas()
+	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
 
 
-## A única compra do painel (o botão Comprar tropa). A origem vai para o registro: a última tropa
+## A seta, a divisa e a borda de cada carta (#273), pela regra do núcleo.
+func _mostrar_as_evolucoes_das_cartas() -> void:
+	var cartas := painel.cartas()
+	for i in cartas.size():
+		var ficha := cartas[i]
+		painel.mostrar_evolucao_da_carta(i, _partida.nivel_da_linha(ficha.linha), _partida.custo_da_evolucao(ficha),
+				_partida.recusa_de_evoluir_tropa(ficha), _partida.proxima_ficha(ficha))
+
+
+## O Confirmar da janela da evolução (#273): a linha da carta evolui; recusada, nada muda.
+func _ao_evoluir_tropa(indice: int) -> void:
+	_partida.evoluir_tropa(painel.cartas()[indice])
+
+
+## O Confirmar da aba das eras (#272): a partida paga e começa a obra; recusada, nada muda.
+func _ao_evoluir_era() -> void:
+	_partida.evoluir_era()
+
+
+## A única compra do painel (o botão Treinar tropa). A origem vai para o registro: a última tropa
 ## que Repetir carregou sem mudança (conferida aqui: a lista enviada tem de ser a última tropa, senão
 ## conta como montagem), ou montagem. Aceita: limpa a montagem e o painel fica aberto para a próxima.
 ## Recusada: nada muda.
@@ -89,7 +122,7 @@ func _ao_comprar(unidades: Array[FichaUnidade], origem: PainelDoCastelo.Origem) 
 	_depois_da_compra(recusa)
 
 
-## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Comprar tropa.
+## Repetir carrega a última tropa na montagem, sem comprar (#203); a compra é pelo Treinar tropa.
 func _ao_repetir() -> void:
 	painel.carregar_a_ultima(_partida.ultima_tropa())
 

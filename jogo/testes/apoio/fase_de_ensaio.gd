@@ -15,3 +15,12 @@ static func praia() -> FichaFase:
 	fase.vidas = VIDAS_DE_ENSAIO
 	fase.aumento_por_onda = 0.0
 	return fase
+
+
+## Cópia de `fase` sem o herói (#277): para os testes cujo cenário é de antes dele (só as tropas
+## compradas, os ids delas a partir de 1, as vagas do portão), que continuam medindo a mesma coisa. O
+## efeito do herói na fase real fica na âncora de `test_partida_inteira_com_defesa.gd`.
+static func sem_heroi(fase: FichaFase) -> FichaFase:
+	var copia: FichaFase = fase.duplicate()
+	copia.heroi = null
+	return copia

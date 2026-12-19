@@ -34,7 +34,7 @@ static func fator_da_onda(fase: FichaFase, onda: int) -> float:
 ## a cada onda, somado, arredondada ao inteiro mais próximo (o meio para cima).
 static func comida_do_abate(fase: FichaFase, ficha: FichaUnidade, onda: int) -> int:
 	var primeira := fase.primeira_onda_do_aumento_de_comida
-	if primeira <= 0 or onda < primeira:
+	if ficha.chefe or primeira <= 0 or onda < primeira:
 		return ficha.comida_por_abate
 	var fator := 1.0 + fase.aumento_de_comida_por_onda * (onda - primeira + 1)
 	return floori(ficha.comida_por_abate * fator + 0.5 + _FOLGA_DO_ARREDONDAMENTO)
@@ -52,7 +52,8 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.rota = rota
 	inimigo.s = 0.0
 	inimigo.onda = maxi(onda, 0)
-	var fator := fator_da_onda(_fase, inimigo.onda)
+	# O chefe (#278) tem força fixa.
+	var fator := 1.0 if ficha.chefe else fator_da_onda(_fase, inimigo.onda)
 	inimigo.vida_maxima = ficha.vida * fator
 	inimigo.vida = inimigo.vida_maxima
 	inimigo.ataque = ficha.ataque * fator

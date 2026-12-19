@@ -1,0 +1,138 @@
+extends "res://testes/apoio/base_de_tela.gd"
+# O herói na tela (#277, provisório): o retrato no canto inferior esquerdo (pedido do John em 16/12/2026),
+# acima da faixa da seleção, com a vida e o Favor; o toque nele seleciona o herói e mostra os status; caído,
+# fica cinza com a contagem e, acabada a espera, o toque revive pagando o Favor. O herói não se junta.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const CENA := preload("res://telas/partida/tela_partida.tscn")
+
+var _vp: SubViewport
+
+
+func _montar(com_heroi := true) -> TelaPartida:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(Fabrica.fase_com_heroi() if com_heroi else Fabrica.fase_de_teste())
+	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	return tela
+
+
+func _no(tela: TelaPartida, nome: String) -> Control:
+	return tela.get_node("%" + nome)
+
+
+func _retrato(tela: TelaPartida) -> RetratoDoHeroi:
+	return _no(tela, "RetratoDoHeroi") as RetratoDoHeroi
+
+
+## Um quadro da tela sem o relógio andar.
+func _quadro(tela: TelaPartida) -> void:
+	tela._process(0.0)
+
+
+func _derrubar(tela: TelaPartida) -> void:
+	tela.partida.heroi.tropa().unidades[0].vida = 0.0
+	tela.partida.avancar_passo()
+	_quadro(tela)
+
+
+func test_o_retrato_fica_no_canto_inferior_esquerdo_acima_da_faixa() -> void:
+	var tela := await _montar()
+	var retrato := _retrato(tela)
+	assert_true(retrato.visible)
+	var area := retrato.get_global_rect()
+	assert_lt(area.position.x, 60.0, "encostado à esquerda")
+	assert_gt(area.position.y, 1920.0 / 2.0, "na metade de baixo")
+	assert_lte(area.end.y, 1920.0 - PecasDePainel.MARGEM_DE_BAIXO - RetratoDoHeroi.ESPACO_DA_FAIXA + 0.5,
+			"acima do lugar da faixa da seleção")
+
+
+func test_sem_heroi_nao_ha_retrato() -> void:
+	var tela := await _montar(false)
+	assert_false(_retrato(tela).visible)
+
+
+func test_o_retrato_mostra_o_favor_e_a_vida() -> void:
+	var tela := await _montar()
+	var retrato := _retrato(tela)
+	assert_eq((_no(tela, "FavorDoHeroi") as Label).text, "Favor\n100")
+	assert_eq(retrato.fracao_da_vida_no_desenho(), 1.0)
+	tela.partida.heroi.tropa().unidades[0].vida = 150.0
+	tela.partida.economia.favor = 130
+	_quadro(tela)
+	assert_eq(retrato.fracao_da_vida_no_desenho(), 0.25)
+	assert_eq((_no(tela, "FavorDoHeroi") as Label).text, "Favor\n130")
+
+
+func test_o_rosto_vem_da_folha_do_heroi() -> void:
+	var tela := await _montar()
+	assert_true(_retrato(tela).tem_rosto())
+
+
+func test_tocar_no_retrato_seleciona_o_heroi_e_mostra_os_status() -> void:
+	var tela := await _montar()
+	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
+	_quadro(tela)
+	assert_eq(tela.tropa_selecionada, tela.partida.heroi.tropa().id)
+	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 600/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
+	tela.partida.heroi.tropa().unidades[0].vida = 412.3
+	_quadro(tela)
+	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 413/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
+
+
+func test_caido_mostra_a_contagem_e_depois_reviver() -> void:
+	var tela := await _montar()
+	var retrato := _retrato(tela)
+	_derrubar(tela)
+	assert_true(retrato.caido_no_desenho())
+	assert_eq(retrato.fracao_da_vida_no_desenho(), 0.0)
+	assert_eq((_no(tela, "EstadoDoHeroi") as Label).text, "Volta em\n60 s")
+	for _i in 600:
+		tela.partida.avancar_passo()
+	_quadro(tela)
+	assert_eq((_no(tela, "EstadoDoHeroi") as Label).text, "Volta em\n30 s")
+	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
+	assert_eq(tela.partida.heroi.estado, Heroi.Estado.CAIDO, "na espera o toque não revive")
+	for _i in 600:
+		tela.partida.avancar_passo()
+	_quadro(tela)
+	var estado := _no(tela, "EstadoDoHeroi") as Label
+	assert_eq(estado.text, "Reviver\n150")
+	assert_eq(estado.get_theme_color("font_color"), RetratoDoHeroi.COR_SEM_FAVOR, "100 de Favor não paga")
+	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
+	assert_eq(tela.partida.heroi.estado, Heroi.Estado.CAIDO)
+	tela.partida.economia.favor = 200
+	_quadro(tela)
+	assert_eq(estado.get_theme_color("font_color"), Color.WHITE)
+	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
+	assert_eq(tela.partida.heroi.estado, Heroi.Estado.EM_CAMPO)
+	assert_eq(tela.partida.economia.favor, 50)
+	assert_false(retrato.caido_no_desenho())
+	assert_eq(estado.text, "")
+
+
+func test_o_heroi_selecionado_nao_se_junta_nem_recebe_juncao() -> void:
+	var tela := await _montar()
+	assert_eq(tela.partida.comprar_tropa(Fabrica.duas_infantarias()), Recusa.NENHUMA)
+	var heroi := tela.partida.heroi.tropa().id
+	var outra := tela.partida.tropas.em_campo[1].id
+	tela._selecao.selecionar(heroi)
+	assert_false(tela._selecao.pode_juntar(outra))
+	tela._selecao.selecionar(outra)
+	assert_false(tela._selecao.pode_juntar(heroi))
+
+
+## Com um painel de baixo aberto (o castelo) o retrato sai, como a faixa da seleção; fechado, volta.
+func test_o_retrato_sai_com_o_painel_de_baixo_aberto() -> void:
+	var tela := await _montar()
+	tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
+	_quadro(tela)
+	assert_false(_retrato(tela).visible)
+	tela._paineis.fechar()
+	_quadro(tela)
+	assert_true(_retrato(tela).visible)

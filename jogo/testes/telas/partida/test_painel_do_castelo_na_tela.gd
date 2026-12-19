@@ -16,8 +16,13 @@ func _fase() -> FichaFase:
 	for rota in 3:
 		grupos.append(Fabrica.grupo(Fabrica.inimigo(), 2, rota))
 	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos)]
-	return Fabrica.fase_com_ondas(ondas, 10.0)
+	var fase := Fabrica.fase_com_ondas(ondas, 10.0)
+	fase.eras = Fabrica.eras()
+	return fase
 
+
+## Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): o botão de compra se chama "Confirmar
+## Tropa" (antes "Treinar tropa"); os textos esperados neste arquivo trocaram só esse nome.
 
 func _montar(altura := 1920, mapa_da_praia := false) -> TelaPartida:
 	_vp = SubViewport.new()
@@ -118,7 +123,7 @@ func test_a_tropa_comprada_aparece_no_desenho() -> void:
 	assert_eq(tela.desenho_de_tropas.pecas_visiveis(), 2)
 
 
-# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Comprar tropa.
+# #203: Repetir carrega a última tropa na montagem e não compra; a compra vem do Treinar tropa.
 func test_repetir_carrega_a_ultima_tropa_e_a_compra_vem_do_botao() -> void:
 	var tela := await _montar()
 	_comprar_duas_infantarias(tela)
@@ -150,7 +155,7 @@ func test_repetir_alterado_vira_compra_por_montagem() -> void:
 	assert_eq(tela.partida.tropas.em_campo[1].fichas().size(), 3)
 
 
-## A segunda linha do Comprar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
+## A segunda linha do Treinar tropa diz sempre que a tropa espera no portão (#233, #252), na fase de
 ## teste e no mapa da praia, também nos quadros seguintes.
 ## Mudou no #252: antes conferia também depois de mudar por fora a regra que escolhia antes o ponto das
 ## próximas compras; a regra saiu.
@@ -158,12 +163,12 @@ func test_o_botao_comprar_tropa_diz_sempre_que_a_tropa_espera_no_portao() -> voi
 	for praia in [false, true]:
 		var tela := await _montar(1920, praia)
 		_abrir(tela)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa\nEscolha 2 unidades")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa\nEscolha 2 unidades")
 		_carta(tela, 0, 2)
-		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+		assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 		for _quadro in 3:
 			tela._process(0.05)
-			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão",
+			assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão",
 					"nos quadros seguintes, praia %s" % praia)
 
 
@@ -294,11 +299,77 @@ func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void
 	assert_true(_painel(tela).visible, "o toque não vazou para o mapa (lá, seria vazio e fecharia)")
 
 
+## #280: o toque de verdade no mais e no menos da carta não vaza para o mapa e não põe unidade; o toque na
+## carta depois põe as unidades do multiplicador.
+func test_clique_de_verdade_no_mais_nao_vaza_nem_poe_unidade_e_a_carta_poe_as_do_multiplicador() -> void:
+	var tela := await _painel_aberto_em_1440()
+	var mais: Control = tela.get_node("%MaisDaCarta0")
+	var ponto_do_mais := mais.get_global_rect().get_center()
+	assert_true(tela.vista.toca_o_chao(ponto_do_mais))
+	assert_false(tela.vista.castelo_na_tela(ponto_do_mais), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(ponto_do_mais)
+	await _clicar(ponto_do_mais)
+	assert_eq(_painel(tela).multiplicador_da_carta(0), 3)
+	assert_eq(_painel(tela).composicao().quantidade(), 0, "o mais não põe unidade")
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_true(_painel(tela).visible, "o toque não vazou para o mapa")
+	await _clicar((tela.get_node("%Carta0") as Control).get_global_rect().get_center())
+	assert_eq(_painel(tela).composicao().quantidade(), 3, "a carta pôs as três")
+
+
+## O Selecionar da carta (arrumação de 19/12/2026, pedido do John, #284): um clique de verdade nele põe as
+## unidades do multiplicador uma vez só (o toque não chega também à carta) e não vaza para o mapa.
+func test_clique_de_verdade_no_selecionar_poe_as_do_multiplicador_uma_vez_e_nao_vaza() -> void:
+	var tela := await _painel_aberto_em_1440()
+	var selecionar: Control = tela.get_node("%SelecionarCarta1")
+	var ponto := selecionar.get_global_rect().get_center()
+	assert_true(tela.vista.toca_o_chao(ponto))
+	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
+	await _clicar(ponto)
+	assert_eq(_painel(tela).composicao().quantidade(), 1, "um clique, uma unidade")
+	await _clicar(tela.get_node("%MaisDaCarta1").get_global_rect().get_center())
+	await _clicar(ponto)
+	assert_eq(_painel(tela).composicao().quantidade(), 3, "com ×2, mais duas")
+	assert_eq(tela.partida.comandos.size(), 0)
+	assert_true(_painel(tela).visible, "o toque não vazou para o mapa")
+
+
+## #280 (GDD v0.11, §7.2): o Repetir carrega a última tropa mesmo sem recurso; o Treinar tropa fica
+## desligado, vermelho e com "Falta Comida", e nada é cobrado. Com o recurso de volta, treina.
+func test_repetir_sem_recurso_carrega_a_ultima_e_o_treinar_so_liga_quando_ha_recurso() -> void:
+	var tela := await _montar()
+	_comprar_duas_infantarias(tela)
+	tela._process(0.05)
+	tela.partida.economia.comida = 50
+	tela._process(0.05)
+	var repetir: Button = tela.get_node("%BotaoRepetir")
+	assert_false(repetir.disabled, "ligado, mesmo sem recurso")
+	repetir.pressed.emit()
+	assert_eq(_painel(tela).composicao().unidades, tela.partida.ultima_tropa(), "carregou a última inteira")
+	var treinar := MontagemPelaTela.botao_de_comprar(tela)
+	assert_true(treinar.disabled)
+	assert_eq(treinar.find_child("Detalhe", true, false).text, "Falta Comida")
+	assert_eq((treinar.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, PainelDoCastelo.COR_DA_CARTA_SEM_SALDO)
+	var comandos := tela.partida.comandos.size()
+	_comprar(tela)
+	assert_eq(tela.partida.comandos.size(), comandos, "nada foi pedido")
+	assert_eq(tela.partida.economia.comida, 50, "nada foi cobrado")
+	tela.partida.economia.comida = 1000
+	tela._process(0.05)
+	assert_false(treinar.disabled)
+	_comprar(tela)
+	assert_eq(tela.partida.tropas.em_campo.size(), 2)
+	assert_eq(_ultimo_comando(tela).dados["origem"], &"repetir")
+
+
 func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
 	var tela := await _painel_aberto_em_1440()
-	# Na borda de cima do painel, no meio: ali o chão do mapa existe (nas pontas, não).
-	var rect := _painel(tela).get_global_rect()
-	var ponto := Vector2(rect.get_center().x, rect.position.y + 3)
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): o painel ficou mais alto e, em 1440, a
+	# borda de cima dele caiu sobre o rio, onde não há chão. O ponto vazio passou a ser a faixa do título
+	# "Unidades Disponíveis", à direita do texto (o rótulo não pega o toque; o painel pega); antes, a borda de
+	# cima do painel, no meio.
+	var titulo := (tela.get_node("%TituloDasUnidades") as Control).get_global_rect()
+	var ponto := Vector2(titulo.get_center().x + 200, titulo.get_center().y)
 	assert_true(tela.vista.toca_o_chao(ponto))
 	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
 	await _clicar(ponto)
@@ -315,7 +386,7 @@ func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	assert_true(_painel(tela).visible)
 
 
-## T13 (#166): na tela inteira, o Comprar tropa com o pior texto (tropa cheia de cavalarias; o destino é
+## T13 (#166): na tela inteira, o Treinar tropa com o pior texto (tropa cheia de cavalarias; o destino é
 ## um só desde o #233) cabe no botão, sem cortar, nas quatro alturas.
 func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 	for altura in ALTURAS:
@@ -327,7 +398,7 @@ func test_o_comprar_tropa_cabe_nas_quatro_alturas_com_o_pior_texto() -> void:
 		await wait_process_frames(2)
 		var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 		var contexto := "altura %d" % altura
-		assert_eq(botao.text, "Comprar tropa · 1100 de Comida\nA tropa espera no portão", contexto)
+		assert_eq(botao.text, "Confirmar Tropa · 1100 de Comida\nA tropa espera no portão", contexto)
 		assert_false(botao.disabled, contexto)
 		assert_gte(botao.get_global_rect().size.y, 120.0, contexto)
 		var acao: Label = botao.find_child("Acao", true, false)
@@ -347,7 +418,7 @@ const ROTA_B := Vector2(-15, 0)
 const ROTA_C := Vector2(15, 0)
 
 
-## A segunda linha do Comprar tropa, onde o aviso aparece.
+## A segunda linha do Treinar tropa, onde o aviso aparece.
 func _texto_do_alto(tela: TelaPartida) -> String:
 	return MontagemPelaTela.botao_de_comprar(tela).find_child("Detalhe", true, false).text
 
@@ -468,7 +539,7 @@ func test_tres_tropas_esperando_no_portao_cada_uma_vai_para_uma_rota_diferente()
 
 # --- Revisão da T13: a compra pela montagem que Repetir carregou segue a mesma regra do aviso ---
 
-## Repetir carrega a última tropa e o Comprar tropa a compra (#203).
+## Repetir carrega a última tropa e o Treinar tropa a compra (#203).
 func _repetir(tela: TelaPartida) -> void:
 	tela._process(0.05)
 	tela.get_node("%BotaoRepetir").pressed.emit()
@@ -544,15 +615,15 @@ func test_o_saldo_que_muda_por_fora_liga_e_desliga_o_comprar_com_o_motivo() -> v
 	tela._process(0.05)
 	var botao: Button = MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
-	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nFalta Comida")
+	assert_eq(botao.text, "Confirmar Tropa · 140 de Comida\nFalta Comida")
 	tela.partida.economia.comida = 140
 	tela._process(0.05)
 	assert_false(botao.disabled)
-	assert_eq(botao.text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+	assert_eq(botao.text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 	assert_eq(botao.find_child("Detalhe", true, false).text, "A tropa espera no portão", "sem motivo")
 
 
-# --- #203: abas, 10 lugares e Comprar tropa, na tela inteira ---
+# --- #203: abas, 10 lugares e Treinar tropa, na tela inteira ---
 
 func test_abrir_o_castelo_mostra_as_abas_com_tropas_selecionada() -> void:
 	var tela := await _montar()
@@ -682,3 +753,109 @@ func test_de_1920_a_3000_o_painel_nao_cobre_barra_nem_sinalizadores_e_tocar_fora
 		_vp.queue_free()
 	assert_eq(falhas, [] as Array[String])
 	gut.p("altura do painel: %.0f; menor folga até a barra ou um sinalizador: %.0f px, em %d" % [maior, folga.x, folga.y])
+
+
+# --- #272: a aba Eras e Tecnologias, na tela inteira ---
+
+## Dois cliques de verdade no botão (Evoluir, Confirmar) pagam a Fortificação e abrem a obra; o botão
+## conta os segundos e, no fim da obra, a era nova acende.
+func test_evoluir_a_era_pela_aba_com_cliques_de_verdade() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	await wait_process_frames(2)
+	var botao := tela.get_node("%BotaoEvoluirEra") as Button
+	var ouro := tela.partida.economia.ouro
+	await _clicar(botao.get_global_rect().get_center())
+	tela._process(0.05)
+	assert_eq(tela.partida.castelo.era_em_obra, 0, "o primeiro toque só pede confirmação")
+	assert_eq(botao.text, "Confirmar: Fortificação · 500 de Ouro")
+	await _clicar(botao.get_global_rect().get_center())
+	tela._process(0.05)
+	assert_eq(tela.partida.economia.ouro, ouro - 500)
+	assert_eq(tela.partida.castelo.era_em_obra, 2)
+	assert_eq(tela.partida.comandos[-1].nome, &"evoluir_era")
+	assert_true(botao.disabled)
+	assert_eq(botao.text, "Construindo Fortificação… 5 s")
+	for _i in Relogio.passos_de(5.0):
+		tela.partida.avancar_passo()
+	tela._process(0.05)
+	assert_eq(tela.partida.era, 2)
+	assert_true(_painel(tela).eras.era_acesa(2))
+
+
+## Fechar o painel no meio da confirmação: ao reabrir, o botão volta ao primeiro toque.
+func test_fechar_cancela_a_confirmacao_da_era() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	tela.get_node("%BotaoEvoluirEra").pressed.emit()
+	tela.get_node("%BotaoFecharCastelo").pressed.emit()
+	_abrir(tela)
+	tela.get_node("%AbaEvolucoes").pressed.emit()
+	tela._process(0.05)
+	assert_eq((tela.get_node("%BotaoEvoluirEra") as Button).text, "Evoluir para Fortificação · 500 de Ouro")
+	tela.get_node("%BotaoEvoluirEra").pressed.emit()
+	assert_eq(tela.partida.castelo.era_em_obra, 0)
+
+
+# --- #273: a evolução das tropas na carta, na tela inteira ---
+
+## Com a Fortificação, a seta da carta abre a janela; Confirmar paga o Ouro, a linha evolui, a carta
+## passa a mostrar a Comida nova e a compra seguinte sai evoluída.
+func test_evoluir_a_infantaria_pela_carta() -> void:
+	var tela := await _montar()
+	tela.partida.era = 2
+	_abrir(tela)
+	tela._process(0.05)
+	var seta := tela.get_node("%SetaDaCarta0") as Button
+	assert_true(seta.is_visible_in_tree())
+	assert_eq(seta.text, "▲ 130")
+	var ouro := tela.partida.economia.ouro
+	seta.pressed.emit()
+	tela.get_node("%BotaoConfirmarEvolucao").pressed.emit()
+	tela._process(0.05)
+	assert_eq(tela.partida.economia.ouro, ouro - 130)
+	assert_eq(tela.partida.nivel_da_linha(FichaUnidade.Linha.INFANTARIA), 1)
+	assert_false(seta.visible, "a 2ª exige a Conquista")
+	assert_eq((tela.get_node("%DivisaDaCarta0") as Label).text, "I")
+	var detalhe := tela.get_node("%Carta0").find_child("Detalhe", true, false) as Label
+	assert_true(detalhe.text.ends_with("84 de Comida"), detalhe.text)
+	var comida := tela.partida.economia.comida
+	_carta(tela, 0, 2)
+	tela._process(0.05)
+	_comprar(tela)
+	assert_eq(tela.partida.economia.comida, comida - 168)
+	assert_eq(tela.partida.tropas.em_campo[-1].unidades[0].ficha.nivel, 2)
+
+
+## Sem a era, nenhuma carta mostra a seta.
+func test_sem_a_fortificacao_nao_ha_seta_nas_cartas() -> void:
+	var tela := await _montar()
+	_abrir(tela)
+	tela._process(0.05)
+	for i in 3:
+		assert_false(tela.get_node("%%SetaDaCarta%d" % i).visible, "carta %d" % i)
+
+
+
+## Mudou em 18/12/2026, pedido do John (arte do painel, #300): a carta mostra o retrato da linha. O quadro parado da
+## arte do mapa (#276) deixou de ser a imagem da carta e ficou como o recurso da linha sem retrato; as
+## conferências dele continuam as mesmas, agora em `quadro_parado_da_linha` (antes em `imagem_da_carta`,
+## no teste `test_na_tela_cada_carta_mostra_a_imagem_parada_da_unidade`).
+func test_na_tela_cada_carta_mostra_o_retrato_e_o_quadro_parado_fica_de_recurso() -> void:
+	var tela := await _montar()
+	for i in 3:
+		var linha: int = [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA][i]
+		assert_eq(_painel(tela).imagem_da_carta(i), PainelDoCastelo.retrato_da_linha(linha), "carta %d" % i)
+		var imagem := _painel(tela).quadro_parado_da_linha(linha)
+		assert_not_null(imagem, "carta %d" % i)
+		assert_true(imagem is AtlasTexture, "um quadro da folha")
+		# Recortada em volta da figura, não a célula inteira com a folga das animações.
+		var arte := tela.folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, [FichaUnidade.Linha.INFANTARIA,
+				FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA][i])
+		var regiao := (imagem as AtlasTexture).region
+		assert_lte(regiao.size.y, float(arte.altura_visivel + 4), "carta %d" % i)
+		assert_almost_eq(regiao.size.x, regiao.size.y, 0.01, "quadrada")

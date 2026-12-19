@@ -13,8 +13,11 @@ const ALTURA_DO_BOTAO := 120
 const LARGURA_DO_FECHAR := 220
 const MARGEM := 24
 const FUNDO_ALFA := 0.82
+## O aviso da onda do chefe (#279), em vermelho, logo abaixo do título.
+const COR_DO_AVISO := Color(1, 0.4, 0.32)
 
 var _titulo: Label
+var _aviso: Label
 var _texto: Label
 var _botao: Button
 
@@ -33,6 +36,9 @@ func montar(dono: Node) -> void:
 	margem.add_child(coluna)
 
 	_titulo = PecasDePainel.rotulo("TituloDaOnda", TAMANHO_DO_TITULO, coluna, dono)
+	_aviso = PecasDePainel.rotulo("AvisoDaOnda", TAMANHO_DO_TEXTO, coluna, dono)
+	_aviso.add_theme_color_override("font_color", COR_DO_AVISO)
+	_aviso.visible = false
 	_texto = PecasDePainel.rotulo("TextoDaOnda", TAMANHO_DO_TEXTO, coluna, dono)
 	_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -49,9 +55,13 @@ func montar(dono: Node) -> void:
 	owner = dono
 
 
-## `ligado` é falso quando a partida recusaria o pedido agora (pausa, fora da janela).
-func mostrar_onda(titulo: String, texto: String, rotulo_do_botao: String, ligado := true) -> void:
+## `ligado` é falso quando a partida recusaria o pedido agora (pausa, fora da janela). `aviso`: a linha
+## vermelha da onda do chefe (#279), escondida se vazia.
+func mostrar_onda(titulo: String, texto: String, rotulo_do_botao: String, ligado := true, aviso := "") -> void:
 	PecasDePainel.atribuir(_titulo, titulo)
+	PecasDePainel.atribuir(_aviso, aviso)
+	if _aviso.visible != not aviso.is_empty():
+		_aviso.visible = not aviso.is_empty()
 	PecasDePainel.atribuir(_texto, texto)
 	PecasDePainel.atribuir(_botao, rotulo_do_botao)
 	_botao.disabled = not ligado

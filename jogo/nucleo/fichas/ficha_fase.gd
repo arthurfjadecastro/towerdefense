@@ -42,6 +42,21 @@ extends Resource
 @export var aumento_de_comida_por_onda: float = 0.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
+## O herói (#277): a ficha dele (sem ficha, a fase não tem herói), o Favor no começo e a renda por
+## segundo dele (a partir da primeira onda, como a Comida e o Ouro), a espera depois da queda e o Favor
+## para reviver.
+@export var heroi: FichaUnidade
+@export var favor_inicial: int
+@export var renda_de_favor_por_segundo: int
+@export var segundos_para_reviver: float
+@export var favor_para_reviver: int
+## As eras do castelo (#272, GDD §8), na ordem; a primeira é a de começo. Vazio: o castelo não evolui.
+@export var eras: Array[FichaEra]
+## Evolução das tropas (#273, GDD §7.7, pedido do John em 16/12/2026): vida, ataque e defesa ganham esta
+## fração a cada evolução, acumulada (1,15 e 1,15 × 1,15), e a Comida da unidade sobe esta outra,
+## também acumulada (infantaria 70, 84 e 101), arredondada ao inteiro mais próximo.
+@export var ganho_por_evolucao_de_tropa: float = 0.15
+@export var aumento_de_comida_por_evolucao_de_tropa: float = 0.2
 
 @export_group("Mapa e ondas")
 @export var rotas: Array[PackedVector2Array]
@@ -61,9 +76,11 @@ extends Resource
 		tem_centro_do_castelo = true
 @export var tem_centro_do_castelo := false
 @export var pontos_de_torre: PackedVector2Array
-## A torre que se constrói nos pontos desta fase (GDD §9: um tipo de torre). Sem ela, nenhum
+## A torre que se constrói nos pontos desta fase (GDD §9), a de flechas. Sem ela, nenhum
 ## ponto aceita construção.
 @export var torre: FichaTorre
+## Os outros tipos de torre que o ponto vazio oferece, depois da `torre` (#275: a catapulta).
+@export var outras_torres: Array[FichaTorre]
 ## Só para a tela e para as fileiras.
 @export var largura_da_rota: float
 ## Área do mapa. É regra (#201): fora dela não há castelo, e a tropa no castelo para a meia largura da
@@ -106,3 +123,13 @@ func problemas() -> PackedStringArray:
 				msgs.append("A onda %d, grupo %d, precisa de pelo menos 1 inimigo (tem %d)." % [n + 1, g + 1, grupos[g].quantidade])
 	return msgs
 
+
+## Os tipos de torre que se constroem nos pontos, na ordem da escolha: a `torre` e as `outras_torres`.
+## O índice nesta lista é o `tipo` de `Partida.construir_torre`. Vazia se a fase não tem torre.
+func tipos_de_torre() -> Array[FichaTorre]:
+	var tipos: Array[FichaTorre] = []
+	if torre == null:
+		return tipos
+	tipos.append(torre)
+	tipos.append_array(outras_torres)
+	return tipos

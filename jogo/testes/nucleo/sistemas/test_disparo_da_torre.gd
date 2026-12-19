@@ -97,7 +97,11 @@ func test_flechas_no_ar_quando_o_alvo_morre_somem_sem_ferir_outro() -> void:
 	partida.construir_torre(1)
 	# O alvo tem 10 de vida e morre com a 1ª flecha, no passo 9; a 2ª (lançada em 3) está no ar. O
 	# outro, em s = 13, (0,-12), também está no raio desde o passo 0, mas entrou depois (id maior).
-	var alvo := _na_rota_0(15.0, _ficha(10.0))
+	# Mudou em 18/12/2026, pedido de John (a torre de flechas caça o de mais vida máxima): antes o alvo
+	# nascia com 10 de vida e a torre, agora, iria no outro (100); depois nasce igual ao outro (100 de vida
+	# máxima) e fica com 10 de vida, para a trava continuar nele. O resto não muda.
+	var alvo := _na_rota_0(15.0)
+	alvo.vida = 10.0
 	var outro := _na_rota_0(13.0)
 	Ajuda.rodar(partida, 10)
 	assert_false(partida.inimigos.has(alvo))

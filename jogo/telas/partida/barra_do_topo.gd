@@ -227,7 +227,10 @@ func atualizar(partida: Partida) -> void:
 		_onda_comecou = comecou
 		_onda_iniciadas = iniciadas
 		_onda_segundos = segundos
-		_texto_da_onda = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos)
+		var proxima := ondas.proxima()
+		var chefe := proxima.chefe() if proxima != null else null
+		_texto_da_onda = texto_da_onda(comecou == 1, iniciadas, ondas.total(), segundos,
+				chefe.nome if chefe != null else "")
 		refeitos += 1
 		if _aviso_mostrado == Aviso.NENHUM:
 			onda.text = _texto_da_onda
@@ -317,12 +320,13 @@ func _no_meu_espaco(no: Control) -> Rect2:
 
 ## O texto da linha da onda. Antes da primeira onda convida a tocar no sinalizador; depois, a onda
 ## e, com próxima a caminho (`segundos` >= 0), quanto falta para ela.
-static func texto_da_onda(comecou: bool, iniciadas: int, total: int, segundos: int) -> String:
+## `chefe`: o nome do chefe da próxima onda (#278), que a avisa no lugar de "próxima"; vazio sem chefe.
+static func texto_da_onda(comecou: bool, iniciadas: int, total: int, segundos: int, chefe := "") -> String:
 	if not comecou:
 		return "Toque no sinalizador para começar" if total > 0 else ""
 	var texto := "Onda %d de %d" % [iniciadas, total]
 	if segundos >= 0:
-		texto += " · próxima em %d s" % segundos
+		texto += " · %s em %d s" % [chefe if chefe != "" else "próxima", segundos]
 	return texto
 
 
