@@ -21,7 +21,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 
 ## Regra de ouro
 
-**Dentro do marco atual, o Arthur e o John pedem e o agente executa na hora**, na branch do marco (seção "Marco atual" do `docs/ROADMAP.md`), sem esperar autorização, etiqueta nem homologação por item; vale igual na nuvem (skill `ajustar`). **Nada vai para a versão principal antes da release:** a release é a homologação final dos dois no PR do marco, e o merge é só do Arthur (`aprovar`). Ideia para outro marco ou para depois vira issue `futuro` (skill `novo`). **Mudança na própria esteira** (ferramenta, skills, documentos de processo) passa pelo Arthur, em PR próprio. **Voz final por área:** Arthur na parte técnica; John na parte de negócio e regras do jogo. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
+**Dentro do marco atual, o Arthur e o John pedem e o agente executa na hora**, na branch do marco (seção "Marco atual" do `docs/ROADMAP.md`), sem esperar autorização, etiqueta nem homologação por item; vale igual na nuvem (skill `ajustar`). A exceção é a arte nova: na sessão sem o PixelLab, o pedido vira issue `Arte:` (seção "Processo"). **Nada vai para a versão principal antes da release:** a release é a homologação final dos dois no PR do marco, e o merge é só do Arthur (`aprovar`). Ideia para outro marco ou para depois vira issue `futuro` (skill `novo`). **Mudança na própria esteira** (ferramenta, skills, documentos de processo) passa pelo Arthur, em PR próprio. **Voz final por área:** Arthur na parte técnica; John na parte de negócio e regras do jogo. Detalhes em `docs/TUTORIAL.md#regra-de-ouro`.
 
 ## Comandos (skills em `.claude/skills/`)
 
@@ -30,7 +30,7 @@ Uma informação, um lugar: os outros arquivos apontam, não copiam.
 | `menu` | oi, bom dia, e aí, menu |
 | `briefing` | briefing, o que rolou, onde estamos |
 | `ajustar` | ajustar, ajuste, aumente, diminua, mude, troque, deixe mais, pode mudar, corrija, conserte, achei um bug no que está em teste (pedido do marco atual: executa na hora) |
-| `novo` | quero adicionar, tive uma ideia, achei um bug (de outra coisa, ou para depois), mudança (para outro marco, para depois ou fora do MVP: vira issue), quero uma arte (pedido de arte nova: vira issue `Arte:`) |
+| `novo` | quero adicionar, tive uma ideia, achei um bug (de outra coisa, ou para depois), mudança (para outro marco, para depois ou fora do MVP: vira issue), quero uma arte (pedido de arte nova na sessão sem o PixelLab: vira issue `Arte:`) |
 | `pendencias` | pendências, o que está comigo, lista |
 | `progresso` | progresso, como estamos no marco, em que pé estamos, barras |
 | `testar` | testar, o que tem pra testar, link de teste |
@@ -55,6 +55,7 @@ Qualidade acima de velocidade. O caminho depende do tipo de trabalho:
 - **Ajuste de número, dado ou texto do marco:** caminho curto da skill `ajustar`: mudar o teste e ver falhar, mudar o dado, suíte, enviar para a branch do marco e conferir a checagem. Sem desenho, plano nem revisão em dois eixos: `superpowers:brainstorming` e `superpowers:writing-plans` não entram no caminho curto.
 - **Correção de algo do marco que não funciona como deveria:** reproduzir com um teste que falha (`superpowers:systematic-debugging`), consertar, uma revisão antes do envio (skill `ajustar`).
 - **Mecânica nova do marco** (regra que o jogo ainda não tem): desenho curto, de poucas linhas, confirmado no chat por quem pediu; testes primeiro; uma revisão antes do envio. Na dúvida entre ajuste e mecânica nova, é mecânica nova.
+- **Arte nova** (imagem ou animação que entra no jogo como arquivo): antes de desenhar qualquer coisa, siga `docs/TUTORIAL.md#arte-nova-quem-pede-e-quem-gera`. Quem gera é a sessão que tem as ferramentas do PixelLab; a sessão sem elas (o normal na nuvem) registra o pedido como issue `Arte:` (skill `novo`) em vez de desenhar.
 - **A esteira e o que não é do marco:** o processo completo da tabela abaixo, inclusive em tarefas que parecem pequenas. Insista nas etapas mesmo quando a pessoa tiver pressa; pular uma etapa só com pedido explícito, registrado na issue.
 
 | Momento | Skill |
@@ -80,7 +81,6 @@ Onde os dois plugins se repetem (TDD, debug, revisão), vale a skill da tabela.
 - Pedido ou ideia: siga a tabela "Quando chega uma ideia" do ROADMAP. Do marco atual, executa (`ajustar`); de outro marco ou para depois, vira issue `futuro` (`novo`).
 - Fila (Kanban): não é porta de entrada. É o que alguém marcou como próximo (`pronto-para-agente`, que qualquer um dos dois pode pôr e ninguém precisa esperar), por prioridade e, no empate, a mais antiga. Não há ciclo com prazo: o horizonte é o marco atual do `docs/ROADMAP.md`.
 - Escopo do MVP só muda com o "ok" de Arthur ou John, registrado no `docs/MVP_ESCOPO.md`.
-- Arte nova (imagem ou animação de personagem, torre, castelo, cenário ou efeito): quem gera é o Claude do PC do Arthur, no PixelLab. Sem as ferramentas do PixelLab na sessão (nomes começando por `mcp__pixellab__`; é o normal na nuvem), não desenhe no lugar, nem por script nem por código: registre uma issue `Arte:` (skill `novo`) e diga à pessoa que o PC gera e responde na issue. Com elas, um pedido `Arte:` do John vale como pedido para gerar, sem teto; informe o gasto e o saldo aos dois. Regra em `docs/TUTORIAL.md#arte-nova-quem-pede-e-quem-gera`.
 - Commits citam a issue (`#12`); o commit de ajuste do marco cita a issue da release (campo `Release` do "Marco atual") e leva a linha `Pedido de: Arthur` ou `Pedido de: John`. Quando feitos numa sessão na nuvem, levam o trailer `Feito-por: Arthur` ou `Feito-por: John`.
 - Não declare algo pronto sem ter testado; diga o que foi testado e como.
 - Push, criar ou fechar issues e milestones: só quando pedido. O envio (push) para a branch do marco faz parte do pedido de ajuste; push forçado, nunca.

@@ -103,20 +103,31 @@ Vocês continuam decidindo juntos: a voz final só desempata. Para desempatar, q
 
 ### Arte nova: quem pede e quem gera
 
-Combinado em 2026-12-18 (#296): o Arthur e o John podem pedir arte nova (imagem ou animação de personagem, torre, castelo, cenário ou efeito). Quem gera é o Claude do PC do Arthur, no PixelLab. O John pede direto, sem passar pelo Arthur e sem teto de gerações.
+Combinado em 2026-12-18 (#296): o Arthur e o John podem pedir arte nova, e o John pede direto, sem passar pelo Arthur e sem teto de gerações.
 
-| Etapa | Quem | O que acontece |
+**Arte nova** é imagem ou animação que entra no jogo como arquivo: personagem, torre, castelo, cenário, efeito desenhado. O que o jogo desenha por código (anéis, barras, linhas, poeira, partículas) não é arte nova: é pedido comum do marco (skill `ajustar`).
+
+**Quem gera** é a sessão do Claude que tem as ferramentas do PixelLab (os nomes delas começam por `mcp__pixellab__`). Hoje só a sessão que o Arthur abre no PC dele tem. Não é o "PC 24h", que ainda não existe.
+
+| Quem pede | Como pede | O que acontece |
 |---|---|---|
-| Pedir | Arthur ou John, também pelo celular | Diga `quero uma arte` e conte o que é, onde aparece no jogo e, se tiver, uma referência (descrição, ou imagem enviada para `arte/referencias/`). O Claude registra uma issue com o título começando por `Arte:`. |
-| Gerar | Claude do PC do Arthur | Gera no PixelLab, confere no tamanho real da tela e envia para a branch do marco. |
-| Responder | Claude do PC do Arthur | Responde na issue com a imagem, quantas gerações gastou e o saldo que sobrou. O Arthur recebe o mesmo no chat. |
+| Arthur, na sessão com o PixelLab | No chat | O Claude gera na hora e envia para a branch do marco (skill `ajustar`). Sem issue. |
+| John, ou qualquer sessão sem o PixelLab (nuvem, celular) | `quero uma arte`, contando o que é, onde aparece no jogo e, se tiver, uma referência (descrição, ou imagem enviada para `arte/referencias/`) | O Claude registra uma issue com o título começando por `Arte:` (skill `novo`) e não desenha nada. |
+
+O que a sessão com o PixelLab faz com um pedido `Arte:`:
+
+1. **Acha o pedido.** No `oi`, ela lista as issues abertas com o título começando por `Arte:` (skill `menu`). Pedido do John vale como pedido para gerar: não precisa do "ok" do Arthur.
+2. **Gera e confere.** Gera no PixelLab, confere a arte no tamanho real da tela e envia para a branch do marco. O commit cita a issue `Arte:` e a da release.
+3. **Responde na issue** com o link do commit e do arquivo da arte, quantas gerações gastou e o saldo que sobrou. Diz o mesmo ao Arthur no chat.
+4. **Deixa a issue aberta** até quem pediu dizer que a arte serviu. Aí fecha, a pedido.
 
 Os limites:
 
 1. **A chave do PixelLab fica só no PC do Arthur.** A sessão na nuvem não tem o PixelLab e não deve tentar ligá-lo.
-2. **Sem o PixelLab na sessão, o Claude não desenha no lugar:** nem por script, nem por código, nem com arte provisória. A exceção é a pessoa pedir uma provisória com essa palavra. Ele registra a issue `Arte:` e avisa que o PC gera.
+2. **Sem o PixelLab na sessão, o Claude não desenha no lugar:** nem por script, nem por código. Arte provisória, só se a pessoa pedir uma "provisória" com essa palavra; nesse caso ele faz a provisória (skill `ajustar`) e registra também a issue `Arte:` da arte final.
 3. **Só anda com a sessão do PC do Arthur aberta.** Com ela fechada, o pedido espera na issue.
-4. **O que o jogo desenha por código continua pedido do marco** (anéis, barras, linhas, poeira): é a skill `ajustar`, como qualquer ajuste. A regra daqui vale quando o pedido é uma imagem ou animação nova.
+4. **Arte para outro marco ou para depois** entra como issue `Arte:` com a etiqueta `futuro` e espera o marco dela.
+5. **Arte que vem com regra nova:** a regra segue o caminho de mecânica nova (skill `ajustar`); a arte, o desta seção.
 
 ---
 
@@ -206,7 +217,7 @@ Quando você e o Arthur tiverem respondido, o Claude propõe registrar a decisã
 | `pendências` | Lista o que espera por você numa tabela (Issue, Atividade, Onde fica), com links |
 | `aumente o ouro em 30%` (qualquer pedido do marco, ou `ajustar`) | O Claude executa na hora, envia para a branch do marco e avisa quando o link do marco estiver atualizado |
 | `tive uma ideia` (ou `novo`) | Registra como issue uma ideia para outro marco ou para depois |
-| `quero uma arte` | Registra o pedido de arte numa issue `Arte:`. O Claude do PC do Arthur gera no PixelLab e responde na issue (veja "Arte nova: quem pede e quem gera") |
+| `quero uma arte` | Registra o pedido de arte numa issue `Arte:`. A sessão do PC do Arthur gera no PixelLab e responde na issue (veja "Arte nova: quem pede e quem gera") |
 | `refinar o #N` | Ajuda a detalhar uma issue (nível, prioridade, tamanho) |
 | `responder a D10` | Responde a um pedido |
 | `testar` | Mostra o que há para jogar e o link. Começa pela versão em teste do marco: o link fixo (`…/towerdefense/teste/`, seção "Marco atual" do `docs/ROADMAP.md`) e o estado da última checagem |
@@ -249,7 +260,7 @@ Você pode digitar o comando (`/menu`) ou só falar as palavras.
 | `menu` | oi, bom dia, e aí, menu, o que tem pra hoje | Todos | Mostra o dia e as opções numeradas | Não |
 | `briefing` | briefing, o que rolou, onde estamos | Todos | Relatório completo: marco atual, o que mudou, o que testar e o que falta | Não |
 | `ajustar` | ajustar, ajuste, aumente, diminua, mude, troque, deixe mais, pode mudar | Arthur e John | Executa na hora um pedido do marco atual, na branch do marco, e confere os testes do GitHub e o link | Commit e envio para a branch do marco |
-| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança, quero uma arte | Todos | Para outro marco, para depois ou fora do MVP: pergunta o essencial e cria a issue. Pedido de arte nova também entra por aqui, como issue `Arte:` | Cria issue |
+| `novo` | quero adicionar, tive uma ideia, achei um bug, mudança, quero uma arte | Todos | Para outro marco, para depois ou fora do MVP: pergunta o essencial e cria a issue. Na sessão sem o PixelLab, o pedido de arte nova também entra por aqui, como issue `Arte:` | Cria issue |
 | `pendencias` | pendências, o que está comigo, lista | Todos | O que espera por você, numa tabela (Issue, Atividade, Onde fica), com links | Não |
 | `progresso` | progresso, como estamos no marco, em que pé estamos, barras | Todos | Barras e percentuais do marco: histórias entregues, homologação, decisões e PRs com testes verdes; mais o que falta | Não |
 | `testar` | testar, o que tem pra testar, link de teste | Todos | Links para jogar e o que olhar | Não |
@@ -448,7 +459,7 @@ Oito situações comuns, prontas para seguir.
 | O que acontece | O Claude diz se é um ajuste (número, dado ou texto), uma correção (algo que não funciona como deveria) ou uma mecânica nova. Correção: ele reproduz o defeito com um teste antes de consertar. Ajuste: ele muda o teste, muda o jogo, roda os testes, faz o commit com `Pedido de: <seu nome>` e envia para a branch do marco. Mecânica nova: antes ele mostra um desenho de poucas linhas e só segue com o seu "sim". Depois espera os testes do GitHub e diz se passaram. |
 | Onde olhar | O link do marco (seção "Marco atual" do `docs/ROADMAP.md`; o painel e o `testar` mostram o link e o estado da última checagem). O rodapé do jogo mostra `v<versão> · <código>`: o Claude diz qual código você deve ver. Se os testes falharam, o link continua na versão anterior e o Claude conserta ou desfaz. |
 
-Não precisa de issue, etiqueta nem autorização. Se o pedido for para outro marco ou para depois, o Claude usa o roteiro 2 em vez deste.
+Não precisa de issue, etiqueta nem autorização. Se o pedido for para outro marco ou para depois, o Claude usa o roteiro 2 em vez deste. Pedido de arte nova tem regra própria: veja "Arte nova: quem pede e quem gera".
 
 ### 2. "Tive uma ideia"
 
