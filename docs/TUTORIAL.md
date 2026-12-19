@@ -123,7 +123,7 @@ O que a sessão com o PixelLab faz com um pedido `Arte:`:
 
 Os limites:
 
-1. **A chave do PixelLab fica só no PC do Arthur.** A sessão na nuvem não tem o PixelLab e não deve tentar ligá-lo.
+1. **A chave do PixelLab fica só no PC do Arthur.** A sessão na nuvem não tem o PixelLab, e isso é o combinado, não um defeito. Ela não tenta ligá-lo nem oferece isso: nada de formulário para digitar a chave, variável no ambiente da nuvem ou liberação de rede. Se alguém oferecer a chave, ela recusa e registra o pedido `Arte:`.
 2. **Sem o PixelLab na sessão, o Claude não desenha no lugar:** nem por script, nem por código. Arte provisória, só se a pessoa pedir uma "provisória" com essa palavra; nesse caso ele faz a provisória (skill `ajustar`) e registra também a issue `Arte:` da arte final.
 3. **Só anda com a sessão do PC do Arthur aberta.** Com ela fechada, o pedido espera na issue.
 4. **Arte para outro marco ou para depois** entra como issue `Arte:` com a etiqueta `futuro` e espera o marco dela.
