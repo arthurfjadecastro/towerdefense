@@ -1186,9 +1186,14 @@ func test_a_divisa_nao_cobre_o_emblema() -> void:
 	assert_true(carta.get_global_rect().encloses(divisa.get_global_rect()))
 
 
-func test_sem_a_arte_a_carta_fica_sem_imagem_e_nao_quebra() -> void:
+## Mudou em 18/12/2026, pedido do John (arte do painel, #300): a imagem da carta passou a ser o retrato da linha,
+## que não depende da folha das unidades; antes, sem a folha, a carta ficava sem imagem
+## (`test_sem_a_arte_a_carta_fica_sem_imagem_e_nao_quebra`). Sem a folha, o que continua nulo é o quadro
+## parado da arte do mapa, que só entra quando a linha não tem retrato.
+func test_sem_a_folha_das_unidades_a_carta_mostra_o_retrato_e_nao_quebra() -> void:
 	_montar()
-	assert_null(_painel.imagem_da_carta(0))
+	assert_eq(_painel.imagem_da_carta(0), PainelDoCastelo.retrato_da_linha(FichaUnidade.Linha.INFANTARIA))
+	assert_null(_painel.quadro_parado_da_linha(FichaUnidade.Linha.INFANTARIA))
 
 
 # --- O multiplicador da carta (#280; GDD v0.11, §7.2) ---

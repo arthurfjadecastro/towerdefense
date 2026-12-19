@@ -1,7 +1,7 @@
 extends GutTest
 ## A arte do painel do castelo (pedido do John, #300): os arquivos estão no projeto, com a medida certa,
 ## e a importação não borra nem comprime (sem perda, sem mipmaps e sem a troca para compressão de GPU).
-## Os nomes são o contrato com a tela: quem arruma o painel carrega as artes por eles.
+## Os nomes são o contrato com a tela: o painel do castelo e os ícones carregam as artes por eles.
 ## Registro de origem em `res://arte/LEIAME.md`, seção `painel/`.
 
 const PASTA := "res://arte/painel/"
@@ -12,6 +12,7 @@ const RETRATOS := ["retrato_troia_infantaria.png", "retrato_troia_arqueiro.png",
 const MOLDURAS := {
 	"moldura_do_painel.png": Vector2i(256, 256),
 	"moldura_da_carta.png": Vector2i(164, 218),
+	"moldura_da_carta_borda.png": Vector2i(164, 218),
 }
 ## Os que a issue pede (atributos, abas e cabeçalho) e os de apoio do mesmo conjunto.
 const ICONES := [

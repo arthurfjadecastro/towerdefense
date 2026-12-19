@@ -31,6 +31,21 @@ enum Aba { TROPAS, EVOLUCOES }
 ## De onde veio a montagem: montada à mão, ou a última tropa que Repetir carregou, sem mudança.
 enum Origem { MONTAGEM, ULTIMA_TROPA }
 
+## A arte do painel (pedido do John, #300; registro em `res://arte/LEIAME.md`, seção `painel/`). Entra sem
+## mudar a arrumação: o retrato no lugar da imagem da carta, no tamanho da arte, e a moldura do painel do
+## lado de fora, na margem entre o painel e a borda da tela. A borda da carta continua a do tema: é ela que
+## mostra o nível da evolução (bronze, prata e ouro, #273), e a moldura da arte a cobriria.
+const PASTA_DA_ARTE := "res://arte/painel/"
+const RETRATOS := {
+	FichaUnidade.Linha.INFANTARIA: "retrato_troia_infantaria.png",
+	FichaUnidade.Linha.ARQUEIRO: "retrato_troia_arqueiro.png",
+	FichaUnidade.Linha.CAVALARIA: "retrato_troia_cavalaria.png",
+}
+const MOLDURA_DO_PAINEL := "moldura_do_painel.png"
+## A largura da borda dourada da moldura do painel, em px da arte. Os cantos (as volutas, com a cauda) vão
+## até o px 47: a fatia de 48 deixa só a grega no trecho que se repete.
+const BORDA_DA_MOLDURA := 18
+const FATIA_DA_MOLDURA := 48
 const TAMANHO_DO_NOME_DA_CARTA := 32
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## Os números dos quatro status da carta (#276; a velocidade desde 19/12/2026), cada um com o seu ícone.
@@ -103,7 +118,7 @@ const TEXTO_DO_FECHAR := "X"
 const LADO_DO_FECHAR := 88
 const TAMANHO_DO_TITULO := 36
 const TAMANHO_DO_SUBTITULO := 26
-const TAMANHO_DO_ICONE_DO_CASTELO := 60
+const TAMANHO_DO_ICONE_DO_CASTELO := 64
 ## Os títulos das seções, o contador, o resumo e a dica.
 const TITULO_DAS_UNIDADES := "Unidades Disponíveis"
 const TITULO_DA_COMPOSICAO := "Composição da Tropa"
@@ -172,6 +187,9 @@ var _faixas_das_cartas: Array[StyleBoxFlat] = []
 var _imagens_das_cartas: Array[TextureRect] = []
 ## A arte das unidades, para a imagem da carta (#276); nula (os testes do painel sozinho): sem imagem.
 var folhas: FolhasDasUnidades
+## A moldura dourada do painel (#300) e o nó que a desenha, em volta dele; nulos sem a arte.
+var _estilo_da_moldura: StyleBoxTexture
+var _no_da_moldura: Node2D
 var _evolucoes_das_cartas: Array[EvolucaoDaCarta] = []
 var _janela: JanelaDaEvolucao
 ## A carta cuja evolução a janela mostra.
@@ -227,6 +245,7 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	visibility_changed.connect(_ao_mudar_a_visibilidade)
 	# A margem de dentro é a do MarginContainer.
 	PecasDePainel.fundo_translucido(self, FUNDO_ALFA, true)
+	_montar_a_moldura()
 	var coluna := VBoxContainer.new()
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	PecasDePainel.margem(MARGEM, self).add_child(coluna)
@@ -808,16 +827,72 @@ func cor_do_tipo_da_carta(indice: int) -> Color:
 	return _faixas_das_cartas[indice].bg_color
 
 
-## A imagem da unidade na carta `indice` (#276), ou nula sem a arte.
+## A moldura dourada (#300) fica do lado de fora do painel, na margem da tela: não tira espaço de dentro.
+func _montar_a_moldura() -> void:
+	var textura := _arte(MOLDURA_DO_PAINEL)
+	if textura == null:
+		return
+	_estilo_da_moldura = StyleBoxTexture.new()
+	_estilo_da_moldura.texture = textura
+	_estilo_da_moldura.set_texture_margin_all(FATIA_DA_MOLDURA)
+	_estilo_da_moldura.draw_center = false
+	# A grega da borda repete inteira, em vez de esticar.
+	_estilo_da_moldura.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	_estilo_da_moldura.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	# Um nó só para ela: o filtro sem borrar vale para a moldura e não para os textos do painel, e o
+	# contêiner não o arruma (não é um `Control`). É o primeiro filho: fica por baixo do resto.
+	_no_da_moldura = Node2D.new()
+	_no_da_moldura.name = "MolduraDoPainel"
+	_no_da_moldura.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_no_da_moldura.draw.connect(_desenhar_a_moldura)
+	add_child(_no_da_moldura)
+	resized.connect(_no_da_moldura.queue_redraw)
+
+
+func _desenhar_a_moldura() -> void:
+	_no_da_moldura.draw_style_box(_estilo_da_moldura, area_da_moldura())
+
+
+## A textura da moldura do painel (#300); nula sem a arte.
+func moldura_do_painel() -> Texture2D:
+	return _estilo_da_moldura.texture if _estilo_da_moldura != null else null
+
+
+## Onde a moldura é desenhada, nas coordenadas do painel: em volta dele, com a borda dourada toda de fora.
+func area_da_moldura() -> Rect2:
+	return Rect2(Vector2.ZERO, size).grow(BORDA_DA_MOLDURA)
+
+
+## Uma arte do painel pelo nome do arquivo; nula se ela não está no projeto.
+static func _arte(nome: String) -> Texture2D:
+	if nome == "" or not ResourceLoader.exists(PASTA_DA_ARTE + nome):
+		return null
+	return load(PASTA_DA_ARTE + nome) as Texture2D
+
+
+## O retrato das unidades da `linha` (#300); nulo se a linha não tem retrato.
+static func retrato_da_linha(linha: int) -> Texture2D:
+	return _arte(RETRATOS.get(linha, ""))
+
+
+## A imagem da unidade na carta `indice`: o retrato (#300) ou, sem ele, o quadro parado da arte do mapa
+## (#276); nula sem arte nenhuma.
 func imagem_da_carta(indice: int) -> Texture2D:
 	return _imagens_das_cartas[indice].texture
 
 
-## O quadro parado, de frente, da unidade do jogador da linha de `ficha`; nulo sem a arte.
+## O retrato da linha de `ficha` (#300) ou, sem ele, o quadro parado da arte do mapa; nulo sem arte nenhuma.
 func _imagem_da_unidade(ficha: FichaUnidade) -> Texture2D:
+	var retrato := retrato_da_linha(ficha.linha)
+	return retrato if retrato != null else quadro_parado_da_linha(ficha.linha)
+
+
+## O quadro parado, de frente, da unidade do jogador da `linha`, na arte do mapa (#276): a imagem da carta
+## quando a linha não tem retrato. Nulo sem a folha.
+func quadro_parado_da_linha(linha: int) -> Texture2D:
 	if folhas == null:
 		return null
-	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, ficha.linha)
+	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, linha)
 	if arte == null or not arte.valida():
 		return null
 	var estado := AnimacaoDaUnidade.Estado.PARADO
@@ -903,6 +978,10 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	imagem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	imagem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	imagem.texture = _imagem_da_unidade(ficha)
+	if retrato_da_linha(ficha.linha) != null:
+		# O retrato entra no tamanho da arte, sem esticar: o meio dele aparece e o que sobra fica de fora.
+		imagem.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		imagem.clip_contents = true
 	coluna.add_child(imagem)
 	_imagens_das_cartas.append(imagem)
 	# Os quatro status, um em cada quarto.

@@ -841,11 +841,16 @@ func test_sem_a_fortificacao_nao_ha_seta_nas_cartas() -> void:
 
 
 
-func test_na_tela_cada_carta_mostra_a_imagem_parada_da_unidade() -> void:
-	# #276: a imagem da unidade vem da arte do mapa (o lado do jogador, parada, de frente).
+## Mudou em 18/12/2026, pedido do John (arte do painel, #300): a carta mostra o retrato da linha. O quadro parado da
+## arte do mapa (#276) deixou de ser a imagem da carta e ficou como o recurso da linha sem retrato; as
+## conferências dele continuam as mesmas, agora em `quadro_parado_da_linha` (antes em `imagem_da_carta`,
+## no teste `test_na_tela_cada_carta_mostra_a_imagem_parada_da_unidade`).
+func test_na_tela_cada_carta_mostra_o_retrato_e_o_quadro_parado_fica_de_recurso() -> void:
 	var tela := await _montar()
 	for i in 3:
-		var imagem := _painel(tela).imagem_da_carta(i)
+		var linha: int = [FichaUnidade.Linha.INFANTARIA, FichaUnidade.Linha.ARQUEIRO, FichaUnidade.Linha.CAVALARIA][i]
+		assert_eq(_painel(tela).imagem_da_carta(i), PainelDoCastelo.retrato_da_linha(linha), "carta %d" % i)
+		var imagem := _painel(tela).quadro_parado_da_linha(linha)
 		assert_not_null(imagem, "carta %d" % i)
 		assert_true(imagem is AtlasTexture, "um quadro da folha")
 		# Recortada em volta da figura, não a célula inteira com a folga das animações.

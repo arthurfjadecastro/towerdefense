@@ -1,12 +1,26 @@
 class_name IconeDaCarta
 extends Control
-## Os ícones desenhados da carta da tropa (#276), provisórios até a arte chegar: o emblema do tipo
-## (escudo, arco, ferradura), num círculo da cor do tipo, e os dos status (coração, espada, escudo de
-## defesa e, desde a arrumação do painel de 19/12/2026, a bota da velocidade). O castelo do cabeçalho do
-## painel e o "i" da dica também. Desenhados com formas simples, nítidos em qualquer tamanho.
+## Os ícones da carta da tropa (#276): o emblema do tipo (escudo, arco, ferradura), num círculo da cor do
+## tipo, e os dos status (coração, espada, escudo de defesa e, desde a arrumação do painel de 19/12/2026,
+## a bota da velocidade). O castelo do cabeçalho do painel e o "i" da dica também.
+## Cada forma tem a sua arte em `res://arte/painel/` (pedido do John, #300), desenhada sempre em múltiplo
+## inteiro do tamanho dela, para o pixel não borrar. Quando a arte não cabe no ícone sem reduzir (ou a
+## forma não tem arte), fica o desenho de formas simples, nítido em qualquer tamanho.
 
 enum Forma { ESCUDO, ARCO, FERRADURA, CORACAO, ESPADA, DEFESA, VELOCIDADE, CASTELO, INFORMACAO }
 
+const PASTA_DA_ARTE := "res://arte/painel/"
+## A arte de cada forma; o "i" da dica não tem.
+const ARTES := {
+	Forma.ESCUDO: "icone_emblema_infantaria.png",
+	Forma.ARCO: "icone_emblema_arqueiro.png",
+	Forma.FERRADURA: "icone_emblema_cavalaria.png",
+	Forma.CORACAO: "icone_vida.png",
+	Forma.ESPADA: "icone_ataque.png",
+	Forma.DEFESA: "icone_defesa.png",
+	Forma.VELOCIDADE: "icone_velocidade.png",
+	Forma.CASTELO: "icone_castelo.png",
+}
 const COR_DO_SIMBOLO := Color(1, 0.97, 0.9)
 const COR_DO_CONTORNO := Color(0.08, 0.05, 0.03)
 const CORES_DOS_STATUS := {
@@ -17,6 +31,9 @@ const CORES_DOS_STATUS := {
 	Forma.CASTELO: Color(0.86, 0.84, 0.8),
 	Forma.INFORMACAO: Color(0.45, 0.7, 0.95),
 }
+
+## As artes já carregadas, por nome de arquivo, para todos os ícones.
+static var _texturas: Dictionary = {}
 
 var forma := Forma.ESCUDO:
 	set(valor):
@@ -34,6 +51,35 @@ func _init(forma_: Forma = Forma.ESCUDO, tamanho := 32.0, fundo := Color(0, 0, 0
 	cor_do_fundo = fundo
 	custom_minimum_size = Vector2(tamanho, tamanho)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+## O lado do ícone: o do nó, ou o pedido na criação enquanto o nó não foi arrumado.
+func _lado() -> float:
+	return maxf(minf(size.x, size.y), minf(custom_minimum_size.x, custom_minimum_size.y))
+
+
+## A arte da forma, se ela cabe no ícone sem reduzir; nula se a forma não tem arte ou não cabe.
+func arte() -> Texture2D:
+	var nome: String = ARTES.get(forma, "")
+	if nome == "" or not ResourceLoader.exists(PASTA_DA_ARTE + nome):
+		return null
+	# Guardada aqui: o desenho só manda o identificador da textura, e sem ninguém segurando a arte o Godot
+	# a solta antes de pintar (o ícone sairia como um quadrado branco).
+	if not _texturas.has(nome):
+		_texturas[nome] = load(PASTA_DA_ARTE + nome) as Texture2D
+	var textura: Texture2D = _texturas[nome]
+	if textura == null or _lado() < float(textura.get_width()):
+		return null
+	return textura
+
+
+## Quantas vezes a arte entra no ícone, em múltiplo inteiro (1 quando não há arte).
+func escala_da_arte() -> int:
+	var textura := arte()
+	if textura == null:
+		return 1
+	return maxi(1, int(floor(_lado() / float(textura.get_width()))))
 
 
 func _draw() -> void:
@@ -43,6 +89,11 @@ func _draw() -> void:
 		draw_circle(centro, lado / 2.0, COR_DO_CONTORNO)
 		draw_circle(centro, lado / 2.0 - 2.0, cor_do_fundo)
 		lado *= 0.62
+	var textura := arte()
+	if textura != null:
+		var tamanho := Vector2(textura.get_size()) * float(escala_da_arte())
+		draw_texture_rect(textura, Rect2(((size - tamanho) / 2.0).floor(), tamanho), false)
+		return
 	var cor: Color = CORES_DOS_STATUS.get(forma, COR_DO_SIMBOLO)
 	# Em unidades de -1 a 1 em volta do centro.
 	var u := lado / 2.0
