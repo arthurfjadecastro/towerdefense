@@ -24,12 +24,13 @@ func test_sem_abates_o_saldo_nao_muda_com_o_tempo() -> void:
 	var p := _praia()
 	assert_eq(p.economia.comida, 2000)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro antes 1200, depois 2000.
-	assert_eq(p.economia.ouro, 2000)
+	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): Ouro antes 2000, depois 1300.
+	assert_eq(p.economia.ouro, 1300)
 	assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA)
 	var mudou_no_passo := -1
 	while p.em_curso() and p.relogio.passo < 20000:
 		p.avancar_passo()
-		if mudou_no_passo < 0 and (p.economia.comida != 2000 or p.economia.ouro != 2000):
+		if mudou_no_passo < 0 and (p.economia.comida != 2000 or p.economia.ouro != 1300):
 			mudou_no_passo = p.relogio.passo
 	assert_gt(p.relogio.passo, 600, "a partida passou de 600 passos depois da primeira onda")
 	assert_eq(p.registro.abates, 0, "nenhum abate")
@@ -102,12 +103,14 @@ func test_antecipar_paga_so_o_extra() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): 24 e 12 cada; em abates, antes 1170 e 585, depois 936 e 468; o extra, antes 117 e 59, depois
 	# 94 (93,6) e 47 (46,8); no meio, antes 59 e 29, depois 47 (46,8) e 23 (23,4).
 	assert_eq(onda.comida_em_abates(), 936)
-	assert_eq(onda.ouro_em_abates(), 468)
-	assert_eq([premio.comida, premio.ouro], [94, 47])
+	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): o Ouro, antes 468, depois 390 (39 x 10);
+	# o extra, antes 47, depois 39; no meio, antes 23, depois 20 (19,5).
+	assert_eq(onda.ouro_em_abates(), 390)
+	assert_eq([premio.comida, premio.ouro], [94, 39])
 	for _i in janela / 2:
 		p.avancar_passo()
 	var no_meio := p.premio_de_antecipar_agora()
-	assert_eq([no_meio.comida, no_meio.ouro], [47, 23], "no meio da janela, metade do extra (5%)")
+	assert_eq([no_meio.comida, no_meio.ouro], [47, 20], "no meio da janela, metade do extra (5%)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)
