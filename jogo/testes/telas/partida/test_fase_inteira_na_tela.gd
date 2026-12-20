@@ -299,13 +299,12 @@ func _abrir_o_castelo(tela: TelaPartida) -> void:
 	assert_true(_visivel(tela, "PainelDoCastelo"), "o toque no castelo abriu o painel")
 
 
-## A era seguinte pela aba Eras e Tecnologias do painel do castelo (#272): Evoluir e Confirmar.
+## A era seguinte pela aba Evoluir Castelo do painel do castelo (#272): um toque em Evoluir (antes de
+## 20/12/2026, Evoluir e Confirmar).
 func _evoluir_a_era(tela: TelaPartida) -> void:
 	var em_obra := tela.partida.castelo.era_em_obra
 	await _abrir_o_castelo(tela)
 	_apertar(tela, "AbaEvolucoes")
-	tela._process(0.0)
-	_apertar(tela, "BotaoEvoluirEra")
 	tela._process(0.0)
 	_apertar(tela, "BotaoEvoluirEra")
 	_apertar(tela, "BotaoFecharCastelo")

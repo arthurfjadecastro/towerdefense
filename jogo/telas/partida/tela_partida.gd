@@ -471,6 +471,10 @@ func _montar_interface() -> void:
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
 	_castelo.etiqueta = vista.etiqueta_do_castelo
+	var artes_das_eras: Array[Texture2D] = []
+	for n in partida.fase.eras.size():
+		artes_das_eras.append(vista.arte_fechada_da_era(n + 1))
+	painel_do_castelo.eras.artes_das_eras = artes_das_eras
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.desenho_de_torres.arte = arte_das_torres

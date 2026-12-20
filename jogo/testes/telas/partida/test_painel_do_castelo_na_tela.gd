@@ -740,9 +740,10 @@ func test_de_1920_a_3000_o_painel_nao_cobre_barra_nem_sinalizadores_e_tocar_fora
 
 # --- #272: a aba Eras e Tecnologias, na tela inteira ---
 
-## Dois cliques de verdade no botão (Evoluir, Confirmar) pagam a Fortificação e abrem a obra; o botão
-## conta os segundos e, no fim da obra, a era nova acende.
-func test_evoluir_a_era_pela_aba_com_cliques_de_verdade() -> void:
+## Mudou em 20/12/2026, pedido do John (escada das eras): antes eram dois cliques (Evoluir, Confirmar).
+## Um clique de verdade no botão paga a Fortificação e abre a obra; o botão conta os segundos e, no fim da
+## obra, a era nova é a atual.
+func test_evoluir_a_era_pela_aba_com_um_clique_de_verdade() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	tela.get_node("%AbaEvolucoes").pressed.emit()
@@ -750,10 +751,6 @@ func test_evoluir_a_era_pela_aba_com_cliques_de_verdade() -> void:
 	await wait_process_frames(2)
 	var botao := tela.get_node("%BotaoEvoluirEra") as Button
 	var ouro := tela.partida.economia.ouro
-	await _clicar(botao.get_global_rect().get_center())
-	tela._process(0.05)
-	assert_eq(tela.partida.castelo.era_em_obra, 0, "o primeiro toque só pede confirmação")
-	assert_eq(botao.text, "Confirmar: Fortificação · 500 de Ouro")
 	await _clicar(botao.get_global_rect().get_center())
 	tela._process(0.05)
 	assert_eq(tela.partida.economia.ouro, ouro - 500)
@@ -768,20 +765,26 @@ func test_evoluir_a_era_pela_aba_com_cliques_de_verdade() -> void:
 	assert_true(_painel(tela).eras.era_acesa(2))
 
 
-## Fechar o painel no meio da confirmação: ao reabrir, o botão volta ao primeiro toque.
-func test_fechar_cancela_a_confirmacao_da_era() -> void:
-	var tela := await _montar()
+## A aba mostra a arte do castelo de cada era, a mesma do mapa (a praia de Troia de verdade, com o cenário).
+func test_a_aba_das_eras_mostra_a_arte_do_castelo_de_cada_era() -> void:
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(Catalogo.fase(&"praia_de_troia"))
+	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
 	_abrir(tela)
 	tela.get_node("%AbaEvolucoes").pressed.emit()
 	tela._process(0.05)
-	tela.get_node("%BotaoEvoluirEra").pressed.emit()
-	tela.get_node("%BotaoFecharCastelo").pressed.emit()
-	_abrir(tela)
-	tela.get_node("%AbaEvolucoes").pressed.emit()
-	tela._process(0.05)
-	assert_eq((tela.get_node("%BotaoEvoluirEra") as Button).text, "Evoluir para Fortificação · 500 de Ouro")
-	tela.get_node("%BotaoEvoluirEra").pressed.emit()
-	assert_eq(tela.partida.castelo.era_em_obra, 0)
+	var caminhos := ["troia_castelo.png", "troia_castelo_era_2.png", "troia_castelo_era_3.png"]
+	for n in 3:
+		var arte := tela.get_node("%%ArteDaEra%d" % (n + 1)) as TextureRect
+		assert_not_null(arte.texture)
+		if arte.texture != null:
+			assert_eq(arte.texture.resource_path, "res://arte/castelo/" + caminhos[n])
 
 
 # --- #273: a evolução das tropas na carta, na tela inteira ---

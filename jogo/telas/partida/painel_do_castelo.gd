@@ -341,8 +341,6 @@ func mostrar_aba(qual: Aba) -> void:
 	_aba = qual
 	if _janela != null:
 		_janela.hide()
-	if eras != null:
-		eras.cancelar_confirmacao()
 	_conteudo_das_tropas.visible = qual == Aba.TROPAS
 	_conteudo_das_evolucoes.visible = qual == Aba.EVOLUCOES
 	for i in _botoes_das_abas.size():

@@ -638,6 +638,14 @@ func atualizar_era(era: int) -> void:
 	_muralha.texture = _arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada
 
 
+## A arte fechada do castelo na `era`, como o mapa a desenha (nula sem cenário pintado): a aba Evoluir
+## Castelo mostra cada era com ela.
+func arte_fechada_da_era(era: int) -> Texture2D:
+	if _cenario == null:
+		return null
+	return _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
+
+
 ## A arte da `era` numa lista de artes (a partir da era 2; `da_era_1` é a da era 1): a da era, ou a da
 ## anterior que existir, até a da era 1.
 func _arte_da_era(da_era_1: Texture2D, das_eras: Array[Texture2D], era: int) -> Texture2D:
