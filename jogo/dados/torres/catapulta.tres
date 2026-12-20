@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="FichaTorre" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="FichaTorre" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_torre.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_nivel_torre.gd" id="2"]
+[ext_resource type="Texture2D" path="res://arte/torres/catapulta_1.png" id="3"]
 
 [sub_resource type="Resource" id="base"]
 script = ExtResource("2")
@@ -39,6 +40,9 @@ script = ExtResource("1")
 id = &"catapulta"
 nome = "Catapulta"
 custo_ouro = 450
+etiqueta = "DANO EM ÁREA"
+proposito = "Lança pedras que acertam um grupo inteiro. Não acerta quem chega perto demais."
+arte_da_carta = ExtResource("3")
 niveis = Array[ExtResource("2")]([SubResource("base"), SubResource("evolucao_1"), SubResource("evolucao_2")])
 segundos_de_voo = 1.0
 pausa_entre_flechas = 0.3

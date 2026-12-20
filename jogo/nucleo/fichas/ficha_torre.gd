@@ -8,6 +8,11 @@ extends Resource
 @export var nome: String
 @export var custo_ouro: int
 @export var niveis: Array[FichaNivelTorre]
+## Na escolha do ponto vazio (pedido do John em 20/12/2026): o tipo numa faixa curta ("ALVO ÚNICO ·
+## LONGE"), para que serve em uma frase e a arte da carta (o nível 1). Vazios: a carta fica sem eles.
+@export var etiqueta: String
+@export var proposito: String
+@export var arte_da_carta: Texture2D
 ## Segundos de voo da pedra, do lançamento até a queda. 0 = a torre lança flechas, não pedras.
 @export var segundos_de_voo: float
 ## Unidades de mapa por segundo; a flecha acompanha o alvo até o impacto (GDD §11.7).

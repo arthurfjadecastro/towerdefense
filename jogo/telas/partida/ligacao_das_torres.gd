@@ -155,13 +155,18 @@ func _mostrar() -> void:
 	remontagens += 1
 	var pedras := ficha.lanca_pedras()
 	var nome := _nome(ficha).to_lower()
-	card.mostrar_tipos(_nomes_da_escolha(tipos), _tipo if torre == null else -1)
+	card.mostrar_tipos(_nomes_da_escolha(tipos), _tipo if torre == null else -1, _artes_da_escolha(tipos))
 	if torre == null:
-		card.mostrar("Construir " + nome, _linhas_do_nivel(ficha.niveis[0], pedras), ficha.custo_ouro,
-				recusa == Recusa.NENHUMA, _motivo(recusa))
+		# Na escolha lado a lado (pedido do John em 20/12/2026) o texto é para que a torre serve; os
+		# números vão para as barras. Sem o propósito na ficha, ficam as linhas de antes.
+		var texto := PackedStringArray([ficha.proposito]) if not ficha.proposito.is_empty() \
+				else _linhas_do_nivel(ficha.niveis[0], pedras)
+		card.mostrar("Construir " + nome, texto, ficha.custo_ouro, recusa == Recusa.NENHUMA, _motivo(recusa))
+		card.mostrar_detalhes(_etiqueta(ficha), _barras(ficha, tipos))
 		# O raio do nível base, para ver o que a torre alcança antes de pagar.
 		desenho_de_torres.mostrar_raio(_partida.mapa.pontos_de_torre[_ponto], ficha.niveis[0].raio)
 		return
+	card.mostrar_detalhes("", [])
 	var atual := ficha.niveis[torre.nivel]
 	# Em pausa a recusa é a da pausa e não diz se é o último nível: pergunta à torre.
 	if _partida.torres.recusa_de_evoluir(_ponto, _partida.era) == Recusa.NIVEL_MAXIMO:
@@ -180,16 +185,55 @@ static func _nome(ficha: FichaTorre) -> String:
 	return ficha.nome if ficha.lanca_pedras() else "Torre"
 
 
-## Os botões da escolha do ponto vazio (#275), "Torre de flechas · 300" e "Catapulta · 450"; vazio
-## quando a fase tem um tipo só (não há o que escolher).
+## As cartas da escolha do ponto vazio (#275; lado a lado desde 20/12/2026, pedido do John):
+## "Torre de flechas\n300 de Ouro" e "Catapulta\n450 de Ouro". Com um tipo só, a carta dele aparece
+## igual (ao lado da "Em breve").
 static func _nomes_da_escolha(tipos: Array[FichaTorre]) -> PackedStringArray:
 	var nomes := PackedStringArray()
-	if tipos.size() < 2:
-		return nomes
 	for ficha in tipos:
 		var nome := ficha.nome if ficha.lanca_pedras() else "Torre de flechas"
-		nomes.append("%s · %d" % [nome, ficha.custo_ouro])
+		nomes.append("%s\n%d de Ouro" % [nome, ficha.custo_ouro])
 	return nomes
+
+
+static func _artes_da_escolha(tipos: Array[FichaTorre]) -> Array:
+	var artes := []
+	for ficha in tipos:
+		artes.append(ficha.arte_da_carta)
+	return artes
+
+
+## A faixa do tipo: a da ficha, ou o nome em maiúsculas quando a ficha não tem.
+static func _etiqueta(ficha: FichaTorre) -> String:
+	return ficha.etiqueta if not ficha.etiqueta.is_empty() else _nome(ficha).to_upper()
+
+
+## As três barras do nível base: ataque (dano por disparo), alcance (raio) e ritmo (disparos por
+## segundo), cada uma em relação ao maior entre os tipos da fase.
+static func _barras(ficha: FichaTorre, tipos: Array[FichaTorre]) -> Array:
+	var maior := Vector3.ZERO
+	for outra in tipos:
+		maior = maior.max(_medidas(outra.niveis[0]))
+	var minha := _medidas(ficha.niveis[0])
+	var nivel := ficha.niveis[0]
+	var ataque := "Ataque %s em área" % numero(nivel.ataque_por_flecha) if ficha.lanca_pedras() \
+			else "Ataque %s" % numero(nivel.ataque_por_flecha)
+	if not ficha.lanca_pedras() and nivel.flechas_por_disparo > 1:
+		ataque += " × %d" % nivel.flechas_por_disparo
+	return [
+		[ataque, _fracao(minha.x, maior.x)],
+		["Alcance %s" % numero(nivel.raio), _fracao(minha.y, maior.y)],
+		["Ritmo %s s" % numero(nivel.intervalo), _fracao(minha.z, maior.z)],
+	]
+
+
+static func _medidas(nivel: FichaNivelTorre) -> Vector3:
+	var ritmo := 1.0 / nivel.intervalo if nivel.intervalo > 0.0 else 0.0
+	return Vector3(nivel.ataque_por_flecha * nivel.flechas_por_disparo, nivel.raio, ritmo)
+
+
+static func _fracao(valor: float, maior: float) -> float:
+	return valor / maior if maior > 0.0 else 0.0
 
 
 ## A era `numero` pelo nome dela na fase (#272: "Fortificação"); numa fase sem eras, "a 2ª era".

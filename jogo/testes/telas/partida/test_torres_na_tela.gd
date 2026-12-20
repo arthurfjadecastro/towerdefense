@@ -102,7 +102,7 @@ func test_toque_no_ponto_vazio_abre_o_card_de_construir() -> void:
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 	assert_eq(_texto(tela, "TextoDoCard"), "Ataque 10 por flecha\n2 flechas por disparo\nRaio 12")
 	var botao: Button = tela.get_node("%BotaoComprarTorre")
-	assert_eq(botao.text, "Construir (300 de Ouro)")
+	assert_eq(botao.text, "Selecionar · 300 de Ouro")
 	assert_false(botao.disabled)
 	assert_eq(tela.partida.torres.construidas.size(), 0, "tocar não constrói")
 
@@ -125,7 +125,7 @@ func test_comprar_constroi_e_o_card_passa_a_evoluir() -> void:
 	assert_true(_card(tela).visible)
 	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
 	assert_eq(_texto(tela, "TextoDoCard"), "Ataque por flecha: 10 para 15\nRaio: 12 para 14")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir (150 de Ouro)")
+	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir · 150 de Ouro")
 	tela._process(0.05)
 	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 1)
 	assert_eq(tela.desenho_de_torres.posicao_da_peca(0), PONTO_0)
@@ -142,7 +142,7 @@ func test_evoluir_duas_vezes_e_chegar_ao_nivel_maximo() -> void:
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 1)
 	assert_eq(tela.partida.economia.ouro, 550)
 	assert_eq(_texto(tela, "TextoDoCard"), "Flechas por disparo: 2 para 3")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir (300 de Ouro)")
+	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir · 300 de Ouro")
 	_comprar(tela)
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 2)
 	assert_eq(tela.partida.economia.ouro, 250)
@@ -378,8 +378,9 @@ func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> vo
 	_tocar_ponto(tela, PONTO_0)
 	await wait_process_frames(2)
 	var rect := _card(tela).get_global_rect()
-	# À esquerda da tropa (que fica no meio da tela), na borda de cima do card.
-	var ponto := Vector2(rect.position.x + 250, rect.position.y + 3)
+	# Na margem da esquerda do card, à meia altura (mudou em 20/12/2026, pedido do John: com as cartas
+	# lado a lado o card ficou mais alto, e a borda de cima dele já não fica sobre o chão).
+	var ponto := Vector2(rect.position.x + 8, rect.get_center().y)
 	assert_true(tela.vista.toca_o_chao(ponto), "ali o chão do mapa existe")
 	await _clicar(ponto)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)

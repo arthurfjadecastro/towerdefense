@@ -63,11 +63,11 @@ func test_o_ponto_vazio_oferece_as_duas_torres_com_a_de_flechas_escolhida() -> v
 	var tela := await _montar()
 	_tocar_ponto(tela, PONTO_0)
 	assert_true(_no(tela, "EscolhaDaTorre").visible)
-	assert_eq(_texto(tela, "BotaoTipoDaTorre0"), "Torre de flechas · 300")
-	assert_eq(_texto(tela, "BotaoTipoDaTorre1"), "Catapulta · 450")
+	assert_eq(_texto(tela, "BotaoTipoDaTorre0"), "Torre de flechas\n300 de Ouro")
+	assert_eq(_texto(tela, "BotaoTipoDaTorre1"), "Catapulta\n450 de Ouro")
 	assert_true((_no(tela, "BotaoTipoDaTorre0") as Button).button_pressed)
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Construir (300 de Ouro)")
+	assert_eq(_texto(tela, "BotaoComprarTorre"), "Selecionar · 300 de Ouro")
 
 
 func test_escolher_a_catapulta_mostra_os_numeros_dela_e_o_raio_dela() -> void:
@@ -79,7 +79,7 @@ func test_escolher_a_catapulta_mostra_os_numeros_dela_e_o_raio_dela() -> void:
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir catapulta")
 	assert_eq(_texto(tela, "TextoDoCard"),
 			"Dano 10 em área de raio 1,5\n1 pedra a cada 2,5 s\nRaio 10,5 (não alcança a menos de 3,5)")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Construir (450 de Ouro)")
+	assert_eq(_texto(tela, "BotaoComprarTorre"), "Selecionar · 450 de Ouro")
 	assert_almost_eq(tela.desenho_de_torres.raio_mostrado(), 10.5, 0.001)
 	assert_eq(tela.partida.torres.construidas.size(), 0, "escolher não constrói")
 
@@ -94,7 +94,7 @@ func test_comprar_com_a_catapulta_escolhida_constroi_a_catapulta() -> void:
 	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir catapulta")
 	assert_eq(_texto(tela, "TextoDoCard"),
 			"Dano em área: 10 para 12 (área 1,5 para 1,75)\nRaio: 10,5 para 11,25\nIntervalo: 2,5 s para 2,3 s")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir (225 de Ouro)")
+	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir · 225 de Ouro")
 	assert_eq(_no(tela, "EscolhaDaTorre").modulate.a, 0.0, "a escolha some na torre construída")
 
 
@@ -123,10 +123,15 @@ func test_outro_ponto_vazio_volta_para_a_torre_de_flechas() -> void:
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 
 
-func test_fase_so_com_a_torre_de_flechas_nao_mostra_a_escolha() -> void:
+## Mudou em 20/12/2026 (pedido do John): antes a linha da escolha sumia; agora a carta da torre de
+## flechas aparece sozinha, ao lado da "Mais torres · Em breve".
+func test_fase_so_com_a_torre_de_flechas_mostra_a_carta_dela_e_a_em_breve() -> void:
 	var tela := await _montar(false)
 	_tocar_ponto(tela, PONTO_0)
-	assert_false(_no(tela, "EscolhaDaTorre").visible)
+	assert_true(_no(tela, "EscolhaDaTorre").visible)
+	assert_true(_no(tela, "BotaoTipoDaTorre0").visible)
+	assert_true(_no(tela, "BotaoTipoEmBreve").visible)
+	assert_true((_no(tela, "BotaoTipoDaTorre0") as Button).button_pressed)
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 
 
