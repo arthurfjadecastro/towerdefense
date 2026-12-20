@@ -17,7 +17,8 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5; 4 pelotões nas rotas de 37: antes 40 s, depois 3 × 60 / 4 = 45 s.
 ## Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): pelotões de até 12; as rotas de 37 continuam com 4 pelotões (45 s).
 ## Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): continua 45 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 60.0 / 4
+## Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: antes 45 s, depois 3 × 50 / 4 = 37,5 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 50.0 / 4
 
 var ficha: FichaFase
 
@@ -56,9 +57,11 @@ func _blocos(onda: FichaOnda) -> Array[BlocoDaOnda]:
 
 ## Mudou em 12/12/2026, pedido do John (#264): partida mais curta; antes 75 s entre ondas, depois 45 s;
 ## e de novo (45 s ficou duro demais), depois 60 s.
+## Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): antes 60 s,
+## depois 50 s (os mesmos inimigos chegam cerca de 20% mais juntos).
 func test_dez_ondas_e_a_espera() -> void:
 	assert_eq(ficha.ondas.size(), 10)
-	assert_eq(ficha.espera_entre_ondas, 60.0)
+	assert_eq(ficha.espera_entre_ondas, 50.0)
 
 
 # Mudou no #207: o triplo de inimigos em cada grupo triplica o orçamento, antes 10 + 3 por onda
@@ -209,7 +212,8 @@ func test_os_blocos_da_onda_3() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): o centro volta a 4 pelotões de 8 ou 9 (2 ou 3 arqueiros), a cada 15 s; antes 3 de 11, a cada 20 s.
 	var tamanhos := Blocos.quantidades(centro)
 	assert_eq(tamanhos.size(), 4)
-	assert_eq(Blocos.instantes(centro), [0.0, 15.0, 30.0, 45.0] as Array[float])
+	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: os pelotões a cada 12,5 s, antes a cada 15 s.
+	assert_eq(Blocos.instantes(centro), [0.0, 12.5, 25.0, 37.5] as Array[float])
 	var infantarias := Blocos.do_grupo_por_bloco(centro, 0)
 	var arqueiros := Blocos.do_grupo_por_bloco(centro, 1)
 	for j in 4:
@@ -223,7 +227,7 @@ func test_os_blocos_da_onda_3() -> void:
 	var tamanhos_c := Blocos.quantidades(rota_c)
 	tamanhos_c.sort()
 	assert_eq(tamanhos_c, [7, 8] as Array[int])
-	assert_eq(Blocos.instantes(rota_c), [0.0, 30.0] as Array[float])
+	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0] as Array[float])
 	assert_eq(Blocos.velocidades(rota_c), [1.0, 1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
@@ -301,7 +305,9 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 # entrada da onda 10, antes 48 s, depois 40 s; o fim sem defesa continua entre 9 e 11 min.
 func test_conta_de_tempo_da_fase() -> void:
 	var inicio := 9 * ficha.espera_entre_ondas
-	assert_eq(inicio, 540.0)
+	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: o início da onda 10, antes 540 s, depois 450 s; o fim sem defesa, antes cerca de 10,3 min,
+	# depois cerca de 8,6 min; a faixa, antes entre 9 e 11 min, depois entre 8 e 9 (o GDD §10.5 fala em 10 a 11).
+	assert_eq(inicio, 450.0)
 	var ultima := 0.0
 	for bloco in _blocos(ficha.ondas[9]):
 		ultima = maxf(ultima, bloco.instante)
@@ -315,4 +321,4 @@ func test_conta_de_tempo_da_fase() -> void:
 	assert_eq(infantaria.linha, FichaUnidade.Linha.INFANTARIA)
 	var travessia := mais_longa / (infantaria.velocidade * ficha.velocidade_base)
 	var fim := inicio + ultima + travessia
-	assert_between(fim / 60.0, 9.0, 11.0, "minutos de partida")
+	assert_between(fim / 60.0, 8.0, 9.0, "minutos de partida")

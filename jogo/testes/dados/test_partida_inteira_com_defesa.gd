@@ -544,12 +544,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# `ataque_da_torre` e inimigos 2% mais fortes por onda (antes 0%). As tropas abatem mais e a torre menos:
 	# continua vitória com as 10 ondas e 20 vidas; passo, antes 10490, depois 10671; abates por fonte, antes
 	# "104, 348, 0, 296", depois "128, 349, 0, 271". Herói, quedas e evoluções não mudam.
-	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 10671)
-	assert_eq(p.vidas, 20)
-	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "128, 349, 0, 271")
-	assert_eq(r.abates_do_heroi, 0)
-	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "")
+	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s). O roteiro
+	# é fixo (não evolui tropas nem se adapta) e as ondas chegam mais juntas: de vitória a derrota; passo, antes
+	# 10671, depois 5856; vidas, antes 20, depois 0; ondas, antes 10, depois 8; abates por fonte, antes
+	# "128, 349, 0, 271", depois "66, 148, 0, 173"; abates do herói, antes 0, depois 5; quedas, antes 0,
+	# depois 1; vidas perdidas por onda, antes nenhuma, depois 7 na onda 6 e 13 na 7. Evoluções de torre não mudam.
+	assert_eq(r.resultado, Partida.Estado.DERROTA)
+	assert_eq(r.passos, 5856)
+	assert_eq(p.vidas, 0)
+	assert_eq(p.ondas.iniciadas, 8)
+	assert_eq(r.valor_de("abates por fonte"), "66, 148, 0, 173")
+	assert_eq(r.abates_do_heroi, 5)
+	assert_eq(r.quedas_do_heroi, 1)
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 7, 13")
 	assert_eq(r.evolucoes_de_torre, 6)
