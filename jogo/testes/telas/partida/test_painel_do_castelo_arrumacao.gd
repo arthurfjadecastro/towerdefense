@@ -1,7 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 ## A arrumação do painel do castelo no estilo da referência (pedido do John, 19/12/2026, #284;
 ## referência em `arte/referencias/painel-do-castelo/`): o cabeçalho com o título e o X, as abas
-## Treinar Unidades e Evoluir Castelo, a carta com quatro atributos e o Selecionar, o contador da
+## Treinar Unidades e Evoluir Castelo, a carta com quatro atributos (sem Selecionar desde 20/12), o contador da
 ## composição, o resumo da tropa, a dica e o Confirmar Tropa. As regras da montagem não mudam.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
@@ -96,34 +96,41 @@ func test_a_carta_mostra_a_velocidade_como_quarto_atributo() -> void:
 	assert_eq((_no("Carta0") as Button).text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 24 · Vel 1,7")
 
 
-func test_selecionar_faz_o_mesmo_que_tocar_na_carta() -> void:
+## Mudou em 20/12/2026, pedido do John: a carta não tem mais o botão Selecionar (a escolha é pelo toque na
+## carta); antes havia três testes do Selecionar (fazer o mesmo que o toque, desligar junto com a carta e
+## ficar dentro dela).
+func test_a_carta_nao_tem_selecionar() -> void:
 	_montar()
-	var selecionar := _no("SelecionarCarta1") as Button
-	assert_eq(selecionar.text, "Selecionar")
-	selecionar.pressed.emit()
+	for i in 3:
+		assert_null(_painel.find_child("SelecionarCarta%d" % i, true, false), "carta %d" % i)
+	MontagemPelaTela.montar(_painel, [1])
 	_painel.atualizar(2000, false, 0)
-	assert_eq(_painel.composicao().quantidade(), 1, "um toque, uma unidade")
-	_no("MaisDaCarta1").pressed.emit()
-	_no("MaisDaCarta1").pressed.emit()
-	selecionar.pressed.emit()
-	_painel.atualizar(2000, false, 0)
-	assert_eq(_painel.composicao().quantidade(), 4, "com ×3, mais três")
+	assert_eq(_painel.composicao().quantidade(), 1, "o toque na carta escolhe")
 
 
-func test_selecionar_fica_desligado_quando_a_carta_nao_cabe() -> void:
-	_montar()
-	_painel.atualizar(40, false, 0)
-	assert_true((_no("SelecionarCarta1") as Button).disabled, "sem Comida para o arqueiro (50)")
-	_painel.atualizar(2000, false, 0)
-	assert_false((_no("SelecionarCarta1") as Button).disabled)
-
-
-func test_o_selecionar_fica_dentro_da_carta() -> void:
+## Pedido do John, 20/12/2026: a carta em destaque, com o retrato inteiro e os status embaixo de tudo.
+func test_o_retrato_aparece_inteiro_e_os_status_ficam_embaixo_de_tudo() -> void:
 	_montar()
 	await wait_process_frames(2)
 	for i in 3:
-		var carta := _no("Carta%d" % i).get_global_rect()
-		assert_true(carta.encloses(_no("SelecionarCarta%d" % i).get_global_rect()), "carta %d" % i)
+		var carta := _no("Carta%d" % i)
+		var imagem := carta.find_child("ImagemDaCarta", true, false) as Control
+		assert_gte(imagem.get_global_rect().size.y, 128.0, "carta %d: o retrato de 128 px cabe inteiro" % i)
+		var vida := (carta.find_child("Vida", true, false) as Control).get_global_rect()
+		var custo := carta.find_child("Detalhe", true, false) as Control
+		assert_gt(vida.position.y, custo.get_global_rect().position.y, "carta %d: status embaixo do custo" % i)
+		assert_gt(vida.position.y, _no("MaisDaCarta%d" % i).get_global_rect().position.y,
+				"carta %d: status embaixo do multiplicador" % i)
+		assert_true(carta.get_global_rect().encloses(vida), "carta %d: status dentro da carta" % i)
+
+
+func test_os_lugares_ficam_mais_baixos_que_as_cartas() -> void:
+	_montar()
+	await wait_process_frames(2)
+	var lugar := _no("Lugar0").get_global_rect()
+	assert_eq(lugar.size.y, float(LugaresDaMontagem.ALTURA))
+	assert_eq(LugaresDaMontagem.ALTURA, 80, "pedido do John: de 120 para 80")
+	assert_gt(_no("Carta0").get_global_rect().size.y, 4.0 * lugar.size.y, "a carta tem o destaque")
 
 
 # --- Composição e resumo ---
@@ -198,3 +205,22 @@ func test_o_painel_cabe_na_tela_com_o_mapa_a_vista() -> void:
 	await wait_process_frames(2)
 	# Na tela de 1440 (a menor), o painel fica embaixo da barra do topo (316) com a margem de baixo (96).
 	assert_lte(_painel.size.y, 1440.0 - 316.0 - 96.0, "altura do painel")
+
+
+## Com o lugar mais baixo (80, pedido do John de 20/12/2026), o "×" do canto encostava no nome: o lugar
+## ocupado reserva à direita a largura da marca, e o nome se centra no resto.
+func test_no_lugar_ocupado_o_nome_nao_encosta_no_x() -> void:
+	_montar()
+	MontagemPelaTela.montar(_painel, [0])
+	_painel.atualizar(2000, false, 0)
+	await wait_process_frames(2)
+	var lugar := _no("Lugar0") as Button
+	var estilo := lugar.get_theme_stylebox("normal") as StyleBoxFlat
+	assert_gte(estilo.content_margin_right, float(LugaresDaMontagem.LARGURA_DA_MARCA + LugaresDaMontagem.MARGEM))
+	var fonte := lugar.get_theme_font("font")
+	var tamanho := lugar.get_theme_font_size("font_size")
+	var largura_do_nome := fonte.get_string_size(lugar.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tamanho).x
+	var meio := estilo.content_margin_left + (lugar.size.x - estilo.content_margin_left - estilo.content_margin_right) / 2.0
+	var fim_do_nome := meio + largura_do_nome / 2.0
+	var marca := lugar.find_child("Marca", true, false) as Control
+	assert_lte(fim_do_nome, marca.position.x + 1.0, "o nome termina antes do ×")

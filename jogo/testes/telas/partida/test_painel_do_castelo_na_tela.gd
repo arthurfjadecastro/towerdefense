@@ -317,23 +317,6 @@ func test_clique_de_verdade_no_mais_nao_vaza_nem_poe_unidade_e_a_carta_poe_as_do
 	assert_eq(_painel(tela).composicao().quantidade(), 3, "a carta pôs as três")
 
 
-## O Selecionar da carta (arrumação de 19/12/2026, pedido do John, #284): um clique de verdade nele põe as
-## unidades do multiplicador uma vez só (o toque não chega também à carta) e não vaza para o mapa.
-func test_clique_de_verdade_no_selecionar_poe_as_do_multiplicador_uma_vez_e_nao_vaza() -> void:
-	var tela := await _painel_aberto_em_1440()
-	var selecionar: Control = tela.get_node("%SelecionarCarta1")
-	var ponto := selecionar.get_global_rect().get_center()
-	assert_true(tela.vista.toca_o_chao(ponto))
-	assert_false(tela.vista.castelo_na_tela(ponto), "fora do corpo do castelo (o teste só vale assim)")
-	await _clicar(ponto)
-	assert_eq(_painel(tela).composicao().quantidade(), 1, "um clique, uma unidade")
-	await _clicar(tela.get_node("%MaisDaCarta1").get_global_rect().get_center())
-	await _clicar(ponto)
-	assert_eq(_painel(tela).composicao().quantidade(), 3, "com ×2, mais duas")
-	assert_eq(tela.partida.comandos.size(), 0)
-	assert_true(_painel(tela).visible, "o toque não vazou para o mapa")
-
-
 ## #280 (GDD v0.11, §7.2): o Repetir carrega a última tropa mesmo sem recurso; o Treinar tropa fica
 ## desligado, vermelho e com "Falta Comida", e nada é cobrado. Com o recurso de volta, treina.
 func test_repetir_sem_recurso_carrega_a_ultima_e_o_treinar_so_liga_quando_ha_recurso() -> void:

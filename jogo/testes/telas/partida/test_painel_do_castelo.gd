@@ -980,7 +980,9 @@ func test_dez_lugares_em_duas_linhas_de_cinco_com_120_de_toque_dentro_do_painel(
 	for i in Composicao.MAXIMO_DE_UNIDADES:
 		var rect := _lugar(i).get_global_rect()
 		assert_gte(rect.size.x, 120.0, "largura do lugar %d" % i)
-		assert_gte(rect.size.y, 120.0, "altura do lugar %d" % i)
+		# Mudou em 20/12/2026, pedido do John: os lugares mais baixos, para sobrar espaço para as cartas;
+		# altura antes 120, depois 80 (a largura continua com pelo menos 120).
+		assert_gte(rect.size.y, 80.0, "altura do lugar %d" % i)
 		assert_true(painel.encloses(rect), "lugar %d dentro do painel" % i)
 		var linha := i / 5
 		var coluna := i % 5
@@ -1127,8 +1129,10 @@ func test_os_tres_status_ficam_embaixo_com_o_icone_de_cada_um() -> void:
 	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): os status ficam embaixo da
 	# imagem e o custo embaixo deles, como na referência; antes os status ficavam embaixo do custo. A
 	# velocidade é o quarto, com a bota.
+	# Mudou em 20/12/2026, pedido do John: os status foram para a parte de baixo da carta, embaixo do custo;
+	# antes ficavam entre a imagem e o custo.
 	assert_gt(vida.get_global_rect().position.y, imagem.get_global_rect().position.y, "embaixo da imagem")
-	assert_lt(vida.get_global_rect().position.y, detalhe.get_global_rect().position.y, "acima do custo")
+	assert_gt(vida.get_global_rect().position.y, detalhe.get_global_rect().position.y, "embaixo do custo")
 	var formas := [IconeDaCarta.Forma.CORACAO, IconeDaCarta.Forma.ESPADA, IconeDaCarta.Forma.DEFESA,
 			IconeDaCarta.Forma.VELOCIDADE]
 	for k in 4:
@@ -1153,8 +1157,10 @@ func test_legivel_no_celular() -> void:
 	# Mudou em 16/12/2026, revisão do #280: a carta passou de 200 para 224 px (botões − e + de 64 x 56).
 	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): a carta em pé passou de 224 para
 	# 336 px.
+	# Mudou em 20/12/2026, pedido do John (sem Selecionar, retrato inteiro, lugares mais baixos): de 336 para
+	# 380 px.
 	assert_eq(carta.get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA), "a carta com a altura da constante")
-	assert_eq(PainelDoCastelo.ALTURA_DA_CARTA, 336)
+	assert_eq(PainelDoCastelo.ALTURA_DA_CARTA, 380)
 	assert_gte((carta.find_child("Nome", true, false) as Label).get_theme_font_size("font_size"), 32)
 	for nome in ["Detalhe", "Vida", "Ataque", "Defesa", "Velocidade"]:
 		assert_gte((carta.find_child(nome, true, false) as Label).get_theme_font_size("font_size"), 28, nome)

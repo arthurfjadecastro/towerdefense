@@ -3,7 +3,7 @@ extends PanelContainer
 ## O painel do castelo (GDD §5.1 e §13; #203). Arrumação no estilo da referência desde 19/12/2026, pedido do
 ## John (#284; `arte/referencias/painel-do-castelo/`): o cabeçalho com o castelo, o título e o X; as abas
 ## Treinar Unidades e Evoluir Castelo; na aba das tropas, "Unidades Disponíveis" com as cartas (imagem, quatro
-## atributos, custo, multiplicador e Selecionar), "Composição da Tropa" com o contador e os 10 lugares
+## atributos, custo e multiplicador; escolhe-se pelo toque), "Composição da Tropa" com o contador e os 10 lugares
 ## (`LugaresDaMontagem`), o resumo da tropa, a dica e Limpar, Repetir e Confirmar Tropa (antes "Treinar
 ## tropa"). O visual final (retratos, moldura, ícones) é o pedido de arte #300.
 ## A aba Evoluir Castelo (`Aba.EVOLUCOES`, #272) mostra as eras do castelo (`AbaDasEras`). Os presets saíram
@@ -51,19 +51,17 @@ const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## Os números dos quatro status da carta (#276; a velocidade desde 19/12/2026), cada um com o seu ícone.
 const TAMANHO_DOS_STATUS_DA_CARTA := 28
 ## A carta da tropa (#276, GDD §7.2), em pé desde a arrumação de 19/12/2026: a faixa do alto na cor do
-## tipo, com o emblema e o nome; a imagem da unidade; os quatro status; o custo; o multiplicador; Selecionar.
+## tipo, com o emblema e o nome; o retrato inteiro; o custo; o multiplicador; os quatro status embaixo de tudo
+## (pedido do John, 20/12/2026).
 const ALTURA_DA_FAIXA_DA_CARTA := 46
 const TAMANHO_DO_EMBLEMA := 38
-const TAMANHO_DA_IMAGEM_DA_CARTA := 80
+## Mudou em 20/12/2026, pedido do John: de 80 para 128, o retrato inteiro (128 px, em tamanho real).
+const TAMANHO_DA_IMAGEM_DA_CARTA := 128
 ## Pixels da arte em volta da figura, no recorte da imagem da carta.
 const FOLGA_DA_IMAGEM := 2
 ## Mudou em 19/12/2026, pedido do John (#300): de 24 para 32, o tamanho da arte dos ícones, que entra uma
 ## vez, sem reduzir (com 24 ficava o desenho por código). Vale para a carta, o resumo, a comida e o "i".
 const TAMANHO_DO_ICONE_DO_STATUS := 32
-## O Selecionar da carta: faz o mesmo que tocar na carta.
-const TEXTO_DO_SELECIONAR := "Selecionar"
-const ALTURA_DO_SELECIONAR := 48
-const TAMANHO_DO_SELECIONAR := 28
 const MARGEM_DE_DENTRO_DA_CARTA := 8
 ## O multiplicador da carta (#280): os botões − e + com o número entre eles, embaixo do custo. Pelo menos 64 x 56 de área
 ## de toque, para o dedo (revisão do #280); o número ocupa uma largura fixa, para a carta não mudar de jeito
@@ -148,7 +146,9 @@ const ALTURA_DO_BOTAO := 120
 ## o centro da carta.
 ## Mudou em 19/12/2026, pedido do John (arrumação): de 224 para 336, a carta em pé com a imagem, os quatro
 ## status, o custo, o multiplicador e o Selecionar, um embaixo do outro.
-const ALTURA_DA_CARTA := 336
+## Mudou em 20/12/2026, pedido do John: de 336 para 380, sem o Selecionar, com o retrato inteiro e os status
+## embaixo; o espaço veio dos lugares da composição, mais baixos.
+const ALTURA_DA_CARTA := 380
 const MARGEM := 6
 ## Mudou em 19/12/2026, pedido do John (arrumação): de 6 para 4, para o painel com mais faixas caber
 ## embaixo da barra do topo.
@@ -182,8 +182,6 @@ var _multiplicadores: Array[int] = []
 var _botoes_do_menos: Array[Button] = []
 var _botoes_do_mais: Array[Button] = []
 var _rotulos_do_multiplicador: Array[Label] = []
-## Por carta: o botão Selecionar (arrumação de 19/12/2026).
-var _botoes_selecionar: Array[Button] = []
 var _contador: Label
 ## Vida, ataque, defesa e velocidade do resumo da tropa.
 var _rotulos_do_resumo: Array[Label] = []
@@ -541,7 +539,6 @@ func _atualizar_a_carta(indice: int) -> void:
 	var carta := _botoes_das_cartas[indice]
 	var motivo := Composicao.motivo_de_nao_caber(_composicao.unidades, _cartas[indice], _saldo)
 	carta.disabled = motivo != &""
-	_botoes_selecionar[indice].disabled = carta.disabled
 	if motivo == _motivos_das_cartas[indice]:
 		return
 	_motivos_das_cartas[indice] = motivo
@@ -1034,22 +1031,15 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 		var numero := _rotulo_de_dentro(NOMES_DOS_STATUS[k], TAMANHO_DOS_STATUS_DA_CARTA, parte)
 		numero.autowrap_mode = TextServer.AUTOWRAP_OFF
 		rotulos.append(numero)
-	# O custo fica embaixo dos status (foi criado antes para ser o primeiro dos rótulos).
-	coluna.move_child(linha_do_custo, status.get_index() + 1)
-	# O multiplicador (#280), centrado, e o Selecionar embaixo de tudo.
+	# De cima para baixo, depois do retrato: o custo, o multiplicador (#280) e os status, embaixo de tudo
+	# (pedido do John, 20/12/2026). O custo foi criado antes para ser o primeiro dos rótulos.
+	coluna.move_child(linha_do_custo, status.get_index())
 	var linha_do_multiplicador := HBoxContainer.new()
 	linha_do_multiplicador.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	linha_do_multiplicador.alignment = BoxContainer.ALIGNMENT_CENTER
 	coluna.add_child(linha_do_multiplicador)
+	coluna.move_child(linha_do_multiplicador, status.get_index())
 	_montar_o_multiplicador(indice, linha_do_multiplicador, dono)
-	var selecionar := PecasDePainel.botao("SelecionarCarta%d" % indice, TEXTO_DO_SELECIONAR, ALTURA_DO_SELECIONAR,
-			TAMANHO_DO_SELECIONAR, coluna, dono)
-	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
-		var estilo: StyleBox = selecionar.get_theme_stylebox(estado, "Button").duplicate()
-		estilo.set_content_margin_all(MARGEM_DE_DENTRO_DO_MULTIPLICADOR)
-		selecionar.add_theme_stylebox_override(estado, estilo)
-	selecionar.pressed.connect(_ao_tocar_na_carta.bind(indice))
-	_botoes_selecionar.append(selecionar)
 	_rotulos_das_cartas.append(rotulos)
 	var evolucao := EvolucaoDaCarta.new(carta, indice, normal, dono, COR_DO_PRECO_SEM_OURO)
 	evolucao.tocada.connect(_abrir_a_janela.bind(indice))
