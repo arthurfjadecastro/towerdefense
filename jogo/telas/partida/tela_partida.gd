@@ -60,6 +60,7 @@ var _barra: BarraDoTopo
 var _retrato: RetratoDoHeroi
 ## O selo da era (pedido do John em 20/12/2026), no canto inferior direito: evolui a era num toque.
 var _selo_da_era: SeloDaEra
+var _selos_das_tropas: SelosDasTropas
 ## O card do chefe (#278), embaixo, no lugar dos outros painéis.
 var _card_do_chefe: CardDoChefe
 var _sinalizadores: Sinalizadores
@@ -261,6 +262,7 @@ func _process(delta: float) -> void:
 	_retrato.mostrar(_paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM)
 	_retrato.atualizar()
 	_selo_da_era.atualizar(_paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM)
+	_selos_das_tropas.atualizar(_paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM)
 	_card_do_chefe.atualizar()
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
@@ -484,6 +486,10 @@ func _montar_interface() -> void:
 	move_child(_selo_da_era, _retrato.get_index() + 1)
 	_selo_da_era.artes_das_eras = artes_das_eras
 	_selo_da_era.montar(partida, self)
+	_selos_das_tropas = SelosDasTropas.new()
+	add_child(_selos_das_tropas)
+	move_child(_selos_das_tropas, _selo_da_era.get_index() + 1)
+	_selos_das_tropas.montar(partida, _cartas, _selo_da_era, self)
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.desenho_de_torres.arte = arte_das_torres

@@ -2,15 +2,19 @@ class_name EvolucaoDaCarta
 extends RefCounted
 ## A evolução numa carta de tropa (#273, GDD §7.7): a seta com o preço no canto de cima à direita
 ## (só quando a era permite a próxima evolução; desligada e com o preço vermelho sem Ouro), a divisa no
-## canto de cima à esquerda (I, II: uma por evolução) e a borda da carta na cor do nível.
+## canto de cima à esquerda (I, II: uma por evolução) e a borda da carta na cor do nível. Com o Ouro, a seta
+## fica dourada, com o texto escuro e maior (pedido do John em 20/12/2026), como a seta do selo no HUD.
 
 ## O jogador tocou na seta ligada.
 signal tocada
 
 ## Pequena, no canto: o nome da carta, centrado, deixa os dois cantos de cima livres.
-const TAMANHO_DA_SETA := Vector2(92, 40)
-const TAMANHO_DO_TEXTO := 22
+## Mudou em 20/12/2026, pedido do John: de 92 × 40 com o texto 22 para 104 × 42 com o texto 28, logo abaixo
+## da faixa do nome (no canto do retrato), para não cobrir o nome da tropa.
+const TAMANHO_DA_SETA := Vector2(104, 42)
+const TAMANHO_DO_TEXTO := 28
 const MARGEM := 6
+const TOPO_DA_SETA := PainelDoCastelo.ALTURA_DA_FAIXA_DA_CARTA + MARGEM * 2
 ## A margem de dentro da seta (a do tema, 32 px, não caberia no canto).
 const MARGEM_DE_DENTRO := 4
 const DIVISAS := ["", "I", "II", "III"]
@@ -19,6 +23,10 @@ const CORES_DA_BORDA := [Color(0, 0, 0, 0), Color(0.72, 0.45, 0.2), Color(0.82, 
 const LARGURA_DA_BORDA := 5
 const COR_DA_DIVISA := Color(1.0, 0.84, 0.3)
 const TAMANHO_DA_DIVISA := 36
+## A seta ligada (o Ouro paga): o dourado do selo da era, com a borda e o texto escuros.
+const COR_DOURADA := Color(0.96, 0.77, 0.26)
+const COR_DA_BORDA_DOURADA := Color(0.48, 0.33, 0.08)
+const COR_DO_TEXTO_DOURADO := Color(0.16, 0.11, 0.03)
 
 var seta: Button
 var divisa: Label
@@ -45,9 +53,19 @@ func _init(carta: Button, indice: int, estilo: StyleBox, dono: Node, cor_sem_our
 	seta.unique_name_in_owner = true
 	seta.add_theme_font_size_override("font_size", TAMANHO_DO_TEXTO)
 	seta.add_theme_color_override("font_disabled_color", cor_sem_ouro)
+	for cor in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+		seta.add_theme_color_override(cor, COR_DO_TEXTO_DOURADO)
 	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
 		var estilo_da_seta: StyleBox = seta.get_theme_stylebox(estado, "Button").duplicate()
 		estilo_da_seta.set_content_margin_all(MARGEM_DE_DENTRO)
+		# Em pé, quase sem margem: o texto 28 ocupa a altura da seta.
+		estilo_da_seta.content_margin_top = 1
+		estilo_da_seta.content_margin_bottom = 1
+		if estado != &"disabled" and estilo_da_seta is StyleBoxFlat:
+			var dourado := estilo_da_seta as StyleBoxFlat
+			dourado.bg_color = COR_DOURADA.lightened(0.12) if estado == &"hover" else COR_DOURADA
+			dourado.border_color = COR_DA_BORDA_DOURADA
+			dourado.set_border_width_all(3)
 		seta.add_theme_stylebox_override(estado, estilo_da_seta)
 	seta.visible = false
 	seta.pressed.connect(_ao_tocar)
@@ -56,8 +74,8 @@ func _init(carta: Button, indice: int, estilo: StyleBox, dono: Node, cor_sem_our
 	seta.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	seta.offset_left = -TAMANHO_DA_SETA.x - MARGEM
 	seta.offset_right = -MARGEM
-	seta.offset_top = MARGEM
-	seta.offset_bottom = MARGEM + TAMANHO_DA_SETA.y
+	seta.offset_top = TOPO_DA_SETA
+	seta.offset_bottom = TOPO_DA_SETA + TAMANHO_DA_SETA.y
 	divisa = Label.new()
 	divisa.name = "DivisaDaCarta%d" % indice
 	divisa.unique_name_in_owner = true
@@ -74,7 +92,7 @@ func _init(carta: Button, indice: int, estilo: StyleBox, dono: Node, cor_sem_our
 	divisa.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	divisa.offset_left = -TAMANHO_DA_SETA.x - MARGEM
 	divisa.offset_right = -MARGEM * 2
-	divisa.offset_top = MARGEM + TAMANHO_DA_SETA.y + 4
+	divisa.offset_top = TOPO_DA_SETA + TAMANHO_DA_SETA.y + 4
 	divisa.offset_bottom = divisa.offset_top + TAMANHO_DA_SETA.y + 8
 
 

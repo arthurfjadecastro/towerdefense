@@ -56,6 +56,30 @@ func test_com_a_era_a_seta_mostra_o_preco() -> void:
 	assert_eq(_seta(0).text, "▲ 130")
 
 
+## Mudou em 20/12/2026, pedido do John: com o Ouro, a seta fica dourada, com o texto escuro e maior.
+func test_com_ouro_a_seta_e_dourada_e_maior() -> void:
+	_painel.mostrar_evolucao_da_carta(0, 0, 130, Recusa.NENHUMA, _evoluida(_fichas[0], 115.0, 11.5, 84))
+	var fundo := _seta(0).get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(fundo.bg_color, EvolucaoDaCarta.COR_DOURADA)
+	assert_eq(_seta(0).get_theme_color("font_color"), EvolucaoDaCarta.COR_DO_TEXTO_DOURADO)
+	assert_eq(_seta(0).get_theme_font_size("font_size"), 28)
+
+
+func test_sem_ouro_a_seta_nao_e_dourada() -> void:
+	_painel.mostrar_evolucao_da_carta(0, 0, 130, Recusa.SEM_OURO, _evoluida(_fichas[0], 115.0, 11.5, 84))
+	var fundo := _seta(0).get_theme_stylebox("disabled") as StyleBoxFlat
+	assert_ne(fundo.bg_color, EvolucaoDaCarta.COR_DOURADA)
+
+
+func test_a_seta_cabe_no_canto_da_carta() -> void:
+	_painel.mostrar_evolucao_da_carta(0, 0, 220, Recusa.NENHUMA, _evoluida(_fichas[0], 115.0, 11.5, 84))
+	await wait_process_frames(1)
+	var carta := _seta(0).get_parent() as Control
+	assert_true(carta.get_global_rect().encloses(_seta(0).get_global_rect()))
+	assert_lte(_seta(0).get_minimum_size().x, EvolucaoDaCarta.TAMANHO_DA_SETA.x + 0.5, "o texto cabe na largura da seta")
+	assert_lte(_seta(0).get_minimum_size().y, EvolucaoDaCarta.TAMANHO_DA_SETA.y + 0.5, "e na altura")
+
+
 func test_sem_ouro_o_preco_fica_vermelho_e_a_seta_desligada() -> void:
 	_painel.mostrar_evolucao_da_carta(0, 0, 130, Recusa.SEM_OURO, _evoluida(_fichas[0], 115.0, 11.5, 84))
 	assert_true(_seta(0).visible)
