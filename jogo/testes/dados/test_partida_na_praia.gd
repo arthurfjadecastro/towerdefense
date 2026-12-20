@@ -454,7 +454,11 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# Mudou em 18/12/2026, pedido de John (cada torre com um papel: a de flechas caça o mais forte, com +40% de dano e o raio que era da catapulta; a catapulta com área −25% e o raio que era da torre de flechas): a torre evoluída alcança mais e fere mais; passo, antes 1418, depois 1846; abates, antes 6,
 	# depois 23; dano da torre, antes 936,5, depois 3012,1; chegadas por rota, antes "0, 24, 0", depois
 	# "0, 12, 8". Vidas (0) não mudam.
-	assert_eq(a.relogio.passo, 1846)
+	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento): torre de flechas sem os 20% do
+	# `ataque_da_torre` e inimigos 2% mais fortes por onda; a torre fere menos e a derrota vem antes; passo,
+	# antes 1846, depois 1836; abates, antes 23, depois 15; dano da torre, antes 3012,1, depois 2214,2;
+	# chegadas por rota, antes "0, 12, 8", depois "0, 18, 5". Vidas (0) não mudam.
+	assert_eq(a.relogio.passo, 1836)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -468,11 +472,11 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# dia foram desfeitos), inimigos 2% mais fortes por onda (antes 3%) e Comida do abate +5% por onda a
 	# partir da 4ª.
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
-	assert_eq(a.registro.abates, 23)
+	assert_eq(a.registro.abates, 15)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 3012.1")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 12, 8")
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2214.2")
+	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

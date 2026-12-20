@@ -62,7 +62,9 @@ func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	# antes 10,0 s, depois 7,0 s.
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): antes 7,0 s, depois 6,0 s.
 	# Mudou em 18/12/2026, pedido de John (cada torre com um papel: a de flechas caça o mais forte, com +40% de dano e o raio que era da catapulta; a catapulta com área −25% e o raio que era da torre de flechas): antes 6,0 s, depois 4,0 s (dentro da meta).
-	_meta_a_refazer(tempo, 4.0, "3 a 4 s", 202)
+	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: torre de flechas sem os 20% do
+	# `ataque_da_torre`): antes 4,0 s, depois 5,0 s.
+	_meta_a_refazer(tempo, 5.0, "3 a 4 s", 202)
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:

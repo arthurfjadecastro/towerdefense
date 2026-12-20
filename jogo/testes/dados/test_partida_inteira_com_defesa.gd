@@ -540,11 +540,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 20/12/2026, pedido do John: arqueiro com defesa 15 (antes 0). Os arqueiros vivem mais e
 	# abatem mais: continua vitória com as 10 ondas e 20 vidas; passo, antes 10531, depois 10490; abates por
 	# fonte, antes "112, 338, 0, 298", depois "104, 348, 0, 296". Herói, quedas e evoluções não mudam.
+	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento): torre de flechas sem os 20% do
+	# `ataque_da_torre` e inimigos 2% mais fortes por onda (antes 0%). As tropas abatem mais e a torre menos:
+	# continua vitória com as 10 ondas e 20 vidas; passo, antes 10490, depois 10671; abates por fonte, antes
+	# "104, 348, 0, 296", depois "128, 349, 0, 271". Herói, quedas e evoluções não mudam.
 	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 10490)
+	assert_eq(r.passos, 10671)
 	assert_eq(p.vidas, 20)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "104, 348, 0, 296")
+	assert_eq(r.valor_de("abates por fonte"), "128, 349, 0, 271")
 	assert_eq(r.abates_do_heroi, 0)
 	assert_eq(r.quedas_do_heroi, 0)
 	assert_eq(r.valor_de("vidas perdidas por onda"), "")

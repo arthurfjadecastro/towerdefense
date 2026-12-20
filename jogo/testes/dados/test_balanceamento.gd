@@ -98,7 +98,9 @@ func test_o_balanceamento_do_jogo() -> void:
 	assert_eq(b.ouro_do_abate, 1.0)
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): ataque da torre antes 1,0,
 	# depois 1,2 (vale para a torre de flechas e a catapulta).
-	assert_almost_eq(b.ataque_da_torre, 1.2, 0.0001)
+	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: as torres davam 40% do dano): antes 1,2,
+	# depois 1,0; a torre de flechas perde os 20% e a ficha da catapulta sobe 20% (o dano dela não muda).
+	assert_almost_eq(b.ataque_da_torre, 1.0, 0.0001)
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"raio_da_torre", "custo_da_torre"]:
