@@ -497,6 +497,7 @@ renda_de_comida_por_segundo = 0
 renda_de_ouro_por_segundo = 0
 retorno_por_unidade_morta = 0.25
 aumento_por_onda = 0.0
+ganho_por_evolucao_de_tropa = 0.25
 primeira_onda_do_aumento_de_comida = 7
 aumento_de_comida_por_onda = 0.05
 extra_da_antecipacao = 0.1
