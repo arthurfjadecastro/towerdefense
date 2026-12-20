@@ -119,11 +119,12 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	# depois 24, 0 e 30.
 	# Mudou em 19/12/2026, pedido do John (arrumação do painel no estilo da referência, #284): mais a velocidade, com uma casa
 	# (1,69, 1,69 e 2,73 aparecem como 1,7, 1,7 e 2,7).
+	# Mudou em 20/12/2026, pedido do John: o arqueiro ganha defesa; Def antes 0, depois 15.
 	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 180 · Atq 15 · Def 24 · Vel 1,7")
-	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 8 · Def 0 · Vel 1,7")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 81 · Atq 8 · Def 15 · Vel 1,7")
 	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 256 · Atq 17 · Def 30 · Vel 2,7")
 	for i in 3:
-		var numeros := [[180, 15, 24], [81, 8, 0], [256, 17, 30]][i] as Array
+		var numeros := [[180, 15, 24], [81, 8, 15], [256, 17, 30]][i] as Array
 		assert_eq(_status(i), PackedStringArray([str(numeros[0]), str(numeros[1]), str(numeros[2])]), "carta %d" % i)
 
 

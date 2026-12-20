@@ -117,8 +117,10 @@ func test_a_defesa_de_ninguem_mudou() -> void:
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): na ficha de cada
 	# tropa (o multiplicador do balanceamento pegaria o Heitor também); infantaria antes 20, depois 24;
 	# cavalaria antes 25, depois 30; o arqueiro tem 0 e fica 0.
+	# Mudou em 20/12/2026, pedido do John: o arqueiro ganha defesa (a evolução, que multiplica a defesa,
+	# não lhe dava nenhuma); antes 0, depois 15.
 	var esperado := {
-		&"infantaria": 24.0, &"arqueiro": 0.0, &"cavalaria": 30.0,
+		&"infantaria": 24.0, &"arqueiro": 15.0, &"cavalaria": 30.0,
 		&"fraco_infantaria_1": 10.0, &"fraco_infantaria_2": 25.0, &"fraco_infantaria_3": 40.0,
 		&"fraco_arqueiro_1": 0.0, &"fraco_arqueiro_2": 10.0, &"fraco_arqueiro_3": 20.0,
 		&"fraco_cavalaria_1": 15.0, &"fraco_cavalaria_2": 30.0, &"fraco_cavalaria_3": 45.0,

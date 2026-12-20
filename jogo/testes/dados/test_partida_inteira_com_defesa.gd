@@ -537,11 +537,14 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# com as 10 ondas e 20 vidas; abates por fonte, antes "78, 115, 0, 152", depois "112, 338, 0, 298";
 	# abates do herói, antes 11, depois 0; quedas do herói, antes 1, depois 0; vidas perdidas por onda,
 	# antes 3 na onda 5, 10 na 6 e 7 na 7, depois nenhuma. Evoluções de torre (6) não mudam.
+	# Mudou em 20/12/2026, pedido do John: arqueiro com defesa 15 (antes 0). Os arqueiros vivem mais e
+	# abatem mais: continua vitória com as 10 ondas e 20 vidas; passo, antes 10531, depois 10490; abates por
+	# fonte, antes "112, 338, 0, 298", depois "104, 348, 0, 296". Herói, quedas e evoluções não mudam.
 	assert_eq(r.resultado, Partida.Estado.VITORIA)
-	assert_eq(r.passos, 10531)
+	assert_eq(r.passos, 10490)
 	assert_eq(p.vidas, 20)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "112, 338, 0, 298")
+	assert_eq(r.valor_de("abates por fonte"), "104, 348, 0, 296")
 	assert_eq(r.abates_do_heroi, 0)
 	assert_eq(r.quedas_do_heroi, 0)
 	assert_eq(r.valor_de("vidas perdidas por onda"), "")

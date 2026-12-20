@@ -86,7 +86,8 @@ func test_m6_caso_base_mata_uma_infantaria_em_18_a_22_s() -> void:
 func test_m7_caso_base_mata_um_arqueiro_em_7_a_9_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"arqueiro"))
 	# Mudou no #209: caso base com +25% de ataque e arqueiro com −10% de vida; antes 8 s, depois 6 s.
-	_meta_a_refazer(tempo, 6.0, "7 a 9 s", 209)
+	# Mudou em 20/12/2026, pedido do John: arqueiro com defesa 15 (antes 0); antes 6 s, depois 7 s.
+	_meta_a_refazer(tempo, 7.0, "7 a 9 s", 209)
 
 
 ## Meta M8: o caso base mata uma cavalaria em 30 a 36 s. Suspensa no #209.
