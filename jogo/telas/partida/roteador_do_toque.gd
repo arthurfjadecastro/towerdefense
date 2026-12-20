@@ -18,6 +18,10 @@ extends RefCounted
 ## 5. o corpo do castelo, só a caixa dele na tela: abre o painel, o que tira a seleção de tropa, se
 ##    houver (#225, decisão #216). Em pausa tática ou com a partida encerrada não abre, e a seleção fica;
 ## 6. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).
+## Com o herói selecionado (pedido do John em 20/12/2026), o segundo toque é sempre movimento: o toque
+## no próprio herói tira a seleção, o num inimigo (onde a mira mostra as espadas) é ataque, e o resto
+## segue o passo 4 mesmo perto de outra tropa, de um ponto de torre ou de uma torre, onde ele pode
+## andar (na área de movimento, fora do corpo do castelo); fora dela, o toque segue a ordem de sempre.
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -45,6 +49,18 @@ func tocar(ponto_da_tela: Vector2) -> int:
 	# As consultas não têm efeito: quem age é só um, uma vez.
 	var da_tropa := _selecao.distancia_ate_a_tropa_tocada(ponto_da_tela)
 	var da_torre := _torres.distancia_ate_a_torre_tocada(ponto_da_tela)
+	if _heroi_selecionado():
+		var heroi := _selecao.tropa
+		if da_tropa < INF and _selecao.tropa_tocada(ponto_da_tela) == heroi:
+			_selecao.tocar_na_tropa(ponto_da_tela)
+			return heroi
+		if _selecao.distancia_ate_o_inimigo_tocado(ponto_da_tela) < INF:
+			_selecao.atacar(_selecao.inimigo_tocado(ponto_da_tela))
+			return 0
+		# Onde o herói pode andar, nem outra tropa nem a torre pegam o toque: cai no passo 4.
+		if _pode_andar_ate(ponto_da_tela):
+			da_tropa = INF
+			da_torre = INF
 	# Tocar numa tropa continua sendo selecionar, mesmo com um inimigo em cima dela (na luta).
 	if _selecao.tem_selecao() and da_tropa == INF:
 		var do_inimigo := _selecao.distancia_ate_o_inimigo_tocado(ponto_da_tela)
@@ -95,3 +111,18 @@ func _e_chefe(id_do_inimigo: int) -> bool:
 		if inimigo.id == id_do_inimigo:
 			return inimigo.ficha.chefe
 	return false
+
+
+## A seleção é o herói: o segundo toque dele é movimento.
+func _heroi_selecionado() -> bool:
+	if not _selecao.tem_selecao():
+		return false
+	var tropa := _partida.tropas.por_id(_selecao.tropa)
+	return tropa != null and tropa.e_heroi()
+
+
+## O ponto da tela cai na área de movimento, fora do corpo do castelo: dá ordem de andar (passo 4).
+func _pode_andar_ate(ponto_da_tela: Vector2) -> bool:
+	if _vista.castelo_na_tela(ponto_da_tela):
+		return false
+	return _vista.esta_na_area_de_movimento(_vista.no_mapa(ponto_da_tela), _partida.mapa)
