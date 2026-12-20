@@ -328,7 +328,7 @@ func _toques(altura: int, fase: FichaFase) -> Dictionary:
 	for ponto_da_tela in [tela.vista.centro_da_torre_na_tela(tela.partida.torres.no_ponto(1)),
 			tela.vista.na_tela(fase.pontos_de_torre[1])]:
 		tela.tocar_no_mapa(ponto_da_tela)
-		construida.append(tela._torres._ponto if tela.get_node("%CardDaTorre").visible else -1)
+		construida.append(tela._torres._ponto if tela.get_node("%BalaoDaTorre").visible else -1)
 		tela._torres.fechar()
 	resultado["torre construída"] = construida
 	ToqueDireto.tocar_no_castelo(tela)

@@ -96,7 +96,7 @@ func _esta_aberto(qual: PainelAberto) -> bool:
 		PainelAberto.CASTELO:
 			return _castelo.painel.visible
 		PainelAberto.CARD_DA_TORRE:
-			return _torres.card.visible
+			return _torres.aberto_na_tela()
 		PainelAberto.ONDA:
 			return _painel_da_onda.visible
 		PainelAberto.CHEFE:

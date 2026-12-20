@@ -255,9 +255,11 @@ func test_em_pausa_tatica_comprar_a_forca_nao_evolui_uma_torre_construida() -> v
 	var ouro := tela.partida.economia.ouro
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]))
-	assert_true(_card(tela).visible)
-	assert_true(_botao(tela, "BotaoComprarTorre").disabled)
-	_botao(tela, "BotaoComprarTorre").pressed.emit()
+	# Desde 20/12/2026 (pedido do John) a torre construída abre o balão, não o card.
+	assert_true((tela.get_node("%BalaoDaTorre") as Control).visible)
+	assert_true(_botao(tela, "BotaoEvoluirTorre").disabled)
+	assert_eq(tela.get_node("%MotivoDoBalao").text, "Em pausa tática")
+	_botao(tela, "BotaoEvoluirTorre").pressed.emit()
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 0)
 	assert_eq(tela.partida.economia.ouro, ouro)
 

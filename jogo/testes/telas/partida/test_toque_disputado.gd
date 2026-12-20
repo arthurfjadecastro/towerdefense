@@ -84,12 +84,17 @@ func _torre_pega(tela: TelaPartida, ponto: int, toque: Vector2) -> bool:
 	return tela.vista.ponto_de_torre_em(tela.vista.no_mapa(toque)) == ponto
 
 
+## O card do ponto vazio ou, desde 20/12/2026 (pedido do John), o balão da torre construída.
 func _card_aberto(tela: TelaPartida) -> bool:
-	return (tela.get_node("%CardDaTorre") as Control).visible
+	return (tela.get_node("%CardDaTorre") as Control).visible or (tela.get_node("%BalaoDaTorre") as Control).visible
 
 
+## O card fecha pelo Fechar; o balão, que não tem botão de fechar, pelo mesmo caminho do toque fora dele.
 func _fechar_o_card(tela: TelaPartida) -> void:
-	tela.get_node("%BotaoFecharCard").pressed.emit()
+	if (tela.get_node("%CardDaTorre") as Control).visible:
+		tela.get_node("%BotaoFecharCard").pressed.emit()
+	else:
+		tela._torres.fechar()
 
 
 func _ordens(tela: TelaPartida) -> int:

@@ -50,6 +50,13 @@ func _comprar(tela: TelaPartida) -> void:
 	(_no(tela, "BotaoComprarTorre") as Button).pressed.emit()
 
 
+## Evoluir pelo balão da torre do `ponto` (pedido do John em 20/12/2026), abrindo-o antes se preciso.
+func _evoluir(tela: TelaPartida, ponto := PONTO_1) -> void:
+	if not (_no(tela, "BalaoDaTorre") as Control).visible:
+		_tocar_ponto(tela, ponto)
+	(_no(tela, "BotaoEvoluirTorre") as Button).pressed.emit()
+
+
 func _construir_catapulta(tela: TelaPartida, ponto := PONTO_1) -> void:
 	_tocar_ponto(tela, ponto)
 	_escolher(tela, 1)
@@ -91,27 +98,30 @@ func test_comprar_com_a_catapulta_escolhida_constroi_a_catapulta() -> void:
 	var torre := tela.partida.torres.no_ponto(0)
 	assert_eq(torre.ficha, tela.partida.fase.outras_torres[0])
 	assert_eq(tela.partida.comandos.back().dados, { "ponto": 0, "tipo": 1 })
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir catapulta")
-	assert_eq(_texto(tela, "TextoDoCard"),
+	# Mudou em 20/12/2026, pedido do John: construída, o card fecha; a evolução fica no balão.
+	assert_false(_no(tela, "CardDaTorre").visible)
+	_tocar_ponto(tela, PONTO_0)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Catapulta · Nível 1")
+	assert_eq(_texto(tela, "TextoDoBalao"),
 			"Dano em área: 10 para 12 (área 1,5 para 1,75)\nRaio: 10,5 para 11,25\nIntervalo: 2,5 s para 2,3 s")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir · 225 de Ouro")
-	assert_eq(_no(tela, "EscolhaDaTorre").modulate.a, 0.0, "a escolha some na torre construída")
+	assert_eq(_texto(tela, "BotaoEvoluirTorre"), "Evoluir · 225 de Ouro")
 
 
 func test_a_segunda_evolucao_da_catapulta_mostra_as_duas_pedras_e_exige_a_fortificacao() -> void:
 	var tela := await _montar()
 	tela.partida.economia.ouro = 5000
 	_construir_catapulta(tela)
-	_comprar(tela)
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir catapulta")
-	assert_eq(_texto(tela, "TextoDoCard"),
+	_evoluir(tela)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Catapulta · Nível 2")
+	assert_eq(_texto(tela, "TextoDoBalao"),
 			"Dano em área: 12 para 14 (área 1,75 para 2)\nRaio: 11,25 para 12\nIntervalo: 2,3 s para 2,1 s; pedras: 1 para 2")
-	assert_eq(_texto(tela, "MotivoDoCard"), "Exige Fortificação")
+	assert_eq(_texto(tela, "MotivoDoBalao"), "Exige Fortificação")
 	tela.partida.era = 2
 	tela._process(0.0)
-	_comprar(tela)
-	assert_eq(_texto(tela, "TituloDoCard"), "Catapulta no nível máximo")
-	assert_eq(_texto(tela, "TextoDoCard"), "Dano 14 em área de raio 2\n2 pedras a cada 2,1 s\nRaio 12 (não alcança a menos de 3,5)")
+	_evoluir(tela)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Catapulta · Nível 3")
+	assert_eq(_texto(tela, "MotivoDoBalao"), "Nível máximo")
+	assert_eq(_texto(tela, "TextoDoBalao"), "Dano 14 em área de raio 2\n2 pedras a cada 2,1 s\nRaio 12 (não alcança a menos de 3,5)")
 
 
 func test_outro_ponto_vazio_volta_para_a_torre_de_flechas() -> void:
@@ -231,12 +241,12 @@ func test_cada_nivel_usa_a_catapulta_do_seu_nivel() -> void:
 	var desenho := tela.desenho_de_catapultas
 	assert_eq(desenho.arte.niveis(), 3)
 	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[0])
-	_comprar(tela)
+	_evoluir(tela)
 	tela._process(0.0)
 	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[1])
 	tela.partida.era = 2
 	tela._process(0.0)
-	_comprar(tela)
+	_evoluir(tela)
 	tela._process(0.0)
 	assert_eq(desenho.sprite_da_catapulta(0).texture, desenho.arte.paradas[2])
 	assert_ne(desenho.arte.paradas[0], desenho.arte.paradas[2])

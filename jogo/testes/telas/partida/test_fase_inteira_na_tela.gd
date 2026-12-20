@@ -352,12 +352,18 @@ func _amostrar_as_torres(tela: TelaPartida, j: Jogo) -> void:
 			j.torres_sem_toque.append("ponto %d no passo %d" % [torre.ponto, passo])
 
 
-## Toca no ponto de torre, compra no card (construir ou evoluir) e fecha o card.
+## Toca no ponto de torre e compra: no ponto vazio, Selecionar no card, que fecha sozinho; na torre
+## construída, Evoluir no balão dela (pedido do John em 20/12/2026), que fecha como o toque fora dele.
 func _comprar_no_card(tela: TelaPartida, indice: int) -> void:
 	await _clicar(tela, _toque_na_torre(tela, indice))
-	assert_true(_visivel(tela, "CardDaTorre"), "o card do ponto %d abriu" % indice)
-	_apertar(tela, "BotaoComprarTorre")
-	_apertar(tela, "BotaoFecharCard")
+	if tela.partida.torres.no_ponto(indice) == null:
+		assert_true(_visivel(tela, "CardDaTorre"), "o card do ponto %d abriu" % indice)
+		_apertar(tela, "BotaoComprarTorre")
+		assert_false(_visivel(tela, "CardDaTorre"), "construída, o card do ponto %d fechou" % indice)
+		return
+	assert_true(_visivel(tela, "BalaoDaTorre"), "o balão da torre %d abriu" % indice)
+	_apertar(tela, "BotaoEvoluirTorre")
+	tela._torres.fechar()
 
 
 ## A primeira torre (300 dos 500 de Ouro); nas rotas A e B, 3 infantarias na frente e 2 arqueiros atrás
