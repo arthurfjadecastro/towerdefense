@@ -59,17 +59,22 @@ func test_a_tropa_no_portao_segura_o_inimigo_da_rota_2_dentro_do_circulo() -> vo
 	# do portão (fora do alcance da tropa): ele para e a toma como presa. Anda 0,05 u por passo rumo
 	# a ela, parada no lugar: na decisão da 641 está em (3;0), a 3 u do portão, ao alcance; a mais
 	# próxima, ela mesma (a 2,5 u; a outra a 3,5 u), o bloqueia ali. O s fica em 31,5.
+	# Mudou em 21/12/2026, pedido do John ("se alguma tropa está sendo atacada, por qualquer combatente
+	# inimigo, toda a tropa deve se movimentar para defender"): quem tem de presa uma unidade da tropa é
+	# alcançado por ela a até 8 u. Antes, bloqueado na 641, em (3;0); depois, logo na decisão seguinte, a
+	# 632, onde ele está, em (3,45;0), pela própria presa, a mais próxima.
 	var presa := tropa.unidades[0]
 	Ajuda.rodar(partida, 630)
 	assert_eq(inimigo.presa, 0)
 	Ajuda.rodar(partida, 1)
 	assert_eq(inimigo.presa, presa.id, "chamada 631")
-	Ajuda.rodar(partida, 9)
-	assert_eq(inimigo.bloqueador, 0, "livre até a chamada 640")
+	assert_eq(inimigo.bloqueador, 0, "livre até a chamada 631")
 	Ajuda.rodar(partida, 1)
-	assert_eq(inimigo.bloqueador, presa.id, "bloqueado na chamada 641")
+	assert_eq(inimigo.bloqueador, presa.id, "bloqueado na chamada 632")
 	assert_almost_eq(inimigo.s, 31.5, 0.0001)
-	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(3, 0))
+	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(3.45, 0))
+	Ajuda.rodar(partida, 100)
+	Ajuda.assert_vetor(self, Ajuda.ponto_do(partida, inimigo), Vector2(3.45, 0))
 	assert_eq(partida.vidas, 20)
 
 
@@ -83,23 +88,27 @@ func test_duas_infantarias_no_portao_seguram_um_inimigo_de_cada_rota() -> void:
 	# chega a s = 22, (0,-3), a 3 u do portão a pé. O da rota 0 é o mais avançado (falta 3 u, contra
 	# 3,5 u do outro, cujo s ficou em 31,5) e escolhe primeiro: as duas estão a √9,25 dele, fica a de
 	# menor id. O da rota 2 fica com a outra, a única livre (a 3,5 u).
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u): o da rota 2 é bloqueado já na 12, em (3,45;0), pela presa, a mais próxima; na 21
+	# o da rota 0 fica com a outra, a única livre. Antes, os dois na 21: o da rota 0 com a 1ª, o da rota 2 com
+	# a 2ª, em (3;0).
 	Ajuda.rodar(partida, 10)
 	assert_eq(da_rota_2.presa, 0)
 	Ajuda.rodar(partida, 1)
 	assert_eq(da_rota_2.presa, tropa.unidades[0].id, "chamada 11")
-	Ajuda.rodar(partida, 9)
-	assert_eq(da_rota_0.bloqueador, 0)
-	assert_eq(da_rota_2.bloqueador, 0)
 	Ajuda.rodar(partida, 1)
-	assert_eq(da_rota_0.bloqueador, tropa.unidades[0].id, "rota 0 bloqueada na 21")
-	assert_eq(da_rota_2.bloqueador, tropa.unidades[1].id, "rota 2 bloqueada na 21")
+	assert_eq(da_rota_2.bloqueador, tropa.unidades[0].id, "rota 2 bloqueada na 12")
+	Ajuda.rodar(partida, 8)
+	assert_eq(da_rota_0.bloqueador, 0)
+	Ajuda.rodar(partida, 1)
+	assert_eq(da_rota_0.bloqueador, tropa.unidades[1].id, "rota 0 bloqueada na 21")
 	var s_0 := da_rota_0.s
 	var s_2 := da_rota_2.s
 	Ajuda.rodar(partida, 100)
 	assert_eq(da_rota_0.s, s_0)
 	assert_eq(da_rota_2.s, s_2)
 	assert_lte(Ajuda.ponto_do(partida, da_rota_0).length(), 3.0 + Mapa.FOLGA_DO_ALCANCE)
-	assert_lte(Ajuda.ponto_do(partida, da_rota_2).length(), 3.0 + Mapa.FOLGA_DO_ALCANCE)
+	assert_lte(Ajuda.ponto_do(partida, da_rota_2).length(), 3.45 + Mapa.FOLGA_DO_ALCANCE)
 	assert_eq(partida.vidas, 20)
 	assert_eq(tropa.unidades.size(), 2)
 

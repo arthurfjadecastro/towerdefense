@@ -123,7 +123,9 @@ func test_as_vagas_da_praia() -> void:
 ## o bloqueado a até 8 u, `FichaFase.alcance_da_ajuda`): antes, só a tropa da vaga 3 batia; depois, as das
 ## vagas 0, 4 e 5, ali perto, também batem (nenhuma apanha), e a da frente sobra inteira. As das vagas 1 e 2,
 ## mais longe, seguem paradas.
-func test_as_tropas_perto_ajudam_a_da_frente_do_meio_contra_a_infantaria_que_desce_pelo_meio() -> void:
+## Mudou de novo em 21/12/2026, pedido do John (a tropa atacada defende: quem ataca uma unidade dela é alcançado
+## a até 8 u): as das vagas 1 e 2 também batem; antes, paradas.
+func test_todas_as_tropas_do_portao_lutam_contra_a_infantaria_que_desce_pelo_meio() -> void:
 	var partida := _esperando(6)
 	var rota_b := partida.mapa.rotas[1]
 	var inimigos: Array[Inimigo] = []
@@ -158,10 +160,7 @@ func test_as_tropas_perto_ajudam_a_da_frente_do_meio_contra_a_infantaria_que_des
 	assert_true(inimigos.all(func(i: Inimigo) -> bool: return i.vida <= 0.0), "os cinco morrem")
 	assert_eq(partida.vidas, vidas_do_castelo, "nenhuma vida perdida")
 	for vaga in golpes_por_vaga:
-		if vaga in [0, 3, 4, 5]:
-			assert_gt(golpes_por_vaga[vaga], 0, "a tropa da vaga %d bate" % vaga)
-		else:
-			assert_eq(golpes_por_vaga[vaga], 0, "a tropa da vaga %d não dá golpe" % vaga)
+		assert_gt(golpes_por_vaga[vaga], 0, "a tropa da vaga %d bate" % vaga)
 		if vaga != 3:
 			assert_eq(apanharam_por_vaga[vaga], 0, "a tropa da vaga %d não apanha" % vaga)
 	var da_frente := partida.tropas.em_campo.filter(func(t: Tropa) -> bool: return t.vaga == 3)

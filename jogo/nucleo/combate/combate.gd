@@ -39,7 +39,7 @@ func _init(mapa: Mapa, fase: FichaFase, economia: Economia, registro: Registro, 
 func decidir_bloqueios(tropas: Tropas, inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 	_soltar_pendurados(inimigos, indices)
 	var medidas := _medir(tropas, inimigos, indices.inimigo_por_id)
-	_bloquear_livres(medidas, indices.inimigo_por_id)
+	_bloquear_livres(medidas, indices.inimigo_por_id, indices.unidade_por_id)
 	_distribuir_ajuda(medidas, inimigos)
 	_presas.escolher(medidas, indices.unidade_por_id, inimigos)
 	_arqueiros.mirar(medidas, inimigos, indices.unidade_por_id, tropas)
@@ -103,7 +103,10 @@ static func _alvos_primeiro(livres: Array[Inimigo], alvos: Dictionary) -> Array[
 ## bloqueado para de andar já neste passo, mesmo com o bloqueador longe. O inimigo com presa
 ## continua livre até aqui: quem o alcança o bloqueia, e o alcance de quem saiu do caminho vale pela
 ## posição real dele e pelo caminho a pé (`MedidasDoPasso`).
-func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
+## Desde 21/12/2026, pedido do John ("se alguma tropa está sendo atacada, por qualquer combatente inimigo, toda
+## a tropa deve se movimentar para defender"): o que tem de presa uma unidade de uma tropa é alcançado pelas
+## aptas dela a até `FichaFase.alcance_da_ajuda`, se for maior que o raio (`unidade_por_id`: o índice do passo).
+func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary, unidade_por_id: Dictionary) -> void:
 	var grupos := medidas.grupos
 	var n := grupos.size()
 	if n == 0:
@@ -111,19 +114,24 @@ func _bloquear_livres(medidas: MedidasDoPasso, por_id: Dictionary) -> void:
 	for j in medidas.livres.size():
 		var inimigo := medidas.livres[j]
 		var ponto := _mapa.ponto_do(inimigo)
+		var presa: Unidade = unidade_por_id.get(inimigo.presa)
+		var tropa_atacada := presa.tropa if presa != null else 0
 		var escolhida: Unidade = null
 		var menor := INF
 		for i in n:
 			var grupo := grupos[i]
-			if grupo.aptas.is_empty() or medidas.minimos[j * n + i] > grupo.raio_das_aptas + Mapa.FOLGA_DO_ALCANCE:
+			var defende := grupo.tropa.id == tropa_atacada
+			var raio := maxf(grupo.raio_das_aptas, _fase.alcance_da_ajuda) if defende else grupo.raio_das_aptas
+			if grupo.aptas.is_empty() or medidas.minimos[j * n + i] > raio + Mapa.FOLGA_DO_ALCANCE:
 				continue
-			if not medidas.ao_alcance(j, i, grupo.raio_das_aptas):
+			if not medidas.ao_alcance(j, i, raio):
 				continue
 			for unidade in grupo.aptas:
 				# Quem já foi escolhida neste passo não está mais livre.
 				if _e_bloqueadora(unidade, por_id):
 					continue
-				if unidade.ficha.raio < grupo.raio_das_aptas and not medidas.ao_alcance(j, i, unidade.ficha.raio):
+				var raio_da_unidade := maxf(unidade.ficha.raio, _fase.alcance_da_ajuda) if defende else unidade.ficha.raio
+				if raio_da_unidade < raio and not medidas.ao_alcance(j, i, raio_da_unidade):
 					continue
 				var distancia := unidade.pos.distance_to(ponto)
 				if distancia < menor or (distancia == menor and _vem_antes(unidade, escolhida)):

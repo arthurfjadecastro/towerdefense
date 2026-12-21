@@ -592,9 +592,12 @@ func test_o_inimigo_bloqueado_fora_do_caminho_por_unidade_dela_volta_a_rota_depo
 	# unidades de velocidade 0 não saem do lugar, e a tropa não anda: fica em marcha). Na 61 ele
 	# fica livre e sem presa e volta em linha reta ao ponto do caminho, 2 u: chega lá na 100 e volta
 	# ao caminho; da 101 em diante segue a rota, 0,05 por passo, passando pelas unidades dela.
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): para só o revide valer, a tropa fica parada em s = 18, a 14 u das
+	# unidades (antes s = 10). O resto da cena não muda.
 	var parada := Fabrica.infantaria()
 	parada.velocidade = 0.0
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada, parada])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 18.0, [parada, parada])
 	var primeira := tropa.unidades[0]
 	primeira.pos = Vector2(0, -21)
 	tropa.unidades[1].pos = Vector2(0.8, -21)

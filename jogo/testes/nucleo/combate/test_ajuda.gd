@@ -183,3 +183,37 @@ func test_alem_de_8_u_nao_ajuda() -> void:
 	Ajuda.rodar(partida, 1)
 	assert_eq(inimigo.bloqueador, bloqueadora.unidades[0].id)
 	assert_eq(longe.unidades[0].alvo, 0, "a 11 u, além do alcance da ajuda")
+
+
+## Desde 21/12/2026, pedido do John ("se alguma tropa está sendo atacada, por qualquer combatente inimigo,
+## toda a tropa deve se movimentar para defender"): o inimigo que ataca uma unidade da tropa sem estar
+## bloqueado (ela é a presa dele e já luta com outro) é bloqueado por uma livre de corpo a corpo da mesma
+## tropa a até `FichaFase.alcance_da_ajuda` (8 u), não só no raio dela (3 u). Cena: 3 infantarias em s = 10,
+## lugares (1,-15), (0,-15) e (-1,-15); o da frente, em s = 8, é bloqueado pela do meio; o outro, fora do
+## caminho em (6,-15), tem a do meio de presa: a 5 u da de x = 1, a mais perto, que o bloqueia.
+func _atacada_por_quem_esta_longe(presa_da_tropa: bool) -> Array:
+	var tropa := _tres_infantarias()
+	var da_frente := _inimigo()
+	da_frente.s = 8.0
+	Ajuda.rodar(partida, 1)
+	assert_eq(da_frente.bloqueador, tropa.unidades[1].id, "a do meio bloqueia o da frente")
+	var de_lado := _inimigo()
+	de_lado.s = 10.0
+	de_lado.fora_da_rota = true
+	de_lado.pos = Vector2(6, -15)
+	de_lado.presa = tropa.unidades[1].id if presa_da_tropa else 0
+	Ajuda.rodar(partida, 1)
+	return [tropa, de_lado]
+
+
+func test_quem_ataca_a_tropa_sem_bloqueio_e_bloqueado_por_uma_livre_a_ate_8_u() -> void:
+	var cena := _atacada_por_quem_esta_longe(true)
+	var tropa: Tropa = cena[0]
+	var de_lado: Inimigo = cena[1]
+	assert_eq(de_lado.bloqueador, tropa.unidades[0].id, "a livre mais perto, a 5 u, o bloqueia")
+
+
+func test_quem_nao_ataca_a_tropa_fora_do_raio_nao_e_bloqueado() -> void:
+	var cena := _atacada_por_quem_esta_longe(false)
+	var de_lado: Inimigo = cena[1]
+	assert_eq(de_lado.bloqueador, 0, "sem atacar ninguém da tropa, a 5 u, fora do raio de 3")

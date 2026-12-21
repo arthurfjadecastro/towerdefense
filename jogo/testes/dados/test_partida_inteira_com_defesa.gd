@@ -564,11 +564,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# derrota, mais tarde; passo, antes 5766, depois 6238; ondas, antes 8, depois 9; abates por fonte, antes
 	# "76, 130, 0, 167", depois "108, 145, 0, 172"; vidas perdidas por onda, antes 7 na 7 e 13 na 8, depois
 	# 12 na 8 e 8 na 9. Herói e evoluções não mudam.
-	assert_eq(r.passos, 6238)
+	# Mudou de novo em 21/12/2026, pedido do John (a tropa atacada defende: quem ataca uma unidade dela é
+	# alcançado a até 8 u): continua derrota na onda 9, um pouco mais tarde; passo, antes 6238, depois 6292;
+	# abates por fonte, antes "108, 145, 0, 172", depois "108, 149, 0, 162"; abates do herói, antes 7, depois 2;
+	# vidas perdidas por onda, antes 12 na 8 e 8 na 9, depois 4 na 7, 15 na 8 e 1 na 9.
+	assert_eq(r.passos, 6292)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 9)
-	assert_eq(r.valor_de("abates por fonte"), "108, 145, 0, 172")
-	assert_eq(r.abates_do_heroi, 7)
+	assert_eq(r.valor_de("abates por fonte"), "108, 149, 0, 162")
+	assert_eq(r.abates_do_heroi, 2)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 12, 8")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 4, 15, 1")
 	assert_eq(r.evolucoes_de_torre, 6)
