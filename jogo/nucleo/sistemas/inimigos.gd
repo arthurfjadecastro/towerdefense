@@ -73,6 +73,16 @@ func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_blo
 	return inimigo
 
 
+## A vida que volta neste passo a cada inimigo vivo com `regeneracao_por_segundo` na ficha (pedido do John
+## em 21/12/2026, para o Aquiles): a regeneração dividida pelos passos do segundo, até a vida máxima, também
+## no meio da luta, como a do Heitor (`Heroi._regenerar`).
+func regenerar() -> void:
+	for inimigo in vivos:
+		var por_segundo := inimigo.ficha.regeneracao_por_segundo
+		if por_segundo > 0.0 and inimigo.vida > 0.0 and inimigo.vida < inimigo.vida_maxima:
+			inimigo.vida = minf(inimigo.vida_maxima, inimigo.vida + por_segundo / Relogio.PASSOS_POR_SEGUNDO)
+
+
 ## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota. Na
 ## velocidade de marcha (a do bloco em que entrou, decisão #240). O bloqueado não anda (GDD §11), nem
 ## o arqueiro com uma unidade na mira (§11.4); quem está fora do caminho é movido pelo `Combate`.

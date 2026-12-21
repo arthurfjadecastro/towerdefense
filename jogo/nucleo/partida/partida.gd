@@ -116,6 +116,8 @@ func avancar_passo() -> void:
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
 	heroi.avancar()
+	# Depois das mortes, como a do Heitor: quem morreu neste passo não volta.
+	_inimigos.regenerar()
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
 	_voltar_ao_castelo()

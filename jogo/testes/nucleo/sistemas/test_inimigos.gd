@@ -130,3 +130,25 @@ func test_a_velocidade_de_marcha_vale_a_vida_toda() -> void:
 	inimigos.vivos.erase(lento)
 	inimigos.mover()
 	assert_almost_eq(cavalaria.s, 1.0 * POR_PASSO, 0.000001)
+
+
+# Regeneração do inimigo (pedido do John em 21/12/2026, para o Aquiles): o inimigo vivo com
+# `regeneracao_por_segundo` na ficha recupera essa vida por segundo, a cada passo, até a vida máxima
+# (a da ficha com o aumento da onda), também no meio da luta, como o Heitor. Sem ela, nada muda.
+func test_o_inimigo_com_regeneracao_recupera_vida_ate_a_maxima() -> void:
+	var ficha := Fabrica.inimigo()
+	ficha.regeneracao_por_segundo = 20.0
+	var a := inimigos.criar(ficha, 0)
+	a.vida = 50.0
+	inimigos.regenerar()
+	assert_almost_eq(a.vida, 51.0, 0.0001, "20 por segundo, 1 por passo")
+	for _i in Relogio.PASSOS_POR_SEGUNDO * 5:
+		inimigos.regenerar()
+	assert_almost_eq(a.vida, a.vida_maxima, 0.0001, "para na vida máxima")
+
+
+func test_o_inimigo_sem_regeneracao_nao_recupera() -> void:
+	var a := inimigos.criar(Fabrica.inimigo(), 0)
+	a.vida = 50.0
+	inimigos.regenerar()
+	assert_eq(a.vida, 50.0)

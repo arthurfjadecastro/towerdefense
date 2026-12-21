@@ -19,6 +19,7 @@ bloqueio = 1
 a_distancia = false
 custo_comida = 0
 chefe = true
+regeneracao_por_segundo = 15.0
 pontos_de_onda = 3
 comida_por_abate = 72
 ouro_por_abate = 36

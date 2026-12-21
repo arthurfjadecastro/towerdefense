@@ -83,3 +83,14 @@ func test_a_onda_diz_o_chefe_dela() -> void:
 	assert_eq(Fabrica.onda(grupos).chefe().nome, "Aquiles")
 	var sem: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 3, 0)]
 	assert_null(Fabrica.onda(sem).chefe())
+
+
+## Mudou em 21/12/2026, pedido do John ("Aquiles deve ter regeneração também"): o chefe ferido recupera a
+## `regeneracao_por_segundo` da ficha a cada passo da partida, até a vida máxima.
+func test_o_chefe_ferido_regenera_a_cada_passo() -> void:
+	var ficha := Fabrica.chefe()
+	ficha.regeneracao_por_segundo = 20.0
+	var chefe := partida.criar_inimigo(ficha, 0)
+	chefe.vida = 1000.0
+	partida.avancar_passo()
+	assert_almost_eq(chefe.vida, 1001.0, 0.0001, "20 por segundo, 1 por passo")

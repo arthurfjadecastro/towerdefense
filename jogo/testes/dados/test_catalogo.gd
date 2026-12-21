@@ -330,7 +330,8 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	assert_eq(heitor.vida, 1260.0)
 	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): ataque antes 60, depois 50.
 	assert_eq(heitor.ataque, 50.0)
-	assert_eq(heitor.defesa, 80.0)
+	# Mudou em 21/12/2026, pedido do John ("a defesa do Heitor deve ser semelhante à do Aquiles, ele deve tankar bem"; opção 3: defesa 100 e regeneração 4, vida e ataque iguais): defesa antes 80, depois 100.
+	assert_eq(heitor.defesa, 100.0)
 	assert_eq(heitor.bloqueio, 1)
 	assert_false(heitor.a_distancia)
 	assert_eq(heitor.raio, Catalogo.unidade(&"infantaria").raio)
@@ -339,7 +340,8 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): velocidade antes
 	# 1,5, depois 1,95 (+30%); regeneração antes 10 por segundo, depois 2.
 	assert_eq(heitor.velocidade, 1.95)
-	assert_eq(heitor.regeneracao_por_segundo, 2.0)
+	# Mudou em 21/12/2026, pedido do John ("a defesa do Heitor deve ser semelhante à do Aquiles, ele deve tankar bem"; opção 3: defesa 100 e regeneração 4, vida e ataque iguais): regeneração antes 2 por segundo, depois 4.
+	assert_eq(heitor.regeneracao_por_segundo, 4.0)
 	assert_eq(heitor.custo_comida, 0)
 
 
@@ -365,6 +367,9 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	assert_eq(aquiles.vida, 4800.0)
 	assert_eq(aquiles.ataque, 120.0)
 	assert_eq(aquiles.defesa, 100.0)
+	# Mudou em 21/12/2026, pedido do John ("Aquiles deve ter regeneração também"): regenera 15 de vida por segundo
+	# (antes 0), a mesma proporção do Heitor (4 em 1260, cerca de 0,3% por segundo).
+	assert_eq(aquiles.regeneracao_por_segundo, 15.0)
 	assert_false(aquiles.a_distancia)
 	var fraco := load("res://dados/inimigos/fraco_infantaria_1.tres") as FichaUnidade
 	var base := load("res://dados/inimigos/aquiles.tres") as FichaUnidade
