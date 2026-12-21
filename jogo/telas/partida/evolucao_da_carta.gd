@@ -11,8 +11,10 @@ signal tocada
 ## Pequena, no canto: o nome da carta, centrado, deixa os dois cantos de cima livres.
 ## Mudou em 20/12/2026, pedido do John: de 92 × 40 com o texto 22 para 104 × 42 com o texto 28, logo abaixo
 ## da faixa do nome (no canto do retrato), para não cobrir o nome da tropa.
-const TAMANHO_DA_SETA := Vector2(104, 42)
+const TAMANHO_DA_SETA := Vector2(136, 42)
 const TAMANHO_DO_TEXTO := 28
+## A moeda à direita do preço (pedido do John em 21/12/2026).
+const LADO_DA_MOEDA := 28
 const MARGEM := 6
 const TOPO_DA_SETA := PainelDoCastelo.ALTURA_DA_FAIXA_DA_CARTA + MARGEM * 2
 ## A margem de dentro da seta (a do tema, 32 px, não caberia no canto).
@@ -69,6 +71,7 @@ func _init(carta: Button, indice: int, estilo: StyleBox, dono: Node, cor_sem_our
 		seta.add_theme_stylebox_override(estado, estilo_da_seta)
 	seta.visible = false
 	seta.pressed.connect(_ao_tocar)
+	IconeDaMoeda.no_botao(seta, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
 	carta.add_child(seta)
 	seta.owner = dono
 	seta.set_anchors_preset(Control.PRESET_TOP_RIGHT)

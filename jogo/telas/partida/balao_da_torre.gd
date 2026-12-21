@@ -17,6 +17,8 @@ const AFASTAMENTO := 16
 const TAMANHO_DO_TITULO := 32
 const TAMANHO_DO_TEXTO := 28
 const TAMANHO_DO_BOTAO := 30
+## A moeda à direita do preço (pedido do John em 21/12/2026).
+const LADO_DA_MOEDA := 40
 const ALTURA_DO_EVOLUIR := 110
 const ALTURA_DAS_MELHORIAS := 96
 const FUNDO_ALFA := 0.94
@@ -64,6 +66,7 @@ func montar(dono: Node = null) -> void:
 	_motivo.add_theme_color_override("font_color", COR_DO_MOTIVO)
 	_evoluir = PecasDePainel.botao("BotaoEvoluirTorre", "", ALTURA_DO_EVOLUIR, TAMANHO_DO_BOTAO, coluna, raiz)
 	_evoluir.pressed.connect(evoluir.emit)
+	IconeDaMoeda.no_botao(_evoluir, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
 	_dourar(_evoluir)
 	_melhorias = PecasDePainel.botao("BotaoMelhoriasDaTorre", TEXTO_DAS_MELHORIAS, ALTURA_DAS_MELHORIAS,
 			TAMANHO_DO_TEXTO, coluna, raiz)

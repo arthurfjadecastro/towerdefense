@@ -14,6 +14,8 @@ const ESPESSURA_DO_ARO := 6.0
 const FOLGA := 6.0
 const ALTURA_DO_CUSTO := 44.0
 const TAMANHO_DO_CUSTO := 28
+## A moeda à esquerda do preço; some durante a obra, quando o rótulo mostra os segundos.
+const LADO_DA_MOEDA := 24.0
 const TAMANHO_DO_NUMERO := 24
 const DIAMETRO_DO_NUMERO := 44.0
 const SEGMENTOS := 48
@@ -43,6 +45,8 @@ var numero: Label
 var _partida: Partida
 var _cadeado: Texture2D
 var _fundo_do_custo: StyleBoxFlat
+var _moeda: TextureRect
+var _margem_com_moeda := 0.0
 var _fundo_do_numero: StyleBoxFlat
 ## O que o desenho mostra agora (para só refazer quando muda).
 var _aro := COR_DO_ARO
@@ -89,6 +93,8 @@ func montar(partida: Partida, dono: Node) -> void:
 	_fundo_do_custo.set_corner_radius_all(12)
 	_fundo_do_custo.set_border_width_all(2)
 	custo.add_theme_stylebox_override("normal", _fundo_do_custo)
+	_moeda = IconeDaMoeda.no_rotulo(custo, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
+	_margem_com_moeda = _fundo_do_custo.content_margin_left
 
 	numero = PecasDePainel.rotulo("NumeroDoSelo", TAMANHO_DO_NUMERO, self, dono)
 	numero.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -127,10 +133,12 @@ func atualizar(com_painel_aberto: bool) -> void:
 	numero.text = NUMERAIS[proxima - 1] if proxima <= NUMERAIS.size() else str(proxima)
 	if em_obra != 0:
 		custo.text = "%d s" % segundos
+		_mostrar_a_moeda(false)
 		var total := Relogio.passos_de(eras[em_obra - 1].segundos_da_obra)
 		_fracao = 1.0 - castelo.passos_da_obra / float(maxi(total, 1))
 	else:
 		custo.text = str(eras[proxima - 1].custo_ouro)
+		_mostrar_a_moeda(true)
 		_fracao = -1.0
 	custo.add_theme_color_override("font_color", COR_DO_CUSTO_SEM_OURO if sem_ouro else COR_DO_CUSTO)
 	_fundo_do_custo.bg_color = COR_DO_FUNDO_DO_CUSTO_SEM_OURO if sem_ouro else COR_DO_FUNDO_DO_CUSTO
@@ -207,3 +215,10 @@ func _ao_tocar() -> void:
 		return
 	_partida.evoluir_era()
 	atualizar(false)
+
+
+func _mostrar_a_moeda(com_moeda: bool) -> void:
+	if _moeda.visible == com_moeda:
+		return
+	_moeda.visible = com_moeda
+	_fundo_do_custo.content_margin_left = _margem_com_moeda if com_moeda else -1.0

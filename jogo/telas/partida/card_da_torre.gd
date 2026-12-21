@@ -20,6 +20,8 @@ const TAMANHO_DO_TITULO := 40
 const TAMANHO_DO_TEXTO := 30
 const TAMANHO_DO_BOTAO := 30
 const ALTURA_DO_BOTAO := 120
+## A moeda à direita do preço (pedido do John em 21/12/2026).
+const LADO_DA_MOEDA := 40
 const LARGURA_DO_FECHAR := 220
 const LINHAS_RESERVADAS := 3
 const FUNDO_ALFA := 0.9
@@ -128,6 +130,7 @@ func montar(dono: Node = null) -> void:
 	linha.alignment = BoxContainer.ALIGNMENT_END
 	coluna.add_child(linha)
 	_comprar = _botao("BotaoComprarTorre", linha, raiz)
+	IconeDaMoeda.no_botao(_comprar, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
 	_comprar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_comprar.pressed.connect(comprar.emit)
 	var botao_fechar := _botao("BotaoFecharCard", linha, raiz)

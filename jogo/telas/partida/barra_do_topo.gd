@@ -23,6 +23,9 @@ const ALTURA_DO_BOTAO := 120
 const LARGURA_DO_MENU := 200
 const ALTURA_DAS_MEDIDAS := 56
 const TAMANHO_DO_TEXTO := 40
+## O ícone antes dos contadores de Comida e de Ouro.
+const LADO_DO_ICONE := 48.0
+const FOLGA_DO_ICONE := 2
 const SEPARACAO := 16
 ## Os avisos de modo que a linha da onda mostra no lugar do texto da onda. Com mais de um ligado, vale o
 ## primeiro de `PRIORIDADE_DOS_AVISOS`.
@@ -110,8 +113,8 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	coluna.add_child(linha)
 
 	_vidas = _texto("Vidas", linha, dono)
-	_comida = _texto("Comida", linha, dono)
-	_ouro = _texto("Ouro", linha, dono)
+	_comida = _texto("Comida", _com_icone("IconeDaComidaNoTopo", IconeDaMoeda.Moeda.COMIDA, linha, dono), dono)
+	_ouro = _texto("Ouro", _com_icone("IconeDoOuroNoTopo", IconeDaMoeda.Moeda.OURO, linha, dono), dono)
 
 	botao_menu = Button.new()
 	botao_menu.name = "BotaoMenu"
@@ -330,7 +333,7 @@ static func texto_da_onda(comecou: bool, iniciadas: int, total: int, segundos: i
 	return texto
 
 
-func _texto(nome: String, linha: HBoxContainer, dono: Node) -> Label:
+func _texto(nome: String, linha: BoxContainer, dono: Node) -> Label:
 	var texto := Label.new()
 	texto.name = nome
 	texto.unique_name_in_owner = true
@@ -341,6 +344,21 @@ func _texto(nome: String, linha: HBoxContainer, dono: Node) -> Label:
 	linha.add_child(texto)
 	texto.owner = dono
 	return texto
+
+
+## O ícone da moeda logo antes do contador dela (pedido do John em 21/12/2026), juntos num grupo, com
+## uma folga pequena entre os dois; devolve o grupo, onde o contador entra.
+func _com_icone(nome: String, moeda: IconeDaMoeda.Moeda, linha: HBoxContainer, dono: Node) -> HBoxContainer:
+	var grupo := HBoxContainer.new()
+	grupo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	grupo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grupo.add_theme_constant_override("separation", FOLGA_DO_ICONE)
+	linha.add_child(grupo)
+	var icone := IconeDaMoeda.novo(moeda, LADO_DO_ICONE, nome)
+	icone.unique_name_in_owner = true
+	grupo.add_child(icone)
+	icone.owner = dono
+	return grupo
 
 
 static func _contornar(texto: Label) -> void:

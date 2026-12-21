@@ -141,6 +141,8 @@ const COR_DO_LIMPAR := Color(0.5, 0.14, 0.12)
 const COR_DO_LIMPAR_COM_HOVER := Color(0.56, 0.17, 0.14)
 const COR_DO_LIMPAR_PRESSIONADO := Color(0.42, 0.11, 0.09)
 const ALTURA_DO_BOTAO := 120
+## A comida à direita do Treinar, que mostra o preço em Comida (pedido do John em 21/12/2026).
+const LADO_DA_COMIDA := 40
 ## Mudou em 16/12/2026, pedido do John (#276): de 176 para 200, com a imagem e os ícones.
 ## Mudou em 16/12/2026, revisão do #280: de 200 para 224, para os botões − e + de 64 x 56 caberem sem cobrir
 ## o centro da carta.
@@ -480,6 +482,7 @@ func _atualizar_o_comprar() -> void:
 	elif not pode:
 		detalhe = _motivo_de_nao_comprar(quantas)
 	PecasDePainel.atribuir(_botao_comprar, acao + "\n" + detalhe)
+	IconeDaMoeda.mostrar_no_botao(_botao_comprar, IconeDaMoeda.Moeda.COMIDA, quantas > 0)
 	PecasDePainel.atribuir(_acao_do_comprar, acao)
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
@@ -756,6 +759,7 @@ func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	_botao_comprar.size_flags_stretch_ratio = PESO_DO_COMPRAR
 	_montar_os_estilos_do_comprar_aceso(_botao_comprar)
 	_texto_em_duas_linhas(_botao_comprar)
+	IconeDaMoeda.no_botao(_botao_comprar, IconeDaMoeda.Moeda.COMIDA, LADO_DA_COMIDA, HORIZONTAL_ALIGNMENT_LEFT)
 	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
 
 

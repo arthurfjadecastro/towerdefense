@@ -14,6 +14,8 @@ signal evoluir
 const TAMANHO_DO_TEXTO := 28
 const TAMANHO_DO_NOME := 32
 const ALTURA_DO_BOTAO := 96
+## A moeda à direita do preço (pedido do John em 21/12/2026).
+const LADO_DA_MOEDA := 40
 const SEPARACAO := 6
 const MARGEM_DO_BLOCO := 12
 const ALTURA_DA_SETA := 28
@@ -111,6 +113,7 @@ func montar(dono: Node) -> void:
 	_botao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_botao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_botao.pressed.connect(_ao_tocar)
+	IconeDaMoeda.no_botao(_botao, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
 	var vermelho: StyleBox = _botao.get_theme_stylebox("disabled", "Button").duplicate()
 	if vermelho is StyleBoxFlat:
 		vermelho.bg_color = COR_SEM_OURO
@@ -315,6 +318,7 @@ func _mostrar_o_botao(eras: Array[FichaEra], era: int, em_obra: int, segundos: i
 		elif recusa == Recusa.PAUSA:
 			texto += "\n" + MOTIVO_DA_PAUSA
 	PecasDePainel.atribuir(_botao, texto)
+	IconeDaMoeda.mostrar_no_botao(_botao, IconeDaMoeda.Moeda.OURO, texto.begins_with(TEXTO_DO_EVOLUIR.get_slice("%", 0)))
 	_botao.disabled = not _pode
 	if recusa == Recusa.SEM_OURO:
 		_botao.add_theme_stylebox_override("disabled", _estilo_sem_ouro)

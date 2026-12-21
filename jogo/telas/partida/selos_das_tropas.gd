@@ -79,6 +79,7 @@ func montar(partida: Partida, fichas: Array[FichaUnidade], selo_da_era: SeloDaEr
 		fundo.bg_color = SeloDaEra.COR_DO_FUNDO_DO_CUSTO
 		fundo.border_color = SeloDaEra.COR_DO_ARO
 		custo.add_theme_stylebox_override("normal", fundo)
+		IconeDaMoeda.no_rotulo(custo, IconeDaMoeda.Moeda.OURO, SeloDaEra.LADO_DA_MOEDA)
 		_selos.append(selo)
 		_custos.append(custo)
 	atualizar(false)

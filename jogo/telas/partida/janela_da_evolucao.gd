@@ -27,8 +27,17 @@ func montar(dono: Node) -> void:
 	coluna.add_theme_constant_override("separation", SEPARACAO)
 	PecasDePainel.margem(MARGEM, self).add_child(coluna)
 	owner = dono
-	_titulo = PecasDePainel.rotulo("TituloDaEvolucao", TAMANHO_DO_TITULO, coluna, dono)
+	# O título e a moeda do preço numa linha só, no meio (pedido do John em 21/12/2026).
+	var linha_do_titulo := HBoxContainer.new()
+	linha_do_titulo.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_do_titulo.add_theme_constant_override("separation", 8)
+	coluna.add_child(linha_do_titulo)
+	_titulo = PecasDePainel.rotulo("TituloDaEvolucao", TAMANHO_DO_TITULO, linha_do_titulo, dono)
 	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var moeda := IconeDaMoeda.novo(IconeDaMoeda.Moeda.OURO, TAMANHO_DO_TITULO, "IconeDoOuroDaEvolucao")
+	moeda.unique_name_in_owner = true
+	linha_do_titulo.add_child(moeda)
+	moeda.owner = dono
 	_ganhos = PecasDePainel.rotulo("GanhosDaEvolucao", TAMANHO_DO_TEXTO, coluna, dono)
 	_ganhos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var botoes := HBoxContainer.new()
