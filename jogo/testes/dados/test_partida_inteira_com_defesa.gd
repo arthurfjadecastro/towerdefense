@@ -555,11 +555,15 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# depois "54, 110, 0, 131"; vidas perdidas por onda, antes 7 na onda 6 e 13 na 7, depois 2 na 5 e 18 na 6.
 	# Mudou em 21/12/2026, pedido do John (Heitor com defesa 100 e regeneração 4): o Heitor segura mais; continua
 	# derrota na onda 7, um pouco mais tarde; passo, antes 5268, depois 5287. O resto não muda.
-	assert_eq(r.passos, 5287)
+	# Mudou em 21/12/2026, pedido do John (Ouro inicial de volta a 2000; o abate continua 0,8): continua derrota,
+	# mais tarde; passo, antes 5287, depois 5766; ondas, antes 7, depois 8; abates por fonte, antes
+	# "54, 110, 0, 131", depois "76, 130, 0, 167"; abates do herói, antes 5, depois 7; vidas perdidas por onda,
+	# antes 2 na 5 e 18 na 6, depois 7 na 6 e 13 na 7.
+	assert_eq(r.passos, 5766)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 7)
-	assert_eq(r.valor_de("abates por fonte"), "54, 110, 0, 131")
-	assert_eq(r.abates_do_heroi, 5)
+	assert_eq(p.ondas.iniciadas, 8)
+	assert_eq(r.valor_de("abates por fonte"), "76, 130, 0, 167")
+	assert_eq(r.abates_do_heroi, 7)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 2, 18")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 7, 13")
 	assert_eq(r.evolucoes_de_torre, 6)

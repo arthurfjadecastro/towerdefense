@@ -206,7 +206,8 @@ func test_economia_da_praia() -> void:
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro do começo antes 1200,
 	# depois 2000, para dar para construir torres.
 	# Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas comprando tudo e ~3.274 de Ouro sobrando na 333c135): antes 2000, depois 1300.
-	assert_eq(ficha.ouro_inicial, 1300)
+	# Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8.
+	assert_eq(ficha.ouro_inicial, 2000)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
 	assert_eq(ficha.retorno_por_unidade_morta, 0.25)

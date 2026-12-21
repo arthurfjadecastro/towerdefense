@@ -402,8 +402,9 @@ func _praia_com_torres() -> Partida:
 		# Ouro (antes 150) e a segunda torre já cabe (antes SEM_OURO, depois NENHUMA); o roteiro não a constrói.
 		# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): sobram 1250 de Ouro
 		# (antes 450).
-		# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): sobram 550 de Ouro (antes 1250).
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 550) },
+		# Mudou em 20/12/2026, pedido do John (1300 de Ouro no começo): sobram 550 de Ouro (antes 1250).
+		# Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8: sobram 1250 de novo.
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 1250) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])
