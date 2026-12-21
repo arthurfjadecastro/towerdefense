@@ -165,19 +165,41 @@ class MontagemPelaTelaLocal:
 			painel.get_node("%%Carta%d" % indice).pressed.emit()
 
 
-func test_o_nome_longo_da_evolucao_cabe_na_faixa_sem_alargar_a_carta() -> void:
-	# Pedido do John em 21/12/2026: "Infantaria Campeã" e "Arqueiro Veterano" não cabem na letra 32; a letra
-	# diminui até caber, e a carta não muda de largura.
+func test_o_nome_longo_da_evolucao_vai_em_duas_linhas_com_a_letra_normal() -> void:
+	# Pedido do John em 21/12/2026: "Infantaria Campeã" não cabe numa linha da faixa; vai em duas, com a
+	# letra de sempre. As faixas das três cartas crescem juntas, a seta desce junto e a carta não alarga.
+	_com_nomes_curtos()
 	await wait_process_frames(2)
 	var largura := _no("Carta0").size.x
+	var nome_curto := _no("Carta1").find_child("Nome", true, false) as Label
+	var faixa_curta := nome_curto.get_parent().get_parent() as Control
+	var altura_de_uma := faixa_curta.size.y
 	var evoluida := _evoluida(_fichas[0], 115.0, 11.5, 84)
 	evoluida.nome = "Infantaria Campeã"
 	_painel.trocar_cartas(Fabrica.lista([evoluida, _fichas[1], _fichas[2]]))
-	await wait_process_frames(2)
+	_painel.mostrar_evolucao_da_carta(0, 1, 220, Recusa.NENHUMA, _evoluida(_fichas[0], 130.0, 13.0, 100))
+	await wait_process_frames(3)
 	var nome := _no("Carta0").find_child("Nome", true, false) as Label
-	var tamanho := nome.get_theme_font_size("font_size")
-	var texto := nome.get_theme_font("font").get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho)
-	assert_lte(texto.x, nome.size.x + 0.5, "o nome inteiro cabe (letra %d)" % tamanho)
-	assert_lt(tamanho, PainelDoCastelo.TAMANHO_DO_NOME_DA_CARTA)
-	assert_gte(tamanho, PainelDoCastelo.TAMANHO_MINIMO_DO_NOME_DA_CARTA)
+	var faixa := nome.get_parent().get_parent() as Control
+	assert_eq(nome.get_theme_font_size("font_size"), PainelDoCastelo.TAMANHO_DO_NOME_DA_CARTA, "a letra de sempre")
+	assert_eq(nome.get_line_count(), 2, "em duas linhas")
+	assert_gt(faixa.size.y, altura_de_uma + 20.0, "a faixa cresce")
+	assert_almost_eq(faixa_curta.size.y, faixa.size.y, 0.5, "as faixas das cartas ficam da mesma altura")
+	assert_gte(_seta(0).position.y, faixa.position.y + faixa.size.y, "a seta fica abaixo da faixa")
 	assert_almost_eq(_no("Carta0").size.x, largura, 0.5, "a carta não alarga")
+
+
+func test_com_nomes_curtos_a_faixa_tem_uma_linha() -> void:
+	_com_nomes_curtos()
+	await wait_process_frames(2)
+	for i in 3:
+		var nome := _no("Carta%d" % i).find_child("Nome", true, false) as Label
+		assert_eq(nome.get_line_count(), 1, "carta %d" % i)
+		assert_almost_eq((nome.get_parent().get_parent() as Control).size.y, float(PainelDoCastelo.ALTURA_DA_FAIXA_DA_CARTA), 0.5)
+
+
+## Os nomes de verdade das linhas (os de teste, "Infantaria de teste", não cabem numa linha).
+func _com_nomes_curtos() -> void:
+	for i in 3:
+		_fichas[i].nome = ["Infantaria", "Arqueiro", "Cavalaria"][i]
+	_painel.trocar_cartas(Fabrica.lista([_fichas[0], _fichas[1], _fichas[2]]))

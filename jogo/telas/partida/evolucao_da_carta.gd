@@ -127,3 +127,15 @@ func _ao_tocar() -> void:
 	# `pressed.emit()` passa por cima de botão desligado: a regra é conferida aqui também.
 	if seta.visible and not seta.disabled:
 		tocada.emit()
+
+
+## A seta e a divisa logo abaixo da faixa do nome, que tem `altura_da_faixa` (com o nome em duas linhas,
+## pedido do John em 21/12/2026, ela cresce).
+func por_abaixo_da_faixa(altura_da_faixa: float) -> void:
+	var topo := altura_da_faixa + MARGEM * 2
+	if seta.offset_top == topo:
+		return
+	seta.offset_top = topo
+	seta.offset_bottom = topo + TAMANHO_DA_SETA.y
+	divisa.offset_top = topo + TAMANHO_DA_SETA.y + 4
+	divisa.offset_bottom = divisa.offset_top + TAMANHO_DA_SETA.y + 8
