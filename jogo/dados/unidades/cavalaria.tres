@@ -19,6 +19,7 @@ bloqueio = 1
 a_distancia = false
 custo_comida = 110
 custos_das_evolucoes = PackedInt32Array(200, 350)
+nomes_das_evolucoes = PackedStringArray("Cavalaria Pesada", "Cavalaria Real")
 bloqueios_das_evolucoes = PackedInt32Array(1, 2)
 pontos_de_onda = 0
 comida_por_abate = 0

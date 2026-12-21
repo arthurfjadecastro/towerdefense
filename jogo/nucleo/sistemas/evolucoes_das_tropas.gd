@@ -5,7 +5,7 @@ extends RefCounted
 ## Ouro da ficha (`custos_das_evolucoes`) e vale para a linha toda: as unidades em campo trocam de ficha,
 ## com a vida na mesma proporção, e as compras seguintes saem com a ficha evoluída.
 ## A ficha evoluída é a base com vida, ataque e defesa vezes (1 + ganho)^n, a Comida vezes
-## (1 + aumento)^n, arredondada, `nivel` = 1 + n e o bloqueio da evolução. O `id` não muda.
+## (1 + aumento)^n, arredondada, `nivel` = 1 + n, o bloqueio e o nome da evolução. O `id` não muda.
 
 ## Sobe a cada evolução: quem guarda contas feitas com as fichas (a tela) sabe quando refazer.
 var versao := 0
@@ -125,4 +125,6 @@ func _evoluir_a_ficha(base: FichaUnidade, nivel: int) -> FichaUnidade:
 	nova.nivel = base.nivel + nivel
 	if nivel - 1 < base.bloqueios_das_evolucoes.size():
 		nova.bloqueio = base.bloqueios_das_evolucoes[nivel - 1]
+	if nivel - 1 < base.nomes_das_evolucoes.size():
+		nova.nome = base.nomes_das_evolucoes[nivel - 1]
 	return nova

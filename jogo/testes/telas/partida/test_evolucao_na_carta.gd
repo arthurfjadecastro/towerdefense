@@ -40,6 +40,7 @@ func _evoluida(base: FichaUnidade, vida: float, ataque: float, comida: int, bloq
 	nova.custo_comida = comida
 	nova.nivel = base.nivel + 1
 	nova.bloqueio = bloqueio
+	nova.nome = "Infantaria Pesada de teste"
 	return nova
 
 
@@ -92,7 +93,9 @@ func test_a_seta_abre_a_janela_com_os_ganhos_e_so_o_confirmar_pede() -> void:
 	assert_false(_no("JanelaDaEvolucao").visible)
 	_seta(0).pressed.emit()
 	assert_true(_no("JanelaDaEvolucao").is_visible_in_tree())
-	assert_eq((_no("TituloDaEvolucao") as Label).text, "Evoluir Infantaria de teste · 130 de Ouro")
+	# Mudou em 21/12/2026, pedido do John (nomes das evoluções): antes "Evoluir Infantaria de teste", depois o
+	# nome da próxima.
+	assert_eq((_no("TituloDaEvolucao") as Label).text, "Evoluir para Infantaria Pesada de teste · 130 de Ouro")
 	assert_eq((_no("GanhosDaEvolucao") as Label).text,
 			"Vida 100 → 115\nAtaque 10 → 11,5\nDefesa 0 → 0\nComida por unidade 70 → 84")
 	assert_eq(_pedidos.size(), 0)
@@ -151,9 +154,30 @@ func test_trocar_as_cartas_mostra_os_numeros_novos_e_atualiza_a_montagem() -> vo
 	assert_eq(_painel.composicao().custo(), 168)
 	var detalhe := _no("Carta0").find_child("Detalhe", true, false) as Label
 	assert_true(detalhe.text.ends_with("84 de Comida"), detalhe.text)
+	# Pedido do John em 21/12/2026: a faixa da carta mostra o nome da evolução atual.
+	var nome := _no("Carta0").find_child("Nome", true, false) as Label
+	assert_eq(nome.text, "Infantaria Pesada de teste")
 
 
 class MontagemPelaTelaLocal:
 	static func tocar(painel: PainelDoCastelo, indice: int, vezes: int) -> void:
 		for _i in vezes:
 			painel.get_node("%%Carta%d" % indice).pressed.emit()
+
+
+func test_o_nome_longo_da_evolucao_cabe_na_faixa_sem_alargar_a_carta() -> void:
+	# Pedido do John em 21/12/2026: "Infantaria Campeã" e "Arqueiro Veterano" não cabem na letra 32; a letra
+	# diminui até caber, e a carta não muda de largura.
+	await wait_process_frames(2)
+	var largura := _no("Carta0").size.x
+	var evoluida := _evoluida(_fichas[0], 115.0, 11.5, 84)
+	evoluida.nome = "Infantaria Campeã"
+	_painel.trocar_cartas(Fabrica.lista([evoluida, _fichas[1], _fichas[2]]))
+	await wait_process_frames(2)
+	var nome := _no("Carta0").find_child("Nome", true, false) as Label
+	var tamanho := nome.get_theme_font_size("font_size")
+	var texto := nome.get_theme_font("font").get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho)
+	assert_lte(texto.x, nome.size.x + 0.5, "o nome inteiro cabe (letra %d)" % tamanho)
+	assert_lt(tamanho, PainelDoCastelo.TAMANHO_DO_NOME_DA_CARTA)
+	assert_gte(tamanho, PainelDoCastelo.TAMANHO_MINIMO_DO_NOME_DA_CARTA)
+	assert_almost_eq(_no("Carta0").size.x, largura, 0.5, "a carta não alarga")

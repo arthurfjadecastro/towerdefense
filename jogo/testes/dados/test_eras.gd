@@ -15,6 +15,17 @@ func test_a_praia_tem_as_tres_eras() -> void:
 			assert_ne(eras[n].libera, "", "a era %d diz o que libera" % (n + 1))
 
 
+func test_cada_evolucao_das_tropas_tem_nome() -> void:
+	# Pedido do John em 21/12/2026: o nome de cada evolução, na ordem (a 1ª e a 2ª).
+	var esperado := {
+		&"infantaria": ["Infantaria Pesada", "Infantaria Campeã"],
+		&"arqueiro": ["Arqueiro Veterano", "Arqueiro de Elite"],
+		&"cavalaria": ["Cavalaria Pesada", "Cavalaria Real"],
+	}
+	for id: StringName in esperado:
+		assert_eq(Array(Catalogo.unidade(id).nomes_das_evolucoes), esperado[id], "nomes de %s" % id)
+
+
 func test_as_evolucoes_das_tropas_do_gdd() -> void:
 	# #273, GDD v0.11 §7.7 e §7.6: custos em Ouro e bloqueio 2 na 2ª para infantaria e cavalaria.
 	var esperado := {

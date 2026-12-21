@@ -53,7 +53,7 @@ func montar(dono: Node) -> void:
 
 ## Abre a janela com os ganhos de `atual` para `proxima`, pelo `custo` em Ouro.
 func abrir(atual: FichaUnidade, proxima: FichaUnidade, custo: int) -> void:
-	_titulo.text = "Evoluir %s · %d de Ouro" % [atual.nome, custo]
+	_titulo.text = "Evoluir para %s · %d de Ouro" % [proxima.nome, custo]
 	var linhas := PackedStringArray([
 		_linha("Vida", atual.vida, proxima.vida),
 		_linha("Ataque", atual.ataque, proxima.ataque),

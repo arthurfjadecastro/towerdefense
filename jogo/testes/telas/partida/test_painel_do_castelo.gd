@@ -386,6 +386,8 @@ func test_cabe_na_largura_e_os_botoes_tem_120_de_altura() -> void:
 
 func test_cartas_tem_texto_confortavel() -> void:
 	_montar()
+	# Desde 21/12/2026 a letra do nome se ajusta à largura da faixa (nomes das evoluções): mede depois do layout.
+	await wait_process_frames(2)
 	for i in 3:
 		assert_gte(_no("Carta%d" % i).find_child("Detalhe", true, false).get_theme_font_size("font_size"), 28)
 		assert_gte(_no("Carta%d" % i).find_child("Nome", true, false).get_theme_font_size("font_size"), 32)

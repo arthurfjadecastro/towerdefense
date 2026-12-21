@@ -35,6 +35,9 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## O bloqueio depois de cada evolução, na ordem dos custos (GDD §7.6: infantaria e cavalaria passam a 2
 ## na 2ª). Vazio, ou mais curto que os custos: o bloqueio não muda.
 @export var bloqueios_das_evolucoes: PackedInt32Array
+## O nome depois de cada evolução, na ordem dos custos (pedido do John em 21/12/2026: Infantaria Pesada,
+## Infantaria Campeã…). Vazio, ou mais curto que os custos: o nome não muda.
+@export var nomes_das_evolucoes: PackedStringArray
 ## O herói do jogador (#277): entra sozinho numa tropa no começo da partida, não se junta com outra
 ## tropa, não evolui com a linha e, ao cair, revive pagando Favor (`Heroi`).
 @export var heroi: bool

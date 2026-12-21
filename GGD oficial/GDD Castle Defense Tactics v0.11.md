@@ -370,6 +370,7 @@ Cada linha tem três evoluções, compradas com Ouro e em sequência:
 | 2ª (a última do MVP)             | 3ª era                | 350           | 220            | 160          |
 | 3ª: ramificação em dois caminhos | 3ª era, depois do MVP | Pendente      | Pendente       | Pendente     |
 
+- Nomes das evoluções (decisão do John em 21/12/2026): infantaria, Infantaria Pesada e Infantaria Campeã; arqueiro, Arqueiro Veterano e Arqueiro de Elite; cavalaria, Cavalaria Pesada e Cavalaria Real. A carta mostra o nome da evolução atual, e a janela da evolução diz o próximo ("Evoluir para Infantaria Pesada").
 - Evoluir na carta: na aba Tropas, a carta mostra uma seta para cima com o preço sempre que a era permite a próxima evolução; o preço fica vermelho quando falta Ouro. O toque na seta abre uma janela pequena com os ganhos da evolução e o botão Confirmar. Depois de evoluir, a carta muda de visual e ganha uma divisa a mais, de uma a três, como as patentes militares. Os ganhos em detalhe também aparecem fora da partida, no deck e na tela de preparação.
 - Os custos são proporcionais ao preço de cada tropa, com a cavalaria como base. O arqueiro barato em massa é compensado pelas fragilidades dele.
 - A evolução vale para todas as unidades da linha, as que já estão em campo e as futuras.

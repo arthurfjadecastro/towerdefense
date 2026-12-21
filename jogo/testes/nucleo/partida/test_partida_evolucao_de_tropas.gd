@@ -172,3 +172,25 @@ func test_o_replay_repete_a_evolucao() -> void:
 	assert_eq(copia.comandos_como_texto(), partida.comandos_como_texto())
 	assert_eq(copia.nivel_da_linha(FichaUnidade.Linha.INFANTARIA), 1)
 	assert_eq(copia.economia.comida, partida.economia.comida)
+
+
+func test_a_ficha_evoluida_leva_o_nome_da_evolucao() -> void:
+	# Pedido do John em 21/12/2026: cada evolução tem nome (Infantaria Pesada, Infantaria Campeã…).
+	var inf := Fabrica.infantaria()
+	inf.nomes_das_evolucoes = PackedStringArray(["Infantaria Pesada", "Infantaria Campeã"])
+	assert_eq(partida.proxima_ficha(inf).nome, "Infantaria Pesada")
+	_na_era(2)
+	partida.evoluir_tropa(inf)
+	assert_eq(partida.ficha_atual(inf).nome, "Infantaria Pesada")
+	assert_eq(partida.proxima_ficha(inf).nome, "Infantaria Campeã")
+	_na_era(3)
+	partida.evoluir_tropa(inf)
+	assert_eq(partida.ficha_atual(inf).nome, "Infantaria Campeã")
+	assert_null(partida.proxima_ficha(inf))
+
+
+func test_sem_nomes_a_evolucao_fica_com_o_nome_da_base() -> void:
+	var arq := Fabrica.arqueiro()
+	_na_era(2)
+	partida.evoluir_tropa(arq)
+	assert_eq(partida.ficha_atual(arq).nome, arq.nome)

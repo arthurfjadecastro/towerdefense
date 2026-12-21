@@ -47,6 +47,8 @@ const MOLDURA_DO_PAINEL := "moldura_do_painel.png"
 const BORDA_DA_MOLDURA := 18
 const FATIA_DA_MOLDURA := 48
 const TAMANHO_DO_NOME_DA_CARTA := 32
+## Com o nome longo da evolução (Infantaria Campeã), a letra diminui até caber na faixa, não abaixo disto.
+const TAMANHO_MINIMO_DO_NOME_DA_CARTA := 20
 const TAMANHO_DO_DETALHE_DA_CARTA := 28
 ## Os números dos quatro status da carta (#276; a velocidade desde 19/12/2026), cada um com o seu ícone.
 const TAMANHO_DOS_STATUS_DA_CARTA := 28
@@ -189,6 +191,8 @@ var _contador: Label
 var _rotulos_do_resumo: Array[Label] = []
 ## Por carta: os rótulos que mudam com a ficha (o custo e os três status) e a evolução (#273).
 var _rotulos_das_cartas: Array = []
+## O nome na faixa de cada carta: muda com a evolução (Infantaria Pesada…).
+var _nomes_das_cartas: Array[Label] = []
 ## Por carta (#276): a faixa do tipo e a imagem da unidade.
 var _faixas_das_cartas: Array[StyleBoxFlat] = []
 var _imagens_das_cartas: Array[TextureRect] = []
@@ -830,6 +834,8 @@ static func _numeros_dos_status(ficha: FichaUnidade) -> Array[int]:
 func _escrever_a_carta(indice: int) -> void:
 	var ficha := _cartas[indice]
 	var rotulos: Array = _rotulos_das_cartas[indice]
+	PecasDePainel.atribuir(_nomes_das_cartas[indice], ficha.nome)
+	_caber_o_nome(_nomes_das_cartas[indice])
 	PecasDePainel.atribuir(rotulos[0], _detalhe_da_carta(ficha))
 	var numeros := _numeros_dos_status(ficha)
 	for k in numeros.size():
@@ -838,6 +844,21 @@ func _escrever_a_carta(indice: int) -> void:
 	PecasDePainel.atribuir(rotulos[4], velocidade)
 	_botoes_das_cartas[indice].text = "%s\n%s\nVida %d · Atq %d · Def %d · Vel %s" % [ficha.nome,
 			_detalhe_da_carta(ficha), numeros[0], numeros[1], numeros[2], velocidade]
+
+
+## A maior letra (até a do nome da carta) em que o nome inteiro cabe na largura do rótulo.
+func _caber_o_nome(nome: Label) -> void:
+	# O contorno da letra passa um pouco do texto dos dois lados.
+	var largura := nome.size.x - nome.get_theme_constant("outline_size")
+	if largura <= 0.0:
+		return
+	var fonte := nome.get_theme_font("font")
+	var tamanho := TAMANHO_DO_NOME_DA_CARTA
+	while tamanho > TAMANHO_MINIMO_DO_NOME_DA_CARTA \
+			and fonte.get_string_size(nome.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x > largura:
+		tamanho -= 1
+	if nome.get_theme_font_size("font_size") != tamanho:
+		nome.add_theme_font_size_override("font_size", tamanho)
 
 
 ## A cor do tipo da carta `indice` (#276), a da faixa do alto.
@@ -986,6 +1007,9 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	nome.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	nome.add_theme_color_override("font_outline_color", Color.BLACK)
 	nome.add_theme_constant_override("outline_size", 6)
+	nome.clip_text = true
+	nome.resized.connect(_caber_o_nome.bind(nome))
+	_nomes_das_cartas.append(nome)
 	# A imagem da unidade, centrada, no meio da carta (onde o jogador toca).
 	var imagem := TextureRect.new()
 	imagem.name = "ImagemDaCarta"
