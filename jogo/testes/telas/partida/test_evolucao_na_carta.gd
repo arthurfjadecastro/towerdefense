@@ -203,3 +203,16 @@ func _com_nomes_curtos() -> void:
 	for i in 3:
 		_fichas[i].nome = ["Infantaria", "Arqueiro", "Cavalaria"][i]
 	_painel.trocar_cartas(Fabrica.lista([_fichas[0], _fichas[1], _fichas[2]]))
+
+
+func test_o_nome_fica_no_centro_da_faixa() -> void:
+	# Pedido do John em 21/12/2026: o nome centralizado na faixa (o emblema continua à esquerda).
+	_com_nomes_curtos()
+	await wait_process_frames(2)
+	for i in 3:
+		var nome := _no("Carta%d" % i).find_child("Nome", true, false) as Label
+		var faixa := nome.get_parent().get_parent() as Control
+		assert_eq(nome.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER, "carta %d" % i)
+		var centro_do_nome := nome.global_position.x + nome.size.x / 2.0
+		var centro_da_faixa := faixa.global_position.x + faixa.size.x / 2.0
+		assert_almost_eq(centro_do_nome, centro_da_faixa, 1.0, "carta %d no meio da faixa" % i)

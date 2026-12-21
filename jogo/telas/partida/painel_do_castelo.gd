@@ -991,6 +991,7 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	cor_da_faixa.bg_color = CORES_DOS_TIPOS.get(ficha.linha, Color(0.4, 0.4, 0.4))
 	cor_da_faixa.set_corner_radius_all(6)
 	cor_da_faixa.content_margin_left = 4
+	cor_da_faixa.content_margin_right = 4
 	faixa.add_theme_stylebox_override("panel", cor_da_faixa)
 	coluna.add_child(faixa)
 	_faixas_das_cartas.append(cor_da_faixa)
@@ -1005,7 +1006,8 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	cabecalho.add_child(emblema)
 	var nome := _rotulo_de_dentro("Nome", TAMANHO_DO_NOME_DA_CARTA, cabecalho)
 	nome.text = ficha.nome
-	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# No centro da faixa (pedido do John em 21/12/2026): do outro lado, um vazio da largura do emblema.
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nome.autowrap_mode = TextServer.AUTOWRAP_OFF
 	nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nome.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1017,6 +1019,10 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	nome.max_lines_visible = 2
 	nome.resized.connect(_arrumar_as_faixas)
 	_nomes_das_cartas.append(nome)
+	var contrapeso := Control.new()
+	contrapeso.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contrapeso.custom_minimum_size = emblema.get_combined_minimum_size()
+	cabecalho.add_child(contrapeso)
 	_paineis_das_faixas.append(faixa)
 	# A imagem da unidade, centrada, no meio da carta (onde o jogador toca).
 	var imagem := TextureRect.new()
