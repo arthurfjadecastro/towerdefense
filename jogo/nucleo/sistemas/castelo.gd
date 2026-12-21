@@ -29,11 +29,12 @@ func _init(fase: FichaFase, mapa: Mapa, registro: Registro, eventos: Eventos) ->
 
 
 ## Tira da lista quem chegou ao portão (decisão #83: o fim da rota não tira vida); cada um tira
-## as suas vidas, na ordem da lista. Devolve os que chegaram, nessa ordem.
+## as suas vidas, na ordem da lista. Desde 21/12/2026 (pedido do John), com a porta do castelo na fase, conta
+## a chegada à porta, depois do portão (`Mapa.falta_para_a_porta`). Devolve os que chegaram, nessa ordem.
 func receber_chegadas(inimigos: Array[Inimigo]) -> Array[Inimigo]:
 	var chegaram: Array[Inimigo] = []
 	for inimigo in inimigos:
-		if _mapa.falta_para_o_portao(inimigo) <= Mapa.FOLGA_DA_CHEGADA:
+		if _mapa.falta_para_a_porta(inimigo) <= Mapa.FOLGA_DA_CHEGADA:
 			chegaram.append(inimigo)
 	for inimigo in chegaram:
 		inimigos.erase(inimigo)

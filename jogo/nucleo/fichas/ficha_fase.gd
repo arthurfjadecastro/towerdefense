@@ -75,6 +75,15 @@ extends Resource
 		centro_do_castelo = valor
 		tem_centro_do_castelo = true
 @export var tem_centro_do_castelo := false
+## A porta do castelo, onde o inimigo entra e tira vidas (pedido do John, 21/12/2026: não no portão, à frente
+## do castelo desenhado). Depois do portão ele segue em linha reta até ela. Na praia, a muralha desenhada, onde
+## o inimigo some atrás das ameias. Sem valor (fase de teste e dados
+## antigos), vale o portão; a mesma regra de ordem de `centro_do_castelo`.
+@export var porta_do_castelo: Vector2:
+	set(valor):
+		porta_do_castelo = valor
+		tem_porta_do_castelo = true
+@export var tem_porta_do_castelo := false
 @export var pontos_de_torre: PackedVector2Array
 ## A torre que se constrói nos pontos desta fase (GDD §9), a de flechas. Sem ela, nenhum
 ## ponto aceita construção.

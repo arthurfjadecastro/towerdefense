@@ -238,7 +238,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - Fica na base da tela vertical, completo, com o portão voltado para a zona de combate. Sem ataques pela retaguarda.
 - Na apresentação do jogo, fica claro que o castelo é um elemento que se pode tocar.
 - Treina as tropas, que saem pelo portão (6.3). O herói volta sempre pelo portão ao reviver (9.1).
-- Campo do castelo: dentro do raio do castelo, em meia-lua de uma lateral à outra, o campo é aberto, e as rotas terminam na borda dele. As tropas podem ficar no campo. Depois do fim da rota, o inimigo ainda cruza o campo até o portão; ao chegar ao portão, tira vidas e some. Uma tropa no portão é a última defesa das três rotas. O portão abre quando uma tropa em marcha passa perto dele.
+- Campo do castelo: dentro do raio do castelo, em meia-lua de uma lateral à outra, o campo é aberto, e as rotas terminam na borda dele. As tropas podem ficar no campo. Depois do fim da rota, o inimigo ainda cruza o campo até o portão e segue até a muralha do castelo; ao entrar no castelo, tira vidas e some (decisão do John em 21/12/2026: antes, tirava ao chegar ao portão, à frente do castelo). Uma tropa no portão é a última defesa das três rotas. O portão abre quando uma tropa em marcha passa perto dele.
 - O castelo não é atacado diretamente: o arqueiro inimigo nunca ataca o castelo (11.4).
 - O castelo não ataca no MVP. Depois do MVP, o ataque vem pelas Tecnologias do castelo (6.6).
 - A aparência muda com a era e com o deus escolhido (bandeiras, elementos visuais, uma estátua).
@@ -586,7 +586,7 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 | **Com**         | **Relação**                                                         | **Seção** |
 |-----------------|---------------------------------------------------------------------|-----------|
 | Economia        | Cada abate rende Comida e Ouro; a Comida cresce nas ondas finais    | 5.2       |
-| Castelo         | Tiram vidas ao chegar ao portão; o chefe encerra a fase             | 4.4, 6.1  |
+| Castelo         | Tiram vidas ao entrar no castelo; o chefe encerra a fase            | 4.4, 6.1  |
 | Tropas e heróis | São bloqueados e combatidos; o excedente ataca quem estiver no raio | 7.6, 11   |
 | Torres          | Não atacam torres, exceto chefes e inimigos específicos             | 8.4       |
 | Deuses          | Criaturas inimigas ligadas aos deuses gregos                        | 13        |
