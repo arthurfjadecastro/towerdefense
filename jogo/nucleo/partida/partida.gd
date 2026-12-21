@@ -120,7 +120,7 @@ func avancar_passo() -> void:
 	_inimigos.regenerar()
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
-	_voltar_ao_castelo()
+	_voltar_ao_ponto()
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -139,10 +139,9 @@ func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
 
 
-## Contra-ataque (#237, #280): a unidade atingida por flecha de arqueiro inimigo vivo sai do bloco e vai até
-## ele pela rota (`Tropas.contra_atacar`); a tropa fica parada no ponto de defesa. Não é comando do jogador.
-## Roda depois das mortes do passo: o atirador tem de estar vivo em campo. A perseguição, o contato e a
-## volta são decididos no começo dos passos seguintes (`Combate`), e o movimento é das `Tropas`.
+## Contra-ataque em bloco (#237, #280; pedido do John, 21/12/2026): atingida por flecha de arqueiro inimigo
+## vivo, a tropa da unidade sai inteira até ele (`Tropas.contra_atacar`). Não é comando do jogador. Roda
+## depois das mortes do passo: o atirador tem de estar vivo em campo.
 func _contra_atacar(chegaram: Array[Projetil]) -> void:
 	for projetil in chegaram:
 		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
@@ -151,19 +150,16 @@ func _contra_atacar(chegaram: Array[Projetil]) -> void:
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
 		if atirador == null or not inimigos.has(atirador) or unidade == null:
 			continue
-		# No castelo (pedido do John, 18/12/2026): a tropa inteira sai contra o invasor.
-		if tropas.defender_o_castelo(unidade, atirador):
+		if tropas.contra_atacar(unidade, atirador):
 			combate.soltar_tropa(tropas.por_id(unidade.tropa), inimigos)
-			continue
-		tropas.contra_atacar(unidade, atirador, inimigos)
 
 
-## A tropa que saiu do castelo atrás de um arqueiro invasor volta quando ele sai de campo (`Tropas`).
-func _voltar_ao_castelo() -> void:
-	var vivos: Dictionary = {}
+## A tropa que saiu atrás de um arqueiro o segue e volta ao ponto dela quando ele acaba (`Tropas`).
+func _voltar_ao_ponto() -> void:
+	var em_campo: Dictionary = {}
 	for inimigo in inimigos:
-		vivos[inimigo.id] = true
-	tropas.voltar_ao_castelo(vivos)
+		em_campo[inimigo.id] = inimigo
+	tropas.voltar_ao_ponto(em_campo)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:

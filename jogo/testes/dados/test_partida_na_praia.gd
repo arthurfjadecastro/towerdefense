@@ -295,7 +295,9 @@ func _praia_mandadas_rota_acima() -> Array:
 			continue
 		if partida.mapa.ponto_de(tropa.posicao).is_equal_approx(antes):
 			sem_andar += 1
-		if partida.tropas.esta_no_ponto(tropa):
+		# Mudou em 21/12/2026, pedido do John (contra-ataque em bloco): a tropa que chega pode sair de novo atrás
+		# de um arqueiro e voltar; vale a primeira chegada (antes, a última, que era a única).
+		if chegou < 0 and partida.tropas.esta_no_ponto(tropa):
 			chegou = partida.relogio.passo
 	return [partida, sem_andar, chegou]
 
@@ -369,7 +371,9 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 20, 0")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s): passo, antes 1513, depois 1424.
-	assert_eq(pa.registro.passos, 1424)
+	# Mudou em 21/12/2026, pedido do John (contra-ataque em bloco e ajuda a até 8 u): a tropa inteira vai atrás
+	# do arqueiro inimigo e volta; passo, antes 1424, depois 1401.
+	assert_eq(pa.registro.passos, 1401)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

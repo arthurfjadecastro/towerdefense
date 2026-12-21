@@ -3,8 +3,8 @@ extends GutTest
 # inimigo que invadiu a área do castelo, ou que está na borda da rota (a até `Tropas.BORDA_DA_ROTA` u do
 # fim dela), sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar), luta e, com ele morto ou fora de campo, volta ao ponto dela no castelo. Não é
 # comando do jogador. O arqueiro mais longe, na rota, não tira a tropa do castelo: a defesa vem primeiro
-# (`test_contra_ataque.gd`, `test_tropa_no_castelo_nao_contra_ataca_o_arqueiro_longe_na_rota`). Na rota, o contra-ataque continua
-# o de sempre (#280: só a unidade atingida vai).
+# (`test_contra_ataque.gd`, `test_tropa_no_castelo_nao_sai_contra_o_arqueiro_longe_na_rota`). Desde 21/12/2026
+# (pedido do John), na rota o contra-ataque também é da tropa inteira (`Tropas.contra_atacar`).
 #
 # Cena: a fase de teste (rota 0 reta de (0,-25) a (0,-5), 20 u; castelo de raio 5 em volta do portão
 # (0,0)). Arqueiro inimigo de raio 7.
@@ -82,16 +82,14 @@ func test_o_arqueiro_que_invadiu_o_castelo_tira_a_tropa_inteira_e_ela_volta_ao_p
 	assert_true(_ate_a_flechada())
 	assert_gt(arqueiro.s, partida.mapa.rotas[0].comprimento, "a flechada vem de dentro da área do castelo")
 	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "a tropa inteira vai atrás dele")
-	assert_not_null(tropa.volta_ao_castelo, "e guarda para onde volta")
-	Ajuda.assert_vetor(self, tropa.volta_ao_castelo.ponto, casa)
-	for unidade in tropa.unidades:
-		assert_eq(unidade.contra_ataque, 0, "não é o contra-ataque de uma unidade só")
+	assert_not_null(tropa.ponto_de_volta, "e guarda para onde volta")
+	Ajuda.assert_vetor(self, tropa.ponto_de_volta.ponto, casa)
 	assert_true(partida.comandos.is_empty(), "não é comando do jogador")
 	assert_eq(partida.registro.ordens_de_movimento, 0, "nem ordem de movimento")
 	assert_true(_ate_sair(arqueiro), "o arqueiro morreu")
 	assert_eq(partida.vidas, 20, "morto, não chegou ao portão")
 	assert_true(_ate_voltar(tropa, casa), "e a tropa volta ao ponto dela no castelo")
-	assert_null(tropa.volta_ao_castelo)
+	assert_null(tropa.ponto_de_volta)
 	assert_eq(tropa.alvo_da_ordem, 0)
 	assert_true(partida.comandos.is_empty())
 
@@ -109,41 +107,45 @@ func test_o_arqueiro_na_borda_da_rota_tambem_tira_a_tropa() -> void:
 func test_o_arqueiro_longe_na_rota_nao_tira_a_tropa_do_castelo() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1))
 	var arqueiro := _arqueiro_inimigo(3.0)
-	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro) == false, "longe da borda")
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro) == false, "longe da borda")
 	assert_eq(tropa.alvo_da_ordem, 0)
-	assert_null(tropa.volta_ao_castelo)
+	assert_null(tropa.ponto_de_volta)
 
 
 func test_quem_esta_em_luta_corpo_a_corpo_nao_sai_do_castelo() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1))
 	var arqueiro := _arqueiro_inimigo(19.0)
 	tropa.unidades[1].alvo = 77
-	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro), "a defesa vem primeiro")
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro), "a defesa vem primeiro")
 	tropa.unidades[1].alvo = 0
 	tropa.juntar_com = 99
-	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro), "junção pendente")
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro), "junção pendente")
 	tropa.juntar_com = 0
-	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
 
 
 func test_tropa_so_de_arqueiros_fica_no_castelo() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1), Fabrica.lista([Fabrica.arqueiro(), Fabrica.arqueiro()]))
 	var arqueiro := _arqueiro_inimigo(19.0)
-	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
 
 
-func test_a_tropa_na_rota_nao_usa_a_defesa_do_castelo() -> void:
+## Mudou em 21/12/2026, pedido do John (contra-ataque em bloco): antes, a tropa parada numa rota não usava a
+## defesa do castelo e só a unidade atingida saía; depois, ela também sai inteira, e volta ao ponto da rota.
+func test_a_tropa_na_rota_tambem_sai_inteira_e_guarda_o_ponto_da_rota() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 15.0, _infantarias_fortes())
 	var arqueiro := _arqueiro_inimigo(19.0)
-	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[0], arqueiro))
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
+	assert_almost_eq(tropa.ponto_de_volta.s, 15.0, 0.0001)
+	assert_false(tropa.ponto_de_volta.esta_no_castelo())
 
 
 func test_ja_saindo_contra_um_arqueiro_outro_nao_troca_o_alvo() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1))
 	var primeiro := _arqueiro_inimigo(19.0)
 	var segundo := _arqueiro_inimigo(19.5)
-	assert_true(partida.tropas.defender_o_castelo(tropa.unidades[0], primeiro))
-	assert_false(partida.tropas.defender_o_castelo(tropa.unidades[1], segundo))
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], primeiro))
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[1], segundo))
 	assert_eq(tropa.alvo_da_ordem, primeiro.id)
 
 
@@ -151,9 +153,9 @@ func test_a_ordem_do_jogador_apaga_a_volta() -> void:
 	var tropa := _tropa_no_castelo(Vector2(3, 2))
 	var arqueiro := _arqueiro_inimigo(16.0)
 	assert_true(_ate_a_flechada())
-	assert_not_null(tropa.volta_ao_castelo)
+	assert_not_null(tropa.ponto_de_volta)
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(-3, 2)), Recusa.NENHUMA)
-	assert_null(tropa.volta_ao_castelo, "a ordem do jogador vale mais")
+	assert_null(tropa.ponto_de_volta, "a ordem do jogador vale mais")
 	assert_eq(tropa.alvo_da_ordem, 0)
 	Ajuda.assert_vetor(self, partida.mapa.ponto_de(tropa.ponto_de_defesa), partida.mapa.ponto_de(partida.mapa.posicao_mais_proxima(Vector2(-3, 2))))
 

@@ -30,6 +30,7 @@ static func fase_de_teste() -> FichaFase:
 	f.profundidade_da_vaga = 2.5
 	f.distancia_do_mesmo_ponto = 2.5
 	f.contato_corpo_a_corpo = 1.0
+	f.alcance_da_ajuda = 8.0
 	f.rotas = [
 		PackedVector2Array([Vector2(0, -25), Vector2(0, -5)]),
 		PackedVector2Array([Vector2(-25, 0), Vector2(-5, 0)]),

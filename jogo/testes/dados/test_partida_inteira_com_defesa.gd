@@ -559,11 +559,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# mais tarde; passo, antes 5287, depois 5766; ondas, antes 7, depois 8; abates por fonte, antes
 	# "54, 110, 0, 131", depois "76, 130, 0, 167"; abates do herói, antes 5, depois 7; vidas perdidas por onda,
 	# antes 2 na 5 e 18 na 6, depois 7 na 6 e 13 na 7.
-	assert_eq(r.passos, 5766)
+	# Mudou em 21/12/2026, pedido do John (contra-ataque em bloco: a tropa inteira vai atrás do arqueiro inimigo e
+	# volta; a unidade livre ajuda o bloqueado a até 8 u): as tropas lutam juntas e aguentam mais; continua
+	# derrota, mais tarde; passo, antes 5766, depois 6238; ondas, antes 8, depois 9; abates por fonte, antes
+	# "76, 130, 0, 167", depois "108, 145, 0, 172"; vidas perdidas por onda, antes 7 na 7 e 13 na 8, depois
+	# 12 na 8 e 8 na 9. Herói e evoluções não mudam.
+	assert_eq(r.passos, 6238)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 8)
-	assert_eq(r.valor_de("abates por fonte"), "76, 130, 0, 167")
+	assert_eq(p.ondas.iniciadas, 9)
+	assert_eq(r.valor_de("abates por fonte"), "108, 145, 0, 172")
 	assert_eq(r.abates_do_heroi, 7)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 7, 13")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 12, 8")
 	assert_eq(r.evolucoes_de_torre, 6)

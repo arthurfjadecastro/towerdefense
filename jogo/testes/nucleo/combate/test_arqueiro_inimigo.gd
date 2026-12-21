@@ -68,7 +68,9 @@ func _flechas_em_unidades() -> Array[Projetil]:
 ## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): depois, atingida na 68, só a unidade
 ## atingida sai do bloco rumo a ele (`Unidade.contra_ataque`); a tropa fica parada no ponto, sem ordem de
 ## ataque, e as outras unidades continuam alvo possível: ele segue parado atirando (s = 3,05).
-func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_unidade_atingida_vai_ate_ele() -> void:
+## Mudou em 21/12/2026, pedido do John: atingida na 68, a tropa inteira sai rumo a ele (`Tropa.ponto_de_volta`
+## guarda o ponto de antes); em marcha ela continua alvo dele, que segue parado atirando.
+func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_vai_ate_ele() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var arqueiro := _arqueiro_inimigo()
 	_ate_a_chamada(61)
@@ -82,16 +84,16 @@ func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_unidade_atingida_vai_at
 	assert_eq(flechas[0].linha_do_inimigo, FichaUnidade.Linha.ARQUEIRO)
 	_ate_a_chamada(67)
 	assert_eq(tropa.unidades[0].vida, 100.0)
-	assert_eq(tropa.unidades[0].contra_ataque, 0)
+	assert_null(tropa.ponto_de_volta)
 	_ate_a_chamada(68)
 	assert_eq(tropa.unidades[0].vida, 90.0, "a flecha da 62 chega na 68")
-	assert_eq(tropa.unidades[0].contra_ataque, arqueiro.id, "a unidade atingida contra-ataca")
-	assert_eq(tropa.unidades[1].contra_ataque, 0, "a outra fica no lugar")
+	assert_not_null(tropa.ponto_de_volta, "a tropa inteira contra-ataca")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
 	_ate_a_chamada(69)
-	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a unidade que vai segue alvo no raio: ele fica parado")
-	assert_true(partida.tropas.esta_no_ponto(tropa), "a tropa não sai do ponto de defesa")
-	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001)
-	assert_eq(tropa.alvo_da_ordem, 0)
+	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a tropa que vem segue alvo no raio: ele fica parado")
+	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa sai do ponto de defesa")
+	assert_almost_eq(tropa.ponto_de_defesa.s, 3.05, 0.0001, "rumo a onde ele está")
+	assert_almost_eq(tropa.ponto_de_volta.s, 10.0, 0.0001, "e guarda o ponto de antes")
 
 
 ## Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): infantaria atingida agora vai até ele;

@@ -161,3 +161,25 @@ func test_tropa_andando_nao_ajuda_e_passa_pelo_bloqueado() -> void:
 		assert_false(partida.tropas.esta_no_ponto(andando), "chamada %d" % n)
 	_ate_a_chamada(400)
 	assert_true(partida.tropas.esta_no_ponto(andando), "chega na 400")
+
+
+## Desde 21/12/2026, pedido do John (combate distribuído para acabar logo com o inimigo): a unidade
+## corpo a corpo livre ajuda contra o bloqueado a até `FichaFase.alcance_da_ajuda` (8 u) a pé, não só
+## no raio dela (3 u). Uma tropa de uma infantaria em s = 2 bloqueia o inimigo que nasce em s = 0;
+## a outra tropa, parada em s = 7 (7 u dele, além do raio), vai ajudar.
+func test_a_livre_ajuda_o_bloqueado_a_ate_8_u() -> void:
+	var bloqueadora := Fabrica.tropa_parada_na_rota_0(partida, 2.0, [Fabrica.infantaria()])
+	var ajudante := Fabrica.tropa_parada_na_rota_0(partida, 7.0, [Fabrica.infantaria()])
+	var inimigo := _inimigo()
+	Ajuda.rodar(partida, 1)
+	assert_eq(inimigo.bloqueador, bloqueadora.unidades[0].id)
+	assert_eq(ajudante.unidades[0].alvo, inimigo.id, "a 7 u, dentro do alcance da ajuda")
+
+
+func test_alem_de_8_u_nao_ajuda() -> void:
+	var bloqueadora := Fabrica.tropa_parada_na_rota_0(partida, 2.0, [Fabrica.infantaria()])
+	var longe := Fabrica.tropa_parada_na_rota_0(partida, 11.0, [Fabrica.infantaria()])
+	var inimigo := _inimigo()
+	Ajuda.rodar(partida, 1)
+	assert_eq(inimigo.bloqueador, bloqueadora.unidades[0].id)
+	assert_eq(longe.unidades[0].alvo, 0, "a 11 u, além do alcance da ajuda")

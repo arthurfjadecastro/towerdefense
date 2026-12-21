@@ -136,8 +136,8 @@ func test_a_origem_a_caminho_da_juncao_nao_contra_ataca() -> void:
 	var atirador := partida.criar_inimigo(Fabrica.inimigo(), 0)
 	atirador.s = 2.0
 	origem.posicao = origem.ponto_de_defesa.copia()
-	assert_false(partida.tropas.contra_atacar(origem.unidades[0], atirador, partida.inimigos), "quem vai juntar não sai atrás do atirador")
-	assert_eq(origem.unidades[0].contra_ataque, 0)
+	assert_false(partida.tropas.contra_atacar(origem.unidades[0], atirador), "quem vai juntar não sai atrás do atirador")
+	assert_null(origem.ponto_de_volta)
 	assert_eq(origem.juntar_com, destino.id)
 
 

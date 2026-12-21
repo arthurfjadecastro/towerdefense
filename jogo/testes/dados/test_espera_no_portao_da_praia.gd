@@ -119,7 +119,11 @@ func test_as_vagas_da_praia() -> void:
 ## vida perdida. (Antes do #252, com as fileiras para trás, os inimigos paravam perto de y 24 e as tropas do
 ## portão os bloqueavam juntas: vagas 0 a 3 batiam, nenhuma unidade morria, e a luta acabava no passo 324,
 ## não no 967.)
-func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_pelo_meio() -> void:
+## Mudou em 21/12/2026, pedido do John ("vi tropas paradas enquanto outras estão lutando"; a unidade livre ajuda
+## o bloqueado a até 8 u, `FichaFase.alcance_da_ajuda`): antes, só a tropa da vaga 3 batia; depois, as das
+## vagas 0, 4 e 5, ali perto, também batem (nenhuma apanha), e a da frente sobra inteira. As das vagas 1 e 2,
+## mais longe, seguem paradas.
+func test_as_tropas_perto_ajudam_a_da_frente_do_meio_contra_a_infantaria_que_desce_pelo_meio() -> void:
 	var partida := _esperando(6)
 	var rota_b := partida.mapa.rotas[1]
 	var inimigos: Array[Inimigo] = []
@@ -154,10 +158,11 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 	assert_true(inimigos.all(func(i: Inimigo) -> bool: return i.vida <= 0.0), "os cinco morrem")
 	assert_eq(partida.vidas, vidas_do_castelo, "nenhuma vida perdida")
 	for vaga in golpes_por_vaga:
-		if vaga == 3:
-			assert_gt(golpes_por_vaga[vaga], 0, "a tropa da vaga 3 bate")
+		if vaga in [0, 3, 4, 5]:
+			assert_gt(golpes_por_vaga[vaga], 0, "a tropa da vaga %d bate" % vaga)
 		else:
 			assert_eq(golpes_por_vaga[vaga], 0, "a tropa da vaga %d não dá golpe" % vaga)
+		if vaga != 3:
 			assert_eq(apanharam_por_vaga[vaga], 0, "a tropa da vaga %d não apanha" % vaga)
 	var da_frente := partida.tropas.em_campo.filter(func(t: Tropa) -> bool: return t.vaga == 3)
 	assert_eq(da_frente.size(), 1, "a tropa da vaga 3 sobrevive")
@@ -167,4 +172,5 @@ func test_hoje_so_a_tropa_da_frente_do_meio_luta_contra_a_infantaria_que_desce_p
 		# A tropa da frente sobra com mais unidades: antes 3 das 10, depois 8.
 		# Mudou em 17/12/2026, pedido de John (ataque das tropas menor: infantaria −17%, arqueiro −10%, cavalaria −20%): a tropa leva mais tempo para matar
 		# e perde mais uma unidade; antes 8 das 10, depois 7.
-		assert_eq((da_frente[0] as Tropa).unidades.size(), 7, "com 7 das 10 unidades")
+		# Mudou em 21/12/2026, pedido do John (ajuda a até 8 u): com as vizinhas ajudando, antes 7 das 10, depois 10.
+		assert_eq((da_frente[0] as Tropa).unidades.size(), 10, "com as 10 unidades")

@@ -104,6 +104,9 @@ extends Resource
 @export var distancia_do_mesmo_ponto: float
 ## Corpo a corpo bate a até esta distância do alvo [C].
 @export var contato_corpo_a_corpo: float
+## A unidade corpo a corpo livre de tropa parada ajuda contra o inimigo já bloqueado a até esta distância a
+## pé, ou no raio dela, se for maior (pedido do John, 21/12/2026: distribuir para acabar logo com o inimigo).
+@export var alcance_da_ajuda: float
 ## Os presets de tropa com que a partida começa (GDD §5.1).
 @export var presets: Array[FichaPreset]
 

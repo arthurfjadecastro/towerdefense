@@ -161,23 +161,6 @@ static func aproximar(de: Vector2, para: Vector2, passo: float, parar_a: float =
 	return de + (para - de) / distancia * passo
 
 
-## Anda `passo` de `de` rumo a `destino` seguindo a linha da rota `rota`, em vez de cortar caminho (#280;
-## GDD v0.11, §11.4: a unidade do contra-ataque vai e volta "pela rota"). Enquanto a projeção de `de` na
-## rota está a mais de um passo da de `destino`, o passo vai em direção ao ponto da rota um passo adiante,
-## no sentido do `destino`: o caminho segue a curva e a distância à linha só diminui (a corda de um passo
-## nunca passa de um passo mais o desvio). Com a projeção a menos de um passo, vai em linha reta até o
-## `destino` e para a `parar_a` dele. Quem já está a `parar_a` ou menos não se mexe.
-func andar_pela_rota(de: Vector2, destino: Vector2, rota: int, passo: float, parar_a: float = 0.0) -> Vector2:
-	if de.distance_to(destino) - parar_a <= 0.0:
-		return de
-	var r := rotas[rota]
-	var s_de := r.s_mais_proximo(de)
-	var falta := r.s_mais_proximo(destino) - s_de
-	if absf(falta) <= passo:
-		return aproximar(de, destino, passo, parar_a)
-	return aproximar(de, r.ponto_em(s_de + signf(falta) * passo), passo)
-
-
 func distancia_reta(a: Posicao, b: Posicao) -> float:
 	return ponto_de(a).distance_to(ponto_de(b))
 
