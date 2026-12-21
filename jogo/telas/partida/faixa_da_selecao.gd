@@ -20,6 +20,9 @@ func montar(dono: Node) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PecasDePainel.ancorar_embaixo(self)
+	# Pedido do John em 21/12/2026: o retrato do herói desceu para a base à esquerda; a faixa começa à direita
+	# da coluna dele, para não o cobrir.
+	offset_left = RetratoDoHeroi.LARGURA_DA_COLUNA
 	PecasDePainel.fundo_translucido(self, FUNDO_ALFA)
 	var margem := PecasDePainel.margem(MARGEM_INTERNA, self)
 	margem.mouse_filter = Control.MOUSE_FILTER_IGNORE

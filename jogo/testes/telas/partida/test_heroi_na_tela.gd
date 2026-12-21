@@ -41,15 +41,29 @@ func _derrubar(tela: TelaPartida) -> void:
 	_quadro(tela)
 
 
-func test_o_retrato_fica_no_canto_inferior_esquerdo_acima_da_faixa() -> void:
+## Mudou em 21/12/2026, pedido do John ("o identificador do Herói Heitor deve ser maior e ficar mais abaixo na
+## base do lado esquerdo do Castelo"): o retrato, antes com 116 de diâmetro e acima do lugar da faixa da
+## seleção, depois com 150 e descido até a margem de baixo, na base à esquerda do castelo; a faixa da
+## seleção começa à direita dele e não o cobre. Antes `test_o_retrato_fica_no_canto_inferior_esquerdo_acima_da_faixa`.
+func test_o_retrato_fica_maior_na_base_a_esquerda_do_castelo() -> void:
 	var tela := await _montar()
 	var retrato := _retrato(tela)
 	assert_true(retrato.visible)
 	var area := retrato.get_global_rect()
 	assert_lt(area.position.x, 60.0, "encostado à esquerda")
-	assert_gt(area.position.y, 1920.0 / 2.0, "na metade de baixo")
-	assert_lte(area.end.y, 1920.0 - PecasDePainel.MARGEM_DE_BAIXO - RetratoDoHeroi.ESPACO_DA_FAIXA + 0.5,
-			"acima do lugar da faixa da seleção")
+	assert_gte(area.size.x, 150.0, "maior: 150 de diâmetro")
+	assert_lte(area.end.y, 1920.0 - PecasDePainel.MARGEM_DE_BAIXO + 0.5, "acima da margem de baixo")
+	assert_gt(area.end.y, 1920.0 - PecasDePainel.MARGEM_DE_BAIXO - 40.0, "descido até a base")
+
+
+func test_a_faixa_da_selecao_nao_cobre_o_retrato() -> void:
+	var tela := await _montar()
+	var faixa: Control = tela.get_node("%FaixaDaSelecao")
+	faixa.visible = true
+	await wait_process_frames(2)
+	var favor := tela.get_node("%FavorDoHeroi") as Control
+	assert_false(faixa.get_global_rect().intersects(_retrato(tela).get_global_rect()))
+	assert_false(faixa.get_global_rect().intersects(favor.get_global_rect()))
 
 
 func test_sem_heroi_nao_ha_retrato() -> void:

@@ -1,7 +1,8 @@
 class_name RetratoDoHeroi
 extends Control
 ## O retrato do herói no HUD (#277, provisório): o rosto, recortado da folha dele, num círculo no canto
-## inferior esquerdo (pedido do John em 16/12/2026), logo acima da faixa da seleção, com a barra de vida
+## inferior esquerdo (pedido do John em 16/12/2026), na base à esquerda do castelo (pedido do John em 21/12/2026:
+## maior e mais abaixo; a faixa da seleção começa à direita dele, `LARGURA_DA_COLUNA`), com a barra de vida
 ## e o Favor embaixo, numa coluna estreita na grama à esquerda do castelo. Tocar no retrato seleciona o herói. Caído, o retrato
 ## fica cinza com a contagem da espera; acabada a espera, o retrato mostra "Reviver · 150" (em vermelho
 ## sem o Favor) e o toque nele revive. Só mostra e repassa: quem revive é `Partida.reviver_heroi`.
@@ -10,9 +11,12 @@ extends Control
 signal heroi_tocado(id_da_tropa: int)
 
 const MARGEM := 20.0
-## Acima da margem de baixo, o lugar da faixa da seleção (até duas linhas), que o retrato não cobre.
+## Acima da margem de baixo, o lugar da faixa da seleção (até duas linhas), que os selos da direita não cobrem.
 const ESPACO_DA_FAIXA := 150.0
-const DIAMETRO := 116.0
+## Mudou em 21/12/2026, pedido do John ("deve ser maior"): de 116 para 150.
+const DIAMETRO := 150.0
+## A coluna do retrato e do Favor na esquerda da tela: a faixa da seleção começa depois dela.
+const LARGURA_DA_COLUNA := MARGEM + DIAMETRO + MARGEM
 const ESPESSURA_DO_ARO := 6.0
 const ALTURA_DA_VIDA := 12.0
 const FOLGA := 8.0
@@ -64,7 +68,9 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, dono: Node) -> void:
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	offset_left = MARGEM
 	offset_right = MARGEM + DIAMETRO
-	offset_bottom = -(PecasDePainel.MARGEM_DE_BAIXO + ESPACO_DA_FAIXA)
+	# Mudou em 21/12/2026, pedido do John ("mais abaixo na base do lado esquerdo do Castelo"): antes acima do
+	# lugar da faixa da seleção, depois na margem de baixo.
+	offset_bottom = -PecasDePainel.MARGEM_DE_BAIXO
 	offset_top = offset_bottom - altura
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	visible = partida.heroi.ficha() != null
