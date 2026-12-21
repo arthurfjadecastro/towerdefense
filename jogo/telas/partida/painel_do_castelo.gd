@@ -142,7 +142,7 @@ const COR_DO_LIMPAR_COM_HOVER := Color(0.56, 0.17, 0.14)
 const COR_DO_LIMPAR_PRESSIONADO := Color(0.42, 0.11, 0.09)
 const ALTURA_DO_BOTAO := 120
 ## A comida à direita do Treinar, que mostra o preço em Comida (pedido do John em 21/12/2026).
-const LADO_DA_COMIDA := 40
+const LADO_DA_COMIDA := 36
 ## Mudou em 16/12/2026, pedido do John (#276): de 176 para 200, com a imagem e os ícones.
 ## Mudou em 16/12/2026, revisão do #280: de 200 para 224, para os botões − e + de 64 x 56 caberem sem cobrir
 ## o centro da carta.
@@ -226,6 +226,7 @@ var _botao_limpar: Button
 var _botao_repetir: Button
 var _botao_comprar: Button
 var _acao_do_comprar: Label
+var _comida_do_comprar: TextureRect
 var _destino_do_comprar: Label
 ## Se o Treinar tropa está com o fundo de destaque (ligado).
 var _comprar_em_destaque := false
@@ -482,7 +483,8 @@ func _atualizar_o_comprar() -> void:
 	elif not pode:
 		detalhe = _motivo_de_nao_comprar(quantas)
 	PecasDePainel.atribuir(_botao_comprar, acao + "\n" + detalhe)
-	IconeDaMoeda.mostrar_no_botao(_botao_comprar, IconeDaMoeda.Moeda.COMIDA, quantas > 0)
+	if _comida_do_comprar.visible != (quantas > 0):
+		_comida_do_comprar.visible = quantas > 0
 	PecasDePainel.atribuir(_acao_do_comprar, acao)
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
@@ -759,7 +761,6 @@ func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	_botao_comprar.size_flags_stretch_ratio = PESO_DO_COMPRAR
 	_montar_os_estilos_do_comprar_aceso(_botao_comprar)
 	_texto_em_duas_linhas(_botao_comprar)
-	IconeDaMoeda.no_botao(_botao_comprar, IconeDaMoeda.Moeda.COMIDA, LADO_DA_COMIDA, HORIZONTAL_ALIGNMENT_LEFT)
 	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
 
 
@@ -1104,7 +1105,20 @@ func _texto_em_duas_linhas(botao: Button) -> void:
 	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
 	coluna.add_theme_constant_override("separation", 0)
 	margem.add_child(coluna)
-	_acao_do_comprar = _rotulo_de_dentro("Acao", TAMANHO_DO_BOTAO, coluna)
+	# A comida logo depois do preço, na mesma linha (pedido do John em 21/12/2026): o texto é destes
+	# rótulos, não do botão, então o ícone do botão não abriria espaço para ela.
+	var linha_da_acao := HBoxContainer.new()
+	linha_da_acao.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	linha_da_acao.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_da_acao.add_theme_constant_override("separation", 6)
+	coluna.add_child(linha_da_acao)
+	_acao_do_comprar = _rotulo_de_dentro("Acao", TAMANHO_DO_BOTAO, linha_da_acao)
+	_acao_do_comprar.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_comida_do_comprar = IconeDaMoeda.novo(IconeDaMoeda.Moeda.COMIDA, LADO_DA_COMIDA, "IconeDaComidaDoComprar")
+	_comida_do_comprar.unique_name_in_owner = true
+	_comida_do_comprar.visible = false
+	linha_da_acao.add_child(_comida_do_comprar)
+	_comida_do_comprar.owner = botao.owner
 	_destino_do_comprar = _rotulo_de_dentro("Detalhe", TAMANHO_DO_DESTINO_DO_COMPRAR, coluna)
 
 

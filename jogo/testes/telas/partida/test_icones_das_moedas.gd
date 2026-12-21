@@ -72,16 +72,24 @@ func test_a_seta_de_evolucao_das_cartas_tem_a_moeda() -> void:
 		assert_eq(_botao(tela, "SetaDaCarta%d" % i).icon, _ouro(), "carta %d" % i)
 
 
-func test_o_treinar_tem_a_comida_quando_mostra_o_preco() -> void:
+func test_o_treinar_tem_a_comida_depois_do_preco() -> void:
 	var tela := await _montar()
-	var treinar := _botao(tela, "BotaoComprarTropa")
-	assert_null(treinar.icon, "sem tropa na montagem, o Treinar não tem preço")
+	var comida := tela.get_node("%IconeDaComidaDoComprar") as TextureRect
+	assert_eq(comida.texture, _comida())
+	assert_false(comida.visible, "sem tropa na montagem, o Treinar não tem preço")
+	tela._paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
 	var painel := tela.get_node("%PainelDoCastelo") as PainelDoCastelo
 	painel.atualizar(1000, false, 0)
 	for indice in [0, 0, 1]:
 		MontagemPelaTela.montar(painel, [indice])
 	painel.atualizar(1000, false, 0)
-	assert_eq(treinar.icon, _comida(), treinar.text)
+	await wait_process_frames(2)
+	assert_true(comida.visible)
+	var acao := comida.get_parent().get_child(0) as Label
+	var treinar := _botao(tela, "BotaoComprarTropa")
+	assert_string_contains(acao.text, "de Comida")
+	assert_gte(comida.global_position.x, acao.global_position.x + acao.size.x, "a comida vem depois do preço, sem cobri-lo")
+	assert_lte(comida.global_position.x + comida.size.x, treinar.global_position.x + treinar.size.x, "e cabe no botão")
 
 
 func test_o_evoluir_da_era_so_tem_a_moeda_com_preco() -> void:
