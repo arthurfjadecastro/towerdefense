@@ -68,7 +68,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s): passo, antes 1418, depois 1285.
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1285,
 	# depois 1324.
-	assert_eq(a.relogio.passo, 1324)
+	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1324, depois 1339.
+	assert_eq(a.relogio.passo, 1339)
 	assert_gt(a.registro.abates, 0)
 	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
 	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
@@ -265,7 +266,8 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s): passo, antes 1408, depois 1275.
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1275,
 	# depois 1314.
-	assert_eq(a.registro.passos, 1314)
+	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1314, depois 1329.
+	assert_eq(a.registro.passos, 1329)
 	assert_eq(a.registro.abates, 1)
 	assert_eq(a.registro.valor_de("abates por fonte"), "0, 1, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
@@ -388,7 +390,8 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
 	# ajudantes se redistribuem entre os bloqueados): passo, antes 1440,
 	# depois 1441.
-	assert_eq(pa.registro.passos, 1441)
+	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1441, depois 1456.
+	assert_eq(pa.registro.passos, 1456)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -487,7 +490,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# depois 2341,7.
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1636,
 	# depois 1675; abates, antes 16, depois 17; dano da torre, antes 2341,7, depois 2414,9.
-	assert_eq(a.relogio.passo, 1675)
+	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1675, depois 1690.
+	assert_eq(a.relogio.passo, 1690)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -505,7 +509,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
 	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000): os inimigos da onda 2 sem os 2%; dano da torre, antes 2414,9, depois 2475,0.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2475.0")
+	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; o dano da torre, antes 2475,0, depois 2529,4.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2529.4")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
