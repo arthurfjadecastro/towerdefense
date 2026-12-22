@@ -130,13 +130,16 @@ func test_o_portao_abre_com_a_arte_aberta_da_era_em_uso_e_fecha_na_mesma_era() -
 	assert_eq(muralha.texture.resource_path, PASTA + "troia_castelo_era_3.png", "fechou na era 3")
 
 
-## A regra do miolo (#301, pedido do John em 20/12/2026: "Fundação, Fortificação e Conquista bem
-## diferentes entre si, cada uma claramente maior e mais forte"). Até 21/12/2026 valia a regra do molde
-## (este teste era `test_as_artes_das_eras_cabem_no_molde_da_era_1`: as eras tinham o tamanho e os pixels
-## opacos da era 1, e o castelo não crescia). Agora as eras crescem, mas só pelos lados: no miolo (a
-## muralha do portão, `CenarioPintado.miolo_do_castelo`) o contorno continua o da era 1, sem nada por cima
-## e sem buraco, e a arte maior fica centrada na largura e colada embaixo, para o miolo cair no mesmo
-## lugar do mapa. Cada era é mais larga e mais alta que a anterior.
+## A regra do miolo (#301). Mudou em 22/12/2026, pedido do John: o castelo virou uma muralha em arco
+## voltada para o combate, colada na base da tela e sem área antes do portão ("o castelo não deve ficar
+## muito avançado para não perdermos espaço na tela do jogador"), com o mesmo arco nas três eras e cada
+## era visivelmente maior e mais robusta. Antes, de 21/12/2026 até aí, o miolo tinha em toda era o
+## contorno da era 1, pixel a pixel, e as torres dos lados subiam até 224 px; e, até 21/12/2026, valia a
+## regra do molde (as eras do tamanho da era 1). Agora: cada era é mais larga e mais alta que a anterior,
+## centrada na largura e colada embaixo; no miolo (o arco do portão, `CenarioPintado.miolo_do_castelo`)
+## nenhuma era passa da altura da arte da era 1 (o meio nunca cobre mais campo que na era 1), e não há
+## coluna vazia nem buraco; e o portão fica no mesmo lugar em toda era, colado na base: a arte aberta só
+## difere da fechada dentro de `CenarioPintado.portao_no_castelo`, e lá difere.
 func test_as_artes_das_eras_crescem_so_pelos_lados_do_miolo() -> void:
 	var cenario := _cenario_da_praia()
 	assert_eq(cenario.artes_do_castelo_das_eras.size(), 2, "eras 2 e 3 (fechadas)")
@@ -144,45 +147,58 @@ func test_as_artes_das_eras_crescem_so_pelos_lados_do_miolo() -> void:
 	assert_gt(cenario.miolo_do_castelo.y, cenario.miolo_do_castelo.x, "o cenário diz onde fica o miolo")
 	assert_true(cenario.miolo_do_castelo.x <= cenario.portao_no_castelo.position.x
 			and cenario.miolo_do_castelo.y >= cenario.portao_no_castelo.end.x, "o portão fica dentro do miolo")
-	_conferir_o_miolo(cenario, cenario.arte_do_castelo, cenario.artes_do_castelo_das_eras, "fechada")
-	_conferir_o_miolo(cenario, cenario.arte_do_castelo_aberto, cenario.artes_do_castelo_aberto_das_eras, "aberta")
-
-
-func _conferir_o_miolo(cenario: CenarioPintado, era_1: Texture2D, das_eras: Array, tipo: String) -> void:
-	var molde := era_1.get_image()
-	var anterior := molde.get_size()
-	for indice in das_eras.size():
-		var rotulo := "%s da era %d" % [tipo, indice + 2]
-		var textura := das_eras[indice] as Texture2D
-		assert_not_null(textura, rotulo)
-		if textura == null:
+	var era_1 := cenario.arte_do_castelo.get_image().get_size()
+	assert_eq(cenario.portao_no_castelo.end.y, era_1.y, "o portão fica colado na base: sem área antes dele")
+	var fechadas: Array = [cenario.arte_do_castelo] + cenario.artes_do_castelo_das_eras
+	var abertas: Array = [cenario.arte_do_castelo_aberto] + cenario.artes_do_castelo_aberto_das_eras
+	var anterior := Vector2i.ZERO
+	for indice in fechadas.size():
+		var rotulo := "era %d" % (indice + 1)
+		assert_not_null(fechadas[indice], rotulo + ": a arte fechada")
+		assert_not_null(abertas[indice], rotulo + ": a arte aberta")
+		if fechadas[indice] == null or abertas[indice] == null:
 			continue
-		var imagem := textura.get_image()
-		var tamanho := imagem.get_size()
+		var fechada := (fechadas[indice] as Texture2D).get_image()
+		var aberta := (abertas[indice] as Texture2D).get_image()
+		var tamanho := fechada.get_size()
+		assert_eq(aberta.get_size(), tamanho, rotulo + ": a aberta tem o tamanho da fechada")
 		assert_gt(tamanho.x, anterior.x, rotulo + ": mais larga que a era anterior")
 		assert_gt(tamanho.y, anterior.y, rotulo + ": mais alta que a era anterior")
-		assert_eq((tamanho.x - molde.get_width()) % 2, 0, rotulo + ": a sobra de largura é par (centrada)")
+		assert_eq((tamanho.x - era_1.x) % 2, 0, rotulo + ": a sobra de largura é par (centrada)")
 		anterior = tamanho
-		var x0 := (tamanho.x - molde.get_width()) / 2
-		var y0 := tamanho.y - molde.get_height()
+		var x0 := (tamanho.x - era_1.x) / 2
+		var y0 := tamanho.y - era_1.y
 		var por_cima := 0
-		var fora := 0
+		var vazias := 0
 		var buracos := 0
 		for x in range(cenario.miolo_do_castelo.x, cenario.miolo_do_castelo.y):
+			var topo := -1
 			for y in tamanho.y:
-				var opaco := imagem.get_pixel(x0 + x, y).a > 0.0
-				if y < y0:
-					if opaco:
-						por_cima += 1
-					continue
-				var no_molde := molde.get_pixel(x, y - y0).a > 0.0
-				if opaco and not no_molde:
-					fora += 1
-				elif no_molde and not opaco:
+				var opaco := fechada.get_pixel(x0 + x, y).a > 0.0
+				if opaco and topo < 0:
+					topo = y
+				elif not opaco and topo >= 0:
 					buracos += 1
-		assert_eq(por_cima, 0, rotulo + ": pixels opacos por cima do miolo")
-		assert_eq(fora, 0, rotulo + ": pixels opacos fora do contorno da era 1, no miolo")
-		assert_eq(buracos, 0, rotulo + ": pixels transparentes dentro do contorno da era 1, no miolo")
+			if topo < 0:
+				vazias += 1
+			elif topo < y0:
+				por_cima += 1
+		assert_eq(por_cima, 0, rotulo + ": colunas do miolo que passam da altura da era 1")
+		assert_eq(vazias, 0, rotulo + ": colunas vazias no miolo")
+		assert_eq(buracos, 0, rotulo + ": pixels transparentes abaixo do alto do arco, no miolo")
+		var portao := Rect2i(cenario.portao_no_castelo.position + Vector2i(x0, y0), cenario.portao_no_castelo.size)
+		var fora := 0
+		var dentro := 0
+		for y in tamanho.y:
+			for x in tamanho.x:
+				if fechada.get_pixel(x, y) == aberta.get_pixel(x, y):
+					continue
+				if portao.has_point(Vector2i(x, y)):
+					dentro += 1
+				else:
+					fora += 1
+		assert_eq(fora, 0, rotulo + ": a arte aberta difere da fechada fora do portão")
+		assert_gt(dentro, 0, rotulo + ": a arte aberta abre o portão no lugar dele")
 
 
 ## A arte maior não muda o tamanho do pixel nem tira o portão do lugar: o sprite continua com o pixel da
