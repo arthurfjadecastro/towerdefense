@@ -25,11 +25,8 @@ const FUNDOS_DO_MARCO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "calça
 const FUNDOS_DO_TOPO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "cachoeira": CACHOEIRA, "pedra": PEDRA}
 const MINIMO := 3.0
 const MINIMO_DO_TEXTO := 4.5
-## O escudo azul no alto do arco do portão, em linhas de `castelo.png` (de cima, a partir de 0): da 18 à 25.
-## A tinta da etiqueta `Castelo` não pode subir nele.
-const ULTIMA_LINHA_DO_ESCUDO := 25
-## Folga, em linhas da arte, entre o escudo e o alto da tinta da etiqueta.
-const FOLGA_DO_ESCUDO := 1.0
+## Folga, em linhas da arte, entre o alto da muralha e o alto da tinta da etiqueta `Castelo`.
+const FOLGA_DA_MURALHA := 1.0
 ## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
 ## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
 const FOLGA_DE_ALTURA := 0.001
@@ -269,9 +266,14 @@ func test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes() -> void:
 		assert_true(coberto, "%s %s dentro de uma faixa %s" % [nome, texto, faixas])
 
 
-## A tinta da etiqueta `Castelo` (o alto das letras mais altas, com o contorno) fica abaixo do escudo azul
-## do arco, com folga: medido em linhas da arte do castelo, pelos glifos da fonte.
-func test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco() -> void:
+## A tinta da etiqueta `Castelo` (o alto das letras mais altas, com o contorno) fica na muralha: abaixo do
+## alto do desenho em todas as colunas que o texto ocupa, com folga. Medido em linhas da arte do castelo,
+## pelos glifos da fonte. Mudou em 22/12/2026, pedido do John (#301, o castelo em arco colado na base da
+## tela): este teste era `test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco` e media contra o escudo
+## azul do arco do portão de `castelo.png` (linhas 18 a 25, mais 1 de folga), arte que saiu do jogo em
+## 12/12/2026. A arte em arco não tem escudo e a etiqueta fica na muralha, acima do portão (linha 36 de
+## 88): o limite de cima passou a ser o alto da própria muralha.
+func test_a_tinta_da_etiqueta_castelo_fica_na_muralha() -> void:
 	var tela := await _tela()
 	var vista := tela.vista
 	var arte := vista.cenario.arte_do_castelo
@@ -280,10 +282,21 @@ func test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco() -> void:
 	var etiqueta := vista.etiqueta_do_castelo
 	var tinta := _tinta_acima_do_meio(etiqueta) * etiqueta.pixel_size / pixel_da_arte
 	var alto_da_tinta := linha_do_meio - tinta
-	gut.p("etiqueta: meio na linha %.2f, tinta sobe %.2f linhas, alto na %.2f; o escudo termina na %d" % [
-			linha_do_meio, tinta, alto_da_tinta, ULTIMA_LINHA_DO_ESCUDO])
-	assert_true(alto_da_tinta >= ULTIMA_LINHA_DO_ESCUDO + 1 + FOLGA_DO_ESCUDO,
-			"o alto da tinta (linha %.2f) abaixo do escudo (fim na %d) com folga" % [alto_da_tinta, ULTIMA_LINHA_DO_ESCUDO])
+	var largura := ThemeDB.fallback_font.get_string_size(etiqueta.text, HORIZONTAL_ALIGNMENT_LEFT, -1, etiqueta.font_size).x
+	var meia_largura := ceili((largura + etiqueta.outline_size) / 2.0 * etiqueta.pixel_size / pixel_da_arte)
+	var imagem := arte.get_image()
+	var meio := imagem.get_width() / 2
+	var alto_da_muralha := 0
+	for x in range(meio - meia_largura, meio + meia_largura + 1):
+		var y := 0
+		while y < imagem.get_height() and imagem.get_pixel(x, y).a == 0.0:
+			y += 1
+		alto_da_muralha = maxi(alto_da_muralha, y)
+	assert_lt(alto_da_muralha, imagem.get_height(), "a arte tem muralha em todas as colunas do texto")
+	gut.p("etiqueta: meio na linha %.2f, tinta sobe %.2f linhas, alto na %.2f, meia largura %d; a muralha começa na %d" % [
+			linha_do_meio, tinta, alto_da_tinta, meia_largura, alto_da_muralha])
+	assert_true(alto_da_tinta >= alto_da_muralha + FOLGA_DA_MURALHA,
+			"o alto da tinta (linha %.2f) abaixo do alto da muralha (linha %d) com folga" % [alto_da_tinta, alto_da_muralha])
 
 
 ## Quanto a tinta do texto sobe acima do meio do rótulo, em px da fonte: o `Label3D` centra no `offset` a

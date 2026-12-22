@@ -25,27 +25,37 @@ const VISIVEIS_SEMPRE := ["Castelo", "EtiquetaDoCastelo"]
 ## "res://arte/cenarios/praia_de_troia/castelo.png", depois "res://arte/castelo/troia_castelo.png".
 const ARTE_DO_CASTELO_DA_PRAIA := "res://arte/castelo/troia_castelo.png"
 const ARTE_DO_DISCO_DA_PRAIA := "res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png"
-const ALTURA_DO_CASTELO_DESENHADO := 7.62
+## A altura do castelo desenhado, em u: 18 de largura na proporção da arte. Mudou em 22/12/2026, pedido do
+## John (#301, o castelo em arco colado na base da tela, "para não perdermos espaço na tela do jogador"):
+## antes 7,62 (a arte de 274 x 116), depois 5,78 (274 x 88).
+const ALTURA_DO_CASTELO_DESENHADO := 5.78
 ## A linha da etiqueta na arte do castelo: no alto do arco do portão. Mudou em 12/12/2026, pedido do John
 ## (#264), com a troca da arte: antes 32 (de 69, em `castelo.png`), depois 46 (de 116, a de sempre de
-## `troia_castelo.png`).
-const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 46
+## `troia_castelo.png`). Mudou de novo em 22/12/2026, pedido do John (#301, o castelo em arco): antes 46 (de
+## 116, na ponta do arco do portão), depois 36 (de 88, na muralha, acima do arco do portão, que agora fica
+## colado na base).
+const LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA := 36
 ## O portão do desenho do castelo da praia, em colunas e linhas de `troia_castelo.png` (274 x 116): o arco
 ## de pedra nas colunas 107 a 168, do alto dele, na linha 44, até a base (a porta acaba na 97; abaixo,
 ## a muralha até o chão). Mudou em 12/12/2026, pedido do John (#264), com a troca da arte: antes
-## Rect2i(64, 26, 36, 43), depois Rect2i(107, 44, 62, 72).
-const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(107, 44, 62, 72)
-## A altura da etiqueta na arte de antes (274 x 116, a linha 46), com 18 u de largura.
-const ALTURA_DA_ETIQUETA_NA_ARTE_DE_ANTES := 18.0 * (116.0 - 46.0) / 274.0
+## Rect2i(64, 26, 36, 43), depois Rect2i(107, 44, 62, 72). Mudou de novo em 22/12/2026, pedido do John
+## (#301, o castelo em arco): o portão fica no ponto mais alto do arco, com a moldura de pedra nas colunas
+## 119 a 160, do alto dela, na linha 45, até a base da arte de 274 x 88; antes Rect2i(107, 44, 62, 72),
+## depois Rect2i(119, 45, 42, 43).
+const PORTAO_NO_CASTELO_DA_PRAIA := Rect2i(119, 45, 42, 43)
+## A altura da etiqueta na arte de sempre, sem cenário, com 18 u de largura. Mudou em 22/12/2026 com a arte
+## (#301): antes 274 x 116 e a linha 46, depois 274 x 88 e a linha 36.
+const ALTURA_DA_ETIQUETA_NA_ARTE_DE_ANTES := 18.0 * (88.0 - 36.0) / 274.0
 const DIAMETRO_DO_DISCO := 3.0
 const Y_DO_DISCO := 0.03
 ## Tochas e tendas: o pixel da tocha (4,39 u para 40 px), o mesmo das tendas.
 const PIXEL_DOS_ENFEITES := 4.39 / 40.0
 ## Nome, arte, x, z, linha da base (de cima, a partir de 0), espelhado. A tenda A (em (16,5; 19)) saiu na
 ## revisão: cobria tropas paradas no fim da rota da direita (o teste dos enfeites, em `test_castelo_no_mapa.gd`).
+## As duas tochas ao lado do portão (`TochaDaEsquerda` e `TochaDaDireita`, em (-3,4; 37,1) e (3,4; 37,1))
+## saíram em 22/12/2026, pedido do John (#301): a faixa à frente do portão, onde elas ficavam, não existe
+## mais ("não sendo necessária uma área na base antes do portão").
 const ENFEITES_DA_PRAIA := [
-	[&"TochaDaEsquerda", "res://arte/cenarios/praia_de_troia/tocha.png", -3.4, 37.1, 37, false],
-	[&"TochaDaDireita", "res://arte/cenarios/praia_de_troia/tocha.png", 3.4, 37.1, 37, true],
 	[&"TendaDaEsquerda", "res://arte/cenarios/praia_de_troia/tenda_b.png", -17.5, 20.0, 47, false],
 ]
 ## As alturas de tela da cobertura: as dos testes do enquadramento (`test_mapa_nas_telas_altas.gd`) e,
@@ -372,7 +382,7 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
 	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \
 			* (castelo.texture.get_height() - LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
-	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 116" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
+	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 88" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
 	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 
 
@@ -446,7 +456,7 @@ func test_os_discos_seguem_os_pontos_de_torre_da_fase() -> void:
 		assert_almost_eq(Vector2(disco.global_position.x, disco.global_position.z), pontos[i], Vector2(0.0001, 0.0001))
 
 
-## Os enfeites (duas tochas ao lado do portão e a tenda da esquerda) ficam nos lugares da
+## Os enfeites (a tenda da esquerda; as tochas saíram em 22/12/2026) ficam nos lugares da
 ## tabela: sprites virados para a câmera, a base no chão, com descarte de alfa.
 func test_com_cenario_os_enfeites_ficam_nos_lugares_da_tabela() -> void:
 	var vista := _vista()
@@ -483,7 +493,7 @@ func test_com_cenario_os_enfeites_ficam_nos_lugares_da_tabela() -> void:
 
 
 ## Sem cenário (a fábrica, a praia dos testes com o id da fábrica e a praia com o cenário anulado), o
-## castelo e os pontos de torre são os de antes: a arte de antes, a etiqueta na linha 46 de 116, o disco
+## castelo e os pontos de torre são os de antes: a arte de antes, a etiqueta na linha 36 de 88, o disco
 ## liso à vista, sem disco-sprite e sem enfeite.
 func test_sem_cenario_o_castelo_e_os_pontos_de_torre_sao_os_de_antes() -> void:
 	var casos := {"fábrica": Fabrica.fase_de_teste(), "MapaDaPraia": MapaDaPraia.aplicar(Fabrica.fase_de_teste()),

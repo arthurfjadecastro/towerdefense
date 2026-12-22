@@ -10,28 +10,10 @@
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/chao.png" id="2_8bc2c"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png" id="2_ov3vl"]
 [ext_resource type="Script" path="res://telas/partida/enfeite_do_cenario.gd" id="3_gy3s4"]
-[ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/tocha.png" id="4_w4kkj"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/tenda_b.png" id="5_n2sc5"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_queda.png" id="6_gy3s4"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_rio.png" id="7_w4kkj"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/agua_mascara.png" id="8_n2sc5"]
-
-[sub_resource type="Resource" id="Resource_weule"]
-script = ExtResource("3_gy3s4")
-nome = &"TochaDaEsquerda"
-textura = ExtResource("4_w4kkj")
-posicao = Vector2(-3.4, 37.1)
-linha_da_base = 37
-tamanho_do_pixel = 0.1097560975609756
-
-[sub_resource type="Resource" id="Resource_n7v3c"]
-script = ExtResource("3_gy3s4")
-nome = &"TochaDaDireita"
-textura = ExtResource("4_w4kkj")
-posicao = Vector2(3.4, 37.1)
-linha_da_base = 37
-tamanho_do_pixel = 0.1097560975609756
-espelhado = true
 
 [sub_resource type="Resource" id="Resource_ov3vl"]
 script = ExtResource("3_gy3s4")
@@ -50,12 +32,12 @@ arte_do_castelo = ExtResource("1_n7v3c")
 arte_do_castelo_aberto = ExtResource("9_portao")
 artes_do_castelo_das_eras = Array[Texture2D]([ExtResource("10_era2"), ExtResource("12_era3")])
 artes_do_castelo_aberto_das_eras = Array[Texture2D]([ExtResource("11_era2a"), ExtResource("13_era3a")])
-linha_da_etiqueta_no_castelo = 46
-portao_no_castelo = Rect2i(107, 44, 62, 72)
+linha_da_etiqueta_no_castelo = 36
+portao_no_castelo = Rect2i(119, 45, 42, 43)
 miolo_do_castelo = Vector2i(58, 226)
 arte_do_disco = ExtResource("2_ov3vl")
 diametro_do_disco = 3.0
-enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_weule"), SubResource("Resource_n7v3c"), SubResource("Resource_ov3vl")])
+enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_ov3vl")])
 mascara_da_agua = ExtResource("8_n2sc5")
 ladrilho_do_rio = ExtResource("7_w4kkj")
 ladrilho_da_cachoeira = ExtResource("6_gy3s4")

@@ -34,10 +34,11 @@ const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const ALFA_DO_CASTELO := 0.45
 ## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
 ## da largura da caixa `CASTELO`. Tudo do castelo sai daqui: a largura (18 u desde o #201, 29 % mais que
-## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 116 px).
+## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 88 px desde
+## 22/12/2026, #301: a muralha em arco, com o portão no ponto mais alto, colada na base; antes 274 x 116).
 ## Com cenário pintado, a arte (e a linha da etiqueta nela) vem do cenário (#255); o resto, daqui.
 const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
-const TAMANHO_DA_ARTE := Vector2(274, 116)
+const TAMANHO_DA_ARTE := Vector2(274, 88)
 const LARGURA_DO_CASTELO := 18.0
 ## A base da muralha fica à frente do portão (do lado da câmera), não na linha dele: lá o alto cobriria,
 ## na tela, o chão além do portão, onde as tropas saem e lutam. Com 18 u, o recuo é o menor, de 9 a 12
@@ -54,10 +55,11 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## A etiqueta `Castelo` (#200): texto no estilo do número das tropas, na muralha, acima do portão do
 ## desenho, logo abaixo das tropas paradas no portão do jogo. Mostra que o castelo é
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
-## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
-## cobriria a ponta das travessias. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
+## linha 36 de 88 (a moldura do portão começa na 45 e a porta na 52; o portão vai até a base): na
+## muralha, acima do portão, para a porta continuar à vista quando abre. Até 22/12/2026 (#301), na 46 de
+## 116, na ponta do arco do portão. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
 const TEXTO_DA_ETIQUETA := "Castelo"
-const LINHA_DA_ETIQUETA_NA_ARTE := 46
+const LINHA_DA_ETIQUETA_NA_ARTE := 36
 ## O portão abre enquanto uma tropa em marcha (fora do ponto dela) está a esta distância dele, ou menos
 ## (#264, pedido do John): ela sai (ou entra) com ele aberto.
 const DISTANCIA_DO_PORTAO_ABERTO := 4.0
@@ -462,7 +464,7 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 
 
 ## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
-## cima da câmera, a partir da base da muralha (na arte de antes, sem cenário: 18 / 274 · (116 - 46)).
+## cima da câmera, a partir da base da muralha (na arte de sempre, sem cenário: 18 / 274 · (88 - 36)).
 func altura_da_etiqueta() -> float:
 	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
 
@@ -641,7 +643,7 @@ func atualizar_era(era: int) -> void:
 
 ## Põe `arte` na muralha, centrada na largura dela e com a base no chão. As artes das eras são maiores
 ## que a da era 1 (#301) e o tamanho do pixel não muda (é o da era 1, dado em `_montar_castelo`): com a
-## arte centrada, o miolo (a muralha do portão) cai sempre no mesmo lugar e só os lados crescem.
+## arte centrada, o miolo (o arco do portão) cai sempre no mesmo lugar e só os lados crescem.
 func _desenhar_a_muralha(arte: Texture2D) -> void:
 	_muralha.texture = arte
 	_muralha.offset = Vector2(-arte.get_width() / 2.0, 0)

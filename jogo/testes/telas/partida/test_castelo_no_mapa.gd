@@ -324,7 +324,22 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	assert_true(castelo.encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
 	assert_almost_eq(area.get_center().x, tela.vista.na_tela(portao).x, 2.0, "no meio, acima do portão do desenho")
 	assert_gt(area.position.y, tela.vista.na_tela(portao).y, "na muralha, abaixo do portão do jogo na tela")
-	assert_lt(area.end.y, castelo.end.y - castelo.size.y / 4.0, "e acima da porta do desenho, no quarto de baixo")
+	# Mudou em 22/12/2026, pedido do John (#301, o castelo em arco colado na base da tela): a porta do
+	# desenho deixou de caber no quarto de baixo da caixa do corpo (a conta de antes era `area.end.y <
+	# castelo.end.y - castelo.size.y / 4.0`). A etiqueta continua acima dela, agora medida na arte: a
+	# porta começa na primeira linha em que a arte aberta difere da fechada, no meio do portão.
+	var muralha := tela.vista.area_da_muralha_na_tela()
+	var cenario := tela.vista.cenario
+	var fechada := cenario.arte_do_castelo.get_image()
+	var aberta := cenario.arte_do_castelo_aberto.get_image()
+	var coluna := cenario.portao_no_castelo.get_center().x
+	var linha_da_porta := 0
+	while (linha_da_porta < fechada.get_height()
+			and fechada.get_pixel(coluna, linha_da_porta) == aberta.get_pixel(coluna, linha_da_porta)):
+		linha_da_porta += 1
+	assert_lt(linha_da_porta, fechada.get_height(), "a arte aberta abre a porta no meio do portão")
+	var alto_da_porta := muralha.position.y + muralha.size.y * linha_da_porta / fechada.get_height()
+	assert_lt(area.end.y, alto_da_porta, "e acima da porta do desenho")
 	# Não é botão: o toque nela passa para o castelo.
 	tela.tocar_no_mapa(area.get_center())
 	assert_true(tela.get_node("%PainelDoCastelo").visible, "tocar na etiqueta abre o castelo")
@@ -448,7 +463,7 @@ func _caixa_do_poligono(poligono: PackedVector2Array) -> Rect2:
 ## (os trechos e as juntas; a travessia vai até o portão e passa por trás da muralha). O alto do
 ## desenho não passa da linha do portão, a base não passa da borda de baixo da tela, a etiqueta fica no
 ## mesmo ponto do desenho (a linha dela na arte em uso, no meio: a 27 de 69 na arte do cenário da praia,
-## a 46 de 116 na de antes) e a caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18
+## a 36 de 88 na de sempre, 46 de 116 até 22/12/2026) e a caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18
 ## u e a base na borda do mapa, recuo 9, as torres da arte de antes cobriam até 837 px da fileira de
 ## trás; com 14 u, até 1457.)
 func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_de_rota() -> void:
