@@ -168,8 +168,9 @@ func _onde_esta(atirador: Inimigo) -> Posicao:
 
 ## Fim do contra-ataque em bloco: a tropa que saiu atrás de um arqueiro volta ao ponto de antes quando ele não
 ## está mais em campo (`inimigo_por_id`: os inimigos em campo) ou, saída de uma rota, deixou de valer
-## (`vale_perseguir`), e nenhuma unidade dela está em luta corpo a corpo. Saída de uma rota, enquanto ele vale,
-## ela o segue: parada, sem ninguém em luta, e ele longe do ponto dela, o ponto passa a ser onde ele está.
+## (`vale_perseguir`), e nenhuma unidade dela está em luta corpo a corpo. Enquanto ele vale, ela o segue:
+## parada (chegou, ou parou nos inimigos do caminho, `parar_diante_de_inimigos`), sem ninguém em luta, e ele longe
+## do ponto dela, o ponto passa a ser onde ele está.
 ## Sem ordem do jogador nem registro.
 func voltar_ao_ponto(inimigo_por_id: Dictionary) -> void:
 	for tropa in em_campo:
@@ -187,8 +188,32 @@ func voltar_ao_ponto(inimigo_por_id: Dictionary) -> void:
 			definir_ponto(tropa, tropa.ponto_de_volta)
 			tropa.alvo_da_ordem = 0
 			tropa.ponto_de_volta = null
-		elif da_rota and esta_no_ponto(tropa) and absf(tropa.ponto_de_defesa.s - arqueiro.s) > _fase.contato_corpo_a_corpo:
-			definir_ponto(tropa, _onde_esta(arqueiro))
+		elif esta_no_ponto(tropa):
+			var onde := _onde_esta(arqueiro)
+			if _mapa.distancia_a_pe(tropa.ponto_de_defesa, onde) > _fase.contato_corpo_a_corpo:
+				definir_ponto(tropa, onde)
+
+
+## A tropa a caminho no contra-ataque (`Tropa.ponto_de_volta`) não atravessa os inimigos (pedido do John,
+## 22/12/2026: "passou entre a infantaria; deve acontecer a distribuição uniforme entre os inimigos"): com um
+## inimigo em campo ao alcance dela (o maior raio do corpo a corpo vivo que bloqueia, a pé), ela para onde está
+## e luta, e o combate divide as unidades entre eles. Acabada a luta, ela segue atrás do arqueiro ou volta
+## (`voltar_ao_ponto`). A ordem do jogador continua inviolável: só vale para o contra-ataque.
+func parar_diante_de_inimigos(inimigos: Array[Inimigo]) -> void:
+	for tropa in em_campo:
+		if tropa.ponto_de_volta == null or tropa.unidades.is_empty() or esta_no_ponto(tropa):
+			continue
+		var raio := 0.0
+		for unidade in tropa.unidades:
+			if unidade.vida > 0.0 and unidade.ficha.e_corpo_a_corpo() and unidade.ficha.bloqueio >= 1:
+				raio = maxf(raio, unidade.ficha.raio)
+		if raio == 0.0:
+			continue
+		for inimigo in inimigos:
+			if _mapa.distancia_a_pe(tropa.posicao, _mapa.posicao_do(inimigo)) <= raio + Mapa.FOLGA_DO_ALCANCE:
+				definir_ponto(tropa, tropa.posicao)
+				tropa.posicao = tropa.ponto_de_defesa.copia()
+				break
 
 
 ## O arqueiro `inimigo`, em campo, vale como alvo do contra-ataque de uma unidade da `tropa` (#280): o ponto

@@ -98,6 +98,9 @@ func avancar_passo() -> void:
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo, fase.renda_de_favor_por_segundo)
 	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
 	tropas.juntar_as_que_chegaram()
+	# Antes da decisão de bloqueios: a tropa do contra-ataque que encontra inimigos no caminho para e já
+	# entra na decisão deste passo.
+	tropas.parar_diante_de_inimigos(inimigos)
 	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
 	# etapas de combate do passo.
 	_indices.montar(tropas, inimigos)

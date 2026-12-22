@@ -297,8 +297,14 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# "2, 6, 0, 0"; dano por fonte, antes "180.0, 850.0, 60.0, 0.0", depois "230.0, 630.0, 60.0, 0.0";
 	# unidades perdidas por linha, antes "4, 2, 2", depois "3, 0, 2"; por linha do inimigo, antes "1, 6, 1",
 	# depois "0, 2, 3".
-	assert_eq(a.registro.passos, 1020)
-	assert_eq(a.registro.valor_de("abates por fonte"), "2, 6, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "230.0, 630.0, 60.0, 0.0")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 0, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "0, 2, 3")
+	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
+	# ajudantes se redistribuem entre os bloqueados): a tropa enfrenta a escolta
+	# do arqueiro em vez de passar por ela e perde mais unidades; continua vitória com 15 vidas e 8 abates;
+	# passos, antes 1020, depois 1430; abates por fonte, antes "2, 6, 0, 0", depois "3, 5, 0, 0"; dano por
+	# fonte, antes "230.0, 630.0, 60.0, 0.0", depois "230.0, 750.0, 80.0, 0.0"; unidades perdidas por linha,
+	# antes "3, 0, 2", depois "4, 4, 2"; por linha do inimigo, antes "0, 2, 3", depois "3, 7, 0".
+	assert_eq(a.registro.passos, 1430)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 5, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "230.0, 750.0, 80.0, 0.0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 4, 2")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "3, 7, 0")

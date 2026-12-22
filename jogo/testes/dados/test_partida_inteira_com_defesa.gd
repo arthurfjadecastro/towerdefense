@@ -570,11 +570,16 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# vidas perdidas por onda, antes 12 na 8 e 8 na 9, depois 4 na 7, 15 na 8 e 1 na 9.
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): continua derrota
 	# na onda 9; passo, antes 6292, depois 6331; abates por fonte, antes "108, 149, 0, 162", depois "109, 149, 0, 163".
-	assert_eq(r.passos, 6331)
+	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
+	# ajudantes se redistribuem entre os bloqueados): a tropa enfrenta a falange
+	# em vez de atravessá-la até o arqueiro, e apanha das flechas enquanto luta; de derrota na onda 9 a derrota na
+	# onda 8; passo, antes 6331, depois 5780; abates por fonte, antes "109, 149, 0, 163", depois "73, 152, 0, 153";
+	# vidas perdidas por onda, antes 4 na 7, 15 na 8 e 1 na 9, depois 9 na 7 e 11 na 8. Herói e evoluções não mudam.
+	assert_eq(r.passos, 5780)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 9)
-	assert_eq(r.valor_de("abates por fonte"), "109, 149, 0, 163")
+	assert_eq(p.ondas.iniciadas, 8)
+	assert_eq(r.valor_de("abates por fonte"), "73, 152, 0, 153")
 	assert_eq(r.abates_do_heroi, 2)
 	assert_eq(r.quedas_do_heroi, 1)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 4, 15, 1")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 9, 11")
 	assert_eq(r.evolucoes_de_torre, 6)

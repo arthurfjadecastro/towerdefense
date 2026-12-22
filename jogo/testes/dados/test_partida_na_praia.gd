@@ -158,10 +158,13 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): abates, antes 3 ("3, 0, 0, 0"), depois 10 ("7, 3, 0, 0"); atacaram sem bloqueio por onda,
 	# antes "0, 10", depois "0, 9". Vidas (0) e perdas ("6, 4, 0") não mudam.
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s): abates, antes 10 ("7, 3, 0, 0"), depois 8 ("6, 2, 0, 0").
-	assert_eq(a.registro.abates, 8)
+	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
+	# ajudantes se redistribuem entre os bloqueados): abates, antes 8
+	# ("6, 2, 0, 0"), depois 9 ("7, 2, 0, 0").
+	assert_eq(a.registro.abates, 9)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
 	# "2, 1, 0, 0", depois "3, 0, 0, 0".
-	assert_eq(a.registro.valor_de("abates por fonte"), "6, 2, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "7, 2, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
@@ -295,7 +298,9 @@ func _praia_mandadas_rota_acima() -> Array:
 		var antes := partida.mapa.ponto_de(tropa.posicao)
 		var em_marcha := not partida.tropas.esta_no_ponto(tropa)
 		partida.avancar_passo()
-		if not em_marcha:
+		# Mudou em 22/12/2026 (a tropa do contra-ataque para nos inimigos do caminho): conta só a marcha da
+		# ordem do jogador, até a primeira chegada.
+		if not em_marcha or chegou >= 0:
 			continue
 		if partida.mapa.ponto_de(tropa.posicao).is_equal_approx(antes):
 			sem_andar += 1
@@ -379,7 +384,10 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# do arqueiro inimigo e volta; passo, antes 1424, depois 1401.
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1401,
 	# depois 1440.
-	assert_eq(pa.registro.passos, 1440)
+	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
+	# ajudantes se redistribuem entre os bloqueados): passo, antes 1440,
+	# depois 1441.
+	assert_eq(pa.registro.passos, 1441)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

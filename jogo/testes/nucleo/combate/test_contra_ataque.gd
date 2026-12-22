@@ -310,17 +310,82 @@ func test_alvo_que_chega_ao_portao_tambem_faz_a_tropa_voltar() -> void:
 	assert_true(_ate_voltar(tropa, 10.0))
 
 
-## O arqueiro que anda depois de a tropa chegar onde ele estava: ela vai atrás dele, pela rota.
+## O arqueiro que anda depois de a tropa chegar onde ele estava: ela vai atrás dele, pela rota, e o bloqueia.
+## Mudou em 22/12/2026, pedido do John (a tropa para no inimigo ao alcance): antes, o arqueiro era levado para
+## longe logo depois da flechada e o ponto da tropa ia até onde ele estava; depois, ele é levado depois de a
+## tropa chegar, e ela para ao alcançá-lo e o bloqueia.
 func test_o_arqueiro_que_anda_e_seguido_pela_tropa() -> void:
 	var tropa := _tropa_forte()
 	var arqueiro := _arqueiro_inimigo()
 	assert_true(_ate_a_flechada())
-	var primeiro_ponto := tropa.ponto_de_defesa.s
-	# Leva o arqueiro para mais perto do portão, fora do alcance de onde a tropa ia parar.
-	arqueiro.s = primeiro_ponto + 4.0
 	for _i in 400:
 		partida.avancar_passo()
-		if tropa.esta_no_ponto(partida.mapa) and absf(tropa.ponto_de_defesa.s - arqueiro.s) < 0.5:
+		if tropa.esta_no_ponto(partida.mapa):
+			break
+	assert_true(tropa.esta_no_ponto(partida.mapa), "chegou onde ele estava")
+	for unidade in tropa.unidades:
+		unidade.alvo = 0
+	arqueiro.bloqueador = 0
+	# Leva o arqueiro para mais perto do portão, fora do alcance de onde a tropa está.
+	arqueiro.s = tropa.ponto_de_defesa.s + 4.0
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	for _i in 400:
+		partida.avancar_passo()
+		if ids.has(arqueiro.bloqueador):
 			break
 	assert_true(partida.inimigos.has(arqueiro))
-	assert_almost_eq(tropa.ponto_de_defesa.s, arqueiro.s, 0.5, "o ponto acompanha o arqueiro")
+	assert_true(ids.has(arqueiro.bloqueador), "a tropa vai atrás dele e o bloqueia")
+	assert_gt(tropa.ponto_de_defesa.s, arqueiro.s - 4.0, "o ponto acompanhou o arqueiro")
+
+
+## Desde 22/12/2026, pedido do John ("toda a minha tropa foi para cima e passou entre a infantaria; deve
+## acontecer a distribuição uniforme entre os inimigos"): a tropa que sai atrás do arqueiro não atravessa os
+## inimigos do caminho. Com um inimigo ao alcance dela (o raio do corpo a corpo, a pé), ela para ali e luta,
+## dividida entre eles; acabada a luta, segue atrás do arqueiro. Cena: uma infantaria inimiga parada
+## (velocidade 0, vida alta) em s = 6,5, entre a tropa (s = 10) e o arqueiro (s = 3,05).
+func _infantaria_no_caminho(s: float) -> Inimigo:
+	var ficha := Fabrica.inimigo(0.0)
+	ficha.vida = 100000.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = s
+	return inimigo
+
+
+func test_a_tropa_que_sai_para_no_inimigo_do_caminho_e_luta() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	var no_caminho := _infantaria_no_caminho(6.5)
+	assert_true(_ate_a_flechada())
+	assert_true(_saiu(tropa))
+	Ajuda.rodar(partida, 120)
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	assert_true(ids.has(no_caminho.bloqueador), "a tropa bloqueia quem está no caminho")
+	assert_gt(tropa.posicao.s, 6.5, "e não passa por ele")
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, no_caminho.id, "a tropa inteira luta com ele")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "o arqueiro continua o alvo do contra-ataque")
+	assert_not_null(tropa.ponto_de_volta)
+
+
+func test_com_dois_no_caminho_a_tropa_se_divide() -> void:
+	var forte := Fabrica.infantaria()
+	forte.vida = 1000.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, Fabrica.lista([forte, forte, forte, forte]))
+	_arqueiro_inimigo()
+	var um := _infantaria_no_caminho(6.5)
+	var outro := _infantaria_no_caminho(6.4)
+	assert_true(_ate_a_flechada())
+	Ajuda.rodar(partida, 160)
+	var em_cima := {um.id: 0, outro.id: 0}
+	for unidade in tropa.unidades:
+		if em_cima.has(unidade.alvo):
+			em_cima[unidade.alvo] += 1
+	assert_eq(em_cima[um.id], 2, "duas em cada um")
+	assert_eq(em_cima[outro.id], 2, "duas em cada um")
+
+
+func test_sem_ninguem_no_caminho_a_tropa_vai_direto_ao_arqueiro() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_almost_eq(tropa.ponto_de_defesa.s, arqueiro.s, 0.0001)

@@ -169,3 +169,26 @@ func test_a_partida_com_a_defesa_do_castelo_se_repete_igual() -> void:
 		Ajuda.rodar(partida, 1500)
 		registros.append(partida.registro.como_texto())
 	assert_eq(registros[0], registros[1])
+
+
+## Desde 22/12/2026, pedido do John: a tropa que sai do castelo também para nos inimigos do caminho e, acabada a
+## luta, segue até o arqueiro. Cena: o arqueiro na borda (s = 19) e uma infantaria inimiga em s = 19,5, entre
+## ele e a tropa, que morre na mão dela; depois a tropa chega a ele e o bloqueia.
+func test_a_tropa_que_sai_do_castelo_luta_no_caminho_e_depois_segue_ate_o_arqueiro() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1))
+	var arqueiro := _arqueiro_inimigo(17.0)
+	var parado := Fabrica.inimigo(0.0)
+	var no_caminho := partida.criar_inimigo(parado, 0)
+	no_caminho.s = 19.5
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	var lutou := false
+	for _i in 1500:
+		partida.avancar_passo()
+		if ids.has(no_caminho.bloqueador):
+			lutou = true
+		if ids.has(arqueiro.bloqueador) or not partida.inimigos.has(arqueiro):
+			break
+	assert_true(lutou, "lutou com quem estava no caminho")
+	assert_false(partida.inimigos.has(no_caminho), "e o matou")
+	assert_true(ids.has(arqueiro.bloqueador) or not partida.inimigos.has(arqueiro), "depois foi até o arqueiro")

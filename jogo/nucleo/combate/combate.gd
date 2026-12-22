@@ -157,32 +157,42 @@ static func _vem_antes(unidade: Unidade, escolhida: Unidade) -> bool:
 ## ("concentrar vários no mesmo alvo"); depois, cada uma vai no bloqueado ao alcance com menos
 ## atacantes (bloqueador e ajudantes, de qualquer tropa), empate, o mais avançado; assim as ajudantes
 ## se dividem. Sem limite de ajudantes por inimigo ("sem limite de unidades por área").
+## Mudou em 22/12/2026, pedido do John ("deve acontecer a distribuição uniforme entre os inimigos"): a ajudante
+## também troca de inimigo quando outro bloqueado ao alcance tem pelo menos dois atacantes a menos que o dela;
+## assim, com dois inimigos e quatro unidades, ficam duas em cada um, e não três num e uma no outro.
 func _distribuir_ajuda(medidas: MedidasDoPasso, inimigos: Array[Inimigo]) -> void:
 	# Ordenados e contados só se alguma tropa tem quem ajudar.
 	var bloqueados: Array[Inimigo] = []
 	var atacantes: Dictionary = {}
+	var bloqueadoras: Dictionary = {}
 	var preparado := false
 	for grupo in medidas.grupos:
-		var livres: Array[Unidade] = []
-		for unidade in grupo.aptas:
-			if unidade.alvo == 0:
-				livres.append(unidade)
-		if livres.is_empty():
+		if grupo.aptas.is_empty():
 			continue
 		if not preparado:
 			bloqueados = _do_mais_avancado(inimigos, true)
 			atacantes = _atacantes_por_inimigo(medidas)
+			for inimigo in bloqueados:
+				bloqueadoras[inimigo.bloqueador] = true
 			preparado = true
 		if bloqueados.is_empty():
 			return
 		# Os ao alcance de cada raio, medidos uma vez por tropa.
 		var ao_alcance: Dictionary = {}
-		for unidade in livres:
+		for unidade in grupo.aptas:
+			if bloqueadoras.has(unidade.id):
+				continue
 			var raio := maxf(unidade.ficha.raio, _fase.alcance_da_ajuda)
 			if not ao_alcance.has(raio):
 				ao_alcance[raio] = _ao_alcance(medidas, grupo, bloqueados, raio)
 			var alvo := _com_menos_atacantes(ao_alcance[raio], atacantes)
-			if alvo != null:
+			if alvo == null or alvo.id == unidade.alvo:
+				continue
+			if unidade.alvo == 0:
+				unidade.alvo = alvo.id
+				atacantes[alvo.id] = atacantes.get(alvo.id, 0) + 1
+			elif atacantes.get(alvo.id, 0) + 2 <= atacantes.get(unidade.alvo, 0):
+				atacantes[unidade.alvo] -= 1
 				unidade.alvo = alvo.id
 				atacantes[alvo.id] = atacantes.get(alvo.id, 0) + 1
 
