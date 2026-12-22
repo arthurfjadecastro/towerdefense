@@ -8,7 +8,9 @@ const PASTA := "res://arte/painel/"
 const RETRATO := Vector2i(128, 128)
 const ICONE := Vector2i(32, 32)
 
-const RETRATOS := ["retrato_troia_infantaria.png", "retrato_troia_arqueiro.png", "retrato_troia_cavalaria.png"]
+## O arqueiro tem dois (#302): o da linha (de aço) e o da última evolução (de bronze).
+const RETRATOS := ["retrato_troia_infantaria.png", "retrato_troia_arqueiro.png", "retrato_troia_arqueiro_elite.png",
+		"retrato_troia_cavalaria.png"]
 const MOLDURAS := {
 	"moldura_do_painel.png": Vector2i(256, 256),
 	"moldura_da_carta.png": Vector2i(164, 218),

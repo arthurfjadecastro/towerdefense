@@ -118,6 +118,26 @@ func test_a_carta_mostra_o_retrato_no_tamanho_da_arte_sem_esticar() -> void:
 		assert_eq(imagem.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "carta %d" % i)
 
 
+## #302, pedido do John em 22/12/2026: a carta do arqueiro mostra o retrato de aço no Arqueiro e no Arqueiro
+## Veterano e passa ao de bronze no Arqueiro de Elite. As outras linhas não têm retrato de elite.
+func test_a_carta_do_arqueiro_de_elite_mostra_o_retrato_de_elite() -> void:
+	_montar()
+	var infantaria := Fabrica.infantaria()
+	infantaria.nivel = FolhasDasUnidades.NIVEL_DE_ELITE
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.nivel = 2
+	_painel.trocar_cartas(Fabrica.lista([infantaria, arqueiro, Fabrica.cavalaria()]))
+	assert_eq(_painel.imagem_da_carta(1), PainelDoCastelo.retrato_da_linha(FichaUnidade.Linha.ARQUEIRO), "o Veterano segue de aço")
+	var de_elite := Fabrica.arqueiro()
+	de_elite.nivel = FolhasDasUnidades.NIVEL_DE_ELITE
+	_painel.trocar_cartas(Fabrica.lista([infantaria, de_elite, Fabrica.cavalaria()]))
+	var imagem := _painel.imagem_da_carta(1)
+	assert_not_null(imagem)
+	if imagem != null:
+		assert_eq(imagem.resource_path, PASTA + "retrato_troia_arqueiro_elite.png")
+	assert_eq(_painel.imagem_da_carta(0), PainelDoCastelo.retrato_da_linha(FichaUnidade.Linha.INFANTARIA), "linha sem retrato de elite")
+
+
 func test_linha_sem_retrato_e_sem_a_folha_a_carta_fica_sem_imagem_e_nao_quebra() -> void:
 	# O caso "sem arte nenhuma", que o teste do painel conferia antes de o retrato virar a imagem da carta.
 	var vp := SubViewport.new()
