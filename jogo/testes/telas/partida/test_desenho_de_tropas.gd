@@ -98,6 +98,21 @@ func test_cada_linha_usa_a_folha_de_troia_dela() -> void:
 	assert_same(desenho.textura_da_peca(3), _textura(FichaUnidade.Linha.CAVALARIA))
 
 
+## #302, pedido do John em 22/12/2026: a evolução vale para a linha toda, então o arqueiro que já está em
+## campo troca de folha no quadro seguinte ao da última evolução (a ficha dele passa a ser a de elite).
+func test_o_arqueiro_em_campo_que_vira_elite_troca_para_a_folha_de_elite() -> void:
+	var de_elite := ArteDeTeste.arte()
+	folhas.definir_de_elite(FichaUnidade.Linha.ARQUEIRO, de_elite)
+	var tropa := _tropa(_fichas([Fabrica.arqueiro()]))
+	desenho.atualizar(partida.tropas.em_campo, 0.0)
+	assert_same(desenho.textura_da_peca(0), _textura(FichaUnidade.Linha.ARQUEIRO), "antes da evolução, a da linha")
+	var ficha_de_elite := Fabrica.arqueiro()
+	ficha_de_elite.nivel = FolhasDasUnidades.NIVEL_DE_ELITE
+	tropa.unidades[0].ficha = ficha_de_elite
+	desenho.atualizar(partida.tropas.em_campo, 0.1)
+	assert_same(desenho.textura_da_peca(0), de_elite.texturas[0], "depois, a de elite")
+
+
 ## A arte vai sem tinta nas tropas do jogador: quem distingue uma tropa da outra é o número.
 func test_a_arte_vai_sem_tinta_nas_duas_tropas() -> void:
 	_tropa(_fichas([Fabrica.infantaria(), Fabrica.infantaria()]))

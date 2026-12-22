@@ -17,13 +17,22 @@ python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/troia-prod
 
 O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, animação que falta vira `parado` (ou a pose parada da direção) e unidade sem folha continua como caixa. Depois de regerar, abra o projeto no Godot (ou rode `--import`) para atualizar os `.import`, que entram no commit: sem mipmaps, sem compressão com perda (`compress/mode=0`, `detect_3d/compress_to=0`).
 
-### Arqueiro de Troia com armadura (#302)
+### Arqueiro de Troia com armadura: de aço no começo, de bronze na última evolução (#302)
 
-Desde 2026-12-21, a pedido do John (issue `Arte:` #302), `unidades/troia_arqueiro.png` e `.json` são o arqueiro com armadura: elmo de bronze com crista azul, couraça de escamas, ombreira, faixa branca na cintura e capa azul, no estilo da infantaria de Troia (`style_character_id`). As cinco animações, as 8 direções e a altura (44 px) são as de antes; a célula passou de 68×62 para 60×58. Os arqueiros do alto das torres usam a mesma folha, então mudaram junto. O retrato da carta (`painel/retrato_troia_arqueiro.png`) foi refeito a partir do desenho novo.
+A pedido do John (issue `Arte:` #302), o arqueiro tem duas folhas, trocadas pela evolução da tropa (decisão dele de 2026-12-22):
 
-- **Receita:** a do arqueiro anterior (parado e queda por texto; marcha, tiro e reação pelo esqueleto), com sete direções refeitas por texto porque o arco sumia: marcha e reação para leste e oeste, tiro para o sul e o oeste, queda para o sudeste. O roteiro `marco2/arqueiro-armadura/montar_consertos.py`, na pasta de origem, monta essas trocas.
+| Folha | Quem usa | Desenho | Célula |
+|---|---|---|---|
+| `unidades/troia_arqueiro.png` e `.json` | O Arqueiro e o Arqueiro Veterano (a folha da linha) e os arqueiros do alto das torres | Aço: elmo liso sem crista, couraça de escamas de aço, faixa branca e capa azul | 60×58 |
+| `unidades/troia_arqueiro_elite.png` e `.json` | O Arqueiro de Elite (a última evolução) | Bronze: elmo de bronze com crista azul, couraça de escamas, ombreira, faixa branca e capa azul, no estilo da infantaria de Troia | 60×58 |
+
+As duas têm as cinco animações, nas 8 direções, com 44 px de altura. A de bronze esteve sozinha no jogo em 2026-12-21, como `troia_arqueiro`; o arquivo de hoje é o mesmo, byte a byte, com o nome novo.
+
+- **No jogo.** `FolhasDasUnidades.FOLHAS_DE_ELITE` diz que linha tem folha de elite, e `NIVEL_DE_ELITE` (3), a partir de que nível da ficha ela vale. A evolução vale para a linha toda, então o arqueiro que já está em campo troca de folha na hora. Sem a folha de elite, vale a da linha.
+- **Retratos da carta.** `painel/retrato_troia_arqueiro.png` (aço) e `painel/retrato_troia_arqueiro_elite.png` (bronze), trocados pela mesma regra (`PainelDoCastelo.RETRATOS_DE_ELITE`).
+- **Receita:** parado e queda por texto; marcha, tiro e reação pelo esqueleto, com as direções em que o arco sumia refeitas por texto (bronze: marcha e reação para leste e oeste, tiro para o sul e o oeste, queda para o sudeste; aço: marcha e reação para leste, oeste e norte, tiro para o sul, o oeste, o norte e o sudoeste). Os roteiros `marco2/arqueiro-armadura/montar_consertos.py` e `montar_consertos_aco.py`, na pasta de origem, montam essas trocas.
 - **A referência do John** (`arte/referencias/arqueiro/`) foi usada só como direção, nunca como entrada do gerador.
-- **Origem:** `C:/sistemas/arte-pixellab/troia-producao/unidades/troia_arqueiro_armadura/` e `unidades/prontos-armadura/` (os seis ZIPs, com o arqueiro novo). O arqueiro sem armadura continua em `unidades/prontos/`.
+- **Origem:** `C:/sistemas/arte-pixellab/troia-producao/unidades/troia_arqueiro_aco/` (aço) e `troia_arqueiro_armadura/` (bronze). Os ZIPs que o empacotador lê estão em `unidades/prontos-marco2/`: os seis de sempre, com o de aço como `troia_arqueiro.zip`, e o de bronze como `troia_arqueiro_elite.zip`. O arqueiro sem armadura continua em `unidades/prontos/`.
 
 ### Heitor e Aquiles (#277, #278)
 
@@ -60,7 +69,7 @@ As três torres (1 = base, 2 e 3 = evoluções), geradas no PixelLab em 2026-12-
 - `torres/torre_<nível>.png`: o corpo da torre.
 - `torres/torre_<nível>_frente.png`: só o que fica na frente dos arqueiros do topo: o parapeito da frente (um V, porque a torre é vista de quina) e, no nível 1, o poste da frente.
 - `torres/torres.json`: por nível, a largura, a altura, o meio da base (`base_x`) e os pés do arqueiro do meio (`pes_do_arqueiro`), em px a partir do canto de cima à esquerda.
-- Os arqueiros do topo usam a folha `unidades/troia_arqueiro.png`, no tamanho das unidades.
+- Os arqueiros do topo usam a folha `unidades/troia_arqueiro.png` (a de aço, a da linha), no tamanho das unidades. Não trocam para a de elite quando a tropa evolui.
 - **De onde vêm.** Os candidatos, o roteiro que monta os três arquivos de cada nível (`montar_torres.py`, com a escolha e as medidas em `niveis.json`) e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/torres/` na máquina do Arthur. O gerador não acerta o tamanho pedido: as alturas foram fechadas por roteiro, repetindo ou tirando linhas de alvenaria e de pano (`esticar.py`, `encurtar.py`), e o nível 1 perdeu três colunas para caber no disco.
 
 Para trocar uma torre, basta gravar PNGs com os mesmos nomes e acertar as medidas no `torres.json`. A importação segue a mesma regra das unidades.
@@ -71,7 +80,7 @@ Para trocar uma torre, basta gravar PNGs com os mesmos nomes e acertar as medida
 
 A arte do painel do castelo, pedida pelo John em 2026-12-18 (issue `Arte:` #300) e gerada no PixelLab no mesmo dia, pela sessão do PC do Arthur. A referência de direção é `arte/referencias/painel-do-castelo/referencia.png`; a arte é pixel art, no estilo das unidades, e não a pintura da referência.
 
-- **Retratos** (128×128, fundo transparente): `retrato_troia_infantaria.png`, `retrato_troia_arqueiro.png` e `retrato_troia_cavalaria.png`. Feitos a partir do desenho de frente de cada unidade do jogo, para a carta mostrar o mesmo soldado do campo. O da cavalaria foi refeito com o cavalo ao lado, porque o primeiro saía igual ao da infantaria.
+- **Retratos** (128×128, fundo transparente): `retrato_troia_infantaria.png`, `retrato_troia_arqueiro.png`, `retrato_troia_arqueiro_elite.png` (o da última evolução do arqueiro, #302) e `retrato_troia_cavalaria.png`. Feitos a partir do desenho de frente de cada unidade do jogo, para a carta mostrar o mesmo soldado do campo. O da cavalaria foi refeito com o cavalo ao lado, porque o primeiro saía igual ao da infantaria.
 - **Molduras** (para esticar por nove fatias): `moldura_do_painel.png` (256×256, borda dourada com grega e cantos em voluta, miolo transparente; margem de 48 px em cada lado, que é até onde vão as volutas dos cantos) e `moldura_da_carta.png` (164×218, borda dourada fina e miolo azul-ardósia; margem de 12 px). `moldura_da_carta_borda.png` é a mesma moldura só com a borda (o miolo transparente), para ir por cima do fundo da carta, que muda de cor com o saldo.
 - **Ícones** (32×32, fundo transparente): dos atributos (`icone_vida`, `icone_ataque`, `icone_defesa`, `icone_velocidade`), das abas (`icone_treinar`, `icone_evoluir_castelo`, `icone_melhorias`), do cabeçalho (`icone_castelo`), os emblemas das linhas (`icone_emblema_infantaria`, `_arqueiro`, `_cavalaria`) e os de apoio (`icone_comida`, `icone_ouro`, `icone_favor`, `icone_cadeado`, `icone_fechar`, `icone_mais`, `icone_tropa`, `icone_alcance`, `icone_tempo`). Há seis alternativas do mesmo conjunto: `icone_ataque_espadas`, `icone_defesa_hoplita`, `icone_treinar_elmo_de_frente`, `icone_castelo_com_torres`, `icone_melhorias_bigorna` e `icone_castelo_brasao`.
 - **No jogo** (ligada em 18/12/2026, sem mudar a arrumação do painel; a tela tem 1080 de largura):

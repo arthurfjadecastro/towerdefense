@@ -38,6 +38,9 @@ func observar(id: int, arte: ArteDaUnidade, agora: float, pos: Vector2, para_o_a
 		animacao = AnimacaoDaUnidade.new(id, arte, agora, pos, espera, vida, direcao_inicial)
 		_vivas[id] = animacao
 	else:
+		# A unidade troca de arte em vida quando a linha dela chega à folha de elite (#302).
+		if animacao.arte != arte:
+			animacao.arte = arte
 		animacao.observar(agora, pos, para_o_alvo, espera, vida)
 	animacao.vista_no_quadro = _quadro
 	_observadas += 1

@@ -41,6 +41,11 @@ const RETRATOS := {
 	FichaUnidade.Linha.ARQUEIRO: "retrato_troia_arqueiro.png",
 	FichaUnidade.Linha.CAVALARIA: "retrato_troia_cavalaria.png",
 }
+## Os retratos da última evolução (#302, pedido do John): a linha que tem um aqui troca para ele quando a
+## ficha chega a `FolhasDasUnidades.NIVEL_DE_ELITE`. O arqueiro começa de aço e vira o de bronze.
+const RETRATOS_DE_ELITE := {
+	FichaUnidade.Linha.ARQUEIRO: "retrato_troia_arqueiro_elite.png",
+}
 const MOLDURA_DO_PAINEL := "moldura_do_painel.png"
 ## A largura da borda dourada da moldura do painel, em px da arte. Os cantos (as volutas, com a cauda) vão
 ## até o px 47: a fatia de 48 deixa só a grega no trecho que se repete.
@@ -830,10 +835,14 @@ static func _numeros_dos_status(ficha: FichaUnidade) -> Array[int]:
 	return numeros
 
 
-## Os textos da carta `indice` a partir da ficha dela: o custo, os status e o `text` do botão.
+## Os textos e a imagem da carta `indice` a partir da ficha dela: o custo, os status, o `text` do botão e
+## o retrato (que muda na última evolução do arqueiro, #302).
 func _escrever_a_carta(indice: int) -> void:
 	var ficha := _cartas[indice]
 	var rotulos: Array = _rotulos_das_cartas[indice]
+	var imagem := _imagem_da_unidade(ficha)
+	if _imagens_das_cartas[indice].texture != imagem:
+		_imagens_das_cartas[indice].texture = imagem
 	PecasDePainel.atribuir(_nomes_das_cartas[indice], ficha.nome)
 	_arrumar_as_faixas()
 	PecasDePainel.atribuir(rotulos[0], _detalhe_da_carta(ficha))
@@ -924,9 +933,19 @@ func imagem_da_carta(indice: int) -> Texture2D:
 	return _imagens_das_cartas[indice].texture
 
 
-## O retrato da linha de `ficha` (#300) ou, sem ele, o quadro parado da arte do mapa; nulo sem arte nenhuma.
+## O retrato de `ficha`: o de elite na última evolução de uma linha que o tem (#302); senão, e quando ele
+## falta, o da linha (#300). Nulo se a linha não tem retrato.
+static func retrato_da_ficha(ficha: FichaUnidade) -> Texture2D:
+	if ficha.nivel >= FolhasDasUnidades.NIVEL_DE_ELITE:
+		var de_elite := _arte(RETRATOS_DE_ELITE.get(ficha.linha, ""))
+		if de_elite != null:
+			return de_elite
+	return retrato_da_linha(ficha.linha)
+
+
+## O retrato de `ficha` ou, sem ele, o quadro parado da arte do mapa; nulo sem arte nenhuma.
 func _imagem_da_unidade(ficha: FichaUnidade) -> Texture2D:
-	var retrato := retrato_da_linha(ficha.linha)
+	var retrato := retrato_da_ficha(ficha)
 	return retrato if retrato != null else quadro_parado_da_linha(ficha.linha)
 
 
