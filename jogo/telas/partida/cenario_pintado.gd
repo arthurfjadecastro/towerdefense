@@ -25,12 +25,17 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## (`VistaDoMapa.atualizar_portao`). Nula: o portão não abre.
 @export var arte_do_castelo_aberto: Texture2D
 ## As artes do castelo das eras seguintes, fechadas, na ordem das eras a partir da 2 (a da era 1 é
-## `arte_do_castelo`): pintadas no molde da era 1 (mesmo tamanho e mesmos pixels opacos), para o castelo
-## não crescer nem cobrir o que a era 1 não cobria. Lista vazia ou posição nula: a era usa a arte da era
-## anterior que existir (no fim, a da era 1). `VistaDoMapa.atualizar_era` escolhe.
+## `arte_do_castelo`). Cada uma é maior que a anterior (#301), mas só pelos lados: no `miolo_do_castelo`
+## o contorno é o da era 1, sem nada por cima. A arte maior fica centrada na largura e colada embaixo, com
+## o pixel da era 1, para o miolo cair no mesmo lugar do mapa. Lista vazia ou posição nula: a era usa a
+## arte da era anterior que existir (no fim, a da era 1). `VistaDoMapa.atualizar_era` escolhe.
 @export var artes_do_castelo_das_eras: Array[Texture2D] = []
 ## As mesmas artes com o portão aberto, na mesma ordem e com a mesma regra de reserva.
 @export var artes_do_castelo_aberto_das_eras: Array[Texture2D] = []
+## O miolo do castelo: as colunas de `arte_do_castelo` (da primeira até antes da segunda, a partir de 0)
+## que as eras seguintes não mudam de contorno, a muralha do portão. Fora dele (as torres dos lados e o
+## que nascer para fora) a arte das eras pode crescer.
+@export var miolo_do_castelo: Vector2i
 ## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: perto da ponta
 ## do arco do portão, sem encostar no que há acima dele (na praia, em `troia_castelo.png`, a 46 de 116;
 ## na arte que ela teve antes, `castelo.png`, a 32 de 69, abaixo do escudo do arco).

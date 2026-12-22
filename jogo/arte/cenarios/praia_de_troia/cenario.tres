@@ -52,6 +52,7 @@ artes_do_castelo_das_eras = Array[Texture2D]([ExtResource("10_era2"), ExtResourc
 artes_do_castelo_aberto_das_eras = Array[Texture2D]([ExtResource("11_era2a"), ExtResource("13_era3a")])
 linha_da_etiqueta_no_castelo = 46
 portao_no_castelo = Rect2i(107, 44, 62, 72)
+miolo_do_castelo = Vector2i(58, 226)
 arte_do_disco = ExtResource("2_ov3vl")
 diametro_do_disco = 3.0
 enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_weule"), SubResource("Resource_n7v3c"), SubResource("Resource_ov3vl")])

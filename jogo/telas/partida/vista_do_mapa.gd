@@ -616,7 +616,7 @@ func atualizar_portao(tropas: Array[Tropa]) -> void:
 	if aberto == portao_aberto:
 		return
 	portao_aberto = aberto
-	_muralha.texture = _arte_aberta if aberto else _arte_fechada
+	_desenhar_a_muralha(_arte_aberta if aberto else _arte_fechada)
 
 
 ## A era do castelo que está desenhada na muralha (a partir de 1).
@@ -626,6 +626,7 @@ func era_desenhada() -> int:
 
 ## A muralha troca de desenho quando a era do castelo muda (`Castelo.era`: durante a obra vale a era
 ## antiga). A arte fechada e a aberta são as da era (`_arte_da_era`), e a textura respeita o portão aberto.
+## A etiqueta, o toque e o enquadramento continuam os da arte da era 1 (`_tamanho_da_arte` não muda).
 ## Só grava quando a era muda. Sem cenário pintado, sem muralha em sprite ou sem artes de era: não faz nada.
 func atualizar_era(era: int) -> void:
 	if _muralha == null or _cenario == null or era == _era_desenhada:
@@ -635,7 +636,15 @@ func atualizar_era(era: int) -> void:
 	_era_desenhada = era
 	_arte_fechada = _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
 	_arte_aberta = _arte_da_era(_cenario.arte_do_castelo_aberto, _cenario.artes_do_castelo_aberto_das_eras, era)
-	_muralha.texture = _arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada
+	_desenhar_a_muralha(_arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada)
+
+
+## Põe `arte` na muralha, centrada na largura dela e com a base no chão. As artes das eras são maiores
+## que a da era 1 (#301) e o tamanho do pixel não muda (é o da era 1, dado em `_montar_castelo`): com a
+## arte centrada, o miolo (a muralha do portão) cai sempre no mesmo lugar e só os lados crescem.
+func _desenhar_a_muralha(arte: Texture2D) -> void:
+	_muralha.texture = arte
+	_muralha.offset = Vector2(-arte.get_width() / 2.0, 0)
 
 
 ## A arte fechada do castelo na `era`, como o mapa a desenha (nula sem cenário pintado): a aba Evoluir
