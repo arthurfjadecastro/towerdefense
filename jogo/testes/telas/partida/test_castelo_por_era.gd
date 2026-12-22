@@ -1,7 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# #272 (arte do Marco 2): o desenho da muralha troca quando o castelo muda de era (`Castelo.era`), com a
-# arte da era 2 e da era 3 pintadas dentro do molde da era 1 (mesmo tamanho, mesmos pixels opacos), para o
-# castelo não crescer nem cobrir as tropas que esperam no portão. A obra em andamento não troca nada.
+# #272 (arte do Marco 2): o desenho da muralha troca quando o castelo muda de era (`Castelo.era`). Desde o
+# #301 (21/12/2026) cada era é maior que a anterior, crescendo só pelos lados do miolo (a muralha do
+# portão), que fica como na era 1. A obra em andamento não troca nada.
 
 const CENA := preload("res://telas/partida/tela_partida.tscn")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
@@ -130,19 +130,27 @@ func test_o_portao_abre_com_a_arte_aberta_da_era_em_uso_e_fecha_na_mesma_era() -
 	assert_eq(muralha.texture.resource_path, PASTA + "troia_castelo_era_3.png", "fechou na era 3")
 
 
-## A regra do molde: a arte de cada era tem o tamanho da era 1 e os mesmos pixels opacos (fechada com
-## fechada, aberta com aberta): a era nova não cobre o que a 1 não cobria (nenhum opaco fora do contorno) e
-## o castelo não muda de forma de uma era para a outra (nenhum buraco dentro dele).
-func test_as_artes_das_eras_cabem_no_molde_da_era_1() -> void:
+## A regra do miolo (#301, pedido do John em 20/12/2026: "Fundação, Fortificação e Conquista bem
+## diferentes entre si, cada uma claramente maior e mais forte"). Até 21/12/2026 valia a regra do molde
+## (este teste era `test_as_artes_das_eras_cabem_no_molde_da_era_1`: as eras tinham o tamanho e os pixels
+## opacos da era 1, e o castelo não crescia). Agora as eras crescem, mas só pelos lados: no miolo (a
+## muralha do portão, `CenarioPintado.miolo_do_castelo`) o contorno continua o da era 1, sem nada por cima
+## e sem buraco, e a arte maior fica centrada na largura e colada embaixo, para o miolo cair no mesmo
+## lugar do mapa. Cada era é mais larga e mais alta que a anterior.
+func test_as_artes_das_eras_crescem_so_pelos_lados_do_miolo() -> void:
 	var cenario := _cenario_da_praia()
 	assert_eq(cenario.artes_do_castelo_das_eras.size(), 2, "eras 2 e 3 (fechadas)")
 	assert_eq(cenario.artes_do_castelo_aberto_das_eras.size(), 2, "eras 2 e 3 (abertas)")
-	_conferir_o_molde(cenario.arte_do_castelo, cenario.artes_do_castelo_das_eras, "fechada")
-	_conferir_o_molde(cenario.arte_do_castelo_aberto, cenario.artes_do_castelo_aberto_das_eras, "aberta")
+	assert_gt(cenario.miolo_do_castelo.y, cenario.miolo_do_castelo.x, "o cenário diz onde fica o miolo")
+	assert_true(cenario.miolo_do_castelo.x <= cenario.portao_no_castelo.position.x
+			and cenario.miolo_do_castelo.y >= cenario.portao_no_castelo.end.x, "o portão fica dentro do miolo")
+	_conferir_o_miolo(cenario, cenario.arte_do_castelo, cenario.artes_do_castelo_das_eras, "fechada")
+	_conferir_o_miolo(cenario, cenario.arte_do_castelo_aberto, cenario.artes_do_castelo_aberto_das_eras, "aberta")
 
 
-func _conferir_o_molde(era_1: Texture2D, das_eras: Array, tipo: String) -> void:
+func _conferir_o_miolo(cenario: CenarioPintado, era_1: Texture2D, das_eras: Array, tipo: String) -> void:
 	var molde := era_1.get_image()
+	var anterior := molde.get_size()
 	for indice in das_eras.size():
 		var rotulo := "%s da era %d" % [tipo, indice + 2]
 		var textura := das_eras[indice] as Texture2D
@@ -150,21 +158,51 @@ func _conferir_o_molde(era_1: Texture2D, das_eras: Array, tipo: String) -> void:
 		if textura == null:
 			continue
 		var imagem := textura.get_image()
-		assert_eq(imagem.get_size(), molde.get_size(), rotulo + ": mesmo tamanho")
-		if imagem.get_size() != molde.get_size():
-			continue
+		var tamanho := imagem.get_size()
+		assert_gt(tamanho.x, anterior.x, rotulo + ": mais larga que a era anterior")
+		assert_gt(tamanho.y, anterior.y, rotulo + ": mais alta que a era anterior")
+		assert_eq((tamanho.x - molde.get_width()) % 2, 0, rotulo + ": a sobra de largura é par (centrada)")
+		anterior = tamanho
+		var x0 := (tamanho.x - molde.get_width()) / 2
+		var y0 := tamanho.y - molde.get_height()
+		var por_cima := 0
 		var fora := 0
 		var buracos := 0
-		for y in imagem.get_height():
-			for x in imagem.get_width():
-				var opaco := imagem.get_pixel(x, y).a > 0.0
-				var no_molde := molde.get_pixel(x, y).a > 0.0
+		for x in range(cenario.miolo_do_castelo.x, cenario.miolo_do_castelo.y):
+			for y in tamanho.y:
+				var opaco := imagem.get_pixel(x0 + x, y).a > 0.0
+				if y < y0:
+					if opaco:
+						por_cima += 1
+					continue
+				var no_molde := molde.get_pixel(x, y - y0).a > 0.0
 				if opaco and not no_molde:
 					fora += 1
 				elif no_molde and not opaco:
 					buracos += 1
-		assert_eq(fora, 0, rotulo + ": pixels opacos fora do contorno da era 1")
-		assert_eq(buracos, 0, rotulo + ": pixels transparentes dentro do contorno da era 1")
+		assert_eq(por_cima, 0, rotulo + ": pixels opacos por cima do miolo")
+		assert_eq(fora, 0, rotulo + ": pixels opacos fora do contorno da era 1, no miolo")
+		assert_eq(buracos, 0, rotulo + ": pixels transparentes dentro do contorno da era 1, no miolo")
+
+
+## A arte maior não muda o tamanho do pixel nem tira o portão do lugar: o sprite continua com o pixel da
+## era 1 e fica centrado na largura da arte em uso, com a base no chão. A etiqueta fica na mesma linha.
+func test_a_arte_maior_da_era_fica_centrada_com_o_pixel_da_era_1() -> void:
+	var vista := _vista_com(null)
+	var muralha := vista.get_node("Castelo") as Sprite3D
+	var pixel := muralha.pixel_size
+	var etiqueta := vista.altura_da_etiqueta()
+	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), "era 1")
+	for era in [2, 3, 1]:
+		vista.atualizar_era(era)
+		var rotulo := "era %d" % era
+		assert_almost_eq(muralha.pixel_size, pixel, 0.000001, rotulo + ": o pixel é o da era 1")
+		assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), rotulo + ": centrada, base no chão")
+		assert_almost_eq(vista.altura_da_etiqueta(), etiqueta, 0.000001, rotulo + ": a etiqueta não sai do lugar")
+	vista.atualizar_era(3)
+	vista.portao_aberto = true
+	vista.atualizar_era(2)
+	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), "aberta, na era 2")
 
 
 func test_cenario_sem_artes_de_era_nao_troca_nada_e_nao_da_erro() -> void:

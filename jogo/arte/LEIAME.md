@@ -17,6 +17,14 @@ python -P tools/arte/empacotar.py --entrada C:/sistemas/arte-pixellab/troia-prod
 
 O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, animação que falta vira `parado` (ou a pose parada da direção) e unidade sem folha continua como caixa. Depois de regerar, abra o projeto no Godot (ou rode `--import`) para atualizar os `.import`, que entram no commit: sem mipmaps, sem compressão com perda (`compress/mode=0`, `detect_3d/compress_to=0`).
 
+### Arqueiro de Troia com armadura (#302)
+
+Desde 2026-12-21, a pedido do John (issue `Arte:` #302), `unidades/troia_arqueiro.png` e `.json` são o arqueiro com armadura: elmo de bronze com crista azul, couraça de escamas, ombreira, faixa branca na cintura e capa azul, no estilo da infantaria de Troia (`style_character_id`). As cinco animações, as 8 direções e a altura (44 px) são as de antes; a célula passou de 68×62 para 60×58. Os arqueiros do alto das torres usam a mesma folha, então mudaram junto. O retrato da carta (`painel/retrato_troia_arqueiro.png`) foi refeito a partir do desenho novo.
+
+- **Receita:** a do arqueiro anterior (parado e queda por texto; marcha, tiro e reação pelo esqueleto), com sete direções refeitas por texto porque o arco sumia: marcha e reação para leste e oeste, tiro para o sul e o oeste, queda para o sudeste. O roteiro `marco2/arqueiro-armadura/montar_consertos.py`, na pasta de origem, monta essas trocas.
+- **A referência do John** (`arte/referencias/arqueiro/`) foi usada só como direção, nunca como entrada do gerador.
+- **Origem:** `C:/sistemas/arte-pixellab/troia-producao/unidades/troia_arqueiro_armadura/` e `unidades/prontos-armadura/` (os seis ZIPs, com o arqueiro novo). O arqueiro sem armadura continua em `unidades/prontos/`.
+
 ### Heitor e Aquiles (#277, #278)
 
 `unidades/troia_heroi.png` e `.json`: o Heitor, herói do jogador. `unidades/grecia_chefe.png` e `.json`: o Aquiles, chefe da última onda. Gerados no PixelLab em 2026-12-15 (pedido do Arthur), no estilo das infantarias de cada lado (`style_character_id`), com as mesmas cinco animações em 8 direções e o ataque começando pelo golpe (10 quadros). São mais altos que a infantaria: 58 e 62 px de altura visível, contra 46 e 49.
@@ -29,7 +37,12 @@ O empacotador avisa o ZIP, a animação ou a direção que faltar. No jogo, anim
 
 `castelo/troia_castelo.png`: o castelo de Troia, gerado no PixelLab em 2026-12-08 e recortado na parte desenhada pelo empacotador. A origem fica fora do repositório, em `C:/sistemas/arte-pixellab/entrada/`.
 
-`castelo/troia_castelo_era_2.png` e `troia_castelo_era_3.png` (e as `_aberto`, com o portão aberto): a muralha das eras Fortificação (portão reforçado de ferro) e Conquista (portão de bronze e ouro, faixas douradas e flâmulas com o sol), usadas por `VistaDoMapa.atualizar_era` quando `Castelo.era` muda; a era 1 é `troia_castelo.png`. Regra do molde: as artes das eras têm 274×116 px, os mesmos pixels opacos da era 1, a mesma linha da etiqueta (46) e o mesmo retângulo do portão, porque o castelo não pode crescer (o desenho fica colado embaixo da tela e, mais alto, cobriria as tropas que esperam no portão); o teste `test_castelo_por_era.gd` confere. Origem: `C:/sistemas/arte-pixellab/troia-producao/marco2/castelo/` (roteiros `mascara_no_molde.py` e `montar_no_molde.py`, PixelLab `inpaint_image`, 16/12/2026).
+`castelo/troia_castelo_era_2.png` e `troia_castelo_era_3.png` (e as `_aberto`, com o portão aberto): o castelo das eras Fortificação e Conquista, usadas por `VistaDoMapa.atualizar_era` quando `Castelo.era` muda; a era 1 é `troia_castelo.png`.
+
+- **Cada era é maior (#301, pedido do John em 2026-12-20).** Era 1: 274×116. Era 2: 344×192, com as duas torres altas de telhado azul, flâmulas, estandartes azuis e um bastião redondo de cada lado. Era 3: 400×224, com dois conjuntos de torres de telhado azul, faixas douradas, escudos e estandartes com o sol.
+- **Regra do miolo.** O miolo é a muralha do portão (colunas 58 a 225 da arte da era 1, `CenarioPintado.miolo_do_castelo`). Nele o contorno é o da era 1 e nada cresce por cima: o portão, as escadas e a linha da etiqueta (46) não saem do lugar. Só os lados crescem, para cima e para fora. A arte maior fica centrada na largura e colada embaixo, com o pixel da era 1. O teste `test_castelo_por_era.gd` confere.
+- **Limite conhecido.** As torres mais altas cobrem parte das tropas que esperam ao lado do portão (as que ficam atrás das torres). Até 2026-12-21 valia a regra do molde, com as eras do tamanho da era 1, justamente para isso não acontecer; o John pediu o castelo maior e o ajuste da área em volta vem depois.
+- **Origem:** `C:/sistemas/arte-pixellab/troia-producao/marco2/castelo-eras-grandes/` (roteiros `preparar_tela.py`, `preparar_era3.py` e `montar_para_o_jogo.py`; PixelLab `inpaint_image`, 2026-12-21). O miolo de cada era é o da arte do molde de 2026-12-16 (portão de ferro na era 2, de bronze e ouro na era 3), guardada em `castelo-eras-grandes/molde/`.
 
 ## `cenarios/<id da fase>/` (#255)
 
