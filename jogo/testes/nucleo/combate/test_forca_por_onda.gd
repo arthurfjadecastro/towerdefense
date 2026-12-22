@@ -48,8 +48,10 @@ func test_sem_aumento_na_fase_o_inimigo_e_a_ficha() -> void:
 ## Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas e 0 vidas perdidas evoluindo as tropas;
 ## "um aumento de inimigos por ondas para trazer mais dificuldade"): antes 0%, depois 2% (onda 10 com
 ## +18%, o valor do GDD §10.2). Antes `test_a_praia_nao_aumenta_a_forca_por_onda`.
-func test_a_praia_aumenta_2_por_cento_por_onda() -> void:
-	assert_almost_eq(Catalogo.fase(&"praia_de_troia").aumento_por_onda, 0.02, 0.0001)
+## Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): antes 2%,
+## depois 0% (os inimigos de toda onda com a força da ficha). Antes `test_a_praia_aumenta_2_por_cento_por_onda`.
+func test_a_praia_nao_aumenta_a_forca_por_onda() -> void:
+	assert_almost_eq(Catalogo.fase(&"praia_de_troia").aumento_por_onda, 0.0, 0.0001)
 
 
 ## O golpe do inimigo usa o ataque dele (com o aumento), e o golpe na tropa, a defesa dele.

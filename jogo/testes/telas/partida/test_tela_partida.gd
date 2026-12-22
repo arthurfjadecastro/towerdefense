@@ -218,15 +218,16 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## Antes `test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo`.
 ## Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): Ouro antes 2000, depois 1300. Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
 ## Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8. Antes `test_na_praia_a_barra_comeca_com_2000_e_1300_e_nao_muda_com_o_tempo`.
-func test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo() -> void:
+## Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000). Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
+func test_na_praia_a_barra_comeca_com_2500_e_2000_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
-	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
+	assert_eq(tela.get_node("%Comida").text, "Comida 2500")
 	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
-	assert_eq(tela.get_node("%Comida").text, "Comida 2000")
+	assert_eq(tela.get_node("%Comida").text, "Comida 2500")
 	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
 
 

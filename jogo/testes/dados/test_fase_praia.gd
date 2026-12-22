@@ -202,7 +202,9 @@ func test_economia_da_praia() -> void:
 	# unidade morta antes 15%, depois 25%.
 	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): Comida do começo antes 1500,
 	# depois 2000; Ouro antes 900, depois 1200.
-	assert_eq(ficha.comida_inicial, 2000)
+	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): Comida do
+	# começo antes 2000, depois 2500.
+	assert_eq(ficha.comida_inicial, 2500)
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro do começo antes 1200,
 	# depois 2000, para dar para construir torres.
 	# Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas comprando tudo e ~3.274 de Ouro sobrando na 333c135): antes 2000, depois 1300.

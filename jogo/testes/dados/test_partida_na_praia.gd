@@ -503,7 +503,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	assert_eq(a.registro.abates, 17)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2414.9")
+	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000): os inimigos da onda 2 sem os 2%; dano da torre, antes 2414,9, depois 2475,0.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2475.0")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

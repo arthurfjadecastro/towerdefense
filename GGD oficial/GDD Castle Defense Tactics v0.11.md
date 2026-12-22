@@ -545,7 +545,7 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 ### 10.2 Força e status
 
 - Níveis: o inimigo comum tem os níveis 1, 2 e 3, com status próprios por nível; os níveis mais altos entram nas ondas finais.
-- Força por onda: além do nível, os inimigos ficam 2% mais fortes a cada onda, somado, em vida, ataque e defesa.
+- Força por onda: além do nível, os inimigos ficam 2% mais fortes a cada onda, somado, em vida, ataque e defesa. Na praia de Troia, o aumento está em 0% desde 22/12/2026 (decisão do John, por a partida estar difícil demais); o percentual é variável de balanceamento.
 - A tabela de status dos inimigos usa a escala do Marco 1 e está pendente neste documento: a substituir pelos dados do Marco 1 (3.4).
 - Princípio: o jogador tem número limitado de tropas e de variações, e o desafio vem da quantidade de inimigos. Cada inimigo individual é um pouco mais fraco que a unidade equivalente do jogador.
 
