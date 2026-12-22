@@ -161,10 +161,11 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 22/12/2026, pedido do John (a tropa do contra-ataque para e luta com os inimigos do caminho, e as
 	# ajudantes se redistribuem entre os bloqueados): abates, antes 8
 	# ("6, 2, 0, 0"), depois 9 ("7, 2, 0, 0").
-	assert_eq(a.registro.abates, 9)
+	# Mudou em 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar"; e a tropa do castelo reage ao arqueiro em qualquer ponto da rota): a tropa do contra-ataque também para e luta na volta, e com o corpo a corpo ao alcance de qualquer unidade dela: abates, antes 9 ("7, 2, 0, 0"), depois 10 ("7, 3, 0, 0").
+	assert_eq(a.registro.abates, 10)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
 	# "2, 1, 0, 0", depois "3, 0, 0, 0".
-	assert_eq(a.registro.valor_de("abates por fonte"), "7, 2, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "7, 3, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")

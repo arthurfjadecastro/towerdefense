@@ -580,11 +580,13 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# vitória com as 10 ondas e 20 vidas; passo, antes 5780, depois 9100; abates por fonte, antes "73, 152, 0, 153",
 	# depois "151, 384, 0, 210"; abates do herói, antes 2, depois 3; quedas, antes 1, depois 0; vidas perdidas por
 	# onda, antes 9 na 7 e 11 na 8, depois nenhuma. Evoluções de torre não mudam.
-	assert_eq(r.passos, 9100)
+	# Mudou em 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar"; e a tropa do castelo reage ao arqueiro em qualquer ponto da rota): a tropa do contra-ataque também para e luta na volta, e com o corpo a corpo ao alcance de qualquer unidade dela: continua vitória com 20 vidas; passo, antes 9100, depois 9298; abates por fonte, antes
+	# "151, 384, 0, 210", depois "168, 369, 0, 209"; abates do herói, antes 3, depois 2.
+	assert_eq(r.passos, 9298)
 	assert_eq(p.vidas, 20)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "151, 384, 0, 210")
-	assert_eq(r.abates_do_heroi, 3)
+	assert_eq(r.valor_de("abates por fonte"), "168, 369, 0, 209")
+	assert_eq(r.abates_do_heroi, 2)
 	assert_eq(r.quedas_do_heroi, 0)
 	assert_eq(r.valor_de("vidas perdidas por onda"), "")
 	assert_eq(r.evolucoes_de_torre, 6)

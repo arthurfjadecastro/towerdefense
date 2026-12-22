@@ -188,13 +188,18 @@ func test_atacante_de_outra_rota_nao_tira_a_tropa_da_rota() -> void:
 	_assert_tropa_parada_em(tropa, 19.0)
 
 
-func test_tropa_no_castelo_nao_sai_contra_o_arqueiro_longe_na_rota() -> void:
+## Mudou em 22/12/2026, pedido do John ("o contra-ataque quando o arqueiro está na borda da rota não está funcionando; se ele estiver na rota e uma tropa no raio do castelo, a tropa fica tomando dano sem reagir"): antes, a tropa no castelo só saía contra o arqueiro a até `Tropas.BORDA_DA_ROTA` u do fim da rota, e
+## este, em s = 13 (7 u antes do fim), a acertava sem resposta; depois, ela sai contra o que a acerta de qualquer
+## ponto da rota. Antes `test_tropa_no_castelo_nao_sai_contra_o_arqueiro_longe_na_rota`.
+func test_tropa_no_castelo_sai_contra_o_arqueiro_que_a_acerta_de_dentro_da_rota() -> void:
 	var tropa := Fabrica.tropa_parada(partida, Fabrica.duas_infantarias(), Posicao.no_castelo(Vector2(0, -3)))
 	var arqueiro := _arqueiro_inimigo()
 	arqueiro.s = 13.0
 	assert_true(_ate_a_flechada())
-	assert_false(_saiu(tropa))
-	assert_true(tropa.ponto_de_defesa.esta_no_castelo())
+	assert_lt(arqueiro.s, partida.mapa.rotas[0].comprimento - Tropas.BORDA_DA_ROTA, "longe do fim da rota")
+	assert_true(_saiu(tropa), "a tropa reage")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
+	assert_true(tropa.ponto_de_volta.esta_no_castelo(), "e volta ao castelo depois")
 
 
 func test_tropa_em_luta_corpo_a_corpo_nao_sai() -> void:
@@ -389,3 +394,47 @@ func test_sem_ninguem_no_caminho_a_tropa_vai_direto_ao_arqueiro() -> void:
 	var arqueiro := _arqueiro_inimigo()
 	assert_true(_ate_a_flechada())
 	assert_almost_eq(tropa.ponto_de_defesa.s, arqueiro.s, 0.0001)
+
+
+## Desde 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar, mesmo que seja todos no mesmo
+## indivíduo; a mesma situação se aplica ao jogador, exceto se houver uma ordem prioritária"; print da rota da
+## esquerda, com a onda passando por dentro da tropa): na volta do contra-ataque a tropa também para nos inimigos do
+## caminho e luta; antes, voltando, ela não parava e os inimigos a atravessavam. Acabada a luta, continua a volta.
+## Cena: o arqueiro morre em s ≈ 3; depois uma infantaria inimiga parada aparece em s = 6,5, entre ele e o ponto.
+func test_na_volta_a_tropa_para_no_inimigo_do_caminho_e_luta() -> void:
+	var tropa := _tropa_forte()
+	var arqueiro := _arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_true(_ate_sair(arqueiro), "o arqueiro morreu")
+	var no_caminho := _infantaria_no_caminho(6.5)
+	Ajuda.rodar(partida, 200)
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	assert_true(ids.has(no_caminho.bloqueador), "na volta, a tropa bloqueia quem está no caminho")
+	assert_lt(tropa.posicao.s, 6.5, "e não passa por ele")
+	for unidade in tropa.unidades:
+		assert_eq(unidade.alvo, no_caminho.id, "a tropa inteira luta com ele")
+	assert_not_null(tropa.ponto_de_volta, "a volta continua guardada")
+	no_caminho.vida = 1.0
+	assert_true(_ate_sair(no_caminho), "morto o do caminho")
+	assert_true(_ate_voltar(tropa, 10.0), "a tropa termina a volta ao ponto de antes")
+
+
+## Desde 22/12/2026, pedido do John (a mesma print): a tropa a caminho para quando o inimigo está ao alcance de
+## qualquer unidade dela, não só do centro da tropa; antes, quem passava ao lado da formação, longe do centro,
+## atravessava. Cena: na ida, uma unidade fica para trás, a 1 u de uma infantaria inimiga parada, que está a mais
+## de 4 u do centro da tropa.
+func test_a_tropa_para_quando_o_inimigo_esta_ao_alcance_de_qualquer_unidade() -> void:
+	var tropa := _tropa_forte()
+	_arqueiro_inimigo()
+	assert_true(_ate_a_flechada())
+	assert_true(_saiu(tropa))
+	Ajuda.rodar(partida, 40)
+	assert_false(tropa.esta_no_ponto(partida.mapa), "a caminho")
+	var atras := tropa.posicao.s + 6.0
+	var no_caminho := _infantaria_no_caminho(atras)
+	tropa.unidades[1].pos = partida.mapa.ponto_no_caminho(0, atras) + Vector2(1.0, 0.0)
+	partida.avancar_passo()
+	assert_true(tropa.esta_no_ponto(partida.mapa), "a tropa para")
+	Ajuda.rodar(partida, 120)
+	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
+	assert_true(ids.has(no_caminho.bloqueador), "e luta com ele")

@@ -1,7 +1,7 @@
 extends GutTest
 # Defesa do castelo (pedido do John, 18/12/2026): a tropa parada no castelo que leva flechada de um arqueiro
 # inimigo que invadiu a área do castelo, ou que está na borda da rota (a até `Tropas.BORDA_DA_ROTA` u do
-# fim dela), sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar), luta e, com ele morto ou fora de campo, volta ao ponto dela no castelo. Não é
+# fim dela; desde 22/12/2026, pedido do John, em qualquer ponto da rota), sai inteira para neutralizá-lo, na hora: vai até onde ele está (ele para para atirar), luta e, com ele morto ou fora de campo, volta ao ponto dela no castelo. Não é
 # comando do jogador. O arqueiro mais longe, na rota, não tira a tropa do castelo: a defesa vem primeiro
 # (`test_contra_ataque.gd`, `test_tropa_no_castelo_nao_sai_contra_o_arqueiro_longe_na_rota`). Desde 21/12/2026
 # (pedido do John), na rota o contra-ataque também é da tropa inteira (`Tropas.contra_atacar`).
@@ -104,12 +104,22 @@ func test_o_arqueiro_na_borda_da_rota_tambem_tira_a_tropa() -> void:
 	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
 
 
-func test_o_arqueiro_longe_na_rota_nao_tira_a_tropa_do_castelo() -> void:
+## Mudou em 22/12/2026, pedido do John ("o contra-ataque quando o arqueiro está na borda da rota não está funcionando; se ele estiver na rota e uma tropa no raio do castelo, a tropa fica tomando dano sem reagir"): antes, o arqueiro longe do fim da rota não tirava a tropa do castelo; depois, o que está em qualquer ponto
+## da rota tira. Antes `test_o_arqueiro_longe_na_rota_nao_tira_a_tropa_do_castelo`.
+func test_o_arqueiro_em_qualquer_ponto_da_rota_tira_a_tropa_do_castelo() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1))
 	var arqueiro := _arqueiro_inimigo(3.0)
-	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro) == false, "longe da borda")
-	assert_eq(tropa.alvo_da_ordem, 0)
-	assert_null(tropa.ponto_de_volta)
+	assert_true(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro), "longe da borda, também sai")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
+	assert_not_null(tropa.ponto_de_volta)
+
+
+## O herói no castelo continua sem sair contra o arqueiro da rota (ele tem a regra dele).
+func test_o_heroi_no_castelo_nao_sai_contra_o_arqueiro_da_rota() -> void:
+	var tropa := _tropa_no_castelo(Vector2(0, -1), Fabrica.lista([Fabrica.heroi()]))
+	assert_true(tropa.e_heroi())
+	var arqueiro := _arqueiro_inimigo(14.0)
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
 
 
 func test_quem_esta_em_luta_corpo_a_corpo_nao_sai_do_castelo() -> void:
