@@ -245,7 +245,8 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes 30 e 15, 34 e 19, 38 e 19; depois 24 e 12, 27 e 15, 30 e 15.
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): o Ouro, antes 12, 15 e 15, depois 10 (9,6), 12 e 12; a Comida não muda.
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 10, 12 e 12, depois 6, 8 (7,5) e 8.
-	var por_nivel := { 1: [24, 6], 2: [27, 8], 3: [30, 8] }
+	# Mudou de novo em 23/12/2026, pedido do John (Ouro do abate a 70% e 1500 de Ouro no começo): antes 6, 8 e 8, depois 9 (8,4), 11 (10,5) e 11.
+	var por_nivel := { 1: [24, 9], 2: [27, 11], 3: [30, 11] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))

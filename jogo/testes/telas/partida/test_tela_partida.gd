@@ -219,16 +219,17 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): Ouro antes 2000, depois 1300. Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
 ## Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8. Antes `test_na_praia_a_barra_comeca_com_2000_e_1300_e_nao_muda_com_o_tempo`.
 ## Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000). Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
-func test_na_praia_a_barra_comeca_com_2500_e_2000_e_nao_muda_com_o_tempo() -> void:
+## Mudou de novo em 23/12/2026, pedido do John (Ouro do abate a 70% e 1500 de Ouro no começo): Ouro antes 2000, depois 1500. Antes `test_na_praia_a_barra_comeca_com_2500_e_2000_e_nao_muda_com_o_tempo`.
+func test_na_praia_a_barra_comeca_com_2500_e_1500_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
 	assert_eq(tela.get_node("%Comida").text, "Comida 2500")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 1500")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
 	assert_eq(tela.get_node("%Comida").text, "Comida 2500")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 2000")
+	assert_eq(tela.get_node("%Ouro").text, "Ouro 1500")
 
 
 ## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
@@ -266,13 +267,14 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes +117 e +59, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): antes +47 de Ouro, depois +39 (10% de 39 x 10).
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; o prêmio, antes 39, depois 23 (10% de 234).
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +23 Ouro)")
+	# Mudou de novo em 23/12/2026, pedido do John (Ouro do abate a 70% e 1500 de Ouro no começo): o prêmio, antes 23, depois 35 (10% de 351).
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +35 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
 	assert_eq(p.economia.comida, comida + 94)
-	assert_eq(p.economia.ouro, ouro + 23)
+	assert_eq(p.economia.ouro, ouro + 35)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
