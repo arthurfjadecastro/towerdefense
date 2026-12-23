@@ -342,6 +342,8 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	assert_eq(heitor.velocidade, 1.95)
 	# Mudou em 21/12/2026, pedido do John ("a defesa do Heitor deve ser semelhante à do Aquiles, ele deve tankar bem"; opção 3: defesa 100 e regeneração 4, vida e ataque iguais): regeneração antes 2 por segundo, depois 4.
 	assert_eq(heitor.regeneracao_por_segundo, 4.0)
+	# Pedido do John em 23/12/2026 (#295, regra nova): parado no castelo, recupera 20 por segundo; fora dele, 4.
+	assert_eq(heitor.regeneracao_no_castelo, 20.0)
 	assert_eq(heitor.custo_comida, 0)
 
 

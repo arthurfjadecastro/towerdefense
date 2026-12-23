@@ -95,9 +95,14 @@ func reviver() -> StringName:
 	return Recusa.NENHUMA
 
 
-## A vida que volta neste passo (`regeneracao_por_segundo` dividida pelos passos do segundo), até a cheia.
+## A vida que volta neste passo (a regeneração por segundo dividida pelos passos do segundo), até a cheia.
+## Parado num ponto do castelo, vale a `regeneracao_no_castelo` da ficha, se ela tem (pedido do John em 23/12/2026,
+## #295); andando ou numa rota, a `regeneracao_por_segundo`.
 func _regenerar(tropa: Tropa) -> void:
 	var por_segundo := _fase.heroi.regeneracao_por_segundo
+	if (_fase.heroi.regeneracao_no_castelo > 0.0 and tropa.ponto_de_defesa.esta_no_castelo()
+			and _tropas.esta_no_ponto(tropa)):
+		por_segundo = _fase.heroi.regeneracao_no_castelo
 	if por_segundo <= 0.0:
 		return
 	for unidade in tropa.unidades:

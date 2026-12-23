@@ -266,3 +266,62 @@ func test_caido_nao_regenera_e_volta_com_a_vida_cheia() -> void:
 	partida.economia.favor = 150
 	assert_eq(partida.reviver_heroi(), Recusa.NENHUMA)
 	assert_eq(_tropa_do_heroi().unidades[0].vida, 600.0)
+
+
+# A cura no castelo (pedido do John em 23/12/2026, #295, regra nova): parado num ponto do castelo, o herói
+# recupera `regeneracao_no_castelo` por segundo no lugar da `regeneracao_por_segundo`; andando ou parado numa
+# rota, vale a de sempre. Sem o valor na ficha (0), o castelo não muda nada.
+func _com_cura_no_castelo(por_segundo: float, no_castelo: float) -> Unidade:
+	var fase := Fabrica.fase_com_heroi()
+	fase.heroi.regeneracao_por_segundo = por_segundo
+	fase.heroi.regeneracao_no_castelo = no_castelo
+	partida = Partida.new(fase)
+	var unidade := _tropa_do_heroi().unidades[0]
+	unidade.vida = 300.0
+	return unidade
+
+
+func test_parado_no_castelo_o_heroi_recupera_a_cura_do_castelo() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 20.0)
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_almost_eq(unidade.vida, 320.0, 0.001, "20 em 1 s, e não 24: uma no lugar da outra")
+
+
+func test_a_cura_do_castelo_para_na_vida_cheia() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 20.0)
+	unidade.vida = 595.0
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_eq(unidade.vida, 600.0)
+
+
+func test_parado_numa_rota_o_heroi_recupera_so_a_de_sempre() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 20.0)
+	_heroi_parado_na_rota_0(13.0)
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_almost_eq(unidade.vida, 304.0, 0.001)
+
+
+func test_andando_o_heroi_recupera_so_a_de_sempre_mesmo_a_caminho_do_castelo() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 20.0)
+	var tropa := _heroi_parado_na_rota_0(13.0)
+	assert_eq(partida.mover_tropa(tropa.id, partida.mapa.portao), Recusa.NENHUMA)
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_false(partida.tropas.esta_no_ponto(tropa), "ainda a caminho")
+	assert_almost_eq(unidade.vida, 304.0, 0.001)
+
+
+func test_sem_a_cura_do_castelo_na_ficha_vale_a_de_sempre_no_castelo() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 0.0)
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_almost_eq(unidade.vida, 304.0, 0.001)
+
+
+func test_ao_chegar_ao_castelo_a_cura_passa_a_ser_a_do_castelo() -> void:
+	var unidade := _com_cura_no_castelo(4.0, 20.0)
+	var tropa := _heroi_parado_na_rota_0(13.0)
+	partida.mover_tropa(tropa.id, partida.mapa.portao)
+	Ajuda.rodar(partida, 2000)
+	assert_true(partida.tropas.esta_no_ponto(tropa), "chegou")
+	unidade.vida = 300.0
+	Ajuda.rodar(partida, Relogio.PASSOS_POR_SEGUNDO)
+	assert_almost_eq(unidade.vida, 320.0, 0.001)

@@ -44,6 +44,9 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## Só para o herói: a vida que ele recupera por segundo em campo, até a cheia (pedido do John em
 ## 17/12/2026). Caído, não recupera.
 @export var regeneracao_por_segundo: float
+## Só para o herói: a vida que ele recupera por segundo parado no castelo, no lugar da `regeneracao_por_segundo`
+## (pedido do John em 23/12/2026, #295: recuar para curar não pode custar mais que morrer). 0: vale a de sempre.
+@export var regeneracao_no_castelo: float
 ## Só para inimigos: o chefe (#278, GDD §10.3), que entra no último bloco da rota dele, tem força e
 ## abate fixos (sem o aumento por onda) e, se chega ao castelo, encerra a fase em derrota.
 @export var chefe: bool
