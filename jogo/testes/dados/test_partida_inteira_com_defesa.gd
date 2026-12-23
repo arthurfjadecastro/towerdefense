@@ -550,7 +550,8 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# "128, 349, 0, 271", depois "66, 148, 0, 173"; abates do herói, antes 0, depois 5; quedas, antes 0,
 	# depois 1; vidas perdidas por onda, antes nenhuma, depois 7 na onda 6 e 13 na 7. Evoluções de torre não mudam.
 	# Mudou em 22/12/2026: de derrota a vitória (ver abaixo).
-	assert_eq(r.resultado, Partida.Estado.VITORIA)
+	# Mudou em 23/12/2026, pedido do John: de vitória a derrota (ver abaixo).
+	assert_eq(r.resultado, Partida.Estado.DERROTA)
 	# Mudou em 20/12/2026, pedido do John (Ouro do abate −20% e 1300 de Ouro no começo): continua derrota, mais cedo;
 	# passo, antes 5856, depois 5268; ondas, antes 8, depois 7; abates por fonte, antes "66, 148, 0, 173",
 	# depois "54, 110, 0, 131"; vidas perdidas por onda, antes 7 na onda 6 e 13 na 7, depois 2 na 5 e 18 na 6.
@@ -582,11 +583,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# onda, antes 9 na 7 e 11 na 8, depois nenhuma. Evoluções de torre não mudam.
 	# Mudou em 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar"; e a tropa do castelo reage ao arqueiro em qualquer ponto da rota): a tropa do contra-ataque também para e luta na volta, e com o corpo a corpo ao alcance de qualquer unidade dela: continua vitória com 20 vidas; passo, antes 9100, depois 9298; abates por fonte, antes
 	# "151, 384, 0, 210", depois "168, 369, 0, 209"; abates do herói, antes 3, depois 2.
-	assert_eq(r.passos, 9298)
-	assert_eq(p.vidas, 20)
+	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando):
+	# Ouro do abate, antes 0,8, depois 0,5. O roteiro (que não evolui tropas nem comanda o herói, e antecipa as
+	# ondas 2 a 9) tem menos Ouro para as torres: de vitória com 20 vidas a derrota com as 10 ondas iniciadas; passo, antes 9298,
+	# depois 7911; abates por fonte, antes "168, 369, 0, 209", depois "143, 307, 0, 176"; abates do herói, antes 2,
+	# depois 20; vidas perdidas por onda, antes nenhuma, depois 2 na 8, 16 na 9 e 2 na 10. Quedas do herói (0) e
+	# evoluções de torre (6) não mudam.
+	assert_eq(r.passos, 7911)
+	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "168, 369, 0, 209")
-	assert_eq(r.abates_do_heroi, 2)
+	assert_eq(r.valor_de("abates por fonte"), "143, 307, 0, 176")
+	assert_eq(r.abates_do_heroi, 20)
 	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "")
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 0, 2, 16, 2")
 	assert_eq(r.evolucoes_de_torre, 6)

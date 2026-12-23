@@ -96,7 +96,8 @@ func test_o_balanceamento_do_jogo() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes 1,25, depois 1,0.
 	assert_eq(b.comida_do_abate, 1.0)
 	# Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas comprando tudo e ~3.274 de Ouro sobrando na 333c135): Ouro do abate −20%; antes 1,0, depois 0,8. A Comida do abate não muda.
-	assert_almost_eq(b.ouro_do_abate, 0.8, 0.0001)
+	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; a Comida não muda.
+	assert_almost_eq(b.ouro_do_abate, 0.5, 0.0001)
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): ataque da torre antes 1,0,
 	# depois 1,2 (vale para a torre de flechas e a catapulta).
 	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: as torres davam 40% do dano): antes 1,2,
@@ -119,7 +120,8 @@ func test_o_catalogo_entrega_as_fichas_com_o_balanceamento() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes 9, depois 15.
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes 15, depois 12 (12 x 1,0).
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): antes 12, depois 10 (12 x 0,8 = 9,6).
-	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 10, "no jogo, 12 x 0,8")
+	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 10, depois 6 (12 x 0,5).
+	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 6, "no jogo, 12 x 0,5")
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1"), Catalogo.unidade(&"fraco_infantaria_1"),
 			"sempre a mesma ficha pronta")
 
