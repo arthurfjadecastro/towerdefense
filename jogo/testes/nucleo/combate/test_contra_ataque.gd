@@ -438,3 +438,96 @@ func test_a_tropa_para_quando_o_inimigo_esta_ao_alcance_de_qualquer_unidade() ->
 	Ajuda.rodar(partida, 120)
 	var ids := tropa.unidades.map(func(u: Unidade) -> int: return u.id)
 	assert_true(ids.has(no_caminho.bloqueador), "e luta com ele")
+
+
+## Desde 23/12/2026, pedido do John ("cavalaria inimiga avançou mesmo estando com parte em combate", print da rota
+## da esquerda): morto o último corpo a corpo da tropa no contra-ataque, os arqueiros dela não seguem atrás do
+## arqueiro inimigo (GDD §11.4: a tropa sem infantaria nem cavalaria viva não persegue, e não atravessa inimigos);
+## antes seguiam, em marcha, e os inimigos com quem ela lutava a ignoravam e passavam.
+## Cena: uma infantaria e dois arqueiros saem contra o arqueiro inimigo e param em dois inimigos que andam; a
+## infantaria morre.
+func test_morto_o_ultimo_corpo_a_corpo_os_arqueiros_ficam_e_ninguem_passa() -> void:
+	var tropa := _tropa_mista_em_contra_ataque()
+	var um := _infantaria_no_caminho(6.5)
+	var outro := _infantaria_no_caminho(6.4)
+	for inimigo: Inimigo in [um, outro]:
+		inimigo.ficha.velocidade = 1.0
+		inimigo.vida = 100000.0
+	Ajuda.rodar(partida, 120)
+	assert_ne(um.bloqueador + outro.bloqueador, 0, "a tropa parou e luta")
+	var onde := tropa.posicao.s
+	tropa.unidades[0].vida = 0.0
+	partida.avancar_passo()
+	assert_eq(tropa.unidades.size(), 2, "sobram os dois arqueiros")
+	# Os inimigos ficam a mais de 3 u dos arqueiros por um instante: a tropa recua até o posto (s = 10), nunca vai para
+	# cima deles, e eles param ao alcançar os arqueiros.
+	Ajuda.rodar(partida, 200)
+	assert_eq(tropa.unidades.size(), 2, "ainda vivos")
+	assert_between(tropa.posicao.s, onde, 10.0, "os arqueiros não saem atrás do arqueiro inimigo")
+	for inimigo: Inimigo in [um, outro]:
+		assert_lt(inimigo.s, tropa.posicao.s, "o inimigo não passa pela tropa")
+		assert_true(inimigo.bloqueador != 0 or inimigo.presa != 0, "ele luta com ela")
+
+
+## A mesma regra sem inimigo por perto: só com arqueiros vivos, a tropa desiste do arqueiro inimigo e volta.
+func test_morto_o_ultimo_corpo_a_corpo_sem_inimigo_perto_a_tropa_volta_ao_ponto() -> void:
+	var tropa := _tropa_mista_em_contra_ataque()
+	Ajuda.rodar(partida, 20)
+	assert_lt(tropa.posicao.s, 10.0, "a caminho")
+	tropa.unidades[0].vida = 0.0
+	Ajuda.rodar(partida, 2)
+	assert_almost_eq(tropa.ponto_de_defesa.s, 10.0, 0.0001, "o destino volta a ser o ponto de antes")
+	assert_true(_ate_voltar(tropa, 10.0), "e ela chega")
+
+
+## A tropa só de arqueiros que volta para diante do corpo a corpo inimigo que saiu da rota e está em cima de uma
+## unidade dela: vale a posição real dele, como na escolha da presa, e não o ponto da rota de onde ele saiu. Cena: o
+## arqueiro a 1,5 u do centro; o inimigo a 1 u do arqueiro, saído da rota a 3,8 u dele.
+func test_so_arqueiros_param_para_o_inimigo_fora_da_rota_pela_posicao_real() -> void:
+	var tropa := _so_arqueiros_voltando()
+	var arqueiro := tropa.unidades[0]
+	arqueiro.pos = partida.mapa.ponto_de(tropa.posicao) + Vector2(1.5, 0.0)
+	var inimigo := _infantaria_no_caminho(tropa.posicao.s - 3.5)
+	inimigo.fora_da_rota = true
+	inimigo.pos = arqueiro.pos + Vector2(1.0, 0.0)
+	partida.tropas.parar_diante_de_inimigos(partida.inimigos)
+	assert_true(tropa.esta_no_ponto(partida.mapa), "a tropa para")
+
+
+## A tropa só de arqueiros não para por causa do inimigo que ataca outra tropa: ele não a tomaria como presa, e ela
+## ficaria parada sem lutar.
+func test_so_arqueiros_nao_param_para_o_inimigo_que_ataca_outra_tropa() -> void:
+	var tropa := _so_arqueiros_voltando()
+	var outra := Fabrica.tropa_parada_na_rota_0(partida, tropa.posicao.s, _duas_infantarias_fortes())
+	var inimigo := _infantaria_no_caminho(tropa.posicao.s - 1.0)
+	inimigo.presa = outra.unidades[0].id
+	partida.tropas.parar_diante_de_inimigos(partida.inimigos)
+	assert_false(tropa.esta_no_ponto(partida.mapa), "a tropa segue a volta")
+	inimigo.presa = 0
+	partida.tropas.parar_diante_de_inimigos(partida.inimigos)
+	assert_true(tropa.esta_no_ponto(partida.mapa), "livre, o mesmo inimigo a faz parar")
+
+
+## A tropa de `_tropa_mista_em_contra_ataque`, a caminho de volta só com os dois arqueiros.
+func _so_arqueiros_voltando() -> Tropa:
+	var tropa := _tropa_mista_em_contra_ataque()
+	Ajuda.rodar(partida, 40)
+	tropa.unidades[0].vida = 0.0
+	Ajuda.rodar(partida, 2)
+	assert_eq(tropa.unidades.size(), 2)
+	assert_false(tropa.esta_no_ponto(partida.mapa), "a caminho")
+	return tropa
+
+
+## Uma infantaria (a primeira) e dois arqueiros, de vida alta, que acabaram de sair contra um arqueiro inimigo que
+## não morre.
+func _tropa_mista_em_contra_ataque() -> Tropa:
+	var corpo := Fabrica.infantaria()
+	corpo.vida = 100000.0
+	var arqueiro := Fabrica.arqueiro()
+	arqueiro.vida = 100000.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, Fabrica.lista([corpo, arqueiro, arqueiro]))
+	_arqueiro_inimigo().vida = 100000.0
+	assert_true(_ate_a_flechada())
+	assert_true(_saiu(tropa))
+	return tropa

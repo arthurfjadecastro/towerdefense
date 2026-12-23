@@ -270,8 +270,11 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# volta; a unidade livre ajuda o bloqueado a até 8 u): vidas, antes 16, depois 15; abates, antes 9, depois 8.
 	# Continua vitória.
 	assert_eq(a.estado, Partida.Estado.VITORIA)
-	assert_eq(a.vidas, 15)
-	assert_eq(a.registro.abates, 8)
+	# Mudou em 23/12/2026, pedido do John (morto o último corpo a corpo da tropa no contra-ataque, os arqueiros param e
+	# lutam ou voltam, em vez de seguir o arqueiro inimigo): vidas, antes 15,
+	# depois 16; abates, antes 8, depois 9. Continua vitória.
+	assert_eq(a.vidas, 16)
+	assert_eq(a.registro.abates, 9)
 	# Mudou em 14/12/2026, pedido do John (#264, combate distribuído): ajudantes, flechas e presas se
 	# dividem entre os alvos em vez de concentrar.
 	# Abates por fonte, antes "3, 6, 0, 0", depois "4, 4, 1, 0"; dano por fonte, antes "260.0, 740.0,
@@ -303,8 +306,13 @@ func test_roteiro_com_as_tres_linhas_dos_dois_lados_e_reproduzivel() -> void:
 	# passos, antes 1020, depois 1430; abates por fonte, antes "2, 6, 0, 0", depois "3, 5, 0, 0"; dano por
 	# fonte, antes "230.0, 630.0, 60.0, 0.0", depois "230.0, 750.0, 80.0, 0.0"; unidades perdidas por linha,
 	# antes "3, 0, 2", depois "4, 4, 2"; por linha do inimigo, antes "0, 2, 3", depois "3, 7, 0".
-	assert_eq(a.registro.passos, 1430)
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 5, 0, 0")
-	assert_eq(a.registro.valor_de("dano por fonte"), "230.0, 750.0, 80.0, 0.0")
+	# Mudou em 23/12/2026, pedido do John (morto o último corpo a corpo da tropa no contra-ataque, os arqueiros param e
+	# lutam ou voltam, em vez de seguir o arqueiro inimigo): passos, antes 1430,
+	# depois 1182; abates por fonte, antes "3, 5, 0, 0", depois "3, 6, 0, 0"; dano por fonte, antes "230.0, 750.0,
+	# 80.0, 0.0", depois "230.0, 770.0, 80.0, 0.0"; unidades perdidas por linha do inimigo, antes "3, 7, 0", depois
+	# "3, 5, 2". Perdidas por linha não mudam.
+	assert_eq(a.registro.passos, 1182)
+	assert_eq(a.registro.valor_de("abates por fonte"), "3, 6, 0, 0")
+	assert_eq(a.registro.valor_de("dano por fonte"), "230.0, 770.0, 80.0, 0.0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "4, 4, 2")
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "3, 7, 0")
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "3, 5, 2")

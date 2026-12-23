@@ -179,19 +179,27 @@ func _onde_esta(atirador: Inimigo) -> Posicao:
 ## `ponto_de_volta` era esquecido na hora e a tropa voltava sem parar; depois ele fica guardado (com
 ## `alvo_da_ordem` 0) até ela chegar, e a volta também para nos inimigos do caminho (`parar_diante_de_inimigos`);
 ## parada no caminho e sem luta, ela retoma a volta.
+## Mudou em 23/12/2026, pedido do John ("cavalaria inimiga avançou mesmo estando com parte em combate"): sem corpo
+## a corpo vivo que bloqueie, a tropa não persegue mais (GDD §11.4) e volta; antes, morto o último, os arqueiros
+## seguiam sozinhos atrás do arqueiro inimigo. Ter uma unidade como presa de um inimigo também é luta: ela não
+## sai enquanto ele a ataca.
 func voltar_ao_ponto(inimigo_por_id: Dictionary) -> void:
+	var presas: Dictionary = {}
+	for inimigo: Inimigo in inimigo_por_id.values():
+		if inimigo.presa != 0:
+			presas[inimigo.presa] = true
 	for tropa in em_campo:
 		if tropa.ponto_de_volta == null:
 			continue
 		var em_luta := false
 		for unidade in tropa.unidades:
-			if unidade.alvo != 0:
+			if unidade.alvo != 0 or presas.has(unidade.id):
 				em_luta = true
 		if em_luta:
 			continue
 		var arqueiro: Inimigo = inimigo_por_id.get(tropa.alvo_da_ordem)
 		var da_rota := not tropa.ponto_de_volta.esta_no_castelo()
-		if arqueiro == null or (da_rota and not vale_perseguir(tropa, arqueiro)):
+		if arqueiro == null or _raio_de_quem_bloqueia(tropa) < 0.0 or (da_rota and not vale_perseguir(tropa, arqueiro)):
 			tropa.alvo_da_ordem = 0
 			if not _mesma_posicao(tropa.ponto_de_defesa, tropa.ponto_de_volta):
 				definir_ponto(tropa, tropa.ponto_de_volta)
@@ -212,19 +220,25 @@ func voltar_ao_ponto(inimigo_por_id: Dictionary) -> void:
 ## mesmo indivíduo; o mesmo vale para o jogador, exceto com ordem prioritária"; o inimigo ignora a tropa com
 ## ordem, opção A): antes, só na ida e medido do centro da tropa; depois, também na volta, e também o corpo a
 ## corpo ao alcance de qualquer unidade viva dela; o já bloqueado por outra tropa não a para (`_inimigo_ao_alcance`). Parada, ela entra no combate e os inimigos a enxergam.
+## Mudou em 23/12/2026, pedido do John: a tropa só com arqueiros vivos também para, diante do corpo a corpo inimigo
+## que alcança uma unidade dela; antes ela seguia, e ele passava.
 func parar_diante_de_inimigos(inimigos: Array[Inimigo]) -> void:
 	for tropa in em_campo:
 		if tropa.ponto_de_volta == null or tropa.unidades.is_empty() or esta_no_ponto(tropa):
 			continue
-		var raio := 0.0
-		for unidade in tropa.unidades:
-			if unidade.vida > 0.0 and unidade.ficha.e_corpo_a_corpo() and unidade.ficha.bloqueio >= 1:
-				raio = maxf(raio, unidade.ficha.raio)
-		if raio == 0.0:
-			continue
-		if _inimigo_ao_alcance(tropa, inimigos, raio + Mapa.FOLGA_DO_ALCANCE):
+		# Sem quem bloqueie, o limite fica negativo: só para quem alcança uma unidade dela.
+		if _inimigo_ao_alcance(tropa, inimigos, _raio_de_quem_bloqueia(tropa) + Mapa.FOLGA_DO_ALCANCE):
 			definir_ponto(tropa, tropa.posicao)
 			tropa.posicao = tropa.ponto_de_defesa.copia()
+
+
+## O maior raio do corpo a corpo vivo da tropa que bloqueia; -1 se não tem nenhum.
+static func _raio_de_quem_bloqueia(tropa: Tropa) -> float:
+	var raio := -1.0
+	for unidade in tropa.unidades:
+		if unidade.vida > 0.0 and unidade.ficha.e_corpo_a_corpo() and unidade.ficha.bloqueio >= 1:
+			raio = maxf(raio, unidade.ficha.raio)
+	return raio
 
 
 ## Algum dos `inimigos` livres (sem bloqueador) vai lutar com a tropa se ela parar onde está: a até `limite` a
@@ -242,7 +256,11 @@ func _inimigo_ao_alcance(tropa: Tropa, inimigos: Array[Inimigo], limite: float) 
 			return true
 		if inimigo.ficha.a_distancia:
 			continue
-		var ponto := _mapa.ponto_de(onde)
+		# Sem quem bloqueie, só para por quem vai atacá-la: quem já ataca outra tropa fica com a presa dele.
+		if limite < 0.0 and inimigo.presa != 0 and not tropa.unidades.any(func(u: Unidade) -> bool: return u.id == inimigo.presa):
+			continue
+		# A posição real, como em `Presas`: quem saiu da rota pode estar longe do ponto dela.
+		var ponto := _mapa.ponto_do(inimigo)
 		var do_inimigo := inimigo.ficha.raio + Mapa.FOLGA_DO_ALCANCE
 		for unidade in tropa.unidades:
 			if unidade.vida <= 0.0 or unidade.pos.distance_to(ponto) > do_inimigo:
