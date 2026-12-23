@@ -78,8 +78,12 @@ static func posto_da_linha(ficha: FichaUnidade) -> int:
 
 ## Deslocamento local da vaga nas rotas e nos pontos do castelo fora do portão: 0 no meio, 1 de um lado
 ## (x negativo), 2 do outro; 3, 4 e 5 na fileira de trás; etc. O grupo do portão usa
-## `deslocamento_da_vaga_no_portao`, que cresce para a frente.
+## `deslocamento_da_vaga_no_portao`, que cresce para a frente. As negativas são as fileiras da frente, para
+## quando atrás não cabe mais: −1 no meio, −2 e −3 dos lados; −4 na fileira seguinte; etc.
 func deslocamento_da_vaga(vaga: int) -> Vector2:
+	if vaga < 0:
+		var atras := deslocamento_da_vaga(-vaga - 1 + _fase.vagas_por_fileira)
+		return Vector2(atras.x, -atras.y)
 	var fileira := vaga / _fase.vagas_por_fileira
 	var coluna := vaga % _fase.vagas_por_fileira
 	var lado := 0.0
@@ -88,6 +92,18 @@ func deslocamento_da_vaga(vaga: int) -> Vector2:
 	elif coluna == 2:
 		lado = _fase.largura_da_vaga
 	return Vector2(lado, fileira * _fase.profundidade_da_vaga)
+
+
+## Quantas vagas há em fileiras que enchem `altura`, de uma ponta à outra.
+func vagas_na_altura(altura: float) -> int:
+	if _fase.profundidade_da_vaga <= 0.0:
+		return _fase.vagas_por_fileira
+	return (ceili(altura / _fase.profundidade_da_vaga) + 1) * _fase.vagas_por_fileira
+
+
+## A altura de um bloco de duas fileiras: tropas mais juntas que isso ficam uma em cima da outra.
+func altura_do_bloco() -> float:
+	return 2.0 * _fase.espaco_entre_unidades
 
 
 ## Deslocamento local da vaga num ponto de rota (decisão #232, opção B: "sem espaço para distribuir na

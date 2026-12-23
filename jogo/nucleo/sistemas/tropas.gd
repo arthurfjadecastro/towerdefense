@@ -416,21 +416,86 @@ func por_id(id: int) -> Tropa:
 	return null
 
 
-## Dá um ponto de defesa à tropa e escolhe a vaga dela nesse ponto: a menor livre entre as
-## tropas que defendem o mesmo ponto. As outras não trocam de vaga. Quem continua no mesmo
+## Dá um ponto de defesa à tropa e escolhe a vaga dela nesse ponto: a menor livre, e que cabe ali
+## (`_vaga_cabe`), entre as tropas que defendem o mesmo ponto. As outras não trocam de vaga. Quem continua no mesmo
 ## ponto fica com a vaga, a não ser que outra tropa já a ocupe (a recém-criada, por exemplo).
 func definir_ponto(tropa: Tropa, ponto: Posicao) -> void:
 	var mesmo_ponto := no_mesmo_ponto(tropa.ponto_de_defesa, ponto)
 	tropa.ponto_de_defesa = ponto.copia()
 	var ocupadas: Dictionary = {}
+	var vizinhas: Array[Tropa] = []
 	for outra in em_campo:
 		if outra != tropa and no_mesmo_ponto(outra.ponto_de_defesa, ponto):
 			ocupadas[outra.vaga] = true
-	if not mesmo_ponto or ocupadas.has(tropa.vaga):
-		var vaga := 0
-		while ocupadas.has(vaga):
-			vaga += 1
-		tropa.vaga = vaga
+			vizinhas.append(outra)
+	if not mesmo_ponto or ocupadas.has(tropa.vaga) or not _vaga_cabe(tropa, ponto, tropa.vaga) \
+			or _em_cima_de_outra(ponto, tropa.vaga, vizinhas):
+		tropa.vaga = _vaga_livre(tropa, ponto, ocupadas, vizinhas)
+
+
+## A menor vaga livre que cabe no ponto e não fica em cima de outra tropa; no castelo, quando atrás não há
+## mais nenhuma, as da frente (negativas). Se nada serve, a menor livre que cabe; se nem isso, a menor livre.
+func _vaga_livre(tropa: Tropa, ponto: Posicao, ocupadas: Dictionary, vizinhas: Array[Tropa]) -> int:
+	var maximo := _formacao.vagas_na_altura(_mapa.limites.size.y) + ocupadas.size()
+	var em_ordem: Array = range(maximo) + range(-1, -maximo, -1)
+	var que_cabe: Variant = null
+	for vaga: int in em_ordem:
+		if ocupadas.has(vaga) or not _vaga_cabe(tropa, ponto, vaga):
+			continue
+		if not _em_cima_de_outra(ponto, vaga, vizinhas):
+			return vaga
+		if que_cabe == null:
+			que_cabe = vaga
+	if que_cabe != null:
+		return que_cabe
+	var livre := 0
+	while ocupadas.has(livre):
+		livre += 1
+	return livre
+
+
+## O castelo fora do grupo do portão: ali as vagas são conferidas com o muro e entre si. Nas rotas e no portão, que
+## têm a arrumação deles, não.
+func _no_campo_do_castelo(ponto: Posicao) -> bool:
+	return ponto.esta_no_castelo() and not no_mesmo_ponto(ponto, Posicao.no_castelo(_mapa.portao))
+
+
+## Onde fica, no campo do castelo, o centro da fileira da frente de quem ocupa a `vaga` do `ponto`.
+func _centro_da_vaga(ponto: Posicao, vaga: int) -> Vector2:
+	var eixos := Formacao.eixos(ponto, _mapa)
+	return Formacao.no_mapa(_mapa.ponto_de(ponto), eixos[0], eixos[1], _formacao.deslocamento_da_vaga(vaga))
+
+
+## No campo do castelo, a vaga cabe se a tropa inteira fica dentro do muro (pedido do John, 23/12/2026: a tropa da
+## vaga do lado ficava fora dele, perto da curva). A vaga 0 é o próprio ponto pedido e vale sempre. Nas rotas e no
+## portão cabem todas, sem as da frente.
+func _vaga_cabe(tropa: Tropa, ponto: Posicao, vaga: int) -> bool:
+	if vaga == 0:
+		return true
+	if not _no_campo_do_castelo(ponto):
+		return vaga > 0
+	var eixos := Formacao.eixos(ponto, _mapa)
+	var centro := _centro_da_vaga(ponto, vaga)
+	var postos := PackedInt32Array()
+	for unidade in tropa.unidades:
+		postos.append(Formacao.posto_da_linha(unidade.ficha))
+	for local in _formacao.lugares_por_linha(postos):
+		if not _mapa.dentro_do_castelo(Formacao.no_mapa(centro, eixos[0], eixos[1], local)):
+			return false
+	return true
+
+
+## No campo do castelo, a vaga cai em cima de uma das vizinhas: "o mesmo ponto" aceita toques diferentes, e a vaga
+## parte do ponto de cada tropa, então duas vagas diferentes podem dar quase no mesmo lugar.
+func _em_cima_de_outra(ponto: Posicao, vaga: int, vizinhas: Array[Tropa]) -> bool:
+	if not _no_campo_do_castelo(ponto):
+		return false
+	var centro := _centro_da_vaga(ponto, vaga)
+	for outra in vizinhas:
+		if _no_campo_do_castelo(outra.ponto_de_defesa) \
+				and centro.distance_to(_centro_da_vaga(outra.ponto_de_defesa, outra.vaga)) < _formacao.altura_do_bloco():
+			return true
+	return false
 
 
 ## Do mesmo tipo (as duas na mesma rota, ou as duas no castelo) e a menos de
@@ -480,6 +545,9 @@ func _deslocamento_da_vaga(tropa: Tropa) -> Vector2:
 		if _formacao.em_fila_na_rota():
 			return Vector2.ZERO
 		return _formacao.deslocamento_da_vaga_na_rota(tropa.vaga)
+	# A vaga da frente só vale no castelo: na rota, ela levaria a tropa rumo ao inimigo.
+	if tropa.vaga < 0 and not tropa.posicao.esta_no_castelo():
+		return Vector2.ZERO
 	return _formacao.deslocamento_da_vaga(tropa.vaga)
 
 
