@@ -996,7 +996,6 @@ Sugestões e propostas guardadas para avaliar depois. Nada aqui é regra do jogo
 - Tempo mais lento com o painel do castelo aberto, se o teste mostrar pressão demais.
 - Montagem mais rápida: segurar a carta para encher o slot; composições de tropa salvas dentro da partida.
 - Escolha de alvo da torre: tocar num inimigo para a torre mirar nele.
-- Bandeira de ponto de encontro: um estandarte que o jogador move pelo painel do castelo, para onde vão as tropas treinadas.
 - 4ª estrela mais acessível: se o teste mostrar poucos jogadores com insígnias, afrouxar a exigência para “vencer no Deus”, sem precisar das 3 estrelas.
 
 ### 21.2 Castelo, torres e tropas

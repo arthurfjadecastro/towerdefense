@@ -41,7 +41,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Castelo com 20 vidas, estrelas por vidas restantes | §3.4 |
 | Economia: Comida e Ouro (renda por tempo, abate, retorno de 15%) | §4 |
 | Tropas: montagem 2–10 unidades, compra instantânea, Repetir última tropa, presets | §5.1 |
-| Bandeira de ponto de encontro, movimento coletivo em bloco único | §5.2, §5.3 |
+| Movimento coletivo em bloco único | §5.2, §5.3 |
 | Combate completo do §11 (raios, bloqueio, arqueiros, retirada, fórmula de dano) | §11 |
 | Torre: 1 tipo, 2 flechas, pontos fixos, trava de alvo, **1ª e 2ª evolução** (D2) | §9 |
 | Sinalizador e antecipação de onda | §3.1, §4.3 |
@@ -85,7 +85,7 @@ Referências ao GDD v0.11 (D12).
 | D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ✅ Arthur e John, 2026-12-04 (#26) |
 | D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | **1 / 2 / 3 pontos** | ✅ Arthur e John, 2026-12-04 (#27) |
 | D4 | Espera entre ondas | 75 s fixos no 1º teste; **60 s** desde 2026-12-12 (partida mais curta, ~10 min; 45 s foi testado e ficou duro demais) | ✅ Arthur e John, 2026-12-04 (#28); 60 s: ✅ John, 2026-12-12 (#264) |
-| D5 | Bandeira | Começa no portão, não é removível, só movida | ✅ Arthur e John, 2026-12-04 (#29) |
+| D5 | Bandeira | **Revogada:** a bandeira de ponto de encontro sai do MVP; a tropa comprada para na frente do castelo | ✅ John, 2026-12-23 (#260); antes: Arthur e John, 2026-12-04 (#29) |
 | D6 | Comandos durante a espera | Todos liberados: todo comando vale em tempo de partida, com ou sem onda ativa. A pausa só deixa ver o mapa e o HUD, sem ação do jogador | ✅ Arthur e John, 2026-12-04 (#30) |
 | D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
 | D8 | Build de teste | Web no GitHub Pages, só o link web nos testes; APK quando a base estiver consolidada | ✅ Arthur e John, 2026-12-04 (#32, #47) |
