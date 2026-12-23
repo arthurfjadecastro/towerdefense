@@ -426,8 +426,7 @@ func _praia_com_torres() -> Partida:
 		# (antes 450).
 		# Mudou em 20/12/2026, pedido do John (1300 de Ouro no começo): sobram 550 de Ouro (antes 1250).
 		# Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8: sobram 1250 de novo.
-		# Mudou de novo em 23/12/2026, pedido do John (Ouro do abate a 70% e 1500 de Ouro no começo): sobram 750 (antes 1250).
-		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 750) },
+		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.economia.ouro, 1250) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])
