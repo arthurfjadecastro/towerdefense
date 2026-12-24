@@ -17,7 +17,7 @@ from tools.esteira.homologacao import ler_homologacoes
 from tools.esteira.pedidos import Pedido, Resposta, _canonico, dependencias, estado, ler_pedido, ler_respostas
 from tools.esteira.regras import (ARTHUR, ETAPAS, JOHN, LABELS_MARCO, LABELS_RESTRITOS, POSITIVOS,
                                   Homologacao, Problema, chave_prioridade, e_pr_do_marco, falta_no_pr_do_marco,
-                                  issues_citadas, ultimas_por_pessoa,
+                                  historia_entregue, historia_homologada, issues_citadas, ultimas_por_pessoa,
                                   label_valido, nivel_de, nome_do_marco, origem_do_pr, prioridade_de,
                                   problemas_estruturais)
 
@@ -1055,9 +1055,12 @@ def renderizar(p: Painel) -> str:
                      else SEM_PROXIMA)
             linhas.append(f'PRÓXIMA DA FILA    {texto}')
     historias = [i for i in p.issues_marco if nivel_de(i) == 'historia']
-    if historias:  # só as histórias do marco, a mesma conta do `progresso`; sem ritmo (#211)
-        fechadas = sum(1 for i in historias if i.get('state') == 'closed')
-        linhas.append(f"ANDAMENTO          {fechadas} de {len(historias)} histórias do {nome_do_marco_atual(p) or 'marco atual'}")
+    if historias:  # só as histórias do marco, a mesma conta do `progresso` (#304); sem ritmo (#211)
+        entregues = sum(1 for i in historias if historia_entregue(i))
+        homologadas = sum(1 for i in historias if historia_homologada(i))
+        linhas.append(f"ANDAMENTO          {entregues} de {len(historias)} histórias do "
+                      f"{nome_do_marco_atual(p) or 'marco atual'} entregues · "
+                      f"{homologadas} {'homologada' if homologadas == 1 else 'homologadas'}")
     if p.ultimo_build and p.ultimo_build.get('conclusion') == 'failure':
         linhas.append('ALERTA             build quebrado')
     elif p.build_falhou:

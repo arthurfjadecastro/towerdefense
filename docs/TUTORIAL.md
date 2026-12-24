@@ -180,7 +180,7 @@ VERSÃO EM TESTE    https://arthurfjadecastro.github.io/towerdefense/teste/ · t
 ESPERANDO VOCÊ     2 itens
 FILA               entrada 3 · refinando 13 · homologacao 5 · futuro 3
 PRÓXIMA DA FILA    #7 Exportar o jogo para a web
-ANDAMENTO          12 de 20 histórias do Marco 1
+ANDAMENTO          12 de 20 histórias do Marco 1 entregues · 9 homologadas
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
@@ -192,7 +192,7 @@ ANDAMENTO          12 de 20 histórias do Marco 1
 ...
 ```
 
-`VERSÃO EM TESTE` é o link fixo do marco (`https://arthurfjadecastro.github.io/towerdefense/teste/`) e o estado da última checagem: `testes passando`; `testes falhando: o link está na versão anterior`; `publicando`; `sem checagem da versão atual: o link pode estar na versão anterior`; `sem checagem concluída`; `estado não pôde ser buscado`. `FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`; sem nenhuma marcada, ela diz `nenhuma atividade marcada (dentro do marco, é só pedir)`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`VERSÃO EM TESTE` é o link fixo do marco (`https://arthurfjadecastro.github.io/towerdefense/teste/`) e o estado da última checagem: `testes passando`; `testes falhando: o link está na versão anterior`; `publicando`; `sem checagem da versão atual: o link pode estar na versão anterior`; `sem checagem concluída`; `estado não pôde ser buscado`. `FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`; sem nenhuma marcada, ela diz `nenhuma atividade marcada (dentro do marco, é só pedir)`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues e quantas já foram homologadas (veja [O marco e a fila](#o-marco-e-a-fila)). Entregue é a história que já está na versão em teste, com os testes passando: a etapa dela é `testes-automaticos`, `homologacao` ou `homologado`, ou ela já foi fechada. É a mesma conta das barras do comando `progresso`. Dentro do marco a história fica aberta até a release, então quem desenvolve passa a história para `homologacao` quando ela entra no link de teste; sem isso ela não conta. O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
