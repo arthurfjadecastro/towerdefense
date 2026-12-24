@@ -180,7 +180,7 @@ VERSÃO EM TESTE    https://arthurfjadecastro.github.io/towerdefense/teste/ · t
 ESPERANDO VOCÊ     2 itens
 FILA               entrada 3 · refinando 13 · homologacao 5 · futuro 3
 PRÓXIMA DA FILA    #7 Exportar o jogo para a web
-ANDAMENTO          12 de 20 histórias do Marco 1
+ANDAMENTO          12 de 20 histórias do Marco 1 entregues · 9 homologadas
 
 | Issue | Atividade | Onde fica |
 |---|---|---|
@@ -192,7 +192,7 @@ ANDAMENTO          12 de 20 histórias do Marco 1
 ...
 ```
 
-`VERSÃO EM TESTE` é o link fixo do marco (`https://arthurfjadecastro.github.io/towerdefense/teste/`) e o estado da última checagem: `testes passando`; `testes falhando: o link está na versão anterior`; `publicando`; `sem checagem da versão atual: o link pode estar na versão anterior`; `sem checagem concluída`; `estado não pôde ser buscado`. `FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`; sem nenhuma marcada, ela diz `nenhuma atividade marcada (dentro do marco, é só pedir)`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues (veja [O marco e a fila](#o-marco-e-a-fila)). O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
+`VERSÃO EM TESTE` é o link fixo do marco (`https://arthurfjadecastro.github.io/towerdefense/teste/`) e o estado da última checagem: `testes passando`; `testes falhando: o link está na versão anterior`; `publicando`; `sem checagem da versão atual: o link pode estar na versão anterior`; `sem checagem concluída`; `estado não pôde ser buscado`. `FILA` conta as issues abertas do repositório inteiro, por etapa: as do marco atual e as sem marco. `PRÓXIMA DA FILA` é a próxima issue que o Arthur ou o John marcaram com `pronto-para-agente`; sem nenhuma marcada, ela diz `nenhuma atividade marcada (dentro do marco, é só pedir)`. Não é porta de entrada: para mudar o jogo do marco, peça no chat (veja "O que você pode dizer"). `ANDAMENTO` mostra quantas histórias do marco atual já foram entregues e quantas já foram homologadas (veja [O marco e a fila](#o-marco-e-a-fila)). É a mesma conta das barras do comando `progresso`. Entregue é a história que já foi enviada para teste: a etapa dela, na tabela de [Etiquetas](#etiquetas), é `testes-automaticos` ou uma das seguintes, ou ela já foi fechada. Homologada é a história na etapa `homologado` ou já fechada. Dentro do marco não há homologação por história, então as homologadas ficam em 0 até a release, quando as histórias do marco fecham. O comando `pendencias` tem outro bloco, `Fila do Marco N, por etapa:`. Ele lista só as issues abertas do marco atual. O que espera você vem numa tabela pronta. O que cada coluna quer dizer está em [A tabela do que espera você](#tabela-do-que-espera-voce). Os números e os nomes mudam de dia para dia; esses exemplos são pedidos de resposta, perguntas que você e o Arthur decidem.
 
 Se não souber o que fazer, escreva `ajuda`. O Claude responde algo assim:
 
@@ -323,7 +323,7 @@ Cada issue tem **uma** etiqueta de etapa por vez.
 | `pronto-para-agente` | Marcada como a próxima da fila. Opcional: nenhum pedido do marco espera por ela | Arthur ou John |
 | `em-andamento` | Alguém está fazendo | Quem desenvolve |
 | `testes-automaticos` | PR aberto, testes rodando | Quem desenvolve |
-| `homologacao` | Testes verdes; esperando alguém jogar. No PR do marco, só na release | Quem desenvolve, só com testes verdes |
+| `homologacao` | Testes verdes; esperando alguém jogar. No PR do marco, só na release. A história do marco fica aqui desde que entra no link de teste até a release: a homologação dela é a da release, não uma por história | Quem desenvolve, só com testes verdes |
 | `homologado` | Homologação concluída. No PR do marco, só com a do Arthur e a do John | O comando `homologar` |
 | `refazer` | Voltou para a etapa 4, com o motivo | Arthur, ou uma homologação "não" |
 

@@ -7,12 +7,11 @@ from dataclasses import dataclass, field
 
 from tools.esteira.github import GitHubIndisponivel
 from tools.esteira.pedidos import _canonico, ler_pedido, ler_respostas
-from tools.esteira.regras import LABELS_MARCO, _labels, nivel_de, nome_do_marco
+from tools.esteira.regras import (LABELS_MARCO, _labels, historia_entregue, historia_homologada, nivel_de,
+                                  nome_do_marco)
 
 LARGURA_BARRA = 20
 MAXIMO_NA_LISTA = 10
-ETAPAS_ENTREGUES = frozenset({'testes-automaticos', 'homologacao', 'homologado', 'aprovado-arthur'})
-ETAPAS_HOMOLOGADAS = frozenset({'homologado', 'aprovado-arthur'})
 ETIQUETA_DECISAO = 'decisao'
 FALHAS = frozenset({'failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'stale'})
 OK = frozenset({'success', 'skipped', 'neutral'})
@@ -58,9 +57,8 @@ def _historias(gh, base: str, d: Dados) -> None:
         historias = por_marco[marco]
         if not any(h.get('state') == 'open' for h in historias):
             continue  # marco sem história aberta não está em andamento
-        fechada = lambda h: h.get('state') == 'closed'
-        entregues = [h for h in historias if fechada(h) or _labels(h) & ETAPAS_ENTREGUES]
-        homologadas = [h for h in historias if fechada(h) or _labels(h) & ETAPAS_HOMOLOGADAS]
+        entregues = [h for h in historias if historia_entregue(h)]
+        homologadas = [h for h in historias if historia_homologada(h)]
         d.marcos[marco] = (len(historias), len(entregues), len(homologadas))
         d.faltam[marco] = [(h['number'], h.get('title', '')) for h in sorted(historias, key=lambda h: h['number'])
                            if h not in entregues]

@@ -7,7 +7,7 @@ VERSÃO EM TESTE    https://x/teste/ · testes passando
 ESPERANDO VOCÊ     6 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
 PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)
-ANDAMENTO          1 de 3 histórias do Marco 1
+ANDAMENTO          1 de 3 histórias do Marco 1 entregues · 1 homologada
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6
@@ -80,7 +80,7 @@ VERSÃO EM TESTE    https://x/teste/ · testes passando
 ESPERANDO VOCÊ     4 itens
 FILA               entrada 1 · refinando 6 · pronto-para-agente 1 · em-andamento 1 · sem etapa 3
 PRÓXIMA DA FILA    nenhuma atividade marcada (dentro do marco, é só pedir)
-ANDAMENTO          1 de 3 histórias do Marco 1
+ANDAMENTO          1 de 3 histórias do Marco 1 entregues · 1 homologada
 ALERTA             build quebrado
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #22
 ALERTA             Ignorei 1 comentário(s) de conta fora da equipe no #6

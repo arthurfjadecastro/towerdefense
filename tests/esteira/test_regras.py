@@ -513,5 +513,29 @@ class TestNomeDoMarco(unittest.TestCase):
         self.assertEqual(sorted(nome_do_marco(e) for e in LABELS_MARCO), ['Marco 1', 'Marco 2', 'Marco 3'])
 
 
+class TestHistoriaEntregue(unittest.TestCase):
+    """#304: a mesma conta para o quadro de andamento e para a linha `ANDAMENTO` do painel."""
+
+    def _h(self, *etiquetas, state='open'):
+        return {'state': state, 'labels': [{'name': e} for e in etiquetas]}
+
+    def test_entregue_e_fechada_ou_a_partir_dos_testes_automaticos(self):
+        from esteira.regras import historia_entregue
+        for etapa in ('testes-automaticos', 'homologacao', 'homologado', 'aprovado-arthur'):
+            self.assertTrue(historia_entregue(self._h('historia', etapa)), etapa)
+        self.assertTrue(historia_entregue(self._h('historia', 'refinando', state='closed')))
+        for etapa in ('entrada', 'refinando', 'pronto-para-agente', 'em-andamento', 'refazer', 'futuro'):
+            self.assertFalse(historia_entregue(self._h('historia', etapa)), etapa)
+        self.assertFalse(historia_entregue(self._h('historia')))
+
+    def test_homologada_e_fechada_homologado_ou_aprovado(self):
+        from esteira.regras import historia_homologada
+        for etapa in ('homologado', 'aprovado-arthur'):
+            self.assertTrue(historia_homologada(self._h('historia', etapa)), etapa)
+        self.assertTrue(historia_homologada(self._h('historia', state='closed')))
+        for etapa in ('testes-automaticos', 'homologacao', 'em-andamento', 'refinando'):
+            self.assertFalse(historia_homologada(self._h('historia', etapa)), etapa)
+
+
 if __name__ == '__main__':
     unittest.main()

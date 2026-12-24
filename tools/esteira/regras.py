@@ -239,6 +239,20 @@ def issues_citadas(corpo: str | None) -> list[int]:
     return achados
 
 
+# Entregue: na versão em teste, com os testes passando (a etapa a partir de `testes-automaticos`).
+# Dentro do marco a história fica aberta até a release, então fechada não basta como sinal (#304).
+ETAPAS_ENTREGUES = frozenset({'testes-automaticos', 'homologacao', 'homologado', 'aprovado-arthur'})
+ETAPAS_HOMOLOGADAS = frozenset({'homologado', 'aprovado-arthur'})
+
+
+def historia_entregue(historia: dict) -> bool:
+    return historia.get('state') == 'closed' or bool(_labels(historia) & ETAPAS_ENTREGUES)
+
+
+def historia_homologada(historia: dict) -> bool:
+    return historia.get('state') == 'closed' or bool(_labels(historia) & ETAPAS_HOMOLOGADAS)
+
+
 def nivel_de(issue: dict) -> str | None:
     return _unico(issue, LABELS_NIVEL)
 

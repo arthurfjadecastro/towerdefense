@@ -840,18 +840,34 @@ class TestCorrecoesPosPublicacao(unittest.TestCase):
 
 
 class TestAndamentoDoMarco(unittest.TestCase):
-    """#211: `ANDAMENTO` conta só as histórias das issues do marco; sem ritmo nem atraso."""
+    """#211: `ANDAMENTO` conta só as histórias das issues do marco; sem ritmo nem atraso.
+    #304: entregue é a história fechada ou a partir da etapa `testes-automaticos`, como no `progresso`."""
 
     def _linhas(self, itens, marco=None):
         return renderizar(coleta(issues=itens, marco=marco)).splitlines()
 
-    def test_conta_so_historias_fechadas_de_todas(self):
+    def test_conta_as_historias_fechadas_como_entregues_e_homologadas(self):
         itens = [issue(1, ['historia', 'marco-1'], state='closed'), issue(2, ['historia', 'marco-1'], state='closed'),
                  issue(3, ['historia', 'marco-1']), issue(4, ['historia', 'marco-1']), issue(5, ['historia', 'marco-1']),
                  issue(6, ['epico', 'marco-1'], state='closed'), issue(7, ['tarefa', 'marco-1'], state='closed'),
                  issue(8, ['decisao', 'marco-1'], state='closed'), issue(9, ['marco-1'], state='closed')]
         linhas = self._linhas(itens)
-        self.assertIn('ANDAMENTO          2 de 5 histórias do Marco 1', linhas)
+        self.assertIn('ANDAMENTO          2 de 5 histórias do Marco 1 entregues · 2 homologadas', linhas)
+
+    def test_historia_aberta_na_versao_em_teste_conta_como_entregue(self):
+        """#304: dentro do marco a história fica aberta até a release; a etapa diz que já está no link."""
+        itens = [issue(1, ['historia', 'marco-1', 'refinando']), issue(2, ['historia', 'marco-1', 'em-andamento']),
+                 issue(3, ['historia', 'marco-1', 'testes-automaticos']), issue(4, ['historia', 'marco-1', 'homologacao']),
+                 issue(5, ['historia', 'marco-1', 'homologado']), issue(6, ['historia', 'marco-1', 'aprovado-arthur'])]
+        self.assertIn('ANDAMENTO          4 de 6 histórias do Marco 1 entregues · 2 homologadas', self._linhas(itens))
+
+    def test_nada_entregue_mostra_zero(self):
+        self.assertIn('ANDAMENTO          0 de 1 histórias do Marco 1 entregues · 0 homologadas',
+                      self._linhas([issue(1, ['historia', 'marco-1', 'refinando'])]))
+
+    def test_uma_so_homologada_vai_no_singular(self):
+        itens = [issue(1, ['historia', 'marco-1', 'homologado']), issue(2, ['historia', 'marco-1', 'homologacao'])]
+        self.assertIn('ANDAMENTO          2 de 2 histórias do Marco 1 entregues · 1 homologada', self._linhas(itens))
 
     def test_sem_historia_no_marco_a_linha_nao_aparece(self):
         itens = [issue(6, ['epico', 'marco-1']), issue(7, ['tarefa', 'marco-1'], state='closed')]
@@ -861,7 +877,7 @@ class TestAndamentoDoMarco(unittest.TestCase):
     def test_nunca_ritmo_nem_atrasado(self):
         itens = [issue(n, ['historia', 'marco-1'], state='closed' if n == 1 else 'open') for n in range(1, 18)]
         txt = '\n'.join(self._linhas(itens))
-        self.assertIn('ANDAMENTO          1 de 17 histórias do Marco 1', txt)
+        self.assertIn('ANDAMENTO          1 de 17 histórias do Marco 1 entregues · 1 homologada', txt)
         self.assertNotIn('ritmo', txt)
         self.assertNotIn('atrasado', txt)
 
@@ -870,7 +886,7 @@ class TestAndamentoDoMarco(unittest.TestCase):
                  {**issue(3, ['historia', 'marco-1'], state='closed'), 'pull_request': {}}]
         p = coleta(issues=itens)
         self.assertEqual([i['number'] for i in p.issues_marco], [1, 2])
-        self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1', renderizar(p).splitlines())
+        self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1 entregues · 1 homologada', renderizar(p).splitlines())
 
 
 class TestFilaPorEtapa(unittest.TestCase):
@@ -2000,7 +2016,7 @@ class TestIssuesDoMarcoLentas(unittest.TestCase):
         self.assertEqual([x['number'] for x in p.issues_marco], [9, 10])
         self.assertEqual(p.prs, [])
         self.assertEqual([x['number'] for x in p.abertas], [4])
-        self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1', renderizar(p).splitlines())
+        self.assertIn('ANDAMENTO          1 de 2 histórias do Marco 1 entregues · 1 homologada', renderizar(p).splitlines())
 
     def test_erro_depois_da_etapa_1_guarda_as_issues_do_marco(self):
         r = cenario_coleta.respostas_do_cenario()
