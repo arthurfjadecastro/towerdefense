@@ -861,9 +861,11 @@ class TestAndamentoDoMarco(unittest.TestCase):
                  issue(5, ['historia', 'marco-1', 'homologado']), issue(6, ['historia', 'marco-1', 'aprovado-arthur'])]
         self.assertIn('ANDAMENTO          4 de 6 histórias do Marco 1 entregues · 2 homologadas', self._linhas(itens))
 
-    def test_nada_entregue_e_uma_so_homologada(self):
+    def test_nada_entregue_mostra_zero(self):
         self.assertIn('ANDAMENTO          0 de 1 histórias do Marco 1 entregues · 0 homologadas',
                       self._linhas([issue(1, ['historia', 'marco-1', 'refinando'])]))
+
+    def test_uma_so_homologada_vai_no_singular(self):
         itens = [issue(1, ['historia', 'marco-1', 'homologado']), issue(2, ['historia', 'marco-1', 'homologacao'])]
         self.assertIn('ANDAMENTO          2 de 2 histórias do Marco 1 entregues · 1 homologada', self._linhas(itens))
 
