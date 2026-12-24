@@ -9,7 +9,8 @@ Dados do jogo (valores e configurações) em arquivos e `Resource`s sem lógica 
 | As ondas da fase (que inimigos, quantos, por qual rota) | `fases/<fase>.tres`, nos `onda_N` |
 | As eras do castelo (nome, custo em Ouro, segundos da obra, o que libera) | `eras/<era>.tres`; quais eras a fase usa, no `eras` do `fases/<fase>.tres` |
 | A evolução das tropas: custo em Ouro de cada evolução e o bloqueio depois dela | `unidades/<tropa>.tres`, em `custos_das_evolucoes` e `bloqueios_das_evolucoes` |
-| Quanto cada evolução de tropa dá (+15% de vida, ataque e defesa) e quanto sobe a Comida (+20%) | `fases/<fase>.tres` (`ganho_por_evolucao_de_tropa`, `aumento_de_comida_por_evolucao_de_tropa`; sem a linha, valem 0,15 e 0,2) |
+| A vida, o ataque e a defesa de cada evolução de tropa (20% a mais que o inimigo do nível correspondente) | `unidades/<tropa>.tres`, em `vidas_das_evolucoes`, `ataques_das_evolucoes` e `defesas_das_evolucoes`; sem eles, a base vezes `1 + ganho_por_evolucao_de_tropa` do `fases/<fase>.tres` (sem a linha, 0,15) |
+| Quanto sobe a Comida a cada evolução de tropa (+20%) | `fases/<fase>.tres`, em `aumento_de_comida_por_evolucao_de_tropa` (sem a linha, 0,2) |
 | Que era uma evolução da torre exige | `torres/torre.tres` ou `torres/catapulta.tres`, no `era_exigida` do nível (0 = nenhuma; 2 = Fortificação) |
 | A catapulta: dano da pedra em cada inimigo da área (`ataque_por_flecha`), raio da área (`area`), raio interno (quem está mais perto não é mirado), pedras por disparo (`flechas_por_disparo`), tempo de voo (`segundos_de_voo`) e pausa entre as pedras | `torres/catapulta.tres`; quais torres a fase oferece, em `torre` e `outras_torres` do `fases/<fase>.tres` |
 | O herói (Heitor, #277): vida, ataque, defesa, bloqueio, raio, velocidade e a vida que regenera por segundo (`regeneracao_por_segundo`) | `herois/heitor.tres`; qual herói a fase usa, em `heroi` do `fases/<fase>.tres` |

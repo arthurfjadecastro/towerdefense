@@ -54,7 +54,8 @@ extends Resource
 @export var eras: Array[FichaEra]
 ## Evolução das tropas (#273, GDD §7.7, pedido do John em 16/12/2026): vida, ataque e defesa ganham esta
 ## fração a cada evolução, acumulada (1,15 e 1,15 × 1,15), e a Comida da unidade sobe esta outra,
-## também acumulada (infantaria 70, 84 e 101), arredondada ao inteiro mais próximo.
+## também acumulada (infantaria 70, 84 e 101), arredondada ao inteiro mais próximo. O ganho só vale para a tropa
+## sem os números de cada evolução na ficha (`FichaUnidade.vidas_das_evolucoes` e as outras duas).
 @export var ganho_por_evolucao_de_tropa: float = 0.15
 @export var aumento_de_comida_por_evolucao_de_tropa: float = 0.2
 

@@ -35,6 +35,12 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## O bloqueio depois de cada evolução, na ordem dos custos (GDD §7.6: infantaria e cavalaria passam a 2
 ## na 2ª). Vazio, ou mais curto que os custos: o bloqueio não muda.
 @export var bloqueios_das_evolucoes: PackedInt32Array
+## A vida, o ataque e a defesa depois de cada evolução, na ordem dos custos (pedido do John em 23/12/2026: 20% a mais
+## que o inimigo do nível correspondente). Vazio, ou mais curto que os custos: a base vezes o ganho da fase
+## (`FichaFase.ganho_por_evolucao_de_tropa`).
+@export var vidas_das_evolucoes: PackedFloat32Array
+@export var ataques_das_evolucoes: PackedFloat32Array
+@export var defesas_das_evolucoes: PackedFloat32Array
 ## O nome depois de cada evolução, na ordem dos custos (pedido do John em 21/12/2026: Infantaria Pesada,
 ## Infantaria Campeã…). Vazio, ou mais curto que os custos: o nome não muda.
 @export var nomes_das_evolucoes: PackedStringArray

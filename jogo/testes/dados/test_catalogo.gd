@@ -89,7 +89,8 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 ## arqueiro antes 8,8, depois 7,9 (−10% só nele, decisão do John para o arqueiro ainda abater: 7,92, uma
 ## casa como a ficha); cavalaria antes 20,8, depois 16,6 (16,64).
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
-	var esperado := { &"infantaria": [180.0, 15.0], &"arqueiro": [81.0, 7.9], &"cavalaria": [256.0, 16.6] }
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 180 e 15; 81 e 7,9; 256 e 16,6.
+	var esperado := { &"infantaria": [150.0, 18.0], &"arqueiro": [105.0, 12.5], &"cavalaria": [180.0, 21.0] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -120,7 +121,8 @@ func test_a_defesa_de_ninguem_mudou() -> void:
 	# Mudou em 20/12/2026, pedido do John: o arqueiro ganha defesa (a evolução, que multiplica a defesa,
 	# não lhe dava nenhuma); antes 0, depois 15.
 	var esperado := {
-		&"infantaria": 24.0, &"arqueiro": 15.0, &"cavalaria": 30.0,
+		# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 24, 15 e 30.
+		&"infantaria": 12.0, &"arqueiro": 0.0, &"cavalaria": 18.0,
 		&"fraco_infantaria_1": 10.0, &"fraco_infantaria_2": 25.0, &"fraco_infantaria_3": 40.0,
 		&"fraco_arqueiro_1": 0.0, &"fraco_arqueiro_2": 10.0, &"fraco_arqueiro_3": 20.0,
 		&"fraco_cavalaria_1": 15.0, &"fraco_cavalaria_2": 30.0, &"fraco_cavalaria_3": 45.0,
@@ -409,3 +411,19 @@ func test_a_velocidade_das_tropas_do_jogador() -> void:
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").velocidade, 1.0)
 	assert_eq(Catalogo.unidade(&"fraco_cavalaria_1").velocidade, 1.5)
 
+
+## Pedido do John, 23/12/2026: em cada nível, a tropa tem 20% a mais que o inimigo equivalente em vida, defesa e
+## dano por segundo (a base contra o nível 1, a 1ª evolução contra o 2, a 2ª contra o 3). O arqueiro tem o ataque do
+## inimigo e atira 20% mais rápido.
+func test_cada_tropa_tem_20_por_cento_a_mais_que_o_inimigo_do_mesmo_nivel() -> void:
+	var fase := Catalogo.fase(&"praia_de_troia")
+	var evolucoes := EvolucoesDasTropas.new(fase, null, null, null)
+	for linha: String in ["infantaria", "cavalaria", "arqueiro"]:
+		var base := Catalogo.unidade(StringName(linha))
+		for nivel in 3:
+			var tropa := base if nivel == 0 else evolucoes._evoluir_a_ficha(base, nivel)
+			var inimigo := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel + 1]))
+			var qual := "%s no nível %d" % [linha, nivel + 1]
+			assert_almost_eq(tropa.vida, inimigo.vida * 1.2, 0.001, "vida: " + qual)
+			assert_almost_eq(tropa.defesa, inimigo.defesa * 1.2, 0.001, "defesa: " + qual)
+			assert_almost_eq(tropa.ataque / tropa.intervalo, inimigo.ataque / inimigo.intervalo * 1.2, 0.001, "ataque: " + qual)
