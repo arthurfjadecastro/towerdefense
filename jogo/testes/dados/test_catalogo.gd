@@ -90,7 +90,8 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 ## casa como a ficha); cavalaria antes 20,8, depois 16,6 (16,64).
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 180 e 15; 81 e 7,9; 256 e 16,6.
-	var esperado := { &"infantaria": [150.0, 18.0], &"arqueiro": [105.0, 12.5], &"cavalaria": [180.0, 21.0] }
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): antes 12,5, depois 10.
+	var esperado := { &"infantaria": [150.0, 18.0], &"arqueiro": [105.0, 10.0], &"cavalaria": [180.0, 21.0] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -413,8 +414,8 @@ func test_a_velocidade_das_tropas_do_jogador() -> void:
 
 
 ## Pedido do John, 23/12/2026: em cada nível, a tropa tem 20% a mais que o inimigo equivalente em vida, defesa e
-## dano por segundo (a base contra o nível 1, a 1ª evolução contra o 2, a 2ª contra o 3). O arqueiro tem o ataque do
-## inimigo e atira 20% mais rápido.
+## dano por segundo (a base contra o nível 1, a 1ª evolução contra o 2, a 2ª contra o 3). O ataque do arqueiro é a
+## exceção (pedido do John, 25/12/2026): 80% do golpe do inimigo, porque atirar de longe já é a vantagem dele.
 func test_cada_tropa_tem_20_por_cento_a_mais_que_o_inimigo_do_mesmo_nivel() -> void:
 	var fase := Catalogo.fase(&"praia_de_troia")
 	var evolucoes := EvolucoesDasTropas.new(fase, null, null, null)
@@ -426,4 +427,6 @@ func test_cada_tropa_tem_20_por_cento_a_mais_que_o_inimigo_do_mesmo_nivel() -> v
 			var qual := "%s no nível %d" % [linha, nivel + 1]
 			assert_almost_eq(tropa.vida, inimigo.vida * 1.2, 0.001, "vida: " + qual)
 			assert_almost_eq(tropa.defesa, inimigo.defesa * 1.2, 0.001, "defesa: " + qual)
-			assert_almost_eq(tropa.ataque / tropa.intervalo, inimigo.ataque / inimigo.intervalo * 1.2, 0.001, "ataque: " + qual)
+			var ataque := inimigo.ataque * (0.8 if linha == "arqueiro" else 1.2)
+			assert_almost_eq(tropa.ataque, ataque, 0.001, "ataque: " + qual)
+			assert_eq(tropa.intervalo, 1.0, "intervalo: " + qual)

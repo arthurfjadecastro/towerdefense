@@ -598,10 +598,13 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): continua
 	# vitória com 20 vidas; passo, antes 9105, depois 8555; abates por fonte, antes "139, 392, 0, 213", depois
 	# "137, 435, 0, 176"; abates do herói, antes 4, depois 0.
-	assert_eq(r.passos, 8555)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): continua
+	# vitória com 20 vidas; passo, antes 8555, depois 8680; abates por fonte, antes "137, 435, 0, 176", depois
+	# "132, 413, 0, 203".
+	assert_eq(r.passos, 8680)
 	assert_eq(p.vidas, 20)
 	assert_eq(p.ondas.iniciadas, 10)
-	assert_eq(r.valor_de("abates por fonte"), "137, 435, 0, 176")
+	assert_eq(r.valor_de("abates por fonte"), "132, 413, 0, 203")
 	assert_eq(r.abates_do_heroi, 0)
 	assert_eq(r.quedas_do_heroi, 0)
 	assert_eq(r.valor_de("vidas perdidas por onda"), "")

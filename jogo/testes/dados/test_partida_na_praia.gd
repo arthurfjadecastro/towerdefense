@@ -70,7 +70,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# depois 1324.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1324, depois 1339.
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): sobra 1 vida e o roteiro vai até o fim; antes derrota no passo 1339, depois 1500.
-	assert_eq(a.relogio.passo, 1500)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): volta a perder antes do fim do roteiro; antes 1500, depois 1339.
+	assert_eq(a.relogio.passo, 1339)
 	assert_gt(a.registro.abates, 0)
 	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
 	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
@@ -153,7 +154,7 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 18/12/2026, pedido de John (pelotões de 15 a 20 em falange, com arqueiros; abate −40%): vidas, antes 12, depois 0; abates,
 	# antes 17 ("14, 3, 0, 0"), depois 3 ("2, 1, 0, 0"); atacaram sem bloqueio por onda, antes "0, 9", depois
 	# "0, 10". As perdas ("6, 4, 0") não mudam.
-	assert_eq(a.vidas, 1)
+	assert_eq(a.vidas, 0)
 	# Mudou em 17/12/2026, pedido de John (Heitor com ataque 50 e regeneração 2 por segundo; Heitor e tropas mais 30% rápidos): abates, antes 22
 	# ("16, 6, 0, 0"), depois 21 ("15, 6, 0, 0"); atacaram sem bloqueio por onda, antes "0, 12", depois
 	# "0, 8". Vidas (20) e perdas ("6, 4, 0") não mudam.
@@ -165,10 +166,11 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# ("6, 2, 0, 0"), depois 9 ("7, 2, 0, 0").
 	# Mudou em 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar"; e a tropa do castelo reage ao arqueiro em qualquer ponto da rota): a tropa do contra-ataque também para e luta na volta, e com o corpo a corpo ao alcance de qualquer unidade dela: abates, antes 9 ("7, 2, 0, 0"), depois 10 ("7, 3, 0, 0").
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): vidas, antes 0, depois 1; abates, antes 10 ("7, 3, 0, 0"), depois 11 ("8, 3, 0, 0").
-	assert_eq(a.registro.abates, 11)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): vidas, antes 1, depois 0; abates, antes 11 ("8, 3, 0, 0"), depois 10 ("8, 2, 0, 0").
+	assert_eq(a.registro.abates, 10)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
 	# "2, 1, 0, 0", depois "3, 0, 0, 0".
-	assert_eq(a.registro.valor_de("abates por fonte"), "8, 3, 0, 0")
+	assert_eq(a.registro.valor_de("abates por fonte"), "8, 2, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
 	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
@@ -205,7 +207,9 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	var a := _praia_com_tres_e_tres()
 	var b := _praia_com_tres_e_tres()
 	assert_ne(a.estado, Partida.Estado.EM_CURSO)
-	assert_gt(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 0)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): a tropa de 6 cai antes de abater;
+	# antes conferia mais de 0 (era 1), depois 0, como já valeu em 18/12/2026.
+	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 0)
 	# Âncoras de regressão, tiradas da execução na N9b: mudam com qualquer regra do combate, das
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
@@ -269,12 +273,14 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1275,
 	# depois 1314.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1314, depois 1329.
-	assert_eq(a.registro.passos, 1329)
-	assert_eq(a.registro.abates, 1)
-	assert_eq(a.registro.valor_de("abates por fonte"), "0, 1, 0, 0")
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1329, depois 1005; abates, antes 1, depois nenhum.
+	assert_eq(a.registro.passos, 1005)
+	assert_eq(a.registro.abates, 0)
+	assert_eq(a.registro.valor_de("abates por fonte"), "0, 0, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
-	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes "6, 0, 0".
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "5, 1, 0")
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes "6, 0, 0", depois "5, 1, 0".
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): de volta a "6, 0, 0".
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
@@ -395,7 +401,8 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# depois 1441.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1441, depois 1456.
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): passo, antes 1456, depois 1449.
-	assert_eq(pa.registro.passos, 1449)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1449, depois 1448.
+	assert_eq(pa.registro.passos, 1448)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])

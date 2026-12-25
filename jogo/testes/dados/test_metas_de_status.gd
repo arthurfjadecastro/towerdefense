@@ -41,7 +41,8 @@ func test_m2_arqueiro_mata_o_caso_base_em_7_a_9_s() -> void:
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8). Antes 11 s, depois 16 s.
 	# Mudou em 17/12/2026, pedido de John (ataque do arqueiro −10%): antes 16 s, depois 18 s.
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 18 s, depois 11 s.
-	_meta_a_refazer(tempo, 11.0, "7 a 9 s", 209)
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): antes 11 s, depois 14 s.
+	_meta_a_refazer(tempo, 14.0, "7 a 9 s", 209)
 
 
 ## Meta M3: a cavalaria mata o caso base em 4 a 5 s. Suspensa no #209.
