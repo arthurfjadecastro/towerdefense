@@ -1,19 +1,16 @@
 class_name SelecaoDeTropa
 extends RefCounted
 ## A tropa selecionada com o dedo (GDD §5.3 e §11.1): decide o que um toque no mapa quer dizer
-## para a seleção e cuida do que ela mostra (raio, destaque do número, texto e, com ela em marcha, o
+## para a seleção e cuida do que ela mostra (raio, destaque do número e, com ela em marcha, o
 ## caminho até o ponto dela, tracejado: #264, pedido do John). Mesmo molde da `LigacaoDoCastelo`: a
 ## tela só repassa o toque e chama `atualizar` a cada quadro. A única coisa que muda na partida são os
 ## comandos `mover_tropa`, `atacar_inimigo` (#238) e `juntar_tropas` (#264).
 
-const NOMES_DAS_LINHAS := {
-	FichaUnidade.Linha.INFANTARIA: "Infantaria",
-	FichaUnidade.Linha.ARQUEIRO: "Arqueiro",
-	FichaUnidade.Linha.CAVALARIA: "Cavalaria",
-}
+## A tropa selecionada foi mandada atacar o inimigo (ou, na pausa, ele só foi apontado): o painel de informação o mostra.
+signal inimigo_apontado(id_do_inimigo: int)
+## Uma tropa foi escolhida, mesmo que já fosse a selecionada: o painel de informação volta a ser dela.
+signal tropa_escolhida
 
-## O que a tropa em marcha mostra depois da composição (decisões #142, #143 e #145).
-const TEXTO_ANDANDO := "andando (não luta até chegar)"
 ## O caminho da tropa selecionada em marcha é refeito quando ela anda isto (em u) desde o último.
 const REFAZER_O_CAMINHO := 0.3
 
@@ -26,29 +23,19 @@ var _partida: Partida
 var _vista: VistaDoMapa
 var _tropas_na_tela: DesenhoDeTropas
 var _desenho: DesenhoDaSelecao
-## O texto da `FaixaDaSelecao`; a linha da onda, na barra do topo, nunca é tocada pela seleção.
-var _texto: Label
 ## A tropa e o ponto em que o caminho desenhado começa: ele só é refeito quando ela anda
 ## `REFAZER_O_CAMINHO` u ou o destino muda.
 var _tropa_do_caminho := 0
 var _inicio_do_caminho := Vector2.INF
 var _fim_do_caminho := Vector2.INF
-## Quantas vezes a descrição foi refeita (só quando a tropa ou o número de unidades muda).
-var descricoes_refeitas := 0
-var _descricao_da_tropa := 0
-var _descricao_das_unidades := -1
-var _descricao_da_situacao: StringName = &""
-## A vida do herói descrita (#277), em inteiro: a descrição dele muda com ela.
-var _descricao_da_vida := -1
 
 
 func _init(partida: Partida, vista: VistaDoMapa, tropas_na_tela: DesenhoDeTropas,
-		desenho: DesenhoDaSelecao, texto: Label) -> void:
+		desenho: DesenhoDaSelecao) -> void:
 	_partida = partida
 	_vista = vista
 	_tropas_na_tela = tropas_na_tela
 	_desenho = desenho
-	_texto = texto
 
 
 ## Consulta sem efeito: a que distância, na tela, do centro da tropa que este toque pegaria. `INF`
@@ -97,10 +84,21 @@ func distancia_ate_o_inimigo_tocado(ponto_da_tela: Vector2) -> float:
 	return INF
 
 
+## A que distância, na tela, do ponto tocado está a unidade mais perto da tropa `id`: na luta, com as áreas
+## misturadas, o roteador a compara com a do inimigo.
+func distancia_ate_a_unidade_mais_perto(id: int, ponto_da_tela: Vector2) -> float:
+	var menor := INF
+	for unidade in _partida.tropas.por_id(id).unidades:
+		var meio := Vector3(unidade.pos.x, DesenhoDeTropas.TAMANHOS[unidade.ficha.linha].y / 2.0, unidade.pos.y)
+		menor = minf(menor, ponto_da_tela.distance_to(_vista.camera.unproject_position(meio)))
+	return menor
+
+
 ## Seleciona a tropa `id` (o arrasto, que começou nela).
 func selecionar(id: int) -> void:
 	if _partida.em_curso() and _partida.tropas.por_id(id) != null:
 		tropa = id
+		tropa_escolhida.emit()
 
 
 ## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
@@ -112,6 +110,7 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 	if tocada == 0:
 		return false
 	tropa = 0 if tocada == tropa else tocada
+	tropa_escolhida.emit()
 	return true
 
 
@@ -132,25 +131,21 @@ func ordenar(destino: Vector2) -> void:
 ## Ordem de ataque (#238) da tropa selecionada contra o inimigo `id_do_inimigo`. Como `ordenar`: em
 ## pausa nem tenta; aceita e solta a seleção.
 func atacar(id_do_inimigo: int) -> void:
-	if not tem_selecao() or not _partida.relogio.aceita_comandos():
+	if not tem_selecao():
+		return
+	inimigo_apontado.emit(id_do_inimigo)
+	if not _partida.relogio.aceita_comandos():
 		return
 	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
 		return
 	_soltar()
 
 
-## Consulta sem efeito (#264): a tropa selecionada pode se juntar à `id`? Outra tropa, com unidades,
-## parada no ponto dela, fora da pausa e com a partida em curso.
+## Consulta sem efeito (#264): a tropa selecionada pode se juntar à `id` agora? Fora da pausa, com a partida em
+## curso, e se o núcleo aceitaria (`Tropas.recusa_de_juntar`: parada no ponto, sem herói, dentro do limite).
 func pode_juntar(id: int) -> bool:
-	if not tem_selecao() or id == 0 or id == tropa or not _partida.relogio.aceita_comandos():
-		return false
-	var origem := _partida.tropas.por_id(tropa)
-	var destino := _partida.tropas.por_id(id)
-	# O herói (#277) não se junta, nem recebe quem se junta.
-	return (origem != null and destino != null and not origem.unidades.is_empty()
-			and not destino.unidades.is_empty() and not origem.e_heroi() and not destino.e_heroi()
-			and destino.juntar_com == 0
-			and _partida.tropas.esta_no_ponto(destino))
+	return (tem_selecao() and id != 0 and _partida.relogio.aceita_comandos()
+			and _partida.tropas.recusa_de_juntar(tropa, id) == Recusa.NENHUMA)
 
 
 ## Junção (#264) da tropa selecionada com a `id`: como `atacar`, aceita e solta a seleção.
@@ -177,16 +172,8 @@ func atualizar() -> void:
 	_tropas_na_tela.destacar(tropa)
 	if selecionada == null:
 		_desenho.esconder_raio()
-		if _descricao_da_tropa != 0:
-			_descricao_da_tropa = 0
-			_descricao_das_unidades = -1
-			_descricao_da_situacao = &""
-			_descricao_da_vida = -1
-			_texto.text = ""
 	else:
 		_desenho.mostrar_raio(selecionada.centro_do_alcance(_partida.mapa), _raio_da(selecionada))
-		_mostrar_a_descricao(selecionada)
-	_texto.visible = selecionada != null
 	_mostrar_o_caminho(selecionada)
 
 
@@ -234,47 +221,3 @@ func _soltar() -> void:
 ## Um círculo só: o maior entre o de quem atira e o do corpo a corpo.
 func _raio_da(da_tropa: Tropa) -> float:
 	return maxf(da_tropa.alcance_de_quem_atira(), da_tropa.alcance_do_corpo_a_corpo())
-
-
-## A descrição só muda com a tropa, com as unidades vivas dela (as mortes) ou com ela começar ou
-## terminar a marcha.
-func _mostrar_a_descricao(da_tropa: Tropa) -> void:
-	var situacao := da_tropa.situacao(_partida.mapa)
-	var vida := ceili(da_tropa.unidades[0].vida) if da_tropa.e_heroi() else -1
-	if (da_tropa.id == _descricao_da_tropa and da_tropa.unidades.size() == _descricao_das_unidades
-			and situacao == _descricao_da_situacao and vida == _descricao_da_vida):
-		return
-	_descricao_da_tropa = da_tropa.id
-	_descricao_da_vida = vida
-	_descricao_das_unidades = da_tropa.unidades.size()
-	_descricao_da_situacao = situacao
-	descricoes_refeitas += 1
-	_texto.text = _descricao(da_tropa, situacao)
-
-
-## "Tropa 3 · 2 Infantaria, 1 Arqueiro": a contagem por linha, na ordem do enum; em marcha, o estado.
-## O herói (#277): "Heitor · Vida 540/600 · Ataque 45 · Defesa 35 · Bloqueia 2".
-func _descricao(da_tropa: Tropa, situacao: StringName) -> String:
-	if da_tropa.e_heroi():
-		return _descricao_do_heroi(da_tropa.unidades[0], situacao)
-	var partes := PackedStringArray()
-	for linha in NOMES_DAS_LINHAS:
-		var quantas := 0
-		for unidade in da_tropa.unidades:
-			if unidade.ficha.linha == linha:
-				quantas += 1
-		if quantas > 0:
-			partes.append(Textos.contagem(quantas, NOMES_DAS_LINHAS[linha]))
-	var texto := "Tropa %d · %s" % [da_tropa.id, ", ".join(partes)]
-	if situacao == &"andando":
-		texto += " · " + TEXTO_ANDANDO
-	return texto
-
-
-static func _descricao_do_heroi(heroi: Unidade, situacao: StringName) -> String:
-	var ficha := heroi.ficha
-	var texto := "%s · Vida %d/%d · Ataque %d · Defesa %d · Bloqueia %d" % [ficha.nome, ceili(heroi.vida),
-			roundi(ficha.vida), roundi(ficha.ataque), roundi(ficha.defesa), ficha.bloqueio]
-	if situacao == &"andando":
-		texto += " · " + TEXTO_ANDANDO
-	return texto

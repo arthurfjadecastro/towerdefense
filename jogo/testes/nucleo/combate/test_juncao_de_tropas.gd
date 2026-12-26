@@ -2,7 +2,8 @@ extends GutTest
 # A junção de tropas (#264, pedido do John em 12/12/2026): o jogador manda uma tropa para cima de outra,
 # parada no ponto dela, e as duas viram uma só. A que vai (a origem) anda em bloco até o ponto da outra
 # (o destino), como numa ordem de mover; no passo seguinte ao da chegada, as unidades dela passam para o
-# destino e ela sai de campo. Sem limite de unidades (decisão do John: "sem limite"). A junção desfaz:
+# destino e ela sai de campo. O limite de unidades é da fase (30 na praia; a
+# fase de teste não tem). Mudou em 26/12/2026, pedido do John: antes "sem limite", depois até 30. A junção desfaz:
 # o destino morto ou mandado para outro ponto antes da chegada, ou uma ordem nova para a origem; nesses
 # casos a origem fica como uma tropa qualquer.
 
@@ -172,3 +173,58 @@ func test_com_outra_tropa_no_ponto_a_origem_vai_para_a_vaga_do_destino() -> void
 	_ate_juntar(origem)
 	assert_null(partida.tropas.por_id(origem.id), "juntou")
 	assert_eq(destino.unidades.size(), unidades, "o destino ficou com todas")
+
+
+# --- O limite da junção (pedido do John em 26/12/2026) ---
+
+
+func _tropa_de(quantas: int, s: float) -> Tropa:
+	var fichas := []
+	for _i in quantas:
+		fichas.append(Fabrica.infantaria())
+	return Fabrica.tropa_parada_na_rota_0(partida, s, Fabrica.lista(fichas))
+
+
+func test_no_limite_junta_e_acima_dele_recusa_e_ninguem_se_mexe() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.limite_da_juncao = 8
+	partida = Partida.new(fase)
+	partida.economia.comida = 100000
+	var destino := _tropa_de(5, 15.0)
+	var quatro := _tropa_de(4, 8.0)
+	var tres := _tropa_de(3, 5.0)
+	var ponto := quatro.ponto_de_defesa
+	assert_eq(partida.juntar_tropas(quatro.id, destino.id), Recusa.LIMITE_DA_JUNCAO, "9 de 8")
+	assert_eq(quatro.juntar_com, 0)
+	assert_eq(quatro.ponto_de_defesa, ponto)
+	assert_eq(partida.juntar_tropas(tres.id, destino.id), Recusa.NENHUMA, "8 de 8")
+	_ate_juntar(tres)
+	assert_eq(destino.unidades.size(), 8)
+
+
+func test_quem_ja_esta_a_caminho_do_mesmo_destino_conta_no_limite() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.limite_da_juncao = 8
+	partida = Partida.new(fase)
+	partida.economia.comida = 100000
+	var destino := _tropa_de(4, 15.0)
+	var primeira := _tropa_de(3, 5.0)
+	var segunda := _tropa_de(2, 8.0)
+	assert_eq(partida.juntar_tropas(primeira.id, destino.id), Recusa.NENHUMA)
+	assert_eq(partida.juntar_tropas(segunda.id, destino.id), Recusa.LIMITE_DA_JUNCAO, "4 + 3 a caminho + 2")
+	assert_eq(partida.juntar_tropas(primeira.id, destino.id), Recusa.NENHUMA, "a própria não conta duas vezes")
+
+
+func test_o_limite_conta_so_as_vivas() -> void:
+	var fase := Fabrica.fase_de_teste()
+	fase.limite_da_juncao = 8
+	partida = Partida.new(fase)
+	partida.economia.comida = 100000
+	var destino := _tropa_de(5, 15.0)
+	var outra := _tropa_de(4, 5.0)
+	destino.unidades.pop_back()
+	assert_eq(partida.tropas.recusa_de_juntar(outra.id, destino.id), Recusa.NENHUMA)
+
+
+func test_na_praia_o_limite_da_juncao_e_30() -> void:
+	assert_eq(Catalogo.fase(&"praia_de_troia").limite_da_juncao, 30)

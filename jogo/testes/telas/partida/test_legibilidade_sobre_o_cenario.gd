@@ -215,10 +215,10 @@ func test_o_marco_do_portao_e_a_etiqueta_castelo_aparecem_sobre_a_pintura() -> v
 func test_o_texto_da_barra_do_topo_tem_contorno_que_o_separa_do_fundo() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	var faixa := barra.cor_da_faixa()
+	var faixa := barra.cor_do_quadro()
 	var onda := tela.get_node("%Onda") as Label
 	var rotulos := {}
-	for nome in ["Vidas", "Comida", "Ouro", "Tropas"]:
+	for nome in ["Vidas", "Comida", "Ouro", "Favor", "Tropas"]:
 		rotulos[nome] = tela.get_node("%" + nome) as Label
 	rotulos["linha da onda"] = onda
 	var tabela := PackedStringArray()
@@ -245,25 +245,17 @@ func _conferir_o_texto(nome: String, rotulo: Label, faixa: Color) -> String:
 	return linha
 
 
-## A faixa cobre os textos, fica dentro da barra (não cresce sobre o mapa) e não passa por baixo dos botões.
-func test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes() -> void:
+## O quadro cobre todos os textos e botões e fica dentro da barra (não cresce sobre o mapa).
+## Mudou em 26/12/2026, pedido do John (barra do topo num quadro só): antes uma faixa leve só atrás dos
+## textos, sem passar por baixo dos botões (`test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes`).
+func test_o_quadro_da_barra_cobre_os_textos_e_os_botoes() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	var faixas: Array[Rect2] = []
-	for faixa: Rect2 in barra.faixas():
-		faixas.append(Rect2(faixa.position + barra.global_position, faixa.size))
-	assert_gt(faixas.size(), 0)
-	var area_da_barra := barra.get_global_rect()
-	for faixa in faixas:
-		assert_true(faixa.position.y >= area_da_barra.position.y - 0.5, "a faixa não sobe além da barra: %s" % faixa)
-		assert_true(faixa.end.y <= area_da_barra.end.y + 0.5, "a faixa não desce sobre o mapa: %s em %s" % [faixa, area_da_barra])
-		for nome in ["BotaoMenu", "BotaoPausaTatica", "BotaoVelocidade"]:
-			var botao := (tela.get_node("%" + nome) as Control).get_global_rect()
-			assert_false(faixa.intersects(botao), "a faixa %s não passa por baixo de %s %s" % [faixa, nome, botao])
-	for nome in ["Vidas", "Comida", "Ouro", "Tropas", "Onda"]:
-		var texto := (tela.get_node("%" + nome) as Control).get_global_rect()
-		var coberto := faixas.any(func(faixa: Rect2) -> bool: return faixa.encloses(texto))
-		assert_true(coberto, "%s %s dentro de uma faixa %s" % [nome, texto, faixas])
+	var quadro := barra.area_do_quadro()
+	assert_true(barra.get_global_rect().grow(0.5).encloses(quadro), "dentro da barra: %s" % quadro)
+	for nome in ["Vidas", "Comida", "Ouro", "Favor", "Tropas", "Onda", "BotaoMenu", "BotaoPausaTatica", "BotaoVelocidade"]:
+		var area := (tela.get_node("%" + nome) as Control).get_global_rect()
+		assert_true(quadro.encloses(area), "%s %s dentro do quadro %s" % [nome, area, quadro])
 
 
 ## A tinta da etiqueta `Castelo` (o alto das letras mais altas, com o contorno) fica na muralha: abaixo do

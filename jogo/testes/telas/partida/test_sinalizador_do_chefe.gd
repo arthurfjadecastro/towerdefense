@@ -1,8 +1,8 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # O sinalizador da onda do chefe (#279; desenho confirmado pelo John em 16/12/2026, GDD §4.1): na onda
-# do chefe todos os sinalizadores dela ficam vermelhos (fundo vinho e borda vermelha grossa) e pulsam
-# devagar enquanto estão na tela; o da rota por onde o chefe vem mostra o nome dele no lugar da letra. O
-# painel da onda avisa numa linha vermelha à parte, no topo. O toque não muda; ondas comuns ficam iguais.
+# do chefe todos os sinalizadores dela ficam vermelhos e pulsam devagar enquanto estão na tela. O painel da
+# onda avisa em vermelho abaixo do título. Mudou em 26/12/2026, pedido do John (chamador novo): antes o botão
+# de fundo vinho com o nome do chefe na rota dele; depois o medalhão com o rosto dele, anel e etiqueta vermelhos. O toque não muda; ondas comuns ficam iguais.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -34,7 +34,7 @@ func _sinalizadores(tela: TelaPartida) -> Sinalizadores:
 	return tela.get_node("%Sinalizadores")
 
 
-func _sinalizador(tela: TelaPartida, rota: int) -> Button:
+func _sinalizador(tela: TelaPartida, rota: int) -> ChamadorDaOnda:
 	return _sinalizadores(tela).get_node_or_null("Sinalizador%d" % rota)
 
 
@@ -44,18 +44,13 @@ func _ate_a_onda_do_chefe(tela: TelaPartida) -> void:
 	tela._process(0.05)
 
 
-func _borda(botao: Button) -> Color:
-	var caixa := botao.get_theme_stylebox(&"normal") as StyleBoxFlat
-	return caixa.border_color if caixa != null else Color.TRANSPARENT
-
-
 func test_numa_onda_comum_o_sinalizador_e_o_de_sempre() -> void:
 	var tela := await _montar()
 	var botao := _sinalizador(tela, 0)
 	assert_not_null(botao)
 	assert_false(_sinalizadores(tela).de_chefe, "a 1ª onda não é do chefe")
-	assert_false(botao.has_theme_stylebox_override(&"normal"), "sem estilo próprio")
-	assert_eq(botao.text, "Iniciar")
+	assert_eq(botao.cor(), ChamadorDaOnda.COR)
+	assert_eq(botao.legenda, "Iniciar")
 	_sinalizadores(tela).pulsar(0.3)
 	assert_eq(botao.scale, Vector2.ONE, "não pulsa")
 
@@ -67,22 +62,16 @@ func test_na_onda_do_chefe_todos_os_sinalizadores_ficam_vermelhos() -> void:
 	for rota in [0, 1]:
 		var botao := _sinalizador(tela, rota)
 		assert_not_null(botao, "rota %d" % rota)
-		for estado in [&"normal", &"hover", &"pressed", &"focus"]:
-			var caixa := botao.get_theme_stylebox(estado) as StyleBoxFlat
-			assert_not_null(caixa, "%s da rota %d" % [estado, rota])
-			if caixa == null:
-				continue
-			assert_eq(caixa.border_color, Sinalizadores.COR_DA_BORDA_DO_CHEFE, "%s da rota %d" % [estado, rota])
-			assert_eq(caixa.border_width_top, Sinalizadores.BORDA_DO_CHEFE)
-		assert_eq((botao.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color, Sinalizadores.FUNDO_DO_CHEFE)
+		assert_eq(botao.cor(), ChamadorDaOnda.COR_DO_CHEFE)
 
 
-func test_so_a_rota_do_chefe_mostra_o_nome_dele() -> void:
+func test_so_a_rota_do_chefe_mostra_o_rosto_dele() -> void:
 	var tela := await _montar()
 	await _ate_a_onda_do_chefe(tela)
-	var segundos := _sinalizador(tela, 0).text.get_slice("\n", 1)
-	assert_eq(_sinalizador(tela, 0).text, segundos, "a rota 0 só tem os segundos")
-	assert_eq(_sinalizador(tela, 1).text, "Aquiles\n" + segundos, "a rota do chefe mostra o nome")
+	assert_false(_sinalizador(tela, 0).ficha.chefe)
+	assert_true(_sinalizador(tela, 1).ficha.chefe)
+	assert_true(_sinalizador(tela, 1).tem_rosto())
+	assert_eq(_sinalizador(tela, 1).legenda, _sinalizador(tela, 0).legenda, "os segundos são os mesmos")
 
 
 func test_o_sinalizador_do_chefe_pulsa_devagar_e_volta_ao_tamanho() -> void:
@@ -114,17 +103,16 @@ func test_o_toque_no_sinalizador_do_chefe_abre_o_painel_como_sempre() -> void:
 
 func test_o_painel_da_onda_do_chefe_avisa_numa_linha_vermelha_no_topo() -> void:
 	var tela := await _montar()
-	var aviso := tela.get_node("%AvisoDaOnda") as Label
+	var aviso := tela.get_node("%SubtituloDaOnda") as Label
 	_sinalizador(tela, 0).pressed.emit()
-	assert_false(aviso.visible, "a onda comum não tem aviso")
+	assert_eq(aviso.text, "2 inimigos em 1 rota", "a onda comum não tem aviso")
 	tela._paineis.fechar()
 	await _ate_a_onda_do_chefe(tela)
 	_sinalizador(tela, 1).pressed.emit()
-	assert_true(aviso.visible)
 	assert_eq(aviso.text, "Onda do chefe: Aquiles")
 	assert_eq(aviso.get_theme_color(&"font_color"), PainelDaOnda.COR_DO_AVISO)
 	assert_eq(aviso.get_index(), tela.get_node("%TituloDaOnda").get_index() + 1, "logo abaixo do título")
-	assert_false((tela.get_node("%TextoDaOnda") as Label).text.contains("chefe"), "o aviso não se repete nas rotas")
+	assert_string_contains(tela.get_node("%PainelDaOnda").descricao(), "Meio: 1 Aquiles")
 
 
 func test_a_rota_do_chefe_na_ficha_da_onda() -> void:

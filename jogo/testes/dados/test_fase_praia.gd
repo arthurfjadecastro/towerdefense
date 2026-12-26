@@ -143,10 +143,11 @@ func test_numeros_da_fase() -> void:
 
 ## A porta do castelo, onde o inimigo entra e tira a vida (pedido do John, 21/12/2026: "ao entrar no castelo").
 ## Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"), com o castelo em arco do Arthur (#301):
-## antes (0, 31), na muralha do castelo antigo; depois (0, 32,5), na muralha nova, colada na base da tela.
+## antes (0, 31), na muralha do castelo antigo; depois (0, 32,5), na muralha nova, colada na base da tela. Mudou em
+## 26/12/2026, pedido do John (sem a grama embaixo do castelo: a muralha desceu até a borda): depois (0, 33,5).
 func test_a_porta_do_castelo_fica_na_muralha() -> void:
 	assert_true(ficha.tem_porta_do_castelo)
-	assert_eq(ficha.porta_do_castelo, Vector2(0, 32.5))
+	assert_eq(ficha.porta_do_castelo, Vector2(0, 33.5))
 
 
 ## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 41,8 a

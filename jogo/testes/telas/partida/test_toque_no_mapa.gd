@@ -92,7 +92,8 @@ func test_ao_entrar_o_castelo_cabe_em_toda_altura() -> void:
 			rect = rect.intersection(visivel)
 		assert_gte(rect.size.x, 120.0, "castelo largo em %d" % altura)
 		assert_gte(rect.size.y, 120.0, "castelo alto em %d" % altura)
-		assert_true(visivel.encloses(rect), "castelo dentro da tela em %d (%s)" % [altura, rect])
+		# A base encosta na borda de baixo da tela (pedido do John em 26/12/2026): um pixel de arredondamento.
+		assert_true(visivel.grow(1.0).encloses(rect), "castelo dentro da tela em %d (%s)" % [altura, rect])
 		assert_false(rect.intersects(topo), "castelo fora da barra do topo em %d" % altura)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
 			assert_false(rect.intersects(sinalizador.get_global_rect()), "castelo fora de %s em %d" % [sinalizador.name, altura])
@@ -183,7 +184,7 @@ func test_clique_pelo_viewport_no_painel_da_onda_aberto_nao_chega_ao_mapa() -> v
 	tela.tocar_sinalizador(0, 1000)
 	var painel: Control = tela.get_node("%PainelDaOnda")
 	assert_true(painel.visible)
-	await _clicar(tela.get_node("%TextoDaOnda").get_global_rect().get_center())
+	await _clicar(tela.get_node("%SubtituloDaOnda").get_global_rect().get_center())
 	assert_eq(tela.partida.comandos.size(), 0)
 	assert_true(painel.visible, "#200: o toque dentro do painel não é toque fora, não fecha")
 

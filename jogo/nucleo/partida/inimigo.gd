@@ -17,6 +17,9 @@ var ataque: float
 var defesa: float
 ## 0 = fora de onda.
 var onda: int
+## O bloco da onda em que ele entrou (`EntradaDeOnda.bloco`); -1 = fora de bloco. É por onda, rota e bloco que a
+## tela junta a tropa inimiga tocada.
+var bloco := -1
 ## Id da unidade que o bloqueia; 0 = livre.
 var bloqueador: int
 ## Verdadeiro enquanto está fora do caminho (decisão #64): indo até a presa, lutando ou voltando

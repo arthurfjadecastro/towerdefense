@@ -139,14 +139,15 @@ O Marco 2 entra sobre o Marco 1 e testa a economia do Ouro com as eras, uma segu
 
 ### 4.1 Sinalizador e antecipação
 
-Antes de cada onda, um sinalizador na base da rota mostra o ponto de início e o caminho. O jogador só vê a próxima onda. A partir da 2ª onda, o sinalizador aparece só nos últimos 15 segundos da onda em curso, e só então o jogador pode antecipar.
+Antes de cada onda, um sinalizador no começo de cada rota usada por ela mostra o rosto do inimigo principal daquela rota, um anel que se esvazia até a onda vir e os segundos que faltam. As rotas não têm letra: são a da esquerda, a do meio e a da direita. O jogador só vê a próxima onda. A partir da 2ª onda, o sinalizador aparece só nos últimos 15 segundos da onda em curso, e só então o jogador pode antecipar.
 
 - Um toque abre um painel com os inimigos da onda e o botão “antecipar onda”, e traça a rota da onda até o portão.
 - Toque duplo também antecipa, direto. Se no teste houver antecipação sem querer, o toque duplo sai.
 - Ao antecipar, o jogador recebe na hora o Favor do tempo pulado mais um extra proporcional ao tempo antecipado (seção 5.3).
 - Não há antecipação em cadeia: a onda antecipada também dura 60 segundos, e o sinalizador da seguinte só aparece nos últimos 15 segundos dela.
 - Com inimigos vivos, as ondas se somam: antecipar é risco contra tempo.
-- Ondas críticas, como a do chefe, têm um sinalizador mais visual.
+- Ondas críticas, como a do chefe, têm um sinalizador mais visual: na onda do chefe todos ficam vermelhos e pulsam, e o da rota dele mostra o rosto dele.
+- O painel da onda, aberto pelo sinalizador, tem uma coluna por rota, com a imagem, a quantidade, o tipo e o nível de cada inimigo, e o botão de começar ou antecipar com o que ele paga.
 
 ### 4.2 Pausa e aceleração
 
@@ -287,7 +288,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.
 - A compra que passa do teto é recusada, e o painel diz quantas ainda cabem.
 - As outras colunas da tela (Muralha: arqueiros na muralha, flechas de veneno e flechas de fogo; Cura: campo de cura e cura maior) já aparecem, esmaecidas e com “Em breve”, sem efeito nem preço (decisão do John em 26/12/2026).
-- O HUD mostra sempre as tropas em campo e o teto (“Tropas 42/50”), em vermelho quando o teto é atingido.
+- O HUD mostra sempre as tropas em campo e o teto (“42/50”, com o ícone de tropas), em vermelho quando o teto é atingido.
 
 **As outras tecnologias (depois do MVP)**
 
@@ -319,7 +320,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 - Unidade é o combatente individual. Tropa é o agrupamento que o jogador monta e comanda.
 - Três linhas básicas, liberadas desde o início: infantaria (hoplitas), cavalaria e arqueiros. Na campanha estão sempre disponíveis; nas fases livres, entram na formação (4.3). A ordem de apresentação no tutorial está na seção 14.2.
-- A compra é de 2 a 10 unidades, e tropa mista é permitida. Juntando tropas, uma tropa pode passar de 10 unidades (7.3).
+- A compra é de 2 a 10 unidades, e tropa mista é permitida. Juntando tropas, uma tropa pode passar de 10 unidades, até 30 (7.3).
 - As tropas não recuperam vida sozinhas.
 - Tropas novas entram por cartas. Cada uma tem uma função que as três linhas não cobrem e uma árvore de evolução própria; trazem opções diferentes, nunca versões mais fortes. A lista fica no arquivo de tropas.
 
@@ -341,7 +342,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - Tocar na tropa e depois no mapa mostra o caminho e a move.
 - Arrasto: apertar numa tropa e arrastar mostra a linha da tropa até o dedo. Soltar no chão manda a tropa para lá; soltar no castelo, para o portão; soltar na barra do topo ou fora do chão cancela.
 - Ordem de ataque: no arrasto, com o dedo sobre um inimigo, aparecem espadas cruzadas e um anel vermelho nele; soltar é ordem de ataque. Com uma tropa selecionada, tocar num inimigo também ataca. A tropa vai pelas rotas até o ponto de encontro, calculado na hora da ordem: no corpo a corpo, onde os dois chegam juntos; só com arqueiros, onde o inimigo entra no raio. No ponto, o bloqueio começa pelo alvo; morto o alvo, a tropa fica onde a luta terminou.
-- Junção de tropas: arrastar uma tropa sobre outra parada no ponto dela mostra dois anéis dourados unidos; soltar manda a tropa até a outra, e, ao chegar, as unidades passam para ela, sem limite de unidades. Soltar ao lado só move. Uma nova ordem, ou a outra tropa morta ou movida, desfaz a junção. Tocar em outra tropa só troca a seleção.
+- Junção de tropas: arrastar uma tropa sobre outra parada no ponto dela mostra dois anéis dourados unidos; soltar manda a tropa até a outra, e, ao chegar, as unidades passam para ela. A tropa que resulta tem no máximo 30 unidades vivas, contando as que já estão a caminho dela; se passaria disso, os anéis não aparecem e soltar só move (decisão do John de 26/12/2026; antes, sem limite). Soltar ao lado só move. Uma nova ordem, ou a outra tropa morta ou movida, desfaz a junção. Tocar em outra tropa só troca a seleção.
 - Caminho da marcha: só aparece com a tropa em marcha selecionada, tracejado, de onde ela está até o destino.
 - Controle coletivo: não há movimento individual enquanto a tropa tiver 2 ou mais unidades.
 - Área de movimento: a tropa pode ir a qualquer ponto das rotas e ao campo do castelo. Ficar perto de uma torre é vantagem, não regra.
@@ -719,7 +720,8 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 - Aba Eras e Tecnologias: uma linha por era, da primeira (embaixo) à última (em cima). À esquerda, a era, com o botão de evoluir na próxima; à direita, as cartas das tecnologias dela, em colunas (Tropas, Muralha e Cura), com traços ligando cada uma à que ela pede. Tocar numa carta mostra embaixo o que ela faz e o botão de comprar (6.4 e 6.6). No MVP, só a tecnologia do teto de tropas funciona; as outras aparecem com “Em breve”.
 - Torres: tocar num ponto de construção mostra os tipos de torre; tocar numa torre construída mostra a evolução e a venda (8.1 e 8.3).
 - Sinalizador: tocar nele abre o painel da onda e traça a rota dela até o portão (4.1).
-- HUD: recursos, tropas em campo sobre o teto (6.6) e onda no topo, com a pausa e a velocidade na mesma barra; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
+- HUD: um quadro só no topo, com Comida, Ouro, Favor e tropas em campo sobre o teto (6.6) na primeira linha; vidas, onda com a contagem, pausa, velocidade e menu na segunda; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
+- Painel de informação, à esquerda, acima do retrato do herói: ao tocar no herói ou no chefe, o rosto, a vida, o ataque e a defesa; ao tocar numa tropa, sua ou inimiga, a imagem e a quantidade de cada tipo, com o nível, e a vida somada. Sem nada selecionado, tocar num inimigo só mostra; com uma tropa selecionada, também é ordem de ataque (7.3).
 - Melhorias: tela fora da partida onde o jogador gasta as estrelas (16.1).
 - Formações: tela fora da partida onde o jogador salva até três combinações de deus, herói e tropas (4.3).
 - Baús: tela fora da partida com os baús guardados, abertos quando o jogador quiser (16.6).
@@ -959,7 +961,7 @@ Testadores: John, Arthur e, no Marco 3, novas pessoas, inclusive a esposa do Joh
 | A pausa tática dá vantagem demais?                                                                           | 4.2        |
 | A fase de 10 a 11 minutos (10 ondas de 60 segundos) tem a duração certa?                                     | 10.5       |
 | O tempo correndo com o painel do castelo aberto deixa a partida dura demais?                                 | 4, 14.1    |
-| A junção sem limite cria um pelotão gigante que decide a fase sozinho? Quantas unidades o celular aguenta?   | 7.3        |
+| A junção até 30 unidades cria um pelotão que decide a fase sozinho? Quantas unidades o celular aguenta?      | 7.3        |
 | A tabela de status cumpre a meta de tempo para matar em jogo?                                                | 7.8, 10.2  |
 | As três rotas cabem na tela vertical sem rolar demais?                                                       | 12         |
 | As tropas em fileiras e os pelotões no portão são fáceis de selecionar com o dedo?                           | 6.3, 7.4   |
@@ -1009,7 +1011,6 @@ Sugestões e propostas guardadas para avaliar depois. Nada aqui é regra do jogo
 ### 21.1 Sugestões para avaliar no teste
 
 - Renda por tempo de Comida e Ouro (por exemplo, 1 de cada por segundo), se o teste mostrar a economia apertada demais.
-- Limite de junção de tropas em 20 unidades e um máximo de tropas em batalha.
 - Tempo mais lento com o painel do castelo aberto, se o teste mostrar pressão demais.
 - Montagem mais rápida: segurar a carta para encher o slot; composições de tropa salvas dentro da partida.
 - Escolha de alvo da torre: tocar num inimigo para a torre mirar nele.

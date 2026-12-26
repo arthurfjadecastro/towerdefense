@@ -1,0 +1,68 @@
+extends "res://testes/apoio/base_de_tela.gd"
+# A barra do topo num quadro só (pedido do John em 26/12/2026): quatro caixas iguais em cima (Comida, Ouro,
+# Favor e população); embaixo as vidas, a onda com a contagem e os três botões do mesmo tamanho.
+
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+const CENA := preload("res://telas/partida/tela_partida.tscn")
+
+
+func _montar(fase: FichaFase) -> TelaPartida:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1080, 1920)
+	add_child_autofree(vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(fase)
+	vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(2)
+	return tela
+
+
+func _caixa(tela: TelaPartida, nome: String) -> Rect2:
+	return (tela.get_node("%" + nome).get_parent().get_parent() as Control).get_global_rect()
+
+
+func test_os_quatro_recursos_ficam_em_caixas_iguais_na_mesma_linha() -> void:
+	var tela := await _montar(Catalogo.fase(&"praia_de_troia"))
+	tela.partida.economia.comida = 13779
+	tela.partida.economia.ouro = 15246
+	tela._process(0.0)
+	await wait_process_frames(2)
+	var primeira := _caixa(tela, "Comida")
+	var antes := primeira
+	for nome in ["Ouro", "Favor", "Tropas"]:
+		var caixa := _caixa(tela, nome)
+		assert_almost_eq(caixa.size.x, primeira.size.x, 1.0, "%s da mesma largura" % nome)
+		assert_eq(caixa.position.y, primeira.position.y, "%s na mesma linha" % nome)
+		assert_eq(caixa.size.y, primeira.size.y, "%s da mesma altura" % nome)
+		assert_gt(caixa.position.x, antes.end.x, "%s depois da anterior" % nome)
+		antes = caixa
+	for nome in ["Comida", "Ouro", "Favor", "Tropas"]:
+		assert_true(_caixa(tela, nome).encloses((tela.get_node("%" + nome) as Control).get_global_rect()), "%s cabe na caixa" % nome)
+
+
+func test_os_tres_botoes_sao_quadrados_do_mesmo_tamanho() -> void:
+	var tela := await _montar(Catalogo.fase(&"praia_de_troia"))
+	for nome in ["BotaoPausaTatica", "BotaoVelocidade", "BotaoMenu"]:
+		assert_eq((tela.get_node("%" + nome) as Control).size, Vector2(120, 120), nome)
+
+
+func test_a_barra_da_contagem_enche_ate_a_proxima_onda() -> void:
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 1, 0)]
+	var ondas: Array[FichaOnda] = [Fabrica.onda(grupos), Fabrica.onda(grupos)]
+	var tela := await _montar(Fabrica.fase_com_ondas(ondas, 10.0))
+	var contagem := tela.get_node("%ContagemDaOnda") as BarraDeContagem
+	assert_false(contagem.is_visible_in_tree(), "antes da primeira onda não há contagem")
+	tela.partida.chamar_primeira_onda()
+	tela._process(0.0)
+	assert_true(contagem.is_visible_in_tree())
+	assert_almost_eq(contagem.fracao, 0.0, 0.01)
+	for _i in 5 * Relogio.PASSOS_POR_SEGUNDO:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_almost_eq(contagem.fracao, 0.5, 0.02)
+
+
+func test_sem_heroi_o_favor_some() -> void:
+	var tela := await _montar(Fabrica.fase_de_teste())
+	assert_false((tela.get_node("%Favor") as Control).is_visible_in_tree())

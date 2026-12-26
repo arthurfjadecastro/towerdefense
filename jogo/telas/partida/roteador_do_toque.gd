@@ -8,9 +8,11 @@ extends RefCounted
 ##    `ArrastoDaTropa`, #264), um ponto de torre ou uma torre
 ##    (abre o card, que tira a seleção). Se o dedo cai na área dos dois, ganha quem tem o centro mais
 ##    perto dele; empate, a tropa (a tropa parada ao lado de uma torre tem área de toque que a cobre,
-##    T9 #163);
+##    T9 #163). Antes disso, sem nada selecionado, o toque num inimigo mostra quem ele é no painel de
+##    informação (pedido do John em 26/12/2026); na luta, ganha quem está mais perto do dedo, o inimigo ou
+##    a unidade da tropa;
 ## 3. com tropa selecionada, o toque que não pega tropa nenhuma e pega um inimigo de centro mais perto
-##    do dedo que o da torre tocada: ordem de ataque (#238). Na tropa, vale o passo 2: em luta, o inimigo
+##    do dedo que o da torre tocada: ordem de ataque (#238), e o painel de informação o mostra. Na tropa, vale o passo 2: em luta, o inimigo
 ##    fica em cima dela, e o toque nela continua selecionando;
 ## 4. com tropa selecionada: a área de movimento (a área do castelo e a rota com folga) fora do corpo
 ##    do castelo é ordem para o ponto tocado; o corpo do castelo cai no passo 5; o resto fecha a
@@ -22,6 +24,9 @@ extends RefCounted
 ## no próprio herói tira a seleção, o num inimigo (onde a mira mostra as espadas) é ataque, e o resto
 ## segue o passo 4 mesmo perto de outra tropa, de um ponto de torre ou de uma torre, onde ele pode
 ## andar (na área de movimento, fora do corpo do castelo); fora dela, o toque segue a ordem de sempre.
+
+## O painel de informação (pedido do John em 26/12/2026): o toque num inimigo, sem seleção, o abre.
+var informacao: PainelDeInformacao
 
 var _partida: Partida
 var _vista: VistaDoMapa
@@ -67,15 +72,16 @@ func tocar(ponto_da_tela: Vector2) -> int:
 		if do_inimigo < INF and do_inimigo < da_torre:
 			_selecao.atacar(_selecao.inimigo_tocado(ponto_da_tela))
 			return 0
-	# Sem seleção, o toque no chefe (#278) abre o card dele; numa tropa, continua sendo selecionar.
-	if not _selecao.tem_selecao() and da_tropa == INF and _paineis.card_do_chefe != null:
+	# Sem seleção, o toque no inimigo mostra quem ele é; na luta, com uma tropa também sob o dedo, só se ele
+	# está mais perto do dedo que o meio dela e que a unidade dela mais perto. Devolve a tropa: o mesmo aperto
+	# ainda pode virar arrasto dela. Sobre o corpo do castelo, o toque é do castelo.
+	if not _selecao.tem_selecao() and informacao != null and not _vista.castelo_na_tela(ponto_da_tela):
 		var do_inimigo := _selecao.distancia_ate_o_inimigo_tocado(ponto_da_tela)
-		if do_inimigo < INF and do_inimigo < da_torre:
-			var tocado := _selecao.inimigo_tocado(ponto_da_tela)
-			if _e_chefe(tocado):
-				_paineis.abrir(DonoDosPaineis.PainelAberto.CHEFE)
-				_paineis.card_do_chefe.abrir(tocado)
-				return 0
+		if do_inimigo < INF and do_inimigo < da_torre and (da_tropa == INF or do_inimigo
+				< minf(da_tropa, _selecao.distancia_ate_a_unidade_mais_perto(_selecao.tropa_tocada(ponto_da_tela), ponto_da_tela))):
+			_paineis.fechar()
+			informacao.mostrar_o_inimigo(_selecao.inimigo_tocado(ponto_da_tela))
+			return _selecao.tropa_tocada(ponto_da_tela) if da_tropa < INF else 0
 	if da_tropa < INF and _nao_perde(da_tropa, da_torre):
 		var tocada := _selecao.tropa_tocada(ponto_da_tela)
 		_selecao.tocar_na_tropa(ponto_da_tela)
@@ -104,13 +110,6 @@ func tocar(ponto_da_tela: Vector2) -> int:
 ## `a` não perde para `b`: está mais perto, ou empata.
 static func _nao_perde(a: float, b: float) -> bool:
 	return a < b or is_equal_approx(a, b)
-
-
-func _e_chefe(id_do_inimigo: int) -> bool:
-	for inimigo in _partida.inimigos:
-		if inimigo.id == id_do_inimigo:
-			return inimigo.ficha.chefe
-	return false
 
 
 ## A seleção é o herói: o segundo toque dele é movimento.

@@ -518,6 +518,10 @@ static func _nos_fora_das_reservas(tela: TelaPartida) -> int:
 	var aquecimento := tela.get_node_or_null("AquecimentoDosMateriais")
 	if aquecimento != null:
 		nos -= _contar_nos(aquecimento)
+	# O conteúdo do painel da onda e do painel de informação: refeito a cada onda ou seleção no lugar do anterior,
+	# e o último fica montado (pedido do John em 26/12/2026: uma linha com imagem por tipo de unidade).
+	for painel: Node in [tela.get_node("%PainelDaOnda"), tela.get_node("%PainelDeInformacao")]:
+		nos -= _contar_nos(painel) - 1
 	return nos
 
 
@@ -639,7 +643,7 @@ func test_os_comandos_entraram_pela_tela() -> void:
 func test_nada_fica_aberto_atras_do_resultado() -> void:
 	var j: Jogo = await _jogo_pronto()
 	var tela := j.tela
-	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "FaixaDaSelecao",
+	for nome in ["PainelDoCastelo", "CardDaTorre", "PainelDaOnda", "MenuDePausa", "PainelDeInformacao",
 			"PainelDoRegistro", "GrupoDoTempo"]:
 		assert_false(_visivel(tela, nome), "%s fechado atrás do resultado" % nome)
 	assert_eq(tela.get_node("%Sinalizadores").get_child_count(), 0, "nenhum sinalizador")

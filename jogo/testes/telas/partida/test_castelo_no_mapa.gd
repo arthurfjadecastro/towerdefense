@@ -320,7 +320,10 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	# A posição: na base da muralha (no portão, recuada para o lado da câmera) e subida pelo offset, até
 	# a linha da etiqueta na arte em uso.
 	var portao := tela.partida.mapa.portao
-	assert_eq(etiqueta.position, Vector3(portao.x, 0, portao.y + VistaDoMapa.RECUO_DA_MURALHA))
+	# Mudou em 26/12/2026, pedido do John (sem a faixa de grama embaixo do castelo): antes sempre no recuo mínimo,
+	# depois na borda de baixo da tela.
+	assert_almost_eq(tela.vista.camera.unproject_position(etiqueta.position).y, 1920.0, 1.0)
+	assert_gte(etiqueta.position.z, portao.y + VistaDoMapa.RECUO_DA_MURALHA)
 	assert_eq(etiqueta.offset, Vector2(0, tela.vista.altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 	var area := tela.vista.area_da_etiqueta_do_castelo_na_tela()
 	var castelo := tela.vista.area_do_castelo_na_tela()
@@ -500,7 +503,7 @@ func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_d
 		var muralha := tela.vista.area_da_muralha_na_tela()
 		if muralha.position.y < tela.vista.na_tela(portao).y - 1.0:
 			falhas.append("%d: o alto da muralha (%.1f) passa do portão" % [altura, muralha.position.y])
-		if muralha.end.y > altura:
+		if muralha.end.y > altura + 1.0:
 			falhas.append("%d: a base da muralha (%.1f) passa da borda de baixo da tela" % [altura, muralha.end.y])
 		var etiqueta := tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center()
 		var linha := (muralha.end.y - etiqueta.y) / muralha.size.y
@@ -834,8 +837,9 @@ func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> v
 	assert_gt(contas["atrás"][0], 0, "a tenda atrás das tropas aparece na caixa delas na tela (o teste só vale assim)")
 	assert_eq(contas["atrás"][1], 0, "mas não as cobre: é desenhada atrás")
 	# A muralha: a tocha à frente dela cobre; a mesma atrás dela fica escondida e não cobre.
-	var tocha_na_frente := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, 37.1)), tela)
-	var tocha_atras := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, 36.0)), tela)
+	var base := (tela.vista.get_node("Castelo") as Sprite3D).position.z
+	var tocha_na_frente := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, base + 0.35)), tela)
+	var tocha_atras := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, base - 0.75)), tela)
 	assert_gt(tocha_na_frente[1], 0, "a tocha à frente da muralha a cobre")
 	assert_gt(tocha_atras[0], 0, "a tocha atrás da muralha cai sobre ela na tela (o teste só vale assim)")
 	assert_eq(tocha_atras[1], 0, "mas não a cobre: a muralha a esconde")
@@ -945,3 +949,22 @@ func test_o_portao_do_castelo_abre_quando_a_tropa_sai_e_fecha_quando_ela_se_afas
 	tela._process(0.0)
 	assert_false(vista.portao_aberto, "longe do portão, ele fecha")
 	assert_eq(castelo.texture, vista.cenario.arte_do_castelo)
+
+
+## Pedido do John em 26/12/2026: nenhuma faixa de chão embaixo do castelo, em nenhuma tela.
+func test_a_base_do_castelo_encosta_na_borda_de_baixo_da_tela() -> void:
+	for altura in [1440, 1920, 2160, 2340, 2520, 3000]:
+		var tela := await _montar(altura, true)
+		assert_gte(tela.vista.area_da_muralha_na_tela().end.y, altura - 1.0, "o desenho em %d" % altura)
+		assert_gte(tela.vista.area_do_castelo_na_tela().end.y, altura - 1.0, "o toque em %d" % altura)
+
+
+## O inimigo some na porta (e tira a vida) já atrás das ameias desenhadas, não no chão antes delas: os pés dele na
+## porta ficam na linha das ameias do meio do arco (a 20 de 88 da arte da era 1) ou abaixo.
+func test_a_porta_do_castelo_fica_atras_das_ameias_do_desenho() -> void:
+	for altura in [1440, 1920, 2340, 3000]:
+		var tela := await _montar(altura, true)
+		_com_a_arte_do_cenario(tela)
+		var muralha := tela.vista.area_da_muralha_na_tela()
+		assert_gte(tela.vista.na_tela(tela.partida.mapa.porta).y, muralha.position.y + muralha.size.y * 20.0 / 88.0 - 1.0,
+				"em %d" % altura)

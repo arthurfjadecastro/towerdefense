@@ -71,7 +71,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1324, depois 1339.
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): sobra 1 vida e o roteiro vai até o fim; antes derrota no passo 1339, depois 1500.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): volta a perder antes do fim do roteiro; antes 1500, depois 1339.
-	assert_eq(a.relogio.passo, 1339)
+	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1339, depois 1349.
+	assert_eq(a.relogio.passo, 1349)
 	assert_gt(a.registro.abates, 0)
 	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
 	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
@@ -274,7 +275,8 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# depois 1314.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1314, depois 1329.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1329, depois 1005; abates, antes 1, depois nenhum.
-	assert_eq(a.registro.passos, 1005)
+	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1005, depois 1015.
+	assert_eq(a.registro.passos, 1015)
 	assert_eq(a.registro.abates, 0)
 	assert_eq(a.registro.valor_de("abates por fonte"), "0, 0, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
@@ -402,7 +404,8 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1441, depois 1456.
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): passo, antes 1456, depois 1449.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1449, depois 1448.
-	assert_eq(pa.registro.passos, 1448)
+	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1448, depois 1458.
+	assert_eq(pa.registro.passos, 1458)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -502,7 +505,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# Mudou em 21/12/2026, pedido do John (a vida sai na muralha do castelo, 4 u depois do portão, não no portão): passo, antes 1636,
 	# depois 1675; abates, antes 16, depois 17; dano da torre, antes 2341,7, depois 2414,9.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1675, depois 1690.
-	assert_eq(a.relogio.passo, 1690)
+	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1690, depois 1700.
+	assert_eq(a.relogio.passo, 1700)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -521,7 +525,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# depois 695,9.
 	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000): os inimigos da onda 2 sem os 2%; dano da torre, antes 2414,9, depois 2475,0.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; o dano da torre, antes 2475,0, depois 2529,4.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2529.4")
+	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo; a porta 1 u abaixo): antes 2529.4, depois 2547.6.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2547.6")
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())

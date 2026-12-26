@@ -56,31 +56,23 @@ func test_o_retrato_fica_maior_na_base_a_esquerda_do_castelo() -> void:
 	assert_gt(area.end.y, 1920.0 - PecasDePainel.MARGEM_DE_BAIXO - 40.0, "descido até a base")
 
 
-func test_a_faixa_da_selecao_nao_cobre_o_retrato() -> void:
-	var tela := await _montar()
-	var faixa: Control = tela.get_node("%FaixaDaSelecao")
-	faixa.visible = true
-	await wait_process_frames(2)
-	var favor := tela.get_node("%FavorDoHeroi") as Control
-	assert_false(faixa.get_global_rect().intersects(_retrato(tela).get_global_rect()))
-	assert_false(faixa.get_global_rect().intersects(favor.get_global_rect()))
-
-
 func test_sem_heroi_nao_ha_retrato() -> void:
 	var tela := await _montar(false)
 	assert_false(_retrato(tela).visible)
 
 
-func test_o_retrato_mostra_o_favor_e_a_vida() -> void:
+## Mudou em 26/12/2026, pedido do John: o Favor saiu do retrato para a barra do topo ("Favor\n100" antes, "100"
+## ao lado do raio depois).
+func test_o_retrato_mostra_a_vida_e_a_barra_do_topo_o_favor() -> void:
 	var tela := await _montar()
 	var retrato := _retrato(tela)
-	assert_eq((_no(tela, "FavorDoHeroi") as Label).text, "Favor\n100")
+	assert_eq((_no(tela, "Favor") as Label).text, "100")
 	assert_eq(retrato.fracao_da_vida_no_desenho(), 1.0)
 	tela.partida.heroi.tropa().unidades[0].vida = 150.0
 	tela.partida.economia.favor = 130
 	_quadro(tela)
 	assert_eq(retrato.fracao_da_vida_no_desenho(), 0.25)
-	assert_eq((_no(tela, "FavorDoHeroi") as Label).text, "Favor\n130")
+	assert_eq((_no(tela, "Favor") as Label).text, "130")
 
 
 func test_o_rosto_vem_da_folha_do_heroi() -> void:
@@ -88,15 +80,18 @@ func test_o_rosto_vem_da_folha_do_heroi() -> void:
 	assert_true(_retrato(tela).tem_rosto())
 
 
+## Mudou em 26/12/2026, pedido do John (painel de informação à esquerda no lugar da faixa e do card do chefe): antes o texto
+## "Heitor · Vida 600/600 · Ataque 45 · Defesa 35 · Bloqueia 1".
 func test_tocar_no_retrato_seleciona_o_heroi_e_mostra_os_status() -> void:
 	var tela := await _montar()
 	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
 	_quadro(tela)
 	assert_eq(tela.tropa_selecionada, tela.partida.heroi.tropa().id)
-	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 600/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
+	assert_eq((_no(tela, "PainelDeInformacao") as PainelDeInformacao).descricao(),
+			"Heitor · Herói de Troia · Vida 600 / 600 · Ataque 45 · Defesa 35")
 	tela.partida.heroi.tropa().unidades[0].vida = 412.3
 	_quadro(tela)
-	assert_eq((_no(tela, "TextoDaSelecao") as Label).text, "Heitor · Vida 413/600 · Ataque 45 · Defesa 35 · Bloqueia 1")
+	assert_string_contains((_no(tela, "PainelDeInformacao") as PainelDeInformacao).descricao(), "Vida 413 / 600")
 
 
 func test_caido_mostra_a_contagem_e_depois_reviver() -> void:

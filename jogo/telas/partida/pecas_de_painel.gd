@@ -7,13 +7,6 @@ extends RefCounted
 ## vai até a borda, #199).
 const MARGEM_LATERAL := 40
 const MARGEM_DE_BAIXO := 96
-## Os botões de comando da partida (Pausa e velocidade), todos do mesmo tamanho e
-## com a mesma letra: largos o bastante para `Continuar`, com a margem de dentro menor que os 32 px de
-## cada lado do tema (com ela, `Continuar` não caberia em 180).
-const LARGURA_DO_BOTAO_DE_COMANDO := 180
-const ALTURA_DO_BOTAO_DE_COMANDO := 120
-const TAMANHO_DO_TEXTO_DE_COMANDO := 30
-const MARGEM_DO_TEXTO_DE_COMANDO := 12
 
 
 ## Só mexe no nó quando o texto muda: trocar texto igual refaz o desenho à toa.
@@ -68,18 +61,6 @@ static func fundo_translucido(painel: PanelContainer, alfa: float, sem_margem_pr
 			fundo.content_margin_top = 0
 			fundo.content_margin_bottom = 0
 	painel.add_theme_stylebox_override("panel", fundo)
-
-
-## Um botão de comando (veja `LARGURA_DO_BOTAO_DE_COMANDO`), já filho de `pai`.
-static func botao_de_comando(nome: String, texto: String, pai: Control, dono: Node) -> Button:
-	var botao_novo := botao(nome, texto, ALTURA_DO_BOTAO_DE_COMANDO, TAMANHO_DO_TEXTO_DE_COMANDO, pai, dono)
-	botao_novo.custom_minimum_size.x = LARGURA_DO_BOTAO_DE_COMANDO
-	for estado in [&"normal", &"hover", &"pressed", &"disabled", &"focus"]:
-		var caixa: StyleBox = botao_novo.get_theme_stylebox(estado).duplicate()
-		caixa.content_margin_left = MARGEM_DO_TEXTO_DE_COMANDO
-		caixa.content_margin_right = MARGEM_DO_TEXTO_DE_COMANDO
-		botao_novo.add_theme_stylebox_override(estado, caixa)
-	return botao_novo
 
 
 ## Largo, colado na base (acima da margem de baixo), crescendo para cima.

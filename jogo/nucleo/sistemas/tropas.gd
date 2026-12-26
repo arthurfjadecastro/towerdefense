@@ -60,10 +60,10 @@ func mandar(id_da_tropa: int, ponto: Vector2) -> StringName:
 	return Recusa.NENHUMA
 
 
-## Junção (#264): manda a tropa `id_da_tropa` para o ponto do `id_do_destino`, que precisa estar parado
-## nele, e guarda com quem ela vai se juntar. Conta como ordem de movimento. Sem limite de unidades.
-## Devolve uma `Recusa`.
-func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
+## Por que a tropa `id_da_tropa` não pode se juntar à `id_do_destino` agora; `NENHUMA` = pode. Consulta sem efeito,
+## a mesma para a ordem e para a tela (os anéis da junção). O destino precisa estar parado no ponto dele, e as duas,
+## com quem já está a caminho dele, têm de caber no limite da junção (pedido do John em 26/12/2026).
+func recusa_de_juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	var tropa := por_id(id_da_tropa)
 	var destino := por_id(id_do_destino)
 	if tropa == null or destino == null or tropa.unidades.is_empty() or destino.unidades.is_empty():
@@ -75,6 +75,28 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	# Parado no ponto e sem junção própria pendente: quem vai juntar com outra é como se já estivesse em marcha.
 	if not esta_no_ponto(destino) or destino.juntar_com != 0:
 		return Recusa.TROPA_EM_MARCHA
+	if _fase.limite_da_juncao > 0 and _unidades_da_juncao(tropa, destino) > _fase.limite_da_juncao:
+		return Recusa.LIMITE_DA_JUNCAO
+	return Recusa.NENHUMA
+
+
+## As vivas das duas e das outras tropas que já estão indo se juntar ao mesmo destino.
+func _unidades_da_juncao(tropa: Tropa, destino: Tropa) -> int:
+	var total := tropa.unidades.size() + destino.unidades.size()
+	for outra in em_campo:
+		if outra != tropa and outra.juntar_com == destino.id:
+			total += outra.unidades.size()
+	return total
+
+
+## Junção (#264): manda a tropa `id_da_tropa` para o ponto do `id_do_destino` e guarda com quem ela vai se
+## juntar. Conta como ordem de movimento. Devolve uma `Recusa`.
+func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
+	var recusa := recusa_de_juntar(id_da_tropa, id_do_destino)
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	var tropa := por_id(id_da_tropa)
+	var destino := por_id(id_do_destino)
 	definir_ponto(tropa, destino.ponto_de_defesa)
 	# A vaga do próprio destino, não uma livre ao lado: a origem anda direto até ele (sem o desvio
 	# lateral que o John viu em 13/12/2026) e some ao chegar.
@@ -102,6 +124,7 @@ func juntar_as_que_chegaram() -> void:
 		for unidade in tropa.unidades:
 			unidade.tropa = destino.id
 			destino.unidades.append(unidade)
+		destino.tamanho += tropa.unidades.size()
 		tropa.unidades.clear()
 		juntadas.append(tropa)
 		_eventos.emitir(Evento.Tipo.TROPA_JUNTADA, 0, -1, destino.id, tropa.id)
@@ -418,6 +441,7 @@ func criar(unidades: Array[FichaUnidade], posicao: Posicao, guardar_como_ultima:
 		unidade.vida = ficha.vida
 		unidade.tropa = tropa.id
 		tropa.unidades.append(unidade)
+	tropa.tamanho = unidades.size()
 	em_campo.append(tropa)
 	if guardar_como_ultima:
 		ultima_composicao = unidades.duplicate()

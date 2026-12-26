@@ -483,7 +483,8 @@ func _etapa_de_ondas() -> void:
 	if ondas.total() == 0:
 		return
 	for entrada in ondas.entradas_do_passo(relogio.passo):
-		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha)
+		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha,
+				entrada.bloco)
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

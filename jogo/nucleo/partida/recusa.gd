@@ -19,6 +19,8 @@ const TROPA_INEXISTENTE := &"tropa_inexistente"
 ## Junção de tropas (#264): o destino não está parado no ponto dele, ou é a própria tropa.
 const TROPA_EM_MARCHA := &"tropa_em_marcha"
 const MESMA_TROPA := &"mesma_tropa"
+## As duas juntas passariam do limite da junção (GDD §7.3).
+const LIMITE_DA_JUNCAO := &"limite_da_juncao"
 const INIMIGO_INEXISTENTE := &"inimigo_inexistente"
 const PONTO_INVALIDO := &"ponto_invalido"
 const PONTO_OCUPADO := &"ponto_ocupado"

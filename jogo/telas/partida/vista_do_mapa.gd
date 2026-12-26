@@ -47,7 +47,11 @@ const LARGURA_DO_CASTELO := 18.0
 ## abaixo da borda de baixo do mapa, no chão estendido, e o desenho continua inteiro na tela de 1920 a
 ## 3000 (abaixo de 1920, onde o mapa encosta na borda da tela, o pé da muralha sai até uns 20 px). Com 9
 ## (a base na borda do mapa), as torres cobriam até 837 px das unidades de trás.
+##
+## É o menor recuo: na tela em que a base dela não chega à borda de baixo (de 1920 em diante), a muralha desce até
+## encostar nela, sem faixa de chão embaixo (`_encostar_a_muralha`; pedido do John em 26/12/2026).
 const RECUO_DA_MURALHA := 9.75
+const RECUO_MAXIMO_DA_MURALHA := 11.75
 ## O corpo do castelo, para o toque e o enquadramento: a largura do desenho, a altura na proporção da
 ## caixa de antes (14 x 5) e a profundidade do portão até a base da muralha.
 const ALTURA_DO_CASTELO := LARGURA_DO_CASTELO * 5.0 / 14.0
@@ -164,6 +168,8 @@ var _tamanho_da_arte := TAMANHO_DA_ARTE
 var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
 ## O sprite do castelo (nulo com a caixa de reserva) e as artes dele, fechada e aberta (nula: não abre).
 var _muralha: Sprite3D
+## O recuo em uso nesta tela: `RECUO_DA_MURALHA` ou mais.
+var _recuo_da_muralha := RECUO_DA_MURALHA
 var _arte_fechada: Texture2D
 var _arte_aberta: Texture2D
 ## A era do castelo que está desenhada (a partir de 1): `atualizar_era` a muda.
@@ -273,6 +279,21 @@ func _cenario_conferido(fase: FichaFase) -> CenarioPintado:
 ## A câmera é sempre perspectiva. (Um ajuste direto numa área presa embaixo falhava nas telas muito
 ## altas: o ajuste só procura posições perto do centro do mapa.)
 func enquadrar(area: Rect2, altura_maxima := INF) -> void:
+	_enquadrar_o_mapa(area, altura_maxima)
+	_encostar_a_muralha()
+
+
+## A base da muralha na borda de baixo da tela, com a etiqueta e a caixa do toque; entre o recuo mínimo e o máximo.
+func _encostar_a_muralha() -> void:
+	var na_borda := _no_chao(Vector2(na_tela(_fase.portao).x, camera.get_viewport().get_visible_rect().size.y))
+	_recuo_da_muralha = clampf(na_borda.y - _fase.portao.y, RECUO_DA_MURALHA, RECUO_MAXIMO_DA_MURALHA)
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
+	if _muralha != null:
+		_muralha.position = base
+	etiqueta_do_castelo.position = base
+
+
+func _enquadrar_o_mapa(area: Rect2, altura_maxima: float) -> void:
 	var pontos := pontos_de_enquadramento()
 	if area.size.y <= altura_maxima:
 		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
@@ -338,6 +359,14 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 ## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
 ## mais `MARGEM_DOS_LIMITES`.
 func no_mapa(ponto_da_tela: Vector2) -> Vector2:
+	var ponto_do_mapa := _no_chao(ponto_da_tela)
+	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
+		return Vector2.INF
+	return ponto_do_mapa
+
+
+## Como `no_mapa`, sem conferir os limites da fase.
+func _no_chao(ponto_da_tela: Vector2) -> Vector2:
 	var origem := camera.project_ray_origin(ponto_da_tela)
 	var direcao := camera.project_ray_normal(ponto_da_tela)
 	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
@@ -346,10 +375,7 @@ func no_mapa(ponto_da_tela: Vector2) -> Vector2:
 	if distancia < 0.0:
 		return Vector2.INF
 	var ponto := origem + direcao * distancia
-	var ponto_do_mapa := Vector2(ponto.x, ponto.z)
-	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
-		return Vector2.INF
-	return ponto_do_mapa
+	return Vector2(ponto.x, ponto.z)
 
 
 ## O chão e o mar desenhados, em x e z do mundo: `[areia, mar]`. O mar ocupa a faixa de cima dos
@@ -433,7 +459,7 @@ func area_do_castelo_na_tela() -> Rect2:
 	var retangulo := Rect2()
 	for altura in [0.0, ALTURA_DO_CASTELO]:
 		for lado in [-1.0, 1.0]:
-			for fundo in [0.0, CASTELO.z]:
+			for fundo in [0.0, _recuo_da_muralha]:
 				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
@@ -444,7 +470,7 @@ func area_do_castelo_na_tela() -> Rect2:
 ## virado para a câmera, da base (no chão, no meio) para cima, com a largura do castelo e a altura na
 ## proporção da arte em uso.
 func area_da_muralha_na_tela() -> Rect2:
-	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + RECUO_DA_MURALHA)
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
 	var meia := camera.global_basis.x * LARGURA_DO_CASTELO / 2.0
 	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * _tamanho_da_arte.y / _tamanho_da_arte.x
 	var area := Rect2(camera.unproject_position(base - meia), Vector2.ZERO)
@@ -571,7 +597,7 @@ func _montar_castelo(fase: FichaFase) -> void:
 		PecaDeArte.configurar(muralha)
 		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
 		muralha.pixel_size = LARGURA_DO_CASTELO / textura.get_width()
-		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 		add_child(muralha)
 		_muralha = muralha
 		_arte_fechada = textura
@@ -595,7 +621,7 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
 	etiqueta_do_castelo.outline_size = DesenhoDeTropas.CONTORNO
 	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
-	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 	add_child(etiqueta_do_castelo)
 	# Logo abaixo da etiqueta: acima dela ficam as tropas paradas no portão.
 	marca_da_era = MarcaDaEra.new()

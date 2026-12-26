@@ -214,7 +214,7 @@ func test_o_alto_da_muralha_nao_cobre_quem_luta_no_portao() -> void:
 	var alto := castelo.position + vista.camera.global_transform.basis.y * altura
 	var portao := vista.na_tela(fase.portao)
 	assert_gte(vista.camera.unproject_position(alto).y, portao.y - 1.0, "o alto da muralha fica abaixo do portão")
-	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.CASTELO.z, "dentro do corpo do castelo")
+	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_MAXIMO_DA_MURALHA, "dentro do corpo do castelo")
 
 
 func test_sem_a_arte_o_castelo_e_a_caixa_translucida_de_antes() -> void:

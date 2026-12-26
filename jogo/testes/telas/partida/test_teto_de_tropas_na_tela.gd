@@ -48,20 +48,22 @@ func _vermelho(tela: TelaPartida, nome: String) -> bool:
 
 func test_o_contador_segue_as_tropas_e_fica_vermelho_so_no_limite() -> void:
 	var tela := await _montar()
-	assert_eq(_texto(tela, "Tropas"), "Tropas 0/10")
+	assert_eq(_texto(tela, "Tropas"), "0/10")
 	assert_true((tela.get_node("%Tropas") as Control).is_visible_in_tree())
 	_comprar(tela, 9)
-	assert_eq(_texto(tela, "Tropas"), "Tropas 9/10")
+	assert_eq(_texto(tela, "Tropas"), "9/10")
 	assert_false(_vermelho(tela, "Tropas"))
 	tela.partida.tropas.em_campo[0].unidades[0].vida = 0.0
 	_comprar(tela, 2)
-	assert_eq(_texto(tela, "Tropas"), "Tropas 10/10")
+	assert_eq(_texto(tela, "Tropas"), "10/10")
 	assert_true(_vermelho(tela, "Tropas"), "no limite, vermelho")
+	assert_true((tela.get_node("%BarraDoTopo") as BarraDoTopo).populacao_no_limite(), "e a caixa inteira também")
 	tela.partida.era = 2
 	assert_eq(tela.partida.ampliar_teto_de_tropas(), Recusa.NENHUMA)
 	tela._process(0.05)
-	assert_eq(_texto(tela, "Tropas"), "Tropas 10/12")
+	assert_eq(_texto(tela, "Tropas"), "10/12")
 	assert_false(_vermelho(tela, "Tropas"), "com lugar de novo, a cor de sempre")
+	assert_false((tela.get_node("%BarraDoTopo") as BarraDoTopo).populacao_no_limite())
 
 
 func test_o_contador_cabe_na_barra_sem_a_fazer_crescer() -> void:
@@ -79,10 +81,7 @@ func test_o_contador_cabe_na_barra_sem_a_fazer_crescer() -> void:
 		for nome in ["Vidas", "Comida", "Ouro", "Onda", "BotaoMenu"]:
 			var outro := (tela.get_node("%" + nome) as Control).get_global_rect()
 			assert_false(tropas.grow(-1.0).intersects(outro), "não cobre %s em %d" % [nome, altura])
-		var faixa := barra.faixas()[0]
-		faixa.position += barra.global_position
-		var letras := Rect2(tropas.position, (tela.get_node("%Tropas") as Label).get_combined_minimum_size())
-		assert_true(faixa.grow(0.5).encloses(letras), "sobre a faixa escura em %d: %s em %s" % [altura, letras, faixa])
+		assert_true(barra.area_do_quadro().encloses(tropas), "dentro do quadro em %d" % altura)
 
 
 func test_o_painel_mostra_o_teto_e_so_deixa_montar_ate_ele() -> void:

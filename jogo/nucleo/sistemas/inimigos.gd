@@ -66,10 +66,12 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 
 ## Num bloco de onda (#207, decisão #240): marcha a vida toda na velocidade do bloco. Nulo, sem
 ## gastar id, se a rota não existe.
-func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float) -> Inimigo:
+func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float,
+		bloco := -1) -> Inimigo:
 	var inimigo := criar(ficha, rota, onda)
 	if inimigo != null:
 		inimigo.marchar_em_bloco(velocidade_do_bloco)
+		inimigo.bloco = bloco
 	return inimigo
 
 

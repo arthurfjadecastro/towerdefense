@@ -1,6 +1,7 @@
 extends GutTest
 
-# Mudou em 26/12/2026, pedido do John: antes as rotas eram A, B e C; depois, esquerda, meio e direita.
+# Mudou em 26/12/2026, pedido do John: antes as rotas eram A, B e C; depois, esquerda, meio e direita. E o painel
+# da onda mostra a imagem de cada inimigo: antes o resumo era um texto por rota; depois, a ficha e a quantidade.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 
@@ -19,16 +20,13 @@ func test_rotas_usadas_em_ordem_crescente_sem_repetir() -> void:
 
 
 func test_por_rota_soma_grupos_do_mesmo_inimigo() -> void:
-	var linhas := ResumoDaOnda.por_rota(_onda_de_teste())
+	var onda := _onda_de_teste()
+	var linhas := ResumoDaOnda.por_rota(onda)
 	assert_eq(linhas.size(), 2)
 	assert_eq(linhas[0]["rota"], 0)
-	assert_eq(linhas[0]["itens"], [{ "nome": "Inimigo de teste", "quantidade": 4 }])
+	assert_eq(linhas[0]["itens"], [{ "ficha": onda.grupos[2].inimigo, "quantidade": 4 }])
 	assert_eq(linhas[1]["rota"], 1)
-	assert_eq(linhas[1]["itens"], [{ "nome": "Inimigo de teste", "quantidade": 5 }])
-
-
-func test_texto_tem_uma_linha_por_rota() -> void:
-	assert_eq(ResumoDaOnda.texto(_onda_de_teste()), "Rota da esquerda: 4 Inimigo de testes\nRota do meio: 5 Inimigo de testes")
+	assert_eq(linhas[1]["itens"], [{ "ficha": onda.grupos[0].inimigo, "quantidade": 5 }])
 
 
 func test_nomes_das_rotas() -> void:
@@ -42,29 +40,44 @@ func test_onda_sem_grupos_fica_vazia() -> void:
 	var onda := Fabrica.onda([] as Array[FichaGrupoDeOnda])
 	assert_eq(ResumoDaOnda.rotas(onda).size(), 0)
 	assert_eq(ResumoDaOnda.por_rota(onda).size(), 0)
-	assert_eq(ResumoDaOnda.texto(onda), "")
+	assert_eq(ResumoDaOnda.total_de_inimigos(onda), 0)
 
 
 func test_onda_nula_fica_vazia_sem_erro() -> void:
 	assert_eq(ResumoDaOnda.rotas(null).size(), 0)
 	assert_eq(ResumoDaOnda.por_rota(null).size(), 0)
-	assert_eq(ResumoDaOnda.texto(null), "")
+	assert_eq(ResumoDaOnda.total_de_inimigos(null), 0)
 
 
-func test_inimigos_diferentes_na_mesma_rota_seguem_a_ordem_da_ficha() -> void:
-	var outro := Fabrica.inimigo()
-	outro.nome = "Outro"
+func _de(linha: FichaUnidade.Linha, nivel: int) -> FichaUnidade:
+	var ficha := Fabrica.inimigo()
+	ficha.linha = linha
+	ficha.nivel = nivel
+	return ficha
+
+
+func test_os_itens_vao_do_chefe_a_cavalaria_e_do_nivel_menor_ao_maior() -> void:
 	var grupos: Array[FichaGrupoDeOnda] = [
-		Fabrica.grupo(Fabrica.inimigo(), 1, 0),
-		Fabrica.grupo(outro, 2, 0),
-		Fabrica.grupo(Fabrica.inimigo(), 3, 0),
+		Fabrica.grupo(_de(FichaUnidade.Linha.CAVALARIA, 1), 1, 0),
+		Fabrica.grupo(_de(FichaUnidade.Linha.INFANTARIA, 2), 2, 0),
+		Fabrica.grupo(_de(FichaUnidade.Linha.INFANTARIA, 1), 3, 0),
+		Fabrica.grupo(Fabrica.chefe(), 1, 0),
+		Fabrica.grupo(_de(FichaUnidade.Linha.INFANTARIA, 2), 4, 0),
 	]
-	assert_eq(ResumoDaOnda.texto(Fabrica.onda(grupos)), "Rota da esquerda: 4 Inimigo de testes, 2 Outros")
+	var onda := Fabrica.onda(grupos)
+	var vistos := []
+	for item: Dictionary in ResumoDaOnda.por_rota(onda)[0]["itens"]:
+		vistos.append([item["ficha"].chefe, item["ficha"].linha, item["ficha"].nivel, item["quantidade"]])
+	assert_eq(vistos, [[true, Fabrica.chefe().linha, Fabrica.chefe().nivel, 1], [false, 0, 1, 3], [false, 0, 2, 6], [false, 2, 1, 1]])
+	assert_eq(ResumoDaOnda.total_de_inimigos(onda), 11)
 
 
-func test_inimigo_dos_dados_vai_ao_plural_pronto_so_com_mais_de_um() -> void:
-	var ficha := Catalogo.unidade(&"fraco_infantaria_2")
-	var varios: Array[FichaGrupoDeOnda] = [Fabrica.grupo(ficha, 3, 0), Fabrica.grupo(ficha, 5, 0)]
-	assert_eq(ResumoDaOnda.texto(Fabrica.onda(varios)), "Rota da esquerda: 8 Fracos de infantaria, nível 2")
-	var um: Array[FichaGrupoDeOnda] = [Fabrica.grupo(ficha, 1, 0)]
-	assert_eq(ResumoDaOnda.texto(Fabrica.onda(um)), "Rota da esquerda: 1 Fraco de infantaria, nível 2")
+func test_o_principal_da_rota_e_o_chefe_ou_o_mais_numeroso() -> void:
+	var arqueiro := _de(FichaUnidade.Linha.ARQUEIRO, 1)
+	var chefe := Fabrica.chefe()
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 3, 0), Fabrica.grupo(arqueiro, 5, 0),
+			Fabrica.grupo(arqueiro, 9, 1), Fabrica.grupo(chefe, 1, 1)]
+	var rotas := ResumoDaOnda.por_rota(Fabrica.onda(grupos))
+	assert_eq(ResumoDaOnda.principal(rotas[0]["itens"]), arqueiro)
+	assert_eq(ResumoDaOnda.principal(rotas[1]["itens"]), chefe)
+	assert_null(ResumoDaOnda.principal([] as Array[Dictionary]))

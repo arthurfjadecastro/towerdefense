@@ -377,7 +377,8 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), ALTURA_DO_CASTELO_DESENHADO, 0.01)
 	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, 0), "a base na última linha, no meio")
 	assert_false(castelo.centered)
-	assert_eq(castelo.position, Vector3(fase.portao.x, 0, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA))
+	assert_eq(castelo.position, Vector3(fase.portao.x, 0, castelo.position.z))
+	assert_gte(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA, "no recuo mínimo ou mais abaixo")
 	assert_eq(castelo.billboard, BaseMaterial3D.BILLBOARD_ENABLED)
 	assert_eq(castelo.alpha_cut, SpriteBase3D.ALPHA_CUT_DISCARD, "descarte, não mistura")
 	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \

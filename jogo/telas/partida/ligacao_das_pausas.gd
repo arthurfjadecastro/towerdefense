@@ -1,7 +1,7 @@
 class_name LigacaoDasPausas
 extends RefCounted
 ## Liga as pausas e a velocidade à tela (GDD §3.2 e D6): Pausa e velocidade, na barra do topo (#199),
-## o aviso da pausa tática (que a barra mostra na linha da onda), o que a pausa deixa fazer e o que ela
+## o aviso da pausa tática (que a barra mostra na caixa da onda), o que a pausa deixa fazer e o que ela
 ## fecha. Mesmo molde da `LigacaoDoCastelo`: a tela só chama `atualizar` a cada quadro; a única coisa
 ## que muda na partida é o relógio (`pausar_tatica`, `retomar`, `definir_velocidade`).
 
@@ -40,7 +40,7 @@ func atualizar() -> void:
 	var relogio := _partida.relogio
 	var tatica := relogio.pausa == Relogio.Pausa.TATICA
 	_barra.mostrar_o_aviso(BarraDoTopo.Aviso.PAUSA_TATICA, tatica)
-	_barra.definir_textos_do_tempo("Continuar" if tatica else "Pausa", relogio.velocidade)
+	_barra.definir_o_tempo(tatica, relogio.velocidade)
 	_barra.mostrar_o_tempo(_partida.em_curso())
 	_torres.atualizar_o_card()
 	var entrou := tatica and _pausa_anterior == Relogio.Pausa.NENHUMA

@@ -5,6 +5,8 @@ extends RefCounted
 ## Crescente a partir de 1.
 var id: int
 var unidades: Array[Unidade] = []
+## Com quantas unidades ela foi formada, somadas as que se juntaram a ela: as vivas são `unidades`.
+var tamanho := 0
 ## Nasce no portão.
 var posicao: Posicao
 ## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3). O contra-ataque
