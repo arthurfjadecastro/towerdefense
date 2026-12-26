@@ -63,6 +63,8 @@ var ouro_gasto_em_torres := 0
 ## Eras do castelo compradas (#272) e o Ouro gasto nelas.
 var evolucoes_de_era := 0
 var ouro_gasto_em_eras := 0
+var ampliacoes_do_teto := 0
+var ouro_gasto_em_tetos := 0
 ## Evoluções de tropa compradas (#273) e o Ouro gasto nelas.
 var evolucoes_de_tropa := 0
 var ouro_gasto_em_evolucoes_de_tropa := 0
@@ -203,6 +205,11 @@ func registrar_evolucao_de_era(custo: int) -> void:
 	ouro_gasto_em_eras += custo
 
 
+func registrar_ampliacao_do_teto(custo: int) -> void:
+	ampliacoes_do_teto += 1
+	ouro_gasto_em_tetos += custo
+
+
 func registrar_evolucao_de_tropa(custo: int) -> void:
 	evolucoes_de_tropa += 1
 	ouro_gasto_em_evolucoes_de_tropa += custo
@@ -278,6 +285,8 @@ func linhas() -> Array:
 		["ouro gasto em torres", str(ouro_gasto_em_torres)],
 		["evoluções de era", str(evolucoes_de_era)],
 		["ouro gasto em eras", str(ouro_gasto_em_eras)],
+		["ampliações do teto de tropas", str(ampliacoes_do_teto)],
+		["ouro gasto no teto de tropas", str(ouro_gasto_em_tetos)],
 		["evoluções de tropa", str(evolucoes_de_tropa)],
 		["ouro gasto em evoluções de tropa", str(ouro_gasto_em_evolucoes_de_tropa)],
 		["atacaram sem bloqueio por onda", _lista_em_texto(atacaram_sem_bloqueio_por_onda)],

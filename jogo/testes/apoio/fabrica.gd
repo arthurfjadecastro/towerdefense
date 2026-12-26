@@ -193,6 +193,18 @@ static func fase_com_eras() -> FichaFase:
 	return f
 
 
+## A fase de teste com as três eras e o teto de tropas: 10 no começo, 12 com a ampliação da Fortificação
+## (300 de Ouro) e 15 com a da Conquista (500).
+static func fase_com_teto() -> FichaFase:
+	var f := fase_com_eras()
+	f.teto_de_tropas = 10
+	f.eras[1].teto_de_tropas = 12
+	f.eras[1].custo_do_teto = 300
+	f.eras[2].teto_de_tropas = 15
+	f.eras[2].custo_do_teto = 500
+	return f
+
+
 ## Um registro novo, para os sistemas montados fora da partida.
 static func registro(numero_de_rotas: int = 3) -> Registro:
 	return Registro.new(numero_de_rotas)

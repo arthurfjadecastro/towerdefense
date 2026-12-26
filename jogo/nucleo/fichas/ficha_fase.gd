@@ -50,6 +50,9 @@ extends Resource
 @export var renda_de_favor_por_segundo: int
 @export var segundos_para_reviver: float
 @export var favor_para_reviver: int
+## Quantas unidades de tropa podem estar vivas em campo no começo da fase (GDD §6.6); o herói não conta. Sobe
+## com a tecnologia de cada era (`FichaEra.teto_de_tropas`). 0: sem teto.
+@export var teto_de_tropas: int = 0
 ## As eras do castelo (#272, GDD §8), na ordem; a primeira é a de começo. Vazio: o castelo não evolui.
 @export var eras: Array[FichaEra]
 ## Evolução das tropas (#273, GDD §7.7, pedido do John em 16/12/2026): vida, ataque e defesa ganham esta

@@ -218,7 +218,7 @@ func test_o_texto_da_barra_do_topo_tem_contorno_que_o_separa_do_fundo() -> void:
 	var faixa := barra.cor_da_faixa()
 	var onda := tela.get_node("%Onda") as Label
 	var rotulos := {}
-	for nome in ["Vidas", "Comida", "Ouro"]:
+	for nome in ["Vidas", "Comida", "Ouro", "Tropas"]:
 		rotulos[nome] = tela.get_node("%" + nome) as Label
 	rotulos["linha da onda"] = onda
 	var tabela := PackedStringArray()
@@ -260,7 +260,7 @@ func test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes() -> void:
 		for nome in ["BotaoMenu", "BotaoPausaTatica", "BotaoVelocidade"]:
 			var botao := (tela.get_node("%" + nome) as Control).get_global_rect()
 			assert_false(faixa.intersects(botao), "a faixa %s não passa por baixo de %s %s" % [faixa, nome, botao])
-	for nome in ["Vidas", "Comida", "Ouro", "Onda"]:
+	for nome in ["Vidas", "Comida", "Ouro", "Tropas", "Onda"]:
 		var texto := (tela.get_node("%" + nome) as Control).get_global_rect()
 		var coberto := faixas.any(func(faixa: Rect2) -> bool: return faixa.encloses(texto))
 		assert_true(coberto, "%s %s dentro de uma faixa %s" % [nome, texto, faixas])

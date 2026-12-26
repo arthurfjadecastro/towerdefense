@@ -15,6 +15,14 @@ func test_a_praia_tem_as_tres_eras() -> void:
 			assert_ne(eras[n].libera, "", "a era %d diz o que libera" % (n + 1))
 
 
+## Pedido do John em 26/12/2026: 50 tropas no começo, 60 com a tecnologia da Fortificação e 70 com a da Conquista.
+func test_o_teto_de_tropas_de_cada_era() -> void:
+	var praia := Catalogo.fase(&"praia_de_troia")
+	assert_eq(praia.teto_de_tropas, 50)
+	assert_eq(praia.eras.map(func(e: FichaEra) -> Array: return [e.teto_de_tropas, e.custo_do_teto]),
+			[[0, 0], [60, 300], [70, 500]])
+
+
 func test_cada_evolucao_das_tropas_tem_nome() -> void:
 	# Pedido do John em 21/12/2026: o nome de cada evolução, na ordem (a 1ª e a 2ª).
 	var esperado := {

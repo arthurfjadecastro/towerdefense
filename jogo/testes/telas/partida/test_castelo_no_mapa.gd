@@ -32,6 +32,9 @@ func _montar(altura := 1920, praia := false, com_heroi := true) -> TelaPartida:
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
 	var fase := Catalogo.fase(&"praia_de_troia") if praia else _fase()
+	# Mudou em 26/12/2026, pedido do John (teto de 50 tropas na praia): sem o teto, porque estes testes enchem o
+	# campo para medir o que cobre o quê.
+	fase = FaseDeEnsaio.sem_teto(fase)
 	tela.configurar_fase(fase if com_heroi else FaseDeEnsaio.sem_heroi(fase))
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)

@@ -10,6 +10,8 @@ const SEM_PROXIMA_ONDA := &"sem_proxima_onda"
 const FORA_DA_JANELA := &"fora_da_janela"
 const TROPA_INVALIDA := &"tropa_invalida"
 const SEM_COMIDA := &"sem_comida"
+## A compra passaria do teto de tropas (GDD §6.6).
+const TETO_DE_TROPAS := &"teto_de_tropas"
 const SEM_TROPA_ANTERIOR := &"sem_tropa_anterior"
 const PRESET_INVALIDO := &"preset_invalido"
 const PRESET_VAZIO := &"preset_vazio"

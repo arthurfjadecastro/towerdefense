@@ -120,7 +120,7 @@ O teste do MVP tem mais de uma pessoa. O núcleo passa se a maioria dos testador
 O Marco 2 entra sobre o Marco 1 e testa a economia do Ouro com as eras, uma segunda torre e o primeiro momento de tensão da fase.
 
 - Catapulta: segundo tipo de torre, escolhido no ponto de construção ao lado da torre de flechas. Custa 450 de Ouro, com evoluções de 225 e 400; regras na seção 8.
-- Eras do castelo: Fundação, Fortificação e Conquista, com a construção visual de cerca de 5 segundos e a aba Eras e Tecnologias, por enquanto só com as eras (6.4). As Tecnologias do castelo ficam para depois.
+- Eras do castelo: Fundação, Fortificação e Conquista, com a construção visual de cerca de 5 segundos e a aba Eras e Tecnologias, por enquanto com as eras (6.4) e uma tecnologia, a do teto de tropas (6.6). As outras tecnologias do castelo ficam para depois.
 - Torres atreladas às eras: a 1ª evolução das torres fica livre; a 2ª exige a Fortificação, nos dois tipos de torre (8.3).
 - Evoluções de tropa na própria carta, com a seta de evoluir, a janela pequena de confirmação e as divisas de nível (7.7).
 - Cartas de tropa com a imagem da unidade, o emblema e a cor do tipo e três status embaixo: vida, ataque e defesa. Os demais status ficam na tela de preparação.
@@ -252,7 +252,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 ### 6.3 Saída das tropas
 
 - A tropa treinada sai do castelo, para em frente ao portão e espera um comando do jogador.
-- Os pelotões que esperam se organizam sozinhos em frente ao portão, um ao lado do outro, acima e abaixo, como pelotões de um exército. Não há limite de pelotões esperando.
+- Os pelotões que esperam se organizam sozinhos em frente ao portão, um ao lado do outro, acima e abaixo, como pelotões de um exército. Não há limite de pelotões esperando, só o teto de tropas em campo (6.6).
 - Arrastar uma tropa e soltá-la sobre o castelo a manda de volta para o portão (7.3).
 
 ### 6.4 Eras
@@ -262,7 +262,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco esmaecido da próxima era, com o preço (por exemplo, “Evoluir para Fortificação”). O jogador vê o que a era vai liberar antes de pagar, e o botão pede uma confirmação rápida.
 - Construção: a evolução usa Ouro (500 e 800) e mostra o castelo crescendo e tomando forma por cerca de 5 segundos. A construção é só visual: nada fica bloqueado, e tudo da era atual continua funcionando. O que a nova era libera só fica disponível quando a construção termina.
 - Era como resgate: quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
-- Sem teto de unidades por era: o limite é o recurso.
+- A era não aumenta sozinha o teto de tropas: ela libera a tecnologia que o aumenta (6.6).
 
 ### 6.5 O que cada era dá (ponto de partida)
 
@@ -273,7 +273,22 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 | Evolução de torre (8.3)      | 1ª evolução         | 2ª evolução             | ramificação (depois do MVP) |
 | Tecnologias do castelo (6.6) | bloco da Fundação   | bloco da Fortificação   | bloco da Conquista          |
 
-### 6.6 Tecnologias do castelo (depois do MVP)
+### 6.6 Tecnologias do castelo
+
+**Teto de tropas (no MVP desde o Marco 2, decisão do John em 26/12/2026).** Quantas unidades de tropa podem estar vivas em campo ao mesmo tempo, para a quantidade não decidir a partida sozinha.
+
+| **Era**      | **Teto** | **Como chega**                          |
+|--------------|----------|-----------------------------------------|
+| Fundação     | 50       | início da fase                          |
+| Fortificação | 60       | tecnologia da era, 300 de Ouro          |
+| Conquista    | 70       | tecnologia da era, 500 de Ouro          |
+
+- Cada unidade viva ocupa 1 lugar, de qualquer tipo e evolução. O herói não conta. A morte libera o lugar na hora.
+- A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.
+- A compra que passa do teto é recusada, e o painel diz quantas ainda cabem.
+- O HUD mostra sempre as tropas em campo e o teto (“Tropas 42/50”), em vermelho quando o teto é atingido.
+
+**As outras tecnologias (depois do MVP)**
 
 - Ficam na aba Eras e Tecnologias, em três blocos, um por era. Os blocos das eras ainda não alcançadas ficam esmaecidos. Nas eras já alcançadas, todas as tecnologias ficam à venda, inclusive as das eras anteriores: na última era, o jogador pode comprar todas.
 - Cada tecnologia é uma carta com o preço no canto inferior direito, que fica vermelho quando falta Ouro. As tecnologias compradas aparecem coloridas, como habilidades ativas.
@@ -318,7 +333,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - Repetir última tropa: um botão carrega a última composição no slot; depois o jogador toca em “Treinar tropa”. O botão carrega sempre, mesmo sem recurso suficiente.
 - A compra é instantânea: a tropa sai do castelo e espera em frente ao portão (6.3).
 - Não há reposição automática: uma tropa incompleta não se completa sozinha, mas o jogador pode juntar tropas (7.3).
-- Sem teto de tropas no mapa: a Comida é o limite natural.
+- Teto de tropas em campo: 50 no começo, maior com as tecnologias das eras (6.6). A compra que passa dele é recusada.
 
 ### 7.3 Comando e movimento
 
@@ -624,7 +639,7 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 - Raio a partir do ponto de defesa: a tropa que ficou na fileira do lado ou de trás bloqueia igual à do meio.
 - Parada na hora: o inimigo bloqueado para na hora, mesmo que a unidade ainda precise andar alguns segundos até ele. Nesse tempo, nenhum dos dois bate.
 - Ordem do bloqueio: quando há vários inimigos e várias unidades livres, o inimigo mais avançado na rota é bloqueado primeiro, pela unidade livre mais próxima dele.
-- Sem limite de unidades por área: o limite é o recurso.
+- Sem limite de unidades por área: o limite é o recurso e o teto de tropas em campo (6.6).
 
 ### 11.4 Arqueiros
 
@@ -700,10 +715,10 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 
 - Painel do castelo: tocar no castelo abre um painel inferior com duas abas, Tropas e Eras e Tecnologias. Abre sempre na aba Tropas. O campo continua parcialmente visível, e o tempo não para com o painel aberto.
 - Aba Tropas: carrossel com as cartas das tropas disponíveis (na partida, as da formação ou as da fase), cada uma com imagem da unidade, emblema e cor do tipo, vida, ataque e defesa, multiplicador de mais e menos e a seta de evoluir. Abaixo, o slot com 10 lugares, o custo acumulado e os botões Limpar, Repetir última tropa e “Treinar tropa”, com o preço (7.2).
-- Aba Eras e Tecnologias: três blocos, um por era, com o botão de evoluir no bloco da próxima era e as tecnologias de cada bloco (6.4 e 6.6). No MVP, só as eras.
+- Aba Eras e Tecnologias: três blocos, um por era, com o botão de evoluir no bloco da próxima era e as tecnologias de cada bloco (6.4 e 6.6). No MVP, as eras e a tecnologia do teto de tropas.
 - Torres: tocar num ponto de construção mostra os tipos de torre; tocar numa torre construída mostra a evolução e a venda (8.1 e 8.3).
 - Sinalizador: tocar nele abre o painel da onda e traça a rota dela até o portão (4.1).
-- HUD: recursos e onda no topo, com a pausa e a velocidade na mesma barra; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
+- HUD: recursos, tropas em campo sobre o teto (6.6) e onda no topo, com a pausa e a velocidade na mesma barra; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.
 - Melhorias: tela fora da partida onde o jogador gasta as estrelas (16.1).
 - Formações: tela fora da partida onde o jogador salva até três combinações de deus, herói e tropas (4.3).
 - Baús: tela fora da partida com os baús guardados, abertos quando o jogador quiser (16.6).

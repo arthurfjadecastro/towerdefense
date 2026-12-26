@@ -4,12 +4,15 @@ extends VBoxContainer
 ## 20/12/2026): as eras sobem de baixo para cima, ligadas por setas. Cada bloco tem a arte do castelo da
 ## era (se quem usa a aba deu `artes_das_eras`), o nome, o selo (atual, próxima, bloqueada, conquistada,
 ## em obra), o que a era dá ao chegar e as tecnologias, fechadas com "Em breve" (GDD §6.6, depois do
-## MVP). O botão de evoluir fica no bloco da próxima era e pede a evolução num toque só; durante a obra,
+## MVP), menos a do teto de tropas (pedido do John em 26/12/2026): na era que a tem, um botão com o preço à
+## direita do nome, no lugar do "Em breve", que se compra num toque depois de chegar à era, em ordem. O botão de evoluir fica no bloco da próxima era e pede a evolução num toque só; durante a obra,
 ## conta os segundos. Não conhece a partida: recebe as eras, o estado e a recusa do núcleo de quem a usa
 ## (`LigacaoDoCastelo`) e avisa por sinal.
 
 ## O jogador pediu a evolução para a era seguinte.
 signal evoluir
+## O jogador tocou na tecnologia que aumenta o teto de tropas (GDD §6.6).
+signal ampliar_teto
 
 const TAMANHO_DO_TEXTO := 28
 const TAMANHO_DO_NOME := 32
@@ -51,6 +54,15 @@ const TEXTO_EM_OBRA := "Em obra"
 const TEXTO_DA_BLOQUEADA := "Bloqueada · %d de Ouro"
 const TEXTO_DO_GANHO := "Ganha: %s"
 const TEXTO_DAS_TECNOLOGIAS := "Tecnologias: Em breve"
+## A tecnologia do teto de tropas, e o que falta para comprá-la.
+const TEXTO_DO_TETO := "Até %d tropas · %d de Ouro"
+const TEXTO_DO_TETO_COMPRADO := "Até %d tropas · Comprada"
+const TETO_PEDE_A_ERA := "Chegue à %s"
+const TETO_PEDE_O_ANTERIOR := "Compre antes a da %s"
+const ALTURA_DO_BOTAO_DO_TETO := 80
+## Quanto o botão do teto é mais largo que o nome e o selo da era, na mesma linha.
+const LARGURA_DO_BOTAO_DO_TETO := 1.9
+const COR_DO_TETO_COMPRADO := Color(0.17, 0.3, 0.13)
 const TEXTO_DO_EVOLUIR := "Evoluir para %s · %d de Ouro"
 const TEXTO_DA_OBRA := "Construindo %s… %d s"
 const TEXTO_DO_MAXIMO := "Todas as eras conquistadas"
@@ -69,6 +81,13 @@ var _nomes: Array[Label] = []
 var _selos: Array[Label] = []
 var _ganhos: Array[Label] = []
 var _setas: Array[SetaDaEscada] = []
+## Por bloco: a linha "Tecnologias" com o cadeado, e o botão da tecnologia do teto de tropas.
+var _faixas_das_tecnologias: Array[Control] = []
+var _botoes_do_teto: Array[Button] = []
+var _estilo_do_teto_comprado: StyleBox
+var _visto_do_teto: Array = []
+## A era cuja ampliação pode ser comprada agora, ou 0.
+var _era_do_teto_a_venda := 0
 var _sem_eras: Control
 var _botao: Button
 var _estilo_sem_ouro: StyleBox
@@ -118,14 +137,24 @@ func montar(dono: Node) -> void:
 	if vermelho is StyleBoxFlat:
 		vermelho.bg_color = COR_SEM_OURO
 	_estilo_sem_ouro = vermelho
+	var verde: StyleBox = vermelho.duplicate()
+	if verde is StyleBoxFlat:
+		verde.bg_color = COR_DO_TETO_COMPRADO
+		verde.border_color = COR_DA_BORDA_DA_ATUAL
+	_estilo_do_teto_comprado = verde
+	_dourar(_botao)
+
+
+## O fundo dourado, com a letra escura, do botão que pode ser tocado.
+func _dourar(botao: Button) -> void:
 	for estado in ["normal", "hover", "pressed", "focus"]:
-		var dourado: StyleBox = _botao.get_theme_stylebox(estado, "Button").duplicate()
+		var dourado: StyleBox = botao.get_theme_stylebox(estado, "Button").duplicate()
 		if dourado is StyleBoxFlat:
 			dourado.bg_color = COR_DO_EVOLUIR.darkened(0.12) if estado == "pressed" else COR_DO_EVOLUIR
 			dourado.border_color = COR_DA_BORDA_DO_EVOLUIR
-		_botao.add_theme_stylebox_override(estado, dourado)
+		botao.add_theme_stylebox_override(estado, dourado)
 	for cor in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		_botao.add_theme_color_override(cor, COR_DO_TEXTO_DO_EVOLUIR)
+		botao.add_theme_color_override(cor, COR_DO_TEXTO_DO_EVOLUIR)
 
 
 ## Chamado a cada quadro por quem conhece a partida. `era` é a que vale (a partir de 1), `em_obra` a da
@@ -143,6 +172,52 @@ func mostrar(eras: Array[FichaEra], era: int, em_obra: int, segundos: int, recus
 		_mostrar_o_bloco(n + 1, eras[n], era, em_obra)
 	_por_o_botao(eras.size(), era, em_obra)
 	_mostrar_o_botao(eras, era, em_obra, segundos, recusa)
+
+
+## A tecnologia do teto de tropas nos blocos das eras que a têm (`eras_do_teto`, a partir de 1, na ordem da
+## compra), com `compradas` já pagas e a recusa que a próxima teria agora. Chamar depois de `mostrar`.
+func mostrar_o_teto(eras_do_teto: Array[int], compradas: int, recusa: StringName) -> void:
+	var visto := [eras_do_teto, compradas, recusa, _era, _eras.size()]
+	if visto == _visto_do_teto:
+		return
+	_visto_do_teto = visto
+	_era_do_teto_a_venda = eras_do_teto[compradas] if recusa == Recusa.NENHUMA else 0
+	for n in range(1, _eras.size() + 1):
+		var ordem := eras_do_teto.find(n)
+		var botao := _botoes_do_teto[n - 1]
+		botao.visible = ordem >= 0
+		_faixas_das_tecnologias[n - 1].visible = ordem < 0
+		if ordem < 0:
+			continue
+		var ficha := _eras[n - 1]
+		var comprada := ordem < compradas
+		var texto := TEXTO_DO_TETO % [ficha.teto_de_tropas, ficha.custo_do_teto]
+		if comprada:
+			texto = TEXTO_DO_TETO_COMPRADO % ficha.teto_de_tropas
+		elif n > _era:
+			texto += "\n" + TETO_PEDE_A_ERA % ficha.nome
+		elif ordem > compradas:
+			texto += "\n" + TETO_PEDE_O_ANTERIOR % _eras[eras_do_teto[compradas] - 1].nome
+		elif recusa == Recusa.SEM_OURO:
+			texto += "\n" + MOTIVO_SEM_OURO
+		elif recusa == Recusa.PAUSA:
+			texto += "\n" + MOTIVO_DA_PAUSA
+		PecasDePainel.atribuir(botao, texto)
+		IconeDaMoeda.mostrar_no_botao(botao, IconeDaMoeda.Moeda.OURO, not comprada)
+		botao.disabled = n != _era_do_teto_a_venda
+		botao.add_theme_color_override("font_disabled_color", COR_DO_TEXTO if comprada else COR_DO_TEXTO_APAGADO)
+		if comprada:
+			botao.add_theme_stylebox_override("disabled", _estilo_do_teto_comprado)
+		elif recusa == Recusa.SEM_OURO and ordem == compradas:
+			botao.add_theme_stylebox_override("disabled", _estilo_sem_ouro)
+		else:
+			botao.remove_theme_stylebox_override("disabled")
+
+
+func _ao_tocar_no_teto(n: int) -> void:
+	# `pressed.emit()` passa por cima de botão desligado: a regra é conferida aqui também.
+	if n == _era_do_teto_a_venda:
+		ampliar_teto.emit()
 
 
 ## Só para os testes: o bloco da era `n` é o da era atual (a borda verde).
@@ -242,6 +317,21 @@ func _criar_o_bloco(n: int) -> void:
 	var tecnologias := PecasDePainel.rotulo("TecnologiasDaEra%d" % n, TAMANHO_DO_TEXTO, faixa, _dono)
 	PecasDePainel.atribuir(tecnologias, TEXTO_DAS_TECNOLOGIAS)
 	tecnologias.add_theme_color_override("font_color", COR_DO_TEXTO_APAGADO)
+	var do_teto := PecasDePainel.botao("BotaoDoTetoDaEra%d" % n, "", ALTURA_DO_BOTAO_DO_TETO, TAMANHO_DO_TEXTO,
+			topo, _dono)
+	do_teto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	do_teto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	do_teto.size_flags_stretch_ratio = LARGURA_DO_BOTAO_DO_TETO
+	do_teto.visible = false
+	do_teto.pressed.connect(_ao_tocar_no_teto.bind(n))
+	IconeDaMoeda.no_botao(do_teto, IconeDaMoeda.Moeda.OURO, LADO_DA_MOEDA)
+	_dourar(do_teto)
+	for estado in ["normal", "hover", "pressed", "focus"]:
+		var estreito := do_teto.get_theme_stylebox(estado)
+		estreito.content_margin_left = MARGEM_DO_BLOCO
+		estreito.content_margin_right = MARGEM_DO_BLOCO
+	_faixas_das_tecnologias.append(faixa)
+	_botoes_do_teto.append(do_teto)
 	_blocos.append(bloco)
 	_estilos.append(estilo)
 	_artes.append(arte)

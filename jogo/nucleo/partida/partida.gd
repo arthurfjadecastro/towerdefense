@@ -38,6 +38,8 @@ var castelo: Castelo
 var heroi: Heroi
 ## O nível de cada linha de tropa e as fichas evoluídas (#273).
 var evolucoes: EvolucoesDasTropas
+## O teto de tropas e as ampliações dele (GDD §6.6).
+var teto: TetoDeTropas
 ## Era do castelo (#272, GDD §8), que as evoluções da torre podem exigir; mora no castelo. Os testes
 ## de tela escrevem por aqui para pular a obra.
 var era: int:
@@ -63,6 +65,8 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
 	evolucoes = EvolucoesDasTropas.new(ficha_da_fase, economia, registro, eventos)
 	tropas.evolucoes = evolucoes
+	teto = TetoDeTropas.new(ficha_da_fase, registro)
+	tropas.teto = teto
 	var dano := DanoDoPasso.new(registro)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos, dano)
 	projeteis = Projeteis.new(mapa, dano)
@@ -318,6 +322,36 @@ func recusa_de_evoluir_era() -> StringName:
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	return castelo.recusa_de_evoluir_era(economia)
+
+
+## Compra a próxima ampliação do teto de tropas (GDD §6.6). Devolve uma `Recusa`.
+func ampliar_teto_de_tropas() -> StringName:
+	return _comandar(&"ampliar_teto_de_tropas", _ampliar_o_teto, func() -> Dictionary: return { "teto": teto.atual() })
+
+
+func _ampliar_o_teto() -> StringName:
+	return teto.ampliar(economia, era)
+
+
+## A recusa que `ampliar_teto_de_tropas` daria agora, sem fazer nada.
+func recusa_de_ampliar_teto_de_tropas() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return teto.recusa_de_ampliar(economia, era)
+
+
+## Quantas unidades cabem em campo agora (0: sem teto), quantas estão vivas nele e quantas ainda cabem.
+func teto_de_tropas() -> int:
+	return teto.atual()
+
+
+func unidades_em_campo() -> int:
+	return tropas.unidades_em_campo()
+
+
+func vagas_para_tropas() -> int:
+	return tropas.vagas_no_teto()
 
 
 ## Evolui a linha de `ficha` (#273, GDD §7.7): as unidades em campo e as próximas compras. Devolve uma `Recusa`.

@@ -603,9 +603,9 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# vitória com 20 vidas; passo, antes 8555, depois 8680; abates por fonte, antes "137, 435, 0, 176", depois
 	# "132, 413, 0, 203".
 	# Mudou em 26/12/2026, pedido do John (Comida do começo antes 2500, depois 1000): o roteiro, que antecipa as
-	# ondas 2 a 9 e não comanda o herói, fica com poucas tropas cedo: de vitória com 20 vidas a derrota na onda 5;
+	# ondas 2 a 9 e não comanda o herói, fica com poucas tropas cedo: de vitória com 20 vidas a derrota com 5 ondas iniciadas;
 	# passo, antes 8680, depois 3665; abates por fonte, antes "132, 413, 0, 203", depois "11, 13, 0, 95"; abates do
-	# herói, antes 0, depois 9; vidas perdidas por onda, antes nenhuma, depois 6 na 2, 12 na 4 e 2 na 5.
+	# herói, antes 0, depois 9; vidas perdidas por onda, antes nenhuma, depois 6 na 1, 12 na 3 e 2 na 4.
 	assert_eq(r.passos, 3665)
 	assert_eq(p.vidas, 0)
 	assert_eq(p.ondas.iniciadas, 5)

@@ -11,6 +11,8 @@ static var MAXIMO_DE_UNIDADES: int = Catalogo.balanceamento().maximo_de_unidades
 ## Por que mais uma unidade não entra (`motivo_de_nao_caber`); vazio quando entra.
 const CHEIA := &"cheia"
 const SEM_SALDO := &"sem_saldo"
+## A tropa em montagem já ocupa todas as vagas do teto de tropas (GDD §6.6).
+const SEM_VAGA := &"sem_vaga"
 const FICHA_INVALIDA := &"ficha_invalida"
 
 ## As unidades das vagas ocupadas, na ordem das vagas e sem os buracos (#203): é o que vai para a
@@ -98,18 +100,22 @@ func pode_comprar() -> bool:
 	return e_valida(unidades)
 
 
-## Falso quando a tropa está cheia, ou o saldo não cobre o acumulado mais esta unidade (GDD §5.1).
-func cabe(ficha: FichaUnidade, saldo_de_comida: int) -> bool:
-	return motivo_de_nao_caber(unidades, ficha, saldo_de_comida) == &""
+## Falso quando a tropa está cheia, passaria do teto de tropas (`vagas_no_teto`), ou o saldo não cobre o acumulado
+## mais esta unidade (GDD §5.1).
+func cabe(ficha: FichaUnidade, saldo_de_comida: int, vagas_no_teto := TetoDeTropas.SEM_LIMITE) -> bool:
+	return motivo_de_nao_caber(unidades, ficha, saldo_de_comida, vagas_no_teto) == &""
 
 
 ## Por que mais uma unidade desta ficha não entra em `unidades_` (GDD §5.1): `&""` (entra),
-## `CHEIA` (a carta fica desligada), `SEM_SALDO` (o saldo não cobre o acumulado mais ela: a carta
+## `CHEIA` (a carta fica desligada), `SEM_VAGA` (o teto de tropas, idem), `SEM_SALDO` (o saldo não cobre o acumulado mais ela: a carta
 ## fica vermelha) ou `FICHA_INVALIDA` (nula ou do inimigo). Cheia vem antes do saldo.
-static func motivo_de_nao_caber(unidades_: Array[FichaUnidade], ficha: FichaUnidade, saldo_de_comida: int) -> StringName:
+static func motivo_de_nao_caber(unidades_: Array[FichaUnidade], ficha: FichaUnidade, saldo_de_comida: int,
+		vagas_no_teto := TetoDeTropas.SEM_LIMITE) -> StringName:
 	var motivo := _motivo_de_nao_aceitar(unidades_, ficha)
 	if motivo != &"":
 		return motivo
+	if unidades_.size() >= vagas_no_teto:
+		return SEM_VAGA
 	if custo_de(unidades_) + ficha.custo_comida > saldo_de_comida:
 		return SEM_SALDO
 	return &""

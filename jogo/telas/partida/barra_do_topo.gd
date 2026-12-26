@@ -1,6 +1,7 @@
 class_name BarraDoTopo
 extends MarginContainer
-## A barra do topo da partida (GDD §13): Vidas, Comida e Ouro e o botão Menu; embaixo, o texto da
+## A barra do topo da partida (GDD §13): Vidas, Comida e Ouro, as tropas em campo e o teto delas numa segunda
+## linha (GDD §6.6; em vermelho no limite), e o botão Menu; embaixo, o texto da
 ## onda e, à direita dele, Pausa e velocidade (#199); no modo de carga, as medidas. Só mostra: quem a
 ## abastece é a tela, a cada quadro, e quem liga Pausa e velocidade é a `LigacaoDasPausas`.
 ##
@@ -40,6 +41,10 @@ const TEXTOS_DOS_AVISOS := {
 }
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
 const COR_DAS_VIDAS_PERDIDAS := Color(1, 0.3, 0.25)
+## As tropas em campo ficam desta cor quando o teto é atingido (GDD §6.6).
+const COR_DO_LIMITE := COR_DAS_VIDAS_PERDIDAS
+const TEXTO_DAS_TROPAS := "Tropas %d/%d"
+const ARTE_DAS_TROPAS := "res://arte/painel/icone_tropa.png"
 ## O contorno dos textos: a cor escura dos nomes da montagem (`LugaresDaMontagem`), a mesma dos contornos
 ## do chão. O texto do tema, o vermelho das vidas e o amarelo do aviso ficam a 4,5 para 1 ou mais contra
 ## ele (`test_legibilidade_sobre_o_cenario.gd`): o contorno isola o texto de qualquer fundo.
@@ -75,6 +80,10 @@ var _aviso_mostrado := Aviso.NENHUM
 var _grupo_do_tempo: HBoxContainer
 var _pausa: Button
 var _velocidade: Button
+## As tropas em campo e o teto (pedido do John em 26/12/2026): some numa fase sem teto.
+var _grupo_das_tropas: HBoxContainer
+var _tropas: Label
+var _tropas_vistas := Vector2i(-1, -1)
 var _vidas: Label
 var _vidas_em_vermelho := false
 var _comida: Label
@@ -112,9 +121,24 @@ func montar(dono: Node, com_medidas: bool) -> void:
 	linha.add_theme_constant_override("separation", 24)
 	coluna.add_child(linha)
 
-	_vidas = _texto("Vidas", linha, dono)
-	_comida = _texto("Comida", _com_icone("IconeDaComidaNoTopo", IconeDaMoeda.Moeda.COMIDA, linha, dono), dono)
-	_ouro = _texto("Ouro", _com_icone("IconeDoOuroNoTopo", IconeDaMoeda.Moeda.OURO, linha, dono), dono)
+	# Duas linhas de texto na altura do botão Menu: a barra não cresce.
+	var numeros := VBoxContainer.new()
+	numeros.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	numeros.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	numeros.alignment = BoxContainer.ALIGNMENT_CENTER
+	numeros.add_theme_constant_override("separation", 0)
+	linha.add_child(numeros)
+	var recursos := HBoxContainer.new()
+	recursos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	recursos.add_theme_constant_override("separation", 24)
+	numeros.add_child(recursos)
+
+	_vidas = _texto("Vidas", recursos, dono)
+	_comida = _texto("Comida", _com_icone("IconeDaComidaNoTopo", IconeDaMoeda.Moeda.COMIDA, recursos, dono), dono)
+	_ouro = _texto("Ouro", _com_icone("IconeDoOuroNoTopo", IconeDaMoeda.Moeda.OURO, recursos, dono), dono)
+	_grupo_das_tropas = _com_icone("IconeDasTropasNoTopo", IconeDaMoeda.Moeda.COMIDA, numeros, dono)
+	(_grupo_das_tropas.get_child(0) as TextureRect).texture = load(ARTE_DAS_TROPAS)
+	_tropas = _texto("Tropas", _grupo_das_tropas, dono)
 
 	botao_menu = Button.new()
 	botao_menu.name = "BotaoMenu"
@@ -203,6 +227,21 @@ func destacar_vidas(vermelho: bool) -> void:
 		_vidas.remove_theme_color_override("font_color")
 
 
+## As tropas em campo sobre o teto ("Tropas 42/50"), em vermelho com o teto atingido; sem teto (0), some.
+func _mostrar_as_tropas(em_campo: int, teto: int) -> void:
+	var visto := Vector2i(em_campo, teto)
+	if visto == _tropas_vistas:
+		return
+	_tropas_vistas = visto
+	_grupo_das_tropas.visible = teto > 0
+	_tropas.text = TEXTO_DAS_TROPAS % [em_campo, teto]
+	if teto > 0 and em_campo >= teto:
+		_tropas.add_theme_color_override("font_color", COR_DO_LIMITE)
+	else:
+		_tropas.remove_theme_color_override("font_color")
+	refeitos += 1
+
+
 func cor_das_vidas() -> Color:
 	return _vidas.get_theme_color("font_color")
 
@@ -220,6 +259,7 @@ func atualizar(partida: Partida) -> void:
 		_ultimos[2] = partida.economia.ouro
 		_ouro.text = "Ouro %d" % partida.economia.ouro
 		refeitos += 1
+	_mostrar_as_tropas(partida.unidades_em_campo(), partida.teto_de_tropas())
 	var ondas := partida.ondas
 	var comecou := 1 if ondas.ja_comecou() else 0
 	var iniciadas := ondas.iniciadas if comecou == 1 else 0
@@ -348,7 +388,7 @@ func _texto(nome: String, linha: BoxContainer, dono: Node) -> Label:
 
 ## O ícone da moeda logo antes do contador dela (pedido do John em 21/12/2026), juntos num grupo, com
 ## uma folga pequena entre os dois; devolve o grupo, onde o contador entra.
-func _com_icone(nome: String, moeda: IconeDaMoeda.Moeda, linha: HBoxContainer, dono: Node) -> HBoxContainer:
+func _com_icone(nome: String, moeda: IconeDaMoeda.Moeda, linha: BoxContainer, dono: Node) -> HBoxContainer:
 	var grupo := HBoxContainer.new()
 	grupo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	grupo.size_flags_horizontal = Control.SIZE_EXPAND_FILL

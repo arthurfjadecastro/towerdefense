@@ -40,6 +40,7 @@ func _init(partida: Partida, painel_do_castelo: PainelDoCastelo) -> void:
 	painel.repetir.connect(_ao_repetir)
 	painel.fechar.connect(fechar)
 	painel.evoluir_era.connect(_ao_evoluir_era)
+	painel.ampliar_teto.connect(_ao_ampliar_o_teto)
 	painel.evoluir_tropa.connect(_ao_evoluir_tropa)
 	painel.visibility_changed.connect(_mostrar_a_etiqueta)
 	# Os blocos da aba das eras nascem aqui, com a tela, e não no meio da partida.
@@ -83,7 +84,8 @@ func atualizar() -> void:
 		_ultima_vista = ultima
 		_saldo_visto = saldo
 		refeitos += 1
-	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima)
+	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _partida.unidades_em_campo(),
+			_partida.teto_de_tropas())
 	_mostrar_as_evolucoes_das_cartas()
 	_mostrar_as_eras()
 
@@ -92,6 +94,8 @@ func _mostrar_as_eras() -> void:
 	var castelo := _partida.castelo
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
 	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
+	painel.eras.mostrar_o_teto(TetoDeTropas.eras_com_ampliacao(_partida.fase), _partida.teto.compradas,
+			_partida.recusa_de_ampliar_teto_de_tropas())
 
 
 ## A seta, a divisa e a borda de cada carta (#273), pela regra do núcleo.
@@ -111,6 +115,11 @@ func _ao_evoluir_tropa(indice: int) -> void:
 ## O Evoluir da aba das eras (#272; um toque só desde 20/12/2026): a partida paga e começa a obra; recusada, nada muda.
 func _ao_evoluir_era() -> void:
 	_partida.evoluir_era()
+
+
+## O toque na tecnologia do teto de tropas (GDD §6.6): a partida paga e o teto sobe na hora; recusada, nada muda.
+func _ao_ampliar_o_teto() -> void:
+	_partida.ampliar_teto_de_tropas()
 
 
 ## A única compra do painel (o botão Treinar tropa). A origem vai para o registro: a última tropa

@@ -60,6 +60,8 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.evoluir_torre(d["ponto"])
 		&"evoluir_era":
 			return p.evoluir_era()
+		&"ampliar_teto_de_tropas":
+			return p.ampliar_teto_de_tropas()
 		&"evoluir_tropa":
 			return p.evoluir_tropa(ficha_de.call(d["unidade"]))
 		&"reviver_heroi":
@@ -251,7 +253,8 @@ static func torre_a_comprar(p: Partida, pontos: Array) -> int:
 
 ## A Comida paga o reforço (o preset 1).
 static func cabe_o_reforco(p: Partida) -> bool:
-	return p.economia.comida >= Composicao.custo_de(p.tropas.composicao_do_preset(0))
+	var reforco := p.tropas.composicao_do_preset(0)
+	return p.economia.comida >= Composicao.custo_de(reforco) and reforco.size() <= p.vagas_para_tropas()
 
 
 ## As fichas de `TROPA_DA_ORDEM`, na ordem.
@@ -264,7 +267,8 @@ static func tropa_da_ordem() -> Array[FichaUnidade]:
 
 ## A Comida paga a tropa da ordem de movimento (`TROPA_DA_ORDEM`).
 static func cabe_a_tropa_da_ordem(p: Partida) -> bool:
-	return p.economia.comida >= Composicao.custo_de(tropa_da_ordem())
+	return (p.economia.comida >= Composicao.custo_de(tropa_da_ordem())
+			and TROPA_DA_ORDEM.size() <= p.vagas_para_tropas())
 
 
 ## As torres que a partida construiu e evoluiu, pelos comandos gravados: o texto de cada compra
@@ -377,7 +381,7 @@ class Conferencia:
 		teste.assert_eq(p.economia.comida, fase.comida_inicial + r.comida_por_tempo + r.comida_por_abate
 				+ r.comida_por_retorno + r.comida_por_antecipacao - r.comida_gasta_em_tropas, "conta da Comida")
 		teste.assert_eq(p.economia.ouro, fase.ouro_inicial + r.ouro_por_tempo + r.ouro_por_abate
-				+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres - r.ouro_gasto_em_eras, "conta do Ouro")
+				+ r.ouro_por_antecipacao - r.ouro_gasto_em_torres - r.ouro_gasto_em_eras - r.ouro_gasto_em_tetos, "conta do Ouro")
 		teste.assert_true(menor_comida >= 0, "Comida nunca negativa (menor %d)" % menor_comida)
 		teste.assert_true(menor_ouro >= 0, "Ouro nunca negativo (menor %d)" % menor_ouro)
 		teste.assert_true(menores_vidas >= 0 and maiores_vidas <= fase.vidas,

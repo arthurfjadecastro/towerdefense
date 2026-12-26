@@ -15,6 +15,8 @@ var ultima_composicao: Array[FichaUnidade] = []
 ## As evoluções das linhas (#273): a compra sai com a ficha atual de cada unidade. Nula (sistemas
 ## montados fora da partida, nos testes): a compra usa as fichas dadas.
 var evolucoes: EvolucoesDasTropas
+## O teto de tropas (GDD §6.6). Nulo (sistemas montados fora da partida, nos testes): sem teto.
+var teto: TetoDeTropas
 
 ## Cada item é um `Array[FichaUnidade]`. Começa como cópia dos presets da fase.
 var _presets: Array = []
@@ -361,12 +363,30 @@ func comprar_a_ultima() -> StringName:
 	return _comprar(ultima_composicao, &"repetir")
 
 
-## Quem chama já conferiu a lista. Confere o saldo; aceita, paga, cria a tropa no portão com o ponto
+## Quantas unidades de tropa estão vivas em campo; o herói não conta (GDD §6.6).
+func unidades_em_campo() -> int:
+	var total := 0
+	for tropa in em_campo:
+		for unidade in tropa.unidades:
+			if unidade.vida > 0.0 and not unidade.ficha.heroi:
+				total += 1
+	return total
+
+
+## Quantas unidades ainda cabem em campo (`TetoDeTropas.SEM_LIMITE` sem teto).
+func vagas_no_teto() -> int:
+	var limite := teto.atual() if teto != null else 0
+	return maxi(limite - unidades_em_campo(), 0) if limite > 0 else TetoDeTropas.SEM_LIMITE
+
+
+## Quem chama já conferiu a lista. Confere o teto de tropas e o saldo; aceita, paga, cria a tropa no portão com o ponto
 ## de defesa no portão (a menor vaga livre entre as que esperam ali, #252), põe as unidades nos lugares
 ## do bloco, conta e avisa. Devolve uma `Recusa`.
 func _comprar(unidades: Array[FichaUnidade], origem: StringName) -> StringName:
 	if evolucoes != null:
 		unidades = evolucoes.atuais(unidades)
+	if unidades.size() > vagas_no_teto():
+		return Recusa.TETO_DE_TROPAS
 	var custo := Composicao.custo_de(unidades)
 	if not _economia.pode_pagar_comida(custo):
 		return Recusa.SEM_COMIDA

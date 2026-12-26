@@ -8,6 +8,7 @@ Dados do jogo (valores e configurações) em arquivos e `Resource`s sem lógica 
 | O ritmo e a economia da fase (vidas do castelo, estrelas, espera entre ondas, aumento por onda, recursos iniciais, renda, retorno, extra da antecipação) | `fases/<fase>.tres`, no bloco do começo, logo depois do nome |
 | As ondas da fase (que inimigos, quantos, por qual rota) | `fases/<fase>.tres`, nos `onda_N` |
 | As eras do castelo (nome, custo em Ouro, segundos da obra, o que libera) | `eras/<era>.tres`; quais eras a fase usa, no `eras` do `fases/<fase>.tres` |
+| O teto de tropas em campo: quantas no começo; e, por era, quantas depois de comprar a tecnologia e o Ouro dela | `teto_de_tropas` no `fases/<fase>.tres` (0 = sem teto); `teto_de_tropas` e `custo_do_teto` no `eras/<era>.tres` (0 = a era não tem essa tecnologia) |
 | A evolução das tropas: custo em Ouro de cada evolução e o bloqueio depois dela | `unidades/<tropa>.tres`, em `custos_das_evolucoes` e `bloqueios_das_evolucoes` |
 | A vida, o ataque e a defesa de cada evolução de tropa (20% a mais que o inimigo do nível correspondente; o ataque do arqueiro, 20% a menos) | `unidades/<tropa>.tres`, em `vidas_das_evolucoes`, `ataques_das_evolucoes` e `defesas_das_evolucoes`; sem eles, a base vezes `1 + ganho_por_evolucao_de_tropa` do `fases/<fase>.tres` (sem a linha, 0,15) |
 | Quanto sobe a Comida a cada evolução de tropa (+20%) | `fases/<fase>.tres`, em `aumento_de_comida_por_evolucao_de_tropa` (sem a linha, 0,2) |

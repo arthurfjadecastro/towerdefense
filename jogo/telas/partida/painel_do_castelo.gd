@@ -24,6 +24,8 @@ signal repetir
 signal fechar
 ## O jogador confirmou a evolução do castelo para a era seguinte (#272).
 signal evoluir_era
+## O jogador tocou na tecnologia que aumenta o teto de tropas (GDD §6.6).
+signal ampliar_teto
 ## O jogador confirmou, na janela da evolução, a evolução da linha da carta `indice` (#273).
 signal evoluir_tropa(indice: int)
 
@@ -107,6 +109,12 @@ const MOTIVO_DE_NENHUMA := "Escolha %d unidades"
 ## Com o resto do mínimo: "Escolha mais 1 unidade".
 const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
+## O teto de tropas (GDD §6.6): sem lugar para uma tropa, ou com menos lugares que a montagem.
+const MOTIVO_DO_TETO := "Limite de tropas atingido"
+const MOTIVO_DAS_VAGAS := "Só há lugar para mais %d"
+## Sobra lugar, mas menos que o mínimo de uma tropa.
+const MOTIVO_DO_MINIMO := "Só há lugar para %d (mínimo %d)"
+const TEXTO_DAS_TROPAS_EM_CAMPO := "Tropas em campo %d/%d"
 ## A segunda linha do Treinar tropa quando dá para comprar: para onde a tropa vai (GDD §5.1). Toda
 ## tropa comprada nasce no portão e espera ali a ordem do jogador (#233, #252).
 const DESTINO_DA_TROPA := "A tropa espera no portão"
@@ -221,6 +229,10 @@ var _origem := Origem.MONTAGEM
 var _saldo := 0
 var _tem_ultima := false
 var _custo_da_ultima := 0
+## As unidades vivas em campo e o teto delas (0: sem teto).
+var _em_campo := 0
+var _teto := 0
+var _rotulo_das_tropas_em_campo: Label
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
 var _estilo_em_destaque: StyleBox
@@ -271,7 +283,9 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 	_montar_o_cabecalho(coluna, raiz)
 	_montar_o_topo(coluna, raiz)
 	_conteudo_das_tropas = _conteudo("ConteudoTropas", coluna, raiz)
-	_titulo_da_secao("TituloDasUnidades", TITULO_DAS_UNIDADES, _conteudo_das_tropas, raiz)
+	var faixa_das_unidades := _faixa(_conteudo_das_tropas)
+	_titulo_da_secao("TituloDasUnidades", TITULO_DAS_UNIDADES, faixa_das_unidades, raiz)
+	_rotulo_das_tropas_em_campo = PecasDePainel.rotulo("TropasEmCampo", TAMANHO_DO_TITULO_DA_SECAO, faixa_das_unidades, raiz)
 	_montar_as_cartas(_conteudo_das_tropas, raiz)
 	_montar_o_titulo_da_composicao(_conteudo_das_tropas, raiz)
 	_lugares = LugaresDaMontagem.new()
@@ -294,13 +308,21 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 
 
 ## Chamado a cada quadro pela tela.
-func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int) -> void:
-	if saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima:
+func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, em_campo := 0, teto := 0) -> void:
+	if (saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima
+			or em_campo != _em_campo or teto != _teto):
+		_em_campo = em_campo
+		_teto = teto
 		_saldo = saldo_de_comida
 		_tem_ultima = tem_ultima
 		_custo_da_ultima = custo_da_ultima
 		_sujo = true
 	_atualizar_tudo()
+
+
+## Quantas unidades ainda cabem em campo.
+func _vagas_no_teto() -> int:
+	return maxi(_teto - _em_campo, 0) if _teto > 0 else TetoDeTropas.SEM_LIMITE
 
 
 func composicao() -> Composicao:
@@ -402,7 +424,7 @@ func _ao_tocar_na_carta(indice: int) -> void:
 	var entrou := false
 	# `pressed.emit()` passa por cima de botão desligado: a regra é conferida aqui também.
 	for _i in _multiplicadores[indice]:
-		if not _composicao.cabe(ficha, _saldo):
+		if not _composicao.cabe(ficha, _saldo, _vagas_no_teto()):
 			break
 		_composicao.adicionar(ficha)
 		entrou = true
@@ -454,7 +476,8 @@ func _ao_tocar_em_repetir() -> void:
 
 
 func _pode_comprar() -> bool:
-	return Composicao.cabe_no_saldo(_composicao.unidades, _saldo)
+	return (_composicao.quantidade() <= _vagas_no_teto()
+			and Composicao.cabe_no_saldo(_composicao.unidades, _saldo))
 
 
 ## O Repetir não olha o saldo: liga sempre que existe última tropa (GDD v0.11, §7.2).
@@ -470,11 +493,20 @@ func _atualizar_tudo() -> void:
 		_atualizar_a_carta(i)
 	_lugares.mostrar(_composicao.vagas())
 	PecasDePainel.atribuir(_contador, "%d / %d unidades" % [_composicao.quantidade(), Composicao.MAXIMO_DE_UNIDADES])
+	_atualizar_as_tropas_em_campo()
 	_atualizar_o_resumo()
 	_atualizar_o_comprar()
 	_botao_limpar.disabled = _composicao.quantidade() == 0
 	PecasDePainel.atribuir(_botao_repetir, "Repetir (%d)" % _custo_da_ultima if _tem_ultima else "Repetir")
 	_botao_repetir.disabled = not _pode_repetir()
+
+
+## As tropas em campo e o teto, como na barra do topo: em vermelho com o teto atingido; sem teto, some.
+func _atualizar_as_tropas_em_campo() -> void:
+	_rotulo_das_tropas_em_campo.visible = _teto > 0
+	PecasDePainel.atribuir(_rotulo_das_tropas_em_campo, TEXTO_DAS_TROPAS_EM_CAMPO % [_em_campo, _teto])
+	_rotulo_das_tropas_em_campo.add_theme_color_override("font_color",
+			BarraDoTopo.COR_DO_LIMITE if _vagas_no_teto() == 0 else COR_DO_TEXTO_DA_CARTA)
 
 
 ## Primeira linha: a ação e o preço da montagem. Segunda: o aviso do portão (montagem vazia, logo
@@ -497,7 +529,7 @@ func _atualizar_o_comprar() -> void:
 	PecasDePainel.atribuir(_acao_do_comprar, acao)
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
-	_pintar_o_comprar_sem_saldo(not pode and detalhe == MOTIVO_DO_SALDO)
+	_pintar_o_comprar_sem_saldo(not pode and (detalhe == MOTIVO_DO_SALDO or detalhe == _motivo_do_teto(quantas)))
 	_acao_do_comprar.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if not pode else Color.WHITE
 	if pode != _comprar_em_destaque:
 		_comprar_em_destaque = pode
@@ -523,9 +555,22 @@ func _pintar_o_comprar_sem_saldo(sem_saldo: bool) -> void:
 		_botao_comprar.remove_theme_stylebox_override("disabled")
 
 
-## Sem Comida para chegar ao mínimo (nem com a carta mais barata), pedir unidades seria pedir o
+## O que o teto de tropas impede agora (vazio: nada): nem o mínimo de uma tropa cabe, ou a montagem passa.
+func _motivo_do_teto(quantas: int) -> String:
+	var vagas := _vagas_no_teto()
+	if vagas == 0:
+		return MOTIVO_DO_TETO
+	if vagas < Composicao.MINIMO_DE_UNIDADES:
+		return MOTIVO_DO_MINIMO % [vagas, Composicao.MINIMO_DE_UNIDADES]
+	return MOTIVO_DAS_VAGAS % vagas if quantas > vagas else ""
+
+
+## O teto de tropas vem antes: Comida não o resolve. Sem Comida para chegar ao mínimo (nem com a carta mais barata), pedir unidades seria pedir o
 ## impossível: o motivo é a Comida. Outro motivo que o painel não conhece fica com o destino.
 func _motivo_de_nao_comprar(quantas: int) -> String:
+	var do_teto := _motivo_do_teto(quantas)
+	if do_teto != "":
+		return do_teto
 	var faltam := Composicao.MINIMO_DE_UNIDADES - quantas
 	if faltam > 0 and _composicao.custo() + faltam * _menor_custo_das_cartas() > _saldo:
 		return MOTIVO_DO_SALDO
@@ -549,7 +594,7 @@ func _menor_custo_das_cartas() -> int:
 ## Liga ou desliga a carta pelo motivo do núcleo: sem saldo é vermelha, cheia só apagada.
 func _atualizar_a_carta(indice: int) -> void:
 	var carta := _botoes_das_cartas[indice]
-	var motivo := Composicao.motivo_de_nao_caber(_composicao.unidades, _cartas[indice], _saldo)
+	var motivo := Composicao.motivo_de_nao_caber(_composicao.unidades, _cartas[indice], _saldo, _vagas_no_teto())
 	carta.disabled = motivo != &""
 	if motivo == _motivos_das_cartas[indice]:
 		return
@@ -557,7 +602,8 @@ func _atualizar_a_carta(indice: int) -> void:
 	var sem_saldo := motivo == Composicao.SEM_SALDO
 	carta.add_theme_stylebox_override("disabled",
 			_estilos_sem_saldo[indice] if sem_saldo else _estilos_cheios[indice])
-	carta.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if motivo == Composicao.CHEIA else Color.WHITE
+	var cheia := motivo == Composicao.CHEIA or motivo == Composicao.SEM_VAGA
+	carta.modulate = Color(1, 1, 1, OPACIDADE_DA_CARTA_CHEIA) if cheia else Color.WHITE
 
 
 ## Só para os testes: a tela não usa. Por que mais uma unidade da carta `indice` não entra agora: vazio,
@@ -806,6 +852,7 @@ func _montar_as_evolucoes(pai: Control, dono: Node) -> void:
 	pai.add_child(eras)
 	eras.montar(dono)
 	eras.evoluir.connect(evoluir_era.emit)
+	eras.ampliar_teto.connect(ampliar_teto.emit)
 
 
 func _faixa(pai: Control) -> HBoxContainer:
