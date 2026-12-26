@@ -32,10 +32,12 @@ const COR_DO_FUNDO_DA_VIDA := Color(0.1, 0.1, 0.1, 0.8)
 ## O rosto caído: escurecido.
 const COR_DE_CAIDO := Color(0.35, 0.35, 0.35)
 const COR_SEM_FAVOR := Color(1, 0.35, 0.3)
-## O rosto na célula da folha, em frações da altura visível a partir dos pés: o centro, acima deles,
-## e o raio do círculo.
+## O centro do rosto na célula da folha, em fração da altura visível a partir dos pés.
 const ALTURA_DO_ROSTO := 0.72
-const RAIO_DO_ROSTO := 0.22
+## Mudou em 26/12/2026, pedido do John ("esticada"): cada pixel da folha vira 4 x 4 na tela, exatos e sem
+## suavização, com a cabeça e os ombros; antes só o rosto, esticado 5,6 vezes.
+const ESCALA_DO_ROSTO := 4.0
+const DIRECAO_DO_ROSTO := DirecaoDaArte.SUDESTE
 
 var botao_do_retrato: Button
 ## O texto sobre o retrato caído: a contagem ("Volta em\n42 s") ou "Reviver\n150".
@@ -64,6 +66,7 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, dono: Node) -> void:
 	unique_name_in_owner = true
 	owner = dono
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var altura := DIAMETRO + FOLGA + ALTURA_DA_VIDA + FOLGA + ALTURA_DO_FAVOR
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	offset_left = MARGEM
@@ -150,7 +153,7 @@ func _draw() -> void:
 		var raio_na_folha := _regiao_do_rosto.size.x / 2.0
 		for i in SEGMENTOS:
 			var direcao := Vector2.from_angle(TAU * i / SEGMENTOS)
-			pontos.append(centro + direcao * (raio - ESPESSURA_DO_ARO / 2.0))
+			pontos.append(centro + direcao * _diametro_do_rosto() / 2.0)
 			uvs.append((meio + direcao * raio_na_folha) / tamanho)
 		draw_colored_polygon(pontos, cor, uvs, _folha)
 	var aro := COR_DO_ARO if not _caido or _pode_reviver else COR_DE_CAIDO
@@ -175,6 +178,15 @@ func tem_rosto() -> bool:
 	return _folha != null
 
 
+## Quantos pixels da tela cada pixel da folha ocupa no rosto (0 sem a arte).
+func escala_do_rosto() -> float:
+	return _diametro_do_rosto() / _regiao_do_rosto.size.x if _folha != null else 0.0
+
+
+static func _diametro_do_rosto() -> float:
+	return DIAMETRO - ESPESSURA_DO_ARO
+
+
 func _mostrar_o_favor(valor: int) -> void:
 	if valor == _favor_mostrado:
 		return
@@ -193,7 +205,7 @@ func _ao_tocar_no_retrato() -> void:
 	atualizar()
 
 
-## O rosto: um círculo na figura parada, de frente, da folha do herói.
+## O rosto: um círculo na figura parada, quase de frente, da folha do herói.
 func _achar_o_rosto(folhas: FolhasDasUnidades) -> void:
 	var ficha := _partida.heroi.ficha()
 	if ficha == null or folhas == null:
@@ -202,12 +214,13 @@ func _achar_o_rosto(folhas: FolhasDasUnidades) -> void:
 	if arte == null or not arte.valida():
 		return
 	var estado := AnimacaoDaUnidade.Estado.PARADO
-	_folha = arte.textura(estado, DirecaoDaArte.SUL)
+	_folha = arte.textura(estado, DIRECAO_DO_ROSTO)
 	if _folha == null:
 		return
-	var celula := arte.regiao(estado, DirecaoDaArte.SUL, 0)
-	var meio := celula.position + Vector2(arte.pes.x, arte.pes.y - arte.altura_visivel * ALTURA_DO_ROSTO)
-	var raio := arte.altura_visivel * RAIO_DO_ROSTO
+	var celula := arte.regiao(estado, DIRECAO_DO_ROSTO, 0)
+	# Em pixel inteiro, para nenhum sair cortado.
+	var meio := (celula.position + Vector2(arte.pes.x, arte.pes.y - arte.altura_visivel * ALTURA_DO_ROSTO)).round()
+	var raio := _diametro_do_rosto() / ESCALA_DO_ROSTO / 2.0
 	_regiao_do_rosto = Rect2(meio - Vector2(raio, raio), Vector2(raio, raio) * 2.0)
 
 

@@ -150,3 +150,12 @@ func test_o_retrato_sai_com_o_painel_de_baixo_aberto() -> void:
 	tela._paineis.fechar()
 	_quadro(tela)
 	assert_true(_retrato(tela).visible)
+
+
+## Pedido do John em 26/12/2026 ("a imagem do Heitor está bem estranha, esticada"): antes 26 pixels da folha
+## iam esticados 5,6 vezes, com suavização; depois, um recorte maior, em 4 vezes exatas, com o pixel nítido.
+func test_o_rosto_vai_em_escala_inteira_com_o_pixel_nitido() -> void:
+	var tela := await _montar()
+	var retrato := _retrato(tela)
+	assert_eq(retrato.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(retrato.escala_do_rosto(), 4.0)
