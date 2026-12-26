@@ -50,6 +50,8 @@ const LARGURA_DO_CASTELO := 18.0
 ##
 ## É o menor recuo: na tela em que a base dela não chega à borda de baixo (de 1920 em diante), a muralha desce até
 ## encostar nela, sem faixa de chão embaixo (`_encostar_a_muralha`; pedido do John em 26/12/2026).
+## Com arredores (#301, 26/12/2026) o corpo ainda sobe `subida_do_corpo()` a partir dessa base, e os
+## arredores enchem os lados: a conta do que o desenho cobre está em `test_castelo_no_mapa.gd`.
 const RECUO_DA_MURALHA := 9.75
 const RECUO_MAXIMO_DA_MURALHA := 11.75
 ## O corpo do castelo, para o toque e o enquadramento: a largura do desenho, a altura na proporção da
@@ -168,6 +170,11 @@ var _tamanho_da_arte := TAMANHO_DA_ARTE
 var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
 ## O sprite do castelo (nulo com a caixa de reserva) e as artes dele, fechada e aberta (nula: não abre).
 var _muralha: Sprite3D
+## Os arredores do castelo (#301): o sprite em volta do corpo, com os lados e a faixa abaixo do pé do
+## portão (nulo sem `CenarioPintado.artes_dos_arredores_do_castelo`), e quantas linhas de arte o corpo sobe
+## por causa deles (0 sem arredores).
+var _arredores: Sprite3D
+var _base_dos_arredores := 0
 ## O recuo em uso nesta tela: `RECUO_DA_MURALHA` ou mais.
 var _recuo_da_muralha := RECUO_DA_MURALHA
 var _arte_fechada: Texture2D
@@ -283,13 +290,17 @@ func enquadrar(area: Rect2, altura_maxima := INF) -> void:
 	_encostar_a_muralha()
 
 
-## A base da muralha na borda de baixo da tela, com a etiqueta e a caixa do toque; entre o recuo mínimo e o máximo.
+## A base do desenho do castelo na borda de baixo da tela, com a etiqueta e a caixa do toque; entre o recuo
+## mínimo e o máximo. Com arredores, quem encosta na borda é a última linha deles, e o corpo fica em cima
+## da faixa de baixo (`subida_do_corpo`).
 func _encostar_a_muralha() -> void:
 	var na_borda := _no_chao(Vector2(na_tela(_fase.portao).x, camera.get_viewport().get_visible_rect().size.y))
 	_recuo_da_muralha = clampf(na_borda.y - _fase.portao.y, RECUO_DA_MURALHA, RECUO_MAXIMO_DA_MURALHA)
 	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
 	if _muralha != null:
 		_muralha.position = base
+	if _arredores != null:
+		_arredores.position = base
 	etiqueta_do_castelo.position = base
 
 
@@ -453,7 +464,9 @@ func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
 	return area_do_castelo_na_tela().has_point(ponto_da_tela)
 
 
-## O retângulo, na tela, que envolve o corpo do castelo (base e topo).
+## O retângulo, na tela, que envolve o corpo do castelo (base e topo). É a caixa de sempre, do chão para
+## cima: com arredores, pega também a faixa deles abaixo do portão e deixa de fora o alto do corpo, que
+## subiu (`subida_do_corpo`), para não crescer sobre o gramado onde as tropas esperam.
 func area_do_castelo_na_tela() -> Rect2:
 	var primeiro := true
 	var retangulo := Rect2()
@@ -466,11 +479,11 @@ func area_do_castelo_na_tela() -> Rect2:
 	return retangulo
 
 
-## O retângulo, na tela, do desenho da muralha (o sprite inteiro, com o transparente): o sprite fica
-## virado para a câmera, da base (no chão, no meio) para cima, com a largura do castelo e a altura na
-## proporção da arte em uso.
+## O retângulo, na tela, do desenho da muralha (o sprite do corpo inteiro, com o transparente): o sprite
+## fica virado para a câmera, da base (no chão, no meio, subida a base dos arredores) para cima, com a
+## largura do castelo e a altura na proporção da arte em uso.
 func area_da_muralha_na_tela() -> Rect2:
-	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha) + camera.global_basis.y * subida_do_corpo()
 	var meia := camera.global_basis.x * LARGURA_DO_CASTELO / 2.0
 	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * _tamanho_da_arte.y / _tamanho_da_arte.x
 	var area := Rect2(camera.unproject_position(base - meia), Vector2.ZERO)
@@ -489,10 +502,32 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 	return cortes[0] if not cortes.is_empty() else PackedVector2Array()
 
 
+## O retângulo, na tela, do desenho dos arredores do castelo (o sprite inteiro, com o transparente): da
+## última linha, no chão, para cima. Sem arredores, um retângulo vazio na base da muralha.
+func area_dos_arredores_na_tela() -> Rect2:
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
+	var area := Rect2(camera.unproject_position(base), Vector2.ZERO)
+	if _arredores == null:
+		return area
+	var tamanho := Vector2(_arredores.texture.get_size()) * _arredores.pixel_size
+	var meia := camera.global_basis.x * tamanho.x / 2.0
+	var alto := camera.global_basis.y * tamanho.y
+	for ponto in [base - meia, base + meia, base - meia + alto, base + meia + alto]:
+		area = area.expand(camera.unproject_position(ponto))
+	return area
+
+
 ## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
 ## cima da câmera, a partir da base da muralha (na arte de sempre, sem cenário: 18 / 274 · (88 - 36)).
+## Com arredores, a base da muralha fica `subida_do_corpo()` acima do chão, e a etiqueta sobe junto.
 func altura_da_etiqueta() -> float:
 	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
+
+
+## Quanto o corpo do castelo sobe, em u ao longo do eixo de cima da câmera, por causa dos arredores: a
+## base deles (as linhas abaixo do pé do portão) no pixel do corpo. Sem arredores, 0.
+func subida_do_corpo() -> float:
+	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * _base_dos_arredores
 
 
 ## O retângulo, na tela, do texto da etiqueta `Castelo` (a mesma conta dos números das tropas).
@@ -577,6 +612,8 @@ func _montar_castelo(fase: FichaFase) -> void:
 	_tamanho_da_arte = TAMANHO_DA_ARTE
 	_linha_da_etiqueta = LINHA_DA_ETIQUETA_NA_ARTE
 	_muralha = null
+	_arredores = null
+	_base_dos_arredores = 0
 	_arte_aberta = null
 	portao_aberto = false
 	_era_desenhada = 1
@@ -589,18 +626,32 @@ func _montar_castelo(fase: FichaFase) -> void:
 		textura = load(arte_do_castelo) as Texture2D
 	if textura != null:
 		_tamanho_da_arte = Vector2(textura.get_size())
+	# Os arredores são feitos para o corpo do cenário: com a arte de reserva, não entram.
+	var arte_dos_arredores: Texture2D = null
+	if _cenario != null and _cenario.arte_do_castelo != null:
+		arte_dos_arredores = _arte_dos_arredores(1)
+	if arte_dos_arredores != null:
+		_base_dos_arredores = _cenario.base_dos_arredores_do_castelo
 	_montar_a_etiqueta(fase)
 	if textura != null:
 		var muralha := Sprite3D.new()
 		muralha.name = "Castelo"
 		muralha.texture = textura
 		PecaDeArte.configurar(muralha)
-		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
+		muralha.offset = Vector2(-textura.get_width() / 2.0, _base_dos_arredores)
 		muralha.pixel_size = LARGURA_DO_CASTELO / textura.get_width()
 		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 		add_child(muralha)
 		_muralha = muralha
 		_arte_fechada = textura
+		if arte_dos_arredores != null:
+			_arredores = Sprite3D.new()
+			_arredores.name = "ArredoresDoCastelo"
+			PecaDeArte.configurar(_arredores)
+			_arredores.pixel_size = muralha.pixel_size
+			_arredores.position = muralha.position
+			add_child(_arredores)
+			_desenhar_os_arredores(arte_dos_arredores)
 		return
 	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
 	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
@@ -620,7 +671,7 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.font_size = DesenhoDeTropas.TAMANHO_DA_FONTE
 	etiqueta_do_castelo.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
 	etiqueta_do_castelo.outline_size = DesenhoDeTropas.CONTORNO
-	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
+	etiqueta_do_castelo.offset = Vector2(0, (altura_da_etiqueta() + subida_do_corpo()) / DesenhoDeTropas.TAMANHO_DO_PIXEL)
 	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 	add_child(etiqueta_do_castelo)
 	# Logo abaixo da etiqueta: acima dela ficam as tropas paradas no portão.
@@ -655,6 +706,7 @@ func era_desenhada() -> int:
 ## A muralha troca de desenho quando a era do castelo muda (`Castelo.era`: durante a obra vale a era
 ## antiga). A arte fechada e a aberta são as da era (`_arte_da_era`), e a textura respeita o portão aberto.
 ## A etiqueta, o toque e o enquadramento continuam os da arte da era 1 (`_tamanho_da_arte` não muda).
+## Os arredores trocam junto, para a peça da mesma era (o vão dela é do tamanho do corpo dessa era).
 ## Só grava quando a era muda. Sem cenário pintado, sem muralha em sprite ou sem artes de era: não faz nada.
 func atualizar_era(era: int) -> void:
 	if _muralha == null or _cenario == null or era == _era_desenhada:
@@ -662,17 +714,38 @@ func atualizar_era(era: int) -> void:
 	if _cenario.artes_do_castelo_das_eras.is_empty() and _cenario.artes_do_castelo_aberto_das_eras.is_empty():
 		return
 	_era_desenhada = era
+	if _arredores != null:
+		_desenhar_os_arredores(_arte_dos_arredores(era))
 	_arte_fechada = _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
 	_arte_aberta = _arte_da_era(_cenario.arte_do_castelo_aberto, _cenario.artes_do_castelo_aberto_das_eras, era)
 	_desenhar_a_muralha(_arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada)
 
 
-## Põe `arte` na muralha, centrada na largura dela e com a base no chão. As artes das eras são maiores
-## que a da era 1 (#301) e o tamanho do pixel não muda (é o da era 1, dado em `_montar_castelo`): com a
-## arte centrada, o miolo (o arco do portão) cai sempre no mesmo lugar e só os lados crescem.
+## Põe `arte` na muralha, centrada na largura dela e com a base no chão (com arredores, em cima da base
+## deles). As artes das eras são maiores que a da era 1 (#301) e o tamanho do pixel não muda (é o da era
+## 1, dado em `_montar_castelo`): com a arte centrada, o miolo (o arco do portão) cai sempre no mesmo
+## lugar e só os lados crescem.
 func _desenhar_a_muralha(arte: Texture2D) -> void:
 	_muralha.texture = arte
-	_muralha.offset = Vector2(-arte.get_width() / 2.0, 0)
+	_muralha.offset = Vector2(-arte.get_width() / 2.0, _base_dos_arredores)
+
+
+## Põe `arte` nos arredores, centrada na largura dela e com a última linha no chão.
+func _desenhar_os_arredores(arte: Texture2D) -> void:
+	_arredores.texture = arte
+	_arredores.offset = Vector2(-arte.get_width() / 2.0, 0)
+
+
+## A peça dos arredores da `era` (a partir de 1): a da era, ou a da anterior que existir. Nula sem
+## cenário pintado ou sem peças.
+func _arte_dos_arredores(era: int) -> Texture2D:
+	if _cenario == null:
+		return null
+	var pecas := _cenario.artes_dos_arredores_do_castelo
+	for posicao in range(mini(era - 1, pecas.size() - 1), -1, -1):
+		if pecas[posicao] != null:
+			return pecas[posicao]
+	return null
 
 
 ## A arte fechada do castelo na `era`, como o mapa a desenha (nula sem cenário pintado): a aba Evoluir

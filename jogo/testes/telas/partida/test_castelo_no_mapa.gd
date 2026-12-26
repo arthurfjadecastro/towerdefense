@@ -324,7 +324,9 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	# depois na borda de baixo da tela.
 	assert_almost_eq(tela.vista.camera.unproject_position(etiqueta.position).y, 1920.0, 1.0)
 	assert_gte(etiqueta.position.z, portao.y + VistaDoMapa.RECUO_DA_MURALHA)
-	assert_eq(etiqueta.offset, Vector2(0, tela.vista.altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL))
+	# Mudou em 26/12/2026, pedido do John (#301, o castelo de ponta a ponta): a etiqueta sobe com o corpo, que
+	# fica em cima da faixa de baixo dos arredores; sem arredores a subida é 0, como antes.
+	assert_eq(etiqueta.offset, Vector2(0, (tela.vista.altura_da_etiqueta() + tela.vista.subida_do_corpo()) / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 	var area := tela.vista.area_da_etiqueta_do_castelo_na_tela()
 	var castelo := tela.vista.area_do_castelo_na_tela()
 	assert_true(castelo.encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
@@ -413,17 +415,23 @@ func _imagem(textura: Texture2D) -> Image:
 
 ## Quantos pixels da tela, dentro de `area`, mostram um pixel opaco da arte do castelo (o desenho é um
 ## retângulo virado para a câmera, então cada ponto dele cai num pixel da arte por regra de três).
+## Conta o corpo e, se houver, os arredores (#301, 26/12/2026: o castelo de ponta a ponta).
 func _pixels_opacos_do_castelo(tela: TelaPartida, area: Rect2) -> int:
-	var arte := _imagem((tela.vista.get_node("Castelo") as Sprite3D).texture)
-	var muralha := tela.vista.area_da_muralha_na_tela()
-	var corte := area.intersection(muralha)
-	if corte.size.x <= 0.0 or corte.size.y <= 0.0:
-		return 0
+	var pecas := [[_imagem((tela.vista.get_node("Castelo") as Sprite3D).texture), tela.vista.area_da_muralha_na_tela()]]
+	var arredores := tela.vista.get_node_or_null("ArredoresDoCastelo") as Sprite3D
+	if arredores != null:
+		pecas.append([_imagem(arredores.texture), tela.vista.area_dos_arredores_na_tela()])
 	var opacos := 0
-	for y in range(floori(corte.position.y), ceili(corte.end.y)):
-		for x in range(floori(corte.position.x), ceili(corte.end.x)):
-			if _opaco(arte, muralha, Vector2(x + 0.5, y + 0.5)):
-				opacos += 1
+	for peca in pecas:
+		var arte: Image = peca[0]
+		var na_tela: Rect2 = peca[1]
+		var corte := area.intersection(na_tela)
+		if corte.size.x <= 0.0 or corte.size.y <= 0.0:
+			continue
+		for y in range(floori(corte.position.y), ceili(corte.end.y)):
+			for x in range(floori(corte.position.x), ceili(corte.end.x)):
+				if _opaco(arte, na_tela, Vector2(x + 0.5, y + 0.5)):
+					opacos += 1
 	return opacos
 
 
@@ -952,10 +960,14 @@ func test_o_portao_do_castelo_abre_quando_a_tropa_sai_e_fecha_quando_ela_se_afas
 
 
 ## Pedido do John em 26/12/2026: nenhuma faixa de chão embaixo do castelo, em nenhuma tela.
+## Mudou em 26/12/2026, pedido do John (#301, o castelo de ponta a ponta): o desenho que encosta na borda é
+## o do castelo inteiro, o corpo ou os arredores dele; antes, só o corpo (a muralha), que agora fica em cima
+## da faixa de baixo dos arredores.
 func test_a_base_do_castelo_encosta_na_borda_de_baixo_da_tela() -> void:
 	for altura in [1440, 1920, 2160, 2340, 2520, 3000]:
 		var tela := await _montar(altura, true)
-		assert_gte(tela.vista.area_da_muralha_na_tela().end.y, altura - 1.0, "o desenho em %d" % altura)
+		var base_do_desenho := maxf(tela.vista.area_da_muralha_na_tela().end.y, tela.vista.area_dos_arredores_na_tela().end.y)
+		assert_gte(base_do_desenho, altura - 1.0, "o desenho em %d" % altura)
 		assert_gte(tela.vista.area_do_castelo_na_tela().end.y, altura - 1.0, "o toque em %d" % altura)
 
 

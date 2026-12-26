@@ -375,7 +375,11 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	assert_same(castelo.texture, vista.cenario.arte_do_castelo)
 	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), VistaDoMapa.LARGURA_DO_CASTELO, 0.001)
 	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), ALTURA_DO_CASTELO_DESENHADO, 0.01)
-	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, 0), "a base na última linha, no meio")
+	# Mudou em 26/12/2026, pedido do John (#301, o castelo de ponta a ponta): a base do corpo fica em cima da
+	# faixa de baixo dos arredores (22 linhas na praia), e a etiqueta sobe junto; antes, no chão (0).
+	var base := vista.cenario.base_dos_arredores_do_castelo
+	assert_eq(base, 22)
+	assert_eq(castelo.offset, Vector2(-castelo.texture.get_width() / 2.0, base), "a base em cima dos arredores, no meio")
 	assert_false(castelo.centered)
 	assert_eq(castelo.position, Vector3(fase.portao.x, 0, castelo.position.z))
 	assert_gte(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA, "no recuo mínimo ou mais abaixo")
@@ -384,7 +388,7 @@ func test_com_cenario_o_castelo_e_a_arte_do_cenario_com_18_de_largura_e_a_altura
 	var altura := VistaDoMapa.LARGURA_DO_CASTELO / castelo.texture.get_width() \
 			* (castelo.texture.get_height() - LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
 	assert_almost_eq(vista.altura_da_etiqueta(), altura, 0.0001, "a etiqueta na linha %d de 88" % LINHA_DA_ETIQUETA_NO_CASTELO_DA_PRAIA)
-	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, altura / DesenhoDeTropas.TAMANHO_DO_PIXEL))
+	assert_eq(vista.etiqueta_do_castelo.offset, Vector2(0, (altura + castelo.pixel_size * base) / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 
 
 ## Os dados da arte do castelo moram no cenário, em linhas e colunas inteiras da arte: a linha da

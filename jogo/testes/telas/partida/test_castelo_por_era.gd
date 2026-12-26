@@ -203,22 +203,27 @@ func test_as_artes_das_eras_crescem_so_pelos_lados_do_miolo() -> void:
 
 ## A arte maior não muda o tamanho do pixel nem tira o portão do lugar: o sprite continua com o pixel da
 ## era 1 e fica centrado na largura da arte em uso, com a base no chão. A etiqueta fica na mesma linha.
+## Mudou em 26/12/2026, pedido do John (#301, o castelo de ponta a ponta): a base do corpo fica em cima da
+## faixa de baixo dos arredores (`CenarioPintado.base_dos_arredores_do_castelo`, 22 linhas na praia), em
+## toda era; antes, no chão (0).
 func test_a_arte_maior_da_era_fica_centrada_com_o_pixel_da_era_1() -> void:
 	var vista := _vista_com(null)
 	var muralha := vista.get_node("Castelo") as Sprite3D
+	var base := vista.cenario.base_dos_arredores_do_castelo
+	assert_eq(base, 22)
 	var pixel := muralha.pixel_size
 	var etiqueta := vista.altura_da_etiqueta()
-	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), "era 1")
+	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, base), "era 1")
 	for era in [2, 3, 1]:
 		vista.atualizar_era(era)
 		var rotulo := "era %d" % era
 		assert_almost_eq(muralha.pixel_size, pixel, 0.000001, rotulo + ": o pixel é o da era 1")
-		assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), rotulo + ": centrada, base no chão")
+		assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, base), rotulo + ": centrada, base em cima dos arredores")
 		assert_almost_eq(vista.altura_da_etiqueta(), etiqueta, 0.000001, rotulo + ": a etiqueta não sai do lugar")
 	vista.atualizar_era(3)
 	vista.portao_aberto = true
 	vista.atualizar_era(2)
-	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, 0), "aberta, na era 2")
+	assert_eq(muralha.offset, Vector2(-muralha.texture.get_width() / 2.0, base), "aberta, na era 2")
 
 
 func test_cenario_sem_artes_de_era_nao_troca_nada_e_nao_da_erro() -> void:
