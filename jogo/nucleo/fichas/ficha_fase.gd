@@ -40,6 +40,10 @@ extends Resource
 ## arredondada ao inteiro mais próximo. 0: sem aumento. O Ouro do abate não muda.
 @export var primeira_onda_do_aumento_de_comida: int = 0
 @export var aumento_de_comida_por_onda: float = 0.0
+## A vantagem entre tropas (`Vantagem`, GDD §7.5): por quanto se multiplica o ataque contra quem se vence e contra quem
+## vence. O `Catalogo` os traz de `dados/balanceamento.tres`; 1 nos dois: sem vantagem.
+@export var dano_com_vantagem: float = 1.0
+@export var dano_com_desvantagem: float = 1.0
 ## Fração máxima do que a onda rende em abates, paga ao antecipá-la (GDD §4.3).
 @export var extra_da_antecipacao: float
 ## O herói (#277): a ficha dele (sem ficha, a fase não tem herói), o Favor no começo e a renda por

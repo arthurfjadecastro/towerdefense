@@ -87,7 +87,9 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 			if alvo == null:
 				continue
 			var ficha := unidade.ficha
-			projeteis.lancar(unidade.pos, alvo.id, ficha.ataque, Fonte.de_unidade(ficha), ficha.velocidade_do_projetil)
+			# O alvo da flecha não muda no voo: a vantagem já vai no ataque dela.
+			var ataque := ficha.ataque * Vantagem.no_dano(_fase, ficha, alvo.ficha)
+			projeteis.lancar(unidade.pos, alvo.id, ataque, Fonte.de_unidade(ficha), ficha.velocidade_do_projetil)
 			unidade.espera = Relogio.passos_de(ficha.intervalo)
 	for inimigo in inimigos:
 		if inimigo.mira == 0:
@@ -98,7 +100,8 @@ func disparar(tropas: Tropas, inimigos: Array[Inimigo], projeteis: Projeteis, in
 		if unidade == null or inimigo.espera != 0:
 			continue
 		var ficha := inimigo.ficha
-		projeteis.lancar_em_unidade(_mapa.ponto_do(inimigo), unidade.id, inimigo.ataque, ficha.linha, ficha.velocidade_do_projetil, inimigo.id, inimigo.rota)
+		var ataque := inimigo.ataque * Vantagem.no_dano(_fase, ficha, unidade.ficha)
+		projeteis.lancar_em_unidade(_mapa.ponto_do(inimigo), unidade.id, ataque, ficha.linha, ficha.velocidade_do_projetil, inimigo.id, inimigo.rota)
 		inimigo.espera = Relogio.passos_de(ficha.intervalo)
 
 

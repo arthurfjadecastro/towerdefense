@@ -64,6 +64,14 @@ const ALTURA_DA_FAIXA_DA_CARTA := 46
 const TAMANHO_DO_EMBLEMA := 38
 ## Mudou em 20/12/2026, pedido do John: de 80 para 128, o retrato inteiro (128 px, em tamanho real).
 const TAMANHO_DA_IMAGEM_DA_CARTA := 128
+## À esquerda do retrato, quem a tropa vence e de quem ela perde (GDD §7.5, pedido do John em 26/12/2026): a palavra e o
+## emblema do tipo, um par em cima do outro, no espaço livre ao lado da imagem.
+const TEXTO_DE_VENCER := "Vence"
+const TEXTO_DE_PERDER := "Perde"
+const TAMANHO_DO_TEXTO_DA_VANTAGEM := 24
+const LADO_DO_EMBLEMA_DA_VANTAGEM := 34
+const COR_DE_VENCER := Color(0.55, 0.9, 0.45)
+const COR_DE_PERDER := Color(1.0, 0.5, 0.44)
 ## Pixels da arte em volta da figura, no recorte da imagem da carta.
 const FOLGA_DA_IMAGEM := 2
 ## Mudou em 19/12/2026, pedido do John (#300): de 24 para 32, o tamanho da arte dos ícones, que entra uma
@@ -1108,6 +1116,7 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 		imagem.clip_contents = true
 	coluna.add_child(imagem)
 	_imagens_das_cartas.append(imagem)
+	_montar_a_vantagem(ficha.linha, imagem)
 	# Os quatro status, um em cada quarto.
 	var status := HBoxContainer.new()
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1155,6 +1164,28 @@ func _carta(indice: int, pai: Control, dono: Node) -> Button:
 	_evolucoes_das_cartas.append(evolucao)
 	carta.pressed.connect(_ao_tocar_na_carta.bind(indice))
 	return carta
+
+
+## Linha sem emblema (fora do triângulo): sem a coluna.
+func _montar_a_vantagem(linha: FichaUnidade.Linha, imagem: Control) -> void:
+	if not EMBLEMAS.has(linha):
+		return
+	var coluna := VBoxContainer.new()
+	coluna.name = "VantagemDaCarta"
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.alignment = BoxContainer.ALIGNMENT_CENTER
+	coluna.add_theme_constant_override("separation", -4)
+	imagem.add_child(coluna)
+	coluna.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	for par: Array in [[TEXTO_DE_VENCER, COR_DE_VENCER, Vantagem.vence(linha)], [TEXTO_DE_PERDER, COR_DE_PERDER, Vantagem.perde_de(linha)]]:
+		var texto := _rotulo_de_dentro(par[0], TAMANHO_DO_TEXTO_DA_VANTAGEM, coluna)
+		texto.autowrap_mode = TextServer.AUTOWRAP_OFF
+		texto.text = par[0]
+		texto.add_theme_color_override("font_color", par[1])
+		var emblema := IconeDaCarta.new(EMBLEMAS[par[2]], LADO_DO_EMBLEMA_DA_VANTAGEM, (CORES_DOS_TIPOS[par[2]] as Color))
+		emblema.name = "%s%d" % [par[0], par[2]]
+		emblema.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		coluna.add_child(emblema)
 
 
 ## O multiplicador da carta `indice` (#280): − ×N +, em fila, à esquerda. Os botões têm a altura da seta de

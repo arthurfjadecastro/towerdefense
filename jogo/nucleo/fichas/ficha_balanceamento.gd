@@ -23,6 +23,11 @@ extends Resource
 ## Sobre o custo em Comida.
 @export var custo_das_tropas := 1.0
 
+@export_group("Vantagem entre tropas")
+## Sobre o ataque contra a linha que se vence e contra a que vence (GDD §7.5), dos dois lados.
+@export var dano_com_vantagem := 1.0
+@export var dano_com_desvantagem := 1.0
+
 @export_group("Torre")
 ## Sobre o ataque por flecha, em todos os níveis.
 @export var ataque_da_torre := 1.0

@@ -84,6 +84,8 @@ static func _torre_pronta(caminho: String) -> FichaTorre:
 
 static func _fase_pronta(base: FichaFase) -> FichaFase:
 	var pronta := base.duplicate() as FichaFase
+	pronta.dano_com_vantagem = balanceamento().dano_com_vantagem
+	pronta.dano_com_desvantagem = balanceamento().dano_com_desvantagem
 	pronta.torre = _torre_pronta(base.torre.resource_path)
 	var outras: Array[FichaTorre] = []
 	for outra in base.outras_torres:

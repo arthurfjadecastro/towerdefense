@@ -93,7 +93,7 @@ O MVP testa o núcleo: movimentação, disposição do mapa e das torres, funcio
 
 ### 3.3 O que fica fora
 
-Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes e elites; ramificações finais de tropa e torre; tipos de torre além da flecha e da catapulta; tipos de dano e vantagem entre tropas; formação e postura; espectros de reforço; Tecnologias do castelo; campanha, mapa de campanha, fases livres; baús; pontos de herói; tela de preparação e formações; gasto de estrelas e tela de Melhorias; XP do jogador; cartas, diamantes, loja e monetização; filme e cutscenes; arquitetura online; som e música.
+Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes e elites; ramificações finais de tropa e torre; tipos de torre além da flecha e da catapulta; tipos de dano; formação e postura; espectros de reforço; Tecnologias do castelo; campanha, mapa de campanha, fases livres; baús; pontos de herói; tela de preparação e formações; gasto de estrelas e tela de Melhorias; XP do jogador; cartas, diamantes, loja e monetização; filme e cutscenes; arquitetura online; som e música.
 
 ### 3.4 Pendências que bloqueiam o MVP
 
@@ -364,7 +364,9 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 | Cavalaria  | Reação rápida    | Mais cara, mais vida, um pouco mais de status e maior velocidade         |
 | Arqueiros  | Dano à distância | Baratos e frágeis, raio maior que o do corpo a corpo, ficam atrás        |
 
-No MVP, as unidades se comparam só por status (vida, ataque, defesa). Tipos de dano e vantagem entre tropas ficam para depois (20.2).
+Vantagem entre tropas (decisão do John em 26/12/2026): infantaria vence cavalaria, cavalaria vence arqueiro e arqueiro vence infantaria. O ataque vale +50% contra o tipo que se vence e −40% contra o que vence. Vale para os dois lados, em golpes e flechas. Heitor, Aquiles e as torres ficam de fora, batendo e apanhando. A carta da tropa mostra quem ela vence e de quem perde, com o emblema do tipo.
+
+Tipos de dano ficam para depois (20.2).
 
 ### 7.6 Capacidade de bloqueio
 
@@ -661,7 +663,7 @@ Regras comuns a tropas, heróis, torres e inimigos. O inimigo sempre segue a rot
 
 ### 11.6 Fórmula de dano
 
-Dano = ataque × 100 ÷ (100 + defesa). Defesa 100 corta o dano pela metade, e a defesa nunca zera o dano. Cálculo em ponto flutuante, com arredondamento só na exibição, e dano mínimo 1.
+Dano = ataque × 100 ÷ (100 + defesa). Defesa 100 corta o dano pela metade, e a defesa nunca zera o dano. A vantagem entre tropas (7.5) multiplica o ataque antes da defesa. Cálculo em ponto flutuante, com arredondamento só na exibição, e dano mínimo 1.
 
 A escala de números (vida, ataque, defesa e raios) é a do Marco 1. Meta de tempo para matar: seção 7.8.
 
@@ -991,7 +993,7 @@ As que bloqueiam o MVP estão na seção 3.4.
 - Tecnologias do castelo: opções, custos e dano (6.6).
 - Opções da árvore de atributos dos heróis (9.3).
 - Conteúdo e números dos baús (16.6).
-- Regra de vantagem entre tropas e tipos de dano: depois que o elenco de tropas fechar (proposta na seção 21).
+- Regra de tipos de dano: depois que o elenco de tropas fechar.
 - Monetização: estudo de mercado e preços.
 
 ### 20.3 Técnicas (Arthur)
@@ -1027,7 +1029,6 @@ Sugestões e propostas guardadas para avaliar depois. Nada aqui é regra do jogo
 - Evolução que cura: ao evoluir uma tropa, as unidades em campo recuperam toda a vida, como no Kingdom Rush.
 - Troca de Ouro por Comida, só se o teste mostrar jogadores travados com Ouro parado.
 - Favor no jogo completo: além da renda por tempo, 50% do Ouro de cada abate vira Favor, e o Favor também paga poder divino e criatura.
-- Vantagem entre tropas: triângulo com +25% de dano para quem tem vantagem e −15% para quem está em desvantagem, valendo para os dois lados e mostrado por ícone na tropa.
 - Resistência a magia ou a elemento nas tropas inimigas, a partir do muro do acampamento.
 - Habilidade do Heitor: o brado da vitória, em que as tropas próximas ganham ataque e defesa, como exemplo para o arquivo de habilidades.
 

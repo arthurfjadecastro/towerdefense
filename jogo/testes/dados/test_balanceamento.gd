@@ -12,7 +12,7 @@ func test_sem_ajuste_todo_multiplicador_e_1() -> void:
 	var b := FichaBalanceamento.new()
 	for nome in ["vida_dos_inimigos", "ataque_dos_inimigos", "defesa_dos_inimigos", "comida_do_abate", "ouro_do_abate",
 			"vida_das_tropas", "ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
-			"ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
+			"dano_com_vantagem", "dano_com_desvantagem", "ataque_da_torre", "raio_da_torre", "custo_da_torre"]:
 		assert_eq(b.get(nome), 1.0, nome)
 	assert_eq(b.minimo_de_unidades_por_tropa, 2)
 	assert_eq(b.maximo_de_unidades_por_tropa, 10)

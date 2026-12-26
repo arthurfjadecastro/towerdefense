@@ -1462,3 +1462,25 @@ func test_o_painel_nao_muda_de_altura_com_o_multiplicador() -> void:
 	await wait_process_frames(2)
 	assert_eq(_painel.get_global_rect().size.y, antes)
 	assert_eq(_no("Carta0").get_global_rect().size.y, float(PainelDoCastelo.ALTURA_DA_CARTA))
+
+
+## A vantagem entre tropas na carta (pedido do John em 26/12/2026; GDD §7.5): quem ela vence e de quem perde, ao lado do
+## retrato, sem cobri-lo e sem pegar o toque.
+func test_a_carta_diz_quem_a_tropa_vence_e_de_quem_perde() -> void:
+	var painel := PainelDoCastelo.new()
+	add_child_autofree(painel)
+	var fichas: Array[FichaUnidade] = [Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]
+	painel.montar(fichas)
+	painel.size.x = 990.0
+	await wait_process_frames(2)
+	for i in fichas.size():
+		var coluna: Control = painel._imagens_das_cartas[i].get_node("VantagemDaCarta")
+		var linha := fichas[i].linha
+		var nomes := coluna.get_children().map(func(no: Node) -> String: return no.text if no is Label else str(no.name))
+		assert_eq(nomes, ["Vence", "Vence%d" % Vantagem.vence(linha), "Perde", "Perde%d" % Vantagem.perde_de(linha)])
+		assert_eq((coluna.get_child(1) as IconeDaCarta).forma, PainelDoCastelo.EMBLEMAS[Vantagem.vence(linha)])
+		assert_eq((coluna.get_child(3) as IconeDaCarta).forma, PainelDoCastelo.EMBLEMAS[Vantagem.perde_de(linha)])
+		var imagem := painel._imagens_das_cartas[i].get_global_rect()
+		var retrato := Rect2(imagem.get_center() - Vector2(64, 64), Vector2(128, 128))
+		assert_false(coluna.get_global_rect().intersects(retrato), "não cobre o retrato")
+		assert_eq(coluna.mouse_filter, Control.MOUSE_FILTER_IGNORE)
