@@ -7,6 +7,9 @@
 [ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_era_2_aberto.png" id="11_era2a"]
 [ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_era_3.png" id="12_era3"]
 [ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_era_3_aberto.png" id="13_era3a"]
+[ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_arredores.png" id="14_arr1"]
+[ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_era_2_arredores.png" id="15_arr2"]
+[ext_resource type="Texture2D" path="res://arte/castelo/troia_castelo_era_3_arredores.png" id="16_arr3"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/chao.png" id="2_8bc2c"]
 [ext_resource type="Texture2D" path="res://arte/cenarios/praia_de_troia/disco_do_ponto_de_torre.png" id="2_ov3vl"]
 [ext_resource type="Script" path="res://telas/partida/enfeite_do_cenario.gd" id="3_gy3s4"]
@@ -35,6 +38,8 @@ artes_do_castelo_aberto_das_eras = Array[Texture2D]([ExtResource("11_era2a"), Ex
 linha_da_etiqueta_no_castelo = 36
 portao_no_castelo = Rect2i(119, 45, 42, 43)
 miolo_do_castelo = Vector2i(58, 226)
+artes_dos_arredores_do_castelo = Array[Texture2D]([ExtResource("14_arr1"), ExtResource("15_arr2"), ExtResource("16_arr3")])
+base_dos_arredores_do_castelo = 22
 arte_do_disco = ExtResource("2_ov3vl")
 diametro_do_disco = 3.0
 enfeites = Array[ExtResource("3_gy3s4")]([SubResource("Resource_ov3vl")])

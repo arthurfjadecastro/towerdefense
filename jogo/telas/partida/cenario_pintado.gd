@@ -44,6 +44,14 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## a moldura do arco, até a base. Nenhum enfeite pode cobri-lo (o teste dos enfeites lê daqui), e só nele
 ## a arte aberta de cada era difere da fechada (com a arte da era centrada e colada embaixo).
 @export var portao_no_castelo: Rect2i
+## Os arredores do castelo (#301, pedido do John em 26/12/2026): o castelo de ponta a ponta da tela, com
+## torres e telhados em volta do corpo. Uma peça por era, a partir da era 1, desenhada em volta de
+## `arte_do_castelo` (o corpo) com o mesmo pixel, centrada e com a última linha no chão: os lados e a
+## faixa abaixo do pé do portão. O retângulo do corpo fica vazio na peça. Lista vazia: sem arredores, o
+## corpo fica com a base no chão. Posição que falta: a da era anterior que existir.
+@export var artes_dos_arredores_do_castelo: Array[Texture2D] = []
+## Quantas linhas das peças dos arredores ficam abaixo do pé do portão: com arredores, o corpo sobe isso.
+@export var base_dos_arredores_do_castelo: int
 
 @export_group("Pontos de torre")
 ## O disco de cada ponto de torre: deitado no chão, centrado no ponto da ficha (a pintura não tem os
