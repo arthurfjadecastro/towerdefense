@@ -95,7 +95,7 @@ func test_o_treinar_tem_a_comida_depois_do_preco() -> void:
 func test_o_evoluir_da_era_so_tem_a_moeda_com_preco() -> void:
 	var tela := await _montar()
 	var botao := _botao(tela, "BotaoEvoluirEra")
-	assert_string_contains(botao.text, "de Ouro")
+	assert_string_contains(botao.text, "Evoluir · ")
 	assert_eq(botao.icon, _ouro())
 	var painel := tela.get_node("%PainelDoCastelo") as PainelDoCastelo
 	var eras := tela.partida.fase.eras

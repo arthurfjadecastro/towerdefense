@@ -146,6 +146,7 @@ func test_a_divisa_e_a_borda_seguem_o_nivel() -> void:
 
 
 func test_trocar_as_cartas_mostra_os_numeros_novos_e_atualiza_a_montagem() -> void:
+	preload("res://testes/apoio/montagem_pela_tela.gd").uma_por_toque(_painel)
 	MontagemPelaTelaLocal.tocar(_painel, 0, 2)
 	var evoluida := _evoluida(_fichas[0], 115.0, 11.5, 84)
 	var novas := Fabrica.lista([evoluida, _fichas[1], _fichas[2]])

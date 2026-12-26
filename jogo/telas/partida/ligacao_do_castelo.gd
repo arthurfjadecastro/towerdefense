@@ -94,8 +94,8 @@ func _mostrar_as_eras() -> void:
 	var castelo := _partida.castelo
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
 	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
-	painel.eras.mostrar_o_teto(TetoDeTropas.eras_com_ampliacao(_partida.fase), _partida.teto.compradas,
-			_partida.recusa_de_ampliar_teto_de_tropas())
+	painel.eras.mostrar_o_teto(_partida.fase.teto_de_tropas, TetoDeTropas.eras_com_ampliacao(_partida.fase),
+			_partida.teto.compradas, _partida.recusa_de_ampliar_teto_de_tropas())
 
 
 ## A seta, a divisa e a borda de cada carta (#273), pela regra do núcleo.

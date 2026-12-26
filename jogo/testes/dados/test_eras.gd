@@ -13,6 +13,8 @@ func test_a_praia_tem_as_tres_eras() -> void:
 		assert_almost_eq(eras[n].segundos_da_obra, esperado[n][2], 0.0001, "obra da era %d" % (n + 1))
 		if n > 0:
 			assert_ne(eras[n].libera, "", "a era %d diz o que libera" % (n + 1))
+			assert_string_contains(eras[n].libera, "%dª evolução das tropas" % n)
+			assert_false(eras[n].libera.contains("em breve"), "as evoluções das tropas já existem")
 
 
 ## Pedido do John em 26/12/2026: 50 tropas no começo, 60 com a tecnologia da Fortificação e 70 com a da Conquista.

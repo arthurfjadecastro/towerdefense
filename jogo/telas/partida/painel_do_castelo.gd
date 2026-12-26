@@ -74,6 +74,8 @@ const MARGEM_DE_DENTRO_DA_CARTA := 8
 ## de toque, para o dedo (revisão do #280); o número ocupa uma largura fixa, para a carta não mudar de jeito
 ## entre ×1 e ×10.
 const MULTIPLICADOR_MINIMO := 1
+## Onde ele começa em cada partida, nas três cartas (pedido do John em 26/12/2026; antes 1).
+const MULTIPLICADOR_INICIAL := 5
 const ALTURA_DO_BOTAO_DO_MULTIPLICADOR := 56
 const LARGURA_DO_BOTAO_DO_MULTIPLICADOR := 64
 const LARGURA_DO_NUMERO_DO_MULTIPLICADOR := 70
@@ -192,7 +194,7 @@ const COR_DO_TEXTO_DO_COMPRAR_ACESO := Color.WHITE
 var _cartas: Array[FichaUnidade] = []
 var _botoes_das_cartas: Array[Button] = []
 ## Por carta (#280): o multiplicador (de 1 a `Composicao.MAXIMO_DE_UNIDADES`) e os nós dele. Só a
-## carta nova de uma tela nova volta para 1; `trocar_cartas` e a montagem não mexem nele.
+## carta nova de uma tela nova volta para `MULTIPLICADOR_INICIAL`; `trocar_cartas` e a montagem não mexem nele.
 var _multiplicadores: Array[int] = []
 var _botoes_do_menos: Array[Button] = []
 var _botoes_do_mais: Array[Button] = []
@@ -1178,7 +1180,7 @@ func _montar_o_multiplicador(indice: int, pai: Control, dono: Node) -> void:
 	numero.owner = dono
 	var mais := _botao_do_multiplicador("MaisDaCarta%d" % indice, TEXTO_DO_MAIS, fila, dono)
 	mais.pressed.connect(_ao_mudar_o_multiplicador.bind(indice, 1))
-	_multiplicadores.append(MULTIPLICADOR_MINIMO)
+	_multiplicadores.append(MULTIPLICADOR_INICIAL)
 	_botoes_do_menos.append(menos)
 	_botoes_do_mais.append(mais)
 	_rotulos_do_multiplicador.append(numero)

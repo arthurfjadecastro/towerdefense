@@ -57,7 +57,7 @@ Referências ao GDD v0.11 (D12).
 | Entra | GDD v0.11 |
 |---|---|
 | 3 eras do castelo (Fundação, Fortificação e Conquista), pagas com Ouro, com a aba Eras e Tecnologias só com as eras | §6.4, §6.5 |
-| Teto de tropas em campo: 50, 60 e 70, com a tecnologia da Fortificação (300 de Ouro) e a da Conquista (500); contador no HUD. As outras tecnologias seguem fora do MVP | §6.6 |
+| Teto de tropas em campo: 50, 60 e 70, com a tecnologia da Fortificação (300 de Ouro) e a da Conquista (500); contador no HUD. As outras tecnologias seguem fora do MVP e aparecem na tela só com "Em breve" | §6.6 |
 | 1ª e 2ª evolução das 3 linhas de tropa na própria carta, +20% de Comida por evolução; bloqueio 2 na 2ª evolução de infantaria e cavalaria | §7.6, §7.7 |
 | A 2ª evolução das torres exige a Fortificação | §8.3 |
 | Catapulta, segundo tipo de torre | §8 |

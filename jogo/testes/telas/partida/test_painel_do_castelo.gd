@@ -26,7 +26,8 @@ func _ficha(base: FichaUnidade, nome: String) -> FichaUnidade:
 	return base
 
 
-func _montar(largura := 1080) -> void:
+## `uma_por_toque`: o multiplicador das cartas em 1 (ele começa em 5).
+func _montar(largura := 1080, uma_por_toque := true) -> void:
 	_compras = []
 	_repeticoes = 0
 	_fechamentos = 0
@@ -46,6 +47,8 @@ func _montar(largura := 1080) -> void:
 	_painel.repetir.connect(func() -> void: _repeticoes += 1)
 	_painel.fechar.connect(func() -> void: _fechamentos += 1)
 	_painel.atualizar(1000, false, 0)
+	if uma_por_toque:
+		MontagemPelaTela.uma_por_toque(_painel)
 
 
 func _no(nome: String) -> Control:
@@ -1230,12 +1233,13 @@ func _clicar_em(controle: Control) -> void:
 	await wait_process_frames(1)
 
 
-func test_o_multiplicador_de_cada_carta_comeca_em_1() -> void:
-	_montar()
+## Mudou em 26/12/2026, pedido do John: antes começava em 1, depois começa em 5, nas três cartas.
+func test_o_multiplicador_de_cada_carta_comeca_em_5() -> void:
+	_montar(1080, false)
 	for i in 3:
-		assert_eq(_painel.multiplicador_da_carta(i), 1, "carta %d" % i)
-		assert_eq((_no("MultiplicadorDaCarta%d" % i) as Label).text, "×1")
-		assert_true(_menos(i).disabled, "no 1 o menos fica desligado")
+		assert_eq(_painel.multiplicador_da_carta(i), 5, "carta %d" % i)
+		assert_eq((_no("MultiplicadorDaCarta%d" % i) as Label).text, "×5")
+		assert_false(_menos(i).disabled)
 		assert_false(_mais(i).disabled)
 
 
@@ -1389,11 +1393,11 @@ func test_tirar_uma_unidade_do_slot_tira_so_ela_e_nao_mexe_no_multiplicador() ->
 	assert_eq(_painel.multiplicador_da_carta(1), 3)
 
 
-func test_uma_tela_nova_comeca_com_o_multiplicador_em_1() -> void:
+func test_uma_tela_nova_comeca_com_o_multiplicador_em_5() -> void:
 	_montar()
 	_mais(0).pressed.emit()
-	_montar()
-	assert_eq(_painel.multiplicador_da_carta(0), 1)
+	_montar(1080, false)
+	assert_eq(_painel.multiplicador_da_carta(0), 5)
 
 
 ## Os botões do multiplicador têm a área de toque da seta de evoluir e cabem na carta sem cobrir o resto.

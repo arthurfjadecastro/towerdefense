@@ -259,7 +259,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 - Três eras: Era da Fundação, Era da Fortificação e Era da Conquista. A era é um degrau de evolução dentro da fase, não um marco histórico.
 - A era libera as evoluções de tropa, as evoluções de torre e as tecnologias da tabela abaixo. Não muda os status das tropas: elas mantêm seus status até a evolução delas ser comprada.
-- Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco esmaecido da próxima era, com o preço (por exemplo, “Evoluir para Fortificação”). O jogador vê o que a era vai liberar antes de pagar, e o botão pede uma confirmação rápida.
+- Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco da próxima era, com o preço (por exemplo, “Evoluir · 500”), num toque só. O jogador vê ao lado as tecnologias da era antes de pagar, e tocar no bloco mostra o que ela libera.
 - Construção: a evolução usa Ouro (500 e 800) e mostra o castelo crescendo e tomando forma por cerca de 5 segundos. A construção é só visual: nada fica bloqueado, e tudo da era atual continua funcionando. O que a nova era libera só fica disponível quando a construção termina.
 - Era como resgate: quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
 - A era não aumenta sozinha o teto de tropas: ela libera a tecnologia que o aumenta (6.6).
@@ -286,6 +286,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - Cada unidade viva ocupa 1 lugar, de qualquer tipo e evolução. O herói não conta. A morte libera o lugar na hora.
 - A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.
 - A compra que passa do teto é recusada, e o painel diz quantas ainda cabem.
+- As outras colunas da tela (Muralha: arqueiros na muralha, flechas de veneno e flechas de fogo; Cura: campo de cura e cura maior) já aparecem, esmaecidas e com “Em breve”, sem efeito nem preço (decisão do John em 26/12/2026).
 - O HUD mostra sempre as tropas em campo e o teto (“Tropas 42/50”), em vermelho quando o teto é atingido.
 
 **As outras tecnologias (depois do MVP)**
@@ -326,7 +327,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 - Aba Tropas: as cartas das tropas disponíveis ficam num carrossel; abaixo, o slot da tropa, com 10 lugares, o custo acumulado e o botão “Treinar tropa”, com o preço.
 - Cada carta mostra a imagem da unidade, o emblema e a cor do tipo e três status: vida, ataque e defesa.
-- Tocar na carta põe unidades no slot. Cada carta tem um multiplicador com botões de mais e de menos, que começa em 1 e fica salvo durante a partida: com o multiplicador em 2, cada toque na carta põe duas unidades no slot.
+- Tocar na carta põe unidades no slot. Cada carta tem um multiplicador com botões de mais e de menos, que começa em 5, em todas as tropas, e fica salvo durante a partida: com o multiplicador em 2, cada toque na carta põe duas unidades no slot.
 - Tocar numa unidade no slot tira só aquela unidade, sem mexer no multiplicador.
 - Durante a montagem o saldo não muda: a tela mostra o custo acumulado, abatido só ao treinar. Nada é cobrado até o toque em “Treinar tropa”.
 - Uma carta fica vermelha quando o saldo não cobre o acumulado mais ela. O botão “Treinar tropa” só habilita com 2 unidades (máximo 10) e fica vermelho quando falta recurso.
@@ -715,7 +716,7 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 
 - Painel do castelo: tocar no castelo abre um painel inferior com duas abas, Tropas e Eras e Tecnologias. Abre sempre na aba Tropas. O campo continua parcialmente visível, e o tempo não para com o painel aberto.
 - Aba Tropas: carrossel com as cartas das tropas disponíveis (na partida, as da formação ou as da fase), cada uma com imagem da unidade, emblema e cor do tipo, vida, ataque e defesa, multiplicador de mais e menos e a seta de evoluir. Abaixo, o slot com 10 lugares, o custo acumulado e os botões Limpar, Repetir última tropa e “Treinar tropa”, com o preço (7.2).
-- Aba Eras e Tecnologias: três blocos, um por era, com o botão de evoluir no bloco da próxima era e as tecnologias de cada bloco (6.4 e 6.6). No MVP, as eras e a tecnologia do teto de tropas.
+- Aba Eras e Tecnologias: uma linha por era, da primeira (embaixo) à última (em cima). À esquerda, a era, com o botão de evoluir na próxima; à direita, as cartas das tecnologias dela, em colunas (Tropas, Muralha e Cura), com traços ligando cada uma à que ela pede. Tocar numa carta mostra embaixo o que ela faz e o botão de comprar (6.4 e 6.6). No MVP, só a tecnologia do teto de tropas funciona; as outras aparecem com “Em breve”.
 - Torres: tocar num ponto de construção mostra os tipos de torre; tocar numa torre construída mostra a evolução e a venda (8.1 e 8.3).
 - Sinalizador: tocar nele abre o painel da onda e traça a rota dela até o portão (4.1).
 - HUD: recursos, tropas em campo sobre o teto (6.6) e onda no topo, com a pausa e a velocidade na mesma barra; vidas; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades.

@@ -294,7 +294,8 @@ func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void
 	# No corpo do castelo, o toque que vazasse reabriria o painel e o teste não veria o vazamento.
 	assert_false(tela.vista.castelo_na_tela(carta), "fora do corpo do castelo (o teste só vale assim)")
 	await _clicar(carta)
-	assert_eq(_painel(tela).composicao().quantidade(), 1)
+	# Mudou em 26/12/2026, pedido do John (o multiplicador começa em 5): antes 1, depois 5.
+	assert_eq(_painel(tela).composicao().quantidade(), 5)
 	assert_eq(tela.partida.comandos.size(), 0)
 	assert_true(_painel(tela).visible, "o toque não vazou para o mapa (lá, seria vazio e fecharia)")
 
@@ -303,6 +304,7 @@ func test_clique_de_verdade_na_carta_acrescenta_e_nao_vaza_para_o_mapa() -> void
 ## carta depois põe as unidades do multiplicador.
 func test_clique_de_verdade_no_mais_nao_vaza_nem_poe_unidade_e_a_carta_poe_as_do_multiplicador() -> void:
 	var tela := await _painel_aberto_em_1440()
+	MontagemPelaTela.uma_por_toque(tela)
 	var mais: Control = tela.get_node("%MaisDaCarta0")
 	var ponto_do_mais := mais.get_global_rect().get_center()
 	assert_true(tela.vista.toca_o_chao(ponto_do_mais))
@@ -626,6 +628,7 @@ func test_montar_tirar_o_lugar_2_e_comprar_pela_tela_ate_a_partida() -> void:
 	var tela := await _montar()
 	_abrir(tela)
 	await wait_process_frames(2)
+	MontagemPelaTela.uma_por_toque(tela)
 	for nome in ["Carta0", "Carta1", "Carta2", "Lugar1"]:
 		await _clicar(tela.get_node("%" + nome).get_global_rect().get_center())
 	assert_true(_painel(tela).composicao().vagas()[1] == null, "o lugar 2 ficou vazio")
@@ -757,7 +760,7 @@ func test_evoluir_a_era_pela_aba_com_um_clique_de_verdade() -> void:
 	assert_eq(tela.partida.castelo.era_em_obra, 2)
 	assert_eq(tela.partida.comandos[-1].nome, &"evoluir_era")
 	assert_true(botao.disabled)
-	assert_eq(botao.text, "Construindo Fortificação… 5 s")
+	assert_eq(botao.text, "Construindo… 5 s")
 	for _i in Relogio.passos_de(5.0):
 		tela.partida.avancar_passo()
 	tela._process(0.05)

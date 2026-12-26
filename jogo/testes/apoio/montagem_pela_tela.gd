@@ -17,8 +17,23 @@ static func tocar(no: Node, nome: String, toque := Callable()) -> void:
 		botao.pressed.emit()
 
 
-## Toca nas cartas, na ordem (os índices das cartas, 0 a 2).
+## Põe o multiplicador das três cartas em 1, para cada toque pôr uma unidade. Mudou em 26/12/2026, pedido do
+## John: ele começa em 5 (antes 1); os testes que contam toques continuam com uma unidade por toque. Vale uma
+## vez por painel: depois, o multiplicador que o teste escolher fica.
+static func uma_por_toque(no: Node) -> void:
+	var primeiro := no.get_node("%MenosDaCarta0") as Button
+	if primeiro.has_meta(&"uma_por_toque"):
+		return
+	primeiro.set_meta(&"uma_por_toque", true)
+	for i in 3:
+		var menos := no.get_node_or_null("%%MenosDaCarta%d" % i) as Button
+		while menos != null and not menos.disabled:
+			menos.pressed.emit()
+
+
+## Toca nas cartas, na ordem (os índices das cartas, 0 a 2), uma unidade por toque (`uma_por_toque`).
 static func montar(no: Node, cartas: Array, toque := Callable()) -> void:
+	uma_por_toque(no)
 	for carta: int in cartas:
 		tocar(no, "Carta%d" % carta, toque)
 

@@ -135,37 +135,37 @@ func test_repetir_uma_tropa_que_nao_cabe_diz_quantas_cabem() -> void:
 	assert_eq(tela.partida.unidades_em_campo(), 7)
 
 
-func test_a_tecnologia_de_cada_era_se_compra_num_toque_e_em_ordem() -> void:
+## Mudou em 26/12/2026, pedido do John (a tela nova da evolução do castelo): antes cada era tinha um botão de
+## compra ao lado do nome; depois, a tecnologia é uma carta e se compra no detalhe embaixo.
+func test_a_tecnologia_de_cada_era_se_compra_pela_carta_e_em_ordem() -> void:
 	var tela := await _montar()
 	var painel := _abrir(tela)
 	painel.mostrar_aba(PainelDoCastelo.Aba.EVOLUCOES)
 	tela._process(0.05)
-	var segunda := tela.get_node("%BotaoDoTetoDaEra2") as Button
-	var terceira := tela.get_node("%BotaoDoTetoDaEra3") as Button
-	assert_false((tela.get_node("%BotaoDoTetoDaEra1") as Control).visible, "a Fundação já começa com o teto dela")
-	assert_true((tela.get_node("%TecnologiasDaEra1") as Control).is_visible_in_tree())
-	assert_false((tela.get_node("%TecnologiasDaEra2") as Control).is_visible_in_tree())
-	assert_eq(segunda.text, "Até 12 tropas · 300 de Ouro\nChegue à Fortificação")
-	assert_true(segunda.disabled)
-	segunda.pressed.emit()
+	var comprar := tela.get_node("%BotaoComprarTecnologia") as Button
+	assert_eq((tela.get_node("%NomeDoTeto1") as Label).text, "Até 10 tropas")
+	(tela.get_node("%CartaDoTeto2") as Button).pressed.emit()
+	assert_false(comprar.visible, "a Fundação não vende a da Fortificação")
+	comprar.pressed.emit()
 	assert_eq(tela.partida.teto_de_tropas(), 10)
 	tela.partida.era = 3
 	tela._process(0.05)
-	assert_eq(segunda.text, "Até 12 tropas · 300 de Ouro")
-	assert_false(segunda.disabled)
-	assert_eq(terceira.text, "Até 15 tropas · 500 de Ouro\nCompre antes a da Fortificação")
-	terceira.pressed.emit()
+	(tela.get_node("%CartaDoTeto3") as Button).pressed.emit()
+	comprar.pressed.emit()
 	assert_eq(tela.partida.teto_de_tropas(), 10, "fora de ordem não compra")
-	segunda.pressed.emit()
+	(tela.get_node("%CartaDoTeto2") as Button).pressed.emit()
+	assert_eq(comprar.text, "Comprar · 300")
+	comprar.pressed.emit()
 	tela._process(0.05)
 	assert_eq(tela.partida.teto_de_tropas(), 12)
-	assert_eq(segunda.text, "Até 12 tropas · Comprada")
-	assert_true(segunda.disabled)
-	assert_false(terceira.disabled)
+	assert_eq((tela.get_node("%EstadoDoTeto2") as Label).text, "Comprada")
+	assert_false(comprar.visible, "o toque duplo não compra a seguinte")
+	(tela.get_node("%CartaDoTeto3") as Button).pressed.emit()
+	assert_eq(comprar.text, "Comprar · 500")
 	tela.partida.economia.ouro = 499
 	tela._process(0.05)
-	assert_eq(terceira.text, "Até 15 tropas · 500 de Ouro\nFalta Ouro")
-	assert_eq((terceira.get_theme_stylebox("disabled") as StyleBoxFlat).bg_color, AbaDasEras.COR_SEM_OURO)
+	assert_eq(comprar.text, "Falta Ouro · 500")
+	assert_true(comprar.disabled)
 
 
 ## O painel não muda de altura ao trocar de aba e não cobre a barra do topo, em qualquer era.
