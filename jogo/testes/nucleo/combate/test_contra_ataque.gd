@@ -178,14 +178,27 @@ func test_na_tropa_mista_o_arqueiro_atingido_tambem_faz_a_tropa_sair() -> void:
 	assert_true(_saiu(tropa))
 
 
-func test_atacante_de_outra_rota_nao_tira_a_tropa_da_rota() -> void:
+## Mudou em 26/12/2026, pedido do John ("fazer bastantes testes no contra-ataque", "melhore tudo"): antes, a tropa na
+## ponta da rota só levava as flechas do arqueiro da rota vizinha; depois, ela sai contra ele se ele está a até
+## `Tropas.ALCANCE_FORA_DA_ROTA` u dela, a pé (aqui, 1 + 7,07 + 4 = 12,07), e volta. Antes `_nao_tira_a_tropa_da_rota`.
+func test_atacante_perto_na_rota_vizinha_tira_a_tropa_e_ela_volta() -> void:
 	# A tropa perto do fim da rota 0 e o arqueiro no fim da rota 1: os dois fins ficam a 7,07 u.
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0)
 	var arqueiro := _arqueiro_inimigo(1)
 	arqueiro.s = 16.0
 	assert_true(_ate_a_flechada())
-	assert_false(_saiu(tropa))
-	_assert_tropa_parada_em(tropa, 19.0)
+	assert_true(_saiu(tropa))
+	assert_true(_ate_sair(arqueiro), "mata o arqueiro")
+	assert_eq(partida.vidas, 20)
+	assert_true(_ate_voltar(tropa, 19.0), "e volta ao ponto dela")
+
+
+func test_atacante_longe_na_rota_vizinha_nao_tira_a_tropa_da_rota() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 15.0)
+	var arqueiro := _arqueiro_inimigo(1)
+	arqueiro.s = 16.0
+	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro), "a 16,07 u a pé")
+	_assert_tropa_parada_em(tropa, 15.0)
 
 
 ## Mudou em 22/12/2026, pedido do John ("o contra-ataque quando o arqueiro está na borda da rota não está funcionando; se ele estiver na rota e uma tropa no raio do castelo, a tropa fica tomando dano sem reagir"): antes, a tropa no castelo só saía contra o arqueiro a até `Tropas.BORDA_DA_ROTA` u do fim da rota, e
@@ -531,3 +544,54 @@ func _tropa_mista_em_contra_ataque() -> Tropa:
 	assert_true(_ate_a_flechada())
 	assert_true(_saiu(tropa))
 	return tropa
+
+
+## Pedido do John em 26/12/2026 (fotos: a tropa de arqueiros levava flechas sem reagir): o arqueiro inimigo mede até
+## cada unidade, e a tropa media só do meio dela; acertada na beirada, ninguém alcançava o atirador. Antes, sem
+## resposta; depois, a tropa inteira de arqueiros atira de volta em quem a alcança, sem sair do lugar. Cena: cinco
+## arqueiros em s = 10; o atirador parado a 7,4 u do meio deles, com uma unidade da frente a menos de 7 u dele.
+func _arqueiros_atingidos_na_beirada(inimigo_a_distancia := true) -> Array:
+	var arqueiro_forte := Fabrica.arqueiro()
+	arqueiro_forte.vida = 1000.0
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, Fabrica.lista([arqueiro_forte, arqueiro_forte, arqueiro_forte, arqueiro_forte, arqueiro_forte]))
+	tropa.unidades[0].pos.y -= 1.0
+	var ficha := _ficha_do_arqueiro() if inimigo_a_distancia else Fabrica.inimigo()
+	ficha.velocidade = 0.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = 10.0 - arqueiro_forte.raio - 0.4
+	return [tropa, inimigo]
+
+
+func test_arqueiros_atingidos_na_beirada_atiram_de_volta_sem_sair_do_ponto() -> void:
+	var cena := _arqueiros_atingidos_na_beirada()
+	var tropa: Tropa = cena[0]
+	var inimigo: Inimigo = cena[1]
+	var frente := tropa.unidades[0]
+	for _i in 200:
+		frente.pos = Vector2(0, -16)
+		partida.avancar_passo()
+	assert_lt(inimigo.vida, inimigo.vida_maxima, "respondem")
+	assert_true(tropa.esta_no_ponto(partida.mapa), "sem sair do ponto")
+	assert_false(_saiu(tropa))
+
+
+func test_o_corpo_a_corpo_fora_do_raio_continua_sem_levar_flecha() -> void:
+	var cena := _arqueiros_atingidos_na_beirada(false)
+	var inimigo: Inimigo = cena[1]
+	for _i in 200:
+		partida.avancar_passo()
+	assert_eq(inimigo.vida, inimigo.vida_maxima, "o alcance só cresce contra quem está acertando a tropa")
+
+
+## A infantaria que avançou para lutar não estica o alcance dos arqueiros da tropa: ele vale a partir deles.
+func test_a_infantaria_avancada_nao_estica_o_alcance_dos_arqueiros() -> void:
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 15.0, Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.arqueiro()]))
+	var ficha := _ficha_do_arqueiro()
+	ficha.velocidade = 0.0
+	ficha.ataque = 0.0
+	var inimigo := partida.criar_inimigo(ficha, 0)
+	inimigo.s = 7.0
+	var infantaria: Unidade = tropa.unidades.filter(func(u: Unidade) -> bool: return not u.ficha.a_distancia)[0]
+	infantaria.pos = partida.mapa.ponto_do(inimigo) + Vector2(0, 2)
+	partida.avancar_passo()
+	assert_true(partida.projeteis.em_voo.all(func(f: Projetil) -> bool: return f.lado_do_alvo == FichaUnidade.Lado.JOGADOR), "ele está a 8 u dos arqueiros")

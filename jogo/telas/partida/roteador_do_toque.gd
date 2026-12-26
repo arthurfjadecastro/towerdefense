@@ -12,7 +12,7 @@ extends RefCounted
 ##    informação (pedido do John em 26/12/2026); na luta, ganha quem está mais perto do dedo, o inimigo ou
 ##    a unidade da tropa;
 ## 3. com tropa selecionada, o toque que não pega tropa nenhuma e pega um inimigo de centro mais perto
-##    do dedo que o da torre tocada: ordem de ataque (#238), e o painel de informação o mostra. Na tropa, vale o passo 2: em luta, o inimigo
+##    do dedo que o da torre tocada: ordem de ataque (#238); na pausa, só o mostra no painel de informação. Na tropa, vale o passo 2: em luta, o inimigo
 ##    fica em cima dela, e o toque nela continua selecionando;
 ## 4. com tropa selecionada: a área de movimento (a área do castelo e a rota com folga) fora do corpo
 ##    do castelo é ordem para o ponto tocado; o corpo do castelo cai no passo 5; o resto fecha a

@@ -26,6 +26,9 @@ func _init(mapa: Mapa, fase: FichaFase) -> void:
 ## - Senão, entre os que estão a até o raio dele, em linha reta do ponto de defesa da tropa, de
 ##   qualquer rota (#145, opção C), o com menos flechas já miradas no passo; empate, o mais avançado
 ##   (menor falta até o portão; empate, menor id). Combate distribuído, #264 (antes, o mais avançado).
+##   Mudou em 26/12/2026, pedido do John (tropa de arqueiros levando flechas sem reagir): contra o
+##   arqueiro inimigo o raio vale também a partir de qualquer arqueiro vivo da tropa (`_perto_de_alguma`), como
+##   o dele, que mede até cada unidade. Antes, acertada na beirada, ninguém respondia.
 ## Escolhido a cada disparo, sem trava. E o arqueiro inimigo (`_mirar_unidades`). Os grupos são só
 ## das tropas paradas no ponto: o arqueiro de tropa em marcha não para nem atira, só ataca ao chegar
 ## (GDD v0.11, §7.3 e §11.5). `unidade_por_id` é o índice do passo, só para consulta.
@@ -65,7 +68,7 @@ func mirar(medidas: MedidasDoPasso, inimigos: Array[Inimigo], unidade_por_id: Di
 					pontos.append(_mapa.ponto_do(inimigo))
 				miradas = _miradas(medidas)
 				preparado = true
-			var alvo := _menos_mirado_em_linha_reta(ordenados, pontos, grupo.ponto, unidade.ficha.raio, miradas)
+			var alvo := _menos_mirado_em_linha_reta(ordenados, pontos, grupo, unidade.ficha.raio, miradas)
 			if alvo != null:
 				unidade.mira = alvo.id
 				miradas[alvo.id] = miradas.get(alvo.id, 0) + 1
@@ -180,14 +183,14 @@ static func _miradas(medidas: MedidasDoPasso) -> Dictionary:
 	return miradas
 
 
-## Entre os de `ordenados` (do mais avançado para o menos) a até `raio` de `ponto` em linha reta
-## (`pontos` na mesma ordem), o com menos miras em `miradas`; empate, o mais avançado. Nulo se ninguém.
-static func _menos_mirado_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, ponto: Vector2, raio: float, miradas: Dictionary) -> Inimigo:
+## Entre os de `ordenados` (do mais avançado para o menos) a até `raio` do ponto do `grupo` em linha reta
+## (`pontos` na mesma ordem), ou, arqueiro inimigo, de algum arqueiro dele, o com menos miras em `miradas`; empate, o mais avançado. Nulo se ninguém.
+static func _menos_mirado_em_linha_reta(ordenados: Array[Inimigo], pontos: PackedVector2Array, grupo: MedidasDoPasso.Grupo, raio: float, miradas: Dictionary) -> Inimigo:
 	var limite := raio + Mapa.FOLGA_DO_ALCANCE
 	var escolhido: Inimigo = null
 	var menor := 0
 	for k in ordenados.size():
-		if ponto.distance_to(pontos[k]) > limite:
+		if grupo.ponto.distance_to(pontos[k]) > limite and not _perto_de_alguma(ordenados[k], pontos[k], grupo, limite):
 			continue
 		var n: int = miradas.get(ordenados[k].id, 0)
 		if escolhido == null or n < menor:
@@ -196,3 +199,14 @@ static func _menos_mirado_em_linha_reta(ordenados: Array[Inimigo], pontos: Packe
 			if n == 0:
 				break
 	return escolhido
+
+
+## O `inimigo`, em `ponto`, é arqueiro e está a até `limite` de algum arqueiro vivo do `grupo`. O corpo a
+## corpo não conta: ele avança para lutar e esticaria o alcance de quem ficou no lugar.
+static func _perto_de_alguma(inimigo: Inimigo, ponto: Vector2, grupo: MedidasDoPasso.Grupo, limite: float) -> bool:
+	if not inimigo.ficha.a_distancia or not grupo.tem_viva_no_raio(ponto, limite):
+		return false
+	for unidade in grupo.tropa.unidades:
+		if unidade.ficha.a_distancia and MedidasDoPasso.Grupo.viva_no_raio(unidade, ponto, limite):
+			return true
+	return false

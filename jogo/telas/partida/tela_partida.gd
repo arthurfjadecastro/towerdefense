@@ -257,8 +257,9 @@ func _process(delta: float) -> void:
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	var com_painel := _paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM
+	_informacao.posicionar(_barra.area_do_quadro())
 	_informacao.atualizar(com_painel)
-	_retrato.mostrar(com_painel or _informacao.mostra_o_heroi())
+	_retrato.mostrar(com_painel)
 	_retrato.atualizar()
 	_selo_da_era.atualizar(com_painel)
 	_selos_das_tropas.atualizar(com_painel)

@@ -7,6 +7,9 @@ extends RefCounted
 ## está "na borda" dela. Até 22/12/2026 era o limite para tirar a tropa do castelo (`contra_atacar`); desde
 ## então o arqueiro em qualquer ponto da rota a tira, e a borda só serve de medida nos testes.
 const BORDA_DA_ROTA := 3.0
+## Contra-ataque de quem defende uma rota contra o arqueiro que não está nela (na rota vizinha, ou já no castelo):
+## só a até isto dela, em u, a pé; o dobro do raio dele (pedido do John, 26/12/2026).
+const ALCANCE_FORA_DA_ROTA := 14.0
 
 ## Na ordem de criação.
 var em_campo: Array[Tropa] = []
@@ -155,8 +158,9 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 ## atrás de outro (o primeiro vale até acabar), a sem corpo a corpo vivo que bloqueie e a que tem unidade em
 ## luta corpo a corpo (a defesa vem primeiro). A `unidade` atingida tem de estar viva, mas pode ser um
 ## arqueiro da tropa. Parada numa rota, só contra o arqueiro perseguível (`vale_perseguir`: na mesma rota,
-## no caminho); no castelo, contra o que invadiu a área dele ou está em qualquer ponto da rota, e o herói lá não
-## sai (ele tem a regra dele). Mudou em 22/12/2026, pedido do John ("se ele estiver na rota, mesmo que seja na
+## ou perto dela); no castelo, contra o que invadiu a área dele ou está em qualquer ponto da rota. Mudou em
+## 26/12/2026, pedido do John ("melhore tudo", sobre quem leva flechas sem reagir): o herói no castelo também sai,
+## e a tropa na rota sai contra o arqueiro perto na vizinha; antes, os dois ficavam. Mudou em 22/12/2026, pedido do John ("se ele estiver na rota, mesmo que seja na
 ## borda, e uma tropa no raio do castelo, a tropa fica tomando dano sem reagir"): antes, da rota, só contra o que
 ## estava a até `BORDA_DA_ROTA` u do fim dela; o arqueiro alcança 7 u e acertava de mais longe sem resposta. Devolve se ela saiu; quem chama
 ## solta os vínculos dela (`Combate.soltar_tropa`).
@@ -168,7 +172,7 @@ func contra_atacar(unidade: Unidade, atirador: Inimigo) -> bool:
 		return false
 	var no_castelo := tropa.ponto_de_defesa.esta_no_castelo()
 	if no_castelo:
-		if tropa.e_heroi() or atirador.fora_da_rota:
+		if atirador.fora_da_rota:
 			return false
 	elif not vale_perseguir(tropa, atirador):
 		return false
@@ -304,14 +308,17 @@ static func _mesma_posicao(a: Posicao, b: Posicao) -> bool:
 	return is_equal_approx(a.s, b.s)
 
 
-## O arqueiro `inimigo`, em campo, vale como alvo do contra-ataque de uma unidade da `tropa` (#280): o ponto
-## de defesa é numa rota (não no castelo) e ele está no caminho, na mesma rota e dentro do trecho dela (nunca
-## sai da própria rota). Fora disso a perseguição acaba e a tropa volta.
+## O arqueiro `inimigo`, em campo, vale como alvo do contra-ataque de uma unidade da `tropa` (#280): o ponto que
+## ela defende (o de volta, se já saiu) é numa rota (não no castelo) e ele está no caminho dele, na mesma rota ou,
+## desde 26/12/2026 (pedido do John), a até `ALCANCE_FORA_DA_ROTA` u desse ponto, a pé. Fora disso a perseguição
+## acaba e a tropa volta.
 func vale_perseguir(tropa: Tropa, inimigo: Inimigo) -> bool:
-	var ponto := tropa.ponto_de_defesa
-	if ponto.esta_no_castelo() or inimigo.fora_da_rota or inimigo.rota != ponto.rota:
+	var ponto := tropa.ponto_de_volta if tropa.ponto_de_volta != null else tropa.ponto_de_defesa
+	if ponto.esta_no_castelo() or inimigo.fora_da_rota:
 		return false
-	return inimigo.s <= _mapa.rotas[ponto.rota].comprimento
+	if inimigo.rota == ponto.rota and inimigo.s <= _mapa.rotas[ponto.rota].comprimento:
+		return true
+	return _mapa.distancia_a_pe(ponto, _mapa.posicao_do(inimigo)) <= ALCANCE_FORA_DA_ROTA
 
 
 func quantidade_de_presets() -> int:

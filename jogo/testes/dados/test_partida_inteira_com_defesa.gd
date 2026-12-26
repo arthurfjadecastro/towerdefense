@@ -607,12 +607,17 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# passo, antes 8680, depois 3665; abates por fonte, antes "132, 413, 0, 203", depois "11, 13, 0, 95"; abates do
 	# herói, antes 0, depois 9; vidas perdidas por onda, antes nenhuma, depois 6 na 1, 12 na 3 e 2 na 4.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 3665, depois 3675.
-	assert_eq(r.passos, 3675)
+	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 3675, depois 4166.
+	assert_eq(r.passos, 4166)
 	assert_eq(p.vidas, 0)
-	assert_eq(p.ondas.iniciadas, 5)
-	assert_eq(r.valor_de("abates por fonte"), "11, 13, 0, 95")
+	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 5, depois 6.
+	assert_eq(p.ondas.iniciadas, 6)
+	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 11, 13, 0, 95, depois 19, 32, 0, 122.
+	assert_eq(r.valor_de("abates por fonte"), "19, 32, 0, 122")
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo; a porta 1 u abaixo): antes 9, depois 10.
-	assert_eq(r.abates_do_heroi, 10)
+	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 10, depois 11.
+	assert_eq(r.abates_do_heroi, 11)
 	assert_eq(r.quedas_do_heroi, 0)
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 6, 0, 12, 2")
+	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 0, 6, 0, 12, 2, depois 0, 0, 0, 3, 9, 8.
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 3, 9, 8")
 	assert_eq(r.evolucoes_de_torre, 6)

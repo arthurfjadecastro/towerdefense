@@ -6,9 +6,11 @@ extends RefCounted
 ## tela só repassa o toque e chama `atualizar` a cada quadro. A única coisa que muda na partida são os
 ## comandos `mover_tropa`, `atacar_inimigo` (#238) e `juntar_tropas` (#264).
 
-## A tropa selecionada foi mandada atacar o inimigo (ou, na pausa, ele só foi apontado): o painel de informação o mostra.
+## Na pausa, com uma tropa selecionada, o inimigo foi apontado: o painel de informação o mostra. A ordem de ataque não o
+## abre (pedido do John em 26/12/2026: "a tropa apenas avança para atacar").
 signal inimigo_apontado(id_do_inimigo: int)
-## Uma tropa foi escolhida, mesmo que já fosse a selecionada: o painel de informação volta a ser dela.
+## Uma tropa foi escolhida, mesmo que já fosse a selecionada, ou recebeu uma ordem: o painel de informação larga o
+## inimigo apontado.
 signal tropa_escolhida
 
 ## O caminho da tropa selecionada em marcha é refeito quando ela anda isto (em u) desde o último.
@@ -133,8 +135,8 @@ func ordenar(destino: Vector2) -> void:
 func atacar(id_do_inimigo: int) -> void:
 	if not tem_selecao():
 		return
-	inimigo_apontado.emit(id_do_inimigo)
 	if not _partida.relogio.aceita_comandos():
+		inimigo_apontado.emit(id_do_inimigo)
 		return
 	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
 		return
@@ -216,6 +218,7 @@ func _mandar(destino: Vector2) -> void:
 
 func _soltar() -> void:
 	tropa = 0
+	tropa_escolhida.emit()
 
 
 ## Um círculo só: o maior entre o de quem atira e o do corpo a corpo.

@@ -1,22 +1,23 @@
 class_name PainelDeInformacao
 extends PanelContainer
-## O painel de informação, à esquerda da tela, acima do retrato do herói (pedido do John em 26/12/2026): o que é
+## O painel de informação, no alto à esquerda, logo abaixo da barra do topo (pedido do John em 26/12/2026): o que é
 ## aquilo que foi tocado. O Heitor e o Aquiles, com o rosto, a vida, o ataque e a defesa; a sua tropa e a tropa
-## inimiga, com a imagem e a quantidade de cada tipo e a vida somada. Fica fora do castelo e não pega toque.
+## inimiga, com a imagem e a quantidade de cada tipo e a vida somada. Não pega toque.
 ##
 ## Mostra a tropa selecionada (`SelecaoDeTropa`) ou o inimigo apontado por último (`mostrar_o_inimigo`), que
 ## vale até outra seleção, outro painel ou o toque no vazio. A "tropa inimiga" são os vivos do mesmo bloco da
 ## onda (mesma onda, rota e bloco); o chefe é mostrado sozinho. Só mostra: não dá ordem nenhuma.
 
-const LARGURA := 270
-const ESPACO_ATE_O_RETRATO := 12.0
+const LARGURA := 440
+const ESPACO_ATE_A_BARRA := 10.0
+const COLUNAS := 3
 const MARGEM_INTERNA := 14
 const TAMANHO_DO_TITULO := 34
 const TAMANHO_DO_SUBTITULO := 24
 const TAMANHO_DA_VIDA := 28
 const TAMANHO_DO_AVISO := 22
-## O rosto: 36 pixels da folha, cada um em 4 x 4 na tela.
-const LADO_DO_ROSTO := 150.0
+## O rosto: 36 pixels da folha, cada um em 3 x 3 na tela, mais ou menos.
+const LADO_DO_ROSTO := 124.0
 const PIXELS_DO_ROSTO := 36.0
 const LADO_DO_ICONE := 32.0
 const ALTURA_DA_BARRA := 14.0
@@ -42,7 +43,7 @@ var _selecao: SelecaoDeTropa
 var _rosto: RostoRedondo
 var _titulo: Label
 var _subtitulo: Label
-var _itens: VBoxContainer
+var _itens: GridContainer
 var _vida: Label
 var _barra: BarraDeContagem
 var _status: HBoxContainer
@@ -70,32 +71,40 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, selecao: SelecaoDeTropa
 	owner = dono
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	custom_minimum_size.x = LARGURA
-	offset_left = RetratoDoHeroi.MARGEM
-	offset_right = RetratoDoHeroi.MARGEM + LARGURA
-	offset_bottom = -PecasDePainel.MARGEM_DE_BAIXO - RetratoDoHeroi.ALTURA - ESPACO_ATE_O_RETRATO
-	offset_top = offset_bottom
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var coluna := VBoxContainer.new()
-	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coluna.add_theme_constant_override("separation", 4)
-	add_child(coluna)
+	add_theme_stylebox_override("panel", QuadroDaPartida.fundo(MARGEM_INTERNA))
+	var linha := _linha(self)
+	linha.alignment = BoxContainer.ALIGNMENT_BEGIN
+	linha.add_theme_constant_override("separation", 14)
 	_rosto = RostoRedondo.new()
 	_rosto.name = "RostoDaInformacao"
 	_rosto.unique_name_in_owner = true
 	_rosto.custom_minimum_size = Vector2(LADO_DO_ROSTO, LADO_DO_ROSTO)
-	_rosto.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	coluna.add_child(_rosto)
+	_rosto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	linha.add_child(_rosto)
 	_rosto.owner = dono
-	_titulo = _texto("TituloDaInformacao", TAMANHO_DO_TITULO, coluna, dono)
-	_subtitulo = _texto("SubtituloDaInformacao", TAMANHO_DO_SUBTITULO, coluna, dono, COR_DO_SUBTITULO)
-	_itens = VBoxContainer.new()
+	var coluna := VBoxContainer.new()
+	coluna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coluna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coluna.add_theme_constant_override("separation", 6)
+	linha.add_child(coluna)
+	var cabecalho := _linha(coluna)
+	cabecalho.alignment = BoxContainer.ALIGNMENT_BEGIN
+	cabecalho.add_theme_constant_override("separation", 12)
+	_titulo = _texto("TituloDaInformacao", TAMANHO_DO_TITULO, cabecalho, dono)
+	_subtitulo = _texto("SubtituloDaInformacao", TAMANHO_DO_SUBTITULO, cabecalho, dono, COR_DO_SUBTITULO)
+	_itens = GridContainer.new()
+	_itens.columns = COLUNAS
 	_itens.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_itens.add_theme_constant_override("separation", 6)
+	_itens.add_theme_constant_override("h_separation", 6)
+	_itens.add_theme_constant_override("v_separation", 6)
 	coluna.add_child(_itens)
 	var da_vida := _linha(coluna)
+	da_vida.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_vida = _com_icone("VidaDaInformacao", "icone_vida.png", da_vida, dono)
+	_status = _linha(da_vida)
+	_ataque = _com_icone("AtaqueDaInformacao", "icone_ataque.png", _status, dono)
+	_defesa = _com_icone("DefesaDaInformacao", "icone_defesa.png", _status, dono)
 	_barra = BarraDeContagem.new()
 	_barra.name = "BarraDaInformacao"
 	_barra.unique_name_in_owner = true
@@ -103,10 +112,15 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, selecao: SelecaoDeTropa
 	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coluna.add_child(_barra)
 	_barra.owner = dono
-	_status = _linha(coluna)
-	_ataque = _com_icone("AtaqueDaInformacao", "icone_ataque.png", _status, dono)
-	_defesa = _com_icone("DefesaDaInformacao", "icone_defesa.png", _status, dono)
 	_aviso = _texto("AvisoDaInformacao", TAMANHO_DO_AVISO, coluna, dono, COR_DO_AVISO)
+	_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+## Encosta no canto de baixo à esquerda do quadro da barra do topo.
+func posicionar(da_barra: Rect2) -> void:
+	var canto := Vector2(da_barra.position.x, da_barra.end.y + ESPACO_ATE_A_BARRA)
+	if position != canto:
+		position = canto
 
 
 ## Aponta o inimigo `id`: a tropa dele, ou o chefe sozinho. Quem não está em campo não muda nada.
@@ -121,11 +135,6 @@ func mostrar_o_inimigo(id: int) -> void:
 
 func esquecer_o_inimigo() -> void:
 	_ha_inimigo = false
-
-
-## O painel mostra o herói agora: o rosto dele está aqui, e o retrato sai.
-func mostra_o_heroi() -> bool:
-	return visible and not _montado.is_empty() and _montado[0] == &"heroi"
 
 
 ## Chamar a cada quadro, depois da seleção. Com um painel de baixo aberto, some.
@@ -245,8 +254,8 @@ func _comecar(montado: Array, do_inimigo: bool, titulo: String, subtitulo: Strin
 	for filho in _itens.get_children():
 		_itens.remove_child(filho)
 		filho.queue_free()
-	# Encolhe de novo até o conteúdo: a altura cresce para cima a partir da base.
-	offset_top = offset_bottom
+	# Encolhe de novo até o conteúdo: cresce para a direita e para baixo.
+	size = Vector2.ZERO
 
 
 func _mostrar_a_vida(vida: float, maxima: float) -> void:

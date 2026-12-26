@@ -424,7 +424,7 @@ func test_a_selecao_tem_painel_proprio_e_o_texto_da_onda_continua_visivel_e_igua
 	assert_eq(barra.get_combined_minimum_size().y, altura)
 
 
-## O painel fica à esquerda: não cruza a barra do topo nem os sinalizadores, e a linha da onda e os
+## O painel fica no alto à esquerda: não cruza a barra do topo nem, na tela alta, os sinalizadores, e a linha da onda e os
 ## sinalizadores não saem do lugar com ela.
 ## No mapa do jogo, com as rotas começando no mar (#199: o mapa fica preso embaixo).
 func test_o_painel_de_informacao_nao_cruza_a_barra_do_topo_nem_os_sinalizadores_e_nada_se_mexe() -> void:
@@ -448,7 +448,11 @@ func test_o_painel_de_informacao_nao_cruza_a_barra_do_topo_nem_os_sinalizadores_
 		assert_eq(onda.get_global_rect(), antes_da_onda, "a linha da onda não mexe em %d" % altura)
 		var i := 0
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
-			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+			# Mudou em 26/12/2026, pedido do John (o painel no alto, abaixo da barra): antes não cruzava em altura nenhuma;
+			# depois, na tela curta, em que as rotas começam logo abaixo da barra, o sinalizador fica por cima dele.
+			if altura > 1920:
+				assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+			assert_gt(tela.get_node("%Sinalizadores").get_index(), faixa.get_index(), "o sinalizador por cima")
 			assert_eq(sinalizador.get_global_rect(), antes_dos_sinalizadores[i], "%s não mexe em %d" % [sinalizador.name, altura])
 			i += 1
 
@@ -637,7 +641,11 @@ func test_o_painel_mais_alto_nao_cruza_nada_nas_quatro_alturas_e_nao_muda_do_1o_
 		assert_gt(sinalizadores.size(), 0, "há sinalizador para conferir em %d (antes da 1ª onda há o de começar)" % altura)
 		assert_true((sinalizadores[0] as Control).visible, "e ele está visível em %d" % altura)
 		for sinalizador: Button in tela.get_node("%Sinalizadores").get_children():
-			assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+			# Mudou em 26/12/2026, pedido do John (o painel no alto, abaixo da barra): antes não cruzava em altura nenhuma;
+			# depois, na tela curta, em que as rotas começam logo abaixo da barra, o sinalizador fica por cima dele.
+			if altura > 1920:
+				assert_false(rect.intersects(sinalizador.get_global_rect()), "%s fora da faixa em %d" % [sinalizador.name, altura])
+			assert_gt(tela.get_node("%Sinalizadores").get_index(), faixa.get_index(), "o sinalizador por cima")
 		await wait_process_frames(1)
 		tela._process(0.0)
 		await wait_process_frames(1)

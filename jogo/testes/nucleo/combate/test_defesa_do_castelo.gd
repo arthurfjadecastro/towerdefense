@@ -114,12 +114,17 @@ func test_o_arqueiro_em_qualquer_ponto_da_rota_tira_a_tropa_do_castelo() -> void
 	assert_not_null(tropa.ponto_de_volta)
 
 
-## O herói no castelo continua sem sair contra o arqueiro da rota (ele tem a regra dele).
-func test_o_heroi_no_castelo_nao_sai_contra_o_arqueiro_da_rota() -> void:
+## Mudou em 26/12/2026, pedido do John ("melhore tudo", sobre quem leva flechas sem reagir): antes, o herói no castelo
+## ficava parado levando as flechas; depois, sai como qualquer tropa, luta e volta ao lugar dele.
+func test_o_heroi_no_castelo_sai_contra_o_arqueiro_da_rota_e_volta() -> void:
 	var tropa := _tropa_no_castelo(Vector2(0, -1), Fabrica.lista([Fabrica.heroi()]))
 	assert_true(tropa.e_heroi())
 	var arqueiro := _arqueiro_inimigo(14.0)
-	assert_false(partida.tropas.contra_atacar(tropa.unidades[0], arqueiro))
+	assert_true(_ate_a_flechada())
+	assert_not_null(tropa.ponto_de_volta, "o herói vai")
+	assert_true(_ate_sair(arqueiro), "mata")
+	assert_eq(partida.vidas, 20)
+	assert_true(_ate_voltar(tropa, Vector2(0, -1)), "e volta")
 
 
 func test_quem_esta_em_luta_corpo_a_corpo_nao_sai_do_castelo() -> void:

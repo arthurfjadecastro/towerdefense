@@ -73,7 +73,8 @@ func test_o_heroi_mostra_rosto_vida_ataque_e_defesa() -> void:
 	assert_eq(painel.descricao(), "Heitor · Herói de Troia · Vida 600 / 600 · Ataque 45 · Defesa 35")
 	assert_true((tela.get_node("%RostoDaInformacao") as RostoRedondo).tem_rosto())
 	assert_true((tela.get_node("%RostoDaInformacao") as Control).is_visible_in_tree())
-	assert_false((tela.get_node("%RetratoDoHeroi") as Control).visible, "o rosto está no painel: o retrato sai")
+	# Mudou em 26/12/2026, pedido do John (o painel no alto): antes o retrato saía; depois, longe do painel, fica.
+	assert_true((tela.get_node("%RetratoDoHeroi") as Control).visible)
 	tela.partida.heroi.tropa().unidades[0].vida = 412.3
 	tela._process(0.0)
 	assert_string_contains(painel.descricao(), "Vida 413 / 600")
@@ -155,7 +156,10 @@ func test_o_aquiles_mostra_rosto_vida_e_o_aviso_da_derrota() -> void:
 	assert_false(_painel(tela).visible, "o chefe caiu: fecha")
 
 
-func test_atacar_o_aquiles_com_uma_tropa_tambem_mostra_o_painel_dele() -> void:
+## Mudou em 26/12/2026, pedido do John ("a opção de arrastar para atacar ao final seleciona a tropa inimiga
+## apresentando no card, isso não deve acontecer... a tropa apenas avança para atacar"): antes, a ordem de ataque
+## abria o painel do inimigo; depois, a ordem só manda a tropa, pelo toque ou pelo arrasto.
+func test_a_ordem_de_ataque_nao_abre_o_painel_do_inimigo() -> void:
 	var tela := await _montar()
 	var tropa := _tropa(tela, [Fabrica.infantaria(), Fabrica.infantaria()])
 	var chefe := _inimigo(tela, Fabrica.chefe())
@@ -163,7 +167,25 @@ func test_atacar_o_aquiles_com_uma_tropa_tambem_mostra_o_painel_dele() -> void:
 	tela._process(0.0)
 	_tocar_no_inimigo(tela, chefe)
 	assert_eq(tela.partida.comandos.back().nome, &"atacar_inimigo")
-	assert_string_starts_with(_painel(tela).descricao(), "Aquiles")
+	assert_false(_painel(tela).visible)
+
+
+func test_arrastar_ate_o_inimigo_ataca_e_nao_abre_o_painel_dele() -> void:
+	var tela := await _montar()
+	var tropa := _tropa(tela, [Fabrica.infantaria(), Fabrica.infantaria()])
+	var chefe := _inimigo(tela, Fabrica.chefe())
+	# O painel do inimigo já aberto também sai.
+	_tocar_no_inimigo(tela, chefe)
+	assert_true(_painel(tela).visible)
+	var no_chefe := tela.desenho.area_na_tela(chefe, tela.vista.camera).get_center()
+	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
+	tela.mover_o_dedo(no_chefe)
+	tela._process(0.0)
+	assert_string_starts_with(_painel(tela).descricao(), "Sua tropa", "no arrasto, o painel é o da tropa arrastada")
+	tela.soltar_o_dedo(no_chefe)
+	tela._process(0.0)
+	assert_eq(tela.partida.comandos.back().nome, &"atacar_inimigo")
+	assert_false(_painel(tela).visible)
 
 
 func test_na_pausa_com_tropa_selecionada_o_toque_no_inimigo_so_mostra() -> void:
@@ -212,8 +234,10 @@ func test_o_toque_no_vazio_e_os_outros_paineis_fecham() -> void:
 	assert_false(_painel(tela).visible, "não volta sozinho")
 
 
-## À esquerda, sem pegar toque e sem cobrir a barra do topo, o retrato nem o corpo do castelo, em cada era.
-func test_o_painel_fica_a_esquerda_sem_cobrir_o_castelo_nem_a_barra() -> void:
+## Mudou em 26/12/2026, pedido do John ("a informação deve ser apresentada na parte superior, canto esquerdo, abaixo
+## dos indicadores do jogo"): antes, embaixo à esquerda, acima do retrato e com até 30% da largura; depois, no alto à
+## esquerda, logo abaixo da barra, baixo e mais largo. Não pega toque; os chamadores da onda ficam por cima.
+func test_o_painel_fica_no_alto_a_esquerda_logo_abaixo_da_barra() -> void:
 	for altura in [1440, 1920, 2340]:
 		var tela := await _montar(altura, Catalogo.fase(&"praia_de_troia"))
 		tela.partida.castelo.era = 3
@@ -227,7 +251,12 @@ func test_o_painel_fica_a_esquerda_sem_cobrir_o_castelo_nem_a_barra() -> void:
 		assert_eq(painel.linhas().size(), 3)
 		var area := painel.get_global_rect()
 		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-		assert_lt(area.end.x, 1080.0 * 0.3, "estreito em %d" % altura)
+		var barra := tela._barra.area_do_quadro()
+		assert_almost_eq(area.position.x, barra.position.x, 1.0, "alinhado com a barra em %d" % altura)
+		assert_between(area.position.y - barra.end.y, 0.0, 20.0, "logo abaixo da barra em %d" % altura)
+		assert_lt(area.size.y, 240.0, "baixo em %d" % altura)
+		assert_lt(area.end.x, 1080.0 * 0.7, "à esquerda em %d" % altura)
+		assert_gt(tela._sinalizadores.get_index(), painel.get_index(), "os chamadores por cima")
 		assert_true(Rect2(0, 0, 1080, altura).encloses(area))
 		assert_false(area.intersects((tela.get_node("%BarraDoTopo") as Control).get_global_rect()), "barra em %d" % altura)
 		assert_false(area.intersects((tela.get_node("%RetratoDoHeroi") as Control).get_global_rect()), "retrato em %d" % altura)
@@ -298,3 +327,17 @@ func test_tocar_no_retrato_do_heroi_ja_selecionado_traz_o_painel_dele_de_volta()
 	(tela.get_node("%BotaoDoRetrato") as Button).pressed.emit()
 	tela._process(0.0)
 	assert_string_starts_with(_painel(tela).descricao(), "Heitor")
+
+
+func test_o_ataque_depois_da_pausa_tambem_fecha_o_painel_do_inimigo_apontado() -> void:
+	var tela := await _montar()
+	var tropa := _tropa(tela, [Fabrica.infantaria(), Fabrica.infantaria()])
+	var chefe := _inimigo(tela, Fabrica.chefe())
+	tela._selecao.selecionar(tropa.id)
+	tela.partida.relogio.pausar_tatica()
+	_tocar_no_inimigo(tela, chefe)
+	assert_string_starts_with(_painel(tela).descricao(), "Aquiles", "o teste só vale com ele apontado na pausa")
+	tela.partida.relogio.retomar()
+	_tocar_no_inimigo(tela, chefe)
+	assert_eq(tela.partida.comandos.back().nome, &"atacar_inimigo")
+	assert_false(_painel(tela).visible)
