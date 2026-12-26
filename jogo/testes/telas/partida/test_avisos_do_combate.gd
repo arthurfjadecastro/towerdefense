@@ -325,7 +325,7 @@ func test_a_tela_de_resultado_mostra_a_linha_das_vidas_por_rota() -> void:
 	resultado.montar(raiz)
 	resultado.mostrar(false, 0, 13, 20, 4, 10, 50, 120, [3, 0, 4] as Array[int])
 	var linhas: PackedStringArray = (raiz.get_node("%ResumoDoResultado") as Label).text.split("\n")
-	assert_eq(linhas[linhas.size() - 1], "Vidas perdidas por rota: A 3, B 0, C 4")
+	assert_eq(linhas[linhas.size() - 1], "Vidas perdidas: esquerda 3, meio 0, direita 4")
 
 
 # Pela tela
@@ -395,8 +395,8 @@ func test_na_tela_a_derrota_mostra_a_linha_das_vidas_por_rota() -> void:
 	tela.partida.desistir()
 	tela._process(0.016)
 	var texto: String = tela.get_node("%ResumoDoResultado").text
-	assert_true(texto.ends_with("Vidas perdidas por rota: A 0, B 2, C 0"), texto)
-	assert_eq(texto.count("Vidas perdidas por rota"), 1)
+	assert_true(texto.ends_with("Vidas perdidas: esquerda 0, meio 2, direita 0"), texto)
+	assert_eq(texto.count("Vidas perdidas: "), 1)
 
 
 func test_na_tela_a_travessia_que_pisca_nao_muda_de_fase_em_pausa_tatica_nem_de_menu() -> void:

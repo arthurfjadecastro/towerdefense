@@ -63,7 +63,8 @@ func test_ao_entrar_ha_o_sinalizador_da_rota_da_primeira_onda() -> void:
 	var tela := await _montar()
 	assert_eq(_nomes(tela), ["Sinalizador0"])
 	var botao := _sinalizador(tela, 0)
-	assert_string_contains(botao.text, "A")
+	# Mudou em 26/12/2026, pedido do John (rotas sem letra): antes "A\nIniciar", depois só "Iniciar".
+	assert_eq(botao.text, "Iniciar")
 	assert_string_contains(botao.text, "Iniciar")
 	var rect := botao.get_global_rect()
 	assert_gte(rect.size.x, 120.0)
@@ -140,7 +141,7 @@ func test_um_toque_abre_o_painel_sem_comecar_a_onda() -> void:
 	tela.tocar_sinalizador(0, 1000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 3")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes")
+	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota da esquerda: 3 Inimigo de testes")
 	assert_eq(tela.get_node("%BotaoDaOnda").text, "Começar")
 	assert_false(tela.partida.ondas.ja_comecou())
 
@@ -154,8 +155,7 @@ func test_o_botao_do_painel_comeca_a_primeira_onda() -> void:
 	tela._process(0.05)
 	assert_eq(_nomes(tela), ["Sinalizador1"])
 	var botao := _sinalizador(tela, 1)
-	assert_string_contains(botao.text, "B")
-	assert_string_contains(botao.text, "10")
+	assert_eq(botao.text, "10")
 
 
 func test_toque_duplo_antes_da_primeira_onda_comeca_a_onda() -> void:
@@ -234,7 +234,7 @@ func test_a_onda_que_comeca_sozinha_troca_o_painel_aberto() -> void:
 	assert_eq(tela.partida.ondas.iniciadas, 2)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 3 de 3")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 1 Inimigo de teste\nRota C: 1 Inimigo de teste")
+	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota da esquerda: 1 Inimigo de teste\nRota da direita: 1 Inimigo de teste")
 	assert_eq(_nomes(tela), ["Sinalizador0", "Sinalizador2"])
 
 
@@ -667,7 +667,7 @@ func test_o_painel_continua_com_quantidade_e_tipo_por_rota() -> void:
 	var tela := await _montar(1920, Fabrica.fase_com_ondas(ondas, 10.0))
 	tela.tocar_sinalizador(2, 1000)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 1")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes\nRota C: 2 Inimigo de testes")
+	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota da esquerda: 3 Inimigo de testes\nRota da direita: 2 Inimigo de testes")
 	_conferir_tracejado_da_rota(tela, 2)
 
 

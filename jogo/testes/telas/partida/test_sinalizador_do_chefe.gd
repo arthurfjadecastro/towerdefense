@@ -55,7 +55,7 @@ func test_numa_onda_comum_o_sinalizador_e_o_de_sempre() -> void:
 	assert_not_null(botao)
 	assert_false(_sinalizadores(tela).de_chefe, "a 1ª onda não é do chefe")
 	assert_false(botao.has_theme_stylebox_override(&"normal"), "sem estilo próprio")
-	assert_eq(botao.text, "A\nIniciar")
+	assert_eq(botao.text, "Iniciar")
 	_sinalizadores(tela).pulsar(0.3)
 	assert_eq(botao.scale, Vector2.ONE, "não pulsa")
 
@@ -81,7 +81,7 @@ func test_so_a_rota_do_chefe_mostra_o_nome_dele() -> void:
 	var tela := await _montar()
 	await _ate_a_onda_do_chefe(tela)
 	var segundos := _sinalizador(tela, 0).text.get_slice("\n", 1)
-	assert_eq(_sinalizador(tela, 0).text, "A\n" + segundos, "a rota 0 segue com a letra")
+	assert_eq(_sinalizador(tela, 0).text, segundos, "a rota 0 só tem os segundos")
 	assert_eq(_sinalizador(tela, 1).text, "Aquiles\n" + segundos, "a rota do chefe mostra o nome")
 
 

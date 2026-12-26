@@ -5,7 +5,8 @@ extends Control
 ## diz é o núcleo. Não manda comando: avisa à tela quando um toque fecha um toque duplo.
 ##
 ## Na onda do chefe (#279, GDD §4.1) todos os botões dela ficam vermelhos (fundo vinho, borda vermelha
-## grossa) e pulsam devagar; o da rota do chefe mostra o nome dele no lugar da letra.
+## grossa) e pulsam devagar; o da rota do chefe mostra também o nome dele. As rotas não têm letra (pedido do
+## John em 26/12/2026).
 
 signal tocado(rota: int, agora_ms: int)
 
@@ -116,8 +117,7 @@ func _refazer(proxima: FichaOnda) -> void:
 	posicionar()
 
 
-## A letra da rota (o nome do chefe, na rota dele) e, embaixo, `Iniciar` antes da primeira onda ou os
-## segundos que faltam.
+## `Iniciar` antes da primeira onda ou os segundos que faltam; na rota do chefe, o nome dele em cima.
 func _atualizar_textos() -> void:
 	var passos := _partida.ondas.passos_para_a_proxima(_partida.relogio.passo)
 	var segundos := -1 if passos < 0 else ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
@@ -128,8 +128,7 @@ func _atualizar_textos() -> void:
 	var embaixo := "Iniciar" if segundos < 0 else str(segundos)
 	for botao: Button in get_children():
 		var rota: int = botao.get_meta("rota")
-		var em_cima := _nome_do_chefe if rota == _rota_do_chefe else ResumoDaOnda.nome_da_rota(rota)
-		var texto := "%s\n%s" % [em_cima, embaixo]
+		var texto := "%s\n%s" % [_nome_do_chefe, embaixo] if rota == _rota_do_chefe else embaixo
 		if botao.text != texto:
 			botao.text = texto
 

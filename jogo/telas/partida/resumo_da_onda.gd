@@ -2,7 +2,9 @@ class_name ResumoDaOnda
 extends RefCounted
 ## O que a tela mostra de uma onda: por rota, quantos de cada inimigo.
 
-const NOMES_DAS_ROTAS := ["A", "B", "C"]
+## Pela posição na tela, sem letra (pedido do John em 26/12/2026).
+const NOMES_DAS_ROTAS := ["esquerda", "meio", "direita"]
+const ROTULOS_DAS_ROTAS := ["Rota da esquerda", "Rota do meio", "Rota da direita"]
 
 
 ## Uma linha por rota usada, na ordem das rotas: { "rota": int, "itens": [{ "nome", "quantidade" }] }.
@@ -52,12 +54,18 @@ static func aviso(onda: FichaOnda) -> String:
 	return "Onda do chefe: %s" % chefe.nome if chefe != null else ""
 
 
-## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
+## Uma linha por rota: "Rota do meio: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
 static func texto(onda: FichaOnda) -> String:
 	var linhas: Array[String] = []
 	for linha in por_rota(onda):
 		var partes: Array[String] = []
 		for item in linha["itens"]:
 			partes.append(Textos.contagem_de_inimigo(item["quantidade"], item["nome"]))
-		linhas.append("Rota %s: %s" % [nome_da_rota(linha["rota"]), ", ".join(partes)])
+		linhas.append("%s: %s" % [_rotulo_da_rota(linha["rota"]), ", ".join(partes)])
 	return "\n".join(linhas)
+
+
+static func _rotulo_da_rota(indice: int) -> String:
+	if indice >= 0 and indice < ROTULOS_DAS_ROTAS.size():
+		return ROTULOS_DAS_ROTAS[indice]
+	return "Rota %d" % (indice + 1)
