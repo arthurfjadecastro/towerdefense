@@ -24,12 +24,25 @@ const CAMINHO := "res://arte/cenarios/%s/cenario.tres"
 ## A mesma arte com o portão aberto (do mesmo tamanho): aparece enquanto uma tropa passa por ele
 ## (`VistaDoMapa.atualizar_portao`). Nula: o portão não abre.
 @export var arte_do_castelo_aberto: Texture2D
-## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: perto da ponta
-## do arco do portão, sem encostar no que há acima dele (na praia, em `troia_castelo.png`, a 46 de 116;
-## na arte que ela teve antes, `castelo.png`, a 32 de 69, abaixo do escudo do arco).
+## As artes do castelo das eras seguintes, fechadas, na ordem das eras a partir da 2 (a da era 1 é
+## `arte_do_castelo`). Cada uma é maior que a anterior (#301), mas só pelos lados: no `miolo_do_castelo`
+## nenhuma passa da altura da arte da era 1. A arte maior fica centrada na largura e colada embaixo, com
+## o pixel da era 1, para o miolo e o portão caírem no mesmo lugar do mapa. Lista vazia ou posição nula:
+## a era usa a arte da era anterior que existir (no fim, a da era 1). `VistaDoMapa.atualizar_era` escolhe.
+@export var artes_do_castelo_das_eras: Array[Texture2D] = []
+## As mesmas artes com o portão aberto, na mesma ordem e com a mesma regra de reserva.
+@export var artes_do_castelo_aberto_das_eras: Array[Texture2D] = []
+## O miolo do castelo: as colunas de `arte_do_castelo` (da primeira até antes da segunda, a partir de 0)
+## em que as eras seguintes não passam da altura dela, o arco do portão. Fora dele (as torres dos lados e
+## o que nascer para fora) a arte das eras pode crescer.
+@export var miolo_do_castelo: Vector2i
+## A linha dessa arte (de cima, a partir de 0) em que fica o centro da etiqueta `Castelo`: na muralha,
+## acima do portão do desenho (na praia, em `troia_castelo.png`, a 36 de 88; até 22/12/2026, a 46 de 116,
+## na ponta do arco do portão).
 @export var linha_da_etiqueta_no_castelo: int
 ## O portão do desenho nessa arte, em colunas e linhas (de cima à esquerda, a partir de 0): a porta com
-## a moldura do arco, até a base. Nenhum enfeite pode cobri-lo (o teste dos enfeites lê daqui).
+## a moldura do arco, até a base. Nenhum enfeite pode cobri-lo (o teste dos enfeites lê daqui), e só nele
+## a arte aberta de cada era difere da fechada (com a arte da era centrada e colada embaixo).
 @export var portao_no_castelo: Rect2i
 
 @export_group("Pontos de torre")

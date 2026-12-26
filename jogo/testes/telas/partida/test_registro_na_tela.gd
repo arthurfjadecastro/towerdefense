@@ -234,7 +234,7 @@ func test_o_texto_e_o_registro_da_partida_e_as_dez_linhas_da_tela() -> void:
 
 
 func test_o_texto_das_vidas_por_rota_usa_as_letras() -> void:
-	assert_eq(RegistroNaTela.texto_das_vidas_por_rota([3, 0, 4] as Array[int]), "A 3, B 0, C 4")
+	assert_eq(RegistroNaTela.texto_das_vidas_por_rota([3, 0, 4] as Array[int]), "esquerda 3, meio 0, direita 4")
 
 
 func test_a_data_de_agora_tem_o_formato_de_data_e_hora_sem_segundos() -> void:

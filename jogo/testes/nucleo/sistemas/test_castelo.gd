@@ -122,3 +122,46 @@ func test_os_limites_das_estrelas_vem_da_fase() -> void:
 	assert_eq(castelo.estrelas(), 2)
 	castelo.vidas = 18
 	assert_eq(castelo.estrelas(), 1)
+
+
+## Desde 21/12/2026, pedido do John ("antes dele efetivamente entrar no castelo, ele já está contabilizando"):
+## com a porta do castelo na fase (`FichaFase.porta_do_castelo`), o inimigo passa pelo portão, segue em linha
+## reta até a porta e só lá tira vidas. Fase de teste com a porta em (0,4): rota 0 de 20 u, 5 u até o portão
+## e mais 4 u até a porta (29 u).
+func _com_porta() -> void:
+	fase.porta_do_castelo = Vector2(0, 4)
+	mapa = Mapa.new(fase)
+	castelo = Castelo.new(fase, mapa, registro, eventos)
+
+
+func test_com_a_porta_no_portao_ainda_nao_tira_vida() -> void:
+	_com_porta()
+	var inimigos := _lista([_inimigo(1, 0, 25.0)])
+	assert_eq(castelo.receber_chegadas(inimigos).size(), 0, "no portão, ainda fora do castelo")
+	assert_eq(castelo.vidas, 20)
+	assert_eq(inimigos.size(), 1)
+
+
+func test_com_a_porta_tira_vida_ao_chegar_nela() -> void:
+	_com_porta()
+	var inimigos := _lista([_inimigo(1, 0, 29.0)])
+	assert_eq(castelo.receber_chegadas(inimigos).size(), 1)
+	assert_eq(castelo.vidas, 19)
+
+
+func test_depois_do_portao_o_caminho_vai_reto_ate_a_porta() -> void:
+	_com_porta()
+	_assert_vetor(mapa.ponto_no_caminho(0, 25.0), Vector2(0, 0))
+	_assert_vetor(mapa.ponto_no_caminho(0, 27.0), Vector2(0, 2))
+	_assert_vetor(mapa.ponto_no_caminho(0, 29.0), Vector2(0, 4))
+	assert_almost_eq(mapa.comprimento_ate_a_porta(0), 29.0, 0.0001)
+	assert_almost_eq(mapa.comprimento_ate_o_portao(0), 25.0, 0.0001, "o portão continua onde estava")
+
+
+func test_sem_porta_na_fase_a_porta_e_o_portao() -> void:
+	assert_almost_eq(mapa.comprimento_ate_a_porta(0), 25.0, 0.0001)
+
+
+func _assert_vetor(obtido: Vector2, esperado: Vector2) -> void:
+	assert_almost_eq(obtido.x, esperado.x, 0.0001, "x de %s" % obtido)
+	assert_almost_eq(obtido.y, esperado.y, 0.0001, "y de %s" % obtido)

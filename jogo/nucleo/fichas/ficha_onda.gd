@@ -28,6 +28,22 @@ func ouro_em_abates() -> int:
 	return total
 
 
+## O chefe da onda (#278), ou nulo: a onda dele é avisada antes.
+func chefe() -> FichaUnidade:
+	for grupo in grupos:
+		if grupo.quantidade > 0 and grupo.inimigo != null and grupo.inimigo.chefe:
+			return grupo.inimigo
+	return null
+
+
+## A rota por onde vem o chefe da onda (#279), ou -1 sem chefe.
+func rota_do_chefe() -> int:
+	for grupo in grupos:
+		if grupo.quantidade > 0 and grupo.inimigo != null and grupo.inimigo.chefe:
+			return grupo.rota
+	return -1
+
+
 func quantidade_total() -> int:
 	var total := 0
 	for grupo in grupos:

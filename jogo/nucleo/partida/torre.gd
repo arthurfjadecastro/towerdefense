@@ -4,10 +4,12 @@ extends RefCounted
 
 ## Crescente a partir de 1, na ordem de construção.
 var id: int
+## O tipo da torre (a de flechas ou a catapulta, #275).
+var ficha: FichaTorre
 ## Índice em `Mapa.pontos_de_torre`.
 var ponto: int
 var pos: Vector2
-## Índice em `FichaTorre.niveis`: 0 = base, 1 e 2 = evoluções.
+## Índice em `ficha.niveis`: 0 = base, 1 e 2 = evoluções.
 var nivel: int
 ## Id do inimigo travado; 0 = nenhum.
 var alvo: int
@@ -15,6 +17,6 @@ var alvo: int
 var na_mira: Array[int] = []
 ## Passos até o próximo disparo; 0 = pode disparar.
 var espera: int
-## Flechas que faltam sair do disparo em curso, e os passos até a próxima delas.
+## Flechas (ou pedras) que faltam sair do disparo em curso, e os passos até a próxima delas.
 var flechas_por_lancar: int
 var passos_ate_a_flecha: int

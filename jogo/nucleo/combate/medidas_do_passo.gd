@@ -79,6 +79,8 @@ class Grupo:
 		return false
 
 	## A mais próxima de `p` entre as que podem ser alvo (empate, menor id); nula se nenhuma.
+	## O jogo não a usa desde 16/12/2026 (#280, mira distribuída do arqueiro inimigo); fica por ter teste próprio e
+	## voltaria a servir se a mira mudasse.
 	func mais_proxima_no_raio(p: Vector2, limite: float) -> Unidade:
 		if not _coberto:
 			_cobrir()

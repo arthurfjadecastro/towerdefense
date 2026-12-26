@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FichaEra" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_era.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Fortificação"
+custo_ouro = 500
+segundos_da_obra = 5.0
+teto_de_tropas = 60
+custo_do_teto = 300
+libera = "1ª evolução das tropas e 2ª das torres"

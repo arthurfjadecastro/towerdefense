@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | Status | **Fechado** — decisões D1 a D11 confirmadas por Arthur e John em 2026-12-03/04 (seção 4) |
-| Base | GDD v0.10 §2, §18 e §19 + documento "Propostas P0" (claude.ai) |
+| Base | GDD v0.10 §2, §18 e §19 + documento "Propostas P0" (claude.ai); desde 2026-12-16, os Marcos 2 e 3 seguem o GDD v0.11 §3 (D12) |
 | Data | 2026-12-01 |
 | Quem aprova | Arthur ou John (qualquer um dos dois) |
 
@@ -41,7 +41,7 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | Castelo com 20 vidas, estrelas por vidas restantes | §3.4 |
 | Economia: Comida e Ouro (renda por tempo, abate, retorno de 15%) | §4 |
 | Tropas: montagem 2–10 unidades, compra instantânea, Repetir última tropa, presets | §5.1 |
-| Bandeira de ponto de encontro, movimento coletivo em bloco único | §5.2, §5.3 |
+| Movimento coletivo em bloco único | §5.2, §5.3 |
 | Combate completo do §11 (raios, bloqueio, arqueiros, retirada, fórmula de dano) | §11 |
 | Torre: 1 tipo, 2 flechas, pontos fixos, trava de alvo, **1ª e 2ª evolução** (D2) | §9 |
 | Sinalizador e antecipação de onda | §3.1, §4.3 |
@@ -50,26 +50,33 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 
 **Teste do Marco 1:** só os produtores, John e Arthur (D7). **A testadora do §18 não joga ainda.**
 
-### Marco 2 · Eras e evoluções
+### Marco 2 · Eras, catapulta, herói e chefe
 
-| Entra | GDD |
+Referências ao GDD v0.11 (D12).
+
+| Entra | GDD v0.11 |
 |---|---|
-| 3 eras do castelo, pagas com Ouro, nomes provisórios | §8 |
-| 1ª e 2ª evolução das 3 linhas de tropa, +20% de Comida por evolução | §5.7 |
-| Bloqueio 2 na última evolução de infantaria e cavalaria | §5.6 |
+| 3 eras do castelo (Fundação, Fortificação e Conquista), pagas com Ouro, com a aba Eras e Tecnologias só com as eras | §6.4, §6.5 |
+| Teto de tropas em campo: 50, 60 e 70, com a tecnologia da Fortificação (300 de Ouro) e a da Conquista (500); contador no HUD. As outras tecnologias seguem fora do MVP e aparecem na tela só com "Em breve" | §6.6 |
+| 1ª e 2ª evolução das 3 linhas de tropa na própria carta, +20% de Comida por evolução; bloqueio 2 na 2ª evolução de infantaria e cavalaria | §7.6, §7.7 |
+| A 2ª evolução das torres exige a Fortificação | §8.3 |
+| Catapulta, segundo tipo de torre | §8 |
+| Cartas de tropa com imagem, emblema, cor e três status | §7.2 |
+| Heitor, sem poderes, bloqueia 2, retrato no HUD, move como tropa, sem junção, respawn de 60 s por 150 de Favor | §9.1 |
+| Favor Divino: 1 por segundo, início 100, reviver 150 | §5.5 |
+| Aquiles, sem poderes, como chefe na última onda; derrota imediata se chegar ao castelo | §4.4, §10.3 |
+| Sinalizador mais visual na onda crítica | §4.1 |
 
 **Teste do Marco 2:** o Ouro vira disputa entre torre, era e evolução?
 
-### Marco 3 · Herói, Favor e tutorial — **MVP completo**
+### Marco 3 · Tutorial e venda de torre — **MVP completo**
 
-| Entra | GDD |
+| Entra | GDD v0.11 |
 |---|---|
-| Heitor, sem habilidades, bloqueia 2, respawn 60 s pago com Favor | §6 |
-| Favor Divino (1 a cada 2 s, início 100, reviver 150) | §4.5 |
-| Retrato do herói no HUD | §6 |
-| Tutorial com dicas dentro da fase | §13.1 |
+| Venda de torre com retorno de 30% | §8.1 |
+| Tutorial com dicas dentro da fase | §14.3 |
 
-**Teste do Marco 3:** teste completo do §2.5; entram novos testadores pontuais (D7).
+**Teste do Marco 3:** teste completo do GDD v0.11 §3.6; entram novos testadores pontuais (D7).
 
 ## 4. Decisões incorporadas a este escopo
 
@@ -79,13 +86,15 @@ O MVP é construído em 3 marcos (Propostas P0, P0-01). Cada marco termina com u
 | D2 | Evolução da torre entra no MVP | 1ª e 2ª, Marco 1 | ✅ Arthur e John, 2026-12-04 (#26) |
 | D3 | Valor dos níveis do inimigo fraco no orçamento de ondas | **1 / 2 / 3 pontos** | ✅ Arthur e John, 2026-12-04 (#27) |
 | D4 | Espera entre ondas | 75 s fixos no 1º teste; **60 s** desde 2026-12-12 (partida mais curta, ~10 min; 45 s foi testado e ficou duro demais) | ✅ Arthur e John, 2026-12-04 (#28); 60 s: ✅ John, 2026-12-12 (#264) |
-| D5 | Bandeira | Começa no portão, não é removível, só movida | ✅ Arthur e John, 2026-12-04 (#29) |
+| D5 | Bandeira | **Revogada:** a bandeira de ponto de encontro sai do MVP; a tropa comprada para na frente do castelo | ✅ John, 2026-12-23 (#260); antes: Arthur e John, 2026-12-04 (#29) |
 | D6 | Comandos durante a espera | Todos liberados: todo comando vale em tempo de partida, com ou sem onda ativa. A pausa só deixa ver o mapa e o HUD, sem ação do jogador | ✅ Arthur e John, 2026-12-04 (#30) |
 | D7 | Testadores | Marco 1: só os produtores (John e Arthur); Marco 3: entram novos testadores pontuais | ✅ Arthur e John, 2026-12-04 (#31) |
 | D8 | Build de teste | Web no GitHub Pages, só o link web nos testes; APK quando a base estiver consolidada | ✅ Arthur e John, 2026-12-04 (#32, #47) |
 | D9 | Metas de status (tempo para matar) | Referência: 5 a 7 s para matar no caso base (infantaria contra inimigo fraco nível 1); demais casos na #21 | ✅ John, 2026-12-04 (#33) |
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
 | D11 | Versão do Godot e renderizador | **Godot 4.7.2 estável + Compatibility** (o link no celular, web, exige o Compatibility); migrar para a 4.8 quando sair estável | ✅ Arthur e John, 2026-12-04 (#24) |
+| D12 | Marcos 2 e 3 pelo GDD v0.11 | Herói, retrato no HUD e Favor passam do Marco 3 para o Marco 2, junto com catapulta, chefe Aquiles e cartas novas; venda de torre no Marco 3 (#271, #281) | ✅ John, 2026-12-15 (refinamento do Marco 2) |
+| D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 70 com a tecnologia de cada era (300 e 500 de Ouro) | ✅ John, 2026-12-26 (#284) |
 
 Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 

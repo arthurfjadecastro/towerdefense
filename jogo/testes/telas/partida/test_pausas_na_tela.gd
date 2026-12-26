@@ -90,7 +90,7 @@ func _selecionar_uma_tropa(tela: TelaPartida) -> Tropa:
 
 func test_os_botoes_nascem_com_pausa_e_1x_e_a_marca_escondida() -> void:
 	var tela := await _montar()
-	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Pausa")
+	assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.PAUSA)
 	assert_eq(_botao(tela, "BotaoVelocidade").text, "1x")
 	assert_eq(_onda(tela).text, "Toque no sinalizador para começar", "a linha da onda mostra a onda")
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
@@ -100,7 +100,7 @@ func test_pausa_poe_o_relogio_em_pausa_tatica_e_mostra_a_marca() -> void:
 	var tela := await _montar()
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA)
-	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+	assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.CONTINUAR)
 	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a marca mora na linha da onda (#199)")
 
 
@@ -109,7 +109,7 @@ func test_continuar_tira_a_pausa_e_esconde_a_marca() -> void:
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.NENHUMA)
-	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Pausa")
+	assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.PAUSA)
 	assert_eq(_onda(tela).text, "Toque no sinalizador para começar", "a linha volta ao texto da onda")
 
 
@@ -232,8 +232,7 @@ func test_em_pausa_tatica_tocar_na_tropa_seleciona_e_mostra_a_composicao_e_o_rai
 	_tocar_na_tropa(tela, tropa)
 	tela._process(0.0)
 	assert_eq(tela.tropa_selecionada, tropa.id)
-	assert_true(tela.get_node("%TextoDaSelecao").visible)
-	assert_true(tela.get_node("%TextoDaSelecao").text.begins_with("Tropa %d" % tropa.id))
+	assert_string_starts_with(tela.get_node("%PainelDeInformacao").descricao(), "Sua tropa")
 	assert_true(tela.desenho_da_selecao.raio_visivel())
 
 
@@ -255,9 +254,11 @@ func test_em_pausa_tatica_comprar_a_forca_nao_evolui_uma_torre_construida() -> v
 	var ouro := tela.partida.economia.ouro
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]))
-	assert_true(_card(tela).visible)
-	assert_true(_botao(tela, "BotaoComprarTorre").disabled)
-	_botao(tela, "BotaoComprarTorre").pressed.emit()
+	# Desde 20/12/2026 (pedido do John) a torre construída abre o balão, não o card.
+	assert_true((tela.get_node("%BalaoDaTorre") as Control).visible)
+	assert_true(_botao(tela, "BotaoEvoluirTorre").disabled)
+	assert_eq(tela.get_node("%MotivoDoBalao").text, "Em pausa tática")
+	_botao(tela, "BotaoEvoluirTorre").pressed.emit()
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 0)
 	assert_eq(tela.partida.economia.ouro, ouro)
 
@@ -319,7 +320,8 @@ func test_depois_de_continuar_a_ordem_para_a_tropa_volta_a_valer() -> void:
 
 
 ## #199: Pausa e velocidade ficam na segunda linha da barra do topo, à direita, ao lado do texto da
-## onda.
+## onda. Mudou em 26/12/2026, pedido do John (barra do topo num quadro só): antes o Menu na linha de cima,
+## depois na mesma linha, no fim dela.
 func test_pausa_e_velocidade_ficam_na_segunda_linha_da_barra_do_topo_a_direita() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
@@ -338,25 +340,28 @@ func test_pausa_e_velocidade_ficam_na_segunda_linha_da_barra_do_topo_a_direita()
 			assert_gte(rect.size.y, 120.0, "%s alto em %d" % [nome, altura])
 			assert_true(Rect2(0, 0, 1080, altura).encloses(rect), "%s dentro da tela em %d (%s)" % [nome, altura, rect])
 			assert_true(barra.get_global_rect().grow(1.0).encloses(rect), "%s dentro da barra em %d" % [nome, altura])
-			assert_gte(rect.position.y, menu.end.y, "%s na segunda linha, abaixo do Menu, em %d" % [nome, altura])
+			assert_eq(rect.position.y, menu.position.y, "%s na linha do Menu em %d" % [nome, altura])
+			assert_gt(rect.position.y, tela.get_node("%Comida").get_global_rect().end.y, "abaixo dos recursos")
 			assert_gt(rect.position.x, 540.0, "%s à direita em %d" % [nome, altura])
 			for outro in ocupados:
 				assert_false(rect.intersects(outro), "%s cruza %s em %d" % [nome, outro, altura])
 		assert_lt(_botao(tela, "BotaoPausaTatica").get_global_rect().end.x,
 				_botao(tela, "BotaoVelocidade").get_global_rect().position.x, "lado a lado, Pausa primeiro")
-		assert_almost_eq(_botao(tela, "BotaoVelocidade").get_global_rect().end.x, 1080.0 - BarraDoTopo.MARGEM_LATERAL, 1.0,
-				"encostado na margem da direita em %d" % altura)
+		assert_lt(_botao(tela, "BotaoVelocidade").get_global_rect().end.x, menu.position.x, "o Menu no fim")
+		assert_almost_eq(menu.end.x, 1080.0 - BarraDoTopo.MARGEM_LATERAL - BarraDoTopo.MARGEM_DO_QUADRO, 1.0,
+				"encostado na borda do quadro em %d" % altura)
 
 
-## Os textos que a linha da onda mostra, montados pela própria `BarraDoTopo.texto_da_onda`: o convite
-## antes da primeira onda; onda 10 de 10 com 120 s; o maior que a praia produz (a penúltima onda, com a
-## espera inteira pela última); a última, sem próxima. Nenhum precisa de terceira linha.
-func test_todo_texto_da_linha_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> void:
+## Tudo o que a caixa da onda mostra, montado pela própria `BarraDoTopo`: o convite antes da primeira onda, a
+## onda com a contagem (a do chefe é a mais larga) e a última, sem próxima. Nada é cortado nem muda a barra.
+func test_todo_texto_da_caixa_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
 	var total := praia.ondas.size()
-	var textos := [BarraDoTopo.texto_da_onda(false, 0, total, -1), BarraDoTopo.texto_da_onda(true, 10, 10, 120),
-			BarraDoTopo.texto_da_onda(true, total - 1, total, ceili(praia.espera_entre_ondas)),
-			BarraDoTopo.texto_da_onda(true, total, total, -1)]
+	var espera := ceili(praia.espera_entre_ondas)
+	var casos := [[BarraDoTopo.texto_da_onda(false, 0, total), -1, ""],
+			[BarraDoTopo.texto_da_onda(true, total - 1, total), espera, "Aquiles"],
+			[BarraDoTopo.texto_da_onda(true, total, total), 120, ""],
+			[BarraDoTopo.texto_da_onda(true, total, total), -1, ""]]
 	for altura in [1440, 1920]:
 		var tela := await _montar(altura)
 		var onda: Label = tela.get_node("%Onda")
@@ -364,8 +369,14 @@ func test_todo_texto_da_linha_da_onda_cabe_sem_corte_ao_lado_dos_botoes() -> voi
 		for nome in NOMES_DO_TEMPO:
 			antes.append(_botao(tela, nome).get_global_rect())
 		var barra_antes: Rect2 = tela.get_node("%BarraDoTopo").get_global_rect()
-		for texto in textos:
-			onda.text = texto
+		var barra: BarraDoTopo = tela.get_node("%BarraDoTopo")
+		for caso: Array in casos:
+			var texto: String = caso[0]
+			barra._texto_da_onda = texto
+			barra._onda_comecou = 0 if caso == casos[0] else 1
+			barra._com_contagem = caso[1] >= 0
+			barra._mostrar_o_tempo(caso[1], caso[2])
+			barra._mostrar_a_onda()
 			await wait_process_frames(2)
 			assert_lte(onda.get_line_count(), 2, "no máximo duas linhas: '%s' em %d" % [texto, altura])
 			assert_eq(onda.get_visible_line_count(), onda.get_line_count(), "nenhuma linha escondida: '%s' em %d" % [texto, altura])
@@ -413,7 +424,7 @@ func test_com_o_castelo_ou_o_card_abertos_pausa_e_velocidade_continuam_visiveis_
 		assert_eq(tela.partida.relogio.velocidade, 2, "a velocidade muda com o %s aberto" % qual)
 		await _clicar(_botao(tela, "BotaoPausaTatica").get_global_rect().get_center())
 		assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA, "a pausa liga com o %s aberto" % qual)
-		assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+		assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.CONTINUAR)
 
 
 func test_o_toque_em_pausa_ou_na_velocidade_nao_chega_ao_mapa() -> void:
@@ -459,7 +470,7 @@ func test_com_a_pausa_tatica_a_linha_da_onda_mostra_a_marca_em_destaque_sem_terc
 		await wait_process_frames(2)
 		var onda := _onda(tela)
 		assert_eq(onda.text, TEXTO_DA_MARCA, "a marca na linha da onda em %d" % altura)
-		assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+		assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.CONTINUAR)
 		assert_eq(onda.get_theme_color("font_color"), DesenhoDeTropas.COR_DO_DESTAQUE, "em destaque em %d" % altura)
 		assert_ne(onda.get_theme_color("font_color"), cor_da_onda, "com cor diferente da do texto da onda")
 		assert_lte(onda.get_line_count(), 2, "sem terceira linha em %d" % altura)
@@ -486,11 +497,8 @@ func test_durante_a_pausa_o_texto_da_onda_nao_volta_e_ao_sair_volta_atualizado()
 	assert_eq(_onda(tela).text, TEXTO_DA_MARCA, "a contagem da onda não sobrescreve a marca")
 	_botao(tela, "BotaoPausaTatica").pressed.emit()
 	await wait_process_frames(1)
-	var segundos := -1
-	if ondas.ha_proxima():
-		segundos = ceili(float(ondas.passos_para_a_proxima(tela.partida.relogio.passo)) / Relogio.PASSOS_POR_SEGUNDO)
 	assert_ne(_onda(tela).text, "Toque no sinalizador para começar", "a onda começou durante a pausa")
-	assert_eq(_onda(tela).text, BarraDoTopo.texto_da_onda(true, ondas.iniciadas, ondas.total(), segundos),
+	assert_eq(_onda(tela).text, BarraDoTopo.texto_da_onda(true, ondas.iniciadas, ondas.total()),
 			"a linha volta à onda, já com a contagem de agora")
 	assert_eq(_onda(tela).get_theme_color("font_color"), cor_da_onda, "e na cor de sempre")
 
@@ -577,7 +585,7 @@ func _cruza(poligono: PackedVector2Array, rect: Rect2) -> bool:
 	return not Geometry2D.intersect_polygons(poligono, retangulo).is_empty()
 
 
-func test_com_o_texto_continuar_pausa_e_velocidade_nao_mudam_de_lugar_nem_de_tamanho() -> void:
+func test_com_a_figura_de_continuar_pausa_e_velocidade_nao_mudam_de_lugar_nem_de_tamanho() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)
 		var antes: Array[Rect2] = []
@@ -586,7 +594,7 @@ func test_com_o_texto_continuar_pausa_e_velocidade_nao_mudam_de_lugar_nem_de_tam
 		_botao(tela, "BotaoPausaTatica").pressed.emit()
 		await wait_process_frames(2)
 		var pausa := _botao(tela, "BotaoPausaTatica")
-		assert_eq(pausa.text, "Continuar")
+		assert_eq((pausa as BotaoDeFigura).figura, BotaoDeFigura.Figura.CONTINUAR)
 		assert_lte(pausa.get_minimum_size().x, pausa.size.x, "o texto cabe sem alargar o botão em %d" % altura)
 		for i in NOMES_DO_TEMPO.size():
 			assert_eq(_botao(tela, NOMES_DO_TEMPO[i]).get_global_rect(), antes[i], "%s no mesmo lugar em %d" % [NOMES_DO_TEMPO[i], altura])

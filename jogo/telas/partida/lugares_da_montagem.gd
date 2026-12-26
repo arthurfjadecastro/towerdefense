@@ -9,8 +9,10 @@ extends VBoxContainer
 ## cima: quem ouve confere.
 signal tocado(indice: int)
 
-## O lugar tem pelo menos 120 de lado (área de toque); a largura vem da faixa dividida por 5.
-const ALTURA := 120
+## A largura vem da faixa dividida por 5 (pelo menos 120).
+## Mudou em 20/12/2026, pedido do John: altura de 120 para 80, para sobrar espaço para as cartas do painel
+## (o toque continua confortável: o mínimo dos botões do painel é 56).
+const ALTURA := 80
 const POR_LINHA := 5
 const SEPARACAO := 6
 const TAMANHO_DO_NOME := 28
@@ -129,6 +131,9 @@ func _estilo(linha: int) -> StyleBoxFlat:
 			var cor := CoresDasUnidades.de(linha as FichaUnidade.Linha)
 			estilo.bg_color = cor
 			estilo.border_color = cor.lightened(CLAREAR_A_BORDA)
+			# O "×" fica no canto de cima, à direita: o nome se centra no resto, sem encostar nele (com o
+			# lugar de 80 de altura, pedido do John de 20/12/2026, os dois se encontravam).
+			estilo.content_margin_right = MARGEM + LARGURA_DA_MARCA
 		_estilos[linha] = estilo
 	return _estilos[linha]
 

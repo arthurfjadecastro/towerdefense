@@ -31,9 +31,22 @@ var torres: Torres
 var combate: Combate
 ## As flechas em voo, das torres e dos arqueiros.
 var projeteis: Projeteis
+## As pedras da catapulta em voo (#275).
+var pedras: Pedras
 var castelo: Castelo
-## Era do castelo (GDD §8), que as evoluções da torre podem exigir. As eras entram no Marco 2.
-var era := 1
+## O herói e a volta dele pelo Favor (#277).
+var heroi: Heroi
+## O nível de cada linha de tropa e as fichas evoluídas (#273).
+var evolucoes: EvolucoesDasTropas
+## O teto de tropas e as ampliações dele (GDD §6.6).
+var teto: TetoDeTropas
+## Era do castelo (#272, GDD §8), que as evoluções da torre podem exigir; mora no castelo. Os testes
+## de tela escrevem por aqui para pular a obra.
+var era: int:
+	get:
+		return castelo.era
+	set(valor):
+		castelo.era = valor
 ## O que a tela precisa saber que aconteceu; os sistemas emitem nela.
 var eventos: Eventos
 
@@ -48,14 +61,21 @@ func _init(ficha_da_fase: FichaFase) -> void:
 	eventos = Eventos.new(relogio)
 	registro = Registro.new(mapa.rotas.size())
 	economia = Economia.new(ficha_da_fase.comida_inicial, ficha_da_fase.ouro_inicial, registro)
+	economia.favor = ficha_da_fase.favor_inicial
 	tropas = Tropas.new(ficha_da_fase, mapa, economia, registro, eventos)
+	evolucoes = EvolucoesDasTropas.new(ficha_da_fase, economia, registro, eventos)
+	tropas.evolucoes = evolucoes
+	teto = TetoDeTropas.new(ficha_da_fase, registro)
+	tropas.teto = teto
 	var dano := DanoDoPasso.new(registro)
 	combate = Combate.new(mapa, ficha_da_fase, economia, registro, eventos, dano)
 	projeteis = Projeteis.new(mapa, dano)
-	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos)
+	pedras = Pedras.new(mapa, dano)
+	torres = Torres.new(ficha_da_fase, mapa, economia, projeteis, registro, eventos, pedras)
 	castelo = Castelo.new(ficha_da_fase, mapa, registro, eventos)
 	_inimigos = Inimigos.new(mapa, ficha_da_fase, registro, eventos)
 	ondas = Ondas.new(ficha_da_fase, economia, registro, eventos)
+	heroi = Heroi.new(ficha_da_fase, mapa, relogio, tropas, economia, registro, eventos)
 
 
 ## Nem vitória nem derrota ainda.
@@ -77,10 +97,14 @@ func avancar(delta_real: float) -> int:
 func avancar_passo() -> void:
 	if not em_curso():
 		return
+	castelo.avancar_obra()
 	_etapa_de_ondas()
-	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo)
+	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo, fase.renda_de_favor_por_segundo)
 	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
 	tropas.juntar_as_que_chegaram()
+	# Antes da decisão de bloqueios: a tropa do contra-ataque que encontra inimigos no caminho para e já
+	# entra na decisão deste passo.
+	tropas.parar_diante_de_inimigos(inimigos)
 	# Daqui até as mortes ninguém cria nem tira inimigo ou unidade: os índices valem para todas as
 	# etapas de combate do passo.
 	_indices.montar(tropas, inimigos)
@@ -90,15 +114,20 @@ func avancar_passo() -> void:
 	combate.mover_inimigos_fora_da_rota(inimigos, _indices)
 	tropas.mover()
 	tropas.mover_unidades(_indices.inimigo_por_id)
-	torres.disparar()
+	torres.disparar(_indices)
 	combate.disparar_arqueiros(tropas, inimigos, projeteis, _indices)
 	# As flechas que chegam entram no dano do passo, aplicado junto com os golpes.
 	var chegaram := projeteis.avancar(_indices)
 	_avisar_as_flechadas(chegaram)
+	pedras.avancar(inimigos)
 	combate.trocar_golpes(inimigos, _indices)
 	combate.resolver_mortes(tropas, inimigos)
+	heroi.avancar()
+	# Depois das mortes, como a do Heitor: quem morreu neste passo não volta.
+	_inimigos.regenerar()
 	# Depois das mortes: o arqueiro morto neste passo não puxa ninguém.
 	_contra_atacar(chegaram)
+	_voltar_ao_ponto()
 	combate.contar_chegadas(tropas, castelo.receber_chegadas(inimigos))
 	# O fim de fase acontece dentro do passo: o evento leva o passo atual, e o registro, os passos
 	# rodados. `relogio.passo + 1` é o valor que `relogio.contar_passo()` vai dar logo abaixo.
@@ -117,9 +146,9 @@ func _avisar_as_flechadas(chegaram: Array[Projetil]) -> void:
 		eventos.emitir(Evento.Tipo.UNIDADE_ATINGIDA_DE_LONGE, atirador, projetil.rota_do_atirador, projetil.alvo, unidade.tropa)
 
 
-## Contra-ataque (#237): a tropa da unidade atingida por flecha de arqueiro inimigo vivo vai até ele
-## (`Tropas.contra_atacar`) e deixa a luta de antes, como na ordem de ataque. Não é comando do jogador.
-## Roda depois das mortes do passo: o atirador tem de estar vivo em campo.
+## Contra-ataque em bloco (#237, #280; pedido do John, 21/12/2026): atingida por flecha de arqueiro inimigo
+## vivo, a tropa da unidade sai inteira até ele (`Tropas.contra_atacar`). Não é comando do jogador. Roda
+## depois das mortes do passo: o atirador tem de estar vivo em campo.
 func _contra_atacar(chegaram: Array[Projetil]) -> void:
 	for projetil in chegaram:
 		if projetil.lado_do_alvo != FichaUnidade.Lado.JOGADOR:
@@ -128,9 +157,16 @@ func _contra_atacar(chegaram: Array[Projetil]) -> void:
 		var unidade: Unidade = _indices.unidade_por_id.get(projetil.alvo)
 		if atirador == null or not inimigos.has(atirador) or unidade == null:
 			continue
-		var tropa := tropas.por_id(unidade.tropa)
-		if tropa != null and tropas.contra_atacar(tropa, atirador):
-			combate.soltar_tropa(tropa, inimigos)
+		if tropas.contra_atacar(unidade, atirador):
+			combate.soltar_tropa(tropas.por_id(unidade.tropa), inimigos)
+
+
+## A tropa que saiu atrás de um arqueiro o segue e volta ao ponto dela quando ele acaba (`Tropas`).
+func _voltar_ao_ponto() -> void:
+	var em_campo: Dictionary = {}
+	for inimigo in inimigos:
+		em_campo[inimigo.id] = inimigo
+	tropas.voltar_ao_ponto(em_campo)
 
 
 func criar_inimigo(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
@@ -217,7 +253,7 @@ func salvar_preset(indice: int, unidades: Array[FichaUnidade]) -> StringName:
 ## Cópia da última tropa comprada (vazia antes da primeira compra), sem comprar nada: é o que Repetir
 ## carrega na montagem (#203). A compra vem depois, pelo botão de comprar.
 func ultima_tropa() -> Array[FichaUnidade]:
-	return tropas.ultima_composicao.duplicate()
+	return evolucoes.atuais(tropas.ultima_composicao)
 
 
 ## Compra de novo a última tropa comprada; conta como compra por Repetir. A tela chama quando a
@@ -247,9 +283,14 @@ func atacar_inimigo(id_da_tropa: int, id_do_inimigo: int) -> StringName:
 	return _comandar(&"atacar_inimigo", _atacar.bind(id_da_tropa, id_do_inimigo), { "tropa": id_da_tropa, "inimigo": id_do_inimigo })
 
 
-## Constrói a torre no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`.
-func construir_torre(indice: int) -> StringName:
-	return _comandar(&"construir_torre", torres.construir.bind(indice), { "ponto": indice })
+## Constrói a torre do `tipo` (índice em `FichaFase.tipos_de_torre`: 0 = a de flechas, 1 = a
+## catapulta, #275) no ponto de torre `indice` (GDD §9). Devolve uma `Recusa`. O comando só leva o
+## tipo quando não é o 0, e fica como antes da catapulta.
+func construir_torre(indice: int, tipo: int = 0) -> StringName:
+	var dados := { "ponto": indice }
+	if tipo != 0:
+		dados["tipo"] = tipo
+	return _comandar(&"construir_torre", torres.construir.bind(indice, tipo), dados)
 
 
 ## Evolui a torre do ponto `indice` (GDD §9). Devolve uma `Recusa`.
@@ -257,12 +298,100 @@ func evoluir_torre(indice: int) -> StringName:
 	return _comandar(&"evoluir_torre", torres.evoluir.bind(indice, era), { "ponto": indice })
 
 
-## A recusa que `construir_torre` daria agora, sem fazer nada.
-func recusa_de_construir_torre(indice: int) -> StringName:
+## Paga a era seguinte do castelo e começa a obra dela (#272). Devolve uma `Recusa`.
+func evoluir_era() -> StringName:
+	return _comandar(&"evoluir_era", castelo.evoluir_era.bind(economia), { "era": castelo.era + 1 })
+
+
+## Paga o Favor e põe o herói caído de novo no portão (#277). Devolve uma `Recusa`.
+func reviver_heroi() -> StringName:
+	return _comandar(&"reviver_heroi", heroi.reviver)
+
+
+## A recusa que `reviver_heroi` daria agora, sem fazer nada.
+func recusa_de_reviver_heroi() -> StringName:
 	var recusa := _recusa_de_momento()
 	if recusa != Recusa.NENHUMA:
 		return recusa
-	return torres.recusa_de_construir(indice)
+	return heroi.recusa_de_reviver()
+
+
+## A recusa que `evoluir_era` daria agora, sem fazer nada.
+func recusa_de_evoluir_era() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return castelo.recusa_de_evoluir_era(economia)
+
+
+## Compra a próxima ampliação do teto de tropas (GDD §6.6). Devolve uma `Recusa`.
+func ampliar_teto_de_tropas() -> StringName:
+	return _comandar(&"ampliar_teto_de_tropas", _ampliar_o_teto, func() -> Dictionary: return { "teto": teto.atual() })
+
+
+func _ampliar_o_teto() -> StringName:
+	return teto.ampliar(economia, era)
+
+
+## A recusa que `ampliar_teto_de_tropas` daria agora, sem fazer nada.
+func recusa_de_ampliar_teto_de_tropas() -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return teto.recusa_de_ampliar(economia, era)
+
+
+## Quantas unidades cabem em campo agora (0: sem teto), quantas estão vivas nele e quantas ainda cabem.
+func teto_de_tropas() -> int:
+	return teto.atual()
+
+
+func unidades_em_campo() -> int:
+	return tropas.unidades_em_campo()
+
+
+func vagas_para_tropas() -> int:
+	return tropas.vagas_no_teto()
+
+
+## Evolui a linha de `ficha` (#273, GDD §7.7): as unidades em campo e as próximas compras. Devolve uma `Recusa`.
+func evoluir_tropa(ficha: FichaUnidade) -> StringName:
+	return _comandar(&"evoluir_tropa", evolucoes.evoluir.bind(ficha, era, tropas.em_campo), { "unidade": str(ficha.id) })
+
+
+## A recusa que `evoluir_tropa` daria agora, sem fazer nada.
+func recusa_de_evoluir_tropa(ficha: FichaUnidade) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return evolucoes.recusa_de_evoluir(ficha, era)
+
+
+func nivel_da_linha(linha: FichaUnidade.Linha) -> int:
+	return evolucoes.nivel_da_linha(linha)
+
+
+## A ficha de `ficha` no nível atual da linha dela.
+func ficha_atual(ficha: FichaUnidade) -> FichaUnidade:
+	return evolucoes.ficha_atual(ficha)
+
+
+## A ficha da próxima evolução da linha de `ficha`, ou nula.
+func proxima_ficha(ficha: FichaUnidade) -> FichaUnidade:
+	return evolucoes.proxima_ficha(ficha)
+
+
+## O Ouro da próxima evolução da linha de `ficha`; -1 se não há.
+func custo_da_evolucao(ficha: FichaUnidade) -> int:
+	return evolucoes.custo_da_evolucao(ficha)
+
+
+## A recusa que `construir_torre` daria agora, sem fazer nada.
+func recusa_de_construir_torre(indice: int, tipo: int = 0) -> StringName:
+	var recusa := _recusa_de_momento()
+	if recusa != Recusa.NENHUMA:
+		return recusa
+	return torres.recusa_de_construir(indice, tipo)
 
 
 ## A recusa que `evoluir_torre` daria agora, sem fazer nada.
@@ -354,7 +483,8 @@ func _etapa_de_ondas() -> void:
 	if ondas.total() == 0:
 		return
 	for entrada in ondas.entradas_do_passo(relogio.passo):
-		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha)
+		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha,
+				entrada.bloco)
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

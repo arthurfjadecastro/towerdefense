@@ -54,7 +54,8 @@ var arte: ArteDasTorres
 var folhas: FolhasDasUnidades
 ## Para virar o arqueiro do topo para a peça desenhada do alvo.
 var desenho_de_inimigos: DesenhoDeInimigos
-## A ficha da torre da fase: quantas flechas cada nível dispara (= quantos arqueiros no topo). Nula: um.
+## Reserva para a torre sem ficha própria (`Torre.ficha`): quantas flechas cada nível dispara (= quantos
+## arqueiros no topo). Nula: um. A catapulta (#275) não é desenhada aqui: é do `DesenhoDeCatapultas`.
 var ficha: FichaTorre
 
 var _pecas: Array[MeshInstance3D] = []
@@ -66,9 +67,14 @@ var _arqueiros: Array[Sprite3D] = []
 var _quantos_arqueiros: Array[int] = []
 var _frentes: Array[Sprite3D] = []
 var _animacoes: Dictionary = {}
-## O "para cima" da câmera no último quadro (o dos sprites).
+## O "para cima" e o "para a câmera" da câmera no último quadro (os dos sprites).
 var _para_cima := Vector3.UP
+var _para_a_camera := Vector3(0, 0, 1)
+## O tamanho do pixel do corpo da torre `i` (`ESCALA_DA_TORRE` já aplicada).
+var _pixels: Array[float] = []
 var _alturas: Array[float] = []
+## O alto de cada torre, onde ficam os arqueiros ou a catapulta (#275).
+var _topos: Array[Vector3] = []
 ## O nível e o ponto em que cada peça foi pintada, para só mexer no que mudou.
 var _niveis: Array[int] = []
 var _pontos: Array[Vector2] = []
@@ -147,6 +153,37 @@ func mostrar_raio(centro_no_mapa: Vector2, raio: float, raio_do_proximo: float =
 func esconder_raio() -> void:
 	_raio.visible = false
 	_raio_do_proximo.visible = false
+
+
+## O alto da torre no ponto `pos_da_torre` (onde fica a catapulta, #275): com a arte, onde ficariam os
+## pés dos arqueiros; sem ela, o topo do cilindro. `Vector3.INF` sem torre ali.
+func topo_da_torre(pos_da_torre: Vector2) -> Vector3:
+	for i in mini(_pontos.size(), _topos.size()):
+		if _pontos[i].is_equal_approx(pos_da_torre) and (arte != null or _pecas[i].visible):
+			if arte == null:
+				return Vector3(pos_da_torre.x, _alturas[i], pos_da_torre.y)
+			return _topos[i]
+	return Vector3.INF
+
+
+## Com a arte: o tamanho do pixel do corpo da torre no ponto `pos_da_torre`, o que a catapulta (#275) usa
+## também; 0 sem a arte ou sem torre ali.
+func pixel_da_torre(pos_da_torre: Vector2) -> float:
+	if arte == null:
+		return 0.0
+	for i in mini(_pontos.size(), _pixels.size()):
+		if _pontos[i].is_equal_approx(pos_da_torre):
+			return _pixels[i]
+	return 0.0
+
+
+## O "para cima" e o "para a câmera" dos sprites no último quadro.
+func para_cima() -> Vector3:
+	return _para_cima
+
+
+func para_a_camera() -> Vector3:
+	return _para_a_camera
 
 
 func regeracoes() -> int:
@@ -266,6 +303,7 @@ func _peca(indice: int) -> MeshInstance3D:
 		_alturas.append(0.0)
 		_niveis.append(-1)
 		_pontos.append(Vector2.INF)
+		_topos.append(Vector3.INF)
 	return _pecas[indice]
 
 
@@ -283,6 +321,7 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		para_a_camera = camera.global_basis.z
 		para_cima = camera.global_basis.y
 	_para_cima = para_cima
+	_para_a_camera = para_a_camera
 	for i in torres.size():
 		var torre := torres[i]
 		var nivel := clampi(torre.nivel, 0, arte.niveis() - 1)
@@ -291,13 +330,17 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 			_alturas.append(0.0)
 			_niveis.append(-1)
 			_pontos.append(Vector2.INF)
+			_topos.append(Vector3.INF)
 		_niveis[i] = nivel
 		_alturas[i] = altura_do_nivel(nivel)
 		_pontos[i] = torre.pos
+		while _pixels.size() <= i:
+			_pixels.append(0.0)
 		var chao := Vector3(torre.pos.x, 0.0, torre.pos.y)
 		var corpo := _corpos[i]
 		var frente := _frentes[i]
 		var tamanho_da_torre := tamanho * ESCALA_DA_TORRE
+		_pixels[i] = tamanho_da_torre
 		_pintar_sprite(corpo, arte.corpos[nivel], arte.base_x[nivel], tamanho_da_torre)
 		_pintar_sprite(frente, arte.frentes[nivel], arte.base_x[nivel], tamanho_da_torre)
 		if corpo.position != chao:
@@ -308,19 +351,25 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 		var quantos := 0
 		if arte_do_arqueiro != null:
 			quantos = 1
-			if ficha != null and not ficha.niveis.is_empty():
-				quantos = clampi(ficha.niveis[clampi(torre.nivel, 0, ficha.niveis.size() - 1)].flechas_por_disparo,
+			var da_torre := torre.ficha if torre.ficha != null else ficha
+			if da_torre != null and not da_torre.niveis.is_empty():
+				quantos = clampi(da_torre.niveis[clampi(torre.nivel, 0, da_torre.niveis.size() - 1)].flechas_por_disparo,
 						1, MAXIMO_DE_ARQUEIROS)
+		# A torre da catapulta (#275, pedido do John): o mesmo corpo, sem arqueiros; a catapulta fica no
+		# topo, desenhada pelo `DesenhoDeCatapultas`.
+		if _e_catapulta(torre):
+			quantos = 0
 		_quantos_arqueiros[i] = quantos
 		for k in range(quantos, MAXIMO_DE_ARQUEIROS):
 			var sobra := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
 			if sobra.visible:
 				sobra.visible = false
-		if quantos == 0:
-			continue
 		var pes := arte.pes_do_arqueiro[nivel]
 		var altura_dos_pes := (arte.alturas[nivel] - pes.y) * tamanho_da_torre
 		var no_topo := chao + Vector3((pes.x - arte.base_x[nivel]) * tamanho_da_torre, 0.0, 0.0) + para_cima * altura_dos_pes
+		_topos[i] = no_topo
+		if quantos == 0:
+			continue
 		var para_o_alvo := Vector2.ZERO
 		if torre.alvo != 0 and desenho_de_inimigos != null:
 			para_o_alvo = AnimacaoDoLado.para_o_ponto(torre.pos, desenho_de_inimigos.ponto_desenhado(torre.alvo))
@@ -342,11 +391,23 @@ func _atualizar_com_arte(torres: Array[Torre], agora: float) -> void:
 			if not arqueiro.visible:
 				arqueiro.visible = true
 	for i in range(torres.size(), _corpos.size()):
+		_esconder_sprites(i)
+
+
+func _esconder_sprites(i: int) -> void:
+	if _corpos[i].visible:
 		_corpos[i].visible = false
+	if _frentes[i].visible:
 		_frentes[i].visible = false
-		_quantos_arqueiros[i] = 0
-		for k in MAXIMO_DE_ARQUEIROS:
-			_arqueiros[i * MAXIMO_DE_ARQUEIROS + k].visible = false
+	_quantos_arqueiros[i] = 0
+	for k in MAXIMO_DE_ARQUEIROS:
+		var arqueiro := _arqueiros[i * MAXIMO_DE_ARQUEIROS + k]
+		if arqueiro.visible:
+			arqueiro.visible = false
+
+
+static func _e_catapulta(torre: Torre) -> bool:
+	return torre.ficha != null and torre.ficha.lanca_pedras()
 
 
 ## Só grava o que mudou.

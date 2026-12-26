@@ -4,8 +4,11 @@ extends GutTest
 # ao destino, a tropa ataca quem estiver dentro do seu raio") e #145, opção C ("andando, a tropa
 # não para por inimigo nenhum"). Em marcha é a tropa em campo fora do ponto de defesa, inclusive a
 # recém-comprada e mandada a um ponto, a caminho dele. Ela anda todo passo e está fora do combate (decidido no
-# #156, opção A): não bloqueia, não ajuda, não revida, não atira; nenhum inimigo a toma como presa,
-# mira nela ou para por ela; a torre continua atirando em quem passa por ela. Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
+# #156, opção A): não bloqueia, não ajuda, não revida, não atira; nenhum inimigo corpo a corpo a toma
+# como presa ou para por ela; a torre continua atirando em quem passa por ela. Só o arqueiro inimigo
+# atira nela, nas unidades em marcha no raio dele (#264; GDD v0.11, §7.3). Os arqueiros dela não param
+# nem atiram em marcha: só atacam ao chegar (#280; GDD v0.11, §7.3 e §11.5; o "para e atira" de
+# 12/12/2026 saiu). Flechas já no ar, dela ou contra ela, seguem o voo (GDD §11.7). Chegando
 # (`TROPA_CHEGOU` na chamada N), ela é uma tropa parada como outra qualquer a partir da decisão de
 # bloqueios da chamada N + 1 (a decisão vem antes do movimento no passo): bloqueia, ajuda e atira em
 # quem estiver no raio, inclusive em quem ela soltou na ordem.
@@ -125,28 +128,36 @@ func test_a_infantaria_cruza_o_inimigo_sem_parar_e_chega_quando_chegaria_sem_ele
 	assert_eq(_soma(partida.registro.passaram_sem_bloqueio_por_onda), 0)
 
 
-## Mudou em 12/12/2026, pedido do John (#264): antes os arqueiros em marcha não atiravam nem paravam e
-## atiravam só na chamada seguinte à chegada; depois param e atiram assim que um inimigo entra no raio
-## deles, enquanto a tropa segue. 2 arqueiros de raio 8 nas unidades em (±0,5;-20), mandados de s = 5 a
-## s = 19. O inimigo parado na rota em s = 14, (0,-11), está a √(0,25 + 81) ≈ 9,01 u na ordem: entra no
-## raio quando eles chegam a y = −18,98, na decisão da chamada 22 (posições do começo do passo, depois de
-## 21 passos de 0,05 u), e as duas flechas saem na 22. A tropa segue andando todo passo.
-func test_os_arqueiros_em_marcha_param_e_atiram_quando_o_inimigo_entra_no_raio() -> void:
+## Mudou em 15/12/2026, pedido do John (#280; GDD v0.11, §7.3 e §11.5): a tropa em marcha segue inteira
+## até o destino sem atirar, e os arqueiros só atacam ao chegar. Antes (12/12/2026, #264), eles paravam e
+## atiravam assim que um inimigo entrava no raio deles (as flechas saíam na 22), enquanto a tropa seguia.
+## 2 arqueiros de raio 8 em s = 5, (0,-20), mandados para s = 19, (0,-6): 14 u, chegam na 280. Dois
+## inimigos parados: um na rota dela em s = 14, (0,-11), a 9 u na hora da ordem (fora do raio), que ela
+## atravessa; e um na rota 1, no fim dela, (-5,0), que fica a menos de 8 u da tropa no fim da marcha.
+## Nenhuma flecha nasce enquanto ela anda, e os arqueiros andam com ela, no lugar deles no bloco.
+## Chegando na 280, a espera deles está zerada: na decisão da 281 os dois ao alcance do ponto (o da rota
+## 1, a √(25 + 36) ≈ 7,81 u, falta 5; o da rota dela, a 5 u, falta 11) recebem uma flecha cada (combate
+## distribuído, #264): a 1ª vai no mais avançado, o da rota 1, e a 2ª no outro. As duas saem na 281.
+func test_os_arqueiros_em_marcha_nao_atiram_nem_param_e_atiram_na_chamada_seguinte_a_chegada() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 5.0, [_arqueiro(8.0), _arqueiro(8.0)])
 	var na_rota := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
 	na_rota.s = 14.0
+	var na_outra := partida.criar_inimigo(Fabrica.inimigo(0.0), 1)
+	na_outra.s = 20.0
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -6)), Recusa.NENHUMA)
-	var primeira := 0
-	for n in range(1, 60):
-		_ate_a_chamada(n)
-		assert_almost_eq(tropa.posicao.s, 5.0 + 0.05 * n, 0.0001, "a tropa anda todo passo (chamada %d)" % n)
-		if primeira == 0 and partida.projeteis.em_voo.size() > 0:
-			primeira = n
-	assert_between(primeira, 20, 23, "as flechas saem quando ele entra no raio")
-	var parado_em := tropa.unidades[0].pos
-	_ate_a_chamada(70)
-	assert_eq(tropa.unidades[0].pos, parado_em, "o arqueiro fica parado atirando")
-	assert_lt(na_rota.vida, 100.0)
+	for n in range(1, 281):
+		var chegadas := _chegadas(partida, tropa.id, n)
+		assert_almost_eq(tropa.posicao.s, 5.0 + 0.05 * n, 0.0001, "anda todo passo (chamada %d)" % n)
+		Ajuda.assert_vetor(self, tropa.unidades[0].pos, Vector2(0.5, -20.0 + 0.05 * n))
+		Ajuda.assert_vetor(self, tropa.unidades[1].pos, Vector2(-0.5, -20.0 + 0.05 * n))
+		assert_eq(partida.projeteis.em_voo.size(), 0, "nenhuma flecha enquanto anda (chamada %d)" % n)
+		_fora_do_combate(tropa, "chamada %d" % n)
+		assert_eq(chegadas, [280] as Array[int] if n == 280 else [] as Array[int], "chamada %d" % n)
+	assert_eq(na_rota.vida, 100.0)
+	_ate_a_chamada(281)
+	assert_eq(_flechas_depois_de(0), [[na_outra.id, FichaUnidade.Lado.INIMIGO], [na_rota.id, FichaUnidade.Lado.INIMIGO]], "as duas flechas saem na 281")
+	assert_almost_eq(na_rota.s, 14.0, 0.0001)
+	assert_eq(na_rota.presa, 0)
 
 
 ## Mudou em 12/12/2026, pedido do John (#264): antes o arqueiro inimigo não mirava na tropa em marcha e
@@ -166,12 +177,13 @@ func test_o_arqueiro_inimigo_mira_na_tropa_em_marcha_no_raio() -> void:
 
 func test_o_inimigo_corpo_a_corpo_nao_toma_presa_na_tropa_em_marcha() -> void:
 	# Decisão #64: o corpo a corpo livre toma como presa a unidade no raio dele (3 u). Tropa de 2
-	# infantarias em s = 19, mandada para s = 5. Mudou em 12/12/2026, pedido do John (#264): antes 2
-	# arqueiros de raio 0,5, que agora param e atiram em marcha; depois infantarias, que em marcha não
-	# lutam. Inimigo parado em s = 12, (0,-13), a cerca de 7 u na hora da
-	# ordem: a tropa passa por cima dele, com as unidades a 0,5 u, e ele não toma presa, não sai do
-	# caminho e não conta em "atacaram sem bloqueio".
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0)
+	# arqueiros de raio 0,5 (não bloqueiam, e só alcançariam um inimigo colado no ponto dela) em
+	# s = 19, mandada para s = 5. Mudou em 15/12/2026, pedido do John (#280): voltam os 2 arqueiros de
+	# antes de 12/12/2026 (#264 os trocou por infantarias, porque o arqueiro em marcha parava e atirava);
+	# em marcha eles não atiram, nem com o inimigo colado. Inimigo parado em s = 12, (0,-13), a cerca
+	# de 7 u na hora da ordem: a tropa passa por cima dele, com as unidades a 0,5 u, e ele não toma
+	# presa, não sai do caminho e não conta em "atacaram sem bloqueio".
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 19.0, [_arqueiro(0.5), _arqueiro(0.5)])
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
 	inimigo.s = 12.0
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -20)), Recusa.NENHUMA)
@@ -216,7 +228,7 @@ func test_na_ordem_o_bloqueado_fica_livre_e_anda_e_a_tropa_que_lutava_anda_todo_
 func test_a_flecha_que_os_arqueiros_dela_lancaram_antes_da_ordem_acerta() -> void:
 	# 2 arqueiros de raio 7 em s = 10, (±0,5;-15), e o inimigo parado em s = 5, (0,-20), a 5,02 u:
 	# as duas flechas saem na 1 e chegam na 6 (test_arqueiros_do_jogador.gd). Ordem depois da 1
-	# para s = 19, para longe dele: as flechas acertam na 6.
+	# para s = 19, para longe dele: as flechas acertam na 6 e nenhuma outra sai.
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [_arqueiro(7.0), _arqueiro(7.0)])
 	var inimigo := partida.criar_inimigo(Fabrica.inimigo(0.0), 0)
 	inimigo.s = 5.0
@@ -229,12 +241,14 @@ func test_a_flecha_que_os_arqueiros_dela_lancaram_antes_da_ordem_acerta() -> voi
 	_ate_a_chamada(6)
 	assert_eq(inimigo.vida, 80.0, "as duas acertam na 6")
 	assert_eq(partida.registro.dano_por_fonte[Fonte.Tipo.ARQUEIRO], 20.0)
-	# Mudou em 12/12/2026, pedido do John (#264): antes nenhuma outra flecha saía em marcha; depois, com o
-	# inimigo ainda no raio deles (7 u), eles param e atiram de novo quando a espera zera, na 21.
-	_ate_a_chamada(20)
-	assert_eq(_flechas_depois_de(ultima), [], "nenhuma antes do fim da espera")
-	_ate_a_chamada(21)
-	assert_eq(_flechas_depois_de(ultima).size(), 2, "param e atiram de novo na 21")
+	# Mudou em 15/12/2026, pedido do John (#280; GDD v0.11, §7.3): em marcha os arqueiros não atiram,
+	# nem com o inimigo ainda no raio deles (7 u) e a espera zerada, na 21. Antes (12/12/2026, #264),
+	# paravam e atiravam de novo na 21. Ela anda 9 u e chega na 181, em s = 19, a 14 u dele, fora do
+	# raio: nenhuma outra flecha sai, nem na marcha nem depois.
+	for n in range(7, 200):
+		_ate_a_chamada(n)
+		assert_eq(_flechas_depois_de(ultima), [], "nenhuma outra (chamada %d)" % n)
+	assert_eq(inimigo.vida, 80.0)
 
 
 func test_a_flecha_inimiga_que_ja_voava_contra_ela_acerta_e_a_morte_conta_na_perda() -> void:
@@ -323,9 +337,10 @@ func _cena_da_parada(com_outra: bool) -> Array:
 	var inimigo := p.criar_inimigo(ficha, 0)
 	var outra: Tropa = null
 	if com_outra:
-		# Mudou em 12/12/2026, pedido do John (#264): o arqueiro em marcha agora para e atira; a que passa
-		# é só de infantarias (antes a mesma composição da parada), para a cena seguir sem ela.
-		outra = Fabrica.tropa_parada(p, Fabrica.duas_infantarias(), Posicao.na_rota(0, 19.0))
+		# Mudou em 15/12/2026, pedido do John (#280): a que passa volta a ter a mesma composição da parada,
+		# com arqueiro, que em marcha não atira. De 12/12/2026 (#264) até aqui era só de infantarias,
+		# porque o arqueiro em marcha parava e atirava.
+		outra = Fabrica.tropa_parada(p, mista, Posicao.na_rota(0, 19.0))
 		assert_eq(p.mover_tropa(outra.id, Vector2(0, -24)), Recusa.NENHUMA)
 	return [p, parada, inimigo, outra]
 
@@ -577,9 +592,12 @@ func test_o_inimigo_bloqueado_fora_do_caminho_por_unidade_dela_volta_a_rota_depo
 	# unidades de velocidade 0 não saem do lugar, e a tropa não anda: fica em marcha). Na 61 ele
 	# fica livre e sem presa e volta em linha reta ao ponto do caminho, 2 u: chega lá na 100 e volta
 	# ao caminho; da 101 em diante segue a rota, 0,05 por passo, passando pelas unidades dela.
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): para só o revide valer, a tropa fica parada em s = 18, a 14 u das
+	# unidades (antes s = 10). O resto da cena não muda.
 	var parada := Fabrica.infantaria()
 	parada.velocidade = 0.0
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada, parada])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 18.0, [parada, parada])
 	var primeira := tropa.unidades[0]
 	primeira.pos = Vector2(0, -21)
 	tropa.unidades[1].pos = Vector2(0.8, -21)

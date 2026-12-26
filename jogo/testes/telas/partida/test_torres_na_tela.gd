@@ -46,6 +46,18 @@ func _card(tela: TelaPartida) -> CardDaTorre:
 	return tela.get_node("%CardDaTorre")
 
 
+## O balão da torre construída (pedido do John em 20/12/2026): o card fica só para construir.
+func _balao(tela: TelaPartida) -> BalaoDaTorre:
+	return tela.get_node("%BalaoDaTorre")
+
+
+## Evoluir pelo balão da torre do `ponto`, abrindo-o antes se ele não está aberto.
+func _evoluir(tela: TelaPartida, ponto := PONTO_0) -> void:
+	if not _balao(tela).visible:
+		_tocar_ponto(tela, ponto)
+	tela.get_node("%BotaoEvoluirTorre").pressed.emit()
+
+
 func _tocar_ponto(tela: TelaPartida, ponto: Vector2) -> void:
 	tela.tocar_no_mapa(tela.vista.na_tela(ponto))
 
@@ -102,7 +114,7 @@ func test_toque_no_ponto_vazio_abre_o_card_de_construir() -> void:
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 	assert_eq(_texto(tela, "TextoDoCard"), "Ataque 10 por flecha\n2 flechas por disparo\nRaio 12")
 	var botao: Button = tela.get_node("%BotaoComprarTorre")
-	assert_eq(botao.text, "Construir (300 de Ouro)")
+	assert_eq(botao.text, "Selecionar · 300 de Ouro")
 	assert_false(botao.disabled)
 	assert_eq(tela.partida.torres.construidas.size(), 0, "tocar não constrói")
 
@@ -114,7 +126,9 @@ func test_toque_fora_de_ponto_e_de_castelo_nao_abre_o_card() -> void:
 	assert_false(_card(tela).visible)
 
 
-func test_comprar_constroi_e_o_card_passa_a_evoluir() -> void:
+## Mudou em 20/12/2026, pedido do John: antes o card passava a evoluir; agora Selecionar constrói e
+## fecha, e a evolução fica no balão da torre, aberto pelo toque nela.
+func test_selecionar_constroi_e_fecha_o_card_e_o_toque_na_torre_abre_o_balao() -> void:
 	var tela := await _montar()
 	_tocar_ponto(tela, PONTO_0)
 	_comprar(tela)
@@ -122,10 +136,14 @@ func test_comprar_constroi_e_o_card_passa_a_evoluir() -> void:
 	assert_eq(tela.partida.economia.ouro, 700)
 	var comando: Comando = _comandos(tela, &"construir_torre").back()
 	assert_eq(comando.dados["ponto"], 0)
-	assert_true(_card(tela).visible)
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
-	assert_eq(_texto(tela, "TextoDoCard"), "Ataque por flecha: 10 para 15\nRaio: 12 para 14")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir (150 de Ouro)")
+	assert_false(_card(tela).visible, "construída: o card fecha")
+	assert_false(_balao(tela).visible)
+	_tocar_ponto(tela, PONTO_0)
+	assert_true(_balao(tela).visible)
+	assert_false(_card(tela).visible)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 1")
+	assert_eq(_texto(tela, "TextoDoBalao"), "Ataque por flecha: 10 para 15\nRaio: 12 para 14")
+	assert_eq(_texto(tela, "BotaoEvoluirTorre"), "Evoluir · 150 de Ouro")
 	tela._process(0.05)
 	assert_eq(tela.desenho_de_torres.pecas_visiveis(), 1)
 	assert_eq(tela.desenho_de_torres.posicao_da_peca(0), PONTO_0)
@@ -138,17 +156,19 @@ func test_evoluir_duas_vezes_e_chegar_ao_nivel_maximo() -> void:
 	var tela := await _montar()
 	_tocar_ponto(tela, PONTO_0)
 	_comprar(tela)
-	_comprar(tela)
+	_evoluir(tela)
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 1)
 	assert_eq(tela.partida.economia.ouro, 550)
-	assert_eq(_texto(tela, "TextoDoCard"), "Flechas por disparo: 2 para 3")
-	assert_eq(_texto(tela, "BotaoComprarTorre"), "Evoluir (300 de Ouro)")
-	_comprar(tela)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 2")
+	assert_eq(_texto(tela, "TextoDoBalao"), "Flechas por disparo: 2 para 3")
+	assert_eq(_texto(tela, "BotaoEvoluirTorre"), "Evoluir · 300 de Ouro")
+	_evoluir(tela)
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 2)
 	assert_eq(tela.partida.economia.ouro, 250)
-	assert_eq(_texto(tela, "TituloDoCard"), "Torre no nível máximo")
-	assert_eq(_texto(tela, "TextoDoCard"), "Ataque 15 por flecha\n3 flechas por disparo\nRaio 14")
-	assert_false(tela.get_node("%BotaoComprarTorre").visible)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 3")
+	assert_eq(_texto(tela, "MotivoDoBalao"), "Nível máximo")
+	assert_eq(_texto(tela, "TextoDoBalao"), "Ataque 15 por flecha\n3 flechas por disparo\nRaio 14")
+	assert_false(tela.get_node("%BotaoEvoluirTorre").visible)
 	assert_eq(_comandos(tela, &"evoluir_torre").size(), 2)
 	tela._process(0.05)
 	# Mudou em 13/12/2026, pedido do John (#264: a torre parecia pequena perto dos arqueiros do topo): a
@@ -187,18 +207,29 @@ func test_evolucao_que_exige_a_2a_era_desliga_o_botao_com_o_motivo() -> void:
 	var tela := await _montar(1920, 2)
 	_tocar_ponto(tela, PONTO_0)
 	_comprar(tela)
-	_comprar(tela)
+	_evoluir(tela)
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 1)
-	assert_true(tela.get_node("%BotaoComprarTorre").disabled)
-	assert_eq(_texto(tela, "MotivoDoCard"), "Exige a 2ª era")
+	assert_true(tela.get_node("%BotaoEvoluirTorre").disabled)
+	assert_eq(_texto(tela, "MotivoDoBalao"), "Exige a 2ª era")
 	var ouro := tela.partida.economia.ouro
-	_comprar(tela)
+	_evoluir(tela)
 	assert_eq(tela.partida.torres.no_ponto(0).nivel, 1, "a partida recusa")
 	assert_eq(tela.partida.economia.ouro, ouro)
 	tela.partida.era = 2
 	tela._process(0.05)
-	assert_false(tela.get_node("%BotaoComprarTorre").disabled)
-	assert_eq(_texto(tela, "MotivoDoCard"), "")
+	assert_false(tela.get_node("%BotaoEvoluirTorre").disabled)
+	assert_eq(_texto(tela, "MotivoDoBalao"), "")
+
+
+## #272 e #274: com as eras na fase, o motivo diz o nome da era exigida (sem eras, "Exige a 2ª era").
+func test_com_as_eras_na_fase_o_motivo_diz_o_nome_da_era() -> void:
+	var tela := await _montar(1920, 2)
+	tela.partida.fase.eras = Fabrica.eras()
+	_tocar_ponto(tela, PONTO_0)
+	_comprar(tela)
+	_evoluir(tela)
+	assert_true(tela.get_node("%BotaoEvoluirTorre").disabled)
+	assert_eq(_texto(tela, "MotivoDoBalao"), "Exige Fortificação")
 
 
 ## #200, uma seleção por vez: o card tira a seleção, e o toque seguinte na rota não é ordem (fecha o card).
@@ -226,14 +257,15 @@ func test_a_tropa_em_cima_do_ponto_de_torre_e_selecionada_pelo_centro_dela() -> 
 	assert_false(_card(tela).visible)
 
 
-func test_toque_numa_torre_construida_abre_o_card_dela_com_o_raio() -> void:
+func test_toque_numa_torre_construida_abre_o_balao_dela_com_o_raio() -> void:
 	var tela := await _montar()
 	tela.partida.construir_torre(1)
 	tela._process(0.05)
 	assert_false(tela.desenho_de_torres.raio_visivel())
 	_tocar_ponto(tela, PONTO_1)
-	assert_true(_card(tela).visible)
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+	assert_true(_balao(tela).visible)
+	assert_false(_card(tela).visible)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 1")
 	tela._process(0.05)
 	assert_true(tela.desenho_de_torres.raio_visivel())
 	assert_almost_eq(tela.desenho_de_torres.raio_mostrado(), 12.0, 0.001)
@@ -262,14 +294,15 @@ func test_o_raio_acompanha_a_evolucao_e_some_no_nivel_maximo_e_ao_fechar() -> vo
 	assert_eq(tela.desenho_de_torres.centro_do_raio(), PONTO_0)
 	assert_false(tela.desenho_de_torres.raio_do_proximo_visivel())
 	_comprar(tela)
-	_comprar(tela)
-	_comprar(tela)
+	_evoluir(tela)
+	_evoluir(tela)
 	tela._process(0.05)
 	assert_true(tela.desenho_de_torres.raio_visivel())
 	assert_almost_eq(tela.desenho_de_torres.raio_mostrado(), 14.0, 0.001)
 	assert_false(tela.desenho_de_torres.raio_do_proximo_visivel(), "nível máximo")
-	tela.get_node("%BotaoFecharCard").pressed.emit()
-	assert_false(_card(tela).visible)
+	# O balão fecha pelo toque fora dele, no chão.
+	_tocar_ponto(tela, Vector2(-10, 5))
+	assert_false(_balao(tela).visible)
 	tela._process(0.05)
 	assert_false(tela.desenho_de_torres.raio_visivel())
 
@@ -281,9 +314,11 @@ func test_toque_em_outro_ponto_troca_o_card_e_toque_no_chao_fecha() -> void:
 	_tocar_ponto(tela, PONTO_0)
 	assert_eq(_texto(tela, "TituloDoCard"), "Construir torre")
 	_tocar_ponto(tela, PONTO_1)
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+	assert_false(_card(tela).visible, "a torre construída troca o card pelo balão")
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 1")
 	_tocar_ponto(tela, Vector2(-10, 5))
 	assert_false(_card(tela).visible)
+	assert_false(_balao(tela).visible)
 	tela._process(0.05)
 	assert_false(tela.desenho_de_torres.raio_visivel(), "o raio some com o card")
 
@@ -358,7 +393,9 @@ func test_clique_de_verdade_no_botao_do_card_constroi_e_nao_vaza_para_o_mapa() -
 	assert_eq(tela.partida.torres.construidas.size(), 1)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0, "nenhuma ordem para a tropa")
 	assert_eq(tela.tropa_selecionada, 0, "o card tirou a seleção")
-	assert_true(_card(tela).visible, "um vazamento fecharia o card")
+	# Mudou em 20/12/2026, pedido do John: construída, o card fecha (antes passava a evoluir e um
+	# vazamento o fecharia; agora isso fica com o teste da área vazia do card, logo abaixo).
+	assert_false(_card(tela).visible)
 
 
 func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> void:
@@ -367,8 +404,9 @@ func test_clique_de_verdade_numa_area_vazia_do_card_nao_vaza_para_o_mapa() -> vo
 	_tocar_ponto(tela, PONTO_0)
 	await wait_process_frames(2)
 	var rect := _card(tela).get_global_rect()
-	# À esquerda da tropa (que fica no meio da tela), na borda de cima do card.
-	var ponto := Vector2(rect.position.x + 250, rect.position.y + 3)
+	# Na margem da esquerda do card, à meia altura (mudou em 20/12/2026, pedido do John: com as cartas
+	# lado a lado o card ficou mais alto, e a borda de cima dele já não fica sobre o chão).
+	var ponto := Vector2(rect.position.x + 8, rect.get_center().y)
 	assert_true(tela.vista.toca_o_chao(ponto), "ali o chão do mapa existe")
 	await _clicar(ponto)
 	assert_eq(_comandos(tela, &"mover_tropa").size(), 0)
@@ -426,10 +464,13 @@ func test_os_pontos_de_torre_ficam_tocaveis_e_fora_dos_sinalizadores_de_1920_a_3
 		for k in pontos.size():
 			tela.tocar_no_mapa(tela.vista.centro_da_torre_na_tela(tela.partida.torres.no_ponto(k)))
 			tela._process(0.0)
-			assert_true(_card(tela).visible, "o toque na torre %d abre o card em %d" % [k, altura])
-			assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
-			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o card da torre %d em %d" % [k, altura])
-			tela.get_node("%BotaoFecharCard").pressed.emit()
+			assert_true(_balao(tela).visible, "o toque na torre %d abre o balão em %d" % [k, altura])
+			assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 1")
+			assert_eq(tela.desenho_de_torres.centro_do_raio(), pontos[k], "o balão da torre %d em %d" % [k, altura])
+			var balao := _balao(tela).get_global_rect()
+			assert_true(Rect2(0, topo, 1080, altura - topo).encloses(balao), "o balão da torre %d abaixo da barra em %d (%s)" % [k, altura, balao])
+			assert_false(balao.intersects(tela.vista.area_da_torre_na_tela(tela.partida.torres.no_ponto(k))),
+					"o balão não cobre a torre %d em %d" % [k, altura])
 
 
 func test_a_area_do_mapa_nao_muda_com_o_card_aberto() -> void:
@@ -470,8 +511,8 @@ func test_toque_no_alto_de_uma_torre_de_nivel_2_abre_o_card_dela() -> void:
 	var topo := _topo_da_torre(tela, PONTO_1, 2)
 	assert_eq(tela.vista.ponto_de_torre_em(tela.vista.no_mapa(topo)), -1, "pelo chão, o toque erraria")
 	tela.tocar_no_mapa(topo)
-	assert_true(_card(tela).visible)
-	assert_eq(_texto(tela, "TituloDoCard"), "Torre no nível máximo")
+	assert_true(_balao(tela).visible)
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 3")
 
 
 func test_o_mesmo_toque_sem_torre_construida_nao_abre() -> void:
@@ -489,9 +530,9 @@ func test_com_duas_torres_o_toque_no_alto_abre_a_certa() -> void:
 	tela.partida.evoluir_torre(1)
 	tela._process(0.05)
 	tela.tocar_no_mapa(_topo_da_torre(tela, PONTO_1, 2))
-	assert_eq(_texto(tela, "TituloDoCard"), "Torre no nível máximo")
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 3")
 	tela.tocar_no_mapa(_topo_da_torre(tela, PONTO_0, 0))
-	assert_eq(_texto(tela, "TituloDoCard"), "Evoluir torre")
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 1")
 	assert_eq(tela.desenho_de_torres.centro_do_raio(), PONTO_0)
 
 
@@ -510,3 +551,60 @@ func test_o_card_so_e_refeito_quando_ouro_nivel_era_ou_ponto_mudam() -> void:
 	assert_eq(tela._torres.remontagens, antes + 2, "a era mudou")
 	_tocar_ponto(tela, PONTO_1)
 	assert_eq(tela._torres.remontagens, antes + 3, "outro ponto")
+
+
+
+# --- A seta dourada sobre a torre que o Ouro evolui (pedido do John em 20/12/2026) ---
+
+
+func _setas(tela: TelaPartida) -> SetasDeEvoluir:
+	return tela._torres.setas
+
+
+func test_a_seta_aparece_sobre_a_torre_quando_o_ouro_paga_a_evolucao() -> void:
+	var tela := await _montar()
+	tela.partida.construir_torre(0)
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 1, "1000 de Ouro pagam os 150")
+	var area := tela.vista.area_da_torre_na_tela(tela.partida.torres.no_ponto(0))
+	var ponta := _setas(tela).pontos()[0]
+	assert_almost_eq(ponta.x, area.get_center().x, 1.0, "no meio da torre")
+	assert_almost_eq(ponta.y, area.position.y, 1.0, "em cima dela")
+	tela.partida.economia.ouro = 100
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 0, "sem Ouro, sem seta")
+	tela.partida.economia.ouro = 1000
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 1, "volta com o Ouro")
+
+
+func test_sem_seta_no_nivel_maximo_nem_quando_a_era_nao_deixa() -> void:
+	var tela := await _montar(1920, 2)
+	tela.partida.economia.ouro = 5000
+	tela.partida.construir_torre(0)
+	tela.partida.evoluir_torre(0)
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 0, "a 2ª evolução exige a 2ª era")
+	tela.partida.era = 2
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 1)
+	tela.partida.evoluir_torre(0)
+	tela._process(0.05)
+	assert_eq(_setas(tela).quantas(), 0, "nível máximo")
+
+
+func test_a_seta_nao_recebe_toque() -> void:
+	var tela := await _montar()
+	assert_eq(_setas(tela).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+func test_clique_de_verdade_no_evoluir_do_balao_evolui_e_nao_vaza() -> void:
+	var tela := await _montar()
+	tela.partida.construir_torre(0)
+	tela._process(0.05)
+	_tocar_ponto(tela, PONTO_0)
+	await wait_process_frames(2)
+	await _clicar(tela.get_node("%BotaoEvoluirTorre").get_global_rect().get_center())
+	assert_eq(tela.partida.torres.no_ponto(0).nivel, 1)
+	assert_true(_balao(tela).visible, "o balão continua, no nível seguinte")
+	assert_eq(_texto(tela, "TituloDoBalao"), "Torre de flechas · Nível 2")

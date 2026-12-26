@@ -22,6 +22,7 @@ var folhas := FolhasDasUnidades.padrao()
 ## A arte das torres e da flecha (#264); nulas, os cilindros e as caixas (os testes trocam antes de
 ## entrar na árvore). Com a flecha vêm a da torre, a do inimigo e o impacto.
 var arte_das_torres := ArteDasTorres.carregar()
+var arte_das_catapultas := ArteDasCatapultas.carregar()
 var arte_da_flecha: Texture2D = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DA_FLECHA)
 var vista: VistaDoMapa
 var desenho: DesenhoDeInimigos
@@ -33,6 +34,8 @@ var desenho_de_torres: DesenhoDeTorres:
 	get:
 		return _torres.desenho_de_torres
 var desenho_de_flechas: DesenhoDeFlechas
+## A catapulta e as pedras (#275).
+var desenho_de_catapultas: DesenhoDeCatapultas
 ## Id da tropa selecionada com o dedo, ou 0.
 var tropa_selecionada: int:
 	get:
@@ -53,6 +56,13 @@ var recomposicoes_do_resumo := 0
 
 var _fase: FichaFase
 var _barra: BarraDoTopo
+## O retrato do herói (#277), no canto inferior esquerdo, sobre o mapa.
+var _retrato: RetratoDoHeroi
+## O selo da era (pedido do John em 20/12/2026), no canto inferior direito: evolui a era num toque.
+var _selo_da_era: SeloDaEra
+var _selos_das_tropas: SelosDasTropas
+## Quem é a tropa, o herói ou o inimigo tocado, à esquerda (pedido do John em 26/12/2026).
+var _informacao: PainelDeInformacao
 var _sinalizadores: Sinalizadores
 var _painel_da_onda: PainelDaOnda
 var _castelo: LigacaoDoCastelo
@@ -63,7 +73,6 @@ var _paineis: DonoDosPaineis
 var _roteador: RoteadorDoToque
 var _arrasto: ArrastoDaTropa
 var _cartas: Array[FichaUnidade] = []
-var _faixa_da_selecao: FaixaDaSelecao
 ## Título e lista da próxima onda, guardados enquanto ela não muda.
 var _titulo_da_proxima := ""
 ## O rótulo do botão da onda muda com o passo (o prêmio de antecipar cai com o tempo), com o pedido
@@ -75,7 +84,7 @@ var _comecou_no_rotulo := false
 var _iniciadas_no_rotulo := -1
 ## Quantas vezes o rótulo do botão da onda foi refeito (os testes conferem).
 var rotulos_do_botao_refeitos := 0
-var _resumo_da_proxima := ""
+var _proxima_onda: FichaOnda
 var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
@@ -140,6 +149,10 @@ func _ready() -> void:
 		desenho_de_flechas.textura_do_impacto = FolhasDasUnidades._textura(DesenhoDeFlechas.ARTE_DO_IMPACTO)
 	add_child(desenho_de_flechas)
 	desenho_de_flechas.montar()
+	desenho_de_catapultas = DesenhoDeCatapultas.new()
+	desenho_de_catapultas.name = "DesenhoDeCatapultas"
+	desenho_de_catapultas.desenho_de_inimigos = desenho
+	add_child(desenho_de_catapultas)
 	var aquecimento := AquecimentoDosMateriais.new()
 	aquecimento.name = "AquecimentoDosMateriais"
 	add_child(aquecimento)
@@ -235,11 +248,21 @@ func _process(delta: float) -> void:
 			tempo_de_jogo, delta)
 	# A água do cenário anda com o mesmo tempo das unidades: para na pausa, dobra em 2x.
 	vista.atualizar_cenario(tempo_de_jogo)
+	vista.marca_da_era.mostrar(partida.castelo, _fase.eras.size(), tempo_de_jogo)
+	vista.atualizar_era(partida.castelo.era)
 	_atualizar_tropas()
 	_torres.atualizar()
 	desenho_de_flechas.atualizar(partida.projeteis.em_voo, desenho, tempo_de_jogo)
+	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
+	var com_painel := _paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM
+	_informacao.posicionar(_barra.area_do_quadro())
+	_informacao.atualizar(com_painel)
+	_retrato.mostrar(com_painel)
+	_retrato.atualizar()
+	_selo_da_era.atualizar(com_painel)
+	_selos_das_tropas.atualizar(com_painel)
 	_atualizar_proxima_onda()
 	_castelo.atualizar()
 	_pausas.atualizar()
@@ -265,9 +288,6 @@ func _notification(o_que: int) -> void:
 func _atualizar_tropas() -> void:
 	_arrasto.atualizar()
 	_selecao.atualizar()
-	# Painel de baixo aberto (castelo, card ou onda) cobriria a faixa: ela espera fechar.
-	_faixa_da_selecao.visible = (_selecao.tropa != 0
-			and _paineis.aberto() == DonoDosPaineis.PainelAberto.NENHUM)
 	desenho_de_tropas.atualizar(partida.tropas.em_campo, AnimacaoDaUnidade.tempo_de_jogo(partida.relogio))
 	vista.atualizar_portao(partida.tropas.em_campo)
 
@@ -321,7 +341,7 @@ func _atualizar_proxima_onda() -> void:
 	if _sinalizadores.atualizar():
 		var proxima := partida.ondas.proxima()
 		_titulo_da_proxima = "Onda %d de %d" % [partida.ondas.iniciadas + 1, partida.ondas.total()]
-		_resumo_da_proxima = ResumoDaOnda.texto(proxima)
+		_proxima_onda = proxima
 		recomposicoes_do_resumo += 1
 		if not ResumoDaOnda.rotas(proxima).has(desenho_da_rota_da_onda.rota_mostrada()):
 			desenho_da_rota_da_onda.esconder()
@@ -333,7 +353,7 @@ func _atualizar_proxima_onda() -> void:
 
 
 func _atualizar_painel() -> void:
-	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _resumo_da_proxima, _rotulo_do_botao_da_onda(),
+	_painel_da_onda.mostrar_onda(_titulo_da_proxima, _proxima_onda, _rotulo_do_botao_da_onda(),
 			partida.recusa_de_pedir_onda() == Recusa.NENHUMA)
 
 
@@ -370,7 +390,7 @@ func _mostrar_fim() -> void:
 			registro.vidas_perdidas_por_rota)
 	_resultado.definir_o_registro(_leituras.registrar_o_fim())
 	_paineis.fechar()
-	_faixa_da_selecao.visible = false
+	_informacao.visible = false
 	_pausas.menu.fechar()
 	_pausas.atualizar()
 
@@ -415,26 +435,30 @@ func _montar_interface() -> void:
 	add_child(_barra)
 	_barra.montar(self, carga > 0)
 	_leituras.barra_do_topo = _barra
-	_faixa_da_selecao = FaixaDaSelecao.new()
-	add_child(_faixa_da_selecao)
-	_faixa_da_selecao.montar(self)
-	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao,
-			_faixa_da_selecao.texto)
+	_selecao = SelecaoDeTropa.new(partida, vista, desenho_de_tropas, desenho_da_selecao)
 	_selecao.desenho_de_inimigos = desenho
 	_arrasto = ArrastoDaTropa.new(partida, vista, _barra, _selecao, desenho_de_tropas, mira_do_arrasto)
+
+	_retrato = RetratoDoHeroi.new()
+	add_child(_retrato)
+	_retrato.montar(partida, folhas, self)
+	_retrato.heroi_tocado.connect(_selecao.selecionar)
+	_informacao = PainelDeInformacao.new()
+	add_child(_informacao)
+	_informacao.montar(partida, folhas, _selecao, self)
 
 	_sinalizadores = Sinalizadores.new()
 	_sinalizadores.name = "Sinalizadores"
 	_sinalizadores.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_sinalizadores.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_registrar(_sinalizadores)
-	_sinalizadores.montar(partida, vista, _area_do_mapa)
+	_sinalizadores.montar(partida, vista, _area_do_mapa, folhas)
 	_sinalizadores.tocado.connect(tocar_sinalizador)
 
 	_painel_da_onda = PainelDaOnda.new()
 	PecasDePainel.ancorar_embaixo(_painel_da_onda)
 	add_child(_painel_da_onda)
-	_painel_da_onda.montar(self)
+	_painel_da_onda.montar(folhas, self)
 	_painel_da_onda.acao_pedida.connect(_ao_pedir_acao_do_painel)
 	_painel_da_onda.fechar_pedido.connect(_ao_pedir_fechar_o_painel)
 	_painel_da_onda.visibility_changed.connect(_ao_mudar_a_visibilidade_do_painel_da_onda)
@@ -442,9 +466,24 @@ func _montar_interface() -> void:
 	var painel_do_castelo := PainelDoCastelo.new()
 	PecasDePainel.ancorar_embaixo(painel_do_castelo)
 	add_child(painel_do_castelo)
+	painel_do_castelo.folhas = folhas
 	painel_do_castelo.montar(_cartas, self)
 	_castelo = LigacaoDoCastelo.new(partida, painel_do_castelo)
 	_castelo.etiqueta = vista.etiqueta_do_castelo
+	var artes_das_eras: Array[Texture2D] = []
+	for n in partida.fase.eras.size():
+		artes_das_eras.append(vista.arte_fechada_da_era(n + 1))
+	painel_do_castelo.eras.artes_das_eras = artes_das_eras
+	_selo_da_era = SeloDaEra.new()
+	add_child(_selo_da_era)
+	# Na ordem do retrato: os painéis de baixo ficam por cima.
+	move_child(_selo_da_era, _retrato.get_index() + 1)
+	_selo_da_era.artes_das_eras = artes_das_eras
+	_selo_da_era.montar(partida, self)
+	_selos_das_tropas = SelosDasTropas.new()
+	add_child(_selos_das_tropas)
+	move_child(_selos_das_tropas, _selo_da_era.get_index() + 1)
+	_selos_das_tropas.montar(partida, _cartas, _selo_da_era, self)
 
 	_torres = LigacaoDasTorres.new(partida, vista, self)
 	_torres.desenho_de_torres.arte = arte_das_torres
@@ -452,10 +491,14 @@ func _montar_interface() -> void:
 	_torres.desenho_de_torres.desenho_de_inimigos = desenho
 	_torres.desenho_de_torres.ficha = partida.fase.torre
 	desenho_de_flechas.desenho_de_torres = _torres.desenho_de_torres
+	desenho_de_catapultas.desenho_de_torres = _torres.desenho_de_torres
+	desenho_de_catapultas.arte = arte_das_catapultas
 	_torres.aberto.connect(_ao_abrir_o_card)
 
 	_paineis = DonoDosPaineis.new(partida, _castelo, _torres, _painel_da_onda, _selecao)
+	_paineis.informacao = _informacao
 	_roteador = RoteadorDoToque.new(partida, vista, _barra, _selecao, _torres, _paineis)
+	_roteador.informacao = _informacao
 
 	_pausas = LigacaoDasPausas.new(partida, _barra, _torres, self)
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)

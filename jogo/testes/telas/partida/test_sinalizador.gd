@@ -42,7 +42,7 @@ func _tracejado(tela: TelaPartida) -> DesenhoDaRotaDaOnda:
 	return tela.desenho_da_rota_da_onda
 
 
-func _sinalizador(tela: TelaPartida, rota: int) -> Button:
+func _sinalizador(tela: TelaPartida, rota: int) -> ChamadorDaOnda:
 	return tela.get_node("%Sinalizadores").get_node_or_null("Sinalizador%d" % rota)
 
 
@@ -63,8 +63,11 @@ func test_ao_entrar_ha_o_sinalizador_da_rota_da_primeira_onda() -> void:
 	var tela := await _montar()
 	assert_eq(_nomes(tela), ["Sinalizador0"])
 	var botao := _sinalizador(tela, 0)
-	assert_string_contains(botao.text, "A")
-	assert_string_contains(botao.text, "Iniciar")
+	# Mudou em 26/12/2026, pedido do John (rotas sem letra): antes "A\nIniciar", depois só "Iniciar",
+	# numa etiqueta debaixo do rosto do inimigo.
+	assert_eq(botao.legenda, "Iniciar")
+	assert_true(botao.tem_rosto(), "o rosto do inimigo da rota")
+	assert_eq(botao.fracao, 1.0, "o anel cheio")
 	var rect := botao.get_global_rect()
 	assert_gte(rect.size.x, 120.0)
 	assert_gte(rect.size.y, 120.0)
@@ -140,7 +143,7 @@ func test_um_toque_abre_o_painel_sem_comecar_a_onda() -> void:
 	tela.tocar_sinalizador(0, 1000)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 3")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes")
+	assert_eq(tela.get_node("%PainelDaOnda").descricao(), "Esquerda: 3 Infantaria")
 	assert_eq(tela.get_node("%BotaoDaOnda").text, "Começar")
 	assert_false(tela.partida.ondas.ja_comecou())
 
@@ -154,8 +157,7 @@ func test_o_botao_do_painel_comeca_a_primeira_onda() -> void:
 	tela._process(0.05)
 	assert_eq(_nomes(tela), ["Sinalizador1"])
 	var botao := _sinalizador(tela, 1)
-	assert_string_contains(botao.text, "B")
-	assert_string_contains(botao.text, "10")
+	assert_eq(botao.legenda, "10 s")
 
 
 func test_toque_duplo_antes_da_primeira_onda_comeca_a_onda() -> void:
@@ -234,7 +236,7 @@ func test_a_onda_que_comeca_sozinha_troca_o_painel_aberto() -> void:
 	assert_eq(tela.partida.ondas.iniciadas, 2)
 	assert_true(tela.get_node("%PainelDaOnda").visible)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 3 de 3")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 1 Inimigo de teste\nRota C: 1 Inimigo de teste")
+	assert_eq(tela.get_node("%PainelDaOnda").descricao(), "Esquerda: 1 Infantaria | Direita: 1 Infantaria")
 	assert_eq(_nomes(tela), ["Sinalizador0", "Sinalizador2"])
 
 
@@ -253,7 +255,7 @@ func test_depois_da_ultima_onda_nao_sobra_sinalizador_nem_painel() -> void:
 	assert_eq(tela.partida.ondas.iniciadas, 3)
 	assert_eq(_nomes(tela), [] as Array[String])
 	assert_false(tela.get_node("%PainelDaOnda").visible)
-	assert_eq(tela.get_node("%Onda").text, "Onda 3 de 3")
+	assert_eq(tela.get_node("%Onda").text, "Onda 3/3")
 
 
 func test_fechar_esconde_o_painel_sem_mandar_comando() -> void:
@@ -277,7 +279,8 @@ func test_a_contagem_do_sinalizador_acompanha_o_relogio() -> void:
 	var tela := await _montar()
 	tela.partida.chamar_primeira_onda()
 	_passar(tela, 30)
-	assert_string_contains(_sinalizador(tela, 1).text, "9")
+	assert_eq(_sinalizador(tela, 1).legenda, "9 s")
+	assert_almost_eq(_sinalizador(tela, 1).fracao, 0.85, 0.02, "o anel se esvazia com o tempo")
 
 
 func test_o_painel_cabe_na_tela_acima_da_margem_de_baixo_em_todos_os_formatos() -> void:
@@ -416,7 +419,7 @@ func _montar_na_janela_em(passo: int) -> TelaPartida:
 func test_fora_da_janela_nao_ha_sinalizador_mas_a_contagem_fica() -> void:
 	var tela := await _montar_na_janela_em(1)
 	assert_eq(_nomes(tela), [] as Array[String])
-	assert_string_contains(tela.get_node("%Onda").text, "próxima em 75 s")
+	assert_eq(tela.get_node("%TempoDaOnda").text, "75 s")
 	Ajuda.rodar(tela.partida, 1197)
 	_passar(tela, 1)
 	assert_eq(tela.partida.relogio.passo, 1199)
@@ -426,8 +429,8 @@ func test_fora_da_janela_nao_ha_sinalizador_mas_a_contagem_fica() -> void:
 func test_ao_entrar_na_janela_aparecem_os_sinalizadores_da_proxima_onda_com_15() -> void:
 	var tela := await _montar_na_janela_em(1200)
 	assert_eq(_nomes(tela), ["Sinalizador1"])
-	assert_string_contains(_sinalizador(tela, 1).text, "15")
-	assert_string_contains(tela.get_node("%Onda").text, "próxima em 15 s")
+	assert_string_contains(_sinalizador(tela, 1).legenda, "15")
+	assert_eq(tela.get_node("%TempoDaOnda").text, "15 s")
 
 
 func test_na_janela_o_botao_antecipa_e_paga_o_que_mostra_e_os_sinalizadores_somem() -> void:
@@ -667,7 +670,7 @@ func test_o_painel_continua_com_quantidade_e_tipo_por_rota() -> void:
 	var tela := await _montar(1920, Fabrica.fase_com_ondas(ondas, 10.0))
 	tela.tocar_sinalizador(2, 1000)
 	assert_eq(tela.get_node("%TituloDaOnda").text, "Onda 1 de 1")
-	assert_eq(tela.get_node("%TextoDaOnda").text, "Rota A: 3 Inimigo de testes\nRota C: 2 Inimigo de testes")
+	assert_eq(tela.get_node("%PainelDaOnda").descricao(), "Esquerda: 3 Infantaria | Direita: 2 Infantaria")
 	_conferir_tracejado_da_rota(tela, 2)
 
 
@@ -703,3 +706,34 @@ func test_o_sinalizador_sumir_sozinho_esconde_o_tracejado() -> void:
 	assert_false(ultima.partida.ondas.ha_proxima(), "era a última")
 	assert_eq(_nomes(ultima), [] as Array[String])
 	_conferir_sem_tracejado(ultima, "a última onda começou sozinha")
+
+
+# --- O painel com imagens (pedido do John em 26/12/2026) ---
+
+
+## A onda mais cheia da praia (a do chefe) cabe na tela sem cobrir os chamadores, do celular curto ao comprido.
+func test_a_onda_do_chefe_da_praia_cabe_no_painel_com_uma_imagem_por_tipo() -> void:
+	for altura in [1440, 1920, 2340]:
+		var tela := await _montar(altura, Catalogo.fase(&"praia_de_troia"))
+		var painel: PainelDaOnda = tela.get_node("%PainelDaOnda")
+		var ondas := tela.partida.fase.ondas
+		painel.mostrar_onda("Onda 10 de 10", ondas[ondas.size() - 1], "Antecipar")
+		painel.visible = true
+		await wait_process_frames(2)
+		assert_string_contains(painel.descricao(), "Meio: 1 Aquiles, ")
+		for linha: LinhaDeUnidade in painel.find_children("*", "LinhaDeUnidade", true, false):
+			assert_not_null(linha.imagem.texture, linha.texto())
+		var area := painel.get_global_rect()
+		assert_true(Rect2(0, 0, 1080, altura).encloses(area), "na tela em %d: %s" % [altura, area])
+		for chamador: ChamadorDaOnda in tela.get_node("%Sinalizadores").get_children():
+			assert_false(area.intersects(chamador.get_global_rect()), "%s em %d" % [chamador.name, altura])
+
+
+func test_as_colunas_so_sao_refeitas_quando_a_onda_muda() -> void:
+	var tela := await _montar()
+	tela.tocar_sinalizador(0, 1000)
+	var painel: PainelDaOnda = tela.get_node("%PainelDaOnda")
+	var antes := painel.colunas_refeitas
+	_passar(tela, 10)
+	assert_eq(painel.colunas_refeitas, antes)
+	assert_eq(tela.get_node("%SubtituloDaOnda").text, "3 inimigos em 1 rota")

@@ -29,6 +29,33 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 @export var velocidade_do_projetil: float
 ## Só para tropas do jogador (GDD §4.1).
 @export var custo_comida: int
+## Só para tropas do jogador (#273, GDD §7.7): o Ouro de cada evolução da linha, na ordem (a 1ª exige a
+## Fortificação, a 2ª a Conquista). Vazio: a linha não evolui.
+@export var custos_das_evolucoes: PackedInt32Array
+## O bloqueio depois de cada evolução, na ordem dos custos (GDD §7.6: infantaria e cavalaria passam a 2
+## na 2ª). Vazio, ou mais curto que os custos: o bloqueio não muda.
+@export var bloqueios_das_evolucoes: PackedInt32Array
+## A vida, o ataque e a defesa depois de cada evolução, na ordem dos custos (pedido do John em 23/12/2026: 20% a mais
+## que o inimigo do nível correspondente). Vazio, ou mais curto que os custos: a base vezes o ganho da fase
+## (`FichaFase.ganho_por_evolucao_de_tropa`).
+@export var vidas_das_evolucoes: PackedFloat32Array
+@export var ataques_das_evolucoes: PackedFloat32Array
+@export var defesas_das_evolucoes: PackedFloat32Array
+## O nome depois de cada evolução, na ordem dos custos (pedido do John em 21/12/2026: Infantaria Pesada,
+## Infantaria Campeã…). Vazio, ou mais curto que os custos: o nome não muda.
+@export var nomes_das_evolucoes: PackedStringArray
+## O herói do jogador (#277): entra sozinho numa tropa no começo da partida, não se junta com outra
+## tropa, não evolui com a linha e, ao cair, revive pagando Favor (`Heroi`).
+@export var heroi: bool
+## Só para o herói: a vida que ele recupera por segundo em campo, até a cheia (pedido do John em
+## 17/12/2026). Caído, não recupera.
+@export var regeneracao_por_segundo: float
+## Só para o herói: a vida que ele recupera por segundo parado no castelo, no lugar da `regeneracao_por_segundo`
+## (pedido do John em 23/12/2026, #295: recuar para curar não pode custar mais que morrer). 0: vale a de sempre.
+@export var regeneracao_no_castelo: float
+## Só para inimigos: o chefe (#278, GDD §10.3), que entra no último bloco da rota dele, tem força e
+## abate fixos (sem o aumento por onda) e, se chega ao castelo, encerra a fase em derrota.
+@export var chefe: bool
 ## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
 @export var pontos_de_onda: int
 @export var comida_por_abate: int

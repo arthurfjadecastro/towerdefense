@@ -3,6 +3,7 @@ extends "res://testes/apoio/base_de_tela.gd"
 # e #252: saem, nesta ordem, o toque, o desenho e a regra que escolhia antes o ponto das próximas compras
 # (ver o desenho do #252). A tropa comprada nasce no portão e espera ali até o jogador mandá-la.
 
+const FaseDeEnsaio := preload("res://testes/apoio/fase_de_ensaio.gd")
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const ToqueDireto := preload("res://testes/apoio/toque_direto.gd")
 const MontagemPelaTela := preload("res://testes/apoio/montagem_pela_tela.gd")
@@ -23,13 +24,18 @@ func _fase() -> FichaFase:
 	return Fabrica.fase_com_ondas(ondas, 10.0)
 
 
-## `praia`: a praia de Troia de verdade (as rotas, o castelo e as torres que o jogador vê).
-func _montar(altura := 1920, praia := false) -> TelaPartida:
+## `praia`: a praia de Troia de verdade (as rotas, o castelo e as torres que o jogador vê); sem
+## `com_heroi`, sem o Heitor no portão (#277).
+func _montar(altura := 1920, praia := false, com_heroi := true) -> TelaPartida:
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(1080, altura)
 	add_child_autofree(_vp)
 	var tela: TelaPartida = CENA.instantiate()
-	tela.configurar_fase(Catalogo.fase(&"praia_de_troia") if praia else _fase())
+	var fase := Catalogo.fase(&"praia_de_troia") if praia else _fase()
+	# Mudou em 26/12/2026, pedido do John (teto de 50 tropas na praia): sem o teto, porque estes testes enchem o
+	# campo para medir o que cobre o quê.
+	fase = FaseDeEnsaio.sem_teto(fase)
+	tela.configurar_fase(fase if com_heroi else FaseDeEnsaio.sem_heroi(fase))
 	tela.configurar_cartas(Fabrica.lista([Fabrica.infantaria(), Fabrica.arqueiro(), Fabrica.cavalaria()]))
 	_vp.add_child(tela)
 	tela.set_process(false)
@@ -108,7 +114,7 @@ func test_nao_ha_barra_de_acoes_nem_botoes_do_canto_nem_faixa_do_modo() -> void:
 ## escrevem a palavra). Nenhum nó da tela tem a palavra no nome, e nenhum texto de nó, visível ou não (a
 ## tela da partida, o painel do castelo, a tela de resultado e o painel do registro estão todos na árvore
 ## da tela), a tem: com o painel do castelo fechado e aberto (com uma tropa montada, a segunda linha do
-## Comprar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada para uma rota e, no
+## Treinar tropa mostra o destino; depois da compra, o aviso), com uma tropa mandada para uma rota e, no
 ## fim da partida, na tela de resultado e no painel do registro.
 func test_a_tela_nao_tem_bandeira() -> void:
 	var palavra := "bandeira"
@@ -314,14 +320,32 @@ func test_a_etiqueta_castelo_fica_no_corpo_do_castelo_e_some_com_o_painel_aberto
 	# A posição: na base da muralha (no portão, recuada para o lado da câmera) e subida pelo offset, até
 	# a linha da etiqueta na arte em uso.
 	var portao := tela.partida.mapa.portao
-	assert_eq(etiqueta.position, Vector3(portao.x, 0, portao.y + VistaDoMapa.RECUO_DA_MURALHA))
+	# Mudou em 26/12/2026, pedido do John (sem a faixa de grama embaixo do castelo): antes sempre no recuo mínimo,
+	# depois na borda de baixo da tela.
+	assert_almost_eq(tela.vista.camera.unproject_position(etiqueta.position).y, 1920.0, 1.0)
+	assert_gte(etiqueta.position.z, portao.y + VistaDoMapa.RECUO_DA_MURALHA)
 	assert_eq(etiqueta.offset, Vector2(0, tela.vista.altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL))
 	var area := tela.vista.area_da_etiqueta_do_castelo_na_tela()
 	var castelo := tela.vista.area_do_castelo_na_tela()
 	assert_true(castelo.encloses(area), "dentro da caixa do corpo: tocar nela é tocar no castelo")
 	assert_almost_eq(area.get_center().x, tela.vista.na_tela(portao).x, 2.0, "no meio, acima do portão do desenho")
 	assert_gt(area.position.y, tela.vista.na_tela(portao).y, "na muralha, abaixo do portão do jogo na tela")
-	assert_lt(area.end.y, castelo.end.y - castelo.size.y / 4.0, "e acima da porta do desenho, no quarto de baixo")
+	# Mudou em 22/12/2026, pedido do John (#301, o castelo em arco colado na base da tela): a porta do
+	# desenho deixou de caber no quarto de baixo da caixa do corpo (a conta de antes era `area.end.y <
+	# castelo.end.y - castelo.size.y / 4.0`). A etiqueta continua acima dela, agora medida na arte: a
+	# porta começa na primeira linha em que a arte aberta difere da fechada, no meio do portão.
+	var muralha := tela.vista.area_da_muralha_na_tela()
+	var cenario := tela.vista.cenario
+	var fechada := cenario.arte_do_castelo.get_image()
+	var aberta := cenario.arte_do_castelo_aberto.get_image()
+	var coluna := cenario.portao_no_castelo.get_center().x
+	var linha_da_porta := 0
+	while (linha_da_porta < fechada.get_height()
+			and fechada.get_pixel(coluna, linha_da_porta) == aberta.get_pixel(coluna, linha_da_porta)):
+		linha_da_porta += 1
+	assert_lt(linha_da_porta, fechada.get_height(), "a arte aberta abre a porta no meio do portão")
+	var alto_da_porta := muralha.position.y + muralha.size.y * linha_da_porta / fechada.get_height()
+	assert_lt(area.end.y, alto_da_porta, "e acima da porta do desenho")
 	# Não é botão: o toque nela passa para o castelo.
 	tela.tocar_no_mapa(area.get_center())
 	assert_true(tela.get_node("%PainelDoCastelo").visible, "tocar na etiqueta abre o castelo")
@@ -445,7 +469,7 @@ func _caixa_do_poligono(poligono: PackedVector2Array) -> Rect2:
 ## (os trechos e as juntas; a travessia vai até o portão e passa por trás da muralha). O alto do
 ## desenho não passa da linha do portão, a base não passa da borda de baixo da tela, a etiqueta fica no
 ## mesmo ponto do desenho (a linha dela na arte em uso, no meio: a 27 de 69 na arte do cenário da praia,
-## a 46 de 116 na de antes) e a caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18
+## a 36 de 88 na de sempre, 46 de 116 até 22/12/2026) e a caixa de toque do corpo não pega rota nenhuma, fora a travessia. (Com 18
 ## u e a base na borda do mapa, recuo 9, as torres da arte de antes cobriam até 837 px da fileira de
 ## trás; com 14 u, até 1457.)
 func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_de_rota() -> void:
@@ -479,7 +503,7 @@ func test_de_1920_a_3000_o_desenho_do_castelo_nao_cobre_unidade_portao_nem_fim_d
 		var muralha := tela.vista.area_da_muralha_na_tela()
 		if muralha.position.y < tela.vista.na_tela(portao).y - 1.0:
 			falhas.append("%d: o alto da muralha (%.1f) passa do portão" % [altura, muralha.position.y])
-		if muralha.end.y > altura:
+		if muralha.end.y > altura + 1.0:
 			falhas.append("%d: a base da muralha (%.1f) passa da borda de baixo da tela" % [altura, muralha.end.y])
 		var etiqueta := tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center()
 		var linha := (muralha.end.y - etiqueta.y) / muralha.size.y
@@ -784,8 +808,11 @@ func test_os_enfeites_nao_cobrem_rota_ponto_de_torre_nem_o_portao_e_a_etiqueta_d
 ## desenho, uma tenda sobre a etiqueta, uma tenda à frente das tropas paradas no portão (cobre) e a
 ## mesma atrás delas (não cobre), uma tocha sobre a muralha à frente dela (cobre) e a mesma atrás dela
 ## (escondida pela muralha: não cobre). Sem isso, os zeros dos testes acima não provariam nada.
+## Mudou em 16/12/2026, pedido do John (#277): sem o Heitor, que ocupa a vaga 0 do portão; com ele, a
+## tropa de teste ia para a vaga ao lado e a tenda de trás saía da caixa dela (antes 1920 e a praia,
+## depois o mesmo sem o herói).
 func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> void:
-	var tela := await _montar(1920, true)
+	var tela := await _montar(1920, true, false)
 	var fase := tela.partida.fase
 	var ponto_3 := fase.pontos_de_torre[3]
 	var alvos := _alvos_dos_enfeites(tela)
@@ -810,8 +837,9 @@ func test_a_conta_dos_enfeites_acusa_o_enfeite_posto_em_cima_de_cada_alvo() -> v
 	assert_gt(contas["atrás"][0], 0, "a tenda atrás das tropas aparece na caixa delas na tela (o teste só vale assim)")
 	assert_eq(contas["atrás"][1], 0, "mas não as cobre: é desenhada atrás")
 	# A muralha: a tocha à frente dela cobre; a mesma atrás dela fica escondida e não cobre.
-	var tocha_na_frente := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, 37.1)), tela)
-	var tocha_atras := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, 36.0)), tela)
+	var base := (tela.vista.get_node("Castelo") as Sprite3D).position.z
+	var tocha_na_frente := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, base + 0.35)), tela)
+	var tocha_atras := _sobre_a_muralha(_enfeite_de_teste(tela, "tocha.png", 37, Vector2(-6.0, base - 0.75)), tela)
 	assert_gt(tocha_na_frente[1], 0, "a tocha à frente da muralha a cobre")
 	assert_gt(tocha_atras[0], 0, "a tocha atrás da muralha cai sobre ela na tela (o teste só vale assim)")
 	assert_eq(tocha_atras[1], 0, "mas não a cobre: a muralha a esconde")
@@ -921,3 +949,22 @@ func test_o_portao_do_castelo_abre_quando_a_tropa_sai_e_fecha_quando_ela_se_afas
 	tela._process(0.0)
 	assert_false(vista.portao_aberto, "longe do portão, ele fecha")
 	assert_eq(castelo.texture, vista.cenario.arte_do_castelo)
+
+
+## Pedido do John em 26/12/2026: nenhuma faixa de chão embaixo do castelo, em nenhuma tela.
+func test_a_base_do_castelo_encosta_na_borda_de_baixo_da_tela() -> void:
+	for altura in [1440, 1920, 2160, 2340, 2520, 3000]:
+		var tela := await _montar(altura, true)
+		assert_gte(tela.vista.area_da_muralha_na_tela().end.y, altura - 1.0, "o desenho em %d" % altura)
+		assert_gte(tela.vista.area_do_castelo_na_tela().end.y, altura - 1.0, "o toque em %d" % altura)
+
+
+## O inimigo some na porta (e tira a vida) já atrás das ameias desenhadas, não no chão antes delas: os pés dele na
+## porta ficam na linha das ameias do meio do arco (a 20 de 88 da arte da era 1) ou abaixo.
+func test_a_porta_do_castelo_fica_atras_das_ameias_do_desenho() -> void:
+	for altura in [1440, 1920, 2340, 3000]:
+		var tela := await _montar(altura, true)
+		_com_a_arte_do_cenario(tela)
+		var muralha := tela.vista.area_da_muralha_na_tela()
+		assert_gte(tela.vista.na_tela(tela.partida.mapa.porta).y, muralha.position.y + muralha.size.y * 20.0 / 88.0 - 1.0,
+				"em %d" % altura)

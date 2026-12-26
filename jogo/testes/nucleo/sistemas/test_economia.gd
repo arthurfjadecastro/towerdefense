@@ -204,3 +204,23 @@ func test_pode_pagar_comida_e_o_que_pagar_comida_aceita() -> void:
 	for quantia in [-1, 0, 29, 30, 31]:
 		assert_eq(e.pode_pagar_comida(quantia), quantia >= 0 and quantia <= 30, "quantia %d" % quantia)
 	assert_eq(e.comida, 30, "consultar não paga")
+
+
+## #277: o Favor paga a volta do herói; como o Ouro, nunca fica negativo.
+func test_pagar_favor() -> void:
+	var e := Economia.new(0, 0)
+	e.favor = 150
+	assert_true(e.pode_pagar_favor(150))
+	assert_false(e.pode_pagar_favor(151))
+	assert_false(e.pagar_favor(151))
+	assert_eq(e.favor, 150)
+	assert_true(e.pagar_favor(150))
+	assert_eq(e.favor, 0)
+	assert_false(e.pagar_favor(-1))
+
+
+func test_a_renda_soma_o_favor_a_cada_segundo() -> void:
+	var e := Economia.new(0, 0)
+	e.renda_do_passo(Relogio.PASSOS_POR_SEGUNDO, 0, 0, 1)
+	e.renda_do_passo(Relogio.PASSOS_POR_SEGUNDO + 1, 0, 0, 1)
+	assert_eq(e.favor, 1)

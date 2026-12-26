@@ -214,7 +214,7 @@ func test_o_alto_da_muralha_nao_cobre_quem_luta_no_portao() -> void:
 	var alto := castelo.position + vista.camera.global_transform.basis.y * altura
 	var portao := vista.na_tela(fase.portao)
 	assert_gte(vista.camera.unproject_position(alto).y, portao.y - 1.0, "o alto da muralha fica abaixo do portão")
-	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.CASTELO.z, "dentro do corpo do castelo")
+	assert_lte(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_MAXIMO_DA_MURALHA, "dentro do corpo do castelo")
 
 
 func test_sem_a_arte_o_castelo_e_a_caixa_translucida_de_antes() -> void:
@@ -530,11 +530,13 @@ func test_o_castelo_tem_18_u_na_proporcao_da_arte_e_a_base_logo_abaixo_da_borda_
 	assert_gt(VistaDoMapa.LARGURA_DO_CASTELO, 14.0, "maior que o de antes do #201")
 	assert_eq(Vector2(castelo.texture.get_size()), VistaDoMapa.TAMANHO_DA_ARTE)
 	assert_almost_eq(castelo.pixel_size * castelo.texture.get_width(), 18.0, 0.001)
-	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), 18.0 * 116.0 / 274.0, 0.001, "proporção da arte")
+	# Mudou em 22/12/2026, pedido do John (#301, o castelo em arco colado na base da tela): antes a arte
+	# tinha 274 x 116 e a etiqueta ficava na linha 46; depois, 274 x 88 e a linha 36.
+	assert_almost_eq(castelo.pixel_size * castelo.texture.get_height(), 18.0 * 88.0 / 274.0, 0.001, "proporção da arte")
 	# A base fica no chão estendido, logo abaixo da borda de baixo do mapa: mais acima, as torres da
 	# arte cobririam a fileira de trás das tropas do portão (ver o teste da varredura).
 	assert_almost_eq(castelo.position.z, fase.portao.y + VistaDoMapa.RECUO_DA_MURALHA, 0.0001)
 	assert_between(castelo.position.z, fase.limites.end.y, fase.limites.end.y + 1.0)
 	# A caixa (toque e enquadramento) e a etiqueta saem da mesma largura.
 	assert_eq(VistaDoMapa.CASTELO, Vector3(18.0, 18.0 * 5.0 / 14.0, VistaDoMapa.RECUO_DA_MURALHA))
-	assert_almost_eq(vista.altura_da_etiqueta(), 18.0 * (116.0 - 46.0) / 274.0, 0.0001)
+	assert_almost_eq(vista.altura_da_etiqueta(), 18.0 * (88.0 - 36.0) / 274.0, 0.0001)

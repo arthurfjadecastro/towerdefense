@@ -34,7 +34,7 @@ static func fator_da_onda(fase: FichaFase, onda: int) -> float:
 ## a cada onda, somado, arredondada ao inteiro mais próximo (o meio para cima).
 static func comida_do_abate(fase: FichaFase, ficha: FichaUnidade, onda: int) -> int:
 	var primeira := fase.primeira_onda_do_aumento_de_comida
-	if primeira <= 0 or onda < primeira:
+	if ficha.chefe or primeira <= 0 or onda < primeira:
 		return ficha.comida_por_abate
 	var fator := 1.0 + fase.aumento_de_comida_por_onda * (onda - primeira + 1)
 	return floori(ficha.comida_por_abate * fator + 0.5 + _FOLGA_DO_ARREDONDAMENTO)
@@ -52,7 +52,8 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 	inimigo.rota = rota
 	inimigo.s = 0.0
 	inimigo.onda = maxi(onda, 0)
-	var fator := fator_da_onda(_fase, inimigo.onda)
+	# O chefe (#278) tem força fixa.
+	var fator := 1.0 if ficha.chefe else fator_da_onda(_fase, inimigo.onda)
 	inimigo.vida_maxima = ficha.vida * fator
 	inimigo.vida = inimigo.vida_maxima
 	inimigo.ataque = ficha.ataque * fator
@@ -65,11 +66,23 @@ func criar(ficha: FichaUnidade, rota: int, onda: int = 0) -> Inimigo:
 
 ## Num bloco de onda (#207, decisão #240): marcha a vida toda na velocidade do bloco. Nulo, sem
 ## gastar id, se a rota não existe.
-func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float) -> Inimigo:
+func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_bloco: float,
+		bloco := -1) -> Inimigo:
 	var inimigo := criar(ficha, rota, onda)
 	if inimigo != null:
 		inimigo.marchar_em_bloco(velocidade_do_bloco)
+		inimigo.bloco = bloco
 	return inimigo
+
+
+## A vida que volta neste passo a cada inimigo vivo com `regeneracao_por_segundo` na ficha (pedido do John
+## em 21/12/2026, para o Aquiles): a regeneração dividida pelos passos do segundo, até a vida máxima, também
+## no meio da luta, como a do Heitor (`Heroi._regenerar`).
+func regenerar() -> void:
+	for inimigo in vivos:
+		var por_segundo := inimigo.ficha.regeneracao_por_segundo
+		if por_segundo > 0.0 and inimigo.vida > 0.0 and inimigo.vida < inimigo.vida_maxima:
+			inimigo.vida = minf(inimigo.vida_maxima, inimigo.vida + por_segundo / Relogio.PASSOS_POR_SEGUNDO)
 
 
 ## Um passo na rota e, depois dela, na travessia até o portão: o s não para no fim da rota. Na

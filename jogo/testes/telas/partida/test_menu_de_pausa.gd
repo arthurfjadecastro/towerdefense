@@ -88,7 +88,7 @@ func test_o_menu_por_cima_da_pausa_tatica_volta_para_a_pausa_tatica() -> void:
 	assert_eq(tela.partida.relogio.pausa, Relogio.Pausa.TATICA)
 	assert_false(_menu(tela).visible)
 	assert_eq(tela.get_node("%Onda").text, "Pausa tática: olhe o mapa, sem dar ordens", "a marca volta à linha da onda")
-	assert_eq(_botao(tela, "BotaoPausaTatica").text, "Continuar")
+	assert_eq((_botao(tela, "BotaoPausaTatica") as BotaoDeFigura).figura, BotaoDeFigura.Figura.CONTINUAR)
 
 
 func test_com_o_menu_aberto_o_jogo_nao_anda() -> void:

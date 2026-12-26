@@ -1,37 +1,42 @@
-[gd_resource type="Resource" script_class="FichaTorre" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="FichaTorre" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_torre.gd" id="1"]
 [ext_resource type="Script" path="res://nucleo/fichas/ficha_nivel_torre.gd" id="2"]
+[ext_resource type="Texture2D" path="res://arte/torres/torre_1.png" id="3"]
 
 [sub_resource type="Resource" id="base"]
 script = ExtResource("2")
 custo_ouro = 0
-ataque_por_flecha = 11.25
+ataque_por_flecha = 15.75
 flechas_por_disparo = 2
 intervalo = 1.0
-raio = 6.75
+raio = 10.5
 
 [sub_resource type="Resource" id="evolucao_1"]
 script = ExtResource("2")
 custo_ouro = 150
-ataque_por_flecha = 14.25
+ataque_por_flecha = 19.95
 flechas_por_disparo = 2
 intervalo = 1.0
-raio = 7.875
+raio = 11.25
 
 [sub_resource type="Resource" id="evolucao_2"]
 script = ExtResource("2")
 custo_ouro = 300
-ataque_por_flecha = 14.25
+ataque_por_flecha = 19.95
 flechas_por_disparo = 3
 intervalo = 1.0
-raio = 7.875
+raio = 12.0
+era_exigida = 2
 
 [resource]
 script = ExtResource("1")
 id = &"torre"
 nome = "Torre"
 custo_ouro = 300
+etiqueta = "ALVO ÚNICO · LONGE"
+proposito = "Atira 2 flechas por vez em quem passa. Alcance longo, ritmo rápido."
+arte_da_carta = ExtResource("3")
 niveis = Array[ExtResource("2")]([SubResource("base"), SubResource("evolucao_1"), SubResource("evolucao_2")])
 velocidade_da_flecha = 20.0
 pausa_entre_flechas = 0.15

@@ -1,8 +1,8 @@
 class_name DonoDosPaineis
 extends RefCounted
-## Quem decide qual painel está aberto (GDD §13): castelo, card da torre e painel da onda nunca ficam
-## abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez). Abrir um fecha os outros
-## e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por `fechar_o_que_esta_aberto`;
+## Quem decide qual painel está aberto (GDD §13): castelo, card da torre e painel da onda nunca
+## ficam abertos juntos, nem com uma tropa selecionada (#200: uma seleção por vez). Abrir
+## um fecha os outros e tira a seleção de tropa por aqui; o toque no vazio fecha tudo por `fechar_o_que_esta_aberto`;
 ## selecionar uma tropa fecha os painéis pelo `RoteadorDoToque`. Pausa e velocidade ficam na barra do
 ## topo e não somem com painel nenhum. Um painel novo entra em `PainelAberto` e nas duas funções
 ## privadas, em nenhum outro lugar.
@@ -14,6 +14,10 @@ enum PainelAberto { NENHUM, CASTELO, CARD_DA_TORRE, ONDA }
 
 ## Os painéis que a exclusão cobre.
 const PAINEIS: Array[PainelAberto] = [PainelAberto.CASTELO, PainelAberto.CARD_DA_TORRE, PainelAberto.ONDA]
+
+## O painel de informação do que foi tocado: abrir ou fechar os outros esquece o inimigo apontado. Não entra na
+## exclusão: fica à esquerda e some sozinho com um painel de baixo aberto.
+var informacao: PainelDeInformacao
 
 var _partida: Partida
 var _castelo: LigacaoDoCastelo
@@ -51,6 +55,7 @@ func abrir(qual: PainelAberto) -> bool:
 	for outro in PAINEIS:
 		if outro != qual:
 			_fechar_um(outro)
+	_esquecer_o_inimigo()
 	_selecao.limpar()
 	match qual:
 		PainelAberto.CASTELO:
@@ -63,6 +68,7 @@ func abrir(qual: PainelAberto) -> bool:
 ## Sem argumento fecha todos; com `qual`, só aquele.
 func fechar(qual: PainelAberto = PainelAberto.NENHUM) -> void:
 	if qual == PainelAberto.NENHUM:
+		_esquecer_o_inimigo()
 		for cada in PAINEIS:
 			_fechar_um(cada)
 	else:
@@ -82,6 +88,11 @@ func fechar_o_que_da_ordem() -> void:
 		_fechar_um(cada)
 
 
+func _esquecer_o_inimigo() -> void:
+	if informacao != null:
+		informacao.esquecer_o_inimigo()
+
+
 func _aceita_ordens() -> bool:
 	return _partida.em_curso() and _partida.relogio.aceita_comandos()
 
@@ -91,7 +102,7 @@ func _esta_aberto(qual: PainelAberto) -> bool:
 		PainelAberto.CASTELO:
 			return _castelo.painel.visible
 		PainelAberto.CARD_DA_TORRE:
-			return _torres.card.visible
+			return _torres.aberto_na_tela()
 		PainelAberto.ONDA:
 			return _painel_da_onda.visible
 	return false

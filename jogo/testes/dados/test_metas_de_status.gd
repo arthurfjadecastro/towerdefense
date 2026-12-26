@@ -29,6 +29,8 @@ func _meta_a_refazer(medido: float, valor_de_hoje: float, faixa: String, issue: 
 func test_m1_infantaria_mata_o_caso_base_em_5_a_7_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(&"infantaria"), Catalogo.unidade(BASE))
 	# Mudou no #209: infantaria com −10% de ataque e caso base com +25% de vida; antes 6 s, depois 8 s.
+	# Mudou em 17/12/2026, pedido de John (ataque da infantaria −17%): antes 8 s, depois 10 s.
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 10 s, depois 8 s.
 	_meta_a_refazer(tempo, 8.0, "5 a 7 s", 209)
 
 
@@ -37,13 +39,18 @@ func test_m2_arqueiro_mata_o_caso_base_em_7_a_9_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(&"arqueiro"), Catalogo.unidade(BASE))
 	# Mudou no #209: arqueiro com −10% de ataque e caso base com +25% de vida; antes 8 s, depois 11 s.
 	# Mudou em 12/12/2026, pedido do John (#264): ataque do arqueiro −30% (12,6 → 8,8). Antes 11 s, depois 16 s.
-	_meta_a_refazer(tempo, 16.0, "7 a 9 s", 209)
+	# Mudou em 17/12/2026, pedido de John (ataque do arqueiro −10%): antes 16 s, depois 18 s.
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 18 s, depois 11 s.
+	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): antes 11 s, depois 14 s.
+	_meta_a_refazer(tempo, 14.0, "7 a 9 s", 209)
 
 
 ## Meta M3: a cavalaria mata o caso base em 4 a 5 s. Suspensa no #209.
 func test_m3_cavalaria_mata_o_caso_base_em_4_a_5_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(&"cavalaria"), Catalogo.unidade(BASE))
 	# Mudou no #209: cavalaria com −20% de ataque e caso base com +25% de vida; antes 5 s, depois 7 s.
+	# Mudou em 17/12/2026, pedido de John (ataque da cavalaria −20%): antes 7 s, depois 9 s.
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 9 s, depois 7 s.
 	_meta_a_refazer(tempo, 7.0, "4 a 5 s", 209)
 
 
@@ -57,7 +64,11 @@ func test_m4_torre_mata_o_caso_base_em_3_a_4_s() -> void:
 	# depois 10,0 s.
 	# Mudou em 12/12/2026, pedido do John (#264): ataque da torre 50% maior (7,5 para 11,25 por flecha);
 	# antes 10,0 s, depois 7,0 s.
-	_meta_a_refazer(tempo, 7.0, "3 a 4 s", 202)
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): antes 7,0 s, depois 6,0 s.
+	# Mudou em 18/12/2026, pedido de John (cada torre com um papel: a de flechas caça o mais forte, com +40% de dano e o raio que era da catapulta; a catapulta com área −25% e o raio que era da torre de flechas): antes 6,0 s, depois 4,0 s (dentro da meta).
+	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: torre de flechas sem os 20% do
+	# `ataque_da_torre`): antes 4,0 s, depois 5,0 s.
+	_meta_a_refazer(tempo, 5.0, "3 a 4 s", 202)
 
 
 func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:
@@ -74,18 +85,23 @@ func test_m5_niveis_2_e_3_levam_cerca_de_2_e_3_vezes_o_tempo() -> void:
 func test_m6_caso_base_mata_uma_infantaria_em_18_a_22_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"infantaria"))
 	# Mudou no #209: caso base com +25% de ataque e infantaria com −10% de vida; antes 20 s, depois 15 s.
-	_meta_a_refazer(tempo, 15.0, "18 a 22 s", 209)
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 15 s, depois 12 s.
+	_meta_a_refazer(tempo, 12.0, "18 a 22 s", 209)
 
 
 ## Meta M7: o caso base mata um arqueiro em 7 a 9 s. Suspensa no #209.
 func test_m7_caso_base_mata_um_arqueiro_em_7_a_9_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"arqueiro"))
 	# Mudou no #209: caso base com +25% de ataque e arqueiro com −10% de vida; antes 8 s, depois 6 s.
-	_meta_a_refazer(tempo, 6.0, "7 a 9 s", 209)
+	# Mudou em 20/12/2026, pedido do John: arqueiro com defesa 15 (antes 0); antes 6 s, depois 7 s.
+	_meta_a_refazer(tempo, 7.0, "7 a 9 s", 209)
 
 
 ## Meta M8: o caso base mata uma cavalaria em 30 a 36 s. Suspensa no #209.
 func test_m8_caso_base_mata_uma_cavalaria_em_30_a_36_s() -> void:
 	var tempo := _tempo(Catalogo.unidade(BASE), Catalogo.unidade(&"cavalaria"))
 	# Mudou no #209: caso base com +25% de ataque e cavalaria com −20% de vida; antes 34 s, depois 22 s.
-	_meta_a_refazer(tempo, 22.0, "30 a 36 s", 209)
+	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): cavalaria com defesa 30 (antes
+	# 25); antes 22 s, depois 23 s.
+	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 23 s, depois 15 s.
+	_meta_a_refazer(tempo, 15.0, "30 a 36 s", 209)

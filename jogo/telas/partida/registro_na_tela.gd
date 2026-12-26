@@ -5,7 +5,6 @@ extends RefCounted
 ## Copiar pode falhar no celular e a aba pode recarregar: por isso o texto também fica num campo
 ## selecionável e num arquivo em `user://`.
 
-const LETRAS_DAS_ROTAS := "ABCDEFGH"
 const CAMINHO_PADRAO := "user://registro_da_partida.txt"
 
 
@@ -28,11 +27,11 @@ static func texto(partida: Partida, medidas: MedidasDaTela, versao: String, data
 	return "%s\n\n%s" % [partida.registro.como_texto(), "\n".join(linhas)]
 
 
-## `A 3, B 0, C 4`: as rotas pelas letras.
+## `esquerda 3, meio 0, direita 4`.
 static func texto_das_vidas_por_rota(perdidas: Array[int]) -> String:
 	var partes: Array[String] = []
 	for rota in perdidas.size():
-		partes.append("%s %d" % [LETRAS_DAS_ROTAS[rota], perdidas[rota]])
+		partes.append("%s %d" % [ResumoDaOnda.nome_da_rota(rota), perdidas[rota]])
 	return ", ".join(partes)
 
 

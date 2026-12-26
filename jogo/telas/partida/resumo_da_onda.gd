@@ -2,29 +2,43 @@ class_name ResumoDaOnda
 extends RefCounted
 ## O que a tela mostra de uma onda: por rota, quantos de cada inimigo.
 
-const NOMES_DAS_ROTAS := ["A", "B", "C"]
+## Pela posição na tela, sem letra (pedido do John em 26/12/2026).
+const NOMES_DAS_ROTAS := ["esquerda", "meio", "direita"]
 
 
-## Uma linha por rota usada, na ordem das rotas: { "rota": int, "itens": [{ "nome", "quantidade" }] }.
-## Grupos do mesmo inimigo na mesma rota somam, na ordem em que aparecem na ficha.
+## Uma linha por rota usada, na ordem das rotas: { "rota": int, "itens": [{ "ficha", "quantidade" }] }. Os
+## itens somam os grupos do mesmo tipo e nível (`LinhaDeUnidade.juntar`: o chefe primeiro).
 static func por_rota(onda: FichaOnda) -> Array[Dictionary]:
 	var linhas: Array[Dictionary] = []
 	for rota in rotas(onda):
-		var itens: Array[Dictionary] = []
+		var fichas: Array[FichaUnidade] = []
+		var quantidades: Array[int] = []
 		for grupo in onda.grupos:
-			if grupo.rota != rota:
-				continue
-			var nome := grupo.inimigo.nome
-			var achado := false
-			for item in itens:
-				if item["nome"] == nome:
-					item["quantidade"] += grupo.quantidade
-					achado = true
-					break
-			if not achado:
-				itens.append({ "nome": nome, "quantidade": grupo.quantidade })
-		linhas.append({ "rota": rota, "itens": itens })
+			if grupo.rota == rota:
+				fichas.append(grupo.inimigo)
+				quantidades.append(grupo.quantidade)
+		linhas.append({ "rota": rota, "itens": LinhaDeUnidade.juntar(fichas, quantidades) })
 	return linhas
+
+
+static func total_de_inimigos(onda: FichaOnda) -> int:
+	var total := 0
+	if onda != null:
+		for grupo in onda.grupos:
+			total += grupo.quantidade
+	return total
+
+
+## O inimigo que representa a rota no chamador: o chefe, se vem por ela; senão o tipo em maior número (no empate,
+## o primeiro da lista).
+static func principal(itens: Array[Dictionary]) -> FichaUnidade:
+	var melhor: Dictionary = {}
+	for item in itens:
+		if item["ficha"].chefe:
+			return item["ficha"]
+		if melhor.is_empty() or item["quantidade"] > melhor["quantidade"]:
+			melhor = item
+	return melhor.get("ficha")
 
 
 ## Rotas usadas, sem repetir, em ordem crescente.
@@ -45,12 +59,8 @@ static func nome_da_rota(indice: int) -> String:
 	return str(indice + 1)
 
 
-## Uma linha por rota: "Rota B: 8 Fracos arqueiros, nível 1, 1 Fraco de cavalaria, nível 1".
-static func texto(onda: FichaOnda) -> String:
-	var linhas: Array[String] = []
-	for linha in por_rota(onda):
-		var partes: Array[String] = []
-		for item in linha["itens"]:
-			partes.append(Textos.contagem_de_inimigo(item["quantidade"], item["nome"]))
-		linhas.append("Rota %s: %s" % [nome_da_rota(linha["rota"]), ", ".join(partes)])
-	return "\n".join(linhas)
+## O aviso da onda do chefe (#278, #279): "Onda do chefe: Aquiles"; vazio sem chefe. O painel da onda
+## o mostra em vermelho abaixo do título.
+static func aviso(onda: FichaOnda) -> String:
+	var chefe := onda.chefe() if onda != null else null
+	return "Onda do chefe: %s" % chefe.nome if chefe != null else ""

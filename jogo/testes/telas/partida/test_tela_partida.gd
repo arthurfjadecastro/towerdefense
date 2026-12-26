@@ -43,17 +43,19 @@ func _avancar_ate_o_fim(tela: TelaPartida, limite := 5000) -> void:
 
 func test_ao_entrar_a_partida_espera_o_jogador_chamar_a_primeira_onda() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
-	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
+	assert_eq(tela.get_node("%Vidas").text, "20")
 	assert_false(tela.get_node("%TelaDeResultado").visible)
 	assert_eq(tela.partida.estado, Partida.Estado.EM_CURSO)
 	assert_false(tela.partida.ondas.ja_comecou())
 
 
+## Mudou em 26/12/2026, pedido do John (barra do topo num quadro só, com ícone e número): antes "Comida 1000",
+## "Vidas 20" e "Onda 1 de 2 · próxima em 10 s"; depois "1.000", "20" e "Onda 1/2" com "10 s" à parte.
 func test_ao_entrar_a_barra_mostra_recursos_vidas_e_onda() -> void:
 	var tela := await _montar(1920, _fase_de_uma_onda())
-	assert_eq(tela.get_node("%Comida").text, "Comida 1000")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 1000")
-	assert_eq(tela.get_node("%Vidas").text, "Vidas 20")
+	assert_eq(tela.get_node("%Comida").text, "1.000")
+	assert_eq(tela.get_node("%Ouro").text, "1.000")
+	assert_eq(tela.get_node("%Vidas").text, "20")
 	assert_eq(tela.get_node("%Onda").text, "Toque no sinalizador para começar")
 
 
@@ -62,8 +64,8 @@ func test_a_comida_sobe_com_a_renda_do_tempo() -> void:
 	tela.partida.chamar_primeira_onda()
 	for _i in 20:
 		tela._process(0.05)
-	assert_eq(tela.get_node("%Comida").text, "Comida 1001")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 1001")
+	assert_eq(tela.get_node("%Comida").text, "1.001")
+	assert_eq(tela.get_node("%Ouro").text, "1.001")
 
 
 func test_o_texto_da_onda_acompanha_a_contagem() -> void:
@@ -72,14 +74,17 @@ func test_o_texto_da_onda_acompanha_a_contagem() -> void:
 	var tela := await _montar(1920, Fabrica.fase_com_ondas(ondas, 10.0))
 	tela.partida.chamar_primeira_onda()
 	tela._process(0.0)
-	assert_eq(tela.get_node("%Onda").text, "Onda 1 de 2 · próxima em 10 s")
+	assert_eq(tela.get_node("%Onda").text, "Onda 1/2")
+	assert_eq(tela.get_node("%TempoDaOnda").text, "10 s")
 	for _i in 30:
 		tela._process(0.05)
-	assert_eq(tela.get_node("%Onda").text, "Onda 1 de 2 · próxima em 9 s")
+	assert_eq(tela.get_node("%Onda").text, "Onda 1/2")
+	assert_eq(tela.get_node("%TempoDaOnda").text, "9 s")
 	for _i in 175:
 		tela._process(0.05)
 	assert_eq(tela.partida.ondas.iniciadas, 2)
-	assert_eq(tela.get_node("%Onda").text, "Onda 2 de 2")
+	assert_eq(tela.get_node("%Onda").text, "Onda 2/2")
+	assert_false(tela.get_node("%TempoDaOnda").is_visible_in_tree(), "sem próxima, sem contagem")
 
 
 func test_os_textos_da_barra_do_topo_so_sao_refeitos_quando_o_valor_muda() -> void:
@@ -93,7 +98,7 @@ func test_os_textos_da_barra_do_topo_so_sao_refeitos_quando_o_valor_muda() -> vo
 	tela.partida.vidas = 7
 	tela._process(0.0)
 	assert_eq(barra.refeitos, antes + 1)
-	assert_eq(tela.get_node("%Vidas").text, "Vidas 7")
+	assert_eq(tela.get_node("%Vidas").text, "7")
 
 
 func test_o_desenho_mostra_o_inimigo_que_entrou() -> void:
@@ -114,7 +119,7 @@ func test_derrota_mostra_o_painel_e_zera_as_vidas() -> void:
 	tela._process(0.0)
 	assert_true(tela.get_node("%TelaDeResultado").visible)
 	assert_eq(tela.get_node("%TituloDoResultado").text, "Derrota")
-	assert_eq(tela.get_node("%Vidas").text, "Vidas 0")
+	assert_eq(tela.get_node("%Vidas").text, "0")
 
 
 func test_vitoria_mostra_o_painel() -> void:
@@ -124,7 +129,7 @@ func test_vitoria_mostra_o_painel() -> void:
 	assert_eq(tela.partida.estado, Partida.Estado.VITORIA)
 	assert_true(tela.get_node("%TelaDeResultado").visible)
 	assert_eq(tela.get_node("%TituloDoResultado").text, "Vitória")
-	assert_eq(tela.get_node("%Vidas").text, "Vidas 18")
+	assert_eq(tela.get_node("%Vidas").text, "18")
 
 
 func test_depois_do_fim_a_tela_para_de_avancar() -> void:
@@ -181,11 +186,13 @@ func test_barra_e_resultado_cabem_na_tela_em_todos_os_formatos() -> void:
 		for nome in ["%Vidas", "%Comida", "%Ouro", "%Onda", "%BotaoMenu", "%BotaoPausaTatica", "%BotaoVelocidade"]:
 			var rect: Rect2 = tela.get_node(nome).get_global_rect()
 			assert_true(barra.grow(1.0).encloses(rect), "%s dentro da barra em %d (%s)" % [nome, altura, rect])
-		var linha: Array[Rect2] = []
-		for nome in ["%Vidas", "%Comida", "%Ouro", "%BotaoMenu"]:
-			linha.append(tela.get_node(nome).get_global_rect())
-		for i in linha.size() - 1:
-			assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
+		# Mudou em 26/12/2026, pedido do John: antes Vidas, Comida, Ouro e Menu na mesma linha.
+		for nomes: Array in [["%Comida", "%Ouro"], ["%Vidas", "%Onda", "%BotaoMenu"]]:
+			var linha: Array[Rect2] = []
+			for nome: String in nomes:
+				linha.append(tela.get_node(nome).get_global_rect())
+			for i in linha.size() - 1:
+				assert_lte(linha[i].end.x, linha[i + 1].position.x + 1.0, "sem sobreposição na linha em %d" % altura)
 
 
 ## #199: a margem de baixo saiu da área do mapa, que vai até a borda da tela.
@@ -202,7 +209,7 @@ func test_o_mapa_inteiro_aparece_abaixo_da_barra_e_dentro_da_tela() -> void:
 func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 	var tela := await _montar(1920)
 	assert_eq(tela.partida.fase.id, &"praia_de_troia")
-	assert_eq(tela.get_node("%Vidas").text, "Vidas %d" % tela.partida.fase.vidas)
+	assert_eq(tela.get_node("%Vidas").text, str(tela.partida.fase.vidas))
 
 
 ## #208: na praia a barra começa com 700 de Comida e 500 de Ouro e, sem abate, não muda com o tempo
@@ -212,16 +219,24 @@ func test_tela_nova_com_fase_do_catalogo_por_padrao() -> void:
 ## a Comida do começo, antes 1050, depois 1365.
 ## Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando):
 ## a Comida do começo, antes 1365, depois 1229.
-func test_na_praia_a_barra_comeca_com_1229_e_750_e_nao_muda_com_o_tempo() -> void:
+## Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): antes 1229 e 750, depois 1500 e 900.
+## Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): antes 1500 e 900, depois 2000 e 1200.
+## Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro antes 1200, depois 2000.
+## Antes `test_na_praia_a_barra_comeca_com_2000_e_1200_e_nao_muda_com_o_tempo`.
+## Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): Ouro antes 2000, depois 1300. Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
+## Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8. Antes `test_na_praia_a_barra_comeca_com_2000_e_1300_e_nao_muda_com_o_tempo`.
+## Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000). Antes `test_na_praia_a_barra_comeca_com_2000_e_2000_e_nao_muda_com_o_tempo`.
+## Mudou em 26/12/2026, pedido do John (a sobra de Comida deixava a quantidade decidir a partida): Comida do começo antes 2500, depois 1000. Antes `test_na_praia_a_barra_comeca_com_2500_e_2000_e_nao_muda_com_o_tempo`.
+func test_na_praia_a_barra_comeca_com_1000_e_2000_e_nao_muda_com_o_tempo() -> void:
 	var tela := await _montar(1920)
-	assert_eq(tela.get_node("%Comida").text, "Comida 1229")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+	assert_eq(tela.get_node("%Comida").text, "1.000")
+	assert_eq(tela.get_node("%Ouro").text, "2.000")
 	tela.partida.chamar_primeira_onda()
 	for _i in 400:
 		tela._process(0.05)
 	assert_eq(tela.partida.relogio.passo, 400, "20 s de partida depois da primeira onda")
-	assert_eq(tela.get_node("%Comida").text, "Comida 1229")
-	assert_eq(tela.get_node("%Ouro").text, "Ouro 750")
+	assert_eq(tela.get_node("%Comida").text, "1.000")
+	assert_eq(tela.get_node("%Ouro").text, "2.000")
 
 
 ## #208: na praia, sem renda, o botão de antecipar a onda 2 no primeiro passo da janela mostra só o
@@ -249,13 +264,23 @@ func test_na_praia_o_botao_de_antecipar_mostra_so_o_extra_e_a_partida_paga_o_mes
 	# antes +94 de Comida, depois +86.
 	# Mudou em 14/12/2026, pedido do John (#264: "cheguei ao final com mais de 6k de comida", opção A): Comida do abate −20% (0,8775 → 0,702):
 	# antes +86 de Comida, depois +66.
-	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+66 Comida, +35 Ouro)")
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda: Heitor com vida 1200 e defesa 60, abate a 100% da ficha, 1500 de Comida e 900 de Ouro no começo, retorno de 25%):
+	# antes +66 de Comida e +35 de Ouro, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
+	# Mudou em 17/12/2026, pedido de John (abate 25% maior): antes +94 de Comida e +47 de Ouro, depois +117
+	# e +59 (10% de 39 x 30 e de 39 x 15, 58,5 para cima).
+	# Mudou em 18/12/2026, pedido de John (abate −40%, 1,25 → 0,75): antes +117 e +59, depois +70 e +35
+	# (10% de 39 x 18 = 702 e de 39 x 9 = 351).
+	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes +70 e +35, depois +117 e +59.
+	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes +117 e +59, depois +94 e +47 (10% de 39 x 24 e de 39 x 12).
+	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): antes +47 de Ouro, depois +39 (10% de 39 x 10).
+	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; o prêmio, antes 39, depois 23 (10% de 234).
+	assert_eq(tela.get_node("%BotaoDaOnda").text, "Antecipar (+94 Comida, +23 Ouro)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	tela.get_node("%BotaoDaOnda").pressed.emit()
 	assert_eq(p.ondas.iniciadas, 2)
-	assert_eq(p.economia.comida, comida + 66)
-	assert_eq(p.economia.ouro, ouro + 35)
+	assert_eq(p.economia.comida, comida + 94)
+	assert_eq(p.economia.ouro, ouro + 23)
 
 
 ## #208 (pendência da revisão, feita no #209): no último passo da janela o extra já caiu a zero, e o
@@ -389,7 +414,10 @@ func test_as_folhas_das_unidades_carregam_ao_montar_a_partida() -> void:
 	tela.folhas = folhas
 	_vp.add_child(tela)
 	tela.set_process(false)
-	assert_eq(folhas.procuradas(), 6)
+	# Mudou em 16/12/2026, pedido do John (#277): a folha do herói também; antes 6, depois 7. E a do
+	# chefe (#278); antes 7, depois 8. Mudou em 22/12/2026, pedido do John (#302): a de elite do
+	# arqueiro; antes 8, depois 9.
+	assert_eq(folhas.procuradas(), 9)
 	assert_same(tela.desenho.folhas, folhas)
 	assert_same(tela.desenho_de_tropas.folhas, folhas)
 
