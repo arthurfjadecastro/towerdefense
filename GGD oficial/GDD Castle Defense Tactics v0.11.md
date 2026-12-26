@@ -200,7 +200,7 @@ Três recursos dentro da partida, que zeram ao fim da fase. Comida e Ouro não t
 | Castelo para a Era da Fortificação | 500 de Ouro                                 |
 | Castelo para a Era da Conquista    | 800 de Ouro                                 |
 | Reviver o herói                    | 150 de Favor                                |
-| Saldo inicial da praia             | 1.229 de Comida, 750 de Ouro e 100 de Favor |
+| Saldo inicial da praia             | 1.000 de Comida, 2.000 de Ouro e 100 de Favor |
 
 O custo da tropa é a soma das unidades. O saldo inicial, o número de torres e o de rotas variam por fase.
 
