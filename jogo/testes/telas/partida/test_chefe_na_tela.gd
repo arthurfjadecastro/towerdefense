@@ -76,3 +76,14 @@ func test_a_onda_do_chefe_e_avisada_antes() -> void:
 	assert_eq(BarraDoTopo.texto_da_onda(true, 9, 10), "Onda 9/10")
 	assert_eq(BarraDoTopo.texto_do_tempo(30, "Aquiles"), "Aquiles 30 s")
 	assert_eq(BarraDoTopo.texto_do_tempo(30), "30 s")
+
+
+func test_em_furia_o_nome_o_corpo_e_o_painel_dizem() -> void:
+	var tela := await _montar()
+	var chefe := _em_campo(tela, Fabrica.chefe())
+	chefe.em_furia = true
+	_quadro(tela)
+	assert_eq(tela.desenho.nome_do_chefe_visivel(), "Aquiles em fúria")
+	_tocar(tela, chefe)
+	_quadro(tela)
+	assert_string_contains((tela.get_node("%PainelDeInformacao") as PainelDeInformacao).descricao(), PainelDeInformacao.TEXTO_DA_FURIA)

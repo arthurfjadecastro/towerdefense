@@ -2,7 +2,7 @@ class_name ChamadorDaOnda
 extends Button
 ## O chamador da próxima onda numa rota (GDD §4.1; desenho confirmado pelo John em 26/12/2026): um medalhão com o
 ## rosto do inimigo principal daquela rota, um anel que se esvazia até a onda vir, os segundos numa etiqueta e
-## uma seta para a rota. Na onda do chefe, tudo vermelho.
+## uma seta para a rota. Em alerta (a onda do chefe, ou a rota do ataque pesado), tudo vermelho.
 
 const LADO := 130.0
 const DIAMETRO := 112.0
@@ -23,7 +23,7 @@ const ESTADOS := [&"normal", &"hover", &"pressed", &"focus", &"disabled"]
 var rota := 0
 ## Quem o medalhão mostra.
 var ficha: FichaUnidade
-var de_chefe := false
+var em_alerta := false
 ## "Iniciar" ou "12 s".
 var legenda := ""
 ## Quanto falta do tempo de aviso, de 1 a 0.
@@ -32,12 +32,12 @@ var fracao := 1.0
 var _rosto: RostoDaUnidade
 
 
-static func criar(da_rota: int, da_ficha: FichaUnidade, folhas: FolhasDasUnidades, na_onda_do_chefe: bool) -> ChamadorDaOnda:
+static func criar(da_rota: int, da_ficha: FichaUnidade, folhas: FolhasDasUnidades, alerta: bool) -> ChamadorDaOnda:
 	var novo := ChamadorDaOnda.new()
 	novo.name = "Sinalizador%d" % da_rota
 	novo.rota = da_rota
 	novo.ficha = da_ficha
-	novo.de_chefe = na_onda_do_chefe
+	novo.em_alerta = alerta
 	novo.custom_minimum_size = Vector2(LADO, LADO)
 	novo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for estado: StringName in ESTADOS:
@@ -52,7 +52,7 @@ func tem_rosto() -> bool:
 
 
 func cor() -> Color:
-	return COR_DO_CHEFE if de_chefe else COR
+	return COR_DO_CHEFE if em_alerta else COR
 
 
 func mostrar_a_legenda(nova: String) -> void:

@@ -94,3 +94,79 @@ func test_o_chefe_ferido_regenera_a_cada_passo() -> void:
 	chefe.vida = 1000.0
 	partida.avancar_passo()
 	assert_almost_eq(chefe.vida, 1001.0, 0.0001, "20 por segundo, 1 por passo")
+
+
+# --- A fúria do chefe (pedido do John em 27/12/2026: Aquiles "realmente ser um desafio") ---
+
+
+func _furioso() -> FichaUnidade:
+	var ficha := Fabrica.chefe()
+	ficha.regeneracao_por_segundo = 20.0
+	ficha.furia_abaixo_de = 0.5
+	ficha.ataque_em_furia = 1.5
+	ficha.intervalo_em_furia = 0.5
+	ficha.regeneracao_em_furia = 60.0
+	return ficha
+
+
+func test_o_chefe_entra_em_furia_com_metade_da_vida() -> void:
+	var chefe := partida.criar_inimigo(_furioso(), 0)
+	chefe.vida = 1201.0
+	partida.avancar_passo()
+	assert_false(chefe.em_furia, "acima da metade")
+	assert_eq(chefe.ataque, 60.0)
+	assert_eq(chefe.intervalo(), chefe.ficha.intervalo)
+	assert_almost_eq(chefe.vida, 1202.0, 0.001, "20 por segundo")
+	chefe.vida = 1200.0
+	partida.recolher_eventos()
+	partida.avancar_passo()
+	assert_true(chefe.em_furia)
+	assert_eq(chefe.ataque, 90.0, "60 x 1,5")
+	assert_eq(chefe.intervalo(), 0.5)
+	assert_almost_eq(chefe.vida, 1203.0, 0.001, "60 por segundo")
+	var furias := Ajuda.eventos_do_tipo(partida.recolher_eventos(), Evento.Tipo.CHEFE_EM_FURIA)
+	assert_eq(furias.size(), 1)
+	assert_eq(furias[0].inimigo, chefe.id)
+
+
+func test_a_furia_comeca_uma_vez_e_nao_passa() -> void:
+	var chefe := partida.criar_inimigo(_furioso(), 0)
+	chefe.vida = 1000.0
+	partida.avancar_passo()
+	chefe.vida = 2400.0
+	partida.avancar_passo()
+	chefe.vida = 900.0
+	partida.recolher_eventos()
+	partida.avancar_passo()
+	assert_true(chefe.em_furia)
+	assert_eq(chefe.ataque, 90.0, "não soma de novo")
+	assert_eq(Ajuda.eventos_do_tipo(partida.recolher_eventos(), Evento.Tipo.CHEFE_EM_FURIA).size(), 0)
+
+
+func test_sem_furia_na_ficha_nada_muda() -> void:
+	var chefe := partida.criar_inimigo(Fabrica.chefe(), 0)
+	chefe.vida = 10.0
+	partida.avancar_passo()
+	assert_false(chefe.em_furia)
+	assert_eq(chefe.ataque, 60.0)
+
+
+func test_em_furia_o_chefe_bate_no_intervalo_dela() -> void:
+	var ficha := _furioso()
+	ficha.regeneracao_em_furia = 0.0
+	var chefe := partida.criar_inimigo(ficha, 0)
+	chefe.vida = 1000.0
+	partida.avancar_passo()
+	var unidade := Fabrica.infantaria()
+	unidade.vida = 100000.0
+	unidade.defesa = 0.0
+	unidade.ataque = 0.0
+	var fichas: Array[FichaUnidade] = [unidade]
+	var posto := Posicao.na_rota(0, chefe.s + 3.0)
+	var tropa := partida.tropas.criar(fichas, posto)
+	partida.tropas.definir_ponto(tropa, posto)
+	partida.tropas.colocar_no_lugar(tropa)
+	Ajuda.rodar(partida, 40)
+	var antes := tropa.unidades[0].vida
+	Ajuda.rodar(partida, 100)
+	assert_almost_eq(antes - tropa.unidades[0].vida, 90.0 * 10, 0.01, "em 5 s, 10 golpes de 90")

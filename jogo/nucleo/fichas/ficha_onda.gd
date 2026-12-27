@@ -6,6 +6,9 @@ extends Resource
 ## Quantos segundos a onda dura até a seguinte começar; os blocos dela entram dentro desse tempo. 0: a
 ## `FichaFase.espera_entre_ondas` (pedido do John, 27/12/2026: as ondas finais vêm mais juntas).
 @export var duracao: float = 0.0
+## A rota do ataque pesado (pedido do John, 27/12/2026: "pressão maior em uma rota"), que a tela avisa antes; -1: a
+## onda não tem. Quantos inimigos vêm por ela quem diz são os grupos.
+@export var rota_pesada: int = -1
 
 
 ## Soma de quantidade × pontos do inimigo: o orçamento da onda (GDD §12).

@@ -56,6 +56,13 @@ enum Linha { INFANTARIA, ARQUEIRO, CAVALARIA }
 ## Só para inimigos: o chefe (#278, GDD §10.3), que entra no último bloco da rota dele, tem força e
 ## abate fixos (sem o aumento por onda) e, se chega ao castelo, encerra a fase em derrota.
 @export var chefe: bool
+## Só para o chefe: a fúria (pedido do John em 27/12/2026). Com esta fração da vida ou menos, ele entra em fúria e
+## fica nela até morrer: o ataque vezes `ataque_em_furia`, um golpe a cada `intervalo_em_furia` segundos e a
+## `regeneracao_em_furia` no lugar da de sempre. 0: sem fúria.
+@export var furia_abaixo_de: float
+@export var ataque_em_furia: float = 1.0
+@export var intervalo_em_furia: float = 1.0
+@export var regeneracao_em_furia: float
 ## Só para inimigos: peso no orçamento da onda (D3) e recompensa por abate (GDD §4.2).
 @export var pontos_de_onda: int
 @export var comida_por_abate: int

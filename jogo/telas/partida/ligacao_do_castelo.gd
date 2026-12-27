@@ -88,8 +88,10 @@ func atualizar() -> void:
 		_ultima_vista = ultima
 		_saldo_visto = saldo
 		refeitos += 1
+	var era_do_proximo := _partida.teto.era_da_proxima()
 	painel.atualizar(saldo, _partida.tropas.tem_ultima(), _custo_da_ultima, _partida.unidades_em_campo(),
-			_partida.teto_de_tropas())
+			_partida.teto_de_tropas(), TetoDeTropas.teto_com(_partida.fase, _partida.teto.compradas + 1) if era_do_proximo > 0 else 0,
+			era_do_proximo)
 	_mostrar_as_evolucoes_das_cartas()
 	_mostrar_as_eras()
 

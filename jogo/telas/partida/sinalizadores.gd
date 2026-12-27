@@ -4,6 +4,7 @@ extends Control
 ## da rota. Só existem antes da primeira onda e nos últimos 15 s da espera (decisão #67); quem
 ## diz é o núcleo. Não manda comando: avisa à tela quando um toque fecha um toque duplo.
 ##
+## O da rota do ataque pesado também fica vermelho e pulsa (pedido do John em 27/12/2026).
 ## Na onda do chefe (#279) todos ficam vermelhos e pulsam devagar; o da rota do chefe mostra o rosto dele. As
 ## rotas não têm letra (pedido do John em 26/12/2026).
 
@@ -74,13 +75,13 @@ func _process(delta: float) -> void:
 	pulsar(delta)
 
 
-## O pulso da onda do chefe: todos os botões juntos, crescendo a partir do meio. Fora dela, nada.
+## O pulso dos botões em alerta, juntos, crescendo a partir do meio.
 func pulsar(delta: float) -> void:
-	if not de_chefe:
-		return
 	_tempo_do_pulso = fmod(_tempo_do_pulso + delta, PERIODO_DO_PULSO)
 	var escala := 1.0 + PULSO * (0.5 - 0.5 * cos(TAU * _tempo_do_pulso / PERIODO_DO_PULSO))
 	for botao: ChamadorDaOnda in get_children():
+		if not botao.em_alerta:
+			continue
 		botao.pivot_offset = botao.size / 2.0
 		botao.scale = Vector2(escala, escala)
 
@@ -93,7 +94,8 @@ func _refazer(proxima: FichaOnda) -> void:
 	_tempo_do_pulso = 0.0
 	for da_rota in ResumoDaOnda.por_rota(proxima):
 		var rota: int = da_rota["rota"]
-		var botao := ChamadorDaOnda.criar(rota, ResumoDaOnda.principal(da_rota["itens"]), _folhas, de_chefe)
+		var botao := ChamadorDaOnda.criar(rota, ResumoDaOnda.principal(da_rota["itens"]), _folhas,
+				de_chefe or rota == proxima.rota_pesada)
 		botao.pressed.connect(func() -> void: tocado.emit(rota, Time.get_ticks_msec()))
 		add_child(botao)
 	_segundos_mostrados = -2

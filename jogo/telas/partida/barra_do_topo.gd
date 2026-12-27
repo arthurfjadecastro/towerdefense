@@ -36,9 +36,13 @@ const LADO_DO_ICONE := 48.0
 const LADO_DA_AMPULHETA := 40.0
 const FOLGA_DO_ICONE := 8
 const ALTURA_DA_CONTAGEM := 14.0
-enum Aviso { NENHUM, PAUSA_TATICA, EVOLUIR, EVOLUIR_A_ERA }
+enum Aviso { NENHUM, PAUSA_TATICA, EVOLUIR, EVOLUIR_A_ERA, PESADO_NA_ESQUERDA, PESADO_NO_MEIO, PESADO_NA_DIREITA }
 ## Com mais de um aviso ligado, vale o primeiro daqui.
-const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA, Aviso.EVOLUIR, Aviso.EVOLUIR_A_ERA]
+const PRIORIDADE_DOS_AVISOS: Array[Aviso] = [Aviso.PAUSA_TATICA, Aviso.PESADO_NA_ESQUERDA, Aviso.PESADO_NO_MEIO,
+		Aviso.PESADO_NA_DIREITA, Aviso.EVOLUIR, Aviso.EVOLUIR_A_ERA]
+## O ataque pesado da próxima onda (pedido do John em 27/12/2026), por rota, no começo da onda anterior.
+const AVISOS_DA_ROTA_PESADA: Array[Aviso] = [Aviso.PESADO_NA_ESQUERDA, Aviso.PESADO_NO_MEIO, Aviso.PESADO_NA_DIREITA]
+const SEGUNDOS_DO_ATAQUE_PESADO := 10.0
 const TEXTO_DA_PAUSA_TATICA := "Pausa tática: olhe o mapa, sem dar ordens"
 ## A dica para quem ainda não evoluiu nenhuma tropa (pedido do John em 27/12/2026), no começo da onda.
 const TEXTO_DA_DICA_DE_EVOLUIR := "Inimigos mais fortes vêm aí: evolua suas tropas no castelo"
@@ -50,6 +54,9 @@ const TEXTOS_DOS_AVISOS := {
 	Aviso.PAUSA_TATICA: TEXTO_DA_PAUSA_TATICA,
 	Aviso.EVOLUIR: TEXTO_DA_DICA_DE_EVOLUIR,
 	Aviso.EVOLUIR_A_ERA: TEXTO_DA_DICA_DA_ERA,
+	Aviso.PESADO_NA_ESQUERDA: "Próxima onda: ataque pesado pela esquerda",
+	Aviso.PESADO_NO_MEIO: "Próxima onda: ataque pesado pelo meio",
+	Aviso.PESADO_NA_DIREITA: "Próxima onda: ataque pesado pela direita",
 }
 const TEXTO_DO_CONVITE := "Toque no sinalizador para começar"
 ## As vidas ficam desta cor logo depois de uma cair (GDD §3.4).
@@ -289,11 +296,25 @@ func dar_a_dica(partida: Partida) -> void:
 	mostrar_o_aviso(Aviso.EVOLUIR_A_ERA, cabe and na_primeira_era and partida.castelo.era_em_obra == 0)
 
 
+## Chamar a cada quadro: nos primeiros segundos de uma onda, avisa a rota do ataque pesado da próxima.
+func avisar_o_ataque_pesado(partida: Partida) -> void:
+	var proxima := partida.ondas.proxima()
+	var rota := -1
+	if proxima != null and partida.ondas.ja_comecou() and _nos_primeiros(partida, SEGUNDOS_DO_ATAQUE_PESADO):
+		rota = proxima.rota_pesada
+	for i in AVISOS_DA_ROTA_PESADA.size():
+		mostrar_o_aviso(AVISOS_DA_ROTA_PESADA[i], i == rota)
+
+
+static func _nos_primeiros(partida: Partida, segundos: float) -> bool:
+	return partida.relogio.passo - partida.registro.inicio_das_ondas.back() < Relogio.passos_de(segundos)
+
+
 ## Nos primeiros segundos da onda da dica, se nenhuma tropa foi evoluída ainda e há mais ondas.
 static func _cabe_a_dica(partida: Partida) -> bool:
 	if partida.ondas.iniciadas != ONDA_DA_DICA or not partida.ondas.ha_proxima() or partida.registro.evolucoes_de_tropa > 0:
 		return false
-	return partida.relogio.passo - partida.registro.inicio_das_ondas.back() < Relogio.passos_de(SEGUNDOS_DA_DICA)
+	return _nos_primeiros(partida, SEGUNDOS_DA_DICA)
 
 
 ## O aviso que a caixa da onda mostra agora (`NENHUM`: a onda).

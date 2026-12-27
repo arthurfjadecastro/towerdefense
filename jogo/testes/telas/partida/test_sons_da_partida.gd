@@ -68,6 +68,12 @@ func test_os_avisos_onda_vida_perdida_heroi_e_chefe() -> void:
 	var chefe := partida.criar_inimigo(Fabrica.chefe(), 0)
 	sons.receber(_evento(Evento.Tipo.INIMIGO_ENTROU, 0, chefe.id), partida, 10000)
 	assert_eq(ouvidos, [&"vida_perdida", &"heroi_caiu", &"chefe"] as Array[StringName])
+	# Sem som, os anteriores não terminam de soar: libera as vozes dos avisos.
+	for voz: AudioStreamPlayer in sons._vozes[SonsDaPartida.Grupo.AVISO]:
+		voz.stop()
+	sons.receber(_evento(Evento.Tipo.CHEFE_EM_FURIA, 0, chefe.id), partida, 60000)
+	assert_eq(ouvidos.back(), &"chefe", "a fúria soa como a chegada")
+	assert_eq(ouvidos.size(), 4)
 
 
 func _lutar(ficha: FichaUnidade) -> void:

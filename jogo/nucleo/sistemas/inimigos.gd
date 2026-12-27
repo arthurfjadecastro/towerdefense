@@ -75,12 +75,24 @@ func criar_em_bloco(ficha: FichaUnidade, rota: int, onda: int, velocidade_do_blo
 	return inimigo
 
 
+## O chefe vivo com `furia_abaixo_de` da vida ou menos entra em fúria, uma vez.
+func enfurecer() -> void:
+	for inimigo in vivos:
+		var ficha := inimigo.ficha
+		if ficha.furia_abaixo_de <= 0.0 or inimigo.em_furia or inimigo.vida <= 0.0:
+			continue
+		if inimigo.vida <= inimigo.vida_maxima * ficha.furia_abaixo_de:
+			inimigo.em_furia = true
+			inimigo.ataque *= ficha.ataque_em_furia
+			_eventos.emitir(Evento.Tipo.CHEFE_EM_FURIA, inimigo.id, inimigo.rota)
+
+
 ## A vida que volta neste passo a cada inimigo vivo com `regeneracao_por_segundo` na ficha (pedido do John
 ## em 21/12/2026, para o Aquiles): a regeneração dividida pelos passos do segundo, até a vida máxima, também
 ## no meio da luta, como a do Heitor (`Heroi._regenerar`).
 func regenerar() -> void:
 	for inimigo in vivos:
-		var por_segundo := inimigo.ficha.regeneracao_por_segundo
+		var por_segundo := inimigo.ficha.regeneracao_em_furia if inimigo.em_furia else inimigo.ficha.regeneracao_por_segundo
 		if por_segundo > 0.0 and inimigo.vida > 0.0 and inimigo.vida < inimigo.vida_maxima:
 			inimigo.vida = minf(inimigo.vida_maxima, inimigo.vida + por_segundo / Relogio.PASSOS_POR_SEGUNDO)
 

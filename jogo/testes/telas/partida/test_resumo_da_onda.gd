@@ -81,3 +81,14 @@ func test_o_principal_da_rota_e_o_chefe_ou_o_mais_numeroso() -> void:
 	assert_eq(ResumoDaOnda.principal(rotas[0]["itens"]), arqueiro)
 	assert_eq(ResumoDaOnda.principal(rotas[1]["itens"]), chefe)
 	assert_null(ResumoDaOnda.principal([] as Array[Dictionary]))
+
+
+func test_o_aviso_diz_a_rota_do_ataque_pesado() -> void:
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 2, 0), Fabrica.grupo(Fabrica.chefe(), 1, 1)]
+	var onda := Fabrica.onda(grupos)
+	assert_eq(ResumoDaOnda.aviso(onda), "Onda do chefe: Aquiles")
+	onda.rota_pesada = 1
+	assert_eq(ResumoDaOnda.aviso(onda), "Onda do chefe: Aquiles · Ataque pesado pelo meio")
+	onda.grupos = [grupos[0]] as Array[FichaGrupoDeOnda]
+	onda.rota_pesada = 2
+	assert_eq(ResumoDaOnda.aviso(onda), "Ataque pesado pela direita")

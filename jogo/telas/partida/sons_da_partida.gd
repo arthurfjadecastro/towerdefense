@@ -146,6 +146,8 @@ func receber(eventos: Array[Evento], partida: Partida, agora: int) -> void:
 					tocar(&"vida_perdida", agora)
 			Evento.Tipo.HEROI_CAIU:
 				tocar(&"heroi_caiu", agora)
+			Evento.Tipo.CHEFE_EM_FURIA:
+				tocar(&"chefe", agora)
 			Evento.Tipo.INIMIGO_ENTROU:
 				if _e_o_chefe(partida, evento.inimigo):
 					tocar(&"chefe", agora)

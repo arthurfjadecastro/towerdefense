@@ -262,6 +262,7 @@ func _process(delta: float) -> void:
 	_leituras.atualizar()
 	_barra.atualizar(partida)
 	_barra.dar_a_dica(partida)
+	_barra.avisar_o_ataque_pesado(partida)
 	var com_painel := _paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM
 	_informacao.posicionar(_barra.area_do_quadro())
 	_informacao.atualizar(com_painel)

@@ -99,9 +99,13 @@ func test_o_painel_mostra_o_teto_e_so_deixa_montar_ate_ele() -> void:
 	assert_true(_vermelho(tela, "TropasEmCampo"))
 
 
-func test_no_limite_o_confirmar_diz_o_motivo_em_vermelho() -> void:
+## Mudou em 27/12/2026, pedido do John (uma jogadora não entendeu o limite nem que ele se compra): antes, com
+## ampliação à venda, o botão ficava vermelho e desligado; depois ele leva à tecnologia. Sem mais nenhuma, continua.
+func test_no_limite_maximo_o_confirmar_diz_o_motivo_em_vermelho() -> void:
 	var tela := await _montar()
+	tela.partida.teto.compradas = 2
 	_comprar(tela, 10)
+	_comprar(tela, 5)
 	var painel := _abrir(tela)
 	var botao := MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
@@ -111,9 +115,36 @@ func test_no_limite_o_confirmar_diz_o_motivo_em_vermelho() -> void:
 	assert_eq(painel.composicao().quantidade(), 0)
 
 
-func test_com_um_lugar_so_o_confirmar_diz_que_nao_chega_ao_minimo() -> void:
+func test_no_limite_o_botao_leva_a_tecnologia_que_o_aumenta() -> void:
+	for era in [1, 2]:
+		for quantas in [10, 9]:
+			var tela := await _montar()
+			tela.partida.era = era
+			_comprar(tela, quantas)
+			var painel := _abrir(tela)
+			var botao := MontagemPelaTela.botao_de_comprar(tela)
+			assert_false(botao.disabled)
+			assert_eq(botao.text, "Aumentar o limite de tropas\nLimite de 10 atingido: compre o de 12" if quantas == 10
+					else "Aumentar o limite de tropas\nSó há lugar para 1: compre o limite de 12")
+			botao.pressed.emit()
+			tela._process(0.05)
+			assert_eq(tela.partida.unidades_em_campo(), quantas, "não compra tropa")
+			assert_eq(painel.aba(), PainelDoCastelo.Aba.EVOLUCOES)
+			var comprar := tela.get_node("%BotaoComprarTecnologia") as Button
+			assert_eq(comprar.is_visible_in_tree(), era == 2, "a tecnologia aberta; na 1ª era ela ainda pede a Fortificação")
+			if era == 2:
+				comprar.pressed.emit()
+				painel.mostrar_aba(PainelDoCastelo.Aba.TROPAS)
+				tela._process(0.05)
+				assert_eq(tela.partida.teto_de_tropas(), 12)
+				assert_string_starts_with(botao.text, PainelDoCastelo.TEXTO_DO_COMPRAR, "com lugar, volta a confirmar")
+
+
+func test_no_limite_maximo_com_um_lugar_so_o_confirmar_diz_que_nao_chega_ao_minimo() -> void:
 	var tela := await _montar()
-	_comprar(tela, 9)
+	tela.partida.teto.compradas = 2
+	_comprar(tela, 10)
+	_comprar(tela, 4)
 	_abrir(tela)
 	var botao := MontagemPelaTela.botao_de_comprar(tela)
 	assert_true(botao.disabled)
@@ -181,3 +212,34 @@ func test_a_aba_das_eras_com_as_tecnologias_cabe_no_painel() -> void:
 		assert_almost_eq(painel.size.y, antes, 1.0, "a mesma altura na era %d" % era)
 		var barra := (tela.get_node("%BarraDoTopo") as Control).get_global_rect()
 		assert_gte(painel.get_global_rect().position.y, barra.end.y - 1.0, "abaixo da barra na era %d" % era)
+
+
+func test_a_compra_que_enche_o_teto_ainda_diz_que_a_tropa_esta_no_portao() -> void:
+	var tela := await _montar()
+	_comprar(tela, 7)
+	_abrir(tela)
+	MontagemPelaTela.montar(tela, [0, 0, 0])
+	MontagemPelaTela.comprar(tela)
+	tela._process(0.05)
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Aumentar o limite de tropas\n" + LigacaoDoCastelo.AVISO_DA_TROPA_NO_PORTAO)
+
+
+func test_o_botao_que_muda_no_meio_do_toque_nao_faz_nada() -> void:
+	var tela := await _montar()
+	_comprar(tela, 8)
+	_comprar(tela, 2)
+	var painel := _abrir(tela)
+	(tela.get_node("%BotaoRepetir") as Button).pressed.emit()
+	var botao := MontagemPelaTela.botao_de_comprar(tela)
+	botao.button_down.emit()
+	for unidade in tela.partida.tropas.em_campo[1].unidades:
+		unidade.vida = 0.0
+	tela.partida.avancar_passo()
+	tela._process(0.05)
+	assert_eq(tela.partida.unidades_em_campo(), 8)
+	botao.pressed.emit()
+	assert_eq(tela.partida.unidades_em_campo(), 8, "o toque era no atalho: não compra")
+	assert_eq(painel.aba(), PainelDoCastelo.Aba.TROPAS)
+	botao.button_down.emit()
+	botao.pressed.emit()
+	assert_eq(tela.partida.unidades_em_campo(), 10, "o toque seguinte compra")

@@ -286,7 +286,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 - Cada unidade viva ocupa 1 lugar, de qualquer tipo e evolução. O herói não conta. A morte libera o lugar na hora.
 - A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.
-- A compra que passa do teto é recusada, e o painel diz quantas ainda cabem.
+- A compra que passa do teto é recusada, e o painel diz quantas ainda cabem. Sem lugar para mais uma tropa e com ampliação à venda, o botão de confirmar vira “Aumentar o limite de tropas” e leva direto à tecnologia (decisão do John em 27/12/2026).
 - As outras colunas da tela (Muralha: arqueiros na muralha, flechas de veneno e flechas de fogo; Cura: campo de cura e cura maior) já aparecem, esmaecidas e com “Em breve”, sem efeito nem preço (decisão do John em 26/12/2026).
 - O HUD mostra sempre as tropas em campo e o teto (“42/50”, com o ícone de tropas), em vermelho quando o teto é atingido.
 
@@ -575,6 +575,7 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 - Chefes são heróis gregos, com os mesmos poderes do herói que o jogador pode desbloquear depois; como chefe, os status são bem maiores que os do herói do jogador. Antes de cada uso do poder, um aviso visual dá tempo de reagir. Os poderes ficam no arquivo de heróis e deuses.
 - Chefes só nas fases marcantes da campanha (15.3). As outras fases têm elite. Na fase do MVP, o chefe vem na última onda.
 - O chefe que chega ao castelo encerra a fase em derrota, mesmo com vidas sobrando.
+- Fúria (decisão do John em 27/12/2026): com metade da vida, Aquiles entra em fúria e fica nela até morrer: dobra o ataque, bate duas vezes por segundo e recupera 100 de vida por segundo, contra 15 antes. Na praia ele tem 9.000 de vida. O nome dele no mapa e o painel avisam. Os números são variáveis de balanceamento.
 - Só inimigos específicos, como um chefe, poderão destruir ou desabilitar torres por um tempo.
 - Na campanha, só a vitória sobre o chefe dá cartas dele; as cartas dele também podem sair nas fases livres e nos baús (9.4, 16.4).
 - Poderes do jogador que atrasam a onda não funcionam em chefes (13).
@@ -591,7 +592,8 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 - Ondas por fase: de 10 a 15, conforme a dificuldade. A fase do MVP tem 10, em 10 a 11 minutos (10 ondas de 60 segundos, mais a preparação antes da primeira). Regras do sinalizador e da antecipação na seção 4.1.
 - Ondas em blocos: em cada rota, os inimigos de todos os grupos da onda entram numa fila misturada, cortada em blocos de até 5, que entram em intervalos iguais. Cada bloco anda na velocidade do inimigo mais lento dele.
 - A praia tem 832 inimigos, de 30 a 141 por onda (a 10ª com Aquiles).
-- Reta final da praia (decisão do John em 27/12/2026, para o fim deixar de ser fácil): a partir da 8ª onda não vem mais inimigo de nível 1; as ondas 8, 9 e 10 têm 110, 125 e 140 inimigos, divididos por igual nas três rotas, além de Aquiles na 10ª. As ondas também vêm mais juntas: a 9ª começa 45 segundos depois da 8ª, e a 10ª, 40 segundos depois da 9ª; as outras, a 50 segundos. Cada onda pode ter duração própria nos dados da fase.
+- Reta final da praia (decisão do John em 27/12/2026, para o fim deixar de ser fácil): a partir da 8ª onda não vem mais inimigo de nível 1; as ondas 8, 9 e 10 têm 110, 125 e 140 inimigos, além de Aquiles na 10ª. As ondas também vêm mais juntas: a 9ª começa 45 segundos depois da 8ª, e a 10ª, 40 segundos depois da 9ª; as outras, a 50 segundos. Cada onda pode ter duração própria nos dados da fase.
+- Ataque pesado (decisão do John em 27/12/2026, depois do retorno de uma jogadora): metade da onda vem por uma rota só: a esquerda na 8ª, a direita na 9ª e o meio, com Aquiles, na 10ª. A barra do topo avisa a rota no começo da onda anterior, o sinalizador dela fica vermelho e pulsa, e o painel da onda a destaca.
 - A cada onda sobem a quantidade e a força (10.2). As primeiras ondas são mais leves, para o jogador juntar recurso, e os tipos de inimigo entram aos poucos, para apresentar o jogo.
 - A fase pode alterar a ordem das ondas; os tipos de inimigo da fase não mudam. As ondas podem chegar por rotas diferentes em momentos diferentes.
 - Fase da praia: ensina as ondas e as rotas se abrindo aos poucos. Começa com uma rota e abre as outras, até as três, ao longo das ondas.

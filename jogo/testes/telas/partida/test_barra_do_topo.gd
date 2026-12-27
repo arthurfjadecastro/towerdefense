@@ -115,3 +115,25 @@ func test_quem_ja_evoluiu_uma_tropa_nao_recebe_a_dica() -> void:
 	tela.partida.registro.registrar_evolucao_de_tropa(130)
 	tela._process(0.0)
 	assert_eq((tela.get_node("%BarraDoTopo") as BarraDoTopo).aviso_a_vista(), BarraDoTopo.Aviso.NENHUM)
+
+
+func test_a_onda_antes_do_ataque_pesado_avisa_a_rota_dele() -> void:
+	var tela := await _montar(Catalogo.fase(&"praia_de_troia"))
+	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
+	for caso in [[7, BarraDoTopo.Aviso.PESADO_NA_ESQUERDA], [8, BarraDoTopo.Aviso.PESADO_NA_DIREITA],
+			[9, BarraDoTopo.Aviso.PESADO_NO_MEIO], [10, BarraDoTopo.Aviso.NENHUM]]:
+		tela.partida.ondas.iniciadas = caso[0] - 1
+		tela.partida.ondas.iniciar_proxima(tela.partida.relogio.passo)
+		tela._process(0.0)
+		assert_eq(barra.aviso_a_vista(), caso[1], "na onda %d" % caso[0])
+		if caso[1] == BarraDoTopo.Aviso.NENHUM:
+			continue
+		await wait_process_frames(2)
+		assert_true(barra.area_do_quadro().encloses(barra.onda.get_global_rect()), "cabe no quadro")
+		assert_true(barra.onda.get_line_count() <= 2)
+	tela.partida.ondas.iniciadas = 6
+	tela.partida.ondas.iniciar_proxima(tela.partida.relogio.passo)
+	for _i in Relogio.passos_de(BarraDoTopo.SEGUNDOS_DO_ATAQUE_PESADO):
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "depois dos primeiros segundos volta a onda")

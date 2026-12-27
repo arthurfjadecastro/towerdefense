@@ -119,3 +119,26 @@ func test_a_rota_do_chefe_na_ficha_da_onda() -> void:
 	var fase := _fase()
 	assert_eq(fase.ondas[0].rota_do_chefe(), -1)
 	assert_eq(fase.ondas[1].rota_do_chefe(), 1)
+
+
+# --- A rota do ataque pesado (pedido do John em 27/12/2026) ---
+
+
+func test_so_o_sinalizador_da_rota_pesada_fica_vermelho_e_pulsa() -> void:
+	var fase := _fase()
+	var grupos: Array[FichaGrupoDeOnda] = [Fabrica.grupo(Fabrica.inimigo(), 2, 0), Fabrica.grupo(Fabrica.inimigo(), 5, 1)]
+	fase.ondas = [Fabrica.onda(grupos)] as Array[FichaOnda]
+	fase.ondas[0].rota_pesada = 1
+	_vp = SubViewport.new()
+	_vp.size = Vector2i(1080, 1920)
+	add_child_autofree(_vp)
+	var tela: TelaPartida = CENA.instantiate()
+	tela.configurar_fase(fase)
+	_vp.add_child(tela)
+	tela.set_process(false)
+	await wait_process_frames(1)
+	assert_eq(_sinalizador(tela, 0).cor(), ChamadorDaOnda.COR)
+	assert_eq(_sinalizador(tela, 1).cor(), ChamadorDaOnda.COR_DO_CHEFE)
+	_sinalizadores(tela).pulsar(Sinalizadores.PERIODO_DO_PULSO / 2.0)
+	assert_eq(_sinalizador(tela, 0).scale, Vector2.ONE)
+	assert_gt(_sinalizador(tela, 1).scale.x, 1.0)

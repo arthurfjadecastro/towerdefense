@@ -121,6 +121,11 @@ const MOTIVO_DE_FALTAR := "Escolha mais %s"
 const MOTIVO_DO_SALDO := "Falta Comida"
 ## O teto de tropas (GDD §6.6): sem lugar para uma tropa, ou com menos lugares que a montagem.
 const MOTIVO_DO_TETO := "Limite de tropas atingido"
+## Com ampliação à venda, o botão vira o atalho para ela (pedido do John em 27/12/2026: a jogadora não percebeu que
+## o limite podia ser comprado).
+const ACAO_DO_ATALHO := "Aumentar o limite de tropas"
+const DETALHE_DO_ATALHO := "Limite de %d atingido: compre o de %d"
+const DETALHE_DO_ATALHO_COM_VAGA := "Só há lugar para %d: compre o limite de %d"
 const MOTIVO_DAS_VAGAS := "Só há lugar para mais %d"
 ## Sobra lugar, mas menos que o mínimo de uma tropa.
 const MOTIVO_DO_MINIMO := "Só há lugar para %d (mínimo %d)"
@@ -242,6 +247,11 @@ var _custo_da_ultima := 0
 ## As unidades vivas em campo e o teto delas (0: sem teto).
 var _em_campo := 0
 var _teto := 0
+## O teto que a próxima ampliação dá e a era dela; 0: não há mais.
+var _proximo_teto := 0
+var _era_do_proximo_teto := 0
+## No toque de agora no botão de confirmar: 1, ele era o atalho do teto; 0, não era; -1, sem toque.
+var _atalho_no_toque := -1
 var _rotulo_das_tropas_em_campo: Label
 var _aba := Aba.TROPAS
 var _botoes_das_abas: Array[Button] = []
@@ -318,9 +328,12 @@ func montar(cartas: Array[FichaUnidade], dono: Node = null) -> void:
 
 
 ## Chamado a cada quadro pela tela.
-func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, em_campo := 0, teto := 0) -> void:
+func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, em_campo := 0, teto := 0,
+		proximo_teto := 0, era_do_proximo := 0) -> void:
 	if (saldo_de_comida != _saldo or tem_ultima != _tem_ultima or custo_da_ultima != _custo_da_ultima
-			or em_campo != _em_campo or teto != _teto):
+			or em_campo != _em_campo or teto != _teto or proximo_teto != _proximo_teto):
+		_proximo_teto = proximo_teto
+		_era_do_proximo_teto = era_do_proximo
 		_em_campo = em_campo
 		_teto = teto
 		_saldo = saldo_de_comida
@@ -328,6 +341,11 @@ func atualizar(saldo_de_comida: int, tem_ultima: bool, custo_da_ultima: int, em_
 		_custo_da_ultima = custo_da_ultima
 		_sujo = true
 	_atualizar_tudo()
+
+
+## Não cabe mais uma tropa e há um limite maior à venda: o botão de confirmar leva até ele.
+func _atalho_do_teto() -> bool:
+	return _proximo_teto > 0 and _vagas_no_teto() < Composicao.MINIMO_DE_UNIDADES
 
 
 ## Quantas unidades ainda cabem em campo.
@@ -475,7 +493,20 @@ func _mexeu_na_montagem(origem := Origem.MONTAGEM) -> void:
 	_atualizar_tudo()
 
 
+## O dedo desceu no botão: guarda se ele era o atalho. As vagas mudam com a luta e ele pode trocar no meio do toque.
+func _ao_descer_no_comprar() -> void:
+	_atalho_no_toque = int(_atalho_do_teto())
+
+
 func _ao_tocar_em_comprar() -> void:
+	var trocou := _atalho_no_toque >= 0 and _atalho_no_toque != int(_atalho_do_teto())
+	_atalho_no_toque = -1
+	if trocou:
+		return
+	if _atalho_do_teto():
+		mostrar_aba(Aba.EVOLUCOES)
+		eras.escolher(AbaDasEras.TECNOLOGIA, _era_do_proximo_teto)
+		return
 	if _pode_comprar():
 		comprar.emit(_composicao.unidades, _origem)
 
@@ -523,19 +554,28 @@ func _atualizar_as_tropas_em_campo() -> void:
 ## depois da compra), para onde a tropa vai, quando dá para comprar, ou o que falta. Ligado e
 ## desligado vêm da mesma regra do núcleo que o toque usa; ligado, o botão fica em destaque.
 func _atualizar_o_comprar() -> void:
-	var pode := _pode_comprar()
+	var atalho := _atalho_do_teto()
+	var pode := atalho or _pode_comprar()
 	var quantas := _composicao.quantidade()
 	var acao := TEXTO_DO_COMPRAR
 	if quantas > 0:
 		acao = "%s · %d de Comida" % [TEXTO_DO_COMPRAR, _composicao.custo()]
 	var detalhe := DESTINO_DA_TROPA
-	if not _aviso.is_empty() and quantas == 0:
+	if atalho:
+		acao = ACAO_DO_ATALHO
+		var vagas := _vagas_no_teto()
+		detalhe = (DETALHE_DO_ATALHO % [_teto, _proximo_teto] if vagas == 0
+				else DETALHE_DO_ATALHO_COM_VAGA % [vagas, _proximo_teto])
+		if not _aviso.is_empty() and quantas == 0:
+			detalhe = _aviso
+	elif not _aviso.is_empty() and quantas == 0:
 		detalhe = _aviso
 	elif not pode:
 		detalhe = _motivo_de_nao_comprar(quantas)
 	PecasDePainel.atribuir(_botao_comprar, acao + "\n" + detalhe)
-	if _comida_do_comprar.visible != (quantas > 0):
-		_comida_do_comprar.visible = quantas > 0
+	var com_preco := quantas > 0 and not atalho
+	if _comida_do_comprar.visible != com_preco:
+		_comida_do_comprar.visible = com_preco
 	PecasDePainel.atribuir(_acao_do_comprar, acao)
 	PecasDePainel.atribuir(_destino_do_comprar, detalhe)
 	_botao_comprar.disabled = not pode
@@ -826,6 +866,7 @@ func _montar_as_acoes(pai: Control, dono: Node) -> void:
 	_botao_comprar.size_flags_stretch_ratio = PESO_DO_COMPRAR
 	_montar_os_estilos_do_comprar_aceso(_botao_comprar)
 	_texto_em_duas_linhas(_botao_comprar)
+	_botao_comprar.button_down.connect(_ao_descer_no_comprar)
 	_botao_comprar.pressed.connect(_ao_tocar_em_comprar)
 
 

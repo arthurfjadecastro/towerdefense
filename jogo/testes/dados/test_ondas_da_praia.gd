@@ -18,9 +18,9 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): pelotões de até 12; as rotas de 37 continuam com 4 pelotões (45 s).
 ## Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): continua 45 s.
 ## Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: antes 45 s, depois 3 × 50 / 4 = 37,5 s.
-## Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): as rotas da onda 10 têm 47, 47 e 47 inimigos, 5 pelotões em 40 s;
-## antes 3 × 50 / 4 = 37,5 s, depois 4 × 40 / 5 = 32 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 40.0 / 5
+## Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): a rota do meio
+## da onda 10 tem 71 inimigos, 8 pelotões em 40 s; antes 3 × 50 / 4 = 37,5 s, depois 7 × 40 / 8 = 35 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 7 * 40.0 / 8
 
 var ficha: FichaFase
 
@@ -81,12 +81,12 @@ func test_orcamento_de_cada_onda() -> void:
 		# em diante, 4,5 × (10 + 3 por onda), arredondado ao inteiro de uma divisão em grupos inteiros; antes
 		# 114 a 222, depois 86 a 166.
 		# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas):
-		# da 7ª em diante, antes 126, 140, 153 e 166, depois 152, 236, 291 e 351, fora da conta de antes.
-		var pontos := [30, 39, 48, 86, 99, 113, 152, 236, 291, 351]
+		# da 7ª em diante, antes 126, 140, 153 e 166, depois 152, 238, 293 e 350, fora da conta de antes.
+		var pontos := [30, 39, 48, 86, 99, 113, 152, 238, 293, 350]
 		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
 		if n <= 6:
 			assert_almost_eq(float(pontos[n - 1]), (3.0 if n <= 3 else 4.5) * (10 + 3 * (n - 1)), 1.0, "perto da conta, onda %d" % n)
-	assert_eq(ficha.ondas[9].pontos(), 354, "a onda 10 com Aquiles")
+	assert_eq(ficha.ondas[9].pontos(), 353, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -166,8 +166,10 @@ func test_a_partir_da_onda_8_nao_vem_mais_nivel_1() -> void:
 
 
 ## Pedido do John (27/12/2026): pressão nas ondas finais. A 9ª chega 45 s depois da 8ª, e a 10ª, 40 s depois da 9ª;
-## as outras continuam a 50 s. As três rotas apertam por igual.
-func test_as_ondas_finais_vem_mais_juntas_e_pelas_tres_rotas() -> void:
+## as outras continuam a 50 s.
+## Mudou em 27/12/2026, pedido do John (retorno de uma jogadora: "pressão maior em uma rota"): antes as três rotas por
+## igual; depois metade da onda vem por uma rota só: esquerda na 8ª, direita na 9ª e meio na 10ª, com o Aquiles.
+func test_as_ondas_finais_vem_mais_juntas_e_pesam_numa_rota() -> void:
 	var duracoes: Array[float] = []
 	for onda in ficha.ondas:
 		duracoes.append(ficha.duracao_da_onda(onda))
@@ -176,7 +178,13 @@ func test_as_ondas_finais_vem_mais_juntas_e_pelas_tres_rotas() -> void:
 		var por_rota := [0, 0, 0]
 		for g in ficha.ondas[n - 1].grupos:
 			por_rota[g.rota] += g.quantidade
-		assert_lte(por_rota.max() - por_rota.min(), 1, "onda %d: %s" % [n, por_rota])
+		var pesada := ficha.ondas[n - 1].rota_pesada
+		assert_eq(pesada, [0, 2, 1][n - 8], "onda %d" % n)
+		assert_almost_eq(por_rota[pesada] / float(ficha.ondas[n - 1].quantidade_total()), 0.5, 0.01, "onda %d: %s" % [n, por_rota])
+		por_rota.remove_at(pesada)
+		assert_almost_eq(por_rota[0], por_rota[1], 1.0, "onda %d: as outras duas por igual" % n)
+	for n in range(1, 8):
+		assert_eq(ficha.ondas[n - 1].rota_pesada, -1, "onda %d" % n)
 
 
 func test_a_onda_1_usa_uma_rota_e_a_10_usa_tres() -> void:

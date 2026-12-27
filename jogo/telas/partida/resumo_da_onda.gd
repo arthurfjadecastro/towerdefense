@@ -4,6 +4,7 @@ extends RefCounted
 
 ## Pela posição na tela, sem letra (pedido do John em 26/12/2026).
 const NOMES_DAS_ROTAS := ["esquerda", "meio", "direita"]
+const ATAQUES_PESADOS := ["Ataque pesado pela esquerda", "Ataque pesado pelo meio", "Ataque pesado pela direita"]
 
 
 ## Uma linha por rota usada, na ordem das rotas: { "rota": int, "itens": [{ "ficha", "quantidade" }] }. Os
@@ -59,8 +60,21 @@ static func nome_da_rota(indice: int) -> String:
 	return str(indice + 1)
 
 
-## O aviso da onda do chefe (#278, #279): "Onda do chefe: Aquiles"; vazio sem chefe. O painel da onda
+## O aviso da onda do chefe (#278, #279), "Onda do chefe: Aquiles", e o do ataque pesado; vazio sem os dois. O painel da onda
 ## o mostra em vermelho abaixo do título.
 static func aviso(onda: FichaOnda) -> String:
+	var partes := PackedStringArray()
 	var chefe := onda.chefe() if onda != null else null
-	return "Onda do chefe: %s" % chefe.nome if chefe != null else ""
+	if chefe != null:
+		partes.append("Onda do chefe: %s" % chefe.nome)
+	var pesado := ataque_pesado(onda)
+	if pesado != "":
+		partes.append(pesado)
+	return " · ".join(partes)
+
+
+## "Ataque pesado pela esquerda" (pedido do John em 27/12/2026); vazio se a onda não tem rota pesada.
+static func ataque_pesado(onda: FichaOnda) -> String:
+	if onda == null or onda.rota_pesada < 0 or onda.rota_pesada >= ATAQUES_PESADOS.size():
+		return ""
+	return ATAQUES_PESADOS[onda.rota_pesada]

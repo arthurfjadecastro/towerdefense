@@ -122,7 +122,7 @@ func _coluna_da(rota: Dictionary) -> PanelContainer:
 	nome.text = quadro.get_meta("rota")
 	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nome.add_theme_font_size_override("font_size", TAMANHO_DA_ROTA)
-	nome.add_theme_color_override("font_color", COR_DA_ROTA)
+	nome.add_theme_color_override("font_color", COR_DO_AVISO if rota["rota"] == _onda.rota_pesada else COR_DA_ROTA)
 	pilha.add_child(nome)
 	for item: Dictionary in rota["itens"]:
 		pilha.add_child(LinhaDeUnidade.criar(item, _folhas))

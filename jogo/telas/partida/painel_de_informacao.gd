@@ -31,6 +31,7 @@ const TITULO_DO_INIMIGO := "Tropa grega"
 const SUBTITULO_DO_HEROI := "Herói de Troia"
 const SUBTITULO_DO_CHEFE := "Chefe grego"
 const TEXTO_DO_CHEFE := "No castelo, é derrota"
+const TEXTO_DA_FURIA := "Em fúria! Não pare de bater"
 ## A tropa em marcha (decisões #142, #143 e #145).
 const TEXTO_ANDANDO := "Andando (não luta)"
 
@@ -176,7 +177,7 @@ func _mostrar_o_apontado() -> bool:
 	for inimigo in _partida.inimigos:
 		if _id_do_chefe != 0:
 			if inimigo.id == _id_do_chefe:
-				_mostrar_um(&"chefe", inimigo.ficha, inimigo.ataque, inimigo.defesa, TEXTO_DO_CHEFE)
+				_mostrar_um(&"chefe", inimigo.ficha, inimigo.ataque, inimigo.defesa, TEXTO_DA_FURIA if inimigo.em_furia else TEXTO_DO_CHEFE)
 				_mostrar_a_vida(inimigo.vida, inimigo.vida_maxima)
 				return true
 		elif not inimigo.ficha.chefe and Vector3i(inimigo.onda, inimigo.rota, inimigo.bloco) == _bloco:

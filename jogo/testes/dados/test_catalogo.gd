@@ -370,7 +370,13 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	assert_eq(aquiles.lado, FichaUnidade.Lado.INIMIGO)
 	# Mudou em 18/12/2026, pedido de John (Aquiles com todos os status dobrados): antes vida 2400, ataque 60 e
 	# defesa 50; depois 4800, 120 e 100.
-	assert_eq(aquiles.vida, 4800.0)
+	# Mudou em 27/12/2026, pedido do John ("para ele realmente ser um desafio"): vida antes 4800, depois 9000; e a fúria,
+	# regra nova: com metade da vida, o dobro do ataque, dois golpes por segundo e 100 de vida por segundo.
+	assert_eq(aquiles.vida, 9000.0)
+	assert_eq(aquiles.furia_abaixo_de, 0.5)
+	assert_eq(aquiles.ataque_em_furia, 2.0)
+	assert_eq(aquiles.intervalo_em_furia, 0.5)
+	assert_eq(aquiles.regeneracao_em_furia, 100.0)
 	assert_eq(aquiles.ataque, 120.0)
 	assert_eq(aquiles.defesa, 100.0)
 	# Mudou em 21/12/2026, pedido do John ("Aquiles deve ter regeneração também"): regenera 15 de vida por segundo

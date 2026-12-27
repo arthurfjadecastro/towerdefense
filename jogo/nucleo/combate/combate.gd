@@ -270,7 +270,7 @@ func trocar_golpes(inimigos: Array[Inimigo], indices: IndicesDoPasso) -> void:
 		var alvo: Unidade = unidade_por_id.get(inimigo.bloqueador if inimigo.bloqueador != 0 else inimigo.presa)
 		if alvo != null and inimigo.espera == 0 and MedidasDoPasso.em_contato(_fase, alvo, _mapa.ponto_do(inimigo)):
 			_dano.somar_dano_na_unidade(alvo, Dano.por_golpe(inimigo.ataque * Vantagem.no_dano(_fase, inimigo.ficha, alvo.ficha), alvo.ficha.defesa), inimigo.ficha.linha)
-			inimigo.espera = Relogio.passos_de(inimigo.ficha.intervalo)
+			inimigo.espera = Relogio.passos_de(inimigo.intervalo())
 	_dano.aplicar(inimigos, unidades)
 
 

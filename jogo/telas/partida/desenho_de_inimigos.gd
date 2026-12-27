@@ -59,6 +59,9 @@ const FOLGA_DO_PASSO := 0.0001
 const ALTURA_DO_CHEFE := 62.0 / 49.0
 const FOLGA_DO_NOME := DesenhoDeTropas.FOLGA_DO_NUMERO
 const COR_DO_NOME_DO_CHEFE := Color(1, 0.45, 0.35)
+## O chefe em fúria (pedido do John em 27/12/2026): avermelhado, e o nome diz.
+const COR_DA_FURIA := Color(1, 0.5, 0.42)
+const NOME_EM_FURIA := "%s em fúria"
 
 ## De onde vêm as folhas (os testes põem as suas antes de `montar`).
 var folhas := FolhasDasUnidades.padrao()
@@ -199,10 +202,10 @@ func atualizar(inimigos: Array[Inimigo], avanco_em_u: float, agora: float, delta
 		var escuro := _ultimo_lugar > 0 and _ultimo_lugar % 2 == 1
 		if inimigo.ficha.chefe:
 			chefe_desenhado = true
-			_mostrar_o_nome(inimigo.ficha.nome, posicao)
+			_mostrar_o_nome(NOME_EM_FURIA % inimigo.ficha.nome if inimigo.em_furia else inimigo.ficha.nome, posicao)
 		var para_o_alvo := _para_o_alvo(inimigo, posicao)
 		var animacao := _lado.observar(inimigo.id, arte, agora, posicao, para_o_alvo, inimigo.espera, inimigo.vida,
-				modulado_de(inimigo.ficha.nivel, escuro))
+				COR_DA_FURIA if inimigo.em_furia else modulado_de(inimigo.ficha.nivel, escuro))
 		if para_o_alvo == Vector2.ZERO and inimigo.ficha.a_distancia:
 			_lado.virar_quem_atirou(animacao, agora)
 		if arte != null:
