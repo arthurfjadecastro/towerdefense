@@ -154,3 +154,36 @@ func test_o_rosto_vai_em_escala_inteira_com_o_pixel_nitido() -> void:
 	var retrato := _retrato(tela)
 	assert_eq(retrato.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 	assert_eq(retrato.escala_do_rosto(), 4.0)
+
+
+## Pedido do John em 27/12/2026: caído e já podendo voltar, o retrato pulsa para chamar o jogador.
+func test_o_retrato_pulsa_so_quando_da_para_reviver() -> void:
+	var tela := await _montar()
+	var retrato := _retrato(tela)
+	tela._process(0.0)
+	assert_false(retrato.esta_chamando(), "em campo")
+	tela.partida.economia.favor = 200
+	tela.partida.heroi.tropa().unidades[0].vida = 0.0
+	while tela.partida.heroi.estado != Heroi.Estado.CAIDO:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_false(retrato.esta_chamando(), "na espera")
+	while tela.partida.heroi.passos_para_reviver() > 0:
+		tela.partida.avancar_passo()
+	tela.partida.economia.favor = 0
+	tela._process(0.0)
+	assert_false(retrato.esta_chamando(), "sem o Favor")
+	tela.partida.economia.favor = 200
+	tela._process(0.0)
+	assert_true(retrato.esta_chamando())
+	var maior := 0.0
+	var fim := Time.get_ticks_msec() + int(RetratoDoHeroi.SEGUNDOS_DO_PULSO * 1500)
+	while Time.get_ticks_msec() < fim:
+		await wait_process_frames(1)
+		retrato.atualizar()
+		maior = maxf(maior, retrato.scale.x)
+	assert_gt(maior, 1.02, "o tamanho pulsa")
+	retrato.botao_do_retrato.pressed.emit()
+	assert_eq(tela.partida.heroi.estado, Heroi.Estado.EM_CAMPO)
+	assert_false(retrato.esta_chamando())
+	assert_eq(retrato.scale, Vector2.ONE, "volta ao tamanho dele")

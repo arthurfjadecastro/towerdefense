@@ -4,8 +4,8 @@ extends Node
 ## cada um disparado pelo que aconteceu na partida. Só lê a partida. Os arquivos saem de `arte/sons/gerar_sons.py`.
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
 ## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
-## A tropa escolhida responde "Sim, senhor!" e, mandada atacar, solta o grito de guerra, os dois na voz do John (pedido
-## dele em 27/12/2026); o herói usa as mesmas gravações, mais graves. O castelo e as torres soam ao toque.
+## A tropa mandada a um ponto responde "Sim, senhor!" e, mandada atacar, solta o grito de guerra, os dois na voz do John
+## (pedido dele em 27/12/2026); o herói usa as mesmas gravações, mais graves. O castelo e as torres soam ao toque.
 
 ## Um efeito começou a tocar.
 signal tocou(nome: StringName)
@@ -21,6 +21,8 @@ const ARQUIVOS := {
 	"golpe_1": preload("res://arte/sons/golpe_1.wav"),
 	"golpe_2": preload("res://arte/sons/golpe_2.wav"),
 	"golpe_3": preload("res://arte/sons/golpe_3.wav"),
+	"golpe_4": preload("res://arte/sons/golpe_4.wav"),
+	"golpe_5": preload("res://arte/sons/golpe_5.wav"),
 	"golpe_cavalaria": preload("res://arte/sons/golpe_cavalaria.wav"),
 	"flecha": preload("res://arte/sons/flecha.wav"),
 	"flecha_da_torre": preload("res://arte/sons/flecha_da_torre.wav"),
@@ -48,7 +50,7 @@ const EFEITOS := {
 	&"vida_perdida": {"arquivos": ["vida_perdida"], "volume": -5.0, "intervalo": 1200, "grupo": Grupo.AVISO},
 	&"chefe": {"arquivos": ["chefe"], "volume": -3.0, "intervalo": 2500, "grupo": Grupo.AVISO},
 	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "grupo": Grupo.AVISO},
-	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3"], "volume": -17.0, "intervalo": 170, "grupo": Grupo.COMBATE},
+	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3", "golpe_4", "golpe_5"], "volume": -17.0, "intervalo": 170, "grupo": Grupo.COMBATE},
 	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "grupo": Grupo.COMBATE},
 	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "grupo": Grupo.COMBATE},
 	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
@@ -162,8 +164,8 @@ func tocar(nome: StringName, agora: int) -> void:
 	tocou.emit(nome)
 
 
-## O jogador escolheu uma tropa ou o herói.
-func responder_a_escolha(tropa: Tropa) -> void:
+## O jogador mandou uma tropa ou o herói a um ponto, ou juntou duas tropas.
+func responder_a_ordem(tropa: Tropa) -> void:
 	tocar(&"sim_senhor_do_heroi" if tropa.e_heroi() else &"sim_senhor", Time.get_ticks_msec())
 
 

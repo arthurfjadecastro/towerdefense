@@ -5,7 +5,8 @@ extends Control
 ## maior e mais abaixo), com a barra de vida
 ## embaixo (o Favor foi para a barra do topo em 26/12/2026). Tocar no retrato seleciona o herói. Caído, o retrato
 ## fica cinza com a contagem da espera; acabada a espera, o retrato mostra "Reviver · 150" (em vermelho
-## sem o Favor) e o toque nele revive. Só mostra e repassa: quem revive é `Partida.reviver_heroi`.
+## sem o Favor) e o toque nele revive; com o Favor, o retrato pulsa para chamar o jogador (pedido do John em
+## 27/12/2026). Só mostra e repassa: quem revive é `Partida.reviver_heroi`.
 
 ## O toque no retrato com o herói em campo (a tela seleciona a tropa dele).
 signal heroi_tocado(id_da_tropa: int)
@@ -32,6 +33,9 @@ const COR_SEM_FAVOR := Color(1, 0.35, 0.3)
 ## Mudou em 26/12/2026, pedido do John ("esticada"): cada pixel da folha vira 4 x 4 na tela, exatos e sem
 ## suavização, com a cabeça e os ombros; antes só o rosto, esticado 5,6 vezes.
 const ESCALA_DO_ROSTO := 4.0
+## O pulso de quando dá para reviver: quanto o retrato cresce e quanto dura cada batida.
+const CRESCIMENTO_DO_PULSO := 0.08
+const SEGUNDOS_DO_PULSO := 0.9
 
 var botao_do_retrato: Button
 ## O texto sobre o retrato caído: a contagem ("Volta em\n42 s") ou "Reviver\n150".
@@ -48,6 +52,7 @@ var _pode_reviver := false
 var _fracao_da_vida := 1.0
 var _segundos_mostrados := -1
 var _sem_favor_mostrado := false
+var _chamando := false
 
 
 ## Cria os nós; `dono` é a tela (os nomes únicos valem nela). Sem herói na fase, fica escondido.
@@ -66,6 +71,7 @@ func montar(partida: Partida, folhas: FolhasDasUnidades, dono: Node) -> void:
 	offset_bottom = -PecasDePainel.MARGEM_DE_BAIXO
 	offset_top = offset_bottom - ALTURA
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pivot_offset = Vector2(DIAMETRO, DIAMETRO) / 2.0
 	visible = partida.heroi.ficha() != null
 	_tem_heroi = visible
 	if visible:
@@ -113,7 +119,9 @@ func atualizar() -> void:
 		_fracao_da_vida = fracao
 		queue_redraw()
 	var segundos := ceili(passos * Relogio.DURACAO_DO_PASSO) if caido else -1
-	var sem_favor := pode and _partida.recusa_de_reviver_heroi() == Recusa.SEM_FAVOR
+	var recusa := _partida.recusa_de_reviver_heroi()
+	var sem_favor := pode and recusa == Recusa.SEM_FAVOR
+	_pulsar(recusa == Recusa.NENHUMA)
 	if segundos != _segundos_mostrados or sem_favor != _sem_favor_mostrado:
 		_segundos_mostrados = segundos
 		_sem_favor_mostrado = sem_favor
@@ -125,6 +133,19 @@ func atualizar() -> void:
 		else:
 			estado.text = "Volta em\n%d s" % segundos
 		estado.add_theme_color_override("font_color", COR_SEM_FAVOR if sem_favor else Color.WHITE)
+
+
+func _pulsar(chamando: bool) -> void:
+	if not chamando and not _chamando:
+		return
+	_chamando = chamando
+	var fase := fmod(Time.get_ticks_msec() / 1000.0, SEGUNDOS_DO_PULSO) / SEGUNDOS_DO_PULSO
+	scale = Vector2.ONE * (1.0 + (CRESCIMENTO_DO_PULSO * sin(PI * fase) if chamando else 0.0))
+
+
+## O retrato está pulsando: o herói pode voltar agora (para os testes).
+func esta_chamando() -> bool:
+	return _chamando
 
 
 ## O círculo, o rosto, o aro e a barra de vida.

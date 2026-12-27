@@ -66,3 +66,52 @@ func test_a_barra_da_contagem_enche_ate_a_proxima_onda() -> void:
 func test_sem_heroi_o_favor_some() -> void:
 	var tela := await _montar(Fabrica.fase_de_teste())
 	assert_false((tela.get_node("%Favor") as Control).is_visible_in_tree())
+
+
+## Pedido do John em 27/12/2026: no começo da onda 3, quem ainda não evoluiu nenhuma tropa recebe a dica.
+func _na_onda(numero: int) -> TelaPartida:
+	var tela := await _montar(Catalogo.fase(&"praia_de_troia"))
+	tela.partida.vidas = 1000
+	tela.partida.chamar_primeira_onda()
+	while tela.partida.em_curso() and tela.partida.ondas.iniciadas < numero:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	return tela
+
+
+func test_a_dica_de_evoluir_aparece_na_onda_3_e_sai_sozinha() -> void:
+	var tela := await _na_onda(2)
+	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "na onda 2 ainda não")
+	while tela.partida.em_curso() and tela.partida.ondas.iniciadas < 3:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.EVOLUIR_A_ERA, "na 1ª era nenhuma tropa evolui: a dica é a era")
+	assert_eq(barra.onda.text, BarraDoTopo.TEXTO_DA_DICA_DA_ERA)
+	tela.partida.economia.ouro = 5000
+	assert_eq(tela.partida.evoluir_era(), Recusa.NENHUMA)
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "com a obra da era andando")
+	while tela.partida.castelo.era < 2:
+		tela.partida.castelo.avancar_obra()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.EVOLUIR)
+	await wait_process_frames(2)
+	assert_eq(barra.onda.text, BarraDoTopo.TEXTO_DA_DICA_DE_EVOLUIR)
+	assert_true(barra.area_do_quadro().encloses(barra.onda.get_global_rect()), "a dica cabe no quadro")
+	assert_true(barra.onda.get_line_count() <= 2)
+	tela.partida.relogio.pausar_tatica()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.PAUSA_TATICA, "a pausa vale mais")
+	tela.partida.relogio.retomar()
+	for _i in Relogio.passos_de(BarraDoTopo.SEGUNDOS_DA_DICA):
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM)
+
+
+func test_quem_ja_evoluiu_uma_tropa_nao_recebe_a_dica() -> void:
+	var tela := await _na_onda(3)
+	tela.partida.registro.registrar_evolucao_de_tropa(130)
+	tela._process(0.0)
+	assert_eq((tela.get_node("%BarraDoTopo") as BarraDoTopo).aviso_a_vista(), BarraDoTopo.Aviso.NENHUM)

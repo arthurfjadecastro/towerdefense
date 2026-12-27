@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Gera a música e os efeitos do jogo por programação (pedido do John em 26/12/2026, #284): nenhum arquivo veio de fora.
+"""Gera a música e os efeitos do jogo por programação (pedido do John em 26/12/2026, #284). De fora só vieram as
+gravações de `gravacoes/`, as lâminas dos golpes: CC0 (domínio público), do pacote npm `game-sound-effects` 0.2.6.
 
-Uso: python3 arte/sons/gerar_sons.py jogo/arte/sons
-Precisa do numpy e, para a música em ogg, do ffmpeg. A mesma semente dá sempre os mesmos arquivos.
+Uso: python3 arte/sons/gerar_sons.py jogo/arte/sons [nome ...]
+Sem nomes, cria só o que falta; com nomes, refaz esses. Os do jogo o John aprovou de ouvido, e refeitos podem mudar.
+Precisa do numpy e, para a música em ogg, do ffmpeg.
 """
 import subprocess
 import sys
@@ -58,6 +60,29 @@ def metal(base, segundos, queda):
     return s / 3 + 0.7 * chiado(t, 1500, 7000) * np.exp(-t * 90)
 
 
+GRAVACOES = Path(__file__).parent / "gravacoes"
+
+
+def gravacao(nome, velocidade=1.0):
+    """Uma gravação de `gravacoes/`, sem o silêncio do começo; `velocidade` acima de 1 deixa mais aguda e curta."""
+    cru = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(GRAVACOES / f"{nome}.mp3"), "-ac", "1", "-ar", str(TAXA), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    s = np.frombuffer(cru, "<f4").astype(float)
+    s = s[max(0, np.flatnonzero(np.abs(s) > 0.06 * np.abs(s).max())[0] - 40):]
+    s = np.interp(np.arange(0, len(s) - 1, velocidade), np.arange(len(s)), s)
+    return s / np.abs(s).max()
+
+
+def espadas(batida, raspao, aguda, velocidade, atraso):
+    """Duas lâminas de verdade: o estalo do encontro e o raspão de uma na outra. Sem nada abaixo de 1500 Hz: é ali que
+    soava a panela batendo de que o John reclamou em 27/12/2026."""
+    estalo = gravacao(batida, aguda)
+    lamina = gravacao(raspao, velocidade)
+    s = juntar((0, 0.75 * faixa(estalo, 1800, 12000)), (atraso, faixa(lamina, 1500, 12000)), (0.004, 0.5 * faixa(gravacao(batida, aguda * 1.37), 2500, 12000)))
+    t = np.arange(len(s)) / TAXA
+    return np.tanh(1.6 * s / np.abs(s).max()) * np.exp(-np.clip(t - 0.16, 0, None) * 9)
+
+
 def juntar(*partes):
     """Soma partes (começo em segundos, som)."""
     n = max(int(c * TAXA) + len(s) for c, s in partes)
@@ -94,10 +119,13 @@ SONS = {
     "chefe": lambda: juntar((0, tambor(52, 0.6)), (0.38, tambor(52, 0.6)), (0.76, tambor(46, 0.9, 1.3)), (0.8, 0.6 * trompa(98.0, 1.5, 900)), (0.8, 0.4 * trompa(103.8, 1.5, 900))),
     "heroi_caiu": lambda: juntar((0, trompa(220.0, 0.42)), (0.36, trompa(174.6, 0.42)), (0.72, trompa(146.8, 1.0, 1000)), (0.72, 0.6 * tambor(55, 0.8))),
     # Combate.
-    "golpe_1": lambda: metal(1180, 0.24, 16),
-    "golpe_2": lambda: metal(980, 0.26, 15),
-    "golpe_3": lambda: metal(1420, 0.22, 18),
-    "golpe_cavalaria": lambda: juntar((0, 0.8 * tambor(95, 0.2)), (0.09, 0.9 * tambor(80, 0.24)), (0.1, 0.5 * metal(820, 0.26, 15))),
+    "golpe_1": lambda: espadas("impactMetal_light_000", "knifeSlice", 1.7, 1.0, 0.012),
+    "golpe_2": lambda: espadas("impactMetal_light_002", "drawKnife1", 1.5, 0.95, 0.02),
+    "golpe_3": lambda: espadas("impactMetal_light_003", "knifeSlice2", 1.9, 1.1, 0.008),
+    "golpe_4": lambda: espadas("impactMetal_light_001", "drawKnife2", 2.0, 1.25, 0.015),
+    "golpe_5": lambda: espadas("impactMetal_light_004", "knifeSlice", 2.2, 1.2, 0.025),
+    # O casco do cavalo, grave e curto, e a espada por cima.
+    "golpe_cavalaria": lambda: juntar((0, 0.5 * tambor(120, 0.16)), (0.09, 0.6 * tambor(105, 0.18)), (0.1, 0.9 * espadas("impactMetal_light_002", "knifeSlice2", 1.6, 1.0, 0.01))),
     "flecha": lambda: flecha(1200, 5000, 0.16, 420),
     "flecha_da_torre": lambda: flecha(600, 3200, 0.22, 210),
     "catapulta": lambda: juntar((0, 0.5 * chiado(tempo(0.16), 200, 1200) * np.exp(-tempo(0.16) * 18)), (0.08, tambor(120, 0.3)), (0.12, 0.5 * flecha(250, 1500, 0.4, 90))),
@@ -224,10 +252,11 @@ def gravar(caminho, s):
 if __name__ == "__main__":
     pasta = Path(sys.argv[1])
     pasta.mkdir(parents=True, exist_ok=True)
+    pedidos = sys.argv[2:]
     for nome, fazer in SONS.items():
-        som = fazer()
-        # O toque do jogo é o que o John aprovou de ouvido em 27/12/2026, e gerado de novo sai um pouco diferente: só é
-        # gravado se o arquivo não existir.
-        if nome != "castelo" or not (pasta / "castelo.wav").exists():
-            gravar(pasta / f"{nome}.wav", som)
-    gravar_a_musica(pasta / "musica_da_batalha.ogg")
+        arquivo = pasta / f"{nome}.wav"
+        if nome in pedidos or not (pedidos or arquivo.exists()):
+            gravar(arquivo, fazer())
+    da_musica = pasta / "musica_da_batalha.ogg"
+    if "musica_da_batalha" in pedidos or not (pedidos or da_musica.exists()):
+        gravar_a_musica(da_musica)

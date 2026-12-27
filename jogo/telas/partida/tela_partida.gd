@@ -261,6 +261,7 @@ func _process(delta: float) -> void:
 	desenho_de_catapultas.atualizar(partida.torres.construidas, partida.pedras, tempo_de_jogo)
 	_leituras.atualizar()
 	_barra.atualizar(partida)
+	_barra.dar_a_dica(partida)
 	var com_painel := _paineis.aberto() != DonoDosPaineis.PainelAberto.NENHUM
 	_informacao.posicionar(_barra.area_do_quadro())
 	_informacao.atualizar(com_painel)
@@ -518,7 +519,7 @@ func _montar_interface() -> void:
 	_pausas.menu.mostrar_o_som(guarda_do_som)
 	_pausas.menu.som_mudou.connect(_sons.aplicar_a_guarda)
 	_pausas.abriu_o_menu.connect(_sons.pausar_a_musica)
-	_selecao.selecionou.connect(_sons.responder_a_escolha)
+	_selecao.vai_cumprir.connect(_sons.responder_a_ordem)
 	_selecao.vai_atacar.connect(_sons.responder_ao_ataque)
 	_castelo.aberto.connect(_sons.responder_ao_castelo)
 	_torres.aberto.connect(_sons.responder_a_torre)

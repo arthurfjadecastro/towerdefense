@@ -1,6 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# A tropa escolhida responde "Sim, senhor!" e grita ao receber ordem de ataque, na voz do John (pedido dele em
-# 27/12/2026).
+# A tropa mandada para um ponto responde "Sim, senhor!" e, mandada atacar, grita, na voz do John (pedido dele em
+# 27/12/2026). Mudou no mesmo dia, pedido dele ("apenas no comando final e não ao ser selecionado, ficou cansativo"):
+# antes a resposta vinha ao escolher a tropa.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -42,21 +43,37 @@ func _centro(tela: TelaPartida, tropa: Tropa) -> Vector2:
 	return tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center()
 
 
-func test_a_tropa_responde_ao_toque_e_cala_ao_perder_a_selecao_ou_andar() -> void:
+func test_escolher_a_tropa_e_calado_e_a_ordem_de_andar_responde() -> void:
 	var tela := await _montar()
 	var tropa := _tropa(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
+	assert_eq(tela._selecao.tropa, tropa.id)
+	assert_eq(ouvidos, [] as Array[StringName], "escolher é calado")
+	tela._selecao.ordenar(Vector2(0, -22))
 	assert_eq(ouvidos, [&"sim_senhor"] as Array[StringName])
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	assert_eq(tela._selecao.tropa, 0)
-	assert_eq(ouvidos.size(), 1, "tirar a seleção é calado")
+
+
+func test_a_ordem_recusada_e_calada() -> void:
+	var tela := await _montar()
+	var tropa := _tropa(tela)
 	tela._selecao.selecionar(tropa.id)
-	ouvidos.clear()
+	tela.partida.relogio.pausar_tatica()
 	tela._selecao.ordenar(Vector2(0, -22))
 	assert_eq(ouvidos, [] as Array[StringName])
 
 
-func test_o_arrasto_ate_o_inimigo_responde_uma_vez_e_grita() -> void:
+func test_juntar_duas_tropas_responde() -> void:
+	var tela := await _montar()
+	var tropa := _tropa(tela)
+	assert_eq(tela.partida.comprar_preset(0), Recusa.NENHUMA)
+	var outra := TropaNoPonto.parar_no_ponto(tela.partida, tela.partida.tropas.em_campo.back(), Vector2(0, -22))
+	tela._process(0.0)
+	tela._selecao.selecionar(tropa.id)
+	tela._selecao.juntar(outra.id)
+	assert_eq(ouvidos, [&"sim_senhor"] as Array[StringName])
+
+
+func test_o_arrasto_ate_o_inimigo_so_grita_no_fim() -> void:
 	var tela := await _montar()
 	var tropa := _tropa(tela)
 	var alvo := _inimigo(tela)
@@ -64,22 +81,20 @@ func test_o_arrasto_ate_o_inimigo_responde_uma_vez_e_grita() -> void:
 	tela.tocar_no_mapa(de)
 	for i in 4:
 		tela.mover_o_dedo(de.lerp(alvo, (i + 1) / 4.0))
-	assert_eq(ouvidos, [&"sim_senhor"] as Array[StringName])
+	assert_eq(ouvidos, [] as Array[StringName])
 	tela.soltar_o_dedo(alvo)
-	assert_eq(ouvidos, [&"sim_senhor", &"grito_de_guerra"] as Array[StringName])
+	assert_eq(ouvidos, [&"grito_de_guerra"] as Array[StringName])
 
 
 func test_o_grito_cala_a_resposta_e_a_resposta_nao_corta_o_grito() -> void:
 	var tela := await _montar()
-	var tropa := _tropa(tela)
-	var alvo := _inimigo(tela)
-	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.tocar_no_mapa(alvo)
-	assert_eq(ouvidos, [&"sim_senhor", &"grito_de_guerra"] as Array[StringName])
+	var agora := Time.get_ticks_msec() + 1000
 	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
 	var grito: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.GRITO][0]
+	tela._sons.tocar(&"sim_senhor", agora)
+	tela._sons.tocar(&"grito_de_guerra", agora + 100)
 	assert_true(grito.playing and not fala.playing)
-	tela._sons.tocar(&"sim_senhor", Time.get_ticks_msec() + 1000)
+	tela._sons.tocar(&"sim_senhor", agora + 1000)
 	assert_true(grito.playing and fala.playing)
 
 
@@ -96,10 +111,14 @@ func test_a_resposta_nova_cala_a_anterior_e_o_combate_nao_a_impede() -> void:
 func test_o_heroi_usa_as_mesmas_gravacoes_mais_graves() -> void:
 	var tela := await _montar()
 	tela._process(0.0)
-	(tela.get_node("%RetratoDoHeroi") as RetratoDoHeroi).heroi_tocado.emit(tela.partida.heroi.tropa().id)
+	var heroi := tela.partida.heroi.tropa().id
+	tela._selecao.selecionar(heroi)
+	assert_eq(ouvidos, [] as Array[StringName], "escolher o herói é calado")
+	tela._selecao.ordenar(Vector2(0, -22))
 	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
 	assert_eq(fala.stream, SonsDaPartida.ARQUIVOS["sim_senhor"])
 	assert_almost_eq(fala.pitch_scale, SonsDaPartida.ALTURA_DO_HEROI, 0.001)
+	tela._selecao.selecionar(heroi)
 	tela.tocar_no_mapa(_inimigo(tela))
 	assert_eq(ouvidos, [&"sim_senhor_do_heroi", &"grito_do_heroi"] as Array[StringName])
 
@@ -122,5 +141,6 @@ func test_o_castelo_e_a_torre_fazem_o_mesmo_som_ao_toque() -> void:
 func test_com_os_efeitos_desligados_ninguem_responde() -> void:
 	var tela := await _montar()
 	tela._sons._guarda.efeitos = false
-	tela.tocar_no_mapa(_centro(tela, _tropa(tela)))
+	tela._selecao.selecionar(_tropa(tela).id)
+	tela._selecao.ordenar(Vector2(0, -22))
 	assert_eq(ouvidos, [] as Array[StringName])
