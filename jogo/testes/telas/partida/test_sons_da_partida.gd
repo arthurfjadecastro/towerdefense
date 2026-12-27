@@ -50,7 +50,7 @@ func test_a_musica_toca_em_volta_e_os_arquivos_existem() -> void:
 		for arquivo: String in efeito["arquivos"]:
 			assert_true(ResourceLoader.exists("res://arte/sons/%s.wav" % arquivo), arquivo)
 			assert_true(SonsDaPartida.ARQUIVOS.has(arquivo), arquivo)
-			if efeito["aviso"]:
+			if efeito["grupo"] == SonsDaPartida.Grupo.AVISO:
 				assert_gt(float(efeito["intervalo"]) / 1000.0, (SonsDaPartida.ARQUIVOS[arquivo] as AudioStream).get_length(), "não repete por cima de si")
 
 
@@ -124,7 +124,7 @@ func test_um_aviso_nao_corta_o_outro() -> void:
 	for quando in [100, 1500, 3000]:
 		sons.tocar(&"vida_perdida", quando)
 	sons.tocar(&"onda", 3000)
-	assert_true(sons._avisos.any(func(voz: AudioStreamPlayer) -> bool: return voz.playing and voz.stream == SonsDaPartida.ARQUIVOS["chefe"]))
+	assert_true(sons._vozes[SonsDaPartida.Grupo.AVISO].any(func(voz: AudioStreamPlayer) -> bool: return voz.playing and voz.stream == SonsDaPartida.ARQUIVOS["chefe"]))
 
 
 func test_mexer_nos_efeitos_com_o_menu_aberto_nao_recomeca_a_musica() -> void:
@@ -169,7 +169,7 @@ func test_desligar_a_musica_nao_cala_os_efeitos_e_o_contrario() -> void:
 	guarda.efeitos = false
 	sons.aplicar_a_guarda()
 	assert_true(sons.musica.playing)
-	assert_false(sons._avisos.any(func(voz: AudioStreamPlayer) -> bool: return voz.playing), "cala na hora")
+	assert_false(sons._vozes[SonsDaPartida.Grupo.AVISO].any(func(voz: AudioStreamPlayer) -> bool: return voz.playing), "cala na hora")
 	sons.tocar(&"onda", 9000)
 	assert_eq(ouvidos.size(), 1)
 

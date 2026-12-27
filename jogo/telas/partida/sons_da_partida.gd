@@ -4,6 +4,8 @@ extends Node
 ## cada um disparado pelo que aconteceu na partida. Só lê a partida. Os arquivos saem de `arte/sons/gerar_sons.py`.
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
 ## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
+## A tropa escolhida responde "Sim, senhor!" e, mandada atacar, solta o grito de guerra, os dois na voz do John (pedido
+## dele em 27/12/2026).
 
 ## Um efeito começou a tocar.
 signal tocou(nome: StringName)
@@ -24,25 +26,33 @@ const ARQUIVOS := {
 	"flecha_da_torre": preload("res://arte/sons/flecha_da_torre.wav"),
 	"catapulta": preload("res://arte/sons/catapulta.wav"),
 	"pedra": preload("res://arte/sons/pedra.wav"),
+	"sim_senhor": preload("res://arte/sons/sim_senhor.wav"),
+	"grito_de_guerra": preload("res://arte/sons/grito_de_guerra.wav"),
 }
 const VOLUME_DA_MUSICA := -15.0
 const VOZES_DO_COMBATE := 6
 const VOZES_DOS_AVISOS := 4
-## A altura do som de combate muda um pouco a cada vez, para não soar repetido.
+## O que toca onde: as vozes do combate, as dos avisos, a da fala e a do grito. As duas últimas são uma só
+## cada: o som novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
+enum Grupo { COMBATE, AVISO, FALA, GRITO }
+
+## A altura do som de combate e a da fala muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
 ## Por efeito: os arquivos (um sorteado por vez), o volume em dB e os ms até poder repetir. O aviso espera mais do que
 ## dura: assim cada um dos quatro ocupa no máximo uma voz, e nunca corta outro.
 const EFEITOS := {
-	&"onda": {"arquivos": ["onda"], "volume": -6.0, "intervalo": 1500, "aviso": true},
-	&"vida_perdida": {"arquivos": ["vida_perdida"], "volume": -5.0, "intervalo": 1200, "aviso": true},
-	&"chefe": {"arquivos": ["chefe"], "volume": -3.0, "intervalo": 2500, "aviso": true},
-	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "aviso": true},
-	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3"], "volume": -17.0, "intervalo": 170, "aviso": false},
-	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "aviso": false},
-	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "aviso": false},
-	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "aviso": false},
-	&"catapulta": {"arquivos": ["catapulta"], "volume": -13.0, "intervalo": 300, "aviso": false},
-	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "aviso": false},
+	&"onda": {"arquivos": ["onda"], "volume": -6.0, "intervalo": 1500, "grupo": Grupo.AVISO},
+	&"vida_perdida": {"arquivos": ["vida_perdida"], "volume": -5.0, "intervalo": 1200, "grupo": Grupo.AVISO},
+	&"chefe": {"arquivos": ["chefe"], "volume": -3.0, "intervalo": 2500, "grupo": Grupo.AVISO},
+	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "grupo": Grupo.AVISO},
+	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3"], "volume": -17.0, "intervalo": 170, "grupo": Grupo.COMBATE},
+	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "grupo": Grupo.COMBATE},
+	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
+	&"catapulta": {"arquivos": ["catapulta"], "volume": -13.0, "intervalo": 300, "grupo": Grupo.COMBATE},
+	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"sim_senhor": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"grito_de_guerra": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
 }
 
 var musica: AudioStreamPlayer
@@ -53,8 +63,8 @@ var _musica_comecou := false
 ## O menu está aberto. Guardado aqui porque a música parada não lembra que estava pausada, e na web ligar e pausar em
 ## seguida não pausa: a música só começa com o menu fechado.
 var _no_menu := false
-var _combate: Array[AudioStreamPlayer] = []
-var _avisos: Array[AudioStreamPlayer] = []
+## Por `Grupo`: as vozes dele.
+var _vozes := {}
 var _livre_em := {}
 var _sorteio := RandomNumberGenerator.new()
 ## O que já foi ouvido: os lançamentos contados e o dano corpo a corpo somado.
@@ -75,8 +85,10 @@ func montar(guarda: GuardaDoSom) -> void:
 	musica.finished.connect(musica.play)
 	musica.volume_db = VOLUME_DA_MUSICA
 	add_child(musica)
-	_criar_vozes(_combate, VOZES_DO_COMBATE)
-	_criar_vozes(_avisos, VOZES_DOS_AVISOS)
+	_criar_vozes(Grupo.COMBATE, VOZES_DO_COMBATE)
+	_criar_vozes(Grupo.AVISO, VOZES_DOS_AVISOS)
+	_criar_vozes(Grupo.FALA, 1)
+	_criar_vozes(Grupo.GRITO, 1)
 	aplicar_a_guarda()
 
 
@@ -128,16 +140,30 @@ func tocar(nome: StringName, agora: int) -> void:
 	if not _guarda.efeitos or agora < _livre_em.get(nome, 0):
 		return
 	var efeito: Dictionary = EFEITOS[nome]
-	var voz := _voz_livre(_avisos if efeito["aviso"] else _combate)
+	var voz := _voz_para(efeito["grupo"])
 	if voz == null:
 		return
 	_livre_em[nome] = agora + int(efeito["intervalo"])
 	var arquivos: Array = efeito["arquivos"]
 	voz.stream = ARQUIVOS[arquivos[_sorteio.randi() % arquivos.size()]]
 	voz.volume_db = efeito["volume"]
-	voz.pitch_scale = 1.0 if efeito["aviso"] else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	voz.pitch_scale = 1.0 if efeito["grupo"] == Grupo.AVISO else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	if efeito["grupo"] == Grupo.GRITO:
+		_vozes[Grupo.FALA][0].stop()
 	voz.play()
 	tocou.emit(nome)
+
+
+## O jogador escolheu uma tropa. O herói ainda não tem voz.
+func responder_a_escolha(tropa: Tropa) -> void:
+	if not tropa.e_heroi():
+		tocar(&"sim_senhor", Time.get_ticks_msec())
+
+
+## O jogador mandou uma tropa atacar um inimigo.
+func responder_ao_ataque(tropa: Tropa) -> void:
+	if not tropa.e_heroi():
+		tocar(&"grito_de_guerra", Time.get_ticks_msec())
 
 
 ## A partida acabou: a música para; o último aviso termina de soar.
@@ -184,20 +210,24 @@ func _e_o_chefe(partida: Partida, id: int) -> bool:
 	return false
 
 
-func _voz_livre(vozes: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
-	for voz in vozes:
-		if not voz.playing:
+## A voz livre do grupo, ou nenhuma. A da fala e a do grito servem sempre.
+func _voz_para(grupo: Grupo) -> AudioStreamPlayer:
+	for voz: AudioStreamPlayer in _vozes[grupo]:
+		if not voz.playing or grupo in [Grupo.FALA, Grupo.GRITO]:
 			return voz
 	return null
 
 
-func _criar_vozes(vozes: Array[AudioStreamPlayer], quantas: int) -> void:
+func _criar_vozes(grupo: Grupo, quantas: int) -> void:
+	var vozes: Array[AudioStreamPlayer] = []
 	for _i in quantas:
 		var voz := AudioStreamPlayer.new()
 		add_child(voz)
 		vozes.append(voz)
+	_vozes[grupo] = vozes
 
 
 func _calar_os_efeitos() -> void:
-	for voz in _combate + _avisos:
-		voz.stop()
+	for vozes: Array in _vozes.values():
+		for voz: AudioStreamPlayer in vozes:
+			voz.stop()

@@ -729,7 +729,7 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 - Baús: tela fora da partida com os baús guardados, abertos quando o jogador quiser (16.6).
 - Inimigos e Mitologias: biblioteca de inimigos fora da partida (10.6).
 
-Som (decisão do John em 26/12/2026): duas camadas separadas. A música de base da fase toca em volta, sem parar entre as ondas. Os efeitos soam por cima, cada um pelo que acontece: avisos (onda começando, vida perdida, chefe entrando, queda do herói) e combate (golpes da infantaria e do herói, da cavalaria, flechas, torre de flechas e catapulta). Com muita tropa lutando, o combate toca poucos sons por vez, e os avisos nunca se perdem. No menu de pausa, um botão liga e desliga a música e outro, os efeitos; a escolha fica guardada no aparelho.
+Som (decisão do John em 26/12/2026): duas camadas separadas. A música de base da fase toca em volta, sem parar entre as ondas. Os efeitos soam por cima, cada um pelo que acontece: avisos (onda começando, vida perdida, chefe entrando, queda do herói) e combate (golpes da infantaria e do herói, da cavalaria, flechas, torre de flechas e catapulta). Com muita tropa lutando, o combate toca poucos sons por vez, e os avisos nunca se perdem. A tropa escolhida responde “Sim, senhor!” e, mandada atacar, solta um grito de guerra (decisão do John em 27/12/2026). No menu de pausa, um botão liga e desliga a música e outro, os efeitos; a escolha fica guardada no aparelho.
 
 ### 14.2 Introdução gradual dos sistemas
 

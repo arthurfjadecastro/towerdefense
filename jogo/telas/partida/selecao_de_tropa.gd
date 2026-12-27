@@ -12,6 +12,10 @@ signal inimigo_apontado(id_do_inimigo: int)
 ## Uma tropa foi escolhida, mesmo que já fosse a selecionada, ou recebeu uma ordem: o painel de informação larga o
 ## inimigo apontado.
 signal tropa_escolhida
+## A seleção passou para esta tropa: ela responde com a voz (pedido do John em 27/12/2026).
+signal selecionou(tropa: Tropa)
+## Esta tropa aceitou uma ordem de ataque: ela solta o grito de guerra.
+signal vai_atacar(tropa: Tropa)
 
 ## O caminho da tropa selecionada em marcha é refeito quando ela anda isto (em u) desde o último.
 const REFAZER_O_CAMINHO := 0.3
@@ -99,8 +103,11 @@ func distancia_ate_a_unidade_mais_perto(id: int, ponto_da_tela: Vector2) -> floa
 ## Seleciona a tropa `id` (o arrasto, que começou nela).
 func selecionar(id: int) -> void:
 	if _partida.em_curso() and _partida.tropas.por_id(id) != null:
+		var nova := tropa != id
 		tropa = id
 		tropa_escolhida.emit()
+		if nova:
+			selecionou.emit(_partida.tropas.por_id(id))
 
 
 ## A tropa tocada seleciona (ou, se já estava, deseleciona), já abaixo da barra do topo e depois de
@@ -113,6 +120,8 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 		return false
 	tropa = 0 if tocada == tropa else tocada
 	tropa_escolhida.emit()
+	if tropa != 0:
+		selecionou.emit(_partida.tropas.por_id(tropa))
 	return true
 
 
@@ -140,6 +149,7 @@ func atacar(id_do_inimigo: int) -> void:
 		return
 	if _partida.atacar_inimigo(tropa, id_do_inimigo) != Recusa.NENHUMA:
 		return
+	vai_atacar.emit(_partida.tropas.por_id(tropa))
 	_soltar()
 
 
