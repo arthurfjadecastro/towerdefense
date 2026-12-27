@@ -120,21 +120,16 @@ func test_a_resposta_nova_cala_a_anterior_e_o_combate_nao_a_impede() -> void:
 	assert_eq(ouvidos.size(), 2)
 
 
-func test_o_heroi_responde_mais_grave_e_grita_na_voz_normal() -> void:
+## Mudou em 27/12/2026, pedido do John ("no herói deveria ter o mesmo"): antes ele usava as gravações do John.
+func test_o_heroi_tem_as_mesmas_vozes_das_tropas() -> void:
 	var tela := await _montar()
 	tela._process(0.0)
 	var heroi := tela.partida.heroi.tropa().id
 	tela.tocar_no_mapa(_centro(tela, tela.partida.heroi.tropa()))
-	assert_eq(ouvidos, [&"heroi_escolhido"] as Array[StringName])
-	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
-	assert_almost_eq(fala.pitch_scale, SonsDaPartida.ALTURA_DO_HEROI, 0.001)
 	tela._selecao.ordenar(Vector2(0, -22))
-	assert_eq(fala.stream, SonsDaPartida.ARQUIVOS["sim_senhor"])
-	assert_almost_eq(fala.pitch_scale, SonsDaPartida.ALTURA_DO_HEROI_NA_ORDEM, 0.001)
 	tela._selecao.selecionar(heroi)
 	tela.tocar_no_mapa(_inimigo(tela))
-	assert_eq(ouvidos, [&"heroi_escolhido", &"sim_senhor_do_heroi", &"grito_do_heroi"] as Array[StringName])
-	assert_almost_eq((tela._sons._vozes[SonsDaPartida.Grupo.GRITO][0] as AudioStreamPlayer).pitch_scale, 1.0, 0.001)
+	assert_eq(ouvidos, [&"escolhida", &"a_caminho", &"grito_de_guerra"] as Array[StringName])
 
 
 func test_o_heroi_responde_tambem_ao_toque_no_retrato() -> void:
@@ -143,7 +138,7 @@ func test_o_heroi_responde_tambem_ao_toque_no_retrato() -> void:
 	var heroi := tela.partida.heroi.tropa().id
 	tela._retrato.heroi_tocado.emit(heroi)
 	assert_eq(tela._selecao.tropa, heroi)
-	assert_eq(ouvidos, [&"heroi_escolhido"] as Array[StringName])
+	assert_eq(ouvidos, [&"escolhida"] as Array[StringName])
 
 
 ## Numa luta grande, com todas as vozes de combate ocupadas, a catapulta e a pedra dela ainda se ouvem.
@@ -181,7 +176,7 @@ func test_com_os_efeitos_desligados_ninguem_responde() -> void:
 	assert_eq(ouvidos, [] as Array[StringName])
 
 
-## Pedido do John em 27/12/2026: as tropas têm vozes gregas e persas, duas por momento; o herói fica com a voz dele.
+## Pedido do John em 27/12/2026: vozes gregas e persas, duas por momento.
 func test_a_tropa_tem_duas_vozes_por_momento_sem_repetir_a_ultima() -> void:
 	var tela := await _montar()
 	var agora := Time.get_ticks_msec() + 1000
@@ -196,4 +191,3 @@ func test_a_tropa_tem_duas_vozes_por_momento_sem_repetir_a_ultima() -> void:
 			ultima = som
 			todas[som] = true
 	assert_eq(todas.size(), 6)
-	assert_false(todas.has(SonsDaPartida.ARQUIVOS["sim_senhor"]) or todas.has(SonsDaPartida.ARQUIVOS["grito_de_guerra"]))

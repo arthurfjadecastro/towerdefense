@@ -93,6 +93,16 @@ def trecho(nome, de=0.0, ate=9.0, some=0.0):
     return s
 
 
+def voz(nome, alvo=0.32):
+    """Uma fala com o volume igual ao das outras: o ganho sobe, sem estourar, até a média da fala chegar ao `alvo`."""
+    s = trecho(nome)
+    for ganho in np.arange(0.1, 12, 0.1):
+        r = np.tanh(ganho * s) / np.tanh(ganho)
+        if np.sqrt((r ** 2).mean()) >= alvo:
+            break
+    return r
+
+
 def coracao():
     """O coração batendo. A gravação é quase toda abaixo de 150 Hz, que o alto-falante do celular não toca: vão juntos os
     tons mais agudos da mesma batida."""
@@ -148,12 +158,12 @@ SONS = {
     "pedra_1": lambda: trecho("ground_slam-1"),
     "pedra_2": lambda: trecho("explosionCrunch_000"),
     # As vozes das tropas, do 0 A.D.: ao serem escolhidas, ao andar e ao atacar.
-    "voz_sim": lambda: trecho("0ad/grego_yes_1"),
-    "voz_as_ordens": lambda: trecho("0ad/persa_by_your_order_1"),
-    "voz_estou_indo": lambda: trecho("0ad/grego_Imcoming_1"),
-    "voz_em_frente": lambda: trecho("0ad/persa_forward_1"),
-    "voz_atacar_grego": lambda: trecho("0ad/grego_attack_10"),
-    "voz_atacar_persa": lambda: trecho("0ad/persa_attack_1"),
+    "voz_sim": lambda: voz("0ad/grego_yes_1"),
+    "voz_as_ordens": lambda: voz("0ad/persa_by_your_order_1"),
+    "voz_estou_indo": lambda: voz("0ad/grego_Imcoming_1"),
+    "voz_em_frente": lambda: voz("0ad/persa_forward_1"),
+    "voz_atacar_grego": lambda: voz("0ad/grego_attack_10"),
+    "voz_atacar_persa": lambda: voz("0ad/persa_attack_1"),
     # Toque no castelo, o sino, e nas torres, a aldrava.
     "castelo": lambda: trecho("impactBell_heavy_001"),
     "torre": toque_na_torre,

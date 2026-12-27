@@ -20,7 +20,7 @@ const SEPARACAO := 32
 const TAMANHO_DOS_CREDITOS := 28
 const LARGURA_DOS_CREDITOS := 800
 ## A licença das vozes das tropas exige este crédito: ele só sai se as vozes saírem (`arte/sons/gravacoes/0ad/LICENCA.md`).
-const CREDITOS := "Vozes das tropas: jogo 0 A.D., © Wildfire Games, adaptadas. Licença CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0)"
+const CREDITOS := "Vozes das tropas e do herói: jogo 0 A.D., © Wildfire Games, adaptadas. Licença CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0)"
 const MARGEM := 48
 
 var _opcoes: VBoxContainer

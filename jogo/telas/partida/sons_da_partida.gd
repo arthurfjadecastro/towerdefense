@@ -5,7 +5,7 @@ extends Node
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
 ## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
 ## A tropa e o herói têm uma voz ao serem escolhidos e outra ao aceitar a ordem; se a ordem é de atacar, o grito de guerra
-## (pedido do John em 27/12/2026). O herói tem a voz do John; as tropas, as gregas e persas do 0 A.D., cujo crédito está no
+## (pedido do John em 27/12/2026). São as vozes gregas e persas do 0 A.D., cujo crédito está no
 ## menu de pausa (CC BY-SA 3.0). O castelo e as torres soam ao toque, cada um com o seu som.
 
 ## Um efeito começou a tocar.
@@ -33,8 +33,6 @@ const ARQUIVOS := {
 	"pedra_2": preload("res://arte/sons/pedra_2.wav"),
 	"castelo": preload("res://arte/sons/castelo.wav"),
 	"torre": preload("res://arte/sons/torre.wav"),
-	"sim_senhor": preload("res://arte/sons/sim_senhor.wav"),
-	"grito_de_guerra": preload("res://arte/sons/grito_de_guerra.wav"),
 	"voz_sim": preload("res://arte/sons/voz_sim.wav"),
 	"voz_as_ordens": preload("res://arte/sons/voz_as_ordens.wav"),
 	"voz_estou_indo": preload("res://arte/sons/voz_estou_indo.wav"),
@@ -46,9 +44,6 @@ const VOLUME_DA_MUSICA := -15.0
 const VOZES_DO_COMBATE := 8
 const VOZES_DO_CERCO := 3
 const VOZES_DOS_AVISOS := 4
-## A altura da voz do herói, abaixo da voz da tropa: ao ser escolhido e, mais firme, ao aceitar a ordem.
-const ALTURA_DO_HEROI := 0.86
-const ALTURA_DO_HEROI_NA_ORDEM := 0.8
 ## O que toca onde: as vozes do combate, as da catapulta e da pedra dela (que a luta não pode calar), as dos avisos, a do toque, a da fala e a do grito. As três últimas são uma só
 ## cada: o som novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
 enum Grupo { COMBATE, CERCO, AVISO, TOQUE, FALA, GRITO }
@@ -68,12 +63,9 @@ const EFEITOS := {
 	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
 	&"catapulta": {"arquivos": ["catapulta"], "volume": -9.0, "intervalo": 500, "grupo": Grupo.CERCO},
 	&"pedra": {"arquivos": ["pedra_1", "pedra_2"], "volume": -7.0, "intervalo": 300, "grupo": Grupo.CERCO},
-	&"escolhida": {"arquivos": ["voz_sim", "voz_as_ordens"], "volume": -8.0, "intervalo": 250, "grupo": Grupo.FALA},
-	&"heroi_escolhido": {"arquivos": ["sim_senhor"], "volume": -8.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI},
-	&"a_caminho": {"arquivos": ["voz_estou_indo", "voz_em_frente"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
-	&"grito_de_guerra": {"arquivos": ["voz_atacar_grego", "voz_atacar_persa"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
-	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI_NA_ORDEM},
-	&"grito_do_heroi": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
+	&"escolhida": {"arquivos": ["voz_sim", "voz_as_ordens"], "volume": -7.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"a_caminho": {"arquivos": ["voz_estou_indo", "voz_em_frente"], "volume": -7.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"grito_de_guerra": {"arquivos": ["voz_atacar_grego", "voz_atacar_persa"], "volume": -7.0, "intervalo": 250, "grupo": Grupo.GRITO},
 	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 	&"torre": {"arquivos": ["torre"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 }
@@ -193,22 +185,22 @@ func _arquivo_de(nome: StringName, efeito: Dictionary) -> String:
 func _altura_de(efeito: Dictionary) -> float:
 	if efeito["grupo"] in [Grupo.COMBATE, Grupo.CERCO]:
 		return 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
-	return efeito.get("altura", 1.0)
+	return 1.0
 
 
 ## O jogador escolheu uma tropa ou o herói com um toque.
-func responder_a_escolha(tropa: Tropa) -> void:
-	tocar(&"heroi_escolhido" if tropa.e_heroi() else &"escolhida", Time.get_ticks_msec())
+func responder_a_escolha(_tropa: Tropa) -> void:
+	tocar(&"escolhida", Time.get_ticks_msec())
 
 
 ## O jogador mandou uma tropa ou o herói a um ponto, ou juntou duas tropas.
-func responder_a_ordem(tropa: Tropa) -> void:
-	tocar(&"sim_senhor_do_heroi" if tropa.e_heroi() else &"a_caminho", Time.get_ticks_msec())
+func responder_a_ordem(_tropa: Tropa) -> void:
+	tocar(&"a_caminho", Time.get_ticks_msec())
 
 
 ## O jogador mandou uma tropa ou o herói atacar um inimigo.
-func responder_ao_ataque(tropa: Tropa) -> void:
-	tocar(&"grito_do_heroi" if tropa.e_heroi() else &"grito_de_guerra", Time.get_ticks_msec())
+func responder_ao_ataque(_tropa: Tropa) -> void:
+	tocar(&"grito_de_guerra", Time.get_ticks_msec())
 
 
 func responder_ao_castelo() -> void:
