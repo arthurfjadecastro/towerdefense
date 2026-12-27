@@ -113,8 +113,9 @@ func test_o_castelo_e_a_torre_fazem_o_mesmo_som_ao_toque() -> void:
 	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]))
 	assert_eq(ouvidos, [&"castelo", &"torre"] as Array[StringName])
 	assert_eq(SonsDaPartida.EFEITOS[&"torre"]["arquivos"], SonsDaPartida.EFEITOS[&"castelo"]["arquivos"])
+	var agora := Time.get_ticks_msec() + 1000
 	for i in 5:
-		tela._sons.tocar(&"torre", 100000 + i * 200)
+		tela._sons.tocar(&"torre", agora + i * 200)
 	assert_eq(ouvidos.size(), 7, "toques seguidos soam todos")
 
 
