@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Gera a música e os efeitos do jogo por programação (pedido do John em 26/12/2026, #284). De fora só vieram as
-gravações de `gravacoes/` (as lâminas dos golpes e os seis sons que o John escolheu em 27/12/2026): CC0 (domínio público), do pacote npm `game-sound-effects` 0.2.6.
+gravações de `gravacoes/` (as lâminas dos golpes e os seis sons que o John escolheu em 27/12/2026): CC0 (domínio público), do pacote npm `game-sound-effects` 0.2.6;
+e as vozes das tropas, de `gravacoes/0ad/`: CC BY-SA 3.0, da Wildfire Games (ver a `LICENCA.md` de lá).
 
 Uso: python3 arte/sons/gerar_sons.py jogo/arte/sons [nome ...]
 Sem nomes, cria só o que falta; com nomes, refaz esses. Os do jogo o John aprovou de ouvido, e refeitos podem mudar.
@@ -65,7 +66,7 @@ GRAVACOES = Path(__file__).parent / "gravacoes"
 
 def gravacao(nome, velocidade=1.0):
     """Uma gravação de `gravacoes/`, sem o silêncio do começo; `velocidade` acima de 1 deixa mais aguda e curta."""
-    cru = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(GRAVACOES / f"{nome}.mp3"), "-ac", "1", "-ar", str(TAXA), "-f", "f32le", "-"],
+    cru = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(next(GRAVACOES.glob(f"{nome}.*"))), "-ac", "1", "-ar", str(TAXA), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
     s = np.frombuffer(cru, "<f4").astype(float)
     s = s[max(0, np.flatnonzero(np.abs(s) > 0.06 * np.abs(s).max())[0] - 40):]
@@ -146,6 +147,13 @@ SONS = {
     "catapulta": lambda: trecho("doorOpen_2", 0, 0.7, 0.3),
     "pedra_1": lambda: trecho("ground_slam-1"),
     "pedra_2": lambda: trecho("explosionCrunch_000"),
+    # As vozes das tropas, do 0 A.D.: ao serem escolhidas, ao andar e ao atacar.
+    "voz_sim": lambda: trecho("0ad/grego_yes_1"),
+    "voz_as_ordens": lambda: trecho("0ad/persa_by_your_order_1"),
+    "voz_estou_indo": lambda: trecho("0ad/grego_Imcoming_1"),
+    "voz_em_frente": lambda: trecho("0ad/persa_forward_1"),
+    "voz_atacar_grego": lambda: trecho("0ad/grego_attack_10"),
+    "voz_atacar_persa": lambda: trecho("0ad/persa_attack_1"),
     # Toque no castelo, o sino, e nas torres, a aldrava.
     "castelo": lambda: trecho("impactBell_heavy_001"),
     "torre": toque_na_torre,

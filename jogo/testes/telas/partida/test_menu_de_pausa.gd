@@ -55,6 +55,20 @@ func test_o_menu_nasce_escondido() -> void:
 	assert_false(_menu(tela).visible)
 
 
+## A licença das vozes das tropas (CC BY-SA 3.0) exige o crédito à vista no jogo.
+func test_o_menu_traz_o_credito_das_vozes_inteiro_na_tela() -> void:
+	for altura in ALTURAS:
+		var tela := await _montar(altura)
+		_menu(tela).abrir()
+		await wait_process_frames(2)
+		var creditos := tela.get_node("%Creditos") as Label
+		for parte in ["0 A.D.", "Wildfire Games", "CC BY-SA 3.0", "adaptadas"]:
+			assert_string_contains(creditos.text, parte)
+		assert_true(creditos.is_visible_in_tree())
+		assert_true(Rect2(0, 0, 1080, altura).encloses(creditos.get_global_rect()), "em %d" % altura)
+		assert_gte(creditos.get_global_rect().position.y, _botao(tela, "BotaoDesistir").get_global_rect().end.y)
+
+
 func test_o_botao_menu_pausa_e_abre_o_menu_cobrindo_a_tela_inteira() -> void:
 	for altura in ALTURAS:
 		var tela := await _montar(altura)

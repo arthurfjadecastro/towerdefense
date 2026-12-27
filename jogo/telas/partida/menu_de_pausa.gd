@@ -17,6 +17,10 @@ const TAMANHO_DO_BOTAO := 40
 const ALTURA_DO_BOTAO := 140
 const LARGURA_DO_BOTAO := 560
 const SEPARACAO := 32
+const TAMANHO_DOS_CREDITOS := 28
+const LARGURA_DOS_CREDITOS := 800
+## A licença das vozes das tropas exige este crédito: ele só sai se as vozes saírem (`arte/sons/gravacoes/0ad/LICENCA.md`).
+const CREDITOS := "Vozes das tropas: jogo 0 A.D., © Wildfire Games, adaptadas. Licença CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0)"
 const MARGEM := 48
 
 var _opcoes: VBoxContainer
@@ -67,6 +71,10 @@ func montar(dono: Node) -> void:
 	_botao_dos_efeitos = _botao("BotaoEfeitos", "", _opcoes, dono)
 	_botao_dos_efeitos.pressed.connect(_ao_tocar_nos_efeitos)
 	_botao("BotaoDesistir", "Desistir", _opcoes, dono).pressed.connect(_pedir_a_confirmacao)
+	var creditos := _rotulo("Creditos", CREDITOS, TAMANHO_DOS_CREDITOS, _opcoes, dono)
+	creditos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	creditos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	creditos.custom_minimum_size.x = LARGURA_DOS_CREDITOS
 
 	_confirmacao = _bloco(coluna)
 	var pergunta := _rotulo("TextoDaConfirmacao", "Desistir conta como derrota. Sair da fase?",
@@ -151,6 +159,7 @@ func _botao(nome: String, texto: String, pai: Control, dono: Node) -> Button:
 	botao.unique_name_in_owner = true
 	botao.text = texto
 	botao.custom_minimum_size = Vector2(LARGURA_DO_BOTAO, ALTURA_DO_BOTAO)
+	botao.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	botao.add_theme_font_size_override("font_size", TAMANHO_DO_BOTAO)
 	pai.add_child(botao)
 	botao.owner = dono

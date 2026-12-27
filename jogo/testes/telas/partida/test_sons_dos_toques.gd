@@ -1,5 +1,5 @@
 extends "res://testes/apoio/base_de_tela.gd"
-# A tropa mandada para um ponto responde "Sim, senhor!" e, mandada atacar, grita, na voz do John (pedido dele em
+# A tropa e o herói respondem ao toque e à ordem e, mandados atacar, gritam (pedido do John em
 # 27/12/2026). Mudou no mesmo dia, pedido dele ("uma voz ao clicar e outro após a execução do comando"): antes escolher a
 # tropa era calado.
 
@@ -50,10 +50,10 @@ func test_a_tropa_responde_ao_toque_e_de_novo_com_outra_voz_a_ordem() -> void:
 	assert_eq(tela._selecao.tropa, tropa.id)
 	assert_eq(ouvidos, [&"escolhida"] as Array[StringName])
 	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
-	var ao_toque := fala.pitch_scale
+	var ao_toque := fala.stream
 	tela._selecao.ordenar(Vector2(0, -22))
-	assert_eq(ouvidos, [&"escolhida", &"sim_senhor"] as Array[StringName])
-	assert_ne(fala.pitch_scale, ao_toque, "outra voz")
+	assert_eq(ouvidos, [&"escolhida", &"a_caminho"] as Array[StringName])
+	assert_ne(fala.stream, ao_toque, "outra voz")
 
 
 func test_largar_a_tropa_e_calado() -> void:
@@ -82,7 +82,7 @@ func test_juntar_duas_tropas_responde() -> void:
 	tela._process(0.0)
 	tela._selecao.selecionar(tropa.id)
 	tela._selecao.juntar(outra.id)
-	assert_eq(ouvidos, [&"sim_senhor"] as Array[StringName])
+	assert_eq(ouvidos, [&"a_caminho"] as Array[StringName])
 
 
 func test_o_arrasto_ate_o_inimigo_responde_ao_toque_e_grita_no_fim() -> void:
@@ -103,10 +103,10 @@ func test_o_grito_cala_a_resposta_e_a_resposta_nao_corta_o_grito() -> void:
 	var agora := Time.get_ticks_msec() + 1000
 	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
 	var grito: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.GRITO][0]
-	tela._sons.tocar(&"sim_senhor", agora)
+	tela._sons.tocar(&"a_caminho", agora)
 	tela._sons.tocar(&"grito_de_guerra", agora + 100)
 	assert_true(grito.playing and not fala.playing)
-	tela._sons.tocar(&"sim_senhor", agora + 1000)
+	tela._sons.tocar(&"a_caminho", agora + 1000)
 	assert_true(grito.playing and fala.playing)
 
 
@@ -115,8 +115,8 @@ func test_a_resposta_nova_cala_a_anterior_e_o_combate_nao_a_impede() -> void:
 	for i in 20:
 		tela._sons.tocar(&"golpe", 100000 + i * 1000)
 	ouvidos.clear()
-	tela._sons.tocar(&"sim_senhor", 200000)
-	tela._sons.tocar(&"sim_senhor", 201000)
+	tela._sons.tocar(&"a_caminho", 200000)
+	tela._sons.tocar(&"a_caminho", 201000)
 	assert_eq(ouvidos.size(), 2)
 
 
@@ -181,17 +181,19 @@ func test_com_os_efeitos_desligados_ninguem_responde() -> void:
 	assert_eq(ouvidos, [] as Array[StringName])
 
 
-func test_a_tropa_tem_tres_vozes_sorteadas_sem_repetir_a_ultima() -> void:
+## Pedido do John em 27/12/2026: as tropas têm vozes gregas e persas, duas por momento; o herói fica com a voz dele.
+func test_a_tropa_tem_duas_vozes_por_momento_sem_repetir_a_ultima() -> void:
 	var tela := await _montar()
 	var agora := Time.get_ticks_msec() + 1000
-	var ouvidas := {}
-	var ultima := 0.0
-	for i in 60:
-		var nome := &"sim_senhor" if i % 2 == 0 else &"grito_de_guerra"
-		tela._sons.tocar(nome, agora + i * 1000)
-		var grupo := SonsDaPartida.Grupo.FALA if i % 2 == 0 else SonsDaPartida.Grupo.GRITO
-		var altura: float = tela._sons._vozes[grupo][0].pitch_scale
-		assert_ne(altura, ultima)
-		ultima = altura
-		ouvidas[altura] = true
-	assert_eq(ouvidas.size(), 3)
+	var todas := {}
+	for nome: StringName in [&"escolhida", &"a_caminho", &"grito_de_guerra"]:
+		var grupo: SonsDaPartida.Grupo = SonsDaPartida.EFEITOS[nome]["grupo"]
+		var ultima: AudioStream = null
+		for i in 10:
+			tela._sons.tocar(nome, agora + i * 1000)
+			var som: AudioStream = tela._sons._vozes[grupo][0].stream
+			assert_ne(som, ultima)
+			ultima = som
+			todas[som] = true
+	assert_eq(todas.size(), 6)
+	assert_false(todas.has(SonsDaPartida.ARQUIVOS["sim_senhor"]) or todas.has(SonsDaPartida.ARQUIVOS["grito_de_guerra"]))
