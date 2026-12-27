@@ -518,6 +518,10 @@ func _montar_interface() -> void:
 	_pausas.menu.mostrar_o_som(guarda_do_som)
 	_pausas.menu.som_mudou.connect(_sons.aplicar_a_guarda)
 	_pausas.abriu_o_menu.connect(_sons.pausar_a_musica)
+	_selecao.selecionou.connect(_sons.responder_a_escolha)
+	_selecao.vai_atacar.connect(_sons.responder_ao_ataque)
+	_castelo.aberto.connect(_sons.responder_ao_castelo)
+	_torres.aberto.connect(_sons.responder_a_torre)
 
 	_resultado = TelaDeResultado.new()
 	add_child(_resultado)

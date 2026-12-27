@@ -3,7 +3,8 @@ extends Node
 ## O som da batalha (pedido do John em 26/12/2026; escopo D15): a música de base, em volta, e por cima dela os efeitos,
 ## cada um disparado pelo que aconteceu na partida. Só lê a partida. Os arquivos saem de `arte/sons/gerar_sons.py`.
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
-## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
+## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem. O que o jogador toca também
+## responde com som (pedido do John em 27/12/2026): a tropa e o herói falam, o castelo e a torre soam.
 
 ## Um efeito começou a tocar.
 signal tocou(nome: StringName)
@@ -24,25 +25,45 @@ const ARQUIVOS := {
 	"flecha_da_torre": preload("res://arte/sons/flecha_da_torre.wav"),
 	"catapulta": preload("res://arte/sons/catapulta.wav"),
 	"pedra": preload("res://arte/sons/pedra.wav"),
+	"sim_senhor_1": preload("res://arte/sons/sim_senhor_1.wav"),
+	"sim_senhor_2": preload("res://arte/sons/sim_senhor_2.wav"),
+	"sim_senhor_3": preload("res://arte/sons/sim_senhor_3.wav"),
+	"sim_senhor_heroi": preload("res://arte/sons/sim_senhor_heroi.wav"),
+	"grito_1": preload("res://arte/sons/grito_1.wav"),
+	"grito_2": preload("res://arte/sons/grito_2.wav"),
+	"grito_heroi": preload("res://arte/sons/grito_heroi.wav"),
+	"castelo": preload("res://arte/sons/castelo.wav"),
+	"torre": preload("res://arte/sons/torre.wav"),
 }
 const VOLUME_DA_MUSICA := -15.0
 const VOZES_DO_COMBATE := 6
 const VOZES_DOS_AVISOS := 4
+const VOZES_DOS_TOQUES := 2
+## O que toca onde: as vozes do combate e dos avisos, as dos toques e a fala, que é uma só: a nova cala a anterior (o
+## grito de guerra corta o "sim, senhor").
+enum Grupo { COMBATE, AVISO, TOQUE, FALA }
+
 ## A altura do som de combate muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
 ## Por efeito: os arquivos (um sorteado por vez), o volume em dB e os ms até poder repetir. O aviso espera mais do que
 ## dura: assim cada um dos quatro ocupa no máximo uma voz, e nunca corta outro.
 const EFEITOS := {
-	&"onda": {"arquivos": ["onda"], "volume": -6.0, "intervalo": 1500, "aviso": true},
-	&"vida_perdida": {"arquivos": ["vida_perdida"], "volume": -5.0, "intervalo": 1200, "aviso": true},
-	&"chefe": {"arquivos": ["chefe"], "volume": -3.0, "intervalo": 2500, "aviso": true},
-	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "aviso": true},
-	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3"], "volume": -17.0, "intervalo": 170, "aviso": false},
-	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "aviso": false},
-	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "aviso": false},
-	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "aviso": false},
-	&"catapulta": {"arquivos": ["catapulta"], "volume": -13.0, "intervalo": 300, "aviso": false},
-	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "aviso": false},
+	&"onda": {"arquivos": ["onda"], "volume": -6.0, "intervalo": 1500, "grupo": Grupo.AVISO},
+	&"vida_perdida": {"arquivos": ["vida_perdida"], "volume": -5.0, "intervalo": 1200, "grupo": Grupo.AVISO},
+	&"chefe": {"arquivos": ["chefe"], "volume": -3.0, "intervalo": 2500, "grupo": Grupo.AVISO},
+	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "grupo": Grupo.AVISO},
+	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3"], "volume": -17.0, "intervalo": 170, "grupo": Grupo.COMBATE},
+	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "grupo": Grupo.COMBATE},
+	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
+	&"catapulta": {"arquivos": ["catapulta"], "volume": -8.0, "intervalo": 300, "grupo": Grupo.COMBATE},
+	&"pedra": {"arquivos": ["pedra"], "volume": -8.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"sim_senhor": {"arquivos": ["sim_senhor_1", "sim_senhor_2", "sim_senhor_3"], "volume": -6.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor_heroi"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"grito": {"arquivos": ["grito_1", "grito_2"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"grito_do_heroi": {"arquivos": ["grito_heroi"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
+	&"torre": {"arquivos": ["torre"], "volume": -10.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 }
 
 var musica: AudioStreamPlayer
@@ -53,8 +74,8 @@ var _musica_comecou := false
 ## O menu está aberto. Guardado aqui porque a música parada não lembra que estava pausada, e na web ligar e pausar em
 ## seguida não pausa: a música só começa com o menu fechado.
 var _no_menu := false
-var _combate: Array[AudioStreamPlayer] = []
-var _avisos: Array[AudioStreamPlayer] = []
+## Por `Grupo`: as vozes dele.
+var _vozes := {}
 var _livre_em := {}
 var _sorteio := RandomNumberGenerator.new()
 ## O que já foi ouvido: os lançamentos contados e o dano corpo a corpo somado.
@@ -75,8 +96,10 @@ func montar(guarda: GuardaDoSom) -> void:
 	musica.finished.connect(musica.play)
 	musica.volume_db = VOLUME_DA_MUSICA
 	add_child(musica)
-	_criar_vozes(_combate, VOZES_DO_COMBATE)
-	_criar_vozes(_avisos, VOZES_DOS_AVISOS)
+	_criar_vozes(Grupo.COMBATE, VOZES_DO_COMBATE)
+	_criar_vozes(Grupo.AVISO, VOZES_DOS_AVISOS)
+	_criar_vozes(Grupo.TOQUE, VOZES_DOS_TOQUES)
+	_criar_vozes(Grupo.FALA, 1)
 	aplicar_a_guarda()
 
 
@@ -128,16 +151,35 @@ func tocar(nome: StringName, agora: int) -> void:
 	if not _guarda.efeitos or agora < _livre_em.get(nome, 0):
 		return
 	var efeito: Dictionary = EFEITOS[nome]
-	var voz := _voz_livre(_avisos if efeito["aviso"] else _combate)
+	var voz := _voz_para(efeito["grupo"])
 	if voz == null:
 		return
 	_livre_em[nome] = agora + int(efeito["intervalo"])
 	var arquivos: Array = efeito["arquivos"]
 	voz.stream = ARQUIVOS[arquivos[_sorteio.randi() % arquivos.size()]]
 	voz.volume_db = efeito["volume"]
-	voz.pitch_scale = 1.0 if efeito["aviso"] else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	voz.pitch_scale = (1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+			if efeito["grupo"] == Grupo.COMBATE else 1.0)
 	voz.play()
 	tocou.emit(nome)
+
+
+## O jogador escolheu uma tropa ou o herói.
+func responder_a_escolha(tropa: Tropa) -> void:
+	tocar(&"sim_senhor_do_heroi" if tropa.e_heroi() else &"sim_senhor", Time.get_ticks_msec())
+
+
+## O jogador mandou a tropa ou o herói atacar.
+func responder_ao_ataque(tropa: Tropa) -> void:
+	tocar(&"grito_do_heroi" if tropa.e_heroi() else &"grito", Time.get_ticks_msec())
+
+
+func responder_ao_castelo() -> void:
+	tocar(&"castelo", Time.get_ticks_msec())
+
+
+func responder_a_torre() -> void:
+	tocar(&"torre", Time.get_ticks_msec())
 
 
 ## A partida acabou: a música para; o último aviso termina de soar.
@@ -184,20 +226,24 @@ func _e_o_chefe(partida: Partida, id: int) -> bool:
 	return false
 
 
-func _voz_livre(vozes: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
-	for voz in vozes:
-		if not voz.playing:
+## A voz livre do grupo, ou nenhuma. A da fala serve sempre.
+func _voz_para(grupo: Grupo) -> AudioStreamPlayer:
+	for voz: AudioStreamPlayer in _vozes[grupo]:
+		if not voz.playing or grupo == Grupo.FALA:
 			return voz
 	return null
 
 
-func _criar_vozes(vozes: Array[AudioStreamPlayer], quantas: int) -> void:
+func _criar_vozes(grupo: Grupo, quantas: int) -> void:
+	var vozes: Array[AudioStreamPlayer] = []
 	for _i in quantas:
 		var voz := AudioStreamPlayer.new()
 		add_child(voz)
 		vozes.append(voz)
+	_vozes[grupo] = vozes
 
 
 func _calar_os_efeitos() -> void:
-	for voz in _combate + _avisos:
-		voz.stop()
+	for vozes: Array in _vozes.values():
+		for voz: AudioStreamPlayer in vozes:
+			voz.stop()

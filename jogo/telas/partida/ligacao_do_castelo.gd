@@ -5,6 +5,9 @@ extends RefCounted
 ## a partida e a partida não conhece o painel. Também esconde a etiqueta `Castelo` do mapa enquanto o
 ## painel está aberto (#200), por qualquer caminho que o abra ou feche.
 
+## O jogador tocou no castelo e o painel abriu.
+signal aberto
+
 ## Depois de uma compra aceita (a tropa nasce no portão e espera ali): o que fazer em seguida. Vai na
 ## segunda linha do botão Treinar tropa, no lugar do destino (`PainelDoCastelo.DESTINO_DA_TROPA`), por
 ## isso é curto.
@@ -53,6 +56,7 @@ func abrir() -> bool:
 		return false
 	painel.visible = true
 	atualizar()
+	aberto.emit()
 	return true
 
 

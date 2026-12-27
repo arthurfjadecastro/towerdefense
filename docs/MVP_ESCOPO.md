@@ -98,7 +98,7 @@ Referências ao GDD v0.11 (D12).
 | D12 | Marcos 2 e 3 pelo GDD v0.11 | Herói, retrato no HUD e Favor passam do Marco 3 para o Marco 2, junto com catapulta, chefe Aquiles e cartas novas; venda de torre no Marco 3 (#271, #281) | ✅ John, 2026-12-15 (refinamento do Marco 2) |
 | D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 70 com a tecnologia de cada era (300 e 500 de Ouro) | ✅ John, 2026-12-26 (#284) |
 | D14 | Vantagem entre tropas entra no MVP | +50% de ataque contra quem se vence e −40% contra quem vence, dos dois lados; fora Heitor, Aquiles e torres | ✅ John, 2026-12-26 (#284) |
-| D15 | Som entra no MVP, em pacote pequeno | Música de base da batalha e efeitos separados (avisos e combate), cada um com o seu botão; sons dos botões e música do menu seguem fora | ✅ John, 2026-12-26 (#284) |
+| D15 | Som entra no MVP, em pacote pequeno | Música de base da batalha e efeitos separados (avisos, combate e, desde 27/12/2026, a voz das tropas e o som dos toques no castelo e nas torres), cada um com o seu botão; sons dos botões e música do menu seguem fora | ✅ John, 2026-12-26 (#284) |
 
 Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 
