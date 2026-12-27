@@ -92,18 +92,31 @@ func _unidades_da_juncao(tropa: Tropa, destino: Tropa) -> int:
 	return total
 
 
+## A tropa vai se juntar a outra que está fora, num contra-ataque.
+func _espera_o_destino(tropa: Tropa) -> bool:
+	var destino := por_id(tropa.juntar_com)
+	return destino != null and destino.ponto_de_volta != null
+
+
+## Onde a tropa defende: o ponto de volta, se ela saiu num contra-ataque.
+func _posto(tropa: Tropa) -> Posicao:
+	return tropa.ponto_de_volta if tropa.ponto_de_volta != null else tropa.ponto_de_defesa
+
+
 ## Junção (#264): manda a tropa `id_da_tropa` para o ponto do `id_do_destino` e guarda com quem ela vai se
-## juntar. Conta como ordem de movimento. Devolve uma `Recusa`.
+## juntar. Com o destino num contra-ataque, ela vai para o posto dele e o espera voltar (pedido do John em
+## 27/12/2026): antes ia para o lugar da luta e podia acabar sozinha ali. Conta como ordem de movimento. Devolve uma `Recusa`.
 func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 	var recusa := recusa_de_juntar(id_da_tropa, id_do_destino)
 	if recusa != Recusa.NENHUMA:
 		return recusa
 	var tropa := por_id(id_da_tropa)
 	var destino := por_id(id_do_destino)
-	definir_ponto(tropa, destino.ponto_de_defesa)
+	definir_ponto(tropa, _posto(destino))
 	# A vaga do próprio destino, não uma livre ao lado: a origem anda direto até ele (sem o desvio
 	# lateral que o John viu em 13/12/2026) e some ao chegar.
-	tropa.vaga = destino.vaga
+	if no_mesmo_ponto(destino.ponto_de_defesa, _posto(destino)):
+		tropa.vaga = destino.vaga
 	tropa.alvo_da_ordem = 0
 	tropa.juntar_com = destino.id
 	tropa.ponto_de_volta = null
@@ -112,17 +125,24 @@ func juntar(id_da_tropa: int, id_do_destino: int) -> StringName:
 
 
 ## No começo do passo: cada tropa que chegou ao ponto do destino da junção passa as unidades para ele e
-## sai de campo (avisa com `TROPA_JUNTADA`). Destino morto, fora de campo ou fora daquele ponto (mandado
-## para outro, em marcha): a junção se desfaz e ela fica como está.
+## sai de campo (avisa com `TROPA_JUNTADA`). Destino morto, fora de campo ou mandado para outro ponto: a junção se
+## desfaz e ela fica como está. Destino que saiu dali num contra-ataque: ela o espera voltar.
 func juntar_as_que_chegaram() -> void:
 	var juntadas: Array[Tropa] = []
 	for tropa in em_campo:
 		if tropa.juntar_com == 0 or tropa.unidades.is_empty() or not esta_no_ponto(tropa):
 			continue
+		# Esperava o destino e saiu ela mesma num contra-ataque: a junção fica para a volta.
+		if not no_mesmo_ponto(tropa.ponto_de_defesa, _posto(tropa)):
+			continue
 		var destino := por_id(tropa.juntar_com)
 		if (destino == null or destino.unidades.is_empty() or destino.juntar_com != 0
-				or not esta_no_ponto(destino) or not no_mesmo_ponto(destino.ponto_de_defesa, tropa.ponto_de_defesa)):
+				or not no_mesmo_ponto(_posto(destino), tropa.ponto_de_defesa)):
 			tropa.juntar_com = 0
+			continue
+		if not esta_no_ponto(destino) or not no_mesmo_ponto(destino.ponto_de_defesa, tropa.ponto_de_defesa):
+			if destino.ponto_de_volta == null:
+				tropa.juntar_com = 0
 			continue
 		for unidade in tropa.unidades:
 			unidade.tropa = destino.id
@@ -154,7 +174,8 @@ func atacar(id_da_tropa: int, inimigo: Inimigo) -> StringName:
 ## rota, pedido do John, 21/12/2026: "se uma unidade é acionada no contra-ataque, todos devem ir juntos e depois
 ## voltar"): atingida uma `unidade` de longe pelo arqueiro `atirador`, a tropa dela sai inteira, na hora, até
 ## onde ele está (ele para para atirar), e guarda o ponto para onde volta (`Tropa.ponto_de_volta`). Não é
-## ordem do jogador e não conta no registro. Não sai: a tropa em marcha ou com junção pendente, a que já saiu
+## ordem do jogador e não conta no registro. Não sai: a tropa em marcha ou com junção pendente (a não ser que
+## espere no posto a volta do destino), a que já saiu
 ## atrás de outro (o primeiro vale até acabar), a sem corpo a corpo vivo que bloqueie e a que tem unidade em
 ## luta corpo a corpo (a defesa vem primeiro). A `unidade` atingida tem de estar viva, mas pode ser um
 ## arqueiro da tropa. Parada numa rota, só contra o arqueiro perseguível (`vale_perseguir`: na mesma rota,
@@ -168,7 +189,7 @@ func contra_atacar(unidade: Unidade, atirador: Inimigo) -> bool:
 	var tropa := por_id(unidade.tropa)
 	if tropa == null or unidade.vida <= 0.0:
 		return false
-	if tropa.juntar_com != 0 or tropa.ponto_de_volta != null or not esta_no_ponto(tropa):
+	if (tropa.juntar_com != 0 and not _espera_o_destino(tropa)) or tropa.ponto_de_volta != null or not esta_no_ponto(tropa):
 		return false
 	var no_castelo := tropa.ponto_de_defesa.esta_no_castelo()
 	if no_castelo:
@@ -313,7 +334,7 @@ static func _mesma_posicao(a: Posicao, b: Posicao) -> bool:
 ## desde 26/12/2026 (pedido do John), a até `ALCANCE_FORA_DA_ROTA` u desse ponto, a pé. Fora disso a perseguição
 ## acaba e a tropa volta.
 func vale_perseguir(tropa: Tropa, inimigo: Inimigo) -> bool:
-	var ponto := tropa.ponto_de_volta if tropa.ponto_de_volta != null else tropa.ponto_de_defesa
+	var ponto := _posto(tropa)
 	if ponto.esta_no_castelo() or inimigo.fora_da_rota:
 		return false
 	if inimigo.rota == ponto.rota and inimigo.s <= _mapa.rotas[ponto.rota].comprimento:
@@ -469,14 +490,15 @@ func por_id(id: int) -> Tropa:
 
 ## Dá um ponto de defesa à tropa e escolhe a vaga dela nesse ponto: a menor livre, e que cabe ali
 ## (`_vaga_cabe`), entre as tropas que defendem o mesmo ponto. As outras não trocam de vaga. Quem continua no mesmo
-## ponto fica com a vaga, a não ser que outra tropa já a ocupe (a recém-criada, por exemplo).
+## ponto fica com a vaga, a não ser que outra tropa já a ocupe (a recém-criada, por exemplo). Quem espera para se
+## juntar a ela não ocupa vaga.
 func definir_ponto(tropa: Tropa, ponto: Posicao) -> void:
 	var mesmo_ponto := no_mesmo_ponto(tropa.ponto_de_defesa, ponto)
 	tropa.ponto_de_defesa = ponto.copia()
 	var ocupadas: Dictionary = {}
 	var vizinhas: Array[Tropa] = []
 	for outra in em_campo:
-		if outra != tropa and no_mesmo_ponto(outra.ponto_de_defesa, ponto):
+		if outra != tropa and outra.juntar_com != tropa.id and no_mesmo_ponto(outra.ponto_de_defesa, ponto):
 			ocupadas[outra.vaga] = true
 			vizinhas.append(outra)
 	if not mesmo_ponto or ocupadas.has(tropa.vaga) or not _vaga_cabe(tropa, ponto, tropa.vaga) \
