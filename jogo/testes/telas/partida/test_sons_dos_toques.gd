@@ -51,7 +51,10 @@ func test_a_tropa_responde_uma_vez_e_grita_ao_atacar_pelo_toque() -> void:
 	tela.tocar_no_mapa(alvo)
 	assert_eq(ouvidos, [&"sim_senhor", &"grito"] as Array[StringName])
 	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
-	assert_true(fala.stream in [SonsDaPartida.ARQUIVOS["grito_1"], SonsDaPartida.ARQUIVOS["grito_2"]], "o grito corta a resposta")
+	var grito: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.GRITO][0]
+	assert_true(grito.playing and not fala.playing, "o grito corta a resposta")
+	tela._sons.tocar(&"sim_senhor", Time.get_ticks_msec() + 1000)
+	assert_true(grito.playing and fala.playing, "escolher outra tropa não corta o grito")
 
 
 func test_o_arrasto_responde_uma_vez_e_grita_ao_soltar_no_inimigo() -> void:
@@ -98,6 +101,20 @@ func test_o_castelo_e_a_torre_soam_ao_toque() -> void:
 	tela._paineis.fechar()
 	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]))
 	assert_eq(ouvidos, [&"castelo", &"torre"] as Array[StringName])
+
+
+func test_a_torre_soa_como_o_castelo() -> void:
+	assert_eq(SonsDaPartida.EFEITOS[&"torre"]["arquivos"], SonsDaPartida.EFEITOS[&"castelo"]["arquivos"])
+
+
+func test_muitas_catapultas_nao_calam_as_espadas() -> void:
+	var tela := await _montar()
+	for i in 12:
+		tela._sons.tocar(&"catapulta", 100000 + i * 1000)
+		tela._sons.tocar(&"pedra", 100000 + i * 1000)
+	ouvidos.clear()
+	tela._sons.tocar(&"golpe", 200000)
+	assert_eq(ouvidos, [&"golpe"] as Array[StringName])
 
 
 func test_com_os_efeitos_desligados_ninguem_responde() -> void:

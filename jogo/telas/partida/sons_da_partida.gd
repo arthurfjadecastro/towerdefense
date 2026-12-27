@@ -33,15 +33,15 @@ const ARQUIVOS := {
 	"grito_2": preload("res://arte/sons/grito_2.wav"),
 	"grito_heroi": preload("res://arte/sons/grito_heroi.wav"),
 	"castelo": preload("res://arte/sons/castelo.wav"),
-	"torre": preload("res://arte/sons/torre.wav"),
 }
 const VOLUME_DA_MUSICA := -15.0
 const VOZES_DO_COMBATE := 6
+const VOZES_DAS_CATAPULTAS := 5
 const VOZES_DOS_AVISOS := 4
 const VOZES_DOS_TOQUES := 2
-## O que toca onde: as vozes do combate e dos avisos, as dos toques e a fala, que é uma só: a nova cala a anterior (o
-## grito de guerra corta o "sim, senhor").
-enum Grupo { COMBATE, AVISO, TOQUE, FALA }
+## O que toca onde. A catapulta e as pedras, que duram mais, não tiram a vez das espadas e flechas. A fala e o grito têm
+## uma voz cada: o novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
+enum Grupo { COMBATE, CATAPULTA, AVISO, TOQUE, FALA, GRITO }
 
 ## A altura do som de combate muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
@@ -56,14 +56,14 @@ const EFEITOS := {
 	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "grupo": Grupo.COMBATE},
 	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "grupo": Grupo.COMBATE},
 	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
-	&"catapulta": {"arquivos": ["catapulta"], "volume": -8.0, "intervalo": 300, "grupo": Grupo.COMBATE},
-	&"pedra": {"arquivos": ["pedra"], "volume": -8.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"catapulta": {"arquivos": ["catapulta"], "volume": -8.0, "intervalo": 300, "grupo": Grupo.CATAPULTA},
+	&"pedra": {"arquivos": ["pedra"], "volume": -8.0, "intervalo": 300, "grupo": Grupo.CATAPULTA},
 	&"sim_senhor": {"arquivos": ["sim_senhor_1", "sim_senhor_2", "sim_senhor_3"], "volume": -6.0, "intervalo": 250, "grupo": Grupo.FALA},
 	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor_heroi"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
-	&"grito": {"arquivos": ["grito_1", "grito_2"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
-	&"grito_do_heroi": {"arquivos": ["grito_heroi"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
+	&"grito": {"arquivos": ["grito_1", "grito_2"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
+	&"grito_do_heroi": {"arquivos": ["grito_heroi"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
 	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
-	&"torre": {"arquivos": ["torre"], "volume": -10.0, "intervalo": 150, "grupo": Grupo.TOQUE},
+	&"torre": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 }
 
 var musica: AudioStreamPlayer
@@ -99,7 +99,9 @@ func montar(guarda: GuardaDoSom) -> void:
 	_criar_vozes(Grupo.COMBATE, VOZES_DO_COMBATE)
 	_criar_vozes(Grupo.AVISO, VOZES_DOS_AVISOS)
 	_criar_vozes(Grupo.TOQUE, VOZES_DOS_TOQUES)
+	_criar_vozes(Grupo.CATAPULTA, VOZES_DAS_CATAPULTAS)
 	_criar_vozes(Grupo.FALA, 1)
+	_criar_vozes(Grupo.GRITO, 1)
 	aplicar_a_guarda()
 
 
@@ -159,7 +161,9 @@ func tocar(nome: StringName, agora: int) -> void:
 	voz.stream = ARQUIVOS[arquivos[_sorteio.randi() % arquivos.size()]]
 	voz.volume_db = efeito["volume"]
 	voz.pitch_scale = (1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
-			if efeito["grupo"] == Grupo.COMBATE else 1.0)
+			if efeito["grupo"] in [Grupo.COMBATE, Grupo.CATAPULTA] else 1.0)
+	if efeito["grupo"] == Grupo.GRITO:
+		_vozes[Grupo.FALA][0].stop()
 	voz.play()
 	tocou.emit(nome)
 
@@ -226,10 +230,10 @@ func _e_o_chefe(partida: Partida, id: int) -> bool:
 	return false
 
 
-## A voz livre do grupo, ou nenhuma. A da fala serve sempre.
+## A voz livre do grupo, ou nenhuma. A da fala e a do grito servem sempre.
 func _voz_para(grupo: Grupo) -> AudioStreamPlayer:
 	for voz: AudioStreamPlayer in _vozes[grupo]:
-		if not voz.playing or grupo == Grupo.FALA:
+		if not voz.playing or grupo in [Grupo.FALA, Grupo.GRITO]:
 			return voz
 	return null
 
