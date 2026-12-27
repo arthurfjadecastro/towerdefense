@@ -590,7 +590,8 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 
 - Ondas por fase: de 10 a 15, conforme a dificuldade. A fase do MVP tem 10, em 10 a 11 minutos (10 ondas de 60 segundos, mais a preparação antes da primeira). Regras do sinalizador e da antecipação na seção 4.1.
 - Ondas em blocos: em cada rota, os inimigos de todos os grupos da onda entram numa fila misturada, cortada em blocos de até 5, que entram em intervalos iguais. Cada bloco anda na velocidade do inimigo mais lento dele.
-- A praia tem 537 inimigos, de 30 a 69 por onda.
+- A praia tem 832 inimigos, de 30 a 141 por onda (a 10ª com Aquiles).
+- Reta final da praia (decisão do John em 27/12/2026, para o fim deixar de ser fácil): a partir da 8ª onda não vem mais inimigo de nível 1; as ondas 8, 9 e 10 têm 110, 125 e 140 inimigos, divididos por igual nas três rotas, além de Aquiles na 10ª. As ondas também vêm mais juntas: a 9ª começa 45 segundos depois da 8ª, e a 10ª, 40 segundos depois da 9ª; as outras, a 50 segundos. Cada onda pode ter duração própria nos dados da fase.
 - A cada onda sobem a quantidade e a força (10.2). As primeiras ondas são mais leves, para o jogador juntar recurso, e os tipos de inimigo entram aos poucos, para apresentar o jogo.
 - A fase pode alterar a ordem das ondas; os tipos de inimigo da fase não mudam. As ondas podem chegar por rotas diferentes em momentos diferentes.
 - Fase da praia: ensina as ondas e as rotas se abrindo aos poucos. Começa com uma rota e abre as outras, até as três, ao longo das ondas.

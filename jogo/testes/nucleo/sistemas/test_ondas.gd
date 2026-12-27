@@ -650,3 +650,45 @@ func test_blocos_de_ate_5_entram_numa_fileira_so() -> void:
 	var o := _ondas([Fabrica.onda([Fabrica.grupo(arqueiro, 2, 0), Fabrica.grupo(inimigo, 3, 0)])])
 	o.iniciar_proxima(0)
 	assert_eq(o.entradas_de(0).size(), 5)
+
+
+# --- A duração própria da onda (pedido do John, 27/12/2026: ondas finais mais juntas) ---
+
+
+## A onda A dura 5 s (100 passos) na fase de espera 10 s (200 passos).
+func _com_a_onda_a_curta() -> Ondas:
+	onda_a.duracao = 5.0
+	return _ondas([onda_a, onda_b, Fabrica.onda_a(inimigo)])
+
+
+func test_a_onda_com_duracao_propria_chama_a_seguinte_mais_cedo() -> void:
+	var o := _com_a_onda_a_curta()
+	o.iniciar_proxima(100)
+	assert_eq(o.passos_para_a_proxima(100), 100)
+	o.entradas_do_passo(199)
+	assert_eq(o.iniciadas, 1)
+	o.entradas_do_passo(200)
+	assert_eq(o.iniciadas, 2)
+	assert_eq(o.passos_para_a_proxima(200), 200, "a onda B, sem duração própria, usa a espera da fase")
+
+
+func test_os_blocos_da_onda_com_duracao_propria_entram_dentro_dela() -> void:
+	var onda := Fabrica.onda([Fabrica.grupo(inimigo, 10, 0)])
+	onda.duracao = 5.0
+	var o := _ondas([onda])
+	o.iniciar_proxima(0)
+	assert_eq(o.entradas_de(49).size(), 5, "o primeiro bloco")
+	assert_eq(o.entradas_de(50).size(), 5, "o segundo, na metade dos 5 s")
+
+
+func test_a_janela_de_antecipar_nao_passa_da_duracao_da_onda() -> void:
+	onda_a.duracao = 5.0
+	var fase := Fabrica.fase_com_ondas([onda_a, onda_b], 10.0)
+	fase.janela_de_antecipacao = 8.0
+	var o := Ondas.new(fase, Economia.new(0, 0), Fabrica.registro(), Fabrica.eventos())
+	o.iniciar_proxima(0)
+	assert_eq(o.passos_da_janela(), 100, "a onda A inteira")
+	assert_eq(o.passos_da_espera(), 100)
+	o.iniciar_proxima(100)
+	assert_eq(o.passos_da_janela(), 160)
+	assert_eq(o.passos_da_espera(), 200)

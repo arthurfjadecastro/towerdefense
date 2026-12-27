@@ -106,7 +106,7 @@ func _refazer(proxima: FichaOnda) -> void:
 ## `Iniciar` antes da primeira onda, com o anel cheio, ou os segundos que faltam e o anel que se esvazia.
 func _atualizar_textos() -> void:
 	var passos := _partida.ondas.passos_para_a_proxima(_partida.relogio.passo)
-	var janela := minf(_partida.fase.janela_de_antecipacao, _partida.fase.espera_entre_ondas) * Relogio.PASSOS_POR_SEGUNDO
+	var janela := float(_partida.ondas.passos_da_janela())
 	for botao: ChamadorDaOnda in get_children():
 		botao.encher(1.0 if passos < 0 else passos / maxf(janela, 1.0))
 	var segundos := -1 if passos < 0 else ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)

@@ -130,6 +130,11 @@ extends Resource
 @export var presets: Array[FichaPreset]
 
 
+## Segundos do começo da onda até o começo da seguinte: a duração da própria onda ou, sem ela, a espera da fase.
+func duracao_da_onda(onda: FichaOnda) -> float:
+	return onda.duracao if onda != null and onda.duracao > 0.0 else espera_entre_ondas
+
+
 ## Uma mensagem por problema nas ondas; vazio quando estão certas (#207). Os problemas do mapa são do
 ## `Mapa.problemas()`.
 func problemas() -> PackedStringArray:

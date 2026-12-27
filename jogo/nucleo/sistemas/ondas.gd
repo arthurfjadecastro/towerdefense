@@ -9,9 +9,6 @@ var iniciadas := 0
 
 var _fase: FichaFase
 var _fichas: Array[FichaOnda]
-var _espera: int
-## A janela em passos, nunca maior que a espera: com janela maior a espera inteira é a janela.
-var _janela: int
 var _inicio_da_ultima := 0
 var _inicio_da_primeira := -1
 ## As entradas marcadas, sempre na ordem de entrada (`EntradaDeOnda.vem_antes_de`): as devidas num
@@ -22,13 +19,10 @@ var _registro: Registro
 var _eventos: Eventos
 
 
-## As ondas e a espera entre elas vêm da fase. A janela de antecipação nunca passa da espera [C]:
-## com janela maior, fica sempre aberta e o extra é máximo no começo da espera.
+## As ondas e a espera entre elas vêm da fase.
 func _init(fase: FichaFase, economia: Economia, registro: Registro, eventos: Eventos) -> void:
 	_fase = fase
 	_fichas = fase.ondas
-	_espera = Relogio.passos_de(fase.espera_entre_ondas)
-	_janela = mini(Relogio.passos_de(fase.janela_de_antecipacao), _espera)
 	_economia = economia
 	_registro = registro
 	_eventos = eventos
@@ -58,16 +52,28 @@ func inicio_da_primeira() -> int:
 	return _inicio_da_primeira
 
 
+## Passos entre o começo da onda atual e o da próxima (`FichaFase.duracao_da_onda`).
+func passos_da_espera() -> int:
+	var atual: FichaOnda = _fichas[iniciadas - 1] if ja_comecou() else null
+	return Relogio.passos_de(_fase.duracao_da_onda(atual))
+
+
+## A janela de antecipação em passos. Nunca passa da espera [C]: com janela maior, fica sempre aberta e o
+## extra é máximo no começo da espera.
+func passos_da_janela() -> int:
+	return mini(Relogio.passos_de(_fase.janela_de_antecipacao), passos_da_espera())
+
+
 ## Passos até a próxima onda começar sozinha. -1 antes da primeira (que só começa por
 ## comando) e quando não há próxima.
 func passos_para_a_proxima(passo: int) -> int:
 	if not ja_comecou() or not ha_proxima():
 		return -1
-	return maxi(0, _inicio_da_ultima + _espera - passo)
+	return maxi(0, _inicio_da_ultima + passos_da_espera() - passo)
 
 
 ## Começa a próxima onda neste passo e marca as entradas dela: em blocos (`BlocosDaOnda`), com os
-## blocos de cada rota em intervalos iguais ao longo da espera entre ondas, também na última onda e
+## blocos de cada rota em intervalos iguais ao longo da duração da onda, também na última e
 ## na antecipada (#207). Um bloco pode misturar grupos da rota; cada entrada leva a velocidade do
 ## bloco, a do mais lento dele (decisão #240, opção C). O bloco é um pelotão em falange (pedido do
 ## John em 18/12/2026): em fileiras de `unidades_por_fileira`, a frente corpo a corpo, os arqueiros
@@ -78,7 +84,7 @@ func iniciar_proxima(passo: int) -> void:
 		return
 	var numero := iniciadas + 1
 	var onda := _fichas[iniciadas]
-	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.espera_entre_ondas)
+	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.duracao_da_onda(onda))
 	for b in blocos.size():
 		var bloco := blocos[b]
 		var do_bloco: Array[EntradaDeOnda] = []
@@ -160,12 +166,13 @@ func recusa_de_antecipar(passo: int) -> StringName:
 func premio_de_antecipar(passo: int) -> Premio:
 	if recusa_de_antecipar(passo) != Recusa.NENHUMA:
 		return Premio.new()
-	return Premio.de_antecipar(_fase, proxima(), passos_para_a_proxima(passo), _janela)
+	return Premio.de_antecipar(_fase, proxima(), passos_para_a_proxima(passo), passos_da_janela())
 
 
 ## Janela 0 nunca abre: a onda começa no passo em que a contagem zera, sem nada a antecipar.
 func _na_janela(passo: int) -> bool:
-	return _janela > 0 and ja_comecou() and ha_proxima() and passos_para_a_proxima(passo) <= _janela
+	var janela := passos_da_janela()
+	return janela > 0 and ja_comecou() and ha_proxima() and passos_para_a_proxima(passo) <= janela
 
 
 ## Começa já a próxima onda, somando com as que estão em campo (GDD §3.1), e paga o prêmio.

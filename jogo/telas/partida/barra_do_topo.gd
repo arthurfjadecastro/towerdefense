@@ -246,7 +246,7 @@ func atualizar(partida: Partida) -> void:
 	if comecou == 1 and ondas.ha_proxima():
 		var passos := ondas.passos_para_a_proxima(partida.relogio.passo)
 		segundos = ceili(float(passos) / Relogio.PASSOS_POR_SEGUNDO)
-		contagem.encher(1.0 - float(passos) / maxf(1.0, Relogio.passos_de(partida.fase.espera_entre_ondas)))
+		contagem.encher(1.0 - float(passos) / maxf(1.0, ondas.passos_da_espera()))
 	if comecou != _onda_comecou or iniciadas != _onda_iniciadas or segundos != _onda_segundos:
 		_onda_comecou = comecou
 		_onda_iniciadas = iniciadas

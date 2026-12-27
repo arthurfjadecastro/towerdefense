@@ -3,6 +3,9 @@ extends Resource
 ## Uma onda de inimigos: os grupos que a formam (GDD §12).
 
 @export var grupos: Array[FichaGrupoDeOnda]
+## Quantos segundos a onda dura até a seguinte começar; os blocos dela entram dentro desse tempo. 0: a
+## `FichaFase.espera_entre_ondas` (pedido do John, 27/12/2026: as ondas finais vêm mais juntas).
+@export var duracao: float = 0.0
 
 
 ## Soma de quantidade × pontos do inimigo: o orçamento da onda (GDD §12).
