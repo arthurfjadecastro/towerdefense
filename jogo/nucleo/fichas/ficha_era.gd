@@ -6,6 +6,9 @@ extends Resource
 @export var nome: String
 ## Ouro pago no toque para chegar a esta era a partir da anterior.
 @export var custo_ouro: int
+## Quantos inimigos abatidos, somados desde o começo da partida, a era pede além do Ouro (pedido do John em
+## 27/12/2026). 0: só o Ouro.
+@export var abates_para_evoluir: int = 0
 ## Duração da obra: a era só vale no fim dela; o jogo segue enquanto isso.
 @export var segundos_da_obra: float
 ## A tecnologia do teto de tropas desta era (pedido do John em 26/12/2026, GDD §6.6): quantas unidades cabem em

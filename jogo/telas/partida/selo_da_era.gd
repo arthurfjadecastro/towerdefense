@@ -4,7 +4,8 @@ extends Control
 ## direito, espelho do retrato do herói (`RetratoDoHeroi`), com o castelo da próxima era, a seta dourada
 ## subindo, o número da era no canto e o custo embaixo. Um toque evolui a era sem abrir o castelo. Sem
 ## Ouro, o aro e o custo ficam vermelhos, o cadeado entra no lugar da seta e o toque não faz nada (como o
-## resto da recusa: pausa, partida encerrada). Na obra, o aro enche e o custo vira a contagem. Na era
+## resto da recusa: pausa, partida encerrada). Faltando abates para a era (pedido do
+## John em 27/12/2026), o custo vira a contagem ("72/100"), o aro enche com ela e fica o cadeado. Na obra, o aro enche e o custo vira a contagem. Na era
 ## máxima, numa fase sem eras e com um painel de baixo aberto, sai da tela. Só mostra e repassa: quem
 ## evolui é `Partida.evoluir_era`.
 
@@ -14,6 +15,8 @@ const ESPESSURA_DO_ARO := 6.0
 const FOLGA := 6.0
 const ALTURA_DO_CUSTO := 44.0
 const TAMANHO_DO_CUSTO := 28
+## A contagem dos abates ("278/300") é mais larga que o preço.
+const TAMANHO_DA_CONTAGEM := 24
 ## A moeda à esquerda do preço; some durante a obra, quando o rótulo mostra os segundos.
 const LADO_DA_MOEDA := 24.0
 const TAMANHO_DO_NUMERO := 24
@@ -53,6 +56,8 @@ var _aro := COR_DO_ARO
 var _arte: Texture2D
 var _com_seta := true
 var _fracao := -1.0
+## A barra de abates da próxima era, de 0 a 1 (1: cheia, ou a era não pede).
+var _abates := 1.0
 var _visto: Array = []
 
 
@@ -125,7 +130,8 @@ func atualizar(com_painel_aberto: bool) -> void:
 		return
 	var recusa := _partida.recusa_de_evoluir_era()
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
-	var visto := [proxima, em_obra, recusa, segundos, castelo.passos_da_obra, artes_das_eras.size()]
+	var falta := castelo.abates_que_faltam() if em_obra == 0 else 0
+	var visto := [falta, proxima, em_obra, recusa, segundos, castelo.passos_da_obra, artes_das_eras.size()]
 	if visto == _visto:
 		return
 	_visto = visto
@@ -136,6 +142,11 @@ func atualizar(com_painel_aberto: bool) -> void:
 		_mostrar_a_moeda(false)
 		var total := Relogio.passos_de(eras[em_obra - 1].segundos_da_obra)
 		_fracao = 1.0 - castelo.passos_da_obra / float(maxi(total, 1))
+	elif falta > 0:
+		var meta := eras[proxima - 1].abates_para_evoluir
+		custo.text = "%d/%d" % [meta - falta, meta]
+		_mostrar_a_moeda(false)
+		_fracao = -1.0
 	else:
 		custo.text = str(eras[proxima - 1].custo_ouro)
 		_mostrar_a_moeda(true)
@@ -149,7 +160,9 @@ func atualizar(com_painel_aberto: bool) -> void:
 		_aro = COR_DO_ARO
 	else:
 		_aro = COR_APAGADA
-	_com_seta = not sem_ouro and em_obra == 0
+	_abates = castelo.fracao_dos_abates() if em_obra == 0 else 1.0
+	custo.add_theme_font_size_override("font_size", TAMANHO_DA_CONTAGEM if falta > 0 else TAMANHO_DO_CUSTO)
+	_com_seta = not sem_ouro and falta == 0 and em_obra == 0
 	_arte = artes_das_eras[proxima - 1] if proxima <= artes_das_eras.size() else null
 	queue_redraw()
 
@@ -174,6 +187,10 @@ func _draw() -> void:
 		draw_arc(centro, meio_do_aro, 0.0, TAU, SEGMENTOS, COR_DA_OBRA_VAZIA, ESPESSURA_DO_ARO, true)
 		if _fracao > 0.0:
 			draw_arc(centro, meio_do_aro, -PI / 2.0, -PI / 2.0 + TAU * _fracao, SEGMENTOS, _aro, ESPESSURA_DO_ARO, true)
+	elif _abates < 1.0:
+		draw_arc(centro, meio_do_aro, 0.0, TAU, SEGMENTOS, COR_DA_OBRA_VAZIA, ESPESSURA_DO_ARO, true)
+		if _abates > 0.0:
+			draw_arc(centro, meio_do_aro, -PI / 2.0, -PI / 2.0 + TAU * _abates, SEGMENTOS, COR_DO_ARO, ESPESSURA_DO_ARO, true)
 	else:
 		draw_arc(centro, meio_do_aro, 0.0, TAU, SEGMENTOS, _aro, ESPESSURA_DO_ARO, true)
 
@@ -202,6 +219,10 @@ func seta_no_desenho() -> bool:
 
 func arte_no_desenho() -> Texture2D:
 	return _arte
+
+
+func fracao_dos_abates() -> float:
+	return _abates
 
 
 ## A parte da obra já feita (0 a 1); -1 sem obra.

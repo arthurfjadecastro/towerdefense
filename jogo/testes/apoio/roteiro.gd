@@ -64,8 +64,6 @@ static func _executar(p: Partida, comando: Comando, ficha_de: Callable) -> Strin
 			return p.ampliar_teto_de_tropas()
 		&"evoluir_tropa":
 			return p.evoluir_tropa(ficha_de.call(d["unidade"]))
-		&"reviver_heroi":
-			return p.reviver_heroi()
 		&"desistir":
 			return p.desistir()
 	return &"comando_desconhecido"

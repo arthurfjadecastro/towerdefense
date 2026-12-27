@@ -1,7 +1,7 @@
 extends GutTest
 # O herói e o Favor (#277, GDD v0.11; desenho confirmado pelo John em 16/12/2026). O herói (Heitor) entra
 # no começo da partida, sozinho numa tropa parada no portão, e se comanda como uma tropa; não se junta
-# com outra nem evolui com a linha. Ao cair, espera `segundos_para_reviver` e então volta ao portão
+# com outra nem evolui com a linha. Ao cair, espera `segundos_para_reviver` e então volta sozinho ao portão
 # pagando `favor_para_reviver` de Favor. O Favor começa em `favor_inicial` e rende
 # `renda_de_favor_por_segundo` a partir do começo da primeira onda, como a Comida e o Ouro.
 # Fase de teste com o herói da `Fabrica`: vida 600, ataque 45, defesa 35, bloqueia 1; Favor 100, +1 por
@@ -69,7 +69,7 @@ func test_fase_sem_heroi_nao_tem_heroi() -> void:
 	assert_eq(sem.tropas.em_campo.size(), 0)
 	assert_eq(sem.heroi.estado, Heroi.Estado.SEM_HEROI)
 	assert_null(sem.heroi.tropa())
-	assert_eq(sem.reviver_heroi(), Recusa.SEM_HEROI)
+	assert_eq(sem.heroi.recusa_de_reviver(), Recusa.SEM_HEROI)
 
 
 func test_o_heroi_se_move_como_tropa() -> void:
@@ -161,27 +161,20 @@ func test_ao_cair_o_heroi_sai_de_campo_sem_retorno_de_comida() -> void:
 	assert_eq(caiu.size(), 1)
 
 
-func test_caido_espera_60_segundos_para_reviver() -> void:
-	_derrubar()
-	assert_eq(partida.heroi.passos_para_reviver(), 1200)
-	assert_eq(partida.recusa_de_reviver_heroi(), Recusa.HEROI_EM_ESPERA)
-	assert_eq(partida.reviver_heroi(), Recusa.HEROI_EM_ESPERA)
-	Ajuda.rodar(partida, 1199)
-	assert_eq(partida.heroi.passos_para_reviver(), 1)
-	assert_eq(partida.reviver_heroi(), Recusa.HEROI_EM_ESPERA)
-	Ajuda.rodar(partida, 1)
-	assert_eq(partida.heroi.passos_para_reviver(), 0)
-	assert_eq(partida.recusa_de_reviver_heroi(), Recusa.SEM_FAVOR, "100 de Favor não paga 150")
-
-
-func test_reviver_paga_o_favor_e_volta_ao_portao_com_a_vida_cheia() -> void:
+## Mudou em 27/12/2026, pedido do John ("deixar o ressurgimento do herói automático desde que tenha passado o tempo e
+## tenha o favor necessário"): antes o jogador tocava no retrato para pagar; depois ele volta sozinho.
+func test_caido_volta_sozinho_depois_da_espera_pagando_o_favor() -> void:
 	var tropa := _tropa_do_heroi()
 	partida.tropas.definir_ponto(tropa, Posicao.na_rota(0, 13.0))
 	_derrubar()
-	Ajuda.rodar(partida, 1200)
 	partida.economia.favor = 200
+	assert_eq(partida.heroi.passos_para_reviver(), 1200)
+	assert_eq(partida.heroi.recusa_de_reviver(), Recusa.HEROI_EM_ESPERA)
+	Ajuda.rodar(partida, 1200)
+	assert_eq(partida.heroi.estado, Heroi.Estado.CAIDO, "a espera inteira")
+	assert_eq(partida.economia.favor, 200)
 	partida.recolher_eventos()
-	assert_eq(partida.reviver_heroi(), Recusa.NENHUMA)
+	Ajuda.rodar(partida, 1)
 	assert_eq(partida.economia.favor, 50)
 	assert_eq(partida.heroi.estado, Heroi.Estado.EM_CAMPO)
 	var nova := _tropa_do_heroi()
@@ -191,34 +184,43 @@ func test_reviver_paga_o_favor_e_volta_ao_portao_com_a_vida_cheia() -> void:
 	assert_eq(partida.mapa.ponto_de(nova.ponto_de_defesa), partida.mapa.portao)
 	assert_eq(partida.registro.revividas_do_heroi, 1)
 	assert_eq(partida.registro.favor_gasto, 150)
-	var comando := partida.comandos[partida.comandos.size() - 1]
-	assert_eq(comando.nome, &"reviver_heroi")
+	assert_eq(partida.comandos.size(), 0, "não é comando do jogador")
 	var eventos := partida.recolher_eventos()
 	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.TROPA_CRIADA).size(), 1)
 	assert_eq(Ajuda.eventos_do_tipo(eventos, Evento.Tipo.HEROI_VOLTOU).size(), 1)
 
 
-func test_reviver_recusa_com_o_heroi_em_campo() -> void:
+func test_sem_o_favor_espera_ate_ele_chegar() -> void:
+	_derrubar()
+	Ajuda.rodar(partida, 1300)
+	assert_eq(partida.heroi.recusa_de_reviver(), Recusa.SEM_FAVOR, "100 de Favor não paga 150")
+	assert_eq(partida.heroi.estado, Heroi.Estado.CAIDO)
+	partida.economia.favor = 150
+	Ajuda.rodar(partida, 1)
+	assert_eq(partida.heroi.estado, Heroi.Estado.EM_CAMPO)
+	assert_eq(partida.economia.favor, 0)
+
+
+func test_em_campo_o_favor_nao_se_gasta() -> void:
 	partida.economia.favor = 500
-	assert_eq(partida.reviver_heroi(), Recusa.HEROI_EM_CAMPO)
+	Ajuda.rodar(partida, 40)
 	assert_eq(partida.economia.favor, 500)
-	assert_eq(partida.comandos.size(), 0)
 
 
-func test_reviver_recusa_na_pausa() -> void:
+func test_na_pausa_ele_nao_volta() -> void:
 	_derrubar()
 	Ajuda.rodar(partida, 1200)
 	partida.economia.favor = 500
 	partida.relogio.pausar_tatica()
-	assert_eq(partida.reviver_heroi(), Recusa.PAUSA)
+	partida.avancar(1.0)
+	assert_eq(partida.heroi.estado, Heroi.Estado.CAIDO)
 	assert_eq(partida.economia.favor, 500)
 
 
 func test_cair_de_novo_conta_de_novo() -> void:
 	_derrubar()
-	Ajuda.rodar(partida, 1200)
 	partida.economia.favor = 150
-	partida.reviver_heroi()
+	Ajuda.rodar(partida, 1201)
 	_derrubar()
 	assert_eq(partida.registro.quedas_do_heroi, 2)
 	assert_eq(partida.heroi.passos_para_reviver(), 1200)
@@ -262,9 +264,8 @@ func test_caido_nao_regenera_e_volta_com_a_vida_cheia() -> void:
 	_derrubar()
 	assert_eq(partida.heroi.estado, Heroi.Estado.CAIDO)
 	assert_null(_tropa_do_heroi())
-	Ajuda.rodar(partida, Relogio.passos_de(60.0))
 	partida.economia.favor = 150
-	assert_eq(partida.reviver_heroi(), Recusa.NENHUMA)
+	Ajuda.rodar(partida, Relogio.passos_de(60.0) + 1)
 	assert_eq(_tropa_do_heroi().unidades[0].vida, 600.0)
 
 

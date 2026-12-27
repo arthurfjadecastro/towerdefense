@@ -86,6 +86,12 @@ func test_a_dica_de_evoluir_aparece_na_onda_3_e_sai_sozinha() -> void:
 	while tela.partida.em_curso() and tela.partida.ondas.iniciadas < 3:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
+	# Mudou em 27/12/2026, pedido do John (a era pede abates): a dica espera a barra de abates encher.
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "faltam abates: não há o que pedir")
+	for _i in Relogio.passos_de(BarraDoTopo.SEGUNDOS_DA_DICA):
+		tela.partida.avancar_passo()
+	tela.partida.registro.abates = 100
+	tela._process(0.0)
 	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.EVOLUIR_A_ERA, "na 1ª era nenhuma tropa evolui: a dica é a era")
 	assert_eq(barra.onda.text, BarraDoTopo.TEXTO_DA_DICA_DA_ERA)
 	tela.partida.economia.ouro = 5000
@@ -137,3 +143,21 @@ func test_a_onda_antes_do_ataque_pesado_avisa_a_rota_dele() -> void:
 		tela.partida.avancar_passo()
 	tela._process(0.0)
 	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "depois dos primeiros segundos volta a onda")
+
+
+func test_a_dica_de_evoluir_as_tropas_vem_uma_vez_so() -> void:
+	var tela := await _na_onda(3)
+	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
+	tela.partida.castelo.era = 2
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.EVOLUIR)
+	for _i in Relogio.passos_de(BarraDoTopo.SEGUNDOS_DA_DICA):
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM)
+	tela.partida.registro.abates = 300
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "a barra da 3ª era não a repete")
+	tela.partida.castelo.era = 3
+	tela._process(0.0)
+	assert_eq(barra.aviso_a_vista(), BarraDoTopo.Aviso.NENHUM, "nem a 3ª era")

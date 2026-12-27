@@ -99,7 +99,8 @@ func atualizar() -> void:
 func _mostrar_as_eras() -> void:
 	var castelo := _partida.castelo
 	var segundos := ceili(castelo.passos_da_obra / float(Relogio.PASSOS_POR_SEGUNDO))
-	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era())
+	painel.eras.mostrar(_partida.fase.eras, castelo.era, castelo.era_em_obra, segundos, _partida.recusa_de_evoluir_era(),
+			_partida.registro.abates)
 	painel.eras.mostrar_o_teto(_partida.fase.teto_de_tropas, TetoDeTropas.eras_com_ampliacao(_partida.fase),
 			_partida.teto.compradas, _partida.recusa_de_ampliar_teto_de_tropas())
 

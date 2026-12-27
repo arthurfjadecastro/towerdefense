@@ -133,3 +133,31 @@ func test_o_selo_desenha_o_castelo_da_proxima_era() -> void:
 func test_o_custo_e_legivel() -> void:
 	var tela := await _montar()
 	assert_gte((tela.get_node("%CustoDoSelo") as Label).get_theme_font_size("font_size"), 28)
+
+
+## Pedido do John em 27/12/2026: enquanto faltam abates, o selo mostra a contagem e o aro enche; o preço vem depois.
+func test_faltando_abates_o_selo_mostra_a_contagem_e_nao_responde() -> void:
+	var fase := Fabrica.fase_com_eras()
+	fase.eras[1].abates_para_evoluir = 100
+	var tela := await _montar(fase)
+	var selo := _selo(tela)
+	var custo := tela.get_node("%CustoDoSelo") as Label
+	_quadro(tela)
+	assert_eq(custo.text, "0/100")
+	tela.partida.registro.abates = 72
+	_quadro(tela)
+	assert_eq(custo.text, "72/100")
+	assert_almost_eq(selo.fracao_dos_abates(), 0.72, 0.001)
+	assert_false(selo.seta_no_desenho(), "o cadeado no lugar da seta")
+	assert_ne(custo.get_theme_color("font_color"), SeloDaEra.COR_DO_CUSTO_SEM_OURO, "não é falta de Ouro")
+	(tela.get_node("%BotaoDoSelo") as Button).pressed.emit()
+	assert_eq(tela.partida.comandos.size(), 0)
+	tela.partida.relogio.pausar_tatica()
+	_quadro(tela)
+	assert_eq(custo.text, "72/100", "na pausa também")
+	tela.partida.relogio.retomar()
+	tela.partida.registro.abates = 100
+	_quadro(tela)
+	assert_eq(custo.text, "500")
+	assert_true(selo.seta_no_desenho())
+	assert_eq(selo.fracao_dos_abates(), 1.0)

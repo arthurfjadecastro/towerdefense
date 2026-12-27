@@ -30,6 +30,8 @@ const NIVEL_MAXIMO := &"nivel_maximo"
 const ERA_INSUFICIENTE := &"era_insuficiente"
 ## Eras do castelo (#272): a obra da era seguinte ainda não acabou.
 const OBRA_EM_ANDAMENTO := &"obra_em_andamento"
+## Faltam inimigos abatidos para a era seguinte (`FichaEra.abates_para_evoluir`).
+const SEM_ABATES := &"sem_abates"
 ## Herói (#277): a fase não tem herói; ele não se junta com outra tropa; reviver com ele em campo, antes
 ## do fim da espera, ou sem o Favor.
 const SEM_HEROI := &"sem_heroi"

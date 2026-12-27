@@ -157,3 +157,37 @@ func test_a_partida_roteirizada_repete_a_evolucao_de_era() -> void:
 	Roteiro.repetir_comandos(self, copia, partida.comandos, PASSOS_DA_OBRA + 5, func(_id: String) -> FichaUnidade: return null)
 	assert_eq(copia.era, 2)
 	assert_eq(copia.comandos_como_texto(), partida.comandos_como_texto())
+
+
+# --- A barra de abates (pedido do John em 27/12/2026): a era pede inimigos abatidos, além do Ouro ---
+
+
+func _pedindo(abates: int) -> void:
+	var fase := Fabrica.fase_com_eras()
+	fase.eras[1].abates_para_evoluir = abates
+	partida = Partida.new(fase)
+
+
+func test_a_era_pede_os_abates_antes_do_ouro() -> void:
+	_pedindo(3)
+	partida.economia.ouro = 0
+	assert_eq(partida.recusa_de_evoluir_era(), Recusa.SEM_ABATES)
+	partida.economia.ouro = 5000
+	partida.registro.abates = 2
+	assert_eq(partida.evoluir_era(), Recusa.SEM_ABATES)
+	assert_eq(partida.economia.ouro, 5000, "recusada, não paga")
+	assert_eq(partida.castelo.abates_que_faltam(), 1)
+	assert_almost_eq(partida.castelo.fracao_dos_abates(), 0.6667, 0.001)
+	partida.registro.abates = 3
+	assert_eq(partida.castelo.abates_que_faltam(), 0)
+	partida.economia.ouro = 499
+	assert_eq(partida.recusa_de_evoluir_era(), Recusa.SEM_OURO)
+	partida.economia.ouro = 500
+	assert_eq(partida.evoluir_era(), Recusa.NENHUMA)
+
+
+func test_sem_pedir_abates_so_o_ouro_conta() -> void:
+	assert_eq(partida.castelo.abates_que_faltam(), 0)
+	assert_eq(partida.castelo.fracao_dos_abates(), 1.0)
+	partida.era = 3
+	assert_eq(partida.castelo.abates_que_faltam(), 0, "na última era não falta nada")

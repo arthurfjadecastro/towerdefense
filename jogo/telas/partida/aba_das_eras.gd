@@ -63,6 +63,10 @@ const TEXTO_DA_CONQUISTADA := "Conquistada"
 const TEXTO_EM_OBRA := "Em obra"
 const TEXTO_DA_BLOQUEADA := "%d de Ouro"
 const TEXTO_DO_EVOLUIR := "Evoluir · %d"
+## Faltando abates (pedido do John em 27/12/2026), o botão vira a contagem, com a barra embaixo.
+const TEXTO_DOS_ABATES := "%d/%d inimigos"
+const ALTURA_DA_BARRA := 8.0
+const TEXTO_DO_PEDIDO := "%s · pede %d inimigos e %d de Ouro"
 const TEXTO_DO_COMPRAR := "Comprar · %d"
 const TEXTO_SEM_OURO := "Falta Ouro · %d"
 const TEXTO_DA_OBRA := "Construindo… %d s"
@@ -123,6 +127,7 @@ var _linhas: Array[Linha] = []
 var _escada: VBoxContainer
 var _sem_eras: Control
 var _botao: Button
+var _barra: BarraDeContagem
 var _titulo_do_detalhe: Label
 var _texto_do_detalhe: Label
 var _comprar: Button
@@ -198,6 +203,16 @@ func montar(dono: Node) -> void:
 	_botao = PecasDePainel.botao("BotaoEvoluirEra", "", ALTURA_DO_BOTAO, TAMANHO_DO_EVOLUIR, _sem_eras, _dono)
 	_botao.pressed.connect(_ao_tocar)
 	_dourar(_botao)
+	_barra = BarraDeContagem.new()
+	_barra.cor = COR_DO_EVOLUIR
+	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_botao.add_child(_barra)
+	_nomear(_barra, "BarraDosAbates")
+	_barra.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_barra.offset_left = FOLGA
+	_barra.offset_right = -FOLGA
+	_barra.offset_top = -ALTURA_DA_BARRA - SEPARACAO
+	_barra.offset_bottom = -SEPARACAO
 	_montar_o_detalhe()
 	var vermelho: StyleBox = _comprar.get_theme_stylebox("disabled").duplicate()
 	if vermelho is StyleBoxFlat:
@@ -310,9 +325,12 @@ static func _coluna(pai: Control) -> VBoxContainer:
 
 
 ## Chamado a cada quadro por quem conhece a partida. `era` é a que vale (a partir de 1), `em_obra` a da
-## obra (0 sem obra) e `segundos` o que falta dela; `recusa` é a que a evolução teria agora.
-func mostrar(eras: Array[FichaEra], era: int, em_obra: int, segundos: int, recusa: StringName) -> void:
-	var visto := [eras.size(), era, em_obra, segundos, recusa, artes_das_eras.size()]
+## obra (0 sem obra) e `segundos` o que falta dela; `recusa` é a que a evolução teria agora, e `abates` os inimigos
+## abatidos até aqui.
+func mostrar(eras: Array[FichaEra], era: int, em_obra: int, segundos: int, recusa: StringName, abates := 0) -> void:
+	var meta := eras[era].abates_para_evoluir if era < eras.size() else 0
+	abates = mini(abates, meta)
+	var visto := [abates, eras.size(), era, em_obra, segundos, recusa, artes_das_eras.size()]
 	if visto == _visto and eras == _eras:
 		return
 	_visto = visto
@@ -323,7 +341,7 @@ func mostrar(eras: Array[FichaEra], era: int, em_obra: int, segundos: int, recus
 		_montar_as_linhas(eras.size())
 	for n in range(1, eras.size() + 1):
 		_mostrar_o_bloco(n, em_obra)
-	_mostrar_o_botao(em_obra, segundos, recusa)
+	_mostrar_o_botao(em_obra, segundos, recusa, abates, meta)
 	_mostrar_as_tecnologias()
 
 
@@ -549,7 +567,8 @@ static func _numeral(n: int) -> String:
 
 
 ## O botão Evoluir fica no bloco da próxima era; na última, some; sem eras, fica sozinho na aba.
-func _mostrar_o_botao(em_obra: int, segundos: int, recusa: StringName) -> void:
+func _mostrar_o_botao(em_obra: int, segundos: int, recusa: StringName, abates: int, meta: int) -> void:
+	_barra.visible = abates < meta
 	var ultima := not _eras.is_empty() and _era >= _eras.size()
 	var pai: Node = _sem_eras
 	if not _eras.is_empty() and not ultima:
@@ -567,6 +586,9 @@ func _mostrar_o_botao(em_obra: int, segundos: int, recusa: StringName) -> void:
 		_escrever_no_botao(_botao, TEXTO_DO_MAXIMO, false, false)
 	elif em_obra != 0:
 		_escrever_no_botao(_botao, TEXTO_DA_OBRA % segundos, false, false)
+	elif abates < meta:
+		_escrever_no_botao(_botao, TEXTO_DOS_ABATES % [abates, meta], false, false)
+		_barra.encher(float(abates) / meta)
 	else:
 		_mostrar_o_preco(_botao, TEXTO_DO_EVOLUIR, _eras[_era].custo_ouro, recusa)
 
@@ -675,7 +697,9 @@ func _mostrar_o_detalhe(escolhida: Vector2i) -> void:
 		PecasDePainel.atribuir(_texto_do_detalhe, "")
 		return
 	if escolhida.x == ERA:
-		PecasDePainel.atribuir(_titulo_do_detalhe, _nome_da_era(n))
+		var ficha := _eras[n - 1]
+		PecasDePainel.atribuir(_titulo_do_detalhe, _nome_da_era(n) if n <= _era or ficha.abates_para_evoluir == 0
+				else TEXTO_DO_PEDIDO % [_nome_da_era(n), ficha.abates_para_evoluir, ficha.custo_ouro])
 		PecasDePainel.atribuir(_texto_do_detalhe, _ganho_da_era(n))
 		return
 	PecasDePainel.atribuir(_titulo_do_detalhe, TEXTO_DO_TETO % _teto_da_era(n))

@@ -262,14 +262,15 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - A era libera as evoluções de tropa, as evoluções de torre e as tecnologias da tabela abaixo. Não muda os status das tropas: elas mantêm seus status até a evolução delas ser comprada.
 - Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco da próxima era, com o preço (por exemplo, “Evoluir · 500”), num toque só. O jogador vê ao lado as tecnologias da era antes de pagar, e tocar no bloco mostra o que ela libera.
 - Construção: a evolução usa Ouro (500 e 800) e mostra o castelo crescendo e tomando forma por cerca de 5 segundos. A construção é só visual: nada fica bloqueado, e tudo da era atual continua funcionando. O que a nova era libera só fica disponível quando a construção termina.
-- Era como resgate: quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
+- Barra de abates (decisão do John em 27/12/2026): além do Ouro, a próxima era pede inimigos abatidos, somados desde o começo da partida: 100 para a Fortificação e 300 para a Conquista. Assim ninguém começa a partida evoluindo com o Ouro inicial. A contagem (“72/100 inimigos”) enche uma barra no botão de evoluir e o aro do selo da era; com a barra cheia, os dois mostram o preço. Abates e Ouro são variáveis de balanceamento.
+- Era como resgate: com a barra cheia, quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
 - A era não aumenta sozinha o teto de tropas: ela libera a tecnologia que o aumenta (6.6).
 
 ### 6.5 O que cada era dá (ponto de partida)
 
 |                              | **Era da Fundação** | **Era da Fortificação** | **Era da Conquista**        |
 |------------------------------|---------------------|-------------------------|-----------------------------|
-| Como chega                   | início da fase      | 500 de Ouro             | 800 de Ouro                 |
+| Como chega                   | início da fase      | 100 abates e 500 de Ouro | 300 abates e 800 de Ouro    |
 | Evolução de tropa (7.7)      | nenhuma             | 1ª evolução             | 2ª evolução                 |
 | Evolução de torre (8.3)      | 1ª evolução         | 2ª evolução             | ramificação (depois do MVP) |
 | Tecnologias do castelo (6.6) | bloco da Fundação   | bloco da Fortificação   | bloco da Conquista          |
@@ -508,7 +509,7 @@ A catapulta sobe aos poucos em todos os status a cada evolução (aprovado pelo 
 - Unidade única, com status bem acima dos das tropas, para ajudar de verdade. Não é imortal.
 - Movimento livre: circula por todas as rotas e lugares, inclusive na ponta da rota.
 - Bloqueia os 2 primeiros inimigos que encontrar, sem distinguir tipo. Bloquear 3 fica como possível evolução ou item.
-- Respawn: só quando o herói cai em combate. Espera de 60 segundos; depois o jogador paga 150 de Favor para ele voltar, sempre no portão. O custo é alto de propósito, para o herói ser usado com estratégia e não sacrificado.
+- Respawn: só quando o herói cai em combate. Espera de 60 segundos; depois ele volta sozinho, sempre no portão, assim que houver 150 de Favor, que é gasto na hora (decisão do John em 27/12/2026; antes o jogador tocava no retrato para pagar). Sem o Favor, o retrato mostra quanto falta (“Favor 120/150”). O custo é alto de propósito, para o herói ser usado com estratégia e não sacrificado.
 - Mortes da história não são mecânica: quando um herói morre no enredo (Reso, Sarpédon, Pátroclo), o jogador vence a fase e a morte é contada por cutscene.
 - Retrato no HUD: cada herói em campo tem um retrato, como no Kingdom Rush. O toque seleciona, e o retrato mostra a vida e o tempo de volta. As habilidades ficam ao lado do retrato.
 - No início da partida, herói e torre fazem o farm inicial de recurso.
@@ -726,7 +727,7 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 - Aba Eras e Tecnologias: uma linha por era, da primeira (embaixo) à última (em cima). À esquerda, a era, com o botão de evoluir na próxima; à direita, as cartas das tecnologias dela, em colunas (Tropas, Muralha e Cura), com traços ligando cada uma à que ela pede. Tocar numa carta mostra embaixo o que ela faz e o botão de comprar (6.4 e 6.6). No MVP, só a tecnologia do teto de tropas funciona; as outras aparecem com “Em breve”.
 - Torres: tocar num ponto de construção mostra os tipos de torre; tocar numa torre construída mostra a evolução e a venda (8.1 e 8.3).
 - Sinalizador: tocar nele abre o painel da onda e traça a rota dela até o portão (4.1).
-- HUD: um quadro só no topo, com Comida, Ouro, Favor e tropas em campo sobre o teto (6.6) na primeira linha; vidas, onda com a contagem, pausa, velocidade e menu na segunda; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades; com o herói caído e Favor bastante, o retrato pulsa para lembrar de reviver.
+- HUD: um quadro só no topo, com Comida, Ouro, Favor e tropas em campo sobre o teto (6.6) na primeira linha; vidas, onda com a contagem, pausa, velocidade e menu na segunda; ações na lateral; retratos dos heróis com vida, tempo de volta e habilidades; com o herói caído e a espera cumprida, o retrato mostra o Favor que falta.
 - Painel de informação, no alto à esquerda, logo abaixo da barra: ao tocar no herói ou no chefe, o rosto, a vida, o ataque e a defesa; ao tocar numa tropa, sua ou inimiga, a imagem e a quantidade de cada tipo, com o nível, e a vida somada. Sem nada selecionado, tocar num inimigo mostra; com uma tropa selecionada, tocar nele ou arrastar até ele é só ordem de ataque (7.3), sem abrir o painel.
 - Dica de evolução (decisão do John em 27/12/2026): no começo da onda 3, por 12 segundos, a caixa da onda lembra de evoluir as tropas no castelo (na 1ª era, a era), só para quem ainda não evoluiu nenhuma.
 - Melhorias: tela fora da partida onde o jogador gasta as estrelas (16.1).

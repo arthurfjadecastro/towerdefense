@@ -100,6 +100,7 @@ func avancar_passo() -> void:
 	castelo.avancar_obra()
 	_etapa_de_ondas()
 	economia.renda_da_partida(relogio.passo, ondas.inicio_da_primeira(), fase.renda_de_comida_por_segundo, fase.renda_de_ouro_por_segundo, fase.renda_de_favor_por_segundo)
+	heroi.voltar_se_puder()
 	# As junções (#264) antes dos índices do passo: a tropa que se juntou já não está em campo.
 	tropas.juntar_as_que_chegaram()
 	# Antes da decisão de bloqueios: a tropa do contra-ataque que encontra inimigos no caminho para e já
@@ -302,19 +303,6 @@ func evoluir_torre(indice: int) -> StringName:
 ## Paga a era seguinte do castelo e começa a obra dela (#272). Devolve uma `Recusa`.
 func evoluir_era() -> StringName:
 	return _comandar(&"evoluir_era", castelo.evoluir_era.bind(economia), { "era": castelo.era + 1 })
-
-
-## Paga o Favor e põe o herói caído de novo no portão (#277). Devolve uma `Recusa`.
-func reviver_heroi() -> StringName:
-	return _comandar(&"reviver_heroi", heroi.reviver)
-
-
-## A recusa que `reviver_heroi` daria agora, sem fazer nada.
-func recusa_de_reviver_heroi() -> StringName:
-	var recusa := _recusa_de_momento()
-	if recusa != Recusa.NENHUMA:
-		return recusa
-	return heroi.recusa_de_reviver()
 
 
 ## A recusa que `evoluir_era` daria agora, sem fazer nada.

@@ -71,13 +71,27 @@ func fracao_da_obra() -> float:
 	return 1.0 - float(passos_da_obra) / _passos_da_obra_ao_todo
 
 
-## Por que `evoluir_era` recusaria agora, nesta ordem: obra em andamento, nível máximo e sem Ouro.
+## Quantos inimigos falta abater para poder comprar a era seguinte; 0 com a barra cheia ou na última era.
+func abates_que_faltam() -> int:
+	var proxima := proxima_era()
+	return maxi(0, proxima.abates_para_evoluir - _registro.abates) if proxima != null else 0
+
+
+## A barra de abates da era seguinte, de 0 a 1 (1 se ela não pede abates).
+func fracao_dos_abates() -> float:
+	var falta := abates_que_faltam()
+	return 1.0 - float(falta) / proxima_era().abates_para_evoluir if falta > 0 else 1.0
+
+
+## Por que `evoluir_era` recusaria agora, nesta ordem: obra em andamento, nível máximo, sem abates e sem Ouro.
 func recusa_de_evoluir_era(economia: Economia) -> StringName:
 	if era_em_obra != 0:
 		return Recusa.OBRA_EM_ANDAMENTO
 	var proxima := proxima_era()
 	if proxima == null:
 		return Recusa.NIVEL_MAXIMO
+	if abates_que_faltam() > 0:
+		return Recusa.SEM_ABATES
 	if not economia.pode_pagar_ouro(proxima.custo_ouro):
 		return Recusa.SEM_OURO
 	return Recusa.NENHUMA

@@ -2,8 +2,8 @@ class_name Heroi
 extends RefCounted
 ## O herói do jogador (#277, GDD v0.11; desenho confirmado pelo John em 16/12/2026). Entra no começo da
 ## partida, sozinho numa tropa parada no portão, e se comanda como uma tropa (`Tropas`). Ao cair (a
-## tropa dele sai de campo), espera `FichaFase.segundos_para_reviver` e então pode voltar ao portão
-## pagando `FichaFase.favor_para_reviver` de Favor.
+## tropa dele sai de campo), espera `FichaFase.segundos_para_reviver` e então volta sozinho ao portão,
+## pagando `FichaFase.favor_para_reviver` de Favor assim que o tem (pedido do John em 27/12/2026).
 
 enum Estado { SEM_HEROI, EM_CAMPO, CAIDO }
 
@@ -69,6 +69,7 @@ func passos_para_reviver() -> int:
 	return maxi(0, passo_da_queda + espera - _relogio.passo)
 
 
+## Por que ele ainda não volta.
 func recusa_de_reviver() -> StringName:
 	match estado:
 		Estado.SEM_HEROI:
@@ -82,17 +83,16 @@ func recusa_de_reviver() -> StringName:
 	return Recusa.NENHUMA
 
 
-## Paga o Favor e põe o herói de novo no portão, com a vida cheia. Devolve uma `Recusa`.
-func reviver() -> StringName:
-	var recusa := recusa_de_reviver()
-	if recusa != Recusa.NENHUMA:
-		return recusa
+## A cada passo, antes do combate: acabada a espera e com o Favor, paga e põe o herói de novo no portão, com a
+## vida cheia.
+func voltar_se_puder() -> void:
+	if recusa_de_reviver() != Recusa.NENHUMA:
+		return
 	var pagou := _economia.pagar_favor(_fase.favor_para_reviver)
 	assert(pagou, "o Favor foi conferido antes: cobre o custo")
 	_registro.registrar_heroi_revivido(_fase.favor_para_reviver)
 	_entrar()
 	_eventos.emitir(Evento.Tipo.HEROI_VOLTOU, 0, -1, _id_da_tropa)
-	return Recusa.NENHUMA
 
 
 ## A vida que volta neste passo (a regeneração por segundo dividida pelos passos do segundo), até a cheia.

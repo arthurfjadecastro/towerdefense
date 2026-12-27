@@ -309,3 +309,45 @@ func test_os_textos_cabem_nas_cartas_e_no_detalhe() -> void:
 		var carta := _no(nome).get_global_rect().grow(1.0)
 		for rotulo: Label in _no(nome).find_children("*", "Label", true, false):
 			assert_true(carta.encloses(rotulo.get_global_rect()), nome + ": " + rotulo.text)
+
+
+# --- A barra de abates (pedido do John em 27/12/2026) ---
+
+
+func _pedindo_abates(abates: int, recusa: StringName) -> void:
+	var eras := Fabrica.eras()
+	eras[1].abates_para_evoluir = 100
+	eras[2].abates_para_evoluir = 300
+	_aba.mostrar(eras, 1, 0, 0, recusa, abates)
+
+
+func test_faltando_abates_o_botao_vira_a_barra() -> void:
+	_pedindo_abates(72, Recusa.SEM_ABATES)
+	assert_eq(_botao().text, "72/100 inimigos")
+	assert_true(_botao().disabled)
+	var barra := _no("BarraDosAbates") as BarraDeContagem
+	assert_true(barra.visible)
+	assert_almost_eq(barra.fracao, 0.72, 0.001)
+	await wait_process_frames(2)
+	assert_true(_botao().get_global_rect().encloses(barra.get_global_rect()))
+	_botao().pressed.emit()
+	assert_eq(_pedidos, 0)
+	_pedindo_abates(73, Recusa.SEM_ABATES)
+	assert_eq(_botao().text, "73/100 inimigos")
+
+
+func test_com_a_barra_cheia_volta_o_preco() -> void:
+	_pedindo_abates(100, Recusa.SEM_OURO)
+	assert_eq(_botao().text, "Falta Ouro · 500")
+	assert_false((_no("BarraDosAbates") as Control).visible)
+	_pedindo_abates(140, Recusa.NENHUMA)
+	assert_eq(_botao().text, "Evoluir · 500")
+	assert_false(_botao().disabled)
+
+
+func test_o_detalhe_da_era_diz_o_que_ela_pede() -> void:
+	_pedindo_abates(10, Recusa.SEM_ABATES)
+	_aba.escolher(AbaDasEras.ERA, 3)
+	assert_eq(_texto("TituloDoDetalhe"), "III · Conquista · pede 300 inimigos e 800 de Ouro")
+	_aba.escolher(AbaDasEras.ERA, 1)
+	assert_eq(_texto("TituloDoDetalhe"), "I · Fundação")

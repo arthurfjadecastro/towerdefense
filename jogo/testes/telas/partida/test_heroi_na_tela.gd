@@ -1,7 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # O herói na tela (#277, provisório): o retrato no canto inferior esquerdo (pedido do John em 16/12/2026),
 # acima da faixa da seleção, com a vida e o Favor; o toque nele seleciona o herói e mostra os status; caído,
-# fica cinza com a contagem e, acabada a espera, o toque revive pagando o Favor. O herói não se junta.
+# fica cinza com a contagem e, acabada a espera, ele volta sozinho pagando o Favor. O herói não se junta.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const CENA := preload("res://telas/partida/tela_partida.tscn")
@@ -94,7 +94,9 @@ func test_tocar_no_retrato_seleciona_o_heroi_e_mostra_os_status() -> void:
 	assert_string_contains((_no(tela, "PainelDeInformacao") as PainelDeInformacao).descricao(), "Vida 413 / 600")
 
 
-func test_caido_mostra_a_contagem_e_depois_reviver() -> void:
+## Mudou em 27/12/2026, pedido do John (a volta do herói automática): antes, acabada a espera, "Reviver 150" e o toque
+## pagava; depois ele volta sozinho e, sem o Favor, o retrato mostra quanto falta.
+func test_caido_mostra_a_contagem_depois_o_favor_e_volta_sozinho() -> void:
 	var tela := await _montar()
 	var retrato := _retrato(tela)
 	_derrubar(tela)
@@ -106,19 +108,23 @@ func test_caido_mostra_a_contagem_e_depois_reviver() -> void:
 	_quadro(tela)
 	assert_eq((_no(tela, "EstadoDoHeroi") as Label).text, "Volta em\n30 s")
 	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
-	assert_eq(tela.partida.heroi.estado, Heroi.Estado.CAIDO, "na espera o toque não revive")
 	for _i in 600:
 		tela.partida.avancar_passo()
 	_quadro(tela)
 	var estado := _no(tela, "EstadoDoHeroi") as Label
-	assert_eq(estado.text, "Reviver\n150")
+	assert_eq(estado.text, "Favor\n100/150")
 	assert_eq(estado.get_theme_color("font_color"), RetratoDoHeroi.COR_SEM_FAVOR, "100 de Favor não paga")
 	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
-	assert_eq(tela.partida.heroi.estado, Heroi.Estado.CAIDO)
+	tela.partida.avancar_passo()
+	assert_eq(tela.partida.heroi.estado, Heroi.Estado.CAIDO, "o toque não faz nada")
+	tela.partida.economia.favor = 149
+	_quadro(tela)
+	assert_eq(estado.text, "Favor\n149/150")
 	tela.partida.economia.favor = 200
 	_quadro(tela)
-	assert_eq(estado.get_theme_color("font_color"), Color.WHITE)
-	(_no(tela, "BotaoDoRetrato") as Button).pressed.emit()
+	assert_eq(estado.text, "", "com o Favor, volta no passo seguinte: nada em vermelho")
+	tela.partida.avancar_passo()
+	_quadro(tela)
 	assert_eq(tela.partida.heroi.estado, Heroi.Estado.EM_CAMPO)
 	assert_eq(tela.partida.economia.favor, 50)
 	assert_false(retrato.caido_no_desenho())
@@ -154,36 +160,3 @@ func test_o_rosto_vai_em_escala_inteira_com_o_pixel_nitido() -> void:
 	var retrato := _retrato(tela)
 	assert_eq(retrato.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 	assert_eq(retrato.escala_do_rosto(), 4.0)
-
-
-## Pedido do John em 27/12/2026: caído e já podendo voltar, o retrato pulsa para chamar o jogador.
-func test_o_retrato_pulsa_so_quando_da_para_reviver() -> void:
-	var tela := await _montar()
-	var retrato := _retrato(tela)
-	tela._process(0.0)
-	assert_false(retrato.esta_chamando(), "em campo")
-	tela.partida.economia.favor = 200
-	tela.partida.heroi.tropa().unidades[0].vida = 0.0
-	while tela.partida.heroi.estado != Heroi.Estado.CAIDO:
-		tela.partida.avancar_passo()
-	tela._process(0.0)
-	assert_false(retrato.esta_chamando(), "na espera")
-	while tela.partida.heroi.passos_para_reviver() > 0:
-		tela.partida.avancar_passo()
-	tela.partida.economia.favor = 0
-	tela._process(0.0)
-	assert_false(retrato.esta_chamando(), "sem o Favor")
-	tela.partida.economia.favor = 200
-	tela._process(0.0)
-	assert_true(retrato.esta_chamando())
-	var maior := 0.0
-	var fim := Time.get_ticks_msec() + int(RetratoDoHeroi.SEGUNDOS_DO_PULSO * 1500)
-	while Time.get_ticks_msec() < fim:
-		await wait_process_frames(1)
-		retrato.atualizar()
-		maior = maxf(maior, retrato.scale.x)
-	assert_gt(maior, 1.02, "o tamanho pulsa")
-	retrato.botao_do_retrato.pressed.emit()
-	assert_eq(tela.partida.heroi.estado, Heroi.Estado.EM_CAMPO)
-	assert_false(retrato.esta_chamando())
-	assert_eq(retrato.scale, Vector2.ONE, "volta ao tamanho dele")

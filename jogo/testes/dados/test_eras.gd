@@ -51,3 +51,12 @@ func test_as_evolucoes_das_tropas_do_gdd() -> void:
 	# Mudou em 20/12/2026, pedido do John: as evoluções não acompanhavam os níveis dos inimigos; antes 0,15, depois 0,25.
 	assert_almost_eq(praia.ganho_por_evolucao_de_tropa, 0.25, 0.0001)
 	assert_almost_eq(praia.aumento_de_comida_por_evolucao_de_tropa, 0.2, 0.0001)
+
+
+## Pedido do John em 27/12/2026: a era pede abates somados desde o começo, para ninguém começar evoluindo.
+func test_cada_era_da_praia_pede_abates() -> void:
+	var praia := Catalogo.fase(&"praia_de_troia")
+	assert_eq(praia.eras.map(func(e: FichaEra) -> int: return e.abates_para_evoluir), [0, 100, 300])
+	var partida := Partida.new(praia)
+	assert_true(partida.economia.pode_pagar_ouro(500), "o Ouro do começo paga")
+	assert_eq(partida.recusa_de_evoluir_era(), Recusa.SEM_ABATES)

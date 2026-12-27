@@ -91,6 +91,9 @@ var _com_contagem := false
 ## Os avisos ligados agora (o que a caixa mostra é o de maior prioridade entre eles).
 var _avisos_ligados: Array[Aviso] = []
 var _aviso_mostrado := Aviso.NENHUM
+## A era e se a barra de abates da próxima está cheia, e desde que passo é assim.
+var _momento_da_dica: Array = []
+var _passo_do_momento := 0
 
 ## Pausa e velocidade, lado a lado; quem os liga é a `LigacaoDasPausas`, pelos sinais.
 var _grupo_do_tempo: HBoxContainer
@@ -288,12 +291,19 @@ func mostrar_o_aviso(qual: Aviso, ligado: bool) -> void:
 	_mostrar_a_onda()
 
 
-## Chamar a cada quadro: mostra ou tira a dica de evoluir. Com a obra da 2ª era em andamento, não há o que pedir.
+## Chamar a cada quadro: mostra ou tira a dica de evoluir. Com a obra da 2ª era em andamento, ou faltando abates para
+## ela, não há o que pedir: a dica vem quando a barra de abates enche (pedido do John em 27/12/2026).
 func dar_a_dica(partida: Partida) -> void:
+	# Da 2ª era em diante as tropas já podem evoluir: nada mais adiante repete a dica.
+	var momento := [mini(partida.castelo.era, 2), partida.castelo.era > 1 or partida.castelo.abates_que_faltam() == 0]
+	if momento != _momento_da_dica:
+		_momento_da_dica = momento
+		_passo_do_momento = partida.relogio.passo
 	var cabe := _cabe_a_dica(partida)
 	var na_primeira_era := partida.castelo.era < 2
 	mostrar_o_aviso(Aviso.EVOLUIR, cabe and not na_primeira_era)
-	mostrar_o_aviso(Aviso.EVOLUIR_A_ERA, cabe and na_primeira_era and partida.castelo.era_em_obra == 0)
+	mostrar_o_aviso(Aviso.EVOLUIR_A_ERA, cabe and na_primeira_era and partida.castelo.era_em_obra == 0
+			and partida.castelo.abates_que_faltam() == 0)
 
 
 ## Chamar a cada quadro: nos primeiros segundos de uma onda, avisa a rota do ataque pesado da próxima.
@@ -310,11 +320,13 @@ static func _nos_primeiros(partida: Partida, segundos: float) -> bool:
 	return partida.relogio.passo - partida.registro.inicio_das_ondas.back() < Relogio.passos_de(segundos)
 
 
-## Nos primeiros segundos da onda da dica, se nenhuma tropa foi evoluída ainda e há mais ondas.
-static func _cabe_a_dica(partida: Partida) -> bool:
-	if partida.ondas.iniciadas != ONDA_DA_DICA or not partida.ondas.ha_proxima() or partida.registro.evolucoes_de_tropa > 0:
+## Da onda da dica em diante, se nenhuma tropa foi evoluída ainda e há mais ondas: nos primeiros segundos dela ou
+## do momento em que passou a haver o que fazer (a barra de abates cheia, a era nova).
+func _cabe_a_dica(partida: Partida) -> bool:
+	if partida.registro.inicio_das_ondas.size() < ONDA_DA_DICA or not partida.ondas.ha_proxima() or partida.registro.evolucoes_de_tropa > 0:
 		return false
-	return _nos_primeiros(partida, SEGUNDOS_DA_DICA)
+	var desde := maxi(partida.registro.inicio_das_ondas[ONDA_DA_DICA - 1], _passo_do_momento)
+	return partida.relogio.passo - desde < Relogio.passos_de(SEGUNDOS_DA_DICA)
 
 
 ## O aviso que a caixa da onda mostra agora (`NENHUM`: a onda).
