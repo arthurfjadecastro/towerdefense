@@ -279,7 +279,6 @@ func test_cenario_de_outra_geometria_e_recusado_e_a_fase_e_desenhada_lisa() -> v
 	assert_eq((vista.get_node("Castelo") as Sprite3D).texture.resource_path, VistaDoMapa.ARTE_DO_CASTELO, "o castelo de antes")
 	assert_null(vista.get_node_or_null("DiscosDosPontosDeTorre"), "sem disco-sprite")
 	assert_null(vista.get_node_or_null("Enfeites"), "sem enfeite")
-	assert_not_null(vista.get_node_or_null("Travessias/MarcoDoPortao"), "o marco dentro das travessias")
 	# A praia de verdade, na mesma vista, continua com o cenário (e não avisa: o único aviso é o de cima).
 	_montar_na(vista, _praia())
 	assert_not_null(vista.cenario)
@@ -517,7 +516,6 @@ func test_sem_cenario_o_castelo_e_os_pontos_de_torre_sao_os_de_antes() -> void:
 		assert_true((vista.get_node("PontosDeTorre") as Node3D).is_visible_in_tree(), "o disco liso (%s)" % nome)
 		assert_null(vista.get_node_or_null("DiscosDosPontosDeTorre"), "sem disco-sprite (%s)" % nome)
 		assert_null(vista.get_node_or_null("Enfeites"), "sem enfeite (%s)" % nome)
-		assert_not_null(vista.get_node_or_null("Travessias/MarcoDoPortao"), "o marco dentro das travessias (%s)" % nome)
 
 
 ## O que se desenha no ponto de torre continua no lugar e por cima do disco-sprite, que fica embaixo em
@@ -578,11 +576,8 @@ func test_com_cenario_o_que_se_desenha_no_ponto_de_torre_fica_por_cima_do_disco(
 	assert_gt(y_do_disco, Y_DO_CHAO_PINTADO, "o disco acima da pintura")
 
 
-## Com cenário, as travessias ficam escondidas (a pintura traz o caminho), mas o marco do portão, que
-## mostra o alvo do inimigo (decisão #83), continua à vista, no portão. Com cenário ele é um aro (o disco
-## liso destoaria sobre o calçamento pintado): o mesmo raio de fora, a cor do portão entre duas
-## faixas escuras.
-func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
+## Com cenário, as travessias ficam escondidas: a pintura traz o caminho.
+func test_com_cenario_as_travessias_somem_e_nenhum_circulo_marca_o_portao() -> void:
 	var vista := _vista()
 	var fase := _praia()
 	_montar_na(vista, fase)
@@ -590,31 +585,8 @@ func test_com_cenario_as_travessias_somem_e_o_marco_do_portao_fica() -> void:
 	assert_false(travessias.visible)
 	for faixa: Node3D in travessias.get_children():
 		assert_false(faixa.is_visible_in_tree(), "%s escondida" % faixa.name)
-	var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
-	assert_not_null(marco)
-	if marco == null:
-		return
-	assert_true(marco.is_visible_in_tree(), "o marco do portão à vista")
-	assert_almost_eq(marco.global_position.x, fase.portao.x, 0.0001)
-	assert_almost_eq(marco.global_position.z, fase.portao.y, 0.0001)
-	assert_almost_eq(marco.global_position.y, VistaDoMapa.Y_DO_ARO_DO_MARCO_DO_PORTAO, 0.00001)
-	assert_eq(marco.mesh.get_surface_count(), 1, "uma superfície, a cor por vértice")
-	# As faixas de fora para dentro: a cor muda duas vezes.
-	var faixas: Array[Color] = []
-	var raio_de_fora := 0.0
-	var arrays := marco.mesh.surface_get_arrays(0)
-	for cor: Color in arrays[Mesh.ARRAY_COLOR]:
-		if faixas.is_empty() or faixas.back() != cor:
-			faixas.append(cor)
-	for vertice: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-		raio_de_fora = maxf(raio_de_fora, Vector2(vertice.x, vertice.z).length())
-	var esperadas: Array[Color] = []
-	for cor in [ContornoEscuro.COR, VistaDoMapa.COR_DO_PORTAO, ContornoEscuro.COR]:
-		esperadas.append(ContornoEscuro.em_8_bits(cor))
-	assert_eq(faixas.size(), 3, "a cor do portão entre duas escuras")
-	for i in mini(faixas.size(), 3):
-		assert_true(faixas[i].is_equal_approx(esperadas[i]), "faixa %d: %s" % [i, faixas[i]])
-	assert_almost_eq(raio_de_fora, VistaDoMapa.RAIO_DO_MARCO_DO_PORTAO, 0.0001, "o raio de fora é o do marco")
+	# Mudou em 27/12/2026, pedido do John: o círculo no chão, na frente do castelo, saiu.
+	assert_null(vista.find_child("MarcoDoPortao", true, false))
 
 
 # --- De 1440 a 3000, nenhum canto da área de jogo mostra o fundo vazio ---

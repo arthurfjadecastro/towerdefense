@@ -279,7 +279,7 @@ func test_toques_nas_telas_altas_caem_no_alvo_certo() -> void:
 	for altura in [2340, 2520]:
 		# O castelo abre o painel de treinar.
 		var tela := await _montar(altura, _fase())
-		tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.portao + Vector2(0, 3)))
+		tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
 		assert_true(tela.get_node("%PainelDoCastelo").visible, "castelo em %d" % altura)
 		# Um ponto de torre abre o card.
 		var com_torre := await _montar(altura, _fase())

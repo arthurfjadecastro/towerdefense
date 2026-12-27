@@ -77,22 +77,21 @@ func test_toque_no_castelo_abre_e_o_chao_nao() -> void:
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(2, -15)))
 	assert_false(_painel(tela).visible, "chão fora do castelo")
 	# #200: o castelo é tocado só pela caixa do corpo; o chão da área do castelo, fora dela, não abre o painel.
-	# Com o castelo de 18 u (#201) a caixa cobre o chão até uns 4 u à frente do portão.
 	var na_area_sem_corpo := Vector2(-2.4, -4.3)
 	assert_lte(na_area_sem_corpo.distance_to(tela.partida.mapa.portao), tela.partida.mapa.raio_do_castelo)
 	assert_false(tela.vista.castelo_na_tela(tela.vista.na_tela(na_area_sem_corpo)), "fora do corpo (o teste só vale assim)")
 	tela.tocar_no_mapa(tela.vista.na_tela(na_area_sem_corpo))
 	assert_false(_painel(tela).visible, "chão da área do castelo fora do corpo")
+	# Mudou em 27/12/2026, pedido do John: só o meio da muralha abre; o chão do portão é das tropas.
 	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
-	assert_true(_painel(tela).visible, "portão")
-	_painel(tela).visible = false
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(5, 4)))
-	assert_true(_painel(tela).visible, "corpo do castelo")
+	assert_false(_painel(tela).visible, "portão")
+	tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
+	assert_true(_painel(tela).visible, "o meio da muralha")
 
 
 func test_clique_de_verdade_no_castelo_abre_o_painel() -> void:
 	var tela := await _montar()
-	var ponto := tela.vista.na_tela(Vector2(0, 0))
+	var ponto := tela.vista.centro_do_castelo_na_tela().get_center()
 	for pressionado in [true, false]:
 		var evento := InputEventMouseButton.new()
 		evento.button_index = MOUSE_BUTTON_LEFT
@@ -365,9 +364,8 @@ func test_clique_numa_area_vazia_do_painel_nao_vaza_para_o_mapa() -> void:
 
 func test_toque_no_alto_do_corpo_do_castelo_abre_o_painel() -> void:
 	var tela := await _montar()
-	var fase := tela.partida.fase
-	var alto := tela.vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
-	tela.tocar_no_mapa(alto)
+	var meio := tela.vista.centro_do_castelo_na_tela()
+	tela.tocar_no_mapa(Vector2(meio.get_center().x, meio.position.y + 2.0))
 	assert_true(_painel(tela).visible)
 
 

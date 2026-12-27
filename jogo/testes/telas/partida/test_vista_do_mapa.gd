@@ -85,7 +85,7 @@ func test_ha_uma_faixa_de_travessia_por_rota_do_fim_dela_ate_o_portao() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
 	_montar_na(vista, fase)
-	var faixas := vista.get_node("Travessias").get_children().filter(func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	var faixas := vista.get_node("Travessias").get_children()
 	assert_eq(faixas.size(), fase.rotas.size())
 	for i in fase.rotas.size():
 		var fim: Vector2 = fase.rotas[i][fase.rotas[i].size() - 1]
@@ -105,26 +105,11 @@ func test_as_travessias_ficam_em_alturas_diferentes_para_nao_brigarem_no_desenho
 	_montar_na(vista, Fabrica.fase_de_teste())
 	var alturas: Array[float] = []
 	for faixa in vista.get_node("Travessias").get_children():
-		if faixa.name != &"MarcoDoPortao":
-			alturas.append(faixa.position.y)
+		alturas.append(faixa.position.y)
 	assert_eq(alturas.size(), 3)
 	assert_ne(alturas[0], alturas[1])
 	assert_ne(alturas[1], alturas[2])
 	assert_ne(alturas[0], alturas[2])
-	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
-	for altura in alturas:
-		assert_gt(marco.position.y, altura + VistaDoMapa.ESPESSURA, "o marco fica acima de todas")
-
-
-func test_o_marco_do_portao_fica_no_portao() -> void:
-	var vista := _montar()
-	var fase := Fabrica.fase_de_teste()
-	_montar_na(vista, fase)
-	var marco: MeshInstance3D = vista.get_node("Travessias/MarcoDoPortao")
-	assert_almost_eq(marco.position.x, fase.portao.x, 0.0001)
-	assert_almost_eq(marco.position.z, fase.portao.y, 0.0001)
-	assert_eq((marco.mesh.material as StandardMaterial3D).albedo_color, Color(0.85, 0.75, 0.4))
-	assert_almost_eq((marco.mesh as CylinderMesh).top_radius, 1.5, 0.0001)
 
 
 func test_montar_de_novo_nao_duplica_as_travessias() -> void:
@@ -134,7 +119,7 @@ func test_montar_de_novo_nao_duplica_as_travessias() -> void:
 	_montar_na(vista, fase)
 	await wait_process_frames(1)
 	assert_eq(vista.get_children().filter(func(c: Node) -> bool: return c.name == "Travessias").size(), 1)
-	assert_eq(vista.get_node("Travessias").get_child_count(), fase.rotas.size() + 1)
+	assert_eq(vista.get_node("Travessias").get_child_count(), fase.rotas.size())
 
 
 func _pontos_de_toque(fase: FichaFase) -> Array[Vector2]:
@@ -246,16 +231,16 @@ func test_raio_quase_horizontal_nao_vira_ponto() -> void:
 	assert_eq(vista.no_mapa(Vector2(540, 960)), Vector2.INF)
 
 
-func test_castelo_na_tela_cobre_o_corpo_do_castelo_visto_de_cima_e_de_lado() -> void:
+func test_o_castelo_na_tela_vai_da_muralha_para_baixo_e_deixa_o_portao_livre() -> void:
 	var vista := _montar()
 	var fase := Fabrica.fase_de_teste()
 	_montar_na(vista, fase)
 	vista.enquadrar(AREA)
-	# O alto do corpo cai na tela acima do chão dele: o raio desse ponto acerta o chão atrás do castelo.
-	var alto := vista.camera.unproject_position(Vector3(fase.portao.x + 6.5, VistaDoMapa.ALTURA_DO_CASTELO, fase.portao.y))
-	assert_true(vista.castelo_na_tela(alto), "o alto do corpo")
-	assert_gt(vista.no_mapa(alto).distance_to(fase.portao), fase.raio_do_castelo, "no chão, esse ponto cai fora do círculo")
-	assert_true(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
+	var corpo := vista.area_do_castelo_na_tela()
+	assert_true(vista.castelo_na_tela(corpo.get_center()))
+	assert_true(corpo.encloses(vista.area_da_etiqueta_do_castelo_na_tela()))
+	# Mudou em 27/12/2026, pedido do John: o chão do portão, onde as tropas ficam, saiu do toque do castelo.
+	assert_false(vista.castelo_na_tela(vista.na_tela(fase.portao)), "o portão")
 	assert_false(vista.castelo_na_tela(vista.na_tela(Vector2(0, -20))), "a rota longe")
 	assert_false(vista.castelo_na_tela(Vector2(5, 5)), "o canto da tela")
 

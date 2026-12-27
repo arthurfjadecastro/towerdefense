@@ -125,7 +125,7 @@ func test_o_heroi_usa_as_mesmas_gravacoes_mais_graves() -> void:
 
 func test_o_castelo_e_a_torre_fazem_o_mesmo_som_ao_toque() -> void:
 	var tela := await _montar()
-	tela.tocar_no_mapa(tela.vista.area_do_castelo_na_tela().get_center())
+	tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 	assert_eq(ouvidos, [&"castelo"] as Array[StringName])
 	tela._paineis.fechar()
@@ -144,3 +144,19 @@ func test_com_os_efeitos_desligados_ninguem_responde() -> void:
 	tela._selecao.selecionar(_tropa(tela).id)
 	tela._selecao.ordenar(Vector2(0, -22))
 	assert_eq(ouvidos, [] as Array[StringName])
+
+
+func test_a_tropa_tem_tres_vozes_sorteadas_sem_repetir_a_ultima() -> void:
+	var tela := await _montar()
+	var agora := Time.get_ticks_msec() + 1000
+	var ouvidas := {}
+	var ultima := 0.0
+	for i in 60:
+		var nome := &"sim_senhor" if i % 2 == 0 else &"grito_de_guerra"
+		tela._sons.tocar(nome, agora + i * 1000)
+		var grupo := SonsDaPartida.Grupo.FALA if i % 2 == 0 else SonsDaPartida.Grupo.GRITO
+		var altura: float = tela._sons._vozes[grupo][0].pitch_scale
+		assert_ne(altura, ultima)
+		ultima = altura
+		ouvidas[altura] = true
+	assert_eq(ouvidas.size(), 3)

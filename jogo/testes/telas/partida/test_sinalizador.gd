@@ -79,8 +79,7 @@ func test_ao_entrar_ha_o_sinalizador_da_rota_da_primeira_onda() -> void:
 ## (na ordem em que a vista as cria: os trechos de uma rota, depois as juntas dela) e a travessia.
 func _aparencia_das_rotas(tela: TelaPartida) -> Array[Dictionary]:
 	var pecas := tela.vista.get_node("Rotas").get_children()
-	var travessias := tela.vista.get_node("Travessias").get_children().filter(
-			func(c: Node) -> bool: return c.name != &"MarcoDoPortao")
+	var travessias := tela.vista.get_node("Travessias").get_children()
 	var aparencia: Array[Dictionary] = []
 	var inicio := 0
 	for rota in tela.partida.fase.rotas.size():

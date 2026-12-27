@@ -21,13 +21,6 @@ const COR_DA_BORDA_DO_CASTELO := Color(0.86, 0.81, 0.66)
 const LARGURA_DA_BORDA_DO_CASTELO := 0.35
 ## Lados do polígono do círculo inteiro da área do castelo (o arco desenhado é o corte dele).
 const LADOS_DA_AREA_DO_CASTELO := 128
-## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
-const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
-## Com cenário (#255), o disco liso do marco destoava sobre o calçamento pintado e sumia sobre a terra: o
-## marco vira um aro no chão, no mesmo lugar e com o mesmo raio de fora, uma faixa na cor do portão entre
-## duas escuras (`ContornoEscuro`), que aparece sobre a terra e o calçamento claro. Larguras em u, de fora
-## para dentro: escura, a do portão, escura.
-const LARGURAS_DO_ARO_DO_MARCO := [0.12, 0.12, 0.12]
 ## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem e esperam
 ## as tropas) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
@@ -87,7 +80,15 @@ const AREIA_ALEM_DOS_LADOS := 30.0
 const AREIA_ALEM_DE_BAIXO := 24.0
 const MAR_ALEM_DO_ALTO := 120.0
 const RAIO_DO_PONTO_DE_TORRE := 1.5
-const RAIO_DO_MARCO_DO_PORTAO := 1.5
+## O toque no castelo: quantos px as ameias do meio ficam acima da etiqueta, e que parte da largura do corpo é o arco
+## entre as duas torres grandes.
+const FOLGA_ACIMA_DA_ETIQUETA := 16.0
+const PARTE_DO_MEIO_DO_CASTELO := 0.58
+## Por era, quantos px as torres dos lados sobem acima das ameias do meio.
+const TORRES_ACIMA_DAS_AMEIAS: Array[float] = [20.0, 90.0, 90.0]
+## A ordem no gramado colado na muralha para a tropa esta distância antes das ameias, em px: mais perto, as
+## fileiras de trás ficariam em cima dela.
+const FOLGA_DA_TROPA_ATE_A_MURALHA := 72.0
 ## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
 const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
 ## Quanto a área de movimento passa da beira da rota, em u (#200): o dedo que erra a beira por
@@ -108,21 +109,15 @@ const Y_DO_MAR := -0.01
 const Y_DA_ROTA := 0.01
 const Y_DA_AREA_DO_CASTELO := 0.022
 const Y_DA_BORDA_DO_CASTELO := 0.026
-## A travessia e o marco do portão ficam por cima da área do castelo e por baixo do corpo dele. As
+## As travessias ficam por cima da área do castelo e por baixo do corpo dele. As
 ## faixas se cruzam perto do portão: cada uma num nível, senão a câmera, de longe, mostraria listras
 ## onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
-## O marco: o disco liso (sem cenário) tem o centro em 0,07 e o alto em 0,08; o aro (com cenário) é plano,
-## em 0,075. Os dois ficam acima do alto da travessia vermelha dos avisos e do caminho da ordem (0,07) e
-## abaixo do marcador de vida (de 0,075 a 0,095), que o cobre quando aparece.
-const Y_DO_MARCO_DO_PORTAO := 0.07
-const Y_DO_ARO_DO_MARCO_DO_PORTAO := 0.075
 const Y_DO_PONTO_DE_TORRE := 0.15
 ## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
 const Y_DO_CHAO_PINTADO := 0.001
-## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O marco do
-## portão não vai junto: com cenário ele fica fora das travessias (mostra o alvo do inimigo, #83). O chão
+## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O chão
 ## e o mar também somem: onde a pintura não chega, aparece a cor de fundo, que é a reserva. Um plano
 ## liso logo abaixo da pintura brigaria com ela no desenho longe da câmera (o alto da tela saía listrado
 ## em 1920; com profundidade de 16 bits, nenhum vão pequeno resolve).
@@ -223,14 +218,6 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas,
-	# em aro.
-	if _cenario == null:
-		_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
-				Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
-	else:
-		_montar_o_marco_em_aro(fase)
-
 	_montar_castelo(fase)
 
 	var torres := Node3D.new()
@@ -458,15 +445,30 @@ func esta_na_area_de_movimento(ponto_do_mapa: Vector2, mapa: Mapa) -> bool:
 
 
 ## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
-## câmera (base e topo). É o único alvo do castelo (#200): o chão da área do castelo, fora desta caixa, não
-## abre o painel. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
+## câmera. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
 func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
-	return area_do_castelo_na_tela().has_point(ponto_da_tela)
+	var corpo := area_do_castelo_na_tela()
+	if centro_do_castelo_na_tela().has_point(ponto_da_tela):
+		return true
+	return corpo.grow_side(SIDE_TOP, TORRES_ACIMA_DAS_AMEIAS[clampi(_era_desenhada, 1, 3) - 1]).has_point(ponto_da_tela) and not _na_coluna_do_meio(ponto_da_tela)
 
 
-## O retângulo, na tela, que envolve o corpo do castelo (base e topo). É a caixa de sempre, do chão para
-## cima: com arredores, pega também a faixa deles abaixo do portão e deixa de fora o alto do corpo, que
-## subiu (`subida_do_corpo`), para não crescer sobre o gramado onde as tropas esperam.
+func _na_coluna_do_meio(ponto_da_tela: Vector2) -> bool:
+	var meio := centro_do_castelo_na_tela()
+	return ponto_da_tela.x >= meio.position.x and ponto_da_tela.x <= meio.end.x
+
+
+## O chão para onde vai a ordem dada no ponto da tela: o ponto tocado, a não ser colado na muralha.
+func chao_da_ordem(ponto_da_tela: Vector2) -> Vector2:
+	var corpo := area_do_castelo_na_tela()
+	if corpo.grow_side(SIDE_TOP, FOLGA_DA_TROPA_ATE_A_MURALHA).has_point(ponto_da_tela):
+		ponto_da_tela.y = corpo.position.y - FOLGA_DA_TROPA_ATE_A_MURALHA
+	return no_mapa(ponto_da_tela)
+
+
+## O retângulo, na tela, do corpo do castelo: da linha das ameias do meio do arco, pouco acima da etiqueta, até a
+## base. Mudou em 27/12/2026, pedido do John ("para não ocorrer uma falha na movimentação"): antes subia uns 180 px
+## pelo gramado, onde o toque abria o castelo em vez de mandar a tropa.
 func area_do_castelo_na_tela() -> Rect2:
 	var primeiro := true
 	var retangulo := Rect2()
@@ -476,7 +478,18 @@ func area_do_castelo_na_tela() -> Rect2:
 				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
+	var base := retangulo.end.y
+	retangulo.position.y = area_da_etiqueta_do_castelo_na_tela().position.y - FOLGA_ACIMA_DA_ETIQUETA
+	retangulo.end.y = maxf(base, retangulo.position.y)
 	return retangulo
+
+
+## O meio do corpo do castelo, na tela: o arco com a porta, sem as torres dos lados. Só o toque nele abre o painel
+## (pedido do John em 27/12/2026).
+func centro_do_castelo_na_tela() -> Rect2:
+	var corpo := area_do_castelo_na_tela()
+	var largura := corpo.size.x * PARTE_DO_MEIO_DO_CASTELO
+	return Rect2(corpo.get_center().x - largura / 2.0, corpo.position.y, largura, corpo.size.y)
 
 
 ## O retângulo, na tela, do desenho da muralha (o sprite do corpo inteiro, com o transparente): o sprite
@@ -846,24 +859,6 @@ func _material_simples_do_chao_pintado() -> StandardMaterial3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = LIMIAR_DO_ALFA_DA_PINTURA
 	return material
-
-
-## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de
-## `RAIO_DO_MARCO_DO_PORTAO`, plano, a `Y_DO_ARO_DO_MARCO_DO_PORTAO`. Uma malha, uma superfície, a cor por
-## vértice (`ContornoEscuro`).
-func _montar_o_marco_em_aro(fase: FichaFase) -> void:
-	var faixas := []
-	var fora := RAIO_DO_MARCO_DO_PORTAO
-	for i in LARGURAS_DO_ARO_DO_MARCO.size():
-		var dentro: float = fora - LARGURAS_DO_ARO_DO_MARCO[i]
-		faixas.append([dentro, fora, COR_DO_PORTAO if i == 1 else ContornoEscuro.COR])
-		fora = dentro
-	var marco := MeshInstance3D.new()
-	marco.name = "MarcoDoPortao"
-	marco.mesh = ContornoEscuro.aneis(faixas)
-	marco.material_override = ContornoEscuro.material()
-	marco.position = Vector3(fase.portao.x, Y_DO_ARO_DO_MARCO_DO_PORTAO, fase.portao.y)
-	add_child(marco)
 
 
 ## O disco de arenito de cada ponto de torre da ficha (a pintura não os tem): um sprite deitado no chão

@@ -340,6 +340,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 ### 7.3 Comando e movimento
 
 - Tocar na tropa e depois no mapa mostra o caminho e a move.
+- Toque perto do castelo, com uma tropa selecionada (decisão do John em 27/12/2026): o gramado manda a tropa ao ponto tocado, as torres dos lados a mandam ao portão, e só o meio do castelo abre o painel.
 - Arrasto: apertar numa tropa e arrastar mostra a linha da tropa até o dedo. Soltar no chão manda a tropa para lá; soltar no castelo, para o portão; soltar na barra do topo ou fora do chão cancela.
 - Ordem de ataque: no arrasto, com o dedo sobre um inimigo, aparecem espadas cruzadas e um anel vermelho nele; soltar é ordem de ataque. Com uma tropa selecionada, tocar num inimigo também ataca. A tropa vai pelas rotas até o ponto de encontro, calculado na hora da ordem: no corpo a corpo, onde os dois chegam juntos; só com arqueiros, onde o inimigo entra no raio. No ponto, o bloqueio começa pelo alvo; morto o alvo, a tropa fica onde a luta terminou.
 - Junção de tropas: arrastar uma tropa sobre outra parada no ponto dela mostra dois anéis dourados unidos; soltar manda a tropa até a outra, e, ao chegar, as unidades passam para ela. A tropa que resulta tem no máximo 30 unidades vivas, contando as que já estão a caminho dela; se passaria disso, os anéis não aparecem e soltar só move (decisão do John de 26/12/2026; antes, sem limite). Soltar ao lado só move. Uma nova ordem, ou a outra tropa morta ou movida, desfaz a junção. Tocar em outra tropa só troca a seleção.
@@ -717,7 +718,7 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 
 ### 14.1 Interface
 
-- Painel do castelo: tocar no castelo abre um painel inferior com duas abas, Tropas e Eras e Tecnologias. Abre sempre na aba Tropas. O campo continua parcialmente visível, e o tempo não para com o painel aberto.
+- Painel do castelo: tocar no meio do castelo, o arco com a porta, abre um painel inferior com duas abas, Tropas e Eras e Tecnologias. Abre sempre na aba Tropas. O campo continua parcialmente visível, e o tempo não para com o painel aberto.
 - Aba Tropas: carrossel com as cartas das tropas disponíveis (na partida, as da formação ou as da fase), cada uma com imagem da unidade, emblema e cor do tipo, vida, ataque e defesa, multiplicador de mais e menos e a seta de evoluir. Abaixo, o slot com 10 lugares, o custo acumulado e os botões Limpar, Repetir última tropa e “Treinar tropa”, com o preço (7.2).
 - Aba Eras e Tecnologias: uma linha por era, da primeira (embaixo) à última (em cima). À esquerda, a era, com o botão de evoluir na próxima; à direita, as cartas das tecnologias dela, em colunas (Tropas, Muralha e Cura), com traços ligando cada uma à que ela pede. Tocar numa carta mostra embaixo o que ela faz e o botão de comprar (6.4 e 6.6). No MVP, só a tecnologia do teto de tropas funciona; as outras aparecem com “Em breve”.
 - Torres: tocar num ponto de construção mostra os tipos de torre; tocar numa torre construída mostra a evolução e a venda (8.1 e 8.3).
@@ -730,7 +731,7 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 - Baús: tela fora da partida com os baús guardados, abertos quando o jogador quiser (16.6).
 - Inimigos e Mitologias: biblioteca de inimigos fora da partida (10.6).
 
-Som (decisão do John em 26/12/2026): duas camadas separadas. A música de base da fase toca em volta, sem parar entre as ondas. Os efeitos soam por cima, cada um pelo que acontece: avisos (onda começando, vida perdida, chefe entrando, queda do herói) e combate (golpes da infantaria e do herói, da cavalaria, flechas, torre de flechas e catapulta). Com muita tropa lutando, o combate toca poucos sons por vez, e os avisos nunca se perdem. A tropa e o herói respondem “Sim, senhor!” quando recebem a ordem de ir a um ponto ou de se juntar a outra tropa e, mandados atacar, soltam um grito de guerra; escolher é calado. Os golpes são espadas de verdade batendo; o castelo e as torres fazem o mesmo som de seleção ao toque (decisão do John em 27/12/2026). No menu de pausa, um botão liga e desliga a música e outro, os efeitos; a escolha fica guardada no aparelho.
+Som (decisão do John em 26/12/2026): duas camadas separadas. A música de base da fase toca em volta, sem parar entre as ondas. Os efeitos soam por cima, cada um pelo que acontece: avisos (onda começando, vida perdida, chefe entrando, queda do herói) e combate (golpes da infantaria e do herói, da cavalaria, flechas, torre de flechas e catapulta). Com muita tropa lutando, o combate toca poucos sons por vez, e os avisos nunca se perdem. A tropa e o herói respondem “Sim, senhor!” quando recebem a ordem de ir a um ponto ou de se juntar a outra tropa e, mandados atacar, soltam um grito de guerra; escolher é calado. A tropa tem três vozes, sorteadas a cada ordem. Os golpes são espadas de verdade batendo; o castelo e as torres fazem o mesmo som de seleção ao toque (decisão do John em 27/12/2026). No menu de pausa, um botão liga e desliga a música e outro, os efeitos; a escolha fica guardada no aparelho.
 
 ### 14.2 Introdução gradual dos sistemas
 

@@ -37,11 +37,14 @@ const VOZES_DO_COMBATE := 6
 const VOZES_DOS_AVISOS := 4
 ## A altura da voz do herói, abaixo da voz da tropa.
 const ALTURA_DO_HEROI := 0.86
+## As três vozes da tropa (pedido do John em 27/12/2026): a gravação dele, uma mais grave e uma mais aguda, sorteadas a
+## cada ordem sem repetir a última.
+const ALTURAS_DA_TROPA: Array[float] = [0.92, 1.0, 1.13]
 ## O que toca onde: as vozes do combate, as dos avisos, a do toque, a da fala e a do grito. As três últimas são uma só
 ## cada: o som novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
 enum Grupo { COMBATE, AVISO, TOQUE, FALA, GRITO }
 
-## A altura do som de combate e a da fala muda um pouco a cada vez, para não soar repetido.
+## A altura do som de combate muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
 ## Por efeito: os arquivos (um sorteado por vez), o volume em dB e os ms até poder repetir. O aviso espera mais do que
 ## dura: assim cada um dos quatro ocupa no máximo uma voz, e nunca corta outro.
@@ -56,8 +59,8 @@ const EFEITOS := {
 	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
 	&"catapulta": {"arquivos": ["catapulta"], "volume": -13.0, "intervalo": 300, "grupo": Grupo.COMBATE},
 	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "grupo": Grupo.COMBATE},
-	&"sim_senhor": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
-	&"grito_de_guerra": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
+	&"sim_senhor": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "vozes_da_tropa": true},
+	&"grito_de_guerra": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO, "vozes_da_tropa": true},
 	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI},
 	&"grito_do_heroi": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO, "altura": ALTURA_DO_HEROI},
 	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
@@ -76,6 +79,8 @@ var _no_menu := false
 var _vozes := {}
 var _livre_em := {}
 var _sorteio := RandomNumberGenerator.new()
+## A altura da última voz de tropa que falou.
+var _ultima_voz := 0.0
 ## O que já foi ouvido: os lançamentos contados e o dano corpo a corpo somado.
 var _flechas := 0
 var _flechas_da_torre := 0
@@ -157,11 +162,21 @@ func tocar(nome: StringName, agora: int) -> void:
 	var arquivos: Array = efeito["arquivos"]
 	voz.stream = ARQUIVOS[arquivos[_sorteio.randi() % arquivos.size()]]
 	voz.volume_db = efeito["volume"]
-	voz.pitch_scale = efeito.get("altura", 1.0) if efeito["grupo"] in [Grupo.AVISO, Grupo.TOQUE] or efeito.has("altura") else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	voz.pitch_scale = _altura_de(efeito)
 	if efeito["grupo"] == Grupo.GRITO:
 		_vozes[Grupo.FALA][0].stop()
 	voz.play()
 	tocou.emit(nome)
+
+
+func _altura_de(efeito: Dictionary) -> float:
+	if efeito.has("vozes_da_tropa"):
+		var outras: Array[float] = ALTURAS_DA_TROPA.filter(func(altura: float) -> bool: return altura != _ultima_voz)
+		_ultima_voz = outras[_sorteio.randi() % outras.size()]
+		return _ultima_voz
+	if efeito["grupo"] == Grupo.COMBATE:
+		return 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	return efeito.get("altura", 1.0)
 
 
 ## O jogador mandou uma tropa ou o herói a um ponto, ou juntou duas tropas.

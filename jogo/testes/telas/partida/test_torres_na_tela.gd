@@ -344,7 +344,7 @@ func test_abrir_o_painel_da_onda_ou_tocar_no_castelo_fecha_o_card() -> void:
 	tela.tocar_sinalizador(0, 1000)
 	assert_false(_card(tela).visible)
 	_tocar_ponto(tela, PONTO_0)
-	_tocar_ponto(tela, Vector2(0, 0))
+	tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
 	assert_false(_card(tela).visible)
 	assert_true(tela.get_node("%PainelDoCastelo").visible)
 

@@ -231,7 +231,7 @@ func test_com_a_tropa_selecionada_o_toque_no_castelo_tira_a_selecao_e_abre_o_pai
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
+	tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
 	assert_eq(_ordens(tela).size(), 0)
 	assert_eq(tropa.ponto_de_defesa.rota, 0, "a tropa fica onde estava")
 	assert_true(_castelo_aberto(tela))
@@ -240,11 +240,12 @@ func test_com_a_tropa_selecionada_o_toque_no_castelo_tira_a_selecao_e_abre_o_pai
 	assert_false(tela.desenho_da_selecao.raio_visivel(), "o raio sai com a seleção")
 
 
-func test_o_toque_no_alto_do_corpo_do_castelo_tambem_tira_a_selecao_e_abre_o_painel() -> void:
+func test_o_toque_no_alto_do_meio_do_castelo_tambem_tira_a_selecao_e_abre_o_painel() -> void:
 	var tela := await _montar()
 	var tropa := _tropa_no_ponto(tela)
 	tela.tocar_no_mapa(_centro(tela, tropa))
-	var alto := tela.vista.camera.unproject_position(Vector3(0, VistaDoMapa.ALTURA_DO_CASTELO - 0.5, 3.5))
+	var meio := tela.vista.centro_do_castelo_na_tela()
+	var alto := Vector2(meio.get_center().x, meio.position.y + 2.0)
 	assert_true(tela.vista.castelo_na_tela(alto))
 	tela.tocar_no_mapa(alto)
 	assert_eq(_ordens(tela).size(), 0)
@@ -268,7 +269,7 @@ func test_com_a_tropa_selecionada_o_chao_da_area_do_castelo_manda_a_tropa() -> v
 
 func test_sem_selecao_o_toque_no_castelo_continua_abrindo_o_painel() -> void:
 	var tela := await _montar()
-	tela.tocar_no_mapa(tela.vista.na_tela(Vector2(0, 0)))
+	tela.tocar_no_mapa(tela.vista.centro_do_castelo_na_tela().get_center())
 	assert_true(_castelo_aberto(tela))
 	assert_eq(_ordens(tela).size(), 0)
 

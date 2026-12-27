@@ -305,16 +305,16 @@ func test_apertar_num_inimigo_colado_na_tropa_ainda_pode_virar_arrasto_dela() ->
 	assert_eq(tela.partida.comandos.back().dados["tropa"], tropa.id)
 
 
-func test_sobre_o_corpo_do_castelo_o_toque_e_do_castelo() -> void:
+## Mudou em 27/12/2026, pedido do John: o chão do portão deixou de ser do castelo; o inimigo que chega ali se mostra.
+func test_o_inimigo_no_portao_pode_ser_tocado() -> void:
 	var tela := await _montar()
 	var inimigo := tela.partida.criar_inimigo(Fabrica.inimigo(), 1, 1)
 	inimigo.s = tela.partida.mapa.rotas[1].comprimento - 0.5
 	tela._process(0.0)
-	var ponto := tela.desenho.area_na_tela(inimigo, tela.vista.camera).get_center()
-	assert_true(tela.vista.castelo_na_tela(ponto), "o teste só vale com o castelo atrás")
-	assert_lt(tela._selecao.distancia_ate_o_inimigo_tocado(ponto), INF, "o teste só vale com o inimigo sob o dedo")
-	tela.tocar_no_mapa(ponto)
-	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO)
+	tela.tocar_no_mapa(tela.desenho.area_na_tela(inimigo, tela.vista.camera).get_center())
+	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
+	tela._process(0.0)
+	assert_true(tela._informacao.is_visible_in_tree())
 
 
 func test_tocar_no_retrato_do_heroi_ja_selecionado_traz_o_painel_dele_de_volta() -> void:

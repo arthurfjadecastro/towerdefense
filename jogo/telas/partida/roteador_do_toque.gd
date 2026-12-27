@@ -15,10 +15,10 @@ extends RefCounted
 ##    do dedo que o da torre tocada: ordem de ataque (#238); na pausa, só o mostra no painel de informação. Na tropa, vale o passo 2: em luta, o inimigo
 ##    fica em cima dela, e o toque nela continua selecionando;
 ## 4. com tropa selecionada: a área de movimento (a área do castelo e a rota com folga) fora do corpo
-##    do castelo é ordem para o ponto tocado; o corpo do castelo cai no passo 5; o resto fecha a
-##    seleção, e o toque acaba aí;
-## 5. o corpo do castelo, só a caixa dele na tela: abre o painel, o que tira a seleção de tropa, se
-##    houver (#225, decisão #216). Em pausa tática ou com a partida encerrada não abre, e a seleção fica;
+##    do castelo é ordem para o ponto tocado; as torres dos lados do castelo são ordem para o portão; o meio
+##    do castelo cai no passo 5; o resto fecha a seleção, e o toque acaba aí;
+## 5. o meio do corpo do castelo, o arco com a porta (pedido do John em 27/12/2026; antes o corpo inteiro):
+##    abre o painel, o que tira a seleção de tropa, se houver (#225, decisão #216). Em pausa tática ou com a partida encerrada não abre, e a seleção fica;
 ## 6. o vazio: fecha o que estiver aberto (também na pausa tática, porque não é ordem).
 ## Com o herói selecionado (pedido do John em 20/12/2026), o segundo toque é sempre movimento: o toque
 ## no próprio herói tira a seleção, o num inimigo (onde a mira mostra as espadas) é ataque, e o resto
@@ -54,6 +54,9 @@ func tocar(ponto_da_tela: Vector2) -> int:
 	# As consultas não têm efeito: quem age é só um, uma vez.
 	var da_tropa := _selecao.distancia_ate_a_tropa_tocada(ponto_da_tela)
 	var da_torre := _torres.distancia_ate_a_torre_tocada(ponto_da_tela)
+	# No meio do castelo o toque é dele, mesmo que a área de toque de uma tropa parada em frente chegue até ali.
+	if _vista.centro_do_castelo_na_tela().has_point(ponto_da_tela):
+		da_tropa = INF
 	if _heroi_selecionado():
 		var heroi := _selecao.tropa
 		if da_tropa < INF and _selecao.tropa_tocada(ponto_da_tela) == heroi:
@@ -92,15 +95,18 @@ func tocar(ponto_da_tela: Vector2) -> int:
 		_torres.tocar(ponto_da_tela)
 		return 0
 	# O alto do corpo do castelo aparece acima do chão dele: o castelo é a caixa na tela, não o chão.
-	var no_castelo := _vista.castelo_na_tela(ponto_da_tela)
-	if _selecao.tem_selecao() and not no_castelo:
-		var chao := _vista.no_mapa(ponto_da_tela)
+	var no_meio_do_castelo := _vista.centro_do_castelo_na_tela().has_point(ponto_da_tela)
+	if _selecao.tem_selecao() and not no_meio_do_castelo:
+		if _vista.castelo_na_tela(ponto_da_tela):
+			_selecao.ordenar(_partida.mapa.portao)
+			return 0
+		var chao := _vista.chao_da_ordem(ponto_da_tela)
 		if _vista.esta_na_area_de_movimento(chao, _partida.mapa):
 			_selecao.ordenar(chao)
 		else:
 			_paineis.fechar_o_que_esta_aberto()
 		return 0
-	if no_castelo:
+	if no_meio_do_castelo:
 		_paineis.abrir(DonoDosPaineis.PainelAberto.CASTELO)
 		return 0
 	_paineis.fechar_o_que_esta_aberto()
@@ -120,8 +126,8 @@ func _heroi_selecionado() -> bool:
 	return tropa != null and tropa.e_heroi()
 
 
-## O ponto da tela cai na área de movimento, fora do corpo do castelo: dá ordem de andar (passo 4).
+## O toque no ponto da tela dá ordem de andar (passo 4): a área de movimento e as torres dos lados do castelo.
 func _pode_andar_ate(ponto_da_tela: Vector2) -> bool:
-	if _vista.castelo_na_tela(ponto_da_tela):
+	if _vista.centro_do_castelo_na_tela().has_point(ponto_da_tela):
 		return false
-	return _vista.esta_na_area_de_movimento(_vista.no_mapa(ponto_da_tela), _partida.mapa)
+	return _vista.castelo_na_tela(ponto_da_tela) or _vista.esta_na_area_de_movimento(_vista.chao_da_ordem(ponto_da_tela), _partida.mapa)

@@ -17,43 +17,14 @@ const TERRA := Color8(196, 124, 66)
 const AGUA := Color8(60, 133, 191)
 const CACHOEIRA := Color8(235, 240, 245)
 const PEDRA := Color8(120, 110, 95)
-## O calçamento claro logo abaixo do portão, na pintura (`chao.png`, a cor mais comum num raio de 1 u em
-## volta de (0; 30)). O marco do portão fica sobre a terra e encosta nele.
-const CALCAMENTO := Color8(218, 183, 138)
 const FUNDOS_DO_CHAO := {"grama": GRAMA, "terra": TERRA, "água": AGUA}
-const FUNDOS_DO_MARCO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "calçamento": CALCAMENTO}
 const FUNDOS_DO_TOPO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "cachoeira": CACHOEIRA, "pedra": PEDRA}
 const MINIMO := 3.0
 const MINIMO_DO_TEXTO := 4.5
 ## Folga, em linhas da arte, entre o alto da muralha e o alto da tinta da etiqueta `Castelo`.
 const FOLGA_DA_MURALHA := 1.0
-## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
-## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
-const FOLGA_DE_ALTURA := 0.001
 
 var _vp: SubViewport
-
-
-## O marco do portão fica por cima do alto da travessia vermelha do aviso e do caminho da ordem, que passam
-## por ele: com cenário (o aro, plano) e sem cenário (o disco liso). Lido das constantes e do nó montado.
-func test_o_marco_do_portao_fica_acima_da_travessia_do_aviso_e_do_caminho() -> void:
-	var travessia := DesenhoDosAvisos.Y_DA_TRAVESSIA + DesenhoDosAvisos.ESPESSURA / 2.0
-	var caminho := DesenhoDaSelecao.Y_DO_CAMINHO + DesenhoDaSelecao.ESPESSURA / 2.0
-	var sem_cenario := FaseDeEnsaio.praia()
-	sem_cenario.id = &"praia_sem_cenario"
-	for fase: FichaFase in [_fase(), sem_cenario]:
-		var vp := SubViewport.new()
-		vp.size = Vector2i(1080, 1920)
-		add_child_autofree(vp)
-		var vista := VistaDoMapa.new()
-		vp.add_child(vista)
-		vista.montar(fase, Mapa.new(fase))
-		var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
-		var alto := marco.global_position.y + marco.mesh.get_aabb().end.y
-		var nome := "com cenário" if vista.cenario != null else "sem cenário"
-		gut.p("marco %s: alto %.3f; travessia %.3f; caminho %.3f" % [nome, alto, travessia, caminho])
-		assert_gt(alto, travessia + FOLGA_DE_ALTURA, "o marco (%s) acima da travessia do aviso" % nome)
-		assert_gt(alto, caminho + FOLGA_DE_ALTURA, "o marco (%s) acima do caminho da ordem" % nome)
 
 
 # --- O ajudante do contraste: três pares conhecidos ---
@@ -197,13 +168,11 @@ func test_o_que_se_desenha_no_chao_aparece_sobre_grama_terra_e_agua() -> void:
 	gut.p("Contraste (melhor entre a cor e o contorno):\n" + "\n".join(tabela))
 
 
-func test_o_marco_do_portao_e_a_etiqueta_castelo_aparecem_sobre_a_pintura() -> void:
+func test_a_etiqueta_castelo_aparece_sobre_a_pintura() -> void:
 	var tela := await _tela()
 	var vista := tela.vista
 	assert_not_null(vista.cenario, "a praia tem cenário")
-	var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
 	var tabela := PackedStringArray()
-	tabela.append(_conferir("marco do portão", _cores_da_peca(marco), FUNDOS_DO_MARCO, MINIMO))
 	tabela.append(_conferir("etiqueta Castelo", _cores_do_rotulo(vista.etiqueta_do_castelo), FUNDOS_DO_CHAO, MINIMO))
 	gut.p("\n".join(tabela))
 

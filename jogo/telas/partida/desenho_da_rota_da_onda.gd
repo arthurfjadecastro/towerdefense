@@ -12,8 +12,7 @@ const TRACO := 1.5
 const VAO := 1.0
 const LARGURA := 0.6
 const ESPESSURA := 0.02
-## A altura do centro dos traços: acima das rotas e das travessias, abaixo do caminho da seleção (0,06)
-## e do marco do portão (0,07; em aro, com cenário, 0,075).
+## A altura do centro dos traços: acima das rotas e das travessias, abaixo do caminho da seleção (0,06).
 const ALTURA := 0.045
 const COR := Color(0.93, 0.89, 0.72)
 

@@ -274,7 +274,7 @@ func test_ate_quinze_tropas_esperando_no_portao_nao_ficam_atras_do_castelo() -> 
 # --- O portão, com a tropa parada nele e o castelo atrás ---
 
 ## De 1920 a 3000, de 20 em 20, na praia: uma tropa de 10 cavalarias (a mais alta) parada no portão, por
-## cima do castelo. O centro das unidades seleciona a tropa e a muralha logo abaixo dela abre o castelo,
+## cima do castelo. O centro das unidades seleciona a tropa e o meio da muralha, abaixo dela, abre o castelo,
 ## também com a tropa selecionada (tira a seleção, #225).
 func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_de_1920_a_3000() -> void:
 	var falhas: Array[String] = []
@@ -289,10 +289,10 @@ func test_no_portao_a_tropa_e_a_muralha_pegam_o_toque_de_1920_a_3000() -> void:
 		tela.tocar_no_mapa(unidades.get_center())
 		if tela.tropa_selecionada != tropa.id:
 			falhas.append("%d: o centro das unidades não pegou a tropa" % altura)
-		var toque_da_tropa := AlvoDoToque.area_de_toque(unidades)
-		var muralha := Vector2(toque_da_tropa.get_center().x, toque_da_tropa.end.y + 6.0)
-		if not tela.vista.castelo_na_tela(muralha):
-			falhas.append("%d: o ponto da muralha %s não serve ao teste" % [altura, muralha])
+		# Mudou em 27/12/2026, pedido do John: o toque do castelo é só o meio da muralha; antes subia até a tropa.
+		var muralha := tela.vista.centro_do_castelo_na_tela().get_center()
+		if AlvoDoToque.area_de_toque(unidades).has_point(muralha):
+			falhas.append("%d: a tropa do portão cobre o meio da muralha" % altura)
 		tela.tocar_no_mapa(muralha)
 		if not tela.get_node("%PainelDoCastelo").visible or tela.tropa_selecionada != 0:
 			falhas.append("%d: com a tropa selecionada, a muralha abaixo dela não abriu o castelo" % altura)
@@ -980,3 +980,28 @@ func test_a_porta_do_castelo_fica_atras_das_ameias_do_desenho() -> void:
 		var muralha := tela.vista.area_da_muralha_na_tela()
 		assert_gte(tela.vista.na_tela(tela.partida.mapa.porta).y, muralha.position.y + muralha.size.y * 20.0 / 88.0 - 1.0,
 				"em %d" % altura)
+
+
+## Pedido do John em 27/12/2026: em toda era, o telhado das torres dos lados é castelo (a ordem vai ao portão) e a tropa
+## mandada para junto da muralha não cobre o toque do meio dela.
+func test_a_tropa_mandada_para_junto_da_muralha_nao_cobre_o_castelo() -> void:
+	var tela := await _montar(1920, true)
+	var portao := tela.partida.mapa.portao
+	var tropa := Fabrica.tropa_parada(tela.partida, _unidades(30, Fabrica.infantaria()), Posicao.no_castelo(portao))
+	var meio := tela.vista.centro_do_castelo_na_tela()
+	tela._selecao.selecionar(tropa.id)
+	tela.tocar_no_mapa(Vector2(meio.get_center().x, meio.position.y - 4.0))
+	assert_eq(_comandos(tela, &"mover_tropa"), 1, "o gramado manda a tropa")
+	for _i in 200:
+		tela.partida.avancar_passo()
+	tela._process(0.0)
+	for selecionada in [0, tropa.id]:
+		tela._selecao.tropa = selecionada
+		tela.tocar_no_mapa(tela.vista.area_da_etiqueta_do_castelo_na_tela().get_center())
+		assert_true(tela.get_node("%PainelDoCastelo").visible, "a etiqueta abre o castelo")
+		tela._paineis.fechar()
+	for era in [2, 3]:
+		tela.vista.atualizar_era(era)
+		var corpo := tela.vista.area_do_castelo_na_tela()
+		assert_true(tela.vista.castelo_na_tela(corpo.position + Vector2(40, -60)), "o telhado na era %d" % era)
+		assert_false(tela.vista.castelo_na_tela(Vector2(meio.get_center().x, meio.position.y - 60)), "o gramado na era %d" % era)

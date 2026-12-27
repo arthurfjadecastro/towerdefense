@@ -91,7 +91,8 @@ func test_ao_entrar_o_castelo_cabe_em_toda_altura() -> void:
 			assert_lte(rect.end.y - altura, 20.0, "o castelo sai pouco da tela em %d (%s)" % [altura, rect])
 			rect = rect.intersection(visivel)
 		assert_gte(rect.size.x, 120.0, "castelo largo em %d" % altura)
-		assert_gte(rect.size.y, 120.0, "castelo alto em %d" % altura)
+		# Mudou em 27/12/2026, pedido do John: o toque não sobe mais pelo gramado; no tablet (1440) sobram 85 px.
+		assert_gte(rect.size.y, 80.0, "castelo alto em %d" % altura)
 		# A base encosta na borda de baixo da tela (pedido do John em 26/12/2026): um pixel de arredondamento.
 		assert_true(visivel.grow(1.0).encloses(rect), "castelo dentro da tela em %d (%s)" % [altura, rect])
 		assert_false(rect.intersects(topo), "castelo fora da barra do topo em %d" % altura)
