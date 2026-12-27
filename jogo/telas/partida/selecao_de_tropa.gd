@@ -12,8 +12,10 @@ signal inimigo_apontado(id_do_inimigo: int)
 ## Uma tropa foi escolhida, mesmo que já fosse a selecionada, ou recebeu uma ordem: o painel de informação larga o
 ## inimigo apontado.
 signal tropa_escolhida
-## Esta tropa aceitou a ordem de ir a um ponto ou de se juntar a outra: ela responde com a voz. Escolher é calado
-## (pedido do John em 27/12/2026: "apenas no comando final e não ao ser selecionado, ficou cansativo").
+## O toque escolheu esta tropa: ela responde com a voz (pedido do John em 27/12/2026). O aperto que começa um
+## arrasto também é um toque.
+signal foi_escolhida(tropa: Tropa)
+## Esta tropa aceitou a ordem de ir a um ponto ou de se juntar a outra: ela responde com a voz.
 signal vai_cumprir(tropa: Tropa)
 ## Esta tropa aceitou uma ordem de ataque: ela solta o grito de guerra.
 signal vai_atacar(tropa: Tropa)
@@ -101,6 +103,13 @@ func distancia_ate_a_unidade_mais_perto(id: int, ponto_da_tela: Vector2) -> floa
 	return menor
 
 
+## O jogador escolheu a tropa `id` por fora do mapa (o retrato do herói): seleciona, e ela responde.
+func escolher(id: int) -> void:
+	selecionar(id)
+	if id != 0 and tropa == id:
+		foi_escolhida.emit(_partida.tropas.por_id(id))
+
+
 ## Seleciona a tropa `id` (o arrasto, que começou nela).
 func selecionar(id: int) -> void:
 	if _partida.em_curso() and _partida.tropas.por_id(id) != null:
@@ -118,6 +127,8 @@ func tocar_na_tropa(ponto_da_tela: Vector2) -> bool:
 		return false
 	tropa = 0 if tocada == tropa else tocada
 	tropa_escolhida.emit()
+	if tropa != 0:
+		foi_escolhida.emit(_partida.tropas.por_id(tropa))
 	return true
 
 

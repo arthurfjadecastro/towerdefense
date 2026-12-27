@@ -4,8 +4,8 @@ extends Node
 ## cada um disparado pelo que aconteceu na partida. Só lê a partida. Os arquivos saem de `arte/sons/gerar_sons.py`.
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
 ## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
-## A tropa mandada a um ponto responde "Sim, senhor!" e, mandada atacar, solta o grito de guerra, os dois na voz do John
-## (pedido dele em 27/12/2026); o herói usa as mesmas gravações, mais graves. O castelo e as torres soam ao toque.
+## A tropa e o herói têm uma voz ao serem escolhidos e outra ao aceitar a ordem; se a ordem é de atacar, o grito de guerra
+## (pedido do John em 27/12/2026, na voz dele). O castelo e as torres soam ao toque, cada um com o seu som.
 
 ## Um efeito começou a tocar.
 signal tocou(nome: StringName)
@@ -24,25 +24,30 @@ const ARQUIVOS := {
 	"golpe_4": preload("res://arte/sons/golpe_4.wav"),
 	"golpe_5": preload("res://arte/sons/golpe_5.wav"),
 	"golpe_cavalaria": preload("res://arte/sons/golpe_cavalaria.wav"),
-	"flecha": preload("res://arte/sons/flecha.wav"),
+	"flecha_1": preload("res://arte/sons/flecha_1.wav"),
+	"flecha_2": preload("res://arte/sons/flecha_2.wav"),
 	"flecha_da_torre": preload("res://arte/sons/flecha_da_torre.wav"),
 	"catapulta": preload("res://arte/sons/catapulta.wav"),
-	"pedra": preload("res://arte/sons/pedra.wav"),
+	"pedra_1": preload("res://arte/sons/pedra_1.wav"),
+	"pedra_2": preload("res://arte/sons/pedra_2.wav"),
 	"castelo": preload("res://arte/sons/castelo.wav"),
+	"torre": preload("res://arte/sons/torre.wav"),
 	"sim_senhor": preload("res://arte/sons/sim_senhor.wav"),
 	"grito_de_guerra": preload("res://arte/sons/grito_de_guerra.wav"),
 }
 const VOLUME_DA_MUSICA := -15.0
-const VOZES_DO_COMBATE := 6
+const VOZES_DO_COMBATE := 8
+const VOZES_DO_CERCO := 3
 const VOZES_DOS_AVISOS := 4
-## A altura da voz do herói, abaixo da voz da tropa.
+## A altura da voz do herói, abaixo da voz da tropa: ao ser escolhido e, mais firme, ao aceitar a ordem.
 const ALTURA_DO_HEROI := 0.86
+const ALTURA_DO_HEROI_NA_ORDEM := 0.8
 ## As três vozes da tropa (pedido do John em 27/12/2026): a gravação dele, uma mais grave e uma mais aguda, sorteadas a
-## cada ordem sem repetir a última.
+## cada fala sem repetir a última: assim a resposta à ordem nunca é igual à de ser escolhida.
 const ALTURAS_DA_TROPA: Array[float] = [0.92, 1.0, 1.13]
-## O que toca onde: as vozes do combate, as dos avisos, a do toque, a da fala e a do grito. As três últimas são uma só
+## O que toca onde: as vozes do combate, as da catapulta e da pedra dela (que a luta não pode calar), as dos avisos, a do toque, a da fala e a do grito. As três últimas são uma só
 ## cada: o som novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
-enum Grupo { COMBATE, AVISO, TOQUE, FALA, GRITO }
+enum Grupo { COMBATE, CERCO, AVISO, TOQUE, FALA, GRITO }
 
 ## A altura do som de combate muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
@@ -55,16 +60,18 @@ const EFEITOS := {
 	&"heroi_caiu": {"arquivos": ["heroi_caiu"], "volume": -6.0, "intervalo": 2000, "grupo": Grupo.AVISO},
 	&"golpe": {"arquivos": ["golpe_1", "golpe_2", "golpe_3", "golpe_4", "golpe_5"], "volume": -17.0, "intervalo": 170, "grupo": Grupo.COMBATE},
 	&"golpe_da_cavalaria": {"arquivos": ["golpe_cavalaria"], "volume": -15.0, "intervalo": 280, "grupo": Grupo.COMBATE},
-	&"flecha": {"arquivos": ["flecha"], "volume": -19.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"flecha": {"arquivos": ["flecha_1", "flecha_2"], "volume": -11.0, "intervalo": 200, "grupo": Grupo.COMBATE},
 	&"flecha_da_torre": {"arquivos": ["flecha_da_torre"], "volume": -18.0, "intervalo": 260, "grupo": Grupo.COMBATE},
-	&"catapulta": {"arquivos": ["catapulta"], "volume": -13.0, "intervalo": 300, "grupo": Grupo.COMBATE},
-	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "grupo": Grupo.COMBATE},
+	&"catapulta": {"arquivos": ["catapulta"], "volume": -9.0, "intervalo": 500, "grupo": Grupo.CERCO},
+	&"pedra": {"arquivos": ["pedra_1", "pedra_2"], "volume": -7.0, "intervalo": 300, "grupo": Grupo.CERCO},
+	&"escolhida": {"arquivos": ["sim_senhor"], "volume": -8.0, "intervalo": 250, "grupo": Grupo.FALA, "vozes_da_tropa": true},
+	&"heroi_escolhido": {"arquivos": ["sim_senhor"], "volume": -8.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI},
 	&"sim_senhor": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "vozes_da_tropa": true},
 	&"grito_de_guerra": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO, "vozes_da_tropa": true},
-	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI},
-	&"grito_do_heroi": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO, "altura": ALTURA_DO_HEROI},
+	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI_NA_ORDEM},
+	&"grito_do_heroi": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
 	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
-	&"torre": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
+	&"torre": {"arquivos": ["torre"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 }
 
 var musica: AudioStreamPlayer
@@ -100,6 +107,7 @@ func montar(guarda: GuardaDoSom) -> void:
 	musica.volume_db = VOLUME_DA_MUSICA
 	add_child(musica)
 	_criar_vozes(Grupo.COMBATE, VOZES_DO_COMBATE)
+	_criar_vozes(Grupo.CERCO, VOZES_DO_CERCO)
 	_criar_vozes(Grupo.AVISO, VOZES_DOS_AVISOS)
 	_criar_vozes(Grupo.TOQUE, 1)
 	_criar_vozes(Grupo.FALA, 1)
@@ -174,9 +182,14 @@ func _altura_de(efeito: Dictionary) -> float:
 		var outras: Array[float] = ALTURAS_DA_TROPA.filter(func(altura: float) -> bool: return altura != _ultima_voz)
 		_ultima_voz = outras[_sorteio.randi() % outras.size()]
 		return _ultima_voz
-	if efeito["grupo"] == Grupo.COMBATE:
+	if efeito["grupo"] in [Grupo.COMBATE, Grupo.CERCO]:
 		return 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
 	return efeito.get("altura", 1.0)
+
+
+## O jogador escolheu uma tropa ou o herói com um toque.
+func responder_a_escolha(tropa: Tropa) -> void:
+	tocar(&"heroi_escolhido" if tropa.e_heroi() else &"escolhida", Time.get_ticks_msec())
 
 
 ## O jogador mandou uma tropa ou o herói a um ponto, ou juntou duas tropas.
