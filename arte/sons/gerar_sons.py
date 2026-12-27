@@ -80,6 +80,13 @@ def queda_de_pedra():
     return tambor(58, 0.7, 1.2) + 0.7 * chiado(t, 90, 900) * np.exp(-t * 8) + 0.25 * chiado(t, 900, 4000) * np.exp(-t * 22)
 
 
+def toque_no_castelo():
+    """Escolher o castelo ou uma torre: duas pancadas de aldrava na madeira e um brilho de bronze."""
+    m = tempo(0.22)
+    batida = sum(f_ * np.sin(2 * np.pi * f * m) * np.exp(-m * q) for f, f_, q in ((240, 1.0, 22), (410, 0.7, 30), (760, 0.4, 45)))
+    return juntar((0, batida), (0.11, 1.1 * batida), (0.11, 0.35 * metal(520, 0.5, 6)))
+
+
 SONS = {
     # Avisos.
     "onda": lambda: juntar((0, trompa(146.8, 0.55)), (0.45, trompa(220.0, 1.0))),
@@ -95,17 +102,24 @@ SONS = {
     "flecha_da_torre": lambda: flecha(600, 3200, 0.22, 210),
     "catapulta": lambda: juntar((0, 0.5 * chiado(tempo(0.16), 200, 1200) * np.exp(-tempo(0.16) * 18)), (0.08, tambor(120, 0.3)), (0.12, 0.5 * flecha(250, 1500, 0.4, 90))),
     "pedra": queda_de_pedra,
+    # Toque no castelo e nas torres.
+    "castelo": toque_no_castelo,
 }
 
 
-# A música da batalha: 24 compassos de 4 tempos a 96 por minuto (60 s), em ré frígio, que emendam o fim no começo.
-BATIDA = 60 / 96
-COMPASSOS = 24
-# Semitons a partir do ré.
-ACORDES = [(0, 7, 12, 15), (0, 7, 12, 15), (1, 8, 13, 17), (0, 7, 12, 15), (-2, 5, 10, 14), (1, 8, 13, 17), (3, 10, 15, 19), (0, 7, 12, 19)]
-# (tempo dentro de 8 compassos, duração em tempos, semitom)
-MELODIA = [(0, 3, 12), (3, 1, 13), (4, 2, 15), (6, 1, 13), (7, 1, 12), (8, 3, 13), (11, 1, 15), (12, 4, 12), (16, 2, 10), (18, 1, 12),
-           (19, 1, 14), (20, 3, 13), (23, 1, 12), (24, 2, 15), (26, 1, 17), (27, 1, 15), (28, 1.5, 13), (29.5, 0.5, 10), (30, 2, 12)]
+# A música da batalha, "tambores de guerra": 32 compassos de 4 tempos a 136 por minuto (56 s), em ré dórico, que emendam o
+# fim no começo. Escolhida pelo John em 27/12/2026 entre duas opções; ele achou a primeira, lenta, fúnebre.
+BATIDA = 60 / 136
+COMPASSOS = 32
+# A fundamental de cada compasso, em semitons a partir do ré, no tema e na ponte, e quais acordes são maiores.
+TEMA = [0, 0, 3, 5, 0, 0, -2, 0]
+PONTE = [8, 10, 12, 12, 8, 10, 7, 7]
+MAIORES = (3, 5, -2, 8, 10, 7)
+# (tempo no compasso, semitom acima da fundamental); o 15 vira 16 no acorde maior.
+RIFF = [(0, 12), (0.5, 12), (0.75, 12), (1, 15), (1.5, 12), (2, 17), (2.5, 15), (3, 14)]
+# (tempo em 8 compassos, duração em tempos, semitom acima do ré).
+CANTO = [(0, 2, 24), (2, 1, 22), (3, 1, 21), (4, 3, 19), (7, 1, 21), (8, 2, 22), (10, 1, 21), (11, 1, 19), (12, 2, 21), (14, 2, 17),
+         (16, 2, 24), (18, 1, 26), (19, 1, 27), (20, 3, 24), (23, 1, 22), (24, 2, 22), (26, 1, 21), (27, 1, 17), (28, 4, 19)]
 
 
 def nota(semitom, base=146.83):
@@ -141,31 +155,52 @@ def sala(pista):
     return np.fft.irfft(np.fft.rfft(pista) * np.fft.rfft(resposta), len(pista))
 
 
+def metais(f, segundos):
+    """Um naipe de metais, com ataque firme e brilho que abre."""
+    t = tempo(segundos + 0.1)
+    s = sum(np.sin(2 * np.pi * f * d * h * t) / h ** 0.9 * np.clip(1.5 * np.exp(-t * h * 0.5), 0, 1) for h in range(1, 11) for d in (0.997, 1.003))
+    return faixa(s, f * 0.7, 3500) / 2 * np.clip(t / 0.025, 0, 1) * np.clip((t[-1] - t) / 0.1, 0, 1)
+
+
 def musica():
-    n = int(COMPASSOS * 4 * BATIDA * TAXA)
-    corda, sopro, pele, fundo = (np.zeros(n) for _ in range(4))
-    grave, agudo = tambor(62, 0.7), 0.5 * tambor(170, 0.22)
+    n = int(round(COMPASSOS * 4 * BATIDA * TAXA))
+    corda, sopro, naipe, pele, fundo = (np.zeros(n) for _ in range(5))
+    bumbo, tom, caixa = tambor(80, 0.4, 1.1), 0.8 * tambor(140, 0.25), 0.55 * tambor(250, 0.14)
+    u = tempo(0.07)
+    pandeiro = chiado(u, 5000, 12000) * np.exp(-u * 60)
     for c in range(COMPASSOS):
-        acorde, parte = ACORDES[c % 8], c // 8
-        for k, grau in enumerate((0, 1, 2, 1, 3, 2, 1, 2)):
-            por(corda, c * 4 + k * 0.5, lira(nota(acorde[grau])), 0.9 if k % 4 == 0 else 0.6)
-        f = nota(acorde[0]) / 2
-        t = tempo(4 * BATIDA + 0.5)
-        borda = np.clip(t / 0.5, 0, 1) * np.clip((t[-1] - t) / 0.5, 0, 1)
-        por(fundo, c * 4, borda * sum(np.sin(2 * np.pi * f * h * d * t) / h ** 1.5 for h in range(1, 6) for d in (0.998, 1.003)), 0.5)
-        for quando, forca in ((0, 1), (2.5, 0.7)) if parte < 2 else ((0, 1), (1.5, 0.6), (2.5, 0.9), (3.5, 0.5)):
-            por(pele, c * 4 + quando, grave, forca)
-        for quando in (1, 3) if parte < 2 else (1, 2, 3, 3.25, 3.75):
-            por(pele, c * 4 + quando, agudo, 0.7)
-    for parte in (1, 2):
-        for quando, dura, grau in MELODIA:
-            por(sopro, parte * 32 + quando, flauta(nota(grau), dura * BATIDA), 0.55)
-            if parte == 2:
-                por(sopro, parte * 32 + quando, flauta(nota(grau - 12), dura * BATIDA), 0.35)
-    seco = 0.5 * corda + 0.42 * sopro + 0.75 * pele + 0.3 * fundo
-    molhado = 0.4 * corda + 0.45 * sopro + 0.2 * pele
-    lados = np.stack([seco + 0.5 * sala(molhado), seco + 0.5 * sala(molhado)])
-    return np.tanh(lados / np.abs(lados).max() * 1.4)
+        parte = c // 8
+        ponte = parte == 2
+        raiz = (PONTE if ponte else TEMA)[c % 8]
+        maior = raiz in MAIORES
+        desce = 12 if ponte else 0
+        for k in range(8):
+            por(fundo, c * 4 + k * 0.5, lira(nota(raiz)), 0.9 if k % 2 == 0 else 0.6)
+            por(pele, c * 4 + k * 0.5, pandeiro, 0.2)
+        for k in (0, 0.75, 1.5, 2, 3):
+            por(pele, c * 4 + k, bumbo, 1 if k in (0, 2) else 0.7)
+        for k in (1, 2.5, 3, 3.5):
+            por(pele, c * 4 + k, tom, 0.8)
+        if parte > 0:
+            for k in (1, 3):
+                por(pele, c * 4 + k, caixa, 0.9)
+        if c % 8 == 7:
+            for k in range(8):
+                por(pele, c * 4 + 2 + k * 0.25, tom, 0.4 + 0.08 * k)
+        for quando, grau in RIFF:
+            por(corda, c * 4 + quando, lira(nota((16 if maior and grau == 15 else grau) + raiz - desce)), 0.8)
+        for quando, dura in ((0, 0.7), (1.5, 0.4), (2.5, 0.9)):
+            for grau in (raiz, raiz + (4 if maior else 3), raiz + 7):
+                por(naipe, c * 4 + quando, metais(nota(grau - desce), dura * BATIDA), 0.3 if parte else 0.16)
+    for parte in (1, 3):
+        for quando, dura, grau in CANTO:
+            por(naipe, parte * 32 + quando, metais(nota(grau - 12), dura * BATIDA * 0.95), 0.5)
+            if parte == 3:
+                por(sopro, parte * 32 + quando, flauta(nota(grau), dura * BATIDA * 0.95), 0.35)
+    seco = 0.4 * corda + 0.4 * sopro + 0.5 * naipe + 0.62 * pele + 0.45 * fundo
+    molhado = 0.25 * corda + 0.35 * sopro + 0.35 * naipe + 0.15 * pele
+    mono = seco + 0.32 * sala(molhado)
+    return np.tanh(np.stack([mono, mono]) / np.abs(mono).max() * 1.4)
 
 
 def gravar_a_musica(caminho):
@@ -190,5 +225,9 @@ if __name__ == "__main__":
     pasta = Path(sys.argv[1])
     pasta.mkdir(parents=True, exist_ok=True)
     for nome, fazer in SONS.items():
-        gravar(pasta / f"{nome}.wav", fazer())
+        som = fazer()
+        # O toque do jogo é o que o John aprovou de ouvido em 27/12/2026, e gerado de novo sai um pouco diferente: só é
+        # gravado se o arquivo não existir.
+        if nome != "castelo" or not (pasta / "castelo.wav").exists():
+            gravar(pasta / f"{nome}.wav", som)
     gravar_a_musica(pasta / "musica_da_batalha.ogg")

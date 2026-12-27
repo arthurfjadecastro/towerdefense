@@ -93,13 +93,29 @@ func test_a_resposta_nova_cala_a_anterior_e_o_combate_nao_a_impede() -> void:
 	assert_eq(ouvidos.size(), 2)
 
 
-func test_o_heroi_ainda_nao_tem_voz() -> void:
+func test_o_heroi_usa_as_mesmas_gravacoes_mais_graves() -> void:
 	var tela := await _montar()
 	tela._process(0.0)
 	(tela.get_node("%RetratoDoHeroi") as RetratoDoHeroi).heroi_tocado.emit(tela.partida.heroi.tropa().id)
-	assert_ne(tela._selecao.tropa, 0)
+	var fala: AudioStreamPlayer = tela._sons._vozes[SonsDaPartida.Grupo.FALA][0]
+	assert_eq(fala.stream, SonsDaPartida.ARQUIVOS["sim_senhor"])
+	assert_almost_eq(fala.pitch_scale, SonsDaPartida.ALTURA_DO_HEROI, 0.001)
 	tela.tocar_no_mapa(_inimigo(tela))
-	assert_eq(ouvidos, [] as Array[StringName])
+	assert_eq(ouvidos, [&"sim_senhor_do_heroi", &"grito_do_heroi"] as Array[StringName])
+
+
+func test_o_castelo_e_a_torre_fazem_o_mesmo_som_ao_toque() -> void:
+	var tela := await _montar()
+	tela.tocar_no_mapa(tela.vista.area_do_castelo_na_tela().get_center())
+	assert_true(tela.get_node("%PainelDoCastelo").visible)
+	assert_eq(ouvidos, [&"castelo"] as Array[StringName])
+	tela._paineis.fechar()
+	tela.tocar_no_mapa(tela.vista.na_tela(tela.partida.mapa.pontos_de_torre[0]))
+	assert_eq(ouvidos, [&"castelo", &"torre"] as Array[StringName])
+	assert_eq(SonsDaPartida.EFEITOS[&"torre"]["arquivos"], SonsDaPartida.EFEITOS[&"castelo"]["arquivos"])
+	for i in 5:
+		tela._sons.tocar(&"torre", 100000 + i * 200)
+	assert_eq(ouvidos.size(), 7, "toques seguidos soam todos")
 
 
 func test_com_os_efeitos_desligados_ninguem_responde() -> void:

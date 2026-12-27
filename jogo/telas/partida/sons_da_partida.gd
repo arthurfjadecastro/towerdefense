@@ -5,7 +5,7 @@ extends Node
 ## Dezenas de unidades lutam juntas: cada efeito espera um intervalo para repetir e o combate tem poucas vozes; sem voz
 ## livre, o som se perde. Os avisos têm vozes só deles, uma para cada, e nunca se perdem.
 ## A tropa escolhida responde "Sim, senhor!" e, mandada atacar, solta o grito de guerra, os dois na voz do John (pedido
-## dele em 27/12/2026).
+## dele em 27/12/2026); o herói usa as mesmas gravações, mais graves. O castelo e as torres soam ao toque.
 
 ## Um efeito começou a tocar.
 signal tocou(nome: StringName)
@@ -26,15 +26,18 @@ const ARQUIVOS := {
 	"flecha_da_torre": preload("res://arte/sons/flecha_da_torre.wav"),
 	"catapulta": preload("res://arte/sons/catapulta.wav"),
 	"pedra": preload("res://arte/sons/pedra.wav"),
+	"castelo": preload("res://arte/sons/castelo.wav"),
 	"sim_senhor": preload("res://arte/sons/sim_senhor.wav"),
 	"grito_de_guerra": preload("res://arte/sons/grito_de_guerra.wav"),
 }
 const VOLUME_DA_MUSICA := -15.0
 const VOZES_DO_COMBATE := 6
 const VOZES_DOS_AVISOS := 4
-## O que toca onde: as vozes do combate, as dos avisos, a da fala e a do grito. As duas últimas são uma só
+## A altura da voz do herói, abaixo da voz da tropa.
+const ALTURA_DO_HEROI := 0.86
+## O que toca onde: as vozes do combate, as dos avisos, a do toque, a da fala e a do grito. As três últimas são uma só
 ## cada: o som novo cala o anterior. O grito também cala a fala, e a fala nunca corta um grito.
-enum Grupo { COMBATE, AVISO, FALA, GRITO }
+enum Grupo { COMBATE, AVISO, TOQUE, FALA, GRITO }
 
 ## A altura do som de combate e a da fala muda um pouco a cada vez, para não soar repetido.
 const VARIACAO_DA_ALTURA := 0.07
@@ -53,6 +56,10 @@ const EFEITOS := {
 	&"pedra": {"arquivos": ["pedra"], "volume": -10.0, "intervalo": 200, "grupo": Grupo.COMBATE},
 	&"sim_senhor": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA},
 	&"grito_de_guerra": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO},
+	&"sim_senhor_do_heroi": {"arquivos": ["sim_senhor"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.FALA, "altura": ALTURA_DO_HEROI},
+	&"grito_do_heroi": {"arquivos": ["grito_de_guerra"], "volume": -5.0, "intervalo": 250, "grupo": Grupo.GRITO, "altura": ALTURA_DO_HEROI},
+	&"castelo": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
+	&"torre": {"arquivos": ["castelo"], "volume": -8.0, "intervalo": 150, "grupo": Grupo.TOQUE},
 }
 
 var musica: AudioStreamPlayer
@@ -87,6 +94,7 @@ func montar(guarda: GuardaDoSom) -> void:
 	add_child(musica)
 	_criar_vozes(Grupo.COMBATE, VOZES_DO_COMBATE)
 	_criar_vozes(Grupo.AVISO, VOZES_DOS_AVISOS)
+	_criar_vozes(Grupo.TOQUE, 1)
 	_criar_vozes(Grupo.FALA, 1)
 	_criar_vozes(Grupo.GRITO, 1)
 	aplicar_a_guarda()
@@ -147,23 +155,29 @@ func tocar(nome: StringName, agora: int) -> void:
 	var arquivos: Array = efeito["arquivos"]
 	voz.stream = ARQUIVOS[arquivos[_sorteio.randi() % arquivos.size()]]
 	voz.volume_db = efeito["volume"]
-	voz.pitch_scale = 1.0 if efeito["grupo"] == Grupo.AVISO else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
+	voz.pitch_scale = efeito.get("altura", 1.0) if efeito["grupo"] in [Grupo.AVISO, Grupo.TOQUE] or efeito.has("altura") else 1.0 + _sorteio.randf_range(-VARIACAO_DA_ALTURA, VARIACAO_DA_ALTURA)
 	if efeito["grupo"] == Grupo.GRITO:
 		_vozes[Grupo.FALA][0].stop()
 	voz.play()
 	tocou.emit(nome)
 
 
-## O jogador escolheu uma tropa. O herói ainda não tem voz.
+## O jogador escolheu uma tropa ou o herói.
 func responder_a_escolha(tropa: Tropa) -> void:
-	if not tropa.e_heroi():
-		tocar(&"sim_senhor", Time.get_ticks_msec())
+	tocar(&"sim_senhor_do_heroi" if tropa.e_heroi() else &"sim_senhor", Time.get_ticks_msec())
 
 
-## O jogador mandou uma tropa atacar um inimigo.
+## O jogador mandou uma tropa ou o herói atacar um inimigo.
 func responder_ao_ataque(tropa: Tropa) -> void:
-	if not tropa.e_heroi():
-		tocar(&"grito_de_guerra", Time.get_ticks_msec())
+	tocar(&"grito_do_heroi" if tropa.e_heroi() else &"grito_de_guerra", Time.get_ticks_msec())
+
+
+func responder_ao_castelo() -> void:
+	tocar(&"castelo", Time.get_ticks_msec())
+
+
+func responder_a_torre() -> void:
+	tocar(&"torre", Time.get_ticks_msec())
 
 
 ## A partida acabou: a música para; o último aviso termina de soar.
@@ -210,10 +224,10 @@ func _e_o_chefe(partida: Partida, id: int) -> bool:
 	return false
 
 
-## A voz livre do grupo, ou nenhuma. A da fala e a do grito servem sempre.
+## A voz livre do grupo, ou nenhuma. A do toque, a da fala e a do grito servem sempre.
 func _voz_para(grupo: Grupo) -> AudioStreamPlayer:
 	for voz: AudioStreamPlayer in _vozes[grupo]:
-		if not voz.playing or grupo in [Grupo.FALA, Grupo.GRITO]:
+		if not voz.playing or grupo in [Grupo.TOQUE, Grupo.FALA, Grupo.GRITO]:
 			return voz
 	return null
 

@@ -100,7 +100,7 @@ A arte do painel do castelo, pedida pelo John em 2026-12-18 (issue `Arte:` #300)
 
 ## `sons/` (pedido do John em 26/12/2026, #284)
 
-A música da batalha (`musica_da_batalha.ogg`, 60 s, emenda o fim no começo) e os efeitos (`.wav`, mono, 32 kHz), todos feitos por programação em `arte/sons/gerar_sons.py` (na raiz do repositório): nenhum arquivo veio de fora, então não há licença de terceiros. As exceções são `sim_senhor.wav` e `grito_de_guerra.wav`: a voz do John, gravada e enviada por ele em 27/12/2026 para as tropas, só cortada e com o volume acertado. Para trocar um som, grave outro com o mesmo nome; o volume e o intervalo de cada um ficam em `telas/partida/sons_da_partida.gd`. Som vindo de biblioteca: anote aqui de onde veio e a licença.
+A música da batalha (`musica_da_batalha.ogg`, 56 s, emenda o fim no começo) e os efeitos (`.wav`, mono, 32 kHz), todos feitos por programação em `arte/sons/gerar_sons.py` (na raiz do repositório): nenhum arquivo veio de fora, então não há licença de terceiros. As exceções são `sim_senhor.wav` e `grito_de_guerra.wav`: a voz do John, gravada e enviada por ele em 27/12/2026 para as tropas e o Heitor, só cortada e com o volume acertado. Para trocar um som, grave outro com o mesmo nome; o volume e o intervalo de cada um ficam em `telas/partida/sons_da_partida.gd`. Som vindo de biblioteca: anote aqui de onde veio e a licença.
 
 ## `projeteis/` (#264)
 
