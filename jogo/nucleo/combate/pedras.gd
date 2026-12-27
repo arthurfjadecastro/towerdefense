@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Na ordem de lançamento. A mesma instância a partida inteira (a tela pode guardar a referência).
 var em_voo: Array[Pedra] = []
+## Quantas já saíram desde o começo da partida (os sons contam por aqui).
+var lancadas := 0
 
 var _mapa: Mapa
 var _dano: DanoDoPasso
@@ -22,6 +24,7 @@ func lancar(origem: Vector2, destino: Vector2, ataque: float, area: float, passo
 	var pedra := Pedra.new()
 	pedra.id = _proximo_id
 	_proximo_id += 1
+	lancadas += 1
 	pedra.origem = origem
 	pedra.destino = destino
 	pedra.ataque = ataque

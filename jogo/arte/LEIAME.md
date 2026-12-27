@@ -98,6 +98,10 @@ A arte do painel do castelo, pedida pelo John em 2026-12-18 (issue `Arte:` #300)
 - **Os nomes são o contrato com a tela:** `testes/arte/test_arte_do_painel.gd` fixa os nomes, as medidas e a importação; `testes/telas/partida/test_arte_no_painel_do_castelo.gd`, a ligação com o painel.
 - **De onde vêm.** Os candidatos (os quatro retratos da cavalaria, os 64 ícones do lote e as molduras como vieram), os roteiros `montar_painel.py` e `maquete.py` e o registro das gerações ficam **fora do repositório**, em `C:/sistemas/arte-pixellab/troia-producao/marco2/painel/` na máquina do Arthur. A importação segue a mesma regra das unidades.
 
+## `sons/` (pedido do John em 26/12/2026, #284)
+
+A música da batalha (`musica_da_batalha.ogg`, 60 s, emenda o fim no começo) e os efeitos (`.wav`, mono, 32 kHz), todos feitos por programação em `arte/sons/gerar_sons.py` (na raiz do repositório): nenhum arquivo veio de fora, então não há licença de terceiros. Para trocar um som, grave outro com o mesmo nome; o volume e o intervalo de cada um ficam em `telas/partida/sons_da_partida.gd`. Som vindo de biblioteca: anote aqui de onde veio e a licença.
+
 ## `projeteis/` (#264)
 
 Desenhados por roteiro em 2026-12-13 (`C:/sistemas/arte-pixellab/troia-producao/tiros/gerar_tiros.py`, fora do repositório), sem gerador:

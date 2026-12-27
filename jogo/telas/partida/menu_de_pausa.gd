@@ -1,12 +1,14 @@
 class_name MenuDePausa
 extends Control
 ## O menu de pausa (GDD §3.2: "um menu cobre o mapa, sem comandos"): fundo opaco em tela cheia,
-## `Continuar` e `Desistir`. Desistir pede confirmação, porque conta como derrota. Só mostra e
+## `Continuar`, a música e os efeitos (ligar e desligar, pedido do John em 26/12/2026) e `Desistir`. Desistir pede confirmação, porque conta como derrota. Só mostra e
 ## avisa: quem pausa, retoma e desiste é a ligação das pausas.
 
 signal continuar
 ## Só depois de confirmado.
 signal desistir
+## O jogador ligou ou desligou a música ou os efeitos: a guarda já mudou e foi gravada.
+signal som_mudou
 
 const FUNDO := Color(0.08, 0.08, 0.09)
 const TAMANHO_DO_TITULO := 72
@@ -19,6 +21,9 @@ const MARGEM := 48
 
 var _opcoes: VBoxContainer
 var _confirmacao: VBoxContainer
+var _guarda_do_som: GuardaDoSom
+var _botao_da_musica: Button
+var _botao_dos_efeitos: Button
 
 
 ## Cria os nós; `dono` é a tela, para os nomes únicos (`%MenuDePausa` etc.) valerem nela.
@@ -57,6 +62,10 @@ func montar(dono: Node) -> void:
 
 	_opcoes = _bloco(coluna)
 	_botao("BotaoContinuar", "Continuar", _opcoes, dono).pressed.connect(continuar.emit)
+	_botao_da_musica = _botao("BotaoMusica", "", _opcoes, dono)
+	_botao_da_musica.pressed.connect(_ao_tocar_na_musica)
+	_botao_dos_efeitos = _botao("BotaoEfeitos", "", _opcoes, dono)
+	_botao_dos_efeitos.pressed.connect(_ao_tocar_nos_efeitos)
 	_botao("BotaoDesistir", "Desistir", _opcoes, dono).pressed.connect(_pedir_a_confirmacao)
 
 	_confirmacao = _bloco(coluna)
@@ -78,6 +87,33 @@ func abrir() -> void:
 
 func fechar() -> void:
 	visible = false
+
+
+## A guarda que os dois botões do som mostram e mudam.
+func mostrar_o_som(guarda: GuardaDoSom) -> void:
+	_guarda_do_som = guarda
+	_escrever_o_som()
+
+
+func _ao_tocar_na_musica() -> void:
+	_guarda_do_som.musica = not _guarda_do_som.musica
+	_mudar_o_som()
+
+
+func _ao_tocar_nos_efeitos() -> void:
+	_guarda_do_som.efeitos = not _guarda_do_som.efeitos
+	_mudar_o_som()
+
+
+func _mudar_o_som() -> void:
+	_guarda_do_som.gravar()
+	_escrever_o_som()
+	som_mudou.emit()
+
+
+func _escrever_o_som() -> void:
+	_botao_da_musica.text = "Música: " + ("ligada" if _guarda_do_som.musica else "desligada")
+	_botao_dos_efeitos.text = "Efeitos: " + ("ligados" if _guarda_do_som.efeitos else "desligados")
 
 
 func _pedir_a_confirmacao() -> void:

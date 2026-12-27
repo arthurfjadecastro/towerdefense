@@ -93,7 +93,7 @@ O MVP testa o núcleo: movimentação, disposição do mapa e das torres, funcio
 
 ### 3.3 O que fica fora
 
-Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes e elites; ramificações finais de tropa e torre; tipos de torre além da flecha e da catapulta; tipos de dano; formação e postura; espectros de reforço; Tecnologias do castelo; campanha, mapa de campanha, fases livres; baús; pontos de herói; tela de preparação e formações; gasto de estrelas e tela de Melhorias; XP do jogador; cartas, diamantes, loja e monetização; filme e cutscenes; arquitetura online; som e música.
+Deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes e elites; ramificações finais de tropa e torre; tipos de torre além da flecha e da catapulta; tipos de dano; formação e postura; espectros de reforço; Tecnologias do castelo; campanha, mapa de campanha, fases livres; baús; pontos de herói; tela de preparação e formações; gasto de estrelas e tela de Melhorias; XP do jogador; cartas, diamantes, loja e monetização; filme e cutscenes; arquitetura online; sons dos botões e música do menu.
 
 ### 3.4 Pendências que bloqueiam o MVP
 
@@ -729,6 +729,8 @@ Deuses, poderes divinos, criaturas e mitologias são detalhados no arquivo de de
 - Baús: tela fora da partida com os baús guardados, abertos quando o jogador quiser (16.6).
 - Inimigos e Mitologias: biblioteca de inimigos fora da partida (10.6).
 
+Som (decisão do John em 26/12/2026): duas camadas separadas. A música de base da fase toca em volta, sem parar entre as ondas. Os efeitos soam por cima, cada um pelo que acontece: avisos (onda começando, vida perdida, chefe entrando, queda do herói) e combate (golpes da infantaria e do herói, da cavalaria, flechas, torre de flechas e catapulta). Com muita tropa lutando, o combate toca poucos sons por vez, e os avisos nunca se perdem. No menu de pausa, um botão liga e desliga a música e outro, os efeitos; a escolha fica guardada no aparelho.
+
 ### 14.2 Introdução gradual dos sistemas
 
 Cada sistema aparece só quando o jogador precisa dele, com uma apresentação curta na hora. Ordem de apresentação:
@@ -1050,7 +1052,7 @@ Sugestões e propostas guardadas para avaliar depois. Nada aqui é regra do jogo
   - Quebra-cabeça de defesa: a fase começa com Ouro fixo, e o jogador precisa montar a defesa certa para sobreviver.
   - Conquistas e títulos: metas como zerar uma fase sem perder vida ou vencer só com heróis Bronze, com molduras e títulos de prêmio.
   - Coleção de cartas: completar o deck, com cosméticos de heróis e deuses como recompensa de longo prazo.
-- Som e música.
+- Sons dos botões, música própria do menu e som ambiente.
 
 ### 21.4 Cartas e monetização
 

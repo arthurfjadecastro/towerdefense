@@ -67,6 +67,7 @@ Referências ao GDD v0.11 (D12).
 | Favor Divino: 1 por segundo, início 100, reviver 150 | §5.5 |
 | Aquiles, sem poderes, como chefe na última onda; derrota imediata se chegar ao castelo | §4.4, §10.3 |
 | Sinalizador mais visual na onda crítica | §4.1 |
+| Som: música de base da batalha e efeitos (avisos e combate), com um botão para cada no menu de pausa | §14.1 |
 
 **Teste do Marco 2:** o Ouro vira disputa entre torre, era e evolução?
 
@@ -97,12 +98,13 @@ Referências ao GDD v0.11 (D12).
 | D12 | Marcos 2 e 3 pelo GDD v0.11 | Herói, retrato no HUD e Favor passam do Marco 3 para o Marco 2, junto com catapulta, chefe Aquiles e cartas novas; venda de torre no Marco 3 (#271, #281) | ✅ John, 2026-12-15 (refinamento do Marco 2) |
 | D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 70 com a tecnologia de cada era (300 e 500 de Ouro) | ✅ John, 2026-12-26 (#284) |
 | D14 | Vantagem entre tropas entra no MVP | +50% de ataque contra quem se vence e −40% contra quem vence, dos dois lados; fora Heitor, Aquiles e torres | ✅ John, 2026-12-26 (#284) |
+| D15 | Som entra no MVP, em pacote pequeno | Música de base da batalha e efeitos separados (avisos e combate), cada um com o seu botão; sons dos botões e música do menu seguem fora | ✅ John, 2026-12-26 (#284) |
 
 Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 
 ## 5. Fora do MVP
 
-Tudo do GDD §2.3 e §20 fica fora, sem descarte: deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes, elites e chefes; ramificações finais de tropa e torre; tipos de dano; formação e postura; tropa extra; campanha e mapa; fases livres; tela de preparação; Melhorias e estrelas gastáveis; XP de herói; diamantes, loja e monetização; filmes; online; som e música.
+Tudo do GDD §2.3 e §20 fica fora, sem descarte: deuses, Poder Divino e Unidade Mitológica; habilidades de herói e segundo herói; inimigos fortes, elites e chefes; ramificações finais de tropa e torre; tipos de dano; formação e postura; tropa extra; campanha e mapa; fases livres; tela de preparação; Melhorias e estrelas gastáveis; XP de herói; diamantes, loja e monetização; filmes; online; sons dos botões e música do menu.
 
 **Regra de escopo (GDD §2):** nada novo entra no MVP sem critério de validação próprio. Ideia nova que é ajuste ou correção do marco atual entra na fila como `entrada`, é refinada e só é executada com `pronto-para-agente`; se não é do marco atual, vai para `futuro` (ver [ROADMAP.md](ROADMAP.md), seção "Como o roadmap se adapta").
 

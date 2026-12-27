@@ -9,6 +9,8 @@ extends RefCounted
 signal pausou_tatica
 ## O jogador confirmou a desistência: a partida acabou em derrota e a tela mostra o resultado.
 signal desistiu
+## O menu de pausa abriu (pelo botão ou porque o jogo saiu da frente).
+signal abriu_o_menu
 
 var menu: MenuDePausa
 
@@ -56,6 +58,7 @@ func abrir_o_menu() -> void:
 		return
 	_partida.relogio.pausar_menu()
 	menu.abrir()
+	abriu_o_menu.emit()
 	atualizar()
 
 

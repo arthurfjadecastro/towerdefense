@@ -49,6 +49,8 @@ var carga := 0
 var agua_ligada := true
 ## Onde o registro da partida é gravado no fim. Vazio: não grava (o padrão dos testes).
 var caminho_do_registro := ""
+## Onde fica guardado o que o jogador ligou ou desligou no som. Vazio: tudo ligado, sem gravar (o padrão dos testes).
+var caminho_do_som := ""
 ## Quantas vezes a câmera foi enquadrada (a tela reenquadra no máximo uma vez por quadro).
 var enquadramentos := 0
 ## Quantas vezes o resumo da próxima onda foi recalculado (só muda com a próxima onda).
@@ -89,6 +91,8 @@ var _resultado: TelaDeResultado
 var _enquadrar_pendente := false
 var _modo_de_carga: ModoDeCarga
 var _leituras: LigacaoDasLeituras
+## A música e os efeitos (pedido do John em 26/12/2026).
+var _sons: SonsDaPartida
 
 
 ## Opcional, antes de entrar na árvore; o padrão são as três tropas do catálogo, nessa ordem.
@@ -238,6 +242,7 @@ func _process(delta: float) -> void:
 		partida.avancar(delta)
 	var eventos := partida.recolher_eventos()
 	_leituras.receber(eventos, delta)
+	_sons.receber(eventos, partida, Time.get_ticks_msec())
 	desenho.receber_eventos(eventos)
 	desenho_de_tropas.receber_eventos(eventos)
 	desenho.receber_flechas(partida.projeteis.em_voo)
@@ -383,6 +388,7 @@ func _rotulo_do_botao_da_onda() -> String:
 func _mostrar_fim() -> void:
 	if _resultado.visible:
 		return
+	_sons.encerrar()
 	var registro := partida.registro
 	_resultado.mostrar(partida.estado == Partida.Estado.VITORIA, partida.estrelas(), partida.vidas,
 			_fase.vidas, partida.ondas.iniciadas, partida.ondas.total(), registro.abates,
@@ -504,6 +510,14 @@ func _montar_interface() -> void:
 	_pausas.pausou_tatica.connect(_ao_pausar_a_tatica)
 	_pausas.desistiu.connect(_ao_desistir)
 	_barra.botao_menu.pressed.connect(_pausas.abrir_o_menu)
+	var guarda_do_som := GuardaDoSom.new(caminho_do_som)
+	_sons = SonsDaPartida.new()
+	_sons.name = "Sons"
+	add_child(_sons)
+	_sons.montar(guarda_do_som)
+	_pausas.menu.mostrar_o_som(guarda_do_som)
+	_pausas.menu.som_mudou.connect(_sons.aplicar_a_guarda)
+	_pausas.abriu_o_menu.connect(_sons.pausar_a_musica)
 
 	_resultado = TelaDeResultado.new()
 	add_child(_resultado)
