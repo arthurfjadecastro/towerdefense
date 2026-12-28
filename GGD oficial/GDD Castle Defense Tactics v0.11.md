@@ -262,7 +262,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - A era libera as evoluções de tropa, as evoluções de torre e as tecnologias da tabela abaixo. Não muda os status das tropas: elas mantêm seus status até a evolução delas ser comprada.
 - Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco da próxima era, com o preço (por exemplo, “Evoluir · 500”), num toque só. O jogador vê ao lado as tecnologias da era antes de pagar, e tocar no bloco mostra o que ela libera.
 - Construção: a evolução usa Ouro (500 e 800) e mostra o castelo crescendo e tomando forma por cerca de 5 segundos. A construção é só visual: nada fica bloqueado, e tudo da era atual continua funcionando. O que a nova era libera só fica disponível quando a construção termina.
-- Barra de abates (decisão do John em 27/12/2026): além do Ouro, a próxima era pede inimigos abatidos, somados desde o começo da partida: 100 para a Fortificação e 300 para a Conquista. Assim ninguém começa a partida evoluindo com o Ouro inicial. A contagem (“72/100 inimigos”) enche uma barra no botão de evoluir e o aro do selo da era; com a barra cheia, os dois mostram o preço. Abates e Ouro são variáveis de balanceamento.
+- Barra de abates (decisão do John em 27/12/2026): além do Ouro, a próxima era pede inimigos abatidos, somados desde o começo da partida: 60 para a Fortificação (100 até 28/12/2026) e 300 para a Conquista. Assim ninguém começa a partida evoluindo com o Ouro inicial. A contagem (“42/60 inimigos”) enche uma barra no botão de evoluir e o aro do selo da era; com a barra cheia, os dois mostram o preço. Abates e Ouro são variáveis de balanceamento.
 - Era como resgate: com a barra cheia, quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
 - A era não aumenta sozinha o teto de tropas: ela libera a tecnologia que o aumenta (6.6).
 
@@ -270,7 +270,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 |                              | **Era da Fundação** | **Era da Fortificação** | **Era da Conquista**        |
 |------------------------------|---------------------|-------------------------|-----------------------------|
-| Como chega                   | início da fase      | 100 abates e 500 de Ouro | 300 abates e 800 de Ouro    |
+| Como chega                   | início da fase      | 60 abates e 500 de Ouro | 300 abates e 800 de Ouro    |
 | Evolução de tropa (7.7)      | nenhuma             | 1ª evolução             | 2ª evolução                 |
 | Evolução de torre (8.3)      | 1ª evolução         | 2ª evolução             | ramificação (depois do MVP) |
 | Tecnologias do castelo (6.6) | bloco da Fundação   | bloco da Fortificação   | bloco da Conquista          |
@@ -283,7 +283,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 |--------------|----------|-----------------------------------------|
 | Fundação     | 50       | início da fase                          |
 | Fortificação | 60       | tecnologia da era, 300 de Ouro          |
-| Conquista    | 70       | tecnologia da era, 500 de Ouro          |
+| Conquista    | 70       | tecnologia da era, 300 de Ouro          |
 
 - Cada unidade viva ocupa 1 lugar, de qualquer tipo e evolução. O herói não conta. A morte libera o lugar na hora.
 - A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.

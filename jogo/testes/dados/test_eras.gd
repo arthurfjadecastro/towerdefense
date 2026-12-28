@@ -18,11 +18,12 @@ func test_a_praia_tem_as_tres_eras() -> void:
 
 
 ## Pedido do John em 26/12/2026: 50 tropas no começo, 60 com a tecnologia da Fortificação e 70 com a da Conquista.
+## Mudou em 28/12/2026, pedido do John (derrota na onda 10 sem Ouro para a última ampliação): a de 70, antes 500, depois 300.
 func test_o_teto_de_tropas_de_cada_era() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
 	assert_eq(praia.teto_de_tropas, 50)
 	assert_eq(praia.eras.map(func(e: FichaEra) -> Array: return [e.teto_de_tropas, e.custo_do_teto]),
-			[[0, 0], [60, 300], [70, 500]])
+			[[0, 0], [60, 300], [70, 300]])
 
 
 func test_cada_evolucao_das_tropas_tem_nome() -> void:
@@ -54,9 +55,10 @@ func test_as_evolucoes_das_tropas_do_gdd() -> void:
 
 
 ## Pedido do John em 27/12/2026: a era pede abates somados desde o começo, para ninguém começar evoluindo.
+## Mudou em 28/12/2026, pedido do John ("a espera ficou bem longa"): a 2ª era, antes 100, depois 60.
 func test_cada_era_da_praia_pede_abates() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
-	assert_eq(praia.eras.map(func(e: FichaEra) -> int: return e.abates_para_evoluir), [0, 100, 300])
+	assert_eq(praia.eras.map(func(e: FichaEra) -> int: return e.abates_para_evoluir), [0, 60, 300])
 	var partida := Partida.new(praia)
 	assert_true(partida.economia.pode_pagar_ouro(500), "o Ouro do começo paga")
 	assert_eq(partida.recusa_de_evoluir_era(), Recusa.SEM_ABATES)
