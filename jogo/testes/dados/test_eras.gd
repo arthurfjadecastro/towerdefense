@@ -1,12 +1,13 @@
 extends GutTest
 # As eras da praia de Troia (#272, GDD v0.11 §8): Fundação, Fortificação (500 de Ouro) e Conquista
-# (800), cada obra de 5 s; a 2ª evolução da torre exige a Fortificação (#274).
+# (500; até 29/12/2026, 800), cada obra de 5 s; a 2ª evolução da torre exige a Fortificação (#274).
 
 
+## Mudou em 29/12/2026, pedido do John ("está bem complicado guardar ouro para a última era"): a Conquista, antes 800, depois 500.
 func test_a_praia_tem_as_tres_eras() -> void:
 	var eras := Catalogo.fase(&"praia_de_troia").eras
 	assert_eq(eras.size(), 3)
-	var esperado := [["Fundação", 0, 0.0], ["Fortificação", 500, 5.0], ["Conquista", 800, 5.0]]
+	var esperado := [["Fundação", 0, 0.0], ["Fortificação", 500, 5.0], ["Conquista", 500, 5.0]]
 	for n in eras.size():
 		assert_eq(eras[n].nome, esperado[n][0], "nome da era %d" % (n + 1))
 		assert_eq(eras[n].custo_ouro, esperado[n][1], "custo da era %d" % (n + 1))
@@ -19,11 +20,12 @@ func test_a_praia_tem_as_tres_eras() -> void:
 
 ## Pedido do John em 26/12/2026: 50 tropas no começo, 60 com a tecnologia da Fortificação e 70 com a da Conquista.
 ## Mudou em 28/12/2026, pedido do John (derrota na onda 10 sem Ouro para a última ampliação): a de 70, antes 500, depois 300.
+## Mudou em 29/12/2026, pedido do John (falta Ouro para a última era): a de 70, antes 300, depois 200.
 func test_o_teto_de_tropas_de_cada_era() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
 	assert_eq(praia.teto_de_tropas, 50)
 	assert_eq(praia.eras.map(func(e: FichaEra) -> Array: return [e.teto_de_tropas, e.custo_do_teto]),
-			[[0, 0], [60, 300], [70, 300]])
+			[[0, 0], [60, 300], [70, 200]])
 
 
 func test_cada_evolucao_das_tropas_tem_nome() -> void:

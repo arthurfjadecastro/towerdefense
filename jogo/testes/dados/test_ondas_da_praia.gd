@@ -82,11 +82,12 @@ func test_orcamento_de_cada_onda() -> void:
 		# 114 a 222, depois 86 a 166.
 		# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas):
 		# da 7ª em diante, antes 126, 140, 153 e 166, depois 152, 238, 293 e 350, fora da conta de antes.
-		var pontos := [30, 39, 48, 86, 99, 113, 152, 238, 293, 350]
+		# Mudou em 29/12/2026, pedido do John (metade do nível 3 vira nível 2 nas ondas 8, 9 e 10): antes 238, 293 e 350, depois 228, 270 e 315.
+		var pontos := [30, 39, 48, 86, 99, 113, 152, 228, 270, 315]
 		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
 		if n <= 6:
 			assert_almost_eq(float(pontos[n - 1]), (3.0 if n <= 3 else 4.5) * (10 + 3 * (n - 1)), 1.0, "perto da conta, onda %d" % n)
-	assert_eq(ficha.ondas[9].pontos(), 353, "a onda 10 com Aquiles")
+	assert_eq(ficha.ondas[9].pontos(), 318, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -163,6 +164,19 @@ func test_a_partir_da_onda_8_nao_vem_mais_nivel_1() -> void:
 		for g in ficha.ondas[n - 1].grupos:
 			assert_true(g.inimigo.chefe or g.inimigo.nivel >= 2, "onda %d: %s" % [n, g.inimigo.nome])
 	assert_true(_niveis_da_onda(ficha.ondas[6]).has(1), "a onda 7 ainda mistura")
+
+
+## Pedido do John (29/12/2026, três derrotas seguidas nas ondas 9 e 10): metade dos inimigos de nível 3 das ondas 8, 9 e
+## 10 vira nível 2 da mesma linha, na mesma rota (a sobra ímpar vira nível 2). Antes 18, 43 e 70, depois 8, 20 e 35.
+func test_o_nivel_3_das_ondas_finais() -> void:
+	var de_nivel_3: Array[int] = []
+	for n in range(8, 11):
+		var quantos := 0
+		for g in ficha.ondas[n - 1].grupos:
+			if g.inimigo.nivel == 3 and not g.inimigo.chefe:
+				quantos += g.quantidade
+		de_nivel_3.append(quantos)
+	assert_eq(de_nivel_3, [8, 20, 35] as Array[int])
 
 
 ## Pedido do John (27/12/2026): pressão nas ondas finais. A 9ª chega 45 s depois da 8ª, e a 10ª, 40 s depois da 9ª;
