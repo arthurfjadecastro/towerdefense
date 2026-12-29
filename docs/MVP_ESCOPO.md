@@ -99,6 +99,7 @@ Referências ao GDD v0.11 (D12).
 | D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 70 com a tecnologia de cada era (300 e 200 de Ouro; a de 70 custava 500 até 28/12/2026 e 300 até 29/12/2026) | ✅ John, 2026-12-26 (#284) |
 | D14 | Vantagem entre tropas entra no MVP | +50% de ataque contra quem se vence e −40% contra quem vence, dos dois lados; fora Heitor, Aquiles e torres | ✅ John, 2026-12-26 (#284) |
 | D15 | Som entra no MVP, em pacote pequeno | Música de base da batalha e efeitos separados (avisos, combate e, desde 27/12/2026, a voz das tropas e do herói e o toque no castelo e nas torres), cada um com o seu botão; sons dos botões e música do menu seguem fora | ✅ John, 2026-12-26 (#284) |
+| D16 | Versão âncora do equilíbrio | **`3787f47`** (`v0.1.0 · 3787f47`): é o padrão para comparar toda mudança de equilíbrio e a versão para onde voltar se uma mudança não agradar. Partida de referência (2026-12-29): vitória, 3 estrelas, 20 vidas, 9 min 46 s, 832 abates, 36 compras de tropa, 259 unidades perdidas, eras II e III, limite de 70, as 6 evoluções de tropa e 3 torres no nível máximo. Trocar de âncora só por decisão registrada aqui | ✅ John, 2026-12-29 (#284) |
 
 Ao confirmar, troque ⚠ por ✅ e registre quem confirmou e quando.
 
