@@ -6,7 +6,7 @@
 script = ExtResource("1")
 nome = "Fortificação"
 custo_ouro = 500
-abates_para_evoluir = 60
+abates_para_evoluir = 30
 segundos_da_obra = 5.0
 teto_de_tropas = 60
 custo_do_teto = 300

@@ -262,7 +262,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 - A era libera as evoluções de tropa, as evoluções de torre e as tecnologias da tabela abaixo. Não muda os status das tropas: elas mantêm seus status até a evolução delas ser comprada.
 - Evoluir: na aba Eras e Tecnologias, o botão de evoluir fica no bloco da próxima era, com o preço (por exemplo, “Evoluir · 500”), num toque só. O jogador vê ao lado as tecnologias da era antes de pagar, e tocar no bloco mostra o que ela libera.
 - Construção: a evolução usa Ouro (500 cada; a Conquista custava 800 até 29/12/2026, decisão do John) e mostra o castelo crescendo e tomando forma por cerca de 5 segundos. A construção é só visual: nada fica bloqueado, e tudo da era atual continua funcionando. O que a nova era libera só fica disponível quando a construção termina.
-- Barra de abates (decisão do John em 27/12/2026): além do Ouro, a próxima era pede inimigos abatidos, somados desde o começo da partida: 60 para a Fortificação (100 até 28/12/2026) e 300 para a Conquista. Assim ninguém começa a partida evoluindo com o Ouro inicial. A contagem (“42/60 inimigos”) enche uma barra no botão de evoluir e o aro do selo da era; com a barra cheia, os dois mostram o preço. Abates e Ouro são variáveis de balanceamento.
+- Barra de abates (decisão do John em 27/12/2026): além do Ouro, a próxima era pede inimigos abatidos, somados desde o começo da partida: 30 para a Fortificação e 150 para a Conquista (60 e 300 até 29/12/2026, com o dobro de inimigos). Assim ninguém começa a partida evoluindo com o Ouro inicial. A contagem (“42/60 inimigos”) enche uma barra no botão de evoluir e o aro do selo da era; com a barra cheia, os dois mostram o preço. Abates e Ouro são variáveis de balanceamento.
 - Era como resgate: com a barra cheia, quem sente as tropas morrendo e guardou recurso pode evoluir de era para liberar evoluções. É escolha de quem economizou, não ajuda automática.
 - A era não aumenta sozinha o teto de tropas: ela libera a tecnologia que o aumenta (6.6).
 
@@ -270,7 +270,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 
 |                              | **Era da Fundação** | **Era da Fortificação** | **Era da Conquista**        |
 |------------------------------|---------------------|-------------------------|-----------------------------|
-| Como chega                   | início da fase      | 60 abates e 500 de Ouro | 300 abates e 500 de Ouro    |
+| Como chega                   | início da fase      | 30 abates e 500 de Ouro | 150 abates e 500 de Ouro    |
 | Evolução de tropa (7.7)      | nenhuma             | 1ª evolução             | 2ª evolução                 |
 | Evolução de torre (8.3)      | 1ª evolução         | 2ª evolução             | ramificação (depois do MVP) |
 | Tecnologias do castelo (6.6) | bloco da Fundação   | bloco da Fortificação   | bloco da Conquista          |
@@ -576,7 +576,7 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 - Chefes são heróis gregos, com os mesmos poderes do herói que o jogador pode desbloquear depois; como chefe, os status são bem maiores que os do herói do jogador. Antes de cada uso do poder, um aviso visual dá tempo de reagir. Os poderes ficam no arquivo de heróis e deuses.
 - Chefes só nas fases marcantes da campanha (15.3). As outras fases têm elite. Na fase do MVP, o chefe vem na última onda.
 - O chefe que chega ao castelo encerra a fase em derrota, mesmo com vidas sobrando.
-- Fúria (decisão do John em 27/12/2026): com metade da vida, Aquiles entra em fúria e fica nela até morrer: dobra o ataque, bate duas vezes por segundo e recupera 100 de vida por segundo, contra 15 antes. Na praia ele tem 9.000 de vida. O nome dele no mapa e o painel avisam. Os números são variáveis de balanceamento.
+- Fúria (decisão do John em 27/12/2026): com metade da vida, Aquiles entra em fúria e fica nela até morrer: dobra o ataque, bate duas vezes por segundo e recupera 200 de vida por segundo, contra 30 antes. Na praia ele tem 18.000 de vida (9.000 até 29/12/2026, com metade da recuperação; ver as lutas longas em 10.5). O nome dele no mapa e o painel avisam. Os números são variáveis de balanceamento.
 - Só inimigos específicos, como um chefe, poderão destruir ou desabilitar torres por um tempo.
 - Na campanha, só a vitória sobre o chefe dá cartas dele; as cartas dele também podem sair nas fases livres e nos baús (9.4, 16.4).
 - Poderes do jogador que atrasam a onda não funcionam em chefes (13).
@@ -592,8 +592,9 @@ O inimigo sempre segue a rota em direção ao castelo. Para quando algo do jogad
 
 - Ondas por fase: de 10 a 15, conforme a dificuldade. A fase do MVP tem 10, em 10 a 11 minutos (10 ondas de 60 segundos, mais a preparação antes da primeira). Regras do sinalizador e da antecipação na seção 4.1.
 - Ondas em blocos: em cada rota, os inimigos de todos os grupos da onda entram numa fila misturada, cortada em blocos de até 5, que entram em intervalos iguais. Cada bloco anda na velocidade do inimigo mais lento dele.
-- A praia tem 832 inimigos, de 30 a 141 por onda (a 10ª com Aquiles).
-- Reta final da praia (decisão do John em 27/12/2026, para o fim deixar de ser fácil): a partir da 8ª onda não vem mais inimigo de nível 1; as ondas 8, 9 e 10 têm 110, 125 e 140 inimigos, além de Aquiles na 10ª. Desde 29/12/2026 (decisão do John), metade dos inimigos de nível 3 dessas três ondas virou nível 2: ficam 8, 20 e 35 de nível 3. As ondas também vêm mais juntas: a 9ª começa 45 segundos depois da 8ª, e a 10ª, 40 segundos depois da 9ª; as outras, a 50 segundos. Cada onda pode ter duração própria nos dados da fase.
+- A praia tem 432 inimigos, de 15 a 75 por onda (a 10ª com Aquiles).
+- Lutas longas (decisão do John em 29/12/2026, em teste: o jogo não deve ser de comprar tropa toda hora): metade dos inimigos em cada onda (eram 832), e 4 vezes a vida das tropas, do Heitor e dos inimigos comuns e o ataque das torres. O Aquiles tem o dobro da vida e o Heitor, o triplo do ataque. Cada abate rende o dobro de Ouro e 30% a mais de Comida. A versão para comparar e para onde voltar é a âncora do equilíbrio (D16 no `docs/MVP_ESCOPO.md`).
+- Reta final da praia (decisão do John em 27/12/2026, para o fim deixar de ser fácil): a partir da 8ª onda não vem mais inimigo de nível 1; as ondas 8, 9 e 10 têm 57, 64 e 74 inimigos, além de Aquiles na 10ª (110, 125 e 140 antes das lutas longas). Desde 29/12/2026 (decisão do John), metade dos inimigos de nível 3 dessas três ondas virou nível 2: ficam 4, 11 e 19 de nível 3. As ondas também vêm mais juntas: a 9ª começa 45 segundos depois da 8ª, e a 10ª, 40 segundos depois da 9ª; as outras, a 50 segundos. Cada onda pode ter duração própria nos dados da fase.
 - Ataque pesado (decisão do John em 27/12/2026, depois do retorno de uma jogadora): metade da onda vem por uma rota só: a esquerda na 8ª, a direita na 9ª e o meio, com Aquiles, na 10ª. A barra do topo avisa a rota no começo da onda anterior, o sinalizador dela fica vermelho e pulsa, e o painel da onda a destaca.
 - A cada onda sobem a quantidade e a força (10.2). As primeiras ondas são mais leves, para o jogador juntar recurso, e os tipos de inimigo entram aos poucos, para apresentar o jogo.
 - A fase pode alterar a ordem das ondas; os tipos de inimigo da fase não mudam. As ondas podem chegar por rotas diferentes em momentos diferentes.

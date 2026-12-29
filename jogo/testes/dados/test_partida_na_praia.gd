@@ -54,7 +54,8 @@ func _praia_com_defesa() -> Partida:
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.mover_tropa(2, meio), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	]
-	Roteiro.rodar(partida, 1500, acoes)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): a partida dura mais; o limite, antes 1500, depois 5000.
+	Roteiro.rodar(partida, 5000, acoes)
 	return partida
 
 
@@ -72,7 +73,8 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): sobra 1 vida e o roteiro vai até o fim; antes derrota no passo 1339, depois 1500.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): volta a perder antes do fim do roteiro; antes 1500, depois 1339.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1339, depois 1349.
-	assert_eq(a.relogio.passo, 1349)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 1349.
+	assert_eq(a.relogio.passo, 2204)
 	assert_gt(a.registro.abates, 0)
 	# Âncoras de regressão, tiradas da execução na N9a; mudam com qualquer regra do combate, das
 	# ondas ou do movimento: aí confira e atualize. Antes da N9a eram os mesmos 7 abates e as mesmas
@@ -168,13 +170,16 @@ func test_praia_com_defesa_tem_abates_e_e_reproduzivel() -> void:
 	# Mudou em 22/12/2026, pedido do John ("se tem inimigo tem que matar antes de avançar"; e a tropa do castelo reage ao arqueiro em qualquer ponto da rota): a tropa do contra-ataque também para e luta na volta, e com o corpo a corpo ao alcance de qualquer unidade dela: abates, antes 9 ("7, 2, 0, 0"), depois 10 ("7, 3, 0, 0").
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): vidas, antes 0, depois 1; abates, antes 10 ("7, 3, 0, 0"), depois 11 ("8, 3, 0, 0").
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): vidas, antes 1, depois 0; abates, antes 11 ("8, 3, 0, 0"), depois 10 ("8, 2, 0, 0").
-	assert_eq(a.registro.abates, 10)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 10.
+	assert_eq(a.registro.abates, 11)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): abates por fonte, antes
 	# "2, 1, 0, 0", depois "3, 0, 0, 0".
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 8, 2, 0, 0, depois 3, 7, 0, 0.
-	assert_eq(a.registro.valor_de("abates por fonte"), "3, 7, 0, 0")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 3, 7, 0, 0.
+	assert_eq(a.registro.valor_de("abates por fonte"), "4, 7, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "6, 4, 0")
-	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 9")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 9.
+	assert_eq(a.registro.valor_de("atacaram sem bloqueio por onda"), "0, 5")
 	assert_eq(a.registro.valor_de("passaram sem bloqueio por onda"), "")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 
@@ -212,7 +217,8 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): a tropa de 6 cai antes de abater;
 	# antes conferia mais de 0 (era 1), depois 0, como já valeu em 18/12/2026.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 0, depois 3.
-	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 3)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 3.
+	assert_eq(a.registro.abates_por_fonte[Fonte.Tipo.ARQUEIRO], 2)
 	# Âncoras de regressão, tiradas da execução na N9b: mudam com qualquer regra do combate, das
 	# ondas ou do movimento; aí confira e atualize. Uma tropa só não segura as quatro ondas: derrota
 	# no passo 4496, com 16 abates (11 dos arqueiros) e as 6 unidades perdidas, 4 delas para os
@@ -279,16 +285,19 @@ func test_praia_com_tres_infantarias_e_tres_arqueiros_e_reproduzivel() -> void:
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1329, depois 1005; abates, antes 1, depois nenhum.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1005, depois 1015.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 1015, depois 1339.
-	assert_eq(a.registro.passos, 1339)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 1339.
+	assert_eq(a.registro.passos, 1704)
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 0, depois 3.
 	assert_eq(a.registro.abates, 3)
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 0, 0, 0, 0, depois 0, 3, 0, 0.
-	assert_eq(a.registro.valor_de("abates por fonte"), "0, 3, 0, 0")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 3, 0, 0.
+	assert_eq(a.registro.valor_de("abates por fonte"), "1, 2, 0, 0")
 	assert_eq(a.registro.valor_de("unidades perdidas por linha"), "3, 3, 0")
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes "6, 0, 0", depois "5, 1, 0".
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): de volta a "6, 0, 0".
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 6, 0, 0, depois 4, 2, 0.
-	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "4, 2, 0")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 4, 2, 0.
+	assert_eq(a.registro.valor_de("unidades perdidas por linha do inimigo"), "6, 0, 0")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 
@@ -397,9 +406,11 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# depois no 1426. Continuam chegando no passo 486, sem parar.
 	# Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5 (antes até 15): abates, antes 4, depois 10; derrota mais tarde, antes no passo 1426, depois no 1513.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 10, depois 8.
-	assert_eq(pa.registro.abates, 8)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 8.
+	assert_eq(pa.registro.abates, 7)
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 0, 20, 0, depois 0, 22, 0.
-	assert_eq(pa.registro.valor_de("chegadas por rota"), "0, 22, 0")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 22, 0.
+	assert_eq(pa.registro.valor_de("chegadas por rota"), "5, 8, 8")
 	assert_eq(pa.estado, Partida.Estado.DERROTA)
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas (antes 60 s): passo, antes 1513, depois 1424.
 	# Mudou em 21/12/2026, pedido do John (contra-ataque em bloco e ajuda a até 8 u): a tropa inteira vai atrás
@@ -414,7 +425,8 @@ func test_praia_tropas_mandadas_rota_acima_cruzam_a_onda_sem_parar_e_e_reproduzi
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): passo, antes 1449, depois 1448.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1448, depois 1458.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 1458, depois 1401.
-	assert_eq(pa.registro.passos, 1401)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 1401.
+	assert_eq(pa.registro.passos, 1710)
 	assert_eq(pa.registro.como_texto(), pb.registro.como_texto())
 	assert_eq(pa.comandos_como_texto(), pb.comandos_como_texto())
 	assert_eq(a[2], b[2])
@@ -453,7 +465,8 @@ func _praia_com_torres() -> Partida:
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.recusa_de_construir_torre(0), Recusa.NENHUMA) },
 		{ "passo": 0, "fazer": func(p: Partida) -> void: assert_eq(p.chamar_primeira_onda(), Recusa.NENHUMA) },
 	])
-	Roteiro.rodar(partida, 2000, acoes)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): o limite, antes 2000, depois 5000.
+	Roteiro.rodar(partida, 5000, acoes)
 	return partida
 
 
@@ -515,7 +528,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# depois 1675; abates, antes 16, depois 17; dano da torre, antes 2341,7, depois 2414,9.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; antes 1675, depois 1690.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo): a porta do castelo, antes (0, 32,5), depois (0, 33,5): a chegada 10 passos depois; antes 1690, depois 1700.
-	assert_eq(a.relogio.passo, 1700)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 1700.
+	assert_eq(a.relogio.passo, 2204)
 	assert_eq(a.vidas, 0)
 	# Mudou em 12/12/2026, pedido do John (#264): inimigos 5% mais fortes por onda, somado; a onda 2 vem
 	# com 5% mais vida e defesa: abates da torre, antes 16, depois 15; dano da torre, antes 2272,0,
@@ -529,14 +543,17 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# dia foram desfeitos), inimigos 2% mais fortes por onda (antes 3%) e Comida do abate +5% por onda a
 	# partir da 4ª.
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
-	assert_eq(a.registro.abates, 17)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 17.
+	assert_eq(a.registro.abates, 14)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
 	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000): os inimigos da onda 2 sem os 2%; dano da torre, antes 2414,9, depois 2475,0.
 	# Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"): a porta do castelo, antes (0, 31), depois (0, 32,5): a primeira chegada 15 passos depois; o dano da torre, antes 2475,0, depois 2529,4.
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo; a porta 1 u abaixo): antes 2529.4, depois 2547.6.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 2547.6")
-	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 18, 5")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 2547.6.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 8828.1")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 18, 5.
+	assert_eq(a.registro.valor_de("chegadas por rota"), "5, 7, 8")
 	assert_eq(a.registro.como_texto(), b.registro.como_texto())
 	assert_eq(a.comandos_como_texto(), b.comandos_como_texto())
 

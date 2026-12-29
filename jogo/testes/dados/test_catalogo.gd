@@ -91,7 +91,8 @@ func test_inimigo_mais_forte_a_cada_nivel() -> void:
 func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 180 e 15; 81 e 7,9; 256 e 16,6.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): antes 12,5, depois 10.
-	var esperado := { &"infantaria": [150.0, 18.0], &"arqueiro": [105.0, 10.0], &"cavalaria": [180.0, 21.0] }
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): vida antes 150, 105 e 180.
+	var esperado := { &"infantaria": [600.0, 18.0], &"arqueiro": [420.0, 10.0], &"cavalaria": [720.0, 21.0] }
 	for id: StringName in esperado:
 		var ficha := Catalogo.unidade(id)
 		assert_almost_eq(ficha.vida, esperado[id][0], 0.0001, "vida de %s" % id)
@@ -102,10 +103,11 @@ func test_vida_e_ataque_das_tropas_do_balanceamento() -> void:
 ## infantaria 100 e 12, 170 e 16, 230 e 20; arqueiro 70 e 10, 110 e 13, 180 e 16; cavalaria 120 e 14,
 ## 200 e 18, 270 e 22.
 func test_vida_e_ataque_dos_inimigos_do_balanceamento() -> void:
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): a vida, antes 125, 212,5 e 287,5; 87,5, 137,5 e 225; 150, 250 e 337,5.
 	var esperado := {
-		"infantaria": [[125.0, 15.0], [212.5, 20.0], [287.5, 25.0]],
-		"arqueiro": [[87.5, 12.5], [137.5, 16.25], [225.0, 20.0]],
-		"cavalaria": [[150.0, 17.5], [250.0, 22.5], [337.5, 27.5]],
+		"infantaria": [[500.0, 15.0], [850.0, 20.0], [1150.0, 25.0]],
+		"arqueiro": [[350.0, 12.5], [550.0, 16.25], [900.0, 20.0]],
+		"cavalaria": [[600.0, 17.5], [1000.0, 22.5], [1350.0, 27.5]],
 	}
 	for linha: String in esperado:
 		for nivel in [1, 2, 3]:
@@ -176,7 +178,8 @@ func test_ataque_e_raio_da_torre_50_por_cento_acima_do_202() -> void:
 	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: as torres davam 40% do dano): a
 	# torre de flechas perde os 20% do `ataque_da_torre` (que volta a 1,0; a ficha não muda); no jogo,
 	# antes 18,9, 23,94 e 23,94, depois 15,75, 19,95 e 19,95. A catapulta não muda (ficha vezes 1,2).
-	var esperado := [[15.75, 10.5, 2], [19.95, 11.25, 2], [19.95, 12.0, 3]]
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 15,75, 19,95 e 19,95.
+	var esperado := [[63.0, 10.5, 2], [79.8, 11.25, 2], [79.8, 12.0, 3]]
 	for n in niveis.size():
 		assert_almost_eq(niveis[n].ataque_por_flecha, esperado[n][0], 0.0001, "ataque do nível %d" % n)
 		assert_almost_eq(niveis[n].raio, esperado[n][1], 0.0001, "raio do nível %d" % n)
@@ -248,7 +251,9 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes 30 e 15, 34 e 19, 38 e 19; depois 24 e 12, 27 e 15, 30 e 15.
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): o Ouro, antes 12, 15 e 15, depois 10 (9,6), 12 e 12; a Comida não muda.
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 10, 12 e 12, depois 6, 8 (7,5) e 8.
-	var por_nivel := { 1: [24, 6], 2: [27, 8], 3: [30, 8] }
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): cada abate vale mais
+	# (Comida x 1,3 e Ouro x 2); antes 24 e 6, 27 e 8, 30 e 8.
+	var por_nivel := { 1: [32, 12], 2: [36, 15], 3: [39, 15] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
@@ -290,9 +295,10 @@ func test_catapulta_com_os_numeros_aprovados() -> void:
 		# raio interno (3,5) não muda.
 		# Mudou em 20/12/2026, pedido do John: o `ataque_da_torre` voltou a 1,0 para tirar 20% só da torre de
 		# flechas; a ficha da catapulta passou de 5, 6 e 7 para 6, 7,2 e 8,4, e o dano no jogo não muda.
-		[0, 6.0, 1.125, 2.5, 6.75, 3.5, 1, 0],
-		[225, 7.2, 1.3125, 2.3, 7.875, 3.5, 1, 0],
-		[400, 8.4, 1.5, 2.1, 7.875, 3.5, 2, 2],
+		# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 6, 7,2 e 8,4.
+		[0, 24.0, 1.125, 2.5, 6.75, 3.5, 1, 0],
+		[225, 28.8, 1.3125, 2.3, 7.875, 3.5, 1, 0],
+		[400, 33.6, 1.5, 2.1, 7.875, 3.5, 2, 2],
 	]
 	assert_eq(catapulta.niveis.size(), 3)
 	for n in esperado.size():
@@ -331,9 +337,12 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	# depois 1800; ataque antes 45, depois 60; defesa antes 60, depois 80.
 	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): vida antes 1800,
 	# depois 1260 (1800 x 0,7).
-	assert_eq(heitor.vida, 1260.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 1260.
+	assert_eq(heitor.vida, 5040.0)
 	# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): ataque antes 60, depois 50.
-	assert_eq(heitor.ataque, 50.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 50, depois 150, para
+	# a parte dele nos abates voltar à de antes.
+	assert_eq(heitor.ataque, 150.0)
 	# Mudou em 21/12/2026, pedido do John ("a defesa do Heitor deve ser semelhante à do Aquiles, ele deve tankar bem"; opção 3: defesa 100 e regeneração 4, vida e ataque iguais): defesa antes 80, depois 100.
 	assert_eq(heitor.defesa, 100.0)
 	assert_eq(heitor.bloqueio, 1)
@@ -345,9 +354,11 @@ func test_o_heroi_da_praia_e_o_heitor_com_os_numeros_aprovados() -> void:
 	# 1,5, depois 1,95 (+30%); regeneração antes 10 por segundo, depois 2.
 	assert_eq(heitor.velocidade, 1.95)
 	# Mudou em 21/12/2026, pedido do John ("a defesa do Heitor deve ser semelhante à do Aquiles, ele deve tankar bem"; opção 3: defesa 100 e regeneração 4, vida e ataque iguais): regeneração antes 2 por segundo, depois 4.
-	assert_eq(heitor.regeneracao_por_segundo, 4.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 4.
+	assert_eq(heitor.regeneracao_por_segundo, 16.0)
 	# Pedido do John em 23/12/2026 (#295, regra nova): parado no castelo, recupera 20 por segundo; fora dele, 4.
-	assert_eq(heitor.regeneracao_no_castelo, 20.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 20 no castelo.
+	assert_eq(heitor.regeneracao_no_castelo, 80.0)
 	assert_eq(heitor.custo_comida, 0)
 
 
@@ -372,16 +383,19 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	# defesa 50; depois 4800, 120 e 100.
 	# Mudou em 27/12/2026, pedido do John ("para ele realmente ser um desafio"): vida antes 4800, depois 9000; e a fúria,
 	# regra nova: com metade da vida, o dobro do ataque, dois golpes por segundo e 100 de vida por segundo.
-	assert_eq(aquiles.vida, 9000.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): só o dobro para o
+	# Aquiles: a ficha guarda 4500, que o balanceamento multiplica por 4; antes 9000. A recuperação dobra junto.
+	assert_eq(aquiles.vida, 18000.0)
 	assert_eq(aquiles.furia_abaixo_de, 0.5)
 	assert_eq(aquiles.ataque_em_furia, 2.0)
 	assert_eq(aquiles.intervalo_em_furia, 0.5)
-	assert_eq(aquiles.regeneracao_em_furia, 100.0)
+	assert_eq(aquiles.regeneracao_em_furia, 200.0)
 	assert_eq(aquiles.ataque, 120.0)
 	assert_eq(aquiles.defesa, 100.0)
 	# Mudou em 21/12/2026, pedido do John ("Aquiles deve ter regeneração também"): regenera 15 de vida por segundo
 	# (antes 0), a mesma proporção do Heitor (4 em 1260, cerca de 0,3% por segundo).
-	assert_eq(aquiles.regeneracao_por_segundo, 15.0)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 15.
+	assert_eq(aquiles.regeneracao_por_segundo, 30.0)
 	assert_false(aquiles.a_distancia)
 	var fraco := load("res://dados/inimigos/fraco_infantaria_1.tres") as FichaUnidade
 	var base := load("res://dados/inimigos/aquiles.tres") as FichaUnidade

@@ -20,7 +20,8 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: antes 45 s, depois 3 × 50 / 4 = 37,5 s.
 ## Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): a rota do meio
 ## da onda 10 tem 71 inimigos, 8 pelotões em 40 s; antes 3 × 50 / 4 = 37,5 s, depois 7 × 40 / 8 = 35 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 7 * 40.0 / 8
+## Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): a rota do meio tem 37, em 4 pelotões; antes 35 s, depois 3 × 40 / 4 = 30 s.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 40.0 / 4
 
 var ficha: FichaFase
 
@@ -84,10 +85,12 @@ func test_orcamento_de_cada_onda() -> void:
 		# da 7ª em diante, antes 126, 140, 153 e 166, depois 152, 238, 293 e 350, fora da conta de antes.
 		# Mudou em 29/12/2026, pedido do John (metade do nível 3 vira nível 2 nas ondas 8, 9 e 10): antes 238, 293 e 350, depois 228, 270 e 315.
 		var pontos := [30, 39, 48, 86, 99, 113, 152, 228, 270, 315]
+		# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): metade de cada grupo.
+		pontos = [15, 20, 25, 45, 51, 58, 80, 118, 139, 167]
 		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
 		if n <= 6:
-			assert_almost_eq(float(pontos[n - 1]), (3.0 if n <= 3 else 4.5) * (10 + 3 * (n - 1)), 1.0, "perto da conta, onda %d" % n)
-	assert_eq(ficha.ondas[9].pontos(), 318, "a onda 10 com Aquiles")
+			assert_almost_eq(float(pontos[n - 1]), (1.5 if n <= 3 else 2.25) * (10 + 3 * (n - 1)), 2.5, "perto da conta, onda %d" % n)
+	assert_eq(ficha.ondas[9].pontos(), 170, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -176,7 +179,8 @@ func test_o_nivel_3_das_ondas_finais() -> void:
 			if g.inimigo.nivel == 3 and not g.inimigo.chefe:
 				quantos += g.quantidade
 		de_nivel_3.append(quantos)
-	assert_eq(de_nivel_3, [8, 20, 35] as Array[int])
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 8, 20 e 35.
+	assert_eq(de_nivel_3, [4, 11, 19] as Array[int])
 
 
 ## Pedido do John (27/12/2026): pressão nas ondas finais. A 9ª chega 45 s depois da 8ª, e a 10ª, 40 s depois da 9ª;
@@ -217,7 +221,8 @@ func test_total_de_inimigos() -> void:
 	# dobram para 840, e o Aquiles continua um só).
 	# Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): antes 958, depois 748.
 	# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): antes 748, depois 832.
-	assert_eq(total, 832)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 832.
+	assert_eq(total, 432)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -261,24 +266,26 @@ func test_os_blocos_da_onda_3() -> void:
 	# A rota C continua em 2 pelotões de 8 e 7.
 	# Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): o centro volta a 4 pelotões de 8 ou 9 (2 ou 3 arqueiros), a cada 15 s; antes 3 de 11, a cada 20 s.
 	var tamanhos := Blocos.quantidades(centro)
-	assert_eq(tamanhos.size(), 4)
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): o centro, antes 4
+	# pelotões a cada 12,5 s, depois 2 a cada 25 s; a rota C, antes 2 pelotões de 7 e 8, depois 1 de 8.
+	assert_eq(tamanhos.size(), 2)
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: os pelotões a cada 12,5 s, antes a cada 15 s.
-	assert_eq(Blocos.instantes(centro), [0.0, 12.5, 25.0, 37.5] as Array[float])
+	assert_eq(Blocos.instantes(centro), [0.0, 25.0] as Array[float])
 	var infantarias := Blocos.do_grupo_por_bloco(centro, 0)
 	var arqueiros := Blocos.do_grupo_por_bloco(centro, 1)
-	for j in 4:
+	for j in 2:
 		assert_between(tamanhos[j], 8, 9, "o pelotão %d" % j)
 		assert_eq(infantarias[j] + arqueiros[j], tamanhos[j])
 		assert_between(arqueiros[j], 2, 3, "os arqueiros do pelotão %d" % j)
-	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0, 1.0] as Array[float])
+	assert_eq(Blocos.velocidades(centro), [1.0, 1.0] as Array[float])
 	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
 	var tamanhos_c := Blocos.quantidades(rota_c)
 	tamanhos_c.sort()
-	assert_eq(tamanhos_c, [7, 8] as Array[int])
-	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0] as Array[float])
-	assert_eq(Blocos.velocidades(rota_c), [1.0, 1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
+	assert_eq(tamanhos_c, [8] as Array[int])
+	assert_eq(Blocos.instantes(rota_c), [0.0] as Array[float])
+	assert_eq(Blocos.velocidades(rota_c), [1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
 
@@ -334,7 +341,9 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	# [30, 39, 48, 102, 108, 114, 120, 126, 132, 139], depois [30, 39, 48, 77, 81, 86, 90, 94, 99, 104].
 	# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas):
 	# da 7ª em diante, antes 90, 94, 99 e 104, depois 95, 110, 125 e 141 (140 e o Aquiles).
-	assert_eq(quantidades, [30, 39, 48, 77, 81, 86, 95, 110, 125, 141] as Array[int])
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes
+	# [30, 39, 48, 77, 81, 86, 95, 110, 125, 141]; o Aquiles continua um só.
+	assert_eq(quantidades, [15, 20, 25, 40, 42, 44, 50, 57, 64, 75] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a

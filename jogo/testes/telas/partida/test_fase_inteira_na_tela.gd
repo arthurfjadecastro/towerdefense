@@ -437,12 +437,13 @@ func _gastar(tela: TelaPartida) -> bool:
 	return true
 
 
-## A Comida paga o reforço (as fichas das cartas da tela).
+## A Comida paga o reforço (as fichas das cartas da tela) e ele cabe no limite de tropas, como no
+## `Roteiro.cabe_o_reforco`.
 func _cabe_o_reforco(tela: TelaPartida) -> bool:
 	var custo := 0
 	for carta: int in REFORCO:
 		custo += tela._cartas[carta].custo_comida
-	return tela.partida.economia.comida >= custo
+	return tela.partida.economia.comida >= custo and REFORCO.size() <= tela.partida.vagas_para_tropas()
 
 
 ## O reforço alterna: montagem, Repetir, montagem...

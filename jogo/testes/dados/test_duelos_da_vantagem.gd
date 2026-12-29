@@ -1,7 +1,7 @@
 extends GutTest
 # Os duelos de 1 contra 1 com as fichas do jogo (pedido do John em 23/12/2026: "esse balanceamento tem que funcionar em
 # um teste de 1 para 1"), a tropa de cada evolução contra o inimigo do nível dela. O arqueiro inimigo contra a
-# infantaria só vence no nível 1, e fica assim (desenho confirmado pelo John em 26/12/2026).
+# infantaria só vencia no nível 1 (desenho confirmado pelo John em 26/12/2026); desde 29/12/2026, em nenhum.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const PASSOS := 4000
@@ -19,7 +19,7 @@ func _vence(linha: StringName, outra: StringName, nivel: int) -> bool:
 		assert_eq(partida.evoluir_tropa(base), Recusa.NENHUMA)
 	var s := partida.mapa.rotas[0].comprimento * 0.6
 	var tropa := Fabrica.tropa_parada(partida, Fabrica.lista([partida.ficha_atual(base)]), Posicao.na_rota(0, s))
-	var inimigo := partida.criar_inimigo(load("res://dados/inimigos/fraco_%s_%d.tres" % [outra, nivel + 1]), 0, 1)
+	var inimigo := partida.criar_inimigo(Catalogo.unidade(StringName("fraco_%s_%d" % [outra, nivel + 1])), 0, 1)
 	inimigo.s = s * 0.4
 	for _i in PASSOS:
 		partida.avancar_passo()
@@ -47,4 +47,6 @@ func test_a_tropa_em_desvantagem_perde() -> void:
 	for nivel in 3:
 		for duelo: Array in [[&"cavalaria", &"infantaria"], [&"arqueiro", &"cavalaria"]]:
 			assert_false(_vence(duelo[0], duelo[1], nivel), "%s x %s, nível %d" % [duelo[0], duelo[1], nivel + 1])
-	assert_false(_vence(&"infantaria", &"arqueiro", 0), "infantaria x arqueiro, nível 1")
+	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): com a luta
+	# mais longa, as flechas da aproximação pesam menos, e a infantaria passa a vencer o arqueiro também no nível 1 (antes perdia).
+	assert_true(_vence(&"infantaria", &"arqueiro", 0), "infantaria x arqueiro, nível 1")
