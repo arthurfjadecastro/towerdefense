@@ -126,11 +126,12 @@ func test_com_as_fichas_reais_as_cartas_mostram_os_numeros_arredondados() -> voi
 	# Mudou em 23/12/2026, pedido do John (cada tropa com 20% a mais que o inimigo do mesmo nível em vida, ataque e defesa): antes 180, 15 e 24; 81, 8 e 15; 256, 17 e 30.
 	# Mudou em 25/12/2026, pedido do John (ataque do arqueiro -20%: só arqueiros vencia com 20 vidas): Atq antes 13, depois 10.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes Vida 150, 105 e 180.
-	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 600 · Atq 18 · Def 12 · Vel 1,7")
-	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 420 · Atq 10 · Def 0 · Vel 1,7")
-	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 720 · Atq 21 · Def 18 · Vel 2,7")
+	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada"): de 4 para 2 vezes; antes Vida 600, 420 e 720.
+	assert_eq(_no("Carta0").text, "Infantaria\n70 de Comida\nVida 300 · Atq 18 · Def 12 · Vel 1,7")
+	assert_eq(_no("Carta1").text, "Arqueiro\n50 de Comida\nVida 210 · Atq 10 · Def 0 · Vel 1,7")
+	assert_eq(_no("Carta2").text, "Cavalaria\n110 de Comida\nVida 360 · Atq 21 · Def 18 · Vel 2,7")
 	for i in 3:
-		var numeros := [[600, 18, 12], [420, 10, 0], [720, 21, 18]][i] as Array
+		var numeros := [[300, 18, 12], [210, 10, 0], [360, 21, 18]][i] as Array
 		assert_eq(_status(i), PackedStringArray([str(numeros[0]), str(numeros[1]), str(numeros[2])]), "carta %d" % i)
 
 

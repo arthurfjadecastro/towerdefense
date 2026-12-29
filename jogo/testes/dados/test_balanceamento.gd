@@ -105,10 +105,11 @@ func test_o_balanceamento_do_jogo() -> void:
 	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: as torres davam 40% do dano): antes 1,2,
 	# depois 1,0; a torre de flechas perde os 20% e a ficha da catapulta sobe 20% (o dano dela não muda).
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: "não quero que seja um jogo de compra"): a torre acompanha a vida; antes 1,0, depois 4,0.
-	assert_almost_eq(b.ataque_da_torre, 4.0, 0.0001)
+	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada"): de 4 para 2 vezes; antes 4,0, depois 2,0 (a torre e a vida dos dois lados).
+	assert_almost_eq(b.ataque_da_torre, 2.0, 0.0001)
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: "não quero que seja um jogo de compra"): a vida dos dois lados; antes 1,0, depois 4,0.
-	assert_almost_eq(b.vida_dos_inimigos, 4.0, 0.0001)
-	assert_almost_eq(b.vida_das_tropas, 4.0, 0.0001)
+	assert_almost_eq(b.vida_dos_inimigos, 2.0, 0.0001)
+	assert_almost_eq(b.vida_das_tropas, 2.0, 0.0001)
 	for nome in ["ataque_dos_inimigos", "defesa_dos_inimigos",
 			"ataque_das_tropas", "defesa_das_tropas", "custo_das_tropas",
 			"raio_da_torre", "custo_da_torre"]:
