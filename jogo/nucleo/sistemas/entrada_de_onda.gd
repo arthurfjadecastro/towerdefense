@@ -18,6 +18,8 @@ var ficha: FichaUnidade
 var rota: int
 ## A velocidade do bloco em que ele entra: a do inimigo mais lento do bloco (decisão #240).
 var velocidade_de_marcha: float
+## Um inimigo sozinho entre os pelotões, além dos da onda (`AvulsosDaOnda`).
+var avulso := false
 
 
 ## Ordem total (sem empates): passo, onda, bloco, lugar, grupo, k. O sort do Godot não é estável. O bloco

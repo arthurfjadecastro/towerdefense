@@ -471,9 +471,13 @@ func _etapa_de_ondas() -> void:
 	# primeiro passo); quem alimenta a partida controla `entrada_encerrada`.
 	if ondas.total() == 0:
 		return
+	if ondas.avulsos_seguem_o_chefe():
+		ondas.cuidar_dos_avulsos(relogio.passo, inimigos.any(func(i: Inimigo) -> bool: return i.ficha.chefe))
 	for entrada in ondas.entradas_do_passo(relogio.passo):
-		_inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha,
+		var inimigo := _inimigos.criar_em_bloco(entrada.ficha, entrada.rota, entrada.onda, entrada.velocidade_de_marcha,
 				entrada.bloco)
+		if inimigo != null:
+			inimigo.avulso = entrada.avulso
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

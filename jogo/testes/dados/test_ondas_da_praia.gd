@@ -212,6 +212,17 @@ func test_as_ondas_finais_vem_mais_juntas_e_pesam_numa_rota() -> void:
 		assert_eq(ficha.ondas[n - 1].rota_pesada, -1, "onda %d" % n)
 
 
+## Pedido do John (30/12/2026): de 1 a 3 avulsos entre um pelotão e o seguinte, da 2ª onda em diante. A 1ª continua só com os pelotões.
+func test_os_avulsos_da_praia() -> void:
+	assert_eq(ficha.primeira_onda_com_avulsos, 2)
+	var por_onda: Array[int] = []
+	var ondas := Ondas.new(ficha, Economia.new(0, 0), Registro.new(3), Eventos.new(Relogio.new()))
+	for n in ficha.ondas.size():
+		ondas.iniciar_proxima(0)
+		por_onda.append(ondas.entradas_de(1000000).filter(func(e: EntradaDeOnda) -> bool: return e.avulso).size())
+	assert_eq(por_onda, [0, 8, 11, 16, 18, 18, 18, 23, 23, 23] as Array[int])
+
+
 func test_a_onda_1_usa_uma_rota_e_a_10_usa_tres() -> void:
 	assert_eq(_rotas_da_onda(ficha.ondas[0]).size(), 1)
 	assert_eq(_rotas_da_onda(ficha.ondas[9]).size(), 3)

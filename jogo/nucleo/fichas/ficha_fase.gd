@@ -22,6 +22,9 @@ extends Resource
 ## Máximo de inimigos que entram juntos num bloco, misturados na proporção da rota (#207, decisão
 ## #240; `BlocosDaOnda`).
 @export var tamanho_do_bloco: int
+## A partir de que onda vêm inimigos avulsos atrás de cada pelotão, além dos da onda
+## (`AvulsosDaOnda`; pedido do John, 30/12/2026). 0: a fase não tem avulsos.
+@export var primeira_onda_com_avulsos: int = 0
 ## Segundos finais da espera em que a próxima onda aparece e pode ser antecipada (decisão #67).
 @export var janela_de_antecipacao: float
 ## Saldo no começo da fase (GDD §4.1).

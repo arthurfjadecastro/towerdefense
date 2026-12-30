@@ -14,6 +14,13 @@ var _inicio_da_primeira := -1
 ## As entradas marcadas, sempre na ordem de entrada (`EntradaDeOnda.vem_antes_de`): as devidas num
 ## passo são as do começo da fila.
 var _fila: Array[EntradaDeOnda] = []
+## A onda do chefe com avulsos (`AvulsosDaOnda`), enquanto eles o acompanham; 0: nenhuma. E a volta em que estão, se o chefe
+## já foi visto em campo e o que é preciso para repetir os avulsos.
+var _onda_dos_avulsos := 0
+var _volta_dos_avulsos := 0
+var _chefe_entrou := false
+var _inicio_dos_avulsos := 0
+var _blocos_dos_avulsos: Array[BlocoDaOnda] = []
 var _economia: Economia
 var _registro: Registro
 var _eventos: Eventos
@@ -109,13 +116,56 @@ func iniciar_proxima(passo: int) -> void:
 			var fileira := lugar / por_fileira
 			entrada.passo = passo + Relogio.passos_de(bloco.instante + fileira * segundos_por_fileira)
 			_fila.append(entrada)
-	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
+	_marcar_avulsos(onda, numero, blocos, passo)
+	_ordenar_a_fila()
 	iniciadas = numero
 	_inicio_da_ultima = passo
 	if numero == 1:
 		_inicio_da_primeira = passo
 	_registro.registrar_inicio_de_onda(passo)
 	_eventos.emitir(Evento.Tipo.ONDA_COMECOU, 0, -1, numero)
+
+
+func _ordenar_a_fila() -> void:
+	_fila.sort_custom(func(a: EntradaDeOnda, b: EntradaDeOnda) -> bool: return a.vem_antes_de(b))
+
+
+func _marcar_avulsos(onda: FichaOnda, numero: int, blocos: Array[BlocoDaOnda], passo: int) -> void:
+	if _fase.primeira_onda_com_avulsos <= 0 or numero < _fase.primeira_onda_com_avulsos:
+		return
+	_fila.append_array(AvulsosDaOnda.calcular(onda, numero, blocos, _fase.duracao_da_onda(onda), passo))
+	if onda.chefe() != null:
+		_onda_dos_avulsos = numero
+		_volta_dos_avulsos = 0
+		_chefe_entrou = false
+		_inicio_dos_avulsos = passo
+		_blocos_dos_avulsos = blocos
+
+
+## Os avulsos da onda do chefe ainda o acompanham: `cuidar_dos_avulsos` precisa rodar a cada passo.
+func avulsos_seguem_o_chefe() -> bool:
+	return _onda_dos_avulsos > 0
+
+
+## Enquanto o chefe vive, os avulsos da onda dele se repetem a cada duração da onda, para as rotas ainda pedirem defesa
+## (pedido do John, 30/12/2026). Quando ele cai, os que faltavam entrar não vêm mais.
+func cuidar_dos_avulsos(passo: int, ha_chefe: bool) -> void:
+	if not avulsos_seguem_o_chefe():
+		return
+	if ha_chefe:
+		_chefe_entrou = true
+	elif _chefe_entrou:
+		var numero := _onda_dos_avulsos
+		_fila = _fila.filter(func(e: EntradaDeOnda) -> bool: return not (e.avulso and e.onda == numero))
+		_onda_dos_avulsos = 0
+		return
+	var onda := _fichas[_onda_dos_avulsos - 1]
+	var duracao := _fase.duracao_da_onda(onda)
+	var inicio_da_proxima := _inicio_dos_avulsos + Relogio.passos_de(duracao) * (_volta_dos_avulsos + 1)
+	if _chefe_entrou and passo >= inicio_da_proxima:
+		_volta_dos_avulsos += 1
+		_fila.append_array(AvulsosDaOnda.calcular(onda, _onda_dos_avulsos, _blocos_dos_avulsos, duracao, inicio_da_proxima, _volta_dos_avulsos))
+		_ordenar_a_fila()
 
 
 ## A primeira onda só começa por comando (GDD §3, item 3). Devolve uma `Recusa`.

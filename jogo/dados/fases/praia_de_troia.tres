@@ -527,6 +527,7 @@ estrelas_3_a_partir_de = 17
 estrelas_2_a_partir_de = 10
 espera_entre_ondas = 50.0
 tamanho_do_bloco = 12
+primeira_onda_com_avulsos = 2
 janela_de_antecipacao = 15.0
 comida_inicial = 1000
 ouro_inicial = 2000

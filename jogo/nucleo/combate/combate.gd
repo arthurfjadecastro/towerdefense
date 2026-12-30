@@ -326,7 +326,7 @@ func resolver_mortes(tropas: Tropas, inimigos: Array[Inimigo]) -> void:
 		inimigos.erase(inimigo)
 		_soltar_quem_o_atacava(tropas, inimigo)
 		var comida := Inimigos.comida_do_abate(_fase, inimigo.ficha, inimigo.onda)
-		_economia.receber_abate(comida, inimigo.ficha.ouro_por_abate)
+		_economia.receber_abate(comida, 0 if inimigo.avulso else inimigo.ficha.ouro_por_abate)
 		_registro.registrar_abate_por_fonte(inimigo.fonte_do_ultimo_dano)
 		_eventos.emitir(Evento.Tipo.INIMIGO_MORREU, inimigo.id, inimigo.rota, maxi(0, comida))
 	for unidade in tropas.retirar_mortas():

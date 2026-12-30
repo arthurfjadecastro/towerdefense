@@ -566,7 +566,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# A onda 2 vem com 2% a mais de vida e defesa em vez de 3%: dano da torre, antes 2248,2, depois 2243,2.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 17.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 14.
-	assert_eq(a.registro.abates, 11)
+	# Mudou em 30/12/2026, pedido do John (de 1 a 3 inimigos avulsos entre os pelotões, até o Aquiles cair): antes 11.
+	assert_eq(a.registro.abates, 13)
 	# Mudou em 18/12/2026, pedido de John (defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): dano da torre, antes 585,5,
 	# depois 695,9.
 	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): sem os 2% por onda (antes 2%) e 2500 de Comida no começo (antes 2000): os inimigos da onda 2 sem os 2%; dano da torre, antes 2414,9, depois 2475,0.
@@ -575,7 +576,8 @@ func test_praia_so_com_a_torre_evoluida_ela_fere_e_e_reproduzivel() -> void:
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 2547.6.
 	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada": de 4 para 2 vezes; Heitor mais fraco): antes 8828.1.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 4414.1.
-	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 3294.1")
+	# Mudou em 30/12/2026, pedido do John (de 1 a 3 inimigos avulsos entre os pelotões, até o Aquiles cair): antes 3294.1.
+	assert_eq(a.registro.valor_de("dano por fonte"), "0.0, 0.0, 0.0, 3610.3")
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 18, 5.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 5, 7, 8.
 	assert_eq(a.registro.valor_de("chegadas por rota"), "0, 15, 5")

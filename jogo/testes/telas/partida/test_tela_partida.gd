@@ -375,6 +375,8 @@ func test_desempenho_com_as_ondas_9_e_10_da_praia() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
 	var fase: FichaFase = praia.duplicate()
 	fase.ondas = [praia.ondas[8], praia.ondas[9]] as Array[FichaOnda]
+	# Mudou em 30/12/2026, pedido do John (de 1 a 3 inimigos avulsos entre os pelotões, até o Aquiles cair): antes sem avulsos; aqui, nas duas ondas.
+	fase.primeira_onda_com_avulsos = 1
 	var inimigos := 0
 	var vidas_que_tiram := 0
 	for onda in fase.ondas:
@@ -402,7 +404,7 @@ func test_desempenho_com_as_ondas_9_e_10_da_praia() -> void:
 	var gasto := Time.get_ticks_msec() - inicio
 	pico = maxi(pico, pico_medido)
 	gut.p("ondas 9 e 10: pico de %d inimigos em campo (%d nos passos medidos); %d ms em %d passos, %.2f ms por passo" % [pico, pico_medido, gasto, medidos, gasto / float(medidos)])
-	assert_eq(partida.registro.inimigos_criados, inimigos, "as duas ondas entraram inteiras")
+	assert_gt(partida.registro.inimigos_criados, inimigos, "as duas ondas entraram inteiras, com os avulsos")
 	assert_true(partida.em_curso())
 	assert_lt(gasto, LIMITE_EM_MS, "%d passos com as ondas 9 e 10 levaram %d ms" % [medidos, gasto])
 
