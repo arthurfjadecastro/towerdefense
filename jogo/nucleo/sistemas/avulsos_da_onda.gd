@@ -31,6 +31,7 @@ static func calcular(onda: FichaOnda, numero: int, blocos: Array[BlocoDaOnda], d
 		for a in pontos.size():
 			var entrada := EntradaDeOnda.new()
 			entrada.avulso = true
+			entrada.rende_ouro = onda.avulsos_rendem_ouro and volta == 0
 			entrada.onda = numero
 			entrada.bloco = blocos.size() + volta * da_volta + b * MAXIMO_POR_INTERVALO + a
 			entrada.grupo = grupos[(numero + vez + a) % grupos.size()]

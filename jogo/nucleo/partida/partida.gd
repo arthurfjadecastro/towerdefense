@@ -478,6 +478,7 @@ func _etapa_de_ondas() -> void:
 				entrada.bloco)
 		if inimigo != null:
 			inimigo.avulso = entrada.avulso
+			inimigo.rende_ouro = entrada.rende_ouro
 	entrada_encerrada = ondas.entrada_encerrada()
 
 

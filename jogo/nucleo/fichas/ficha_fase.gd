@@ -138,6 +138,11 @@ func duracao_da_onda(onda: FichaOnda) -> float:
 	return onda.duracao if onda != null and onda.duracao > 0.0 else espera_entre_ondas
 
 
+## O máximo de inimigos num pelotão da onda: o da própria onda ou, sem ele, o da fase.
+func tamanho_do_bloco_da(onda: FichaOnda) -> int:
+	return onda.tamanho_do_bloco if onda != null and onda.tamanho_do_bloco > 0 else tamanho_do_bloco
+
+
 ## Uma mensagem por problema nas ondas; vazio quando estão certas (#207). Os problemas do mapa são do
 ## `Mapa.problemas()`.
 func problemas() -> PackedStringArray:

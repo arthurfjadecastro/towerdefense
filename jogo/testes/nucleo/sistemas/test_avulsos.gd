@@ -96,6 +96,20 @@ func test_o_avulso_rende_comida_e_nao_rende_ouro() -> void:
 	assert_eq(p.registro.abates, 1, "conta para a barra das eras")
 
 
+## Onda em que os avulsos saem dos pelotões (`FichaOnda.avulsos_rendem_ouro`): rendem o Ouro da ficha, mas não os que só
+## acompanham o chefe.
+func test_o_avulso_que_saiu_do_pelotao_rende_ouro_so_no_tempo_da_onda() -> void:
+	var fase := _fase(2, true)
+	fase.ondas[1].avulsos_rendem_ouro = true
+	for e in _avulsos(_entradas(fase, 2)):
+		assert_true(e.rende_ouro)
+	var blocos := BlocosDaOnda.calcular(fase.ondas[1], 5, ESPERA)
+	var da_volta := AvulsosDaOnda.calcular(fase.ondas[1], 2, blocos, ESPERA, 200, 1)
+	assert_gt(da_volta.size(), 0)
+	for e in da_volta:
+		assert_false(e.rende_ouro)
+
+
 ## Com o chefe vivo, os avulsos voltam a cada volta da onda; sem ele, param, e a partida pode ser vencida.
 func test_com_o_chefe_vivo_os_avulsos_continuam_e_param_quando_ele_cai() -> void:
 	var fase := _fase(2, true)

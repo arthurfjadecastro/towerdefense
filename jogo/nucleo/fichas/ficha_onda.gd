@@ -9,6 +9,11 @@ extends Resource
 ## A rota do ataque pesado (pedido do John, 27/12/2026: "pressão maior em uma rota"), que a tela avisa antes; -1: a
 ## onda não tem. Quantos inimigos vêm por ela quem diz são os grupos.
 @export var rota_pesada: int = -1
+## Máximo de inimigos num pelotão desta onda. 0: o `FichaFase.tamanho_do_bloco`.
+@export var tamanho_do_bloco: int = 0
+## Os avulsos (`AvulsosDaOnda`) desta onda saíram dos pelotões dela, em vez de somar (pedido do John, 30/12/2026): rendem o
+## Ouro que renderiam lá.
+@export var avulsos_rendem_ouro: bool = false
 
 
 ## Soma de quantidade × pontos do inimigo: o orçamento da onda (GDD §12).

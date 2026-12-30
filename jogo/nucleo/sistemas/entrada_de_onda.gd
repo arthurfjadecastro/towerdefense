@@ -20,6 +20,8 @@ var rota: int
 var velocidade_de_marcha: float
 ## Um inimigo sozinho entre os pelotões, além dos da onda (`AvulsosDaOnda`).
 var avulso := false
+## O abate dele rende Ouro; o avulso só rende na onda em que saiu dos pelotões (`FichaOnda.avulsos_rendem_ouro`).
+var rende_ouro := true
 
 
 ## Ordem total (sem empates): passo, onda, bloco, lugar, grupo, k. O sort do Godot não é estável. O bloco

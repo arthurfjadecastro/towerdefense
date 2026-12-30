@@ -91,7 +91,7 @@ func iniciar_proxima(passo: int) -> void:
 		return
 	var numero := iniciadas + 1
 	var onda := _fichas[iniciadas]
-	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco, _fase.duracao_da_onda(onda))
+	var blocos := BlocosDaOnda.calcular(onda, _fase.tamanho_do_bloco_da(onda), _fase.duracao_da_onda(onda))
 	for b in blocos.size():
 		var bloco := blocos[b]
 		var do_bloco: Array[EntradaDeOnda] = []

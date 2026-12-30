@@ -56,7 +56,7 @@ func _rotas_da_onda(onda: FichaOnda) -> Array[int]:
 
 ## Os blocos da onda pela regra da fase (#207).
 func _blocos(onda: FichaOnda) -> Array[BlocoDaOnda]:
-	return BlocosDaOnda.calcular(onda, ficha.tamanho_do_bloco, ficha.duracao_da_onda(onda))
+	return BlocosDaOnda.calcular(onda, ficha.tamanho_do_bloco_da(onda), ficha.duracao_da_onda(onda))
 
 
 ## Mudou em 12/12/2026, pedido do John (#264): partida mais curta; antes 75 s entre ondas, depois 45 s;
@@ -88,13 +88,15 @@ func test_orcamento_de_cada_onda() -> void:
 		var pontos := [30, 39, 48, 86, 99, 113, 152, 228, 270, 315]
 		# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): metade de cada grupo.
 		# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [15, 20, 25, 45, 51, 58, 80, 118, 139, 167].
-		pontos = [23, 31, 39, 70, 91, 103, 130, 207, 225, 264]
+		# Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes 207, 225 e 264.
+		pontos = [23, 31, 39, 70, 91, 103, 130, 159, 177, 214]
 		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
 		# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes até a 6ª, 1,5 e 2,25 vezes; só as 3 primeiras seguem a conta.
 		if n <= 3:
 			assert_almost_eq(float(pontos[n - 1]), 2.3 * (10 + 3 * (n - 1)), 2.5, "perto da conta, onda %d" % n)
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 170.
-	assert_eq(ficha.ondas[9].pontos(), 267, "a onda 10 com Aquiles")
+	# Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes 267.
+	assert_eq(ficha.ondas[9].pontos(), 217, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -187,7 +189,8 @@ func test_o_nivel_3_das_ondas_finais() -> void:
 		de_nivel_3.append(quantos)
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 8, 20 e 35.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [4, 11, 19].
-	assert_eq(de_nivel_3, [7, 17, 30] as Array[int])
+	# Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes 7, 17 e 30.
+	assert_eq(de_nivel_3, [5, 15, 26] as Array[int])
 
 
 ## Pedido do John (27/12/2026): pressão nas ondas finais. A 9ª chega 45 s depois da 8ª, e a 10ª, 40 s depois da 9ª;
@@ -216,11 +219,23 @@ func test_as_ondas_finais_vem_mais_juntas_e_pesam_numa_rota() -> void:
 func test_os_avulsos_da_praia() -> void:
 	assert_eq(ficha.primeira_onda_com_avulsos, 2)
 	var por_onda: Array[int] = []
+	var com_ouro: Array[int] = []
+	var total: Array[int] = []
 	var ondas := Ondas.new(ficha, Economia.new(0, 0), Registro.new(3), Eventos.new(Relogio.new()))
 	for n in ficha.ondas.size():
 		ondas.iniciar_proxima(0)
-		por_onda.append(ondas.entradas_de(1000000).filter(func(e: EntradaDeOnda) -> bool: return e.avulso).size())
+		var entradas := ondas.entradas_de(1000000)
+		var avulsos := entradas.filter(func(e: EntradaDeOnda) -> bool: return e.avulso)
+		por_onda.append(avulsos.size())
+		com_ouro.append(avulsos.filter(func(e: EntradaDeOnda) -> bool: return e.rende_ouro).size())
+		total.append(entradas.size())
 	assert_eq(por_onda, [0, 8, 11, 16, 18, 18, 18, 23, 23, 23] as Array[int])
+	# Pedido do John (30/12/2026): nas ondas 8, 9 e 10 os avulsos saíram dos pelotões, em vez de somar; por isso rendem o Ouro
+	# que rendiam lá, e o total dessas ondas é o de antes dos avulsos (100, 104 e 117, mais o Aquiles).
+	assert_eq(com_ouro, [0, 0, 0, 0, 0, 0, 0, 23, 23, 23] as Array[int])
+	assert_eq(total, [23, 39, 50, 79, 93, 96, 99, 100, 104, 118] as Array[int])
+	for n in range(1, 10):
+		assert_gt(total[n], total[n - 1], "a quantidade cresce, onda %d" % (n + 1))
 
 
 func test_a_onda_1_usa_uma_rota_e_a_10_usa_tres() -> void:
@@ -241,7 +256,8 @@ func test_total_de_inimigos() -> void:
 	# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): antes 748, depois 832.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 832.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 432.
-	assert_eq(total, 712)
+	# Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes 712.
+	assert_eq(total, 643)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -355,8 +371,10 @@ func _dificuldade(onda: FichaOnda) -> float:
 	return soma
 
 
-func test_a_quantidade_cresce_a_cada_onda() -> void:
-	for n in range(2, 11):
+## Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes até a 10ª. Com os avulsos, a conta
+## das dez está em `test_os_avulsos_da_praia`.
+func test_a_quantidade_nos_pelotoes_cresce_ate_a_onda_7() -> void:
+	for n in range(2, 8):
 		assert_gt(ficha.ondas[n - 1].quantidade_total(), ficha.ondas[n - 2].quantidade_total(), "onda %d" % n)
 
 
@@ -381,7 +399,8 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes
 	# [30, 39, 48, 77, 81, 86, 95, 110, 125, 141]; o Aquiles continua um só.
 	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [15, 20, 25, 40, 42, 44, 50, 57, 64, 75].
-	assert_eq(quantidades, [23, 31, 39, 63, 75, 78, 81, 100, 104, 118] as Array[int])
+	# Mudou em 30/12/2026, pedido do John (derrota na onda 10 na 053d237: nas ondas 8, 9 e 10 os avulsos saem dos pelotões, em vez de somar): antes 100, 104 e 118.
+	assert_eq(quantidades, [23, 31, 39, 63, 75, 78, 81, 77, 81, 95] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a
