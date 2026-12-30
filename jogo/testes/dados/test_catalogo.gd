@@ -256,7 +256,8 @@ func test_o_abate_rende_50_por_cento_mais_que_no_250() -> void:
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 10, 12 e 12, depois 6, 8 (7,5) e 8.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): cada abate vale mais
 	# (Comida x 1,3 e Ouro x 2); antes 24 e 6, 27 e 8, 30 e 8.
-	var por_nivel := { 1: [32, 12], 2: [36, 15], 3: [39, 15] }
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 32 e 12, 36 e 15, 39 e 15.
+	var por_nivel := { 1: [27, 8], 2: [30, 9], 3: [33, 9] }
 	for linha in ["infantaria", "arqueiro", "cavalaria"]:
 		for nivel: int in por_nivel:
 			var ficha := Catalogo.unidade(StringName("fraco_%s_%d" % [linha, nivel]))
@@ -397,7 +398,8 @@ func test_o_chefe_aquiles_com_os_numeros_aprovados() -> void:
 	assert_eq(aquiles.furia_abaixo_de, 0.5)
 	assert_eq(aquiles.ataque_em_furia, 2.0)
 	assert_eq(aquiles.intervalo_em_furia, 0.5)
-	assert_eq(aquiles.regeneracao_em_furia, 200.0)
+	# Mudou em 30/12/2026, pedido do John ("Aquiles está com a regeneração muito alta"): antes 200.
+	assert_eq(aquiles.regeneracao_em_furia, 60.0)
 	assert_eq(aquiles.ataque, 120.0)
 	assert_eq(aquiles.defesa, 100.0)
 	# Mudou em 21/12/2026, pedido do John ("Aquiles deve ter regeneração também"): regenera 15 de vida por segundo

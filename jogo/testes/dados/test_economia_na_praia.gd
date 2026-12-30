@@ -107,17 +107,21 @@ func test_antecipar_paga_so_o_extra() -> void:
 	# 94 (93,6) e 47 (46,8); no meio, antes 59 e 29, depois 47 (46,8) e 23 (23,4).
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): 20 inimigos
 	# na onda 2, de 32 e 12; antes 936 e 234, depois 640 e 240; o extra, antes 94 e 23, depois 64 e 24; no meio, antes 47 e 12, depois 32 e 12.
-	assert_eq(onda.comida_em_abates(), 640)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 640.
+	assert_eq(onda.comida_em_abates(), 837)
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): o Ouro, antes 468, depois 390 (39 x 10);
 	# o extra, antes 47, depois 39; no meio, antes 23, depois 20 (19,5).
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 390, depois 234 (39 x 6);
 	# o extra, antes 39, depois 23 (23,4); no meio, antes 20, depois 12 (11,7).
-	assert_eq(onda.ouro_em_abates(), 240)
-	assert_eq([premio.comida, premio.ouro], [64, 24])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 240.
+	assert_eq(onda.ouro_em_abates(), 248)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [64, 24].
+	assert_eq([premio.comida, premio.ouro], [84, 25])
 	for _i in janela / 2:
 		p.avancar_passo()
 	var no_meio := p.premio_de_antecipar_agora()
-	assert_eq([no_meio.comida, no_meio.ouro], [32, 12], "no meio da janela, metade do extra (5%)")
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [32, 12].
+	assert_eq([no_meio.comida, no_meio.ouro], [42, 12], "no meio da janela, metade do extra (5%)")
 	var comida := p.economia.comida
 	var ouro := p.economia.ouro
 	assert_eq(p.antecipar_onda(&"botao"), Recusa.NENHUMA)

@@ -95,11 +95,13 @@ func test_o_balanceamento_do_jogo() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John ("tomei uma surra": abate de volta a 1,25 e pelotões de 10 a 15): antes 0,75, depois 1,25.
 	# Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes 1,25, depois 1,0.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: "não quero que seja um jogo de compra"): metade dos inimigos, 30% a mais de Comida em cada um; antes 1,0, depois 1,3.
-	assert_almost_eq(b.comida_do_abate, 1.3, 0.0001)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 1,3, para a Comida da partida não crescer junto.
+	assert_almost_eq(b.comida_do_abate, 1.1, 0.0001)
 	# Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas comprando tudo e ~3.274 de Ouro sobrando na 333c135): Ouro do abate −20%; antes 1,0, depois 0,8. A Comida do abate não muda.
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; a Comida não muda.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: "não quero que seja um jogo de compra"): metade dos inimigos, o dobro de Ouro em cada um; antes 0,5, depois 1,0.
-	assert_almost_eq(b.ouro_do_abate, 1.0, 0.0001)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 1,0, para o Ouro da partida continuar igual.
+	assert_almost_eq(b.ouro_do_abate, 0.6, 0.0001)
 	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): ataque da torre antes 1,0,
 	# depois 1,2 (vale para a torre de flechas e a catapulta).
 	# Mudou em 20/12/2026, pedido do John (avaliação de balanceamento: as torres davam 40% do dano): antes 1,2,
@@ -129,7 +131,8 @@ func test_o_catalogo_entrega_as_fichas_com_o_balanceamento() -> void:
 	# Mudou em 20/12/2026, pedido do John (vitória comprando tudo com Ouro sobrando na 333c135: Ouro do abate −20%, 1,0 → 0,8; 1300 de Ouro no começo): antes 12, depois 10 (12 x 0,8 = 9,6).
 	# Mudou em 23/12/2026, pedido do John (vitória perfeita na b01870a comprando tudo, com 4.565 de Ouro sobrando): Ouro do abate, 0,8 → 0,5; antes 10, depois 6 (12 x 0,5).
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: "não quero que seja um jogo de compra"): antes 6, depois 12.
-	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 12, "no jogo, 12 x 1,0")
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 12, "no jogo, 12 x 1,0.
+	assert_eq(Catalogo.unidade(&"fraco_infantaria_1").ouro_por_abate, 8, "no jogo, 12 x 0,6 para cima")
 	assert_eq(Catalogo.unidade(&"fraco_infantaria_1"), Catalogo.unidade(&"fraco_infantaria_1"),
 			"sempre a mesma ficha pronta")
 

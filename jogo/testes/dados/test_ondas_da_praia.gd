@@ -21,7 +21,8 @@ const Blocos := preload("res://testes/apoio/blocos.gd")
 ## Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): a rota do meio
 ## da onda 10 tem 71 inimigos, 8 pelotões em 40 s; antes 3 × 50 / 4 = 37,5 s, depois 7 × 40 / 8 = 35 s.
 ## Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): a rota do meio tem 37, em 4 pelotões; antes 35 s, depois 3 × 40 / 4 = 30 s.
-const ULTIMA_ENTRADA_DA_ONDA_10 := 3 * 40.0 / 4
+# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 3 * 40.0 / 4.
+const ULTIMA_ENTRADA_DA_ONDA_10 := 4 * 40.0 / 5
 
 var ficha: FichaFase
 
@@ -86,11 +87,14 @@ func test_orcamento_de_cada_onda() -> void:
 		# Mudou em 29/12/2026, pedido do John (metade do nível 3 vira nível 2 nas ondas 8, 9 e 10): antes 238, 293 e 350, depois 228, 270 e 315.
 		var pontos := [30, 39, 48, 86, 99, 113, 152, 228, 270, 315]
 		# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): metade de cada grupo.
-		pontos = [15, 20, 25, 45, 51, 58, 80, 118, 139, 167]
+		# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [15, 20, 25, 45, 51, 58, 80, 118, 139, 167].
+		pontos = [23, 31, 39, 70, 91, 103, 130, 207, 225, 264]
 		assert_eq(ficha.ondas[n - 1].pontos() - do_chefe, pontos[n - 1], "pontos da onda %d" % n)
-		if n <= 6:
-			assert_almost_eq(float(pontos[n - 1]), (1.5 if n <= 3 else 2.25) * (10 + 3 * (n - 1)), 2.5, "perto da conta, onda %d" % n)
-	assert_eq(ficha.ondas[9].pontos(), 170, "a onda 10 com Aquiles")
+		# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes até a 6ª, 1,5 e 2,25 vezes; só as 3 primeiras seguem a conta.
+		if n <= 3:
+			assert_almost_eq(float(pontos[n - 1]), 2.3 * (10 + 3 * (n - 1)), 2.5, "perto da conta, onda %d" % n)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 170.
+	assert_eq(ficha.ondas[9].pontos(), 267, "a onda 10 com Aquiles")
 
 
 func test_ondas_1_e_2_so_de_nivel_1() -> void:
@@ -112,9 +116,10 @@ func test_cada_grupo_e_valido() -> void:
 # Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5: antes até 15, depois até 10.
 # Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes até 10, depois até 12.
 # Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): antes até 12, depois até 10.
-func test_ondas_sem_problemas_e_pelotoes_de_ate_10() -> void:
+func test_ondas_sem_problemas_e_pelotoes_de_ate_12() -> void:
 	assert_eq(ficha.problemas(), PackedStringArray())
-	assert_eq(ficha.tamanho_do_bloco, 10)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 10.
+	assert_eq(ficha.tamanho_do_bloco, 12)
 	assert_eq(ficha.unidades_por_fileira, 5, "a falange em fileiras de 5")
 
 
@@ -123,13 +128,14 @@ func test_ondas_sem_problemas_e_pelotoes_de_ate_10() -> void:
 ## Mudou de novo em 18/12/2026, decisão do Claude a pedido do John ("o jogo não pode ficar muito difícil, mas quero uma falange mesmo que menor"): pelotões de até 10, em 2 fileiras de 5: antes de 10 a 15, depois de 6 a 10.
 ## Mudou de novo em 18/12/2026, pedido de John (vitória com 20 vidas e muita sobra na 093d184; "avalie se é necessário os 3 e executar"; decisão do Claude: abate −20% e pelotões de até 12, sem força por onda): antes de 6 a 10, depois de 7 a 12.
 ## Mudou de novo em 18/12/2026, pedido de John (derrota na 5ª onda na e675566, com o recurso acabando: pelotões de volta a até 10; o abate fica em 1,0): antes de 7 a 12, depois de 6 a 10.
-func test_todo_pelotao_da_praia_tem_de_6_a_10_inimigos() -> void:
+## Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes de 6 a 10.
+func test_todo_pelotao_da_praia_tem_de_6_a_12_inimigos() -> void:
 	for n in ficha.ondas.size():
 		for bloco in _blocos(ficha.ondas[n]):
 			var quantos := 0
 			for parte in bloco.partes:
 				quantos += parte.quantidade
-			assert_between(quantos, 6, 10, "onda %d, rota %d, %.0f s" % [n + 1, bloco.rota, bloco.instante])
+			assert_between(quantos, 6, 12, "onda %d, rota %d, %.0f s" % [n + 1, bloco.rota, bloco.instante])
 
 
 ## Pedido do John (18/12/2026): em toda rota de toda onda, infantaria ou cavalaria na frente e
@@ -180,7 +186,8 @@ func test_o_nivel_3_das_ondas_finais() -> void:
 				quantos += g.quantidade
 		de_nivel_3.append(quantos)
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 8, 20 e 35.
-	assert_eq(de_nivel_3, [4, 11, 19] as Array[int])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [4, 11, 19].
+	assert_eq(de_nivel_3, [7, 17, 30] as Array[int])
 
 
 ## Pedido do John (27/12/2026): pressão nas ondas finais. A 9ª chega 45 s depois da 8ª, e a 10ª, 40 s depois da 9ª;
@@ -222,7 +229,8 @@ func test_total_de_inimigos() -> void:
 	# Mudou de novo em 18/12/2026, pedido de John ("a quantidade de inimigos está realmente alta": 1,5× da 4ª onda em diante, em vez do dobro): antes 958, depois 748.
 	# Mudou em 27/12/2026, pedido do John (reta final fácil: sem nível 1 a partir da 8ª, mais inimigos e ondas finais mais juntas): antes 748, depois 832.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 832.
-	assert_eq(total, 432)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 432.
+	assert_eq(total, 712)
 
 
 # Mudou no #207: antes os grupos de uma rota se seguiam pelos atrasos (o segundo começava depois do
@@ -237,6 +245,17 @@ func test_blocos_da_mesma_rota_nao_se_sobrepoem() -> void:
 				assert_gt(instantes[j], instantes[j - 1], "onda %d, rota %d" % [n + 1, rota])
 			if not instantes.is_empty():
 				assert_lt(instantes.back(), ficha.duracao_da_onda(ficha.ondas[n]), "onda %d, rota %d" % [n + 1, rota])
+
+
+## Pedido do John (30/12/2026): "minha tropa ficou parada aguardando a chegada dos inimigos dentro da onda, a vinda deve
+## ser constante". Da 4ª onda em diante, toda rota aberta recebe um pelotão a cada 17 s no máximo (antes, 25 s); a rota
+## que está abrindo na 4ª, a direita, a cada 25 s.
+func test_os_pelotoes_chegam_sem_muita_espera() -> void:
+	for n in range(4, 11):
+		for rota in 3:
+			var quantos := Blocos.da_rota(_blocos(ficha.ondas[n - 1]), rota).size()
+			var intervalo := ficha.duracao_da_onda(ficha.ondas[n - 1]) / maxi(1, quantos)
+			assert_lt(intervalo, 25.1 if n == 4 and rota == 2 else 17.0, "onda %d, rota %d" % [n, rota])
 
 
 # Mudou no #207: antes, na rota do centro, 8 infantarias a cada 1,5 s (a última em 10,5 s) e os 4
@@ -268,24 +287,31 @@ func test_os_blocos_da_onda_3() -> void:
 	var tamanhos := Blocos.quantidades(centro)
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): o centro, antes 4
 	# pelotões a cada 12,5 s, depois 2 a cada 25 s; a rota C, antes 2 pelotões de 7 e 8, depois 1 de 8.
-	assert_eq(tamanhos.size(), 2)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 2).
+	assert_eq(tamanhos.size(), 3)
 	# Mudou em 20/12/2026, pedido do John ("nas ondas não deve haver muito momento de respiro"): 50 s entre ondas, antes 60 s: os pelotões a cada 12,5 s, antes a cada 15 s.
-	assert_eq(Blocos.instantes(centro), [0.0, 25.0] as Array[float])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [0.0, 25.0].
+	assert_eq(Blocos.instantes(centro), [0.0, 50.0 / 3, 100.0 / 3] as Array[float])
 	var infantarias := Blocos.do_grupo_por_bloco(centro, 0)
 	var arqueiros := Blocos.do_grupo_por_bloco(centro, 1)
-	for j in 2:
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes in 2:.
+	for j in 3:
 		assert_between(tamanhos[j], 8, 9, "o pelotão %d" % j)
 		assert_eq(infantarias[j] + arqueiros[j], tamanhos[j])
 		assert_between(arqueiros[j], 2, 3, "os arqueiros do pelotão %d" % j)
-	assert_eq(Blocos.velocidades(centro), [1.0, 1.0] as Array[float])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [1.0, 1.0].
+	assert_eq(Blocos.velocidades(centro), [1.0, 1.0, 1.0] as Array[float])
 	assert_eq(onda.grupos[0].inimigo.linha, FichaUnidade.Linha.INFANTARIA)
 	assert_eq(onda.grupos[1].inimigo.linha, FichaUnidade.Linha.ARQUEIRO)
 	var rota_c := Blocos.da_rota(blocos, 2)
 	var tamanhos_c := Blocos.quantidades(rota_c)
 	tamanhos_c.sort()
-	assert_eq(tamanhos_c, [8] as Array[int])
-	assert_eq(Blocos.instantes(rota_c), [0.0] as Array[float])
-	assert_eq(Blocos.velocidades(rota_c), [1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [8].
+	assert_eq(tamanhos_c, [6, 7] as Array[int])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [0.0].
+	assert_eq(Blocos.instantes(rota_c), [0.0, 25.0] as Array[float])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [1.0].
+	assert_eq(Blocos.velocidades(rota_c), [1.0, 1.0] as Array[float], "cavalaria com arqueiros: na velocidade deles")
 	assert_eq(Blocos.da_rota(blocos, 0).size(), 0)
 
 
@@ -343,7 +369,8 @@ func test_quantidades_de_inimigos_por_onda() -> void:
 	# da 7ª em diante, antes 90, 94, 99 e 104, depois 95, 110, 125 e 141 (140 e o Aquiles).
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes
 	# [30, 39, 48, 77, 81, 86, 95, 110, 125, 141]; o Aquiles continua um só.
-	assert_eq(quantidades, [15, 20, 25, 40, 42, 44, 50, 57, 64, 75] as Array[int])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes [15, 20, 25, 40, 42, 44, 50, 57, 64, 75].
+	assert_eq(quantidades, [23, 31, 39, 63, 75, 78, 81, 100, 104, 118] as Array[int])
 
 
 # Mudou no #207: a última entrada da onda 10 passa a ser o último bloco da rota com mais blocos (a

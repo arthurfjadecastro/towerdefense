@@ -613,19 +613,22 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 28/12/2026, pedido do John (a 2ª era pede 60 abates, antes 100): antes 3761, depois 3831.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 3831.
 	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada": de 4 para 2 vezes; Heitor mais fraco): antes 7280.
-	assert_eq(r.passos, 7197)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 7197.
+	assert_eq(r.passos, 5758)
 	assert_eq(p.vidas, 0)
 	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 5, depois 6.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 6, depois 5.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 5.
-	assert_eq(p.ondas.iniciadas, 10)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 10.
+	assert_eq(p.ondas.iniciadas, 8)
 	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 11, 13, 0, 95, depois 19, 32, 0, 122.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 19, 32, 0, 122, depois 16, 22, 0, 133.
 	# Mudou em 27/12/2026, pedido do John (a era pede abates; a 2ª evolução das torres espera a era): antes 16, 22, 0, 133, depois 8, 20, 0, 91.
 	# Mudou em 28/12/2026, pedido do John (a 2ª era pede 60 abates, antes 100): antes 8, 20, 0, 91, depois 10, 23, 0, 103.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 10, 23, 0, 103.
 	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada": de 4 para 2 vezes; Heitor mais fraco): antes 36, 61, 0, 170.
-	assert_eq(r.valor_de("abates por fonte"), "46, 83, 0, 161")
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 46, 83, 0, 161.
+	assert_eq(r.valor_de("abates por fonte"), "42, 82, 0, 168")
 	# Mudou em 26/12/2026, pedido do John (castelo colado na borda de baixo; a porta 1 u abaixo): antes 9, depois 10.
 	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 10, depois 11.
 	# Mudou em 26/12/2026, pedido do John (vantagem entre tropas: +50% e -40%): antes 11, depois 14.
@@ -633,7 +636,8 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 28/12/2026, pedido do John (a 2ª era pede 60 abates, antes 100): antes 20, depois 18.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 18.
 	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada": de 4 para 2 vezes; Heitor mais fraco): antes 11.
-	assert_eq(r.abates_do_heroi, 7)
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 7.
+	assert_eq(r.abates_do_heroi, 2)
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0.
 	assert_eq(r.quedas_do_heroi, 1)
 	# Mudou em 26/12/2026, pedido do John (o herói no castelo também contra-ataca): antes 0, 6, 0, 12, 2, depois 0, 0, 0, 3, 9, 8.
@@ -642,5 +646,6 @@ func test_ancora_do_equilibrio_o_roteiro_na_fase_real() -> void:
 	# Mudou em 28/12/2026, pedido do John (a 2ª era pede 60 abates, antes 100): antes 0, 0, 0, 10, 10, depois 0, 0, 0, 9, 11.
 	# Mudou em 29/12/2026, pedido do John (lutas longas, opção B: vida dos dois lados e ataque das torres x 4, metade dos inimigos): antes 0, 0, 0, 9, 11.
 	# Mudou de novo em 29/12/2026, pedido do John ("a luta em si está demorada": de 4 para 2 vezes; Heitor mais fraco): antes 0, 0, 0, 0, 0, 0, 0, 0, 12, 8.
-	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 0, 0, 8, 12")
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 0, 0, 0, 0, 0, 0, 0, 0, 8, 12.
+	assert_eq(r.valor_de("vidas perdidas por onda"), "0, 0, 0, 0, 0, 0, 10, 10")
 	assert_eq(r.evolucoes_de_torre, 6)

@@ -61,7 +61,8 @@ func test_as_evolucoes_das_tropas_do_gdd() -> void:
 ## Mudou em 29/12/2026, pedido do John (lutas longas, metade dos inimigos): antes 60 e 300, depois 30 e 150.
 func test_cada_era_da_praia_pede_abates() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
-	assert_eq(praia.eras.map(func(e: FichaEra) -> int: return e.abates_para_evoluir), [0, 30, 150])
+	# Mudou em 30/12/2026, pedido do John ("a vinda deve ser constante", mais pressão e pelotão maior: 65% mais inimigos, pelotões de até 12): antes 30 e 150.
+	assert_eq(praia.eras.map(func(e: FichaEra) -> int: return e.abates_para_evoluir), [0, 50, 250])
 	var partida := Partida.new(praia)
 	assert_true(partida.economia.pode_pagar_ouro(500), "o Ouro do começo paga")
 	assert_eq(partida.recusa_de_evoluir_era(), Recusa.SEM_ABATES)

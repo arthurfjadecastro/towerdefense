@@ -6,7 +6,7 @@
 script = ExtResource("1")
 nome = "Conquista"
 custo_ouro = 500
-abates_para_evoluir = 150
+abates_para_evoluir = 250
 segundos_da_obra = 5.0
 teto_de_tropas = 70
 custo_do_teto = 200
