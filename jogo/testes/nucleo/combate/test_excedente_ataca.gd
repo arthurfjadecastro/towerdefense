@@ -30,6 +30,8 @@ extends GutTest
 #   alcance.
 # As posições depois da 152 (B e C perseguindo uma unidade que anda) foram conferidas com uma conta
 # passo a passo fora do jogo, que reproduz a regra.
+# Mudou em 21/12/2026, pedido do John (a tropa atacada defende): quem tem de presa uma unidade da tropa é
+# alcançado a até 8 u do ponto (`FichaFase.alcance_da_ajuda`); a cena nova está no teste dos três seguidos.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")
@@ -95,29 +97,33 @@ func test_tres_seguidos_o_2o_e_bloqueado_pela_ajudante_e_o_3o_para_e_ataca() -> 
 	assert_eq(b.presa, segunda.id, "B entra no raio antes do alcance da tropa")
 	assert_true(b.fora_da_rota)
 	assert_almost_eq(b.s, 6.55, 0.0001)
-	_ate_a_chamada(161)
-	assert_eq(b.bloqueador, 0, "na 161 ele ainda está fora do alcance")
-	assert_eq(c.presa, 0)
-	_ate_a_chamada(162)
-	assert_eq(b.bloqueador, segunda.id, "a ajudante larga A e bloqueia B, ao alcance pela posição real")
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): antes, B era bloqueado na 162, quando a posição real dele entrava nos 3 u,
+	# C tomava a 1ª de presa na 162 e A e C batiam nela na 181. Depois, a ajudante larga A e bloqueia B logo na
+	# 153; C toma de presa na 162 a 2ª, que bloqueia B, e bate nela desde a 189 (B, desde a 181). Com as duas
+	# ocupadas bloqueando, C continua sem bloqueador.
+	_ate_a_chamada(153)
+	assert_eq(b.bloqueador, segunda.id, "a ajudante larga A e bloqueia B, que a atacava")
 	assert_eq(segunda.alvo, b.id)
 	assert_eq(b.presa, 0)
 	assert_almost_eq(b.s, 6.55, 0.0001)
-	assert_eq(c.presa, primeira.id, "C toma a 1ª como presa na 162")
+	_ate_a_chamada(161)
+	assert_eq(c.presa, 0)
+	_ate_a_chamada(162)
+	assert_eq(c.presa, segunda.id, "C toma a 2ª como presa na 162")
 	assert_almost_eq(c.s, 6.05, 0.0001)
 	var s_de_c := c.s
 	for n in range(163, 200):
 		_ate_a_chamada(n)
 		assert_eq(c.bloqueador, 0, "com as duas ocupadas, C não é bloqueado (chamada %d)" % n)
-		assert_eq(c.presa, primeira.id)
+		assert_eq(c.presa, segunda.id)
 		assert_eq(c.s, s_de_c, "e não anda na rota (chamada %d)" % n)
-		# C persegue a 1ª, que anda até A: depois da 180 ele está a 1,035 u dela. Na 181 ele anda
-		# (primeiro) e ela chega ao contato com A: ficam a 0,959 u, em contato, e ele bate (espera 0)
-		# no mesmo passo do primeiro golpe de A. Próximos golpes dos dois: 201.
 		if n < 181:
-			assert_eq(primeira.vida, 100.0, "chamada %d" % n)
+			assert_eq(segunda.vida, 100.0, "chamada %d" % n)
+		elif n < 189:
+			assert_eq(segunda.vida, 90.0, "B bateu na 181 (chamada %d)" % n)
 		else:
-			assert_eq(primeira.vida, 80.0, "A e C bateram na 181 (chamada %d)" % n)
+			assert_eq(segunda.vida, 80.0, "C bateu na 189 (chamada %d)" % n)
 	assert_eq(partida.vidas, 20)
 
 
@@ -127,10 +133,13 @@ func test_quem_fica_livre_bloqueia_o_excedente_ao_alcance_pela_posicao_real() ->
 	var a: Inimigo = cena[1]
 	var c: Inimigo = cena[3]
 	var primeira := tropa.unidades[0]
+	var segunda := tropa.unidades[1]
 	# A é zerado à mão e sai na 200; a 1ª fica livre. Na decisão da 201 C está em s = 6,05 (a 3,95 u
 	# a pé do ponto) mas, encostado na 1ª, a 2,972 u em linha reta: ela o bloqueia.
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende): C tem de presa a 2ª (antes, a 1ª); a 1ª,
+	# livre, o bloqueia na mesma 201, porque ele ataca a tropa dela.
 	_ate_a_chamada(199)
-	assert_eq(c.presa, primeira.id)
+	assert_eq(c.presa, segunda.id)
 	a.vida = 0.0
 	_ate_a_chamada(200)
 	assert_eq(c.bloqueador, 0)
@@ -316,12 +325,15 @@ func test_unidade_morta_pela_presa_conta_na_linha_do_inimigo_e_paga_o_retorno() 
 ## a √1,64 = 1,281 u, vira presa; 6 passos até 1 u (5 × 0,05 = 0,25 não basta), contato e revide
 ## na 66.
 func test_revide_bloqueio_fora_do_caminho_e_a_presa_de_novo_quando_o_bloqueador_morre() -> void:
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): para só o revide valer, o ponto de defesa vai para s = 18, (0,-7), a 14 u
+	# da unidade (antes s = 10, a 6 u). O resto da cena não muda.
 	var parada := Fabrica.infantaria()
 	parada.velocidade = 0.0
 	var dura := Fabrica.infantaria()
 	dura.velocidade = 0.0
 	dura.vida = 1000.0
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada, dura])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 18.0, [parada, dura])
 	var primeira := tropa.unidades[0]
 	var segunda := tropa.unidades[1]
 	primeira.pos = Vector2(0, -21)
@@ -540,6 +552,9 @@ func test_no_castelo_o_caminho_a_pe_cabe_e_ele_toma_a_presa() -> void:
 
 
 func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> void:
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): para só o revide valer, o ponto de defesa vai para s = 18, (0,-7), a 14 u
+	# da unidade (antes s = 10, a 6 u). O resto da cena não muda.
 	# Uma infantaria de velocidade 0 posta à mão em (0,-21), a 6 u do ponto de defesa (0,-15): fora
 	# do alcance da tropa, só o revide a faz bloquear. Dois inimigos já fora do caminho, à mão: o 1º
 	# (id menor) em s = 2, em (-2,-21); o 2º em s = 3, em (2,-21), mais avançado (menos caminho até
@@ -548,7 +563,7 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 	# revide é contra o mais avançado (regra do #105), não o de menor id.
 	var parada := Fabrica.infantaria()
 	parada.velocidade = 0.0
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 18.0, [parada])
 	var unidade := tropa.unidades[0]
 	unidade.pos = Vector2(0, -21)
 	var atras := _inimigo()
@@ -573,9 +588,12 @@ func test_dois_encostam_na_mesma_presa_livre_revida_contra_o_mais_avancado() -> 
 ## O desempate do revide: com a mesma falta até o portão, o de menor id. A cena do teste anterior,
 ## com os dois em s = 3: os dois a 2 u da unidade, encostam juntos na chamada 20.
 func test_dois_encostam_com_a_mesma_falta_revida_contra_o_de_menor_id() -> void:
+	# Mudou em 21/12/2026, pedido do John (a tropa atacada defende: quem tem de presa uma unidade dela é
+	# alcançado a até 8 u do ponto): para só o revide valer, o ponto de defesa vai para s = 18, (0,-7), a 14 u
+	# da unidade (antes s = 10, a 6 u). O resto da cena não muda.
 	var parada := Fabrica.infantaria()
 	parada.velocidade = 0.0
-	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0, [parada])
+	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 18.0, [parada])
 	var unidade := tropa.unidades[0]
 	unidade.pos = Vector2(0, -21)
 	var primeiro := _inimigo()

@@ -276,7 +276,9 @@ func test_no_portao_a_vaga_4_liberada_e_reocupada_pela_proxima() -> void:
 ## ficam como antes do #252, com as fileiras para trás: em (0, −4), a vaga 3 fica em (0, −1,5).
 func test_num_ponto_do_castelo_longe_do_portao_as_fileiras_vao_para_tras() -> void:
 	_assert_ancoras(_ancoras_no(Posicao.no_castelo(Vector2(0, -4)), 4), [
-		Vector2(0, -4), Vector2(5.5, -4), Vector2(-5.5, -4), Vector2(0, -1.5),
+		# Mudou em 23/12/2026, pedido do John (tropa fora do muro do castelo): as vagas dos lados caíam fora da área do
+		# castelo desta fase e agora são puladas; antes (5,5; −4), (−5,5; −4) e (0; −1,5), depois as três de trás.
+		Vector2(0, -4), Vector2(0, -1.5), Vector2(0, 1), Vector2(0, 3.5),
 	])
 
 

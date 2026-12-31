@@ -33,6 +33,8 @@ const DISTANCIA_MINIMA_ENTRE_PONTOS_DE_TORRE := 3.0
 
 var rotas: Array[Rota] = []
 var portao: Vector2
+## Onde o inimigo entra no castelo e tira vidas; sem valor na ficha, o portão.
+var porta: Vector2
 ## Sem valor na ficha, o portão.
 var centro_do_castelo: Vector2
 var raio_do_castelo: float
@@ -46,12 +48,15 @@ var margem_das_laterais: float
 var _velocidade_base: float
 ## Calculado uma vez por rota: a conta roda para todo inimigo em todo passo.
 var _comprimentos_ate_o_portao: PackedFloat64Array = PackedFloat64Array()
+var _do_portao_a_porta: float
 
 
 func _init(ficha: FichaFase) -> void:
 	for pontos in ficha.rotas:
 		rotas.append(Rota.new(pontos))
 	portao = ficha.portao
+	porta = ficha.porta_do_castelo if ficha.tem_porta_do_castelo else ficha.portao
+	_do_portao_a_porta = portao.distance_to(porta)
 	centro_do_castelo = ficha.centro_do_castelo if ficha.tem_centro_do_castelo else ficha.portao
 	raio_do_castelo = ficha.raio_do_castelo
 	limites = ficha.limites
@@ -72,6 +77,17 @@ func ponto_de(p: Posicao) -> Vector2:
 ## castelo (do fim da rota ao portão, em linha reta). Decisão do #83: a vida é tirada no portão.
 func comprimento_ate_o_portao(rota: int) -> float:
 	return _comprimentos_ate_o_portao[rota]
+
+
+## Quanto o inimigo desta rota anda da entrada até a porta do castelo, onde tira vidas (pedido do John,
+## 21/12/2026): até o portão e, dele, em linha reta até a porta.
+func comprimento_ate_a_porta(rota: int) -> float:
+	return _comprimentos_ate_o_portao[rota] + _do_portao_a_porta
+
+
+## Quanto falta para o inimigo entrar pela porta do castelo.
+func falta_para_a_porta(inimigo: Inimigo) -> float:
+	return comprimento_ate_a_porta(inimigo.rota) - inimigo.s
 
 
 ## Quanto falta para o inimigo chegar ao portão.
@@ -124,7 +140,10 @@ func ponto_no_caminho(rota: int, s: float) -> Vector2:
 	var r := rotas[rota]
 	if s <= r.comprimento:
 		return r.ponto_em(s)
-	return r.fim().move_toward(portao, s - r.comprimento)
+	var ate_o_portao := _comprimentos_ate_o_portao[rota]
+	if s <= ate_o_portao or _do_portao_a_porta == 0.0:
+		return r.fim().move_toward(portao, s - r.comprimento)
+	return portao.move_toward(porta, s - ate_o_portao)
 
 
 ## Para onde o caminho aponta em `s`: o trecho da rota e, depois dela, a travessia em linha reta.
@@ -132,6 +151,8 @@ func direcao_no_caminho(rota: int, s: float) -> Vector2:
 	var r := rotas[rota]
 	if s <= r.comprimento:
 		return r.direcao_em(s)
+	if s >= _comprimentos_ate_o_portao[rota] and _do_portao_a_porta > 0.0:
+		return portao.direction_to(porta)
 	return r.fim().direction_to(portao)
 
 

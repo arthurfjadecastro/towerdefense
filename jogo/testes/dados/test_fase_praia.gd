@@ -130,7 +130,9 @@ func test_pontos_das_rotas_dentro_dos_limites() -> void:
 ## Mudou no #250 (pedido do John): tropas e inimigos 40% mais rápidos pela base da fase; antes 1,2,
 ## depois 1,68 unidade de mapa por segundo.
 func test_numeros_da_fase() -> void:
-	assert_almost_eq(ficha.velocidade_base, 1.68, 0.001)
+	# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base,
+	# antes 1,68, depois 2,016 (1,68 x 1,2), para tropas, herói e inimigos.
+	assert_almost_eq(ficha.velocidade_base, 2.016, 0.001)
 	assert_almost_eq(ficha.raio_do_castelo, 20.0, 0.001)
 	assert_true(ficha.tem_centro_do_castelo)
 	assert_eq(ficha.centro_do_castelo, Vector2(0, 36))
@@ -139,29 +141,49 @@ func test_numeros_da_fase() -> void:
 	assert_almost_eq(ficha.largura_da_rota, 5.0, 0.001)
 
 
+## A porta do castelo, onde o inimigo entra e tira a vida (pedido do John, 21/12/2026: "ao entrar no castelo").
+## Mudou em 22/12/2026, pedido do John ("pode mover o ponto para a muralha"), com o castelo em arco do Arthur (#301):
+## antes (0, 31), na muralha do castelo antigo; depois (0, 32,5), na muralha nova, colada na base da tela. Mudou em
+## 26/12/2026, pedido do John (sem a grama embaixo do castelo: a muralha desceu até a borda): depois (0, 33,5).
+func test_a_porta_do_castelo_fica_na_muralha() -> void:
+	assert_true(ficha.tem_porta_do_castelo)
+	assert_eq(ficha.porta_do_castelo, Vector2(0, 33.5))
+
+
 ## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 41,8 a
 ## 43,2 s na prática), depois de 28 a 40 s (cerca de 30 s).
-func test_infantaria_atravessa_cada_rota_em_28_a_40_s() -> void:
+## Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base 20%
+## mais rápida; a faixa, antes de 28 a 40 s (cerca de 30 s), depois de 23 a 34 s (cerca de 25 s).
+func test_infantaria_atravessa_cada_rota_em_23_a_34_s() -> void:
 	for i in mapa.rotas.size():
 		var tempo := mapa.rotas[i].comprimento / ficha.velocidade_base
-		assert_between(tempo, 28.0, 40.0, "tempo da rota %d" % i)
+		assert_between(tempo, 23.0, 34.0, "tempo da rota %d" % i)
 
 
 ## Mudou no #250: a base da fase ficou 40% mais rápida; antes a faixa era de 40 a 55 s (de 51,0 a
 ## 53,7 s na prática), depois de 28 a 40 s (de 36 a 38 s).
-func test_infantaria_chega_ao_portao_em_28_a_40_s() -> void:
+## Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): a base 20%
+## mais rápida; a faixa, antes de 28 a 40 s (de 36 a 38 s), depois de 23 a 34 s (de 30 a 32 s).
+func test_infantaria_chega_ao_portao_em_23_a_34_s() -> void:
 	# Rota mais a travessia do castelo (#201: a meia-lua não pode tirar o tempo da faixa).
 	for i in mapa.rotas.size():
 		var tempo := mapa.comprimento_ate_o_portao(i) / ficha.velocidade_base
-		assert_between(tempo, 28.0, 40.0, "tempo até o portão da rota %d" % i)
+		assert_between(tempo, 23.0, 34.0, "tempo até o portão da rota %d" % i)
 
 
 ## #250 (pedido do John): todos 40% mais rápidos. A velocidade em campo é o multiplicador da ficha vezes
 ## a base da fase; as fichas não mudam (1,0 é a infantaria), só a base.
 func test_velocidades_em_campo_na_praia() -> void:
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077: Heitor 1800/60/80, 50% mais rápido e regenerando 10 por segundo, tropas 30% mais rápidas, abate 25% maior, 2000 de Comida e 1200 de Ouro no começo): as tropas do
+	# jogador 30% mais rápidas; antes 1,68, 1,68 e 2,688; depois 2,184 (1,3 x 1,68), 2,184 e 3,528 (2,1 x 1,68).
 	var esperado := {
-		&"infantaria": 1.68, &"arqueiro": 1.68, &"cavalaria": 2.688,
-		&"fraco_infantaria_1": 1.68, &"fraco_arqueiro_1": 1.68, &"fraco_cavalaria_1": 2.52,
+		# Mudou em 17/12/2026, pedido de John (Heitor com dano e regeneração altos na 10e3a41; mais velocidade): antes 2,184,
+		# 2,184 e 3,528; depois 2,8392 (1,69 x 1,68), 2,8392 e 4,5864 (2,73 x 1,68).
+		# Mudou em 17/12/2026, pedido de John (velocidade geral +20%, ataque das tropas −20%, vida do Heitor −30%): tudo 20%
+		# mais rápido pela base (2,016); tropas antes 2,8392, 2,8392 e 4,5864, depois 3,40704 (1,69 x 2,016),
+		# 3,40704 e 5,50368 (2,73 x 2,016); inimigos antes 1,68, 1,68 e 2,52, depois 2,016, 2,016 e 3,024.
+		&"infantaria": 3.40704, &"arqueiro": 3.40704, &"cavalaria": 5.50368,
+		&"fraco_infantaria_1": 2.016, &"fraco_arqueiro_1": 2.016, &"fraco_cavalaria_1": 3.024,
 	}
 	for id: StringName in esperado:
 		var em_campo := Catalogo.unidade(id).velocidade * ficha.velocidade_base
@@ -184,11 +206,23 @@ func test_economia_da_praia() -> void:
 	# Mudou em 13/12/2026, pedido do John (#264: comida 30% a mais): antes 1050, depois 1365.
 	# Mudou em 13/12/2026, pedido do John (#264: "reduzir um pouco a comida 10%", depois da vitória com 3,3 mil de Comida sobrando): antes 1365,
 	# depois 1229 (1365 x 0,9 = 1228,5, para cima).
-	assert_eq(ficha.comida_inicial, 1229)
-	assert_eq(ficha.ouro_inicial, 750)
+	# Mudou em 16/12/2026, pedido de John (balanceamento depois da derrota na 5ª onda): Comida e Ouro
+	# difíceis de juntar; Comida do começo antes 1229, depois 1500; Ouro antes 750, depois 900; retorno por
+	# unidade morta antes 15%, depois 25%.
+	# Mudou em 17/12/2026, pedido de John (herói fraco e recurso escasso na 0c55077): Comida do começo antes 1500,
+	# depois 2000; Ouro antes 900, depois 1200.
+	# Mudou em 22/12/2026, pedido do John ("a partida está bem difícil"; avaliação de balanceamento): Comida do
+	# começo antes 2000, depois 2500.
+	# Mudou em 26/12/2026, pedido do John (a sobra de Comida deixava a quantidade decidir a partida): Comida do começo antes 2500, depois 1000.
+	assert_eq(ficha.comida_inicial, 1000)
+	# Mudou em 18/12/2026, pedido de John (o jogo ficou rápido e difícil: defesa das tropas +20%, 2000 de Ouro no começo, dano das torres +20%): Ouro do começo antes 1200,
+	# depois 2000, para dar para construir torres.
+	# Mudou em 20/12/2026, pedido do John (vitória com 3 estrelas comprando tudo e ~3.274 de Ouro sobrando na 333c135): antes 2000, depois 1300.
+	# Mudou em 21/12/2026, pedido do John ("quero que volte o ouro inicial para o padrão anterior"): Ouro inicial de volta a 2000 (antes 1300); o Ouro do abate continua 0,8.
+	assert_eq(ficha.ouro_inicial, 2000)
 	assert_eq(ficha.renda_de_comida_por_segundo, 0)
 	assert_eq(ficha.renda_de_ouro_por_segundo, 0)
-	assert_eq(ficha.retorno_por_unidade_morta, 0.15)
+	assert_eq(ficha.retorno_por_unidade_morta, 0.25)
 	assert_eq(ficha.fator_de_reagrupamento, 1.5)
 	assert_eq(ficha.extra_da_antecipacao, 0.10)
 

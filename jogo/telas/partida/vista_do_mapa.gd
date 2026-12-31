@@ -21,23 +21,17 @@ const COR_DA_BORDA_DO_CASTELO := Color(0.86, 0.81, 0.66)
 const LARGURA_DA_BORDA_DO_CASTELO := 0.35
 ## Lados do polígono do círculo inteiro da área do castelo (o arco desenhado é o corte dele).
 const LADOS_DA_AREA_DO_CASTELO := 128
-## O portão é onde o inimigo tira a vida (decisão #83): o marco mostra o alvo ao jogador.
-const COR_DO_PORTAO := Color(0.85, 0.75, 0.4)
-## Com cenário (#255), o disco liso do marco destoava sobre o calçamento pintado e sumia sobre a terra: o
-## marco vira um aro no chão, no mesmo lugar e com o mesmo raio de fora, uma faixa na cor do portão entre
-## duas escuras (`ContornoEscuro`), que aparece sobre a terra e o calçamento claro. Larguras em u, de fora
-## para dentro: escura, a do portão, escura.
-const LARGURAS_DO_ARO_DO_MARCO := [0.12, 0.12, 0.12]
 ## Sem a arte, o castelo é a caixa de antes: meio transparente, porque o portão (onde nascem e esperam
 ## as tropas) cai atrás dela, vendo-se da câmera.
 const COR_DO_CASTELO := Color(0.27, 0.27, 0.31)
 const ALFA_DO_CASTELO := 0.45
 ## O castelo desenhado (#197): a muralha de Troia vista de dentro, num sprite virado para a câmera,
 ## da largura da caixa `CASTELO`. Tudo do castelo sai daqui: a largura (18 u desde o #201, 29 % mais que
-## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 116 px).
+## os 14 de antes), a arte e o recuo. A altura do desenho segue a proporção da arte (274 x 88 px desde
+## 22/12/2026, #301: a muralha em arco, com o portão no ponto mais alto, colada na base; antes 274 x 116).
 ## Com cenário pintado, a arte (e a linha da etiqueta nela) vem do cenário (#255); o resto, daqui.
 const ARTE_DO_CASTELO := "res://arte/castelo/troia_castelo.png"
-const TAMANHO_DA_ARTE := Vector2(274, 116)
+const TAMANHO_DA_ARTE := Vector2(274, 88)
 const LARGURA_DO_CASTELO := 18.0
 ## A base da muralha fica à frente do portão (do lado da câmera), não na linha dele: lá o alto cobriria,
 ## na tela, o chão além do portão, onde as tropas saem e lutam. Com 18 u, o recuo é o menor, de 9 a 12
@@ -46,7 +40,13 @@ const LARGURA_DO_CASTELO := 18.0
 ## abaixo da borda de baixo do mapa, no chão estendido, e o desenho continua inteiro na tela de 1920 a
 ## 3000 (abaixo de 1920, onde o mapa encosta na borda da tela, o pé da muralha sai até uns 20 px). Com 9
 ## (a base na borda do mapa), as torres cobriam até 837 px das unidades de trás.
+##
+## É o menor recuo: na tela em que a base dela não chega à borda de baixo (de 1920 em diante), a muralha desce até
+## encostar nela, sem faixa de chão embaixo (`_encostar_a_muralha`; pedido do John em 26/12/2026).
+## Com arredores (#301, 26/12/2026) o corpo ainda sobe `subida_do_corpo()` a partir dessa base, e os
+## arredores enchem os lados: a conta do que o desenho cobre está em `test_castelo_no_mapa.gd`.
 const RECUO_DA_MURALHA := 9.75
+const RECUO_MAXIMO_DA_MURALHA := 11.75
 ## O corpo do castelo, para o toque e o enquadramento: a largura do desenho, a altura na proporção da
 ## caixa de antes (14 x 5) e a profundidade do portão até a base da muralha.
 const ALTURA_DO_CASTELO := LARGURA_DO_CASTELO * 5.0 / 14.0
@@ -54,10 +54,11 @@ const CASTELO := Vector3(LARGURA_DO_CASTELO, ALTURA_DO_CASTELO, RECUO_DA_MURALHA
 ## A etiqueta `Castelo` (#200): texto no estilo do número das tropas, na muralha, acima do portão do
 ## desenho, logo abaixo das tropas paradas no portão do jogo. Mostra que o castelo é
 ## tocável; não é botão (o toque nela é toque no corpo do castelo). O centro dela fica, na arte, na
-## linha 46 de 116 (a ponta do arco do portão fica na 44 e a porta começa na 53); mais alto, ela
-## cobriria a ponta das travessias. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
+## linha 36 de 88 (a moldura do portão começa na 45 e a porta na 52; o portão vai até a base): na
+## muralha, acima do portão, para a porta continuar à vista quando abre. Até 22/12/2026 (#301), na 46 de
+## 116, na ponta do arco do portão. Essa linha em u, na arte em uso, é `altura_da_etiqueta()`.
 const TEXTO_DA_ETIQUETA := "Castelo"
-const LINHA_DA_ETIQUETA_NA_ARTE := 46
+const LINHA_DA_ETIQUETA_NA_ARTE := 36
 ## O portão abre enquanto uma tropa em marcha (fora do ponto dela) está a esta distância dele, ou menos
 ## (#264, pedido do John): ela sai (ou entra) com ele aberto.
 const DISTANCIA_DO_PORTAO_ABERTO := 4.0
@@ -79,7 +80,15 @@ const AREIA_ALEM_DOS_LADOS := 30.0
 const AREIA_ALEM_DE_BAIXO := 24.0
 const MAR_ALEM_DO_ALTO := 120.0
 const RAIO_DO_PONTO_DE_TORRE := 1.5
-const RAIO_DO_MARCO_DO_PORTAO := 1.5
+## O toque no castelo: quantos px as ameias do meio ficam acima da etiqueta, e que parte da largura do corpo é o arco
+## entre as duas torres grandes.
+const FOLGA_ACIMA_DA_ETIQUETA := 16.0
+const PARTE_DO_MEIO_DO_CASTELO := 0.58
+## Por era, quantos px as torres dos lados sobem acima das ameias do meio.
+const TORRES_ACIMA_DAS_AMEIAS: Array[float] = [20.0, 90.0, 90.0]
+## A ordem no gramado colado na muralha para a tropa esta distância antes das ameias, em px: mais perto, as
+## fileiras de trás ficariam em cima dela.
+const FOLGA_DA_TROPA_ATE_A_MURALHA := 72.0
 ## Um toque a até esta distância (em u, no chão) de um ponto de torre é um toque nele.
 const ALCANCE_DO_TOQUE_NA_TORRE := 2.5
 ## Quanto a área de movimento passa da beira da rota, em u (#200): o dedo que erra a beira por
@@ -100,21 +109,15 @@ const Y_DO_MAR := -0.01
 const Y_DA_ROTA := 0.01
 const Y_DA_AREA_DO_CASTELO := 0.022
 const Y_DA_BORDA_DO_CASTELO := 0.026
-## A travessia e o marco do portão ficam por cima da área do castelo e por baixo do corpo dele. As
+## As travessias ficam por cima da área do castelo e por baixo do corpo dele. As
 ## faixas se cruzam perto do portão: cada uma num nível, senão a câmera, de longe, mostraria listras
 ## onde duas brigam pela mesma altura.
 const Y_DA_TRAVESSIA := 0.02
 const DEGRAU_DA_TRAVESSIA := 0.004
-## O marco: o disco liso (sem cenário) tem o centro em 0,07 e o alto em 0,08; o aro (com cenário) é plano,
-## em 0,075. Os dois ficam acima do alto da travessia vermelha dos avisos e do caminho da ordem (0,07) e
-## abaixo do marcador de vida (de 0,075 a 0,095), que o cobre quando aparece.
-const Y_DO_MARCO_DO_PORTAO := 0.07
-const Y_DO_ARO_DO_MARCO_DO_PORTAO := 0.075
 const Y_DO_PONTO_DE_TORRE := 0.15
 ## O plano da pintura (#255): no chão, abaixo de tudo o que se desenha por cima dele.
 const Y_DO_CHAO_PINTADO := 0.001
-## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O marco do
-## portão não vai junto: com cenário ele fica fora das travessias (mostra o alvo do inimigo, #83). O chão
+## Com cenário, a pintura já traz estas formas lisas: elas ficam escondidas (não apagadas). O chão
 ## e o mar também somem: onde a pintura não chega, aparece a cor de fundo, que é a reserva. Um plano
 ## liso logo abaixo da pintura brigaria com ela no desenho longe da câmera (o alto da tela saía listrado
 ## em 1920; com profundidade de 16 bits, nenhum vão pequeno resolve).
@@ -147,6 +150,8 @@ var agua_ligada := true
 var agua: AguaDoCenario
 ## A etiqueta `Castelo` (some com o painel do castelo aberto: quem a esconde é a `LigacaoDoCastelo`).
 var etiqueta_do_castelo: Label3D
+## A marca da era (#272, provisória), filha da etiqueta: a tela a atualiza a cada quadro.
+var marca_da_era: MarcaDaEra
 ## O portão do castelo aberto (a arte do portão aberto do cenário à vista): `atualizar_portao` decide.
 var portao_aberto := false
 
@@ -160,8 +165,17 @@ var _tamanho_da_arte := TAMANHO_DA_ARTE
 var _linha_da_etiqueta: int = LINHA_DA_ETIQUETA_NA_ARTE
 ## O sprite do castelo (nulo com a caixa de reserva) e as artes dele, fechada e aberta (nula: não abre).
 var _muralha: Sprite3D
+## Os arredores do castelo (#301): o sprite em volta do corpo, com os lados e a faixa abaixo do pé do
+## portão (nulo sem `CenarioPintado.artes_dos_arredores_do_castelo`), e quantas linhas de arte o corpo sobe
+## por causa deles (0 sem arredores).
+var _arredores: Sprite3D
+var _base_dos_arredores := 0
+## O recuo em uso nesta tela: `RECUO_DA_MURALHA` ou mais.
+var _recuo_da_muralha := RECUO_DA_MURALHA
 var _arte_fechada: Texture2D
 var _arte_aberta: Texture2D
+## A era do castelo que está desenhada (a partir de 1): `atualizar_era` a muda.
+var _era_desenhada := 1
 
 
 ## Cria chão, mar, rotas, área e corpo do castelo, pontos de torre e a câmera. `mapa` é o da partida
@@ -204,14 +218,6 @@ func montar(fase: FichaFase, mapa: Mapa) -> void:
 	for i in fase.rotas.size():
 		var pontos := fase.rotas[i]
 		_montar_travessia(travessias, pontos[pontos.size() - 1], fase, i)
-	# Com cenário as travessias somem (a pintura traz o caminho) e o marco fica: ele vai para fora delas,
-	# em aro.
-	if _cenario == null:
-		_disco(travessias, "MarcoDoPortao", RAIO_DO_MARCO_DO_PORTAO, ESPESSURA,
-				Vector3(fase.portao.x, Y_DO_MARCO_DO_PORTAO, fase.portao.y), COR_DO_PORTAO)
-	else:
-		_montar_o_marco_em_aro(fase)
-
 	_montar_castelo(fase)
 
 	var torres := Node3D.new()
@@ -267,6 +273,25 @@ func _cenario_conferido(fase: FichaFase) -> CenarioPintado:
 ## A câmera é sempre perspectiva. (Um ajuste direto numa área presa embaixo falhava nas telas muito
 ## altas: o ajuste só procura posições perto do centro do mapa.)
 func enquadrar(area: Rect2, altura_maxima := INF) -> void:
+	_enquadrar_o_mapa(area, altura_maxima)
+	_encostar_a_muralha()
+
+
+## A base do desenho do castelo na borda de baixo da tela, com a etiqueta e a caixa do toque; entre o recuo
+## mínimo e o máximo. Com arredores, quem encosta na borda é a última linha deles, e o corpo fica em cima
+## da faixa de baixo (`subida_do_corpo`).
+func _encostar_a_muralha() -> void:
+	var na_borda := _no_chao(Vector2(na_tela(_fase.portao).x, camera.get_viewport().get_visible_rect().size.y))
+	_recuo_da_muralha = clampf(na_borda.y - _fase.portao.y, RECUO_DA_MURALHA, RECUO_MAXIMO_DA_MURALHA)
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
+	if _muralha != null:
+		_muralha.position = base
+	if _arredores != null:
+		_arredores.position = base
+	etiqueta_do_castelo.position = base
+
+
+func _enquadrar_o_mapa(area: Rect2, altura_maxima: float) -> void:
 	var pontos := pontos_de_enquadramento()
 	if area.size.y <= altura_maxima:
 		Enquadramento.ajustar(camera, pontos, area, INCLINACAO, FOV)
@@ -332,6 +357,14 @@ func na_tela(ponto_do_mapa: Vector2) -> Vector2:
 ## Devolve Vector2.INF quando o raio não encontra o chão, nem dentro dos limites da fase
 ## mais `MARGEM_DOS_LIMITES`.
 func no_mapa(ponto_da_tela: Vector2) -> Vector2:
+	var ponto_do_mapa := _no_chao(ponto_da_tela)
+	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
+		return Vector2.INF
+	return ponto_do_mapa
+
+
+## Como `no_mapa`, sem conferir os limites da fase.
+func _no_chao(ponto_da_tela: Vector2) -> Vector2:
 	var origem := camera.project_ray_origin(ponto_da_tela)
 	var direcao := camera.project_ray_normal(ponto_da_tela)
 	if direcao.y > -LIMIAR_DO_RAIO_PARALELO:
@@ -340,10 +373,7 @@ func no_mapa(ponto_da_tela: Vector2) -> Vector2:
 	if distancia < 0.0:
 		return Vector2.INF
 	var ponto := origem + direcao * distancia
-	var ponto_do_mapa := Vector2(ponto.x, ponto.z)
-	if not _fase.limites.grow(MARGEM_DOS_LIMITES).has_point(ponto_do_mapa):
-		return Vector2.INF
-	return ponto_do_mapa
+	return Vector2(ponto.x, ponto.z)
 
 
 ## O chão e o mar desenhados, em x e z do mundo: `[areia, mar]`. O mar ocupa a faixa de cima dos
@@ -415,30 +445,58 @@ func esta_na_area_de_movimento(ponto_do_mapa: Vector2, mapa: Mapa) -> bool:
 
 
 ## Verdadeiro se o ponto da tela cai no retângulo que envolve o corpo do castelo, visto da
-## câmera (base e topo). É o único alvo do castelo (#200): o chão da área do castelo, fora desta caixa, não
-## abre o painel. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
+## câmera. O alto do corpo aparece acima do chão dele, então o raio até o chão erraria.
 func castelo_na_tela(ponto_da_tela: Vector2) -> bool:
-	return area_do_castelo_na_tela().has_point(ponto_da_tela)
+	var corpo := area_do_castelo_na_tela()
+	if centro_do_castelo_na_tela().has_point(ponto_da_tela):
+		return true
+	return corpo.grow_side(SIDE_TOP, TORRES_ACIMA_DAS_AMEIAS[clampi(_era_desenhada, 1, 3) - 1]).has_point(ponto_da_tela) and not _na_coluna_do_meio(ponto_da_tela)
 
 
-## O retângulo, na tela, que envolve o corpo do castelo (base e topo).
+func _na_coluna_do_meio(ponto_da_tela: Vector2) -> bool:
+	var meio := centro_do_castelo_na_tela()
+	return ponto_da_tela.x >= meio.position.x and ponto_da_tela.x <= meio.end.x
+
+
+## O chão para onde vai a ordem dada no ponto da tela: o ponto tocado, a não ser colado na muralha.
+func chao_da_ordem(ponto_da_tela: Vector2) -> Vector2:
+	var corpo := area_do_castelo_na_tela()
+	if corpo.grow_side(SIDE_TOP, FOLGA_DA_TROPA_ATE_A_MURALHA).has_point(ponto_da_tela):
+		ponto_da_tela.y = corpo.position.y - FOLGA_DA_TROPA_ATE_A_MURALHA
+	return no_mapa(ponto_da_tela)
+
+
+## O retângulo, na tela, do corpo do castelo: da linha das ameias do meio do arco, pouco acima da etiqueta, até a
+## base. Mudou em 27/12/2026, pedido do John ("para não ocorrer uma falha na movimentação"): antes subia uns 180 px
+## pelo gramado, onde o toque abria o castelo em vez de mandar a tropa.
 func area_do_castelo_na_tela() -> Rect2:
 	var primeiro := true
 	var retangulo := Rect2()
 	for altura in [0.0, ALTURA_DO_CASTELO]:
 		for lado in [-1.0, 1.0]:
-			for fundo in [0.0, CASTELO.z]:
+			for fundo in [0.0, _recuo_da_muralha]:
 				var ponto := camera.unproject_position(Vector3(_fase.portao.x + lado * CASTELO.x / 2.0, altura, _fase.portao.y + fundo))
 				retangulo = Rect2(ponto, Vector2.ZERO) if primeiro else retangulo.expand(ponto)
 				primeiro = false
+	var base := retangulo.end.y
+	retangulo.position.y = area_da_etiqueta_do_castelo_na_tela().position.y - FOLGA_ACIMA_DA_ETIQUETA
+	retangulo.end.y = maxf(base, retangulo.position.y)
 	return retangulo
 
 
-## O retângulo, na tela, do desenho da muralha (o sprite inteiro, com o transparente): o sprite fica
-## virado para a câmera, da base (no chão, no meio) para cima, com a largura do castelo e a altura na
-## proporção da arte em uso.
+## O meio do corpo do castelo, na tela: o arco com a porta, sem as torres dos lados. Só o toque nele abre o painel
+## (pedido do John em 27/12/2026).
+func centro_do_castelo_na_tela() -> Rect2:
+	var corpo := area_do_castelo_na_tela()
+	var largura := corpo.size.x * PARTE_DO_MEIO_DO_CASTELO
+	return Rect2(corpo.get_center().x - largura / 2.0, corpo.position.y, largura, corpo.size.y)
+
+
+## O retângulo, na tela, do desenho da muralha (o sprite do corpo inteiro, com o transparente): o sprite
+## fica virado para a câmera, da base (no chão, no meio, subida a base dos arredores) para cima, com a
+## largura do castelo e a altura na proporção da arte em uso.
 func area_da_muralha_na_tela() -> Rect2:
-	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + RECUO_DA_MURALHA)
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha) + camera.global_basis.y * subida_do_corpo()
 	var meia := camera.global_basis.x * LARGURA_DO_CASTELO / 2.0
 	var alto := camera.global_basis.y * LARGURA_DO_CASTELO * _tamanho_da_arte.y / _tamanho_da_arte.x
 	var area := Rect2(camera.unproject_position(base - meia), Vector2.ZERO)
@@ -457,10 +515,32 @@ func poligono_da_area_do_castelo() -> PackedVector2Array:
 	return cortes[0] if not cortes.is_empty() else PackedVector2Array()
 
 
+## O retângulo, na tela, do desenho dos arredores do castelo (o sprite inteiro, com o transparente): da
+## última linha, no chão, para cima. Sem arredores, um retângulo vazio na base da muralha.
+func area_dos_arredores_na_tela() -> Rect2:
+	var base := Vector3(_fase.portao.x, 0, _fase.portao.y + _recuo_da_muralha)
+	var area := Rect2(camera.unproject_position(base), Vector2.ZERO)
+	if _arredores == null:
+		return area
+	var tamanho := Vector2(_arredores.texture.get_size()) * _arredores.pixel_size
+	var meia := camera.global_basis.x * tamanho.x / 2.0
+	var alto := camera.global_basis.y * tamanho.y
+	for ponto in [base - meia, base + meia, base - meia + alto, base + meia + alto]:
+		area = area.expand(camera.unproject_position(ponto))
+	return area
+
+
 ## A altura da etiqueta `Castelo` na arte do castelo em uso: a linha dela em u, ao longo do eixo de
-## cima da câmera, a partir da base da muralha (na arte de antes, sem cenário: 18 / 274 · (116 - 46)).
+## cima da câmera, a partir da base da muralha (na arte de sempre, sem cenário: 18 / 274 · (88 - 36)).
+## Com arredores, a base da muralha fica `subida_do_corpo()` acima do chão, e a etiqueta sobe junto.
 func altura_da_etiqueta() -> float:
 	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * (_tamanho_da_arte.y - _linha_da_etiqueta)
+
+
+## Quanto o corpo do castelo sobe, em u ao longo do eixo de cima da câmera, por causa dos arredores: a
+## base deles (as linhas abaixo do pé do portão) no pixel do corpo. Sem arredores, 0.
+func subida_do_corpo() -> float:
+	return LARGURA_DO_CASTELO / _tamanho_da_arte.x * _base_dos_arredores
 
 
 ## O retângulo, na tela, do texto da etiqueta `Castelo` (a mesma conta dos números das tropas).
@@ -545,8 +625,11 @@ func _montar_castelo(fase: FichaFase) -> void:
 	_tamanho_da_arte = TAMANHO_DA_ARTE
 	_linha_da_etiqueta = LINHA_DA_ETIQUETA_NA_ARTE
 	_muralha = null
+	_arredores = null
+	_base_dos_arredores = 0
 	_arte_aberta = null
 	portao_aberto = false
+	_era_desenhada = 1
 	var textura: Texture2D = null
 	if _cenario != null and _cenario.arte_do_castelo != null:
 		textura = _cenario.arte_do_castelo
@@ -556,18 +639,32 @@ func _montar_castelo(fase: FichaFase) -> void:
 		textura = load(arte_do_castelo) as Texture2D
 	if textura != null:
 		_tamanho_da_arte = Vector2(textura.get_size())
+	# Os arredores são feitos para o corpo do cenário: com a arte de reserva, não entram.
+	var arte_dos_arredores: Texture2D = null
+	if _cenario != null and _cenario.arte_do_castelo != null:
+		arte_dos_arredores = _arte_dos_arredores(1)
+	if arte_dos_arredores != null:
+		_base_dos_arredores = _cenario.base_dos_arredores_do_castelo
 	_montar_a_etiqueta(fase)
 	if textura != null:
 		var muralha := Sprite3D.new()
 		muralha.name = "Castelo"
 		muralha.texture = textura
 		PecaDeArte.configurar(muralha)
-		muralha.offset = Vector2(-textura.get_width() / 2.0, 0)
+		muralha.offset = Vector2(-textura.get_width() / 2.0, _base_dos_arredores)
 		muralha.pixel_size = LARGURA_DO_CASTELO / textura.get_width()
-		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+		muralha.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 		add_child(muralha)
 		_muralha = muralha
 		_arte_fechada = textura
+		if arte_dos_arredores != null:
+			_arredores = Sprite3D.new()
+			_arredores.name = "ArredoresDoCastelo"
+			PecaDeArte.configurar(_arredores)
+			_arredores.pixel_size = muralha.pixel_size
+			_arredores.position = muralha.position
+			add_child(_arredores)
+			_desenhar_os_arredores(arte_dos_arredores)
 		return
 	var castelo := _caixa(self, "Castelo", CASTELO, Vector3(fase.portao.x, ALTURA_DO_CASTELO / 2.0, fase.portao.y + CASTELO.z / 2.0), COR_DO_CASTELO)
 	var material_do_castelo: StandardMaterial3D = castelo.mesh.material
@@ -587,9 +684,13 @@ func _montar_a_etiqueta(fase: FichaFase) -> void:
 	etiqueta_do_castelo.font_size = DesenhoDeTropas.TAMANHO_DA_FONTE
 	etiqueta_do_castelo.pixel_size = DesenhoDeTropas.TAMANHO_DO_PIXEL
 	etiqueta_do_castelo.outline_size = DesenhoDeTropas.CONTORNO
-	etiqueta_do_castelo.offset = Vector2(0, altura_da_etiqueta() / DesenhoDeTropas.TAMANHO_DO_PIXEL)
-	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + RECUO_DA_MURALHA)
+	etiqueta_do_castelo.offset = Vector2(0, (altura_da_etiqueta() + subida_do_corpo()) / DesenhoDeTropas.TAMANHO_DO_PIXEL)
+	etiqueta_do_castelo.position = Vector3(fase.portao.x, 0, fase.portao.y + _recuo_da_muralha)
 	add_child(etiqueta_do_castelo)
+	# Logo abaixo da etiqueta: acima dela ficam as tropas paradas no portão.
+	marca_da_era = MarcaDaEra.new()
+	marca_da_era.offset = etiqueta_do_castelo.offset - Vector2(0, DesenhoDeTropas.TAMANHO_DA_FONTE)
+	etiqueta_do_castelo.add_child(marca_da_era)
 
 
 ## A tela chama a cada quadro com as tropas em campo: o portão abre enquanto alguma delas, em marcha
@@ -607,7 +708,74 @@ func atualizar_portao(tropas: Array[Tropa]) -> void:
 	if aberto == portao_aberto:
 		return
 	portao_aberto = aberto
-	_muralha.texture = _arte_aberta if aberto else _arte_fechada
+	_desenhar_a_muralha(_arte_aberta if aberto else _arte_fechada)
+
+
+## A era do castelo que está desenhada na muralha (a partir de 1).
+func era_desenhada() -> int:
+	return _era_desenhada
+
+
+## A muralha troca de desenho quando a era do castelo muda (`Castelo.era`: durante a obra vale a era
+## antiga). A arte fechada e a aberta são as da era (`_arte_da_era`), e a textura respeita o portão aberto.
+## A etiqueta, o toque e o enquadramento continuam os da arte da era 1 (`_tamanho_da_arte` não muda).
+## Os arredores trocam junto, para a peça da mesma era (o vão dela é do tamanho do corpo dessa era).
+## Só grava quando a era muda. Sem cenário pintado, sem muralha em sprite ou sem artes de era: não faz nada.
+func atualizar_era(era: int) -> void:
+	if _muralha == null or _cenario == null or era == _era_desenhada:
+		return
+	if _cenario.artes_do_castelo_das_eras.is_empty() and _cenario.artes_do_castelo_aberto_das_eras.is_empty():
+		return
+	_era_desenhada = era
+	if _arredores != null:
+		_desenhar_os_arredores(_arte_dos_arredores(era))
+	_arte_fechada = _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
+	_arte_aberta = _arte_da_era(_cenario.arte_do_castelo_aberto, _cenario.artes_do_castelo_aberto_das_eras, era)
+	_desenhar_a_muralha(_arte_aberta if portao_aberto and _arte_aberta != null else _arte_fechada)
+
+
+## Põe `arte` na muralha, centrada na largura dela e com a base no chão (com arredores, em cima da base
+## deles). As artes das eras são maiores que a da era 1 (#301) e o tamanho do pixel não muda (é o da era
+## 1, dado em `_montar_castelo`): com a arte centrada, o miolo (o arco do portão) cai sempre no mesmo
+## lugar e só os lados crescem.
+func _desenhar_a_muralha(arte: Texture2D) -> void:
+	_muralha.texture = arte
+	_muralha.offset = Vector2(-arte.get_width() / 2.0, _base_dos_arredores)
+
+
+## Põe `arte` nos arredores, centrada na largura dela e com a última linha no chão.
+func _desenhar_os_arredores(arte: Texture2D) -> void:
+	_arredores.texture = arte
+	_arredores.offset = Vector2(-arte.get_width() / 2.0, 0)
+
+
+## A peça dos arredores da `era` (a partir de 1): a da era, ou a da anterior que existir. Nula sem
+## cenário pintado ou sem peças.
+func _arte_dos_arredores(era: int) -> Texture2D:
+	if _cenario == null:
+		return null
+	var pecas := _cenario.artes_dos_arredores_do_castelo
+	for posicao in range(mini(era - 1, pecas.size() - 1), -1, -1):
+		if pecas[posicao] != null:
+			return pecas[posicao]
+	return null
+
+
+## A arte fechada do castelo na `era`, como o mapa a desenha (nula sem cenário pintado): a aba Evoluir
+## Castelo mostra cada era com ela.
+func arte_fechada_da_era(era: int) -> Texture2D:
+	if _cenario == null:
+		return null
+	return _arte_da_era(_cenario.arte_do_castelo, _cenario.artes_do_castelo_das_eras, era)
+
+
+## A arte da `era` numa lista de artes (a partir da era 2; `da_era_1` é a da era 1): a da era, ou a da
+## anterior que existir, até a da era 1.
+func _arte_da_era(da_era_1: Texture2D, das_eras: Array[Texture2D], era: int) -> Texture2D:
+	for posicao in range(mini(era - 2, das_eras.size() - 1), -1, -1):
+		if das_eras[posicao] != null:
+			return das_eras[posicao]
+	return da_era_1
 
 
 ## A área do castelo (a malha plana do polígono da regra) e a borda do arco: uma faixa clara da largura
@@ -691,24 +859,6 @@ func _material_simples_do_chao_pintado() -> StandardMaterial3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	material.alpha_scissor_threshold = LIMIAR_DO_ALFA_DA_PINTURA
 	return material
-
-
-## O marco do portão com cenário: o aro de `LARGURAS_DO_ARO_DO_MARCO`, de fora para dentro a partir de
-## `RAIO_DO_MARCO_DO_PORTAO`, plano, a `Y_DO_ARO_DO_MARCO_DO_PORTAO`. Uma malha, uma superfície, a cor por
-## vértice (`ContornoEscuro`).
-func _montar_o_marco_em_aro(fase: FichaFase) -> void:
-	var faixas := []
-	var fora := RAIO_DO_MARCO_DO_PORTAO
-	for i in LARGURAS_DO_ARO_DO_MARCO.size():
-		var dentro: float = fora - LARGURAS_DO_ARO_DO_MARCO[i]
-		faixas.append([dentro, fora, COR_DO_PORTAO if i == 1 else ContornoEscuro.COR])
-		fora = dentro
-	var marco := MeshInstance3D.new()
-	marco.name = "MarcoDoPortao"
-	marco.mesh = ContornoEscuro.aneis(faixas)
-	marco.material_override = ContornoEscuro.material()
-	marco.position = Vector3(fase.portao.x, Y_DO_ARO_DO_MARCO_DO_PORTAO, fase.portao.y)
-	add_child(marco)
 
 
 ## O disco de arenito de cada ponto de torre da ficha (a pintura não os tem): um sprite deitado no chão

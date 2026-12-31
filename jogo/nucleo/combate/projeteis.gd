@@ -8,6 +8,9 @@ extends RefCounted
 
 ## Na ordem de lançamento. A mesma instância a partida inteira (a tela pode guardar a referência).
 var em_voo: Array[Projetil] = []
+## Quantos já saíram, por `Fonte.Tipo`, desde o começo da partida: quem lança encostado no alvo acerta no mesmo passo e
+## nem aparece em `em_voo` (os sons contam por aqui).
+var lancados: Array[int] = []
 
 var _mapa: Mapa
 var _dano: DanoDoPasso
@@ -17,6 +20,7 @@ var _proximo_id := 1
 func _init(mapa: Mapa, dano: DanoDoPasso) -> void:
 	_mapa = mapa
 	_dano = dano
+	lancados.resize(Fonte.Tipo.size())
 
 
 ## Flecha num inimigo, de quem atirou (`fonte`).
@@ -24,6 +28,7 @@ func lancar(origem: Vector2, alvo: int, ataque: float, fonte: Fonte.Tipo, veloci
 	var projetil := Projetil.new()
 	projetil.id = _proximo_id
 	_proximo_id += 1
+	lancados[fonte] += 1
 	projetil.pos = origem
 	projetil.origem = origem
 	projetil.alvo = alvo

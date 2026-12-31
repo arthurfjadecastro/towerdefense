@@ -17,46 +17,14 @@ const TERRA := Color8(196, 124, 66)
 const AGUA := Color8(60, 133, 191)
 const CACHOEIRA := Color8(235, 240, 245)
 const PEDRA := Color8(120, 110, 95)
-## O calçamento claro logo abaixo do portão, na pintura (`chao.png`, a cor mais comum num raio de 1 u em
-## volta de (0; 30)). O marco do portão fica sobre a terra e encosta nele.
-const CALCAMENTO := Color8(218, 183, 138)
 const FUNDOS_DO_CHAO := {"grama": GRAMA, "terra": TERRA, "água": AGUA}
-const FUNDOS_DO_MARCO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "calçamento": CALCAMENTO}
 const FUNDOS_DO_TOPO := {"grama": GRAMA, "terra": TERRA, "água": AGUA, "cachoeira": CACHOEIRA, "pedra": PEDRA}
 const MINIMO := 3.0
 const MINIMO_DO_TEXTO := 4.5
-## O escudo azul no alto do arco do portão, em linhas de `castelo.png` (de cima, a partir de 0): da 18 à 25.
-## A tinta da etiqueta `Castelo` não pode subir nele.
-const ULTIMA_LINHA_DO_ESCUDO := 25
-## Folga, em linhas da arte, entre o escudo e o alto da tinta da etiqueta.
-const FOLGA_DO_ESCUDO := 1.0
-## Quanto o marco do portão fica, no mínimo, acima do alto do que passa por ele (em u): no mesmo plano
-## (0,06 + 0,01 dá 0,0699999 em ponto flutuante, "abaixo" de 0,07) as peças brigam no desenho.
-const FOLGA_DE_ALTURA := 0.001
+## Folga, em linhas da arte, entre o alto da muralha e o alto da tinta da etiqueta `Castelo`.
+const FOLGA_DA_MURALHA := 1.0
 
 var _vp: SubViewport
-
-
-## O marco do portão fica por cima do alto da travessia vermelha do aviso e do caminho da ordem, que passam
-## por ele: com cenário (o aro, plano) e sem cenário (o disco liso). Lido das constantes e do nó montado.
-func test_o_marco_do_portao_fica_acima_da_travessia_do_aviso_e_do_caminho() -> void:
-	var travessia := DesenhoDosAvisos.Y_DA_TRAVESSIA + DesenhoDosAvisos.ESPESSURA / 2.0
-	var caminho := DesenhoDaSelecao.Y_DO_CAMINHO + DesenhoDaSelecao.ESPESSURA / 2.0
-	var sem_cenario := FaseDeEnsaio.praia()
-	sem_cenario.id = &"praia_sem_cenario"
-	for fase: FichaFase in [_fase(), sem_cenario]:
-		var vp := SubViewport.new()
-		vp.size = Vector2i(1080, 1920)
-		add_child_autofree(vp)
-		var vista := VistaDoMapa.new()
-		vp.add_child(vista)
-		vista.montar(fase, Mapa.new(fase))
-		var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
-		var alto := marco.global_position.y + marco.mesh.get_aabb().end.y
-		var nome := "com cenário" if vista.cenario != null else "sem cenário"
-		gut.p("marco %s: alto %.3f; travessia %.3f; caminho %.3f" % [nome, alto, travessia, caminho])
-		assert_gt(alto, travessia + FOLGA_DE_ALTURA, "o marco (%s) acima da travessia do aviso" % nome)
-		assert_gt(alto, caminho + FOLGA_DE_ALTURA, "o marco (%s) acima do caminho da ordem" % nome)
 
 
 # --- O ajudante do contraste: três pares conhecidos ---
@@ -200,13 +168,11 @@ func test_o_que_se_desenha_no_chao_aparece_sobre_grama_terra_e_agua() -> void:
 	gut.p("Contraste (melhor entre a cor e o contorno):\n" + "\n".join(tabela))
 
 
-func test_o_marco_do_portao_e_a_etiqueta_castelo_aparecem_sobre_a_pintura() -> void:
+func test_a_etiqueta_castelo_aparece_sobre_a_pintura() -> void:
 	var tela := await _tela()
 	var vista := tela.vista
 	assert_not_null(vista.cenario, "a praia tem cenário")
-	var marco := vista.find_child("MarcoDoPortao", true, false) as MeshInstance3D
 	var tabela := PackedStringArray()
-	tabela.append(_conferir("marco do portão", _cores_da_peca(marco), FUNDOS_DO_MARCO, MINIMO))
 	tabela.append(_conferir("etiqueta Castelo", _cores_do_rotulo(vista.etiqueta_do_castelo), FUNDOS_DO_CHAO, MINIMO))
 	gut.p("\n".join(tabela))
 
@@ -218,10 +184,10 @@ func test_o_marco_do_portao_e_a_etiqueta_castelo_aparecem_sobre_a_pintura() -> v
 func test_o_texto_da_barra_do_topo_tem_contorno_que_o_separa_do_fundo() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	var faixa := barra.cor_da_faixa()
+	var faixa := barra.cor_do_quadro()
 	var onda := tela.get_node("%Onda") as Label
 	var rotulos := {}
-	for nome in ["Vidas", "Comida", "Ouro"]:
+	for nome in ["Vidas", "Comida", "Ouro", "Favor", "Tropas"]:
 		rotulos[nome] = tela.get_node("%" + nome) as Label
 	rotulos["linha da onda"] = onda
 	var tabela := PackedStringArray()
@@ -248,30 +214,27 @@ func _conferir_o_texto(nome: String, rotulo: Label, faixa: Color) -> String:
 	return linha
 
 
-## A faixa cobre os textos, fica dentro da barra (não cresce sobre o mapa) e não passa por baixo dos botões.
-func test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes() -> void:
+## O quadro cobre todos os textos e botões e fica dentro da barra (não cresce sobre o mapa).
+## Mudou em 26/12/2026, pedido do John (barra do topo num quadro só): antes uma faixa leve só atrás dos
+## textos, sem passar por baixo dos botões (`test_a_faixa_da_barra_cobre_os_textos_e_nao_os_botoes`).
+func test_o_quadro_da_barra_cobre_os_textos_e_os_botoes() -> void:
 	var tela := await _tela()
 	var barra := tela.get_node("%BarraDoTopo") as BarraDoTopo
-	var faixas: Array[Rect2] = []
-	for faixa: Rect2 in barra.faixas():
-		faixas.append(Rect2(faixa.position + barra.global_position, faixa.size))
-	assert_gt(faixas.size(), 0)
-	var area_da_barra := barra.get_global_rect()
-	for faixa in faixas:
-		assert_true(faixa.position.y >= area_da_barra.position.y - 0.5, "a faixa não sobe além da barra: %s" % faixa)
-		assert_true(faixa.end.y <= area_da_barra.end.y + 0.5, "a faixa não desce sobre o mapa: %s em %s" % [faixa, area_da_barra])
-		for nome in ["BotaoMenu", "BotaoPausaTatica", "BotaoVelocidade"]:
-			var botao := (tela.get_node("%" + nome) as Control).get_global_rect()
-			assert_false(faixa.intersects(botao), "a faixa %s não passa por baixo de %s %s" % [faixa, nome, botao])
-	for nome in ["Vidas", "Comida", "Ouro", "Onda"]:
-		var texto := (tela.get_node("%" + nome) as Control).get_global_rect()
-		var coberto := faixas.any(func(faixa: Rect2) -> bool: return faixa.encloses(texto))
-		assert_true(coberto, "%s %s dentro de uma faixa %s" % [nome, texto, faixas])
+	var quadro := barra.area_do_quadro()
+	assert_true(barra.get_global_rect().grow(0.5).encloses(quadro), "dentro da barra: %s" % quadro)
+	for nome in ["Vidas", "Comida", "Ouro", "Favor", "Tropas", "Onda", "BotaoMenu", "BotaoPausaTatica", "BotaoVelocidade"]:
+		var area := (tela.get_node("%" + nome) as Control).get_global_rect()
+		assert_true(quadro.encloses(area), "%s %s dentro do quadro %s" % [nome, area, quadro])
 
 
-## A tinta da etiqueta `Castelo` (o alto das letras mais altas, com o contorno) fica abaixo do escudo azul
-## do arco, com folga: medido em linhas da arte do castelo, pelos glifos da fonte.
-func test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco() -> void:
+## A tinta da etiqueta `Castelo` (o alto das letras mais altas, com o contorno) fica na muralha: abaixo do
+## alto do desenho em todas as colunas que o texto ocupa, com folga. Medido em linhas da arte do castelo,
+## pelos glifos da fonte. Mudou em 22/12/2026, pedido do John (#301, o castelo em arco colado na base da
+## tela): este teste era `test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco` e media contra o escudo
+## azul do arco do portão de `castelo.png` (linhas 18 a 25, mais 1 de folga), arte que saiu do jogo em
+## 12/12/2026. A arte em arco não tem escudo e a etiqueta fica na muralha, acima do portão (linha 36 de
+## 88): o limite de cima passou a ser o alto da própria muralha.
+func test_a_tinta_da_etiqueta_castelo_fica_na_muralha() -> void:
 	var tela := await _tela()
 	var vista := tela.vista
 	var arte := vista.cenario.arte_do_castelo
@@ -280,10 +243,21 @@ func test_a_etiqueta_castelo_nao_encosta_no_escudo_do_arco() -> void:
 	var etiqueta := vista.etiqueta_do_castelo
 	var tinta := _tinta_acima_do_meio(etiqueta) * etiqueta.pixel_size / pixel_da_arte
 	var alto_da_tinta := linha_do_meio - tinta
-	gut.p("etiqueta: meio na linha %.2f, tinta sobe %.2f linhas, alto na %.2f; o escudo termina na %d" % [
-			linha_do_meio, tinta, alto_da_tinta, ULTIMA_LINHA_DO_ESCUDO])
-	assert_true(alto_da_tinta >= ULTIMA_LINHA_DO_ESCUDO + 1 + FOLGA_DO_ESCUDO,
-			"o alto da tinta (linha %.2f) abaixo do escudo (fim na %d) com folga" % [alto_da_tinta, ULTIMA_LINHA_DO_ESCUDO])
+	var largura := ThemeDB.fallback_font.get_string_size(etiqueta.text, HORIZONTAL_ALIGNMENT_LEFT, -1, etiqueta.font_size).x
+	var meia_largura := ceili((largura + etiqueta.outline_size) / 2.0 * etiqueta.pixel_size / pixel_da_arte)
+	var imagem := arte.get_image()
+	var meio := imagem.get_width() / 2
+	var alto_da_muralha := 0
+	for x in range(meio - meia_largura, meio + meia_largura + 1):
+		var y := 0
+		while y < imagem.get_height() and imagem.get_pixel(x, y).a == 0.0:
+			y += 1
+		alto_da_muralha = maxi(alto_da_muralha, y)
+	assert_lt(alto_da_muralha, imagem.get_height(), "a arte tem muralha em todas as colunas do texto")
+	gut.p("etiqueta: meio na linha %.2f, tinta sobe %.2f linhas, alto na %.2f, meia largura %d; a muralha começa na %d" % [
+			linha_do_meio, tinta, alto_da_tinta, meia_largura, alto_da_muralha])
+	assert_true(alto_da_tinta >= alto_da_muralha + FOLGA_DA_MURALHA,
+			"o alto da tinta (linha %.2f) abaixo do alto da muralha (linha %d) com folga" % [alto_da_tinta, alto_da_muralha])
 
 
 ## Quanto a tinta do texto sobe acima do meio do rótulo, em px da fonte: o `Label3D` centra no `offset` a

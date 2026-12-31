@@ -1,5 +1,7 @@
 extends "res://testes/apoio/base_de_tela.gd"
 # Um painel aberto de cada vez: castelo, card da torre e painel da onda (GDD §13).
+# Mudou em 26/12/2026, pedido do John: o card do chefe saiu (virou o painel de informação à esquerda). Antes
+# quatro painéis, depois três.
 
 const Fabrica := preload("res://testes/apoio/fabrica.gd")
 const TropaNoPonto := preload("res://testes/apoio/tropa_no_ponto.gd")

@@ -5,21 +5,31 @@ extends RefCounted
 ## Crescente a partir de 1.
 var id: int
 var unidades: Array[Unidade] = []
+## Com quantas unidades ela foi formada, somadas as que se juntaram a ela: as vivas são `unidades`.
+var tamanho := 0
 ## Nasce no portão.
 var posicao: Posicao
-## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3).
+## Para onde a tropa foi mandada; depois de cada combate ela volta para cá (GDD §5.3). O contra-ataque
+## (#280) não o muda: só a unidade atingida sai do bloco.
 var ponto_de_defesa: Posicao
 ## Lugar da tropa entre as que defendem o mesmo ponto (GDD §5.4); 0 até receber outra.
 var vaga := 0
 ## Id do inimigo da última ordem de ataque (#238); 0 = nenhum. No ponto de encontro, o bloqueio
 ## começa por ele. Sai com a ordem de mover e com a morte dele.
 var alvo_da_ordem := 0
-## O `alvo_da_ordem` veio de um contra-ataque (dado pelo jogo), não do jogador: não impede o
-## contra-ataque seguinte (#264).
-var alvo_do_contra_ataque := false
 ## Id da tropa com que esta vai se juntar (#264); 0 = nenhuma. Ao chegar ao ponto dela, as unidades
 ## desta passam para ela (`Tropas.juntar_as_que_chegaram`). Sai com outra ordem.
 var juntar_com := 0
+## Contra-ataque em bloco (defesa do castelo, pedido do John, 18/12/2026; na rota, 21/12/2026): o ponto de
+## defesa de onde a tropa saiu inteira atrás de um arqueiro inimigo (`Tropas.contra_atacar`); acabado o
+## arqueiro e a luta, ela volta para cá (`Tropas.voltar_ao_ponto`). Nulo = nenhuma. Sai com qualquer ordem
+## do jogador.
+var ponto_de_volta: Posicao = null
+
+
+## A tropa do herói (#277): ele sozinho.
+func e_heroi() -> bool:
+	return unidades.size() == 1 and unidades[0].ficha.heroi
 
 
 ## A composição, na ordem.

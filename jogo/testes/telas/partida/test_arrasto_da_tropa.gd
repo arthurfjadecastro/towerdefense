@@ -333,6 +333,20 @@ func test_arrastar_sobre_outra_tropa_mostra_os_aneis_e_soltar_junta() -> void:
 	assert_eq(tropas[1].unidades.size(), unidades, "a outra ficou com todas")
 
 
+## Pedido do John em 26/12/2026: a junção vai até 30 unidades; acima disso o ícone não aparece e soltar não junta.
+func test_acima_do_limite_da_juncao_os_aneis_nao_aparecem_e_soltar_nao_junta() -> void:
+	var tela := await _montar()
+	var tropas := _duas_tropas(tela)
+	tela.partida.fase.limite_da_juncao = tropas[0].unidades.size() + tropas[1].unidades.size() - 1
+	var sobre := _centro_da_tropa(tela, tropas[1])
+	_arrastar(tela, _centro_da_tropa(tela, tropas[0]), sobre)
+	assert_false(tela.mira_do_arrasto.juncao_visivel(), "sem anéis")
+	assert_true(tela.mira_do_arrasto.linha_visivel(), "a linha do arrasto continua")
+	tela.soltar_o_dedo(sobre)
+	assert_eq(_comandos(tela, &"juntar_tropas").size(), 0)
+	assert_eq(_comandos(tela, &"mover_tropa").size(), 1, "solta como quem só move")
+
+
 func test_saindo_de_cima_da_outra_tropa_os_aneis_somem_e_soltar_ao_lado_so_move() -> void:
 	var tela := await _montar()
 	var tropas := _duas_tropas(tela)

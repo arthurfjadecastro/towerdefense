@@ -81,14 +81,6 @@ static func disco_com_borda(cilindro: CylinderMesh, cor: Color, cor_da_borda: Co
 	return _malha(partes)
 
 
-## Anéis planos em y = 0, centrados na origem, cada um `[raio de dentro, raio de fora, cor]`.
-static func aneis(faixas: Array) -> ArrayMesh:
-	var partes := _partes()
-	for faixa: Array in faixas:
-		_anel(partes, faixa[0], faixa[1], 0.0, faixa[2])
-	return _malha(partes)
-
-
 ## A cor que a malha guarda para `cor`, como ela é lida de volta: a cor por vértice fica em 8 bits por
 ## canal, arredondada ao nível mais próximo (`_para_guardar`).
 static func em_8_bits(cor: Color) -> Color:

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FichaEra" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://nucleo/fichas/ficha_era.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nome = "Fundação"
+custo_ouro = 0
+segundos_da_obra = 0.0
+libera = ""

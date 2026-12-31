@@ -4,6 +4,8 @@ extends Control
 var tela_atual: Control
 ## Onde a partida grava o registro no fim; vazio, não grava (os testes usam).
 var caminho_do_registro := RegistroNaTela.CAMINHO_PADRAO
+## Onde fica guardado o som ligado ou desligado; vazio, não guarda (os testes usam).
+var caminho_do_som := GuardaDoSom.CAMINHO_PADRAO
 
 
 func _ready() -> void:
@@ -19,6 +21,7 @@ func mostrar_tela_inicial() -> void:
 func mostrar_partida() -> void:
 	var tela: TelaPartida = load("res://telas/partida/tela_partida.tscn").instantiate()
 	tela.caminho_do_registro = caminho_do_registro
+	tela.caminho_do_som = caminho_do_som
 	tela.voltar.connect(_ao_voltar.bind(tela))
 	_trocar_para(tela)
 

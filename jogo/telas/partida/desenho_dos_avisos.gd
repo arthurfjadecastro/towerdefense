@@ -14,9 +14,7 @@ const COR := Color(1, 0.3, 0.25)
 const COR_DA_TRAVESSIA := Color(1, 0.3, 0.25, 0.85)
 const RAIO_DO_MARCADOR := 2.0
 const ESPESSURA := 0.02
-## Alturas do centro das peças: a travessia acima das faixas das rotas e, com o alto em 0,07, abaixo do
-## marco do portão (o disco liso tem o alto em 0,08; o aro, com cenário, fica em 0,075); o marcador e a
-## linha acima dele.
+## Alturas do centro das peças: a travessia acima das faixas das rotas; o marcador e a linha acima dela.
 const Y_DA_TRAVESSIA := 0.06
 const Y_DO_MARCADOR := 0.085
 const Y_DA_LINHA := 0.09

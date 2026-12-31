@@ -15,8 +15,17 @@ var vida: float
 var vida_maxima: float
 var ataque: float
 var defesa: float
+## O chefe está em fúria (`FichaUnidade.furia_abaixo_de`); não passa mais.
+var em_furia := false
 ## 0 = fora de onda.
 var onda: int
+## O bloco da onda em que ele entrou (`EntradaDeOnda.bloco`); -1 = fora de bloco. É por onda, rota e bloco que a
+## tela junta a tropa inimiga tocada.
+var bloco := -1
+## Veio sozinho entre os pelotões (`AvulsosDaOnda`).
+var avulso := false
+## O abate dele rende Ouro (`EntradaDeOnda.rende_ouro`).
+var rende_ouro := true
 ## Id da unidade que o bloqueia; 0 = livre.
 var bloqueador: int
 ## Verdadeiro enquanto está fora do caminho (decisão #64): indo até a presa, lutando ou voltando
@@ -54,6 +63,11 @@ var _em_bloco := false
 func marchar_em_bloco(velocidade_do_bloco: float) -> void:
 	_velocidade_do_bloco = velocidade_do_bloco
 	_em_bloco = true
+
+
+## Segundos entre dois golpes dele agora.
+func intervalo() -> float:
+	return ficha.intervalo_em_furia if em_furia else ficha.intervalo
 
 
 ## Quanto ele anda no caminho, em múltiplos da velocidade base: a do bloco em que entrou; sem bloco

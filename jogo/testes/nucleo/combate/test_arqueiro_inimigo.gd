@@ -1,9 +1,9 @@
 extends GutTest
 # Arqueiro inimigo (GDD §11.4): livre, com alguma unidade do jogador a até o raio dele em linha
 # reta (da posição dele até a unidade; decisão #128), para de andar e atira na mais próxima (empate,
-# menor id), escolhida a cada disparo. Só em tropa parada no ponto: na tropa em marcha ele não
-# atira (decidido no #156, opção A; a que recua dele, decisão #66, é uma delas; em
-# test_tropa_em_marcha.gd).
+# menor id), escolhida a cada disparo. Em tropa parada no ponto e, desde 12/12/2026 (#264; GDD v0.11,
+# §7.3), nas unidades de tropa em marcha no raio dele (a que recua dele é uma delas; em
+# test_tropa_em_marcha.gd). Os arqueiros dela, em marcha, não respondem (#280).
 # Sem ninguém ao alcance, volta a seguir a rota. Só ataca unidades: nunca a torre nem o castelo.
 # Bloqueado, bate no bloqueador em contato. Mudou em 12/12/2026, pedido do John (#264; contra-ataque
 # #237): antes não havia perseguição automática (a tropa não saía do ponto atrás dele); depois a tropa
@@ -65,7 +65,12 @@ func _flechas_em_unidades() -> Array[Projetil]:
 ## Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): antes a tropa ficava no ponto de 69 a
 ## 199, com ele parado em s = 3,05; depois, atingida na 68, ela contra-ataca: sai do ponto rumo a ele e,
 ## em marcha, deixa de ser alvo, então ele volta a andar na 69.
-func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_atingida_vai_ate_ele() -> void:
+## Mudou em 16/12/2026, pedido do John (#280; decisões #290 e #292): depois, atingida na 68, só a unidade
+## atingida sai do bloco rumo a ele (`Unidade.contra_ataque`); a tropa fica parada no ponto, sem ordem de
+## ataque, e as outras unidades continuam alvo possível: ele segue parado atirando (s = 3,05).
+## Mudou em 21/12/2026, pedido do John: atingida na 68, a tropa inteira sai rumo a ele (`Tropa.ponto_de_volta`
+## guarda o ponto de antes); em marcha ela continua alvo dele, que segue parado atirando.
+func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_vai_ate_ele() -> void:
 	var tropa := Fabrica.tropa_parada_na_rota_0(partida, 10.0)
 	var arqueiro := _arqueiro_inimigo()
 	_ate_a_chamada(61)
@@ -79,17 +84,16 @@ func test_para_a_7_u_da_unidade_mais_proxima_e_atira_e_a_tropa_atingida_vai_ate_
 	assert_eq(flechas[0].linha_do_inimigo, FichaUnidade.Linha.ARQUEIRO)
 	_ate_a_chamada(67)
 	assert_eq(tropa.unidades[0].vida, 100.0)
-	assert_eq(tropa.alvo_da_ordem, 0)
+	assert_null(tropa.ponto_de_volta)
 	_ate_a_chamada(68)
 	assert_eq(tropa.unidades[0].vida, 90.0, "a flecha da 62 chega na 68")
-	assert_eq(tropa.alvo_da_ordem, arqueiro.id, "contra-ataca")
+	assert_not_null(tropa.ponto_de_volta, "a tropa inteira contra-ataca")
+	assert_eq(tropa.alvo_da_ordem, arqueiro.id)
 	_ate_a_chamada(69)
-	# Mudou em 12/12/2026, pedido do John (#264): o arqueiro inimigo atira em tropa em marcha no
-	# raio. Antes, a tropa em marcha não era alvo e ele voltava a andar (s = 3,1 na 69); agora ela
-	# vem na direção dele, segue no raio e ele fica parado atirando (s = 3,05).
-	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a tropa em marcha segue alvo: ele fica parado")
-	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa saiu rumo a ele")
-	assert_lt(tropa.posicao.s, 10.0)
+	assert_almost_eq(arqueiro.s, 3.05, 0.0001, "a tropa que vem segue alvo no raio: ele fica parado")
+	assert_false(partida.tropas.esta_no_ponto(tropa), "a tropa sai do ponto de defesa")
+	assert_almost_eq(tropa.ponto_de_defesa.s, 3.05, 0.0001, "rumo a onde ele está")
+	assert_almost_eq(tropa.ponto_de_volta.s, 10.0, 0.0001, "e guarda o ponto de antes")
 
 
 ## Mudou em 12/12/2026, pedido do John (#264; contra-ataque #237): infantaria atingida agora vai até ele;

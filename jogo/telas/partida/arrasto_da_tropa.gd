@@ -91,7 +91,7 @@ func soltar(ponto: Vector2) -> void:
 	if _vista.castelo_na_tela(ponto):
 		_selecao.ordenar(_partida.mapa.portao)
 		return
-	var chao := _vista.no_mapa(ponto)
+	var chao := _vista.chao_da_ordem(ponto)
 	if _vista.esta_na_area_de_movimento(chao, _partida.mapa):
 		_selecao.ordenar(chao)
 

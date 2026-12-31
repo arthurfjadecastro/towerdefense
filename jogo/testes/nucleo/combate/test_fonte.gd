@@ -1,6 +1,8 @@
 extends GutTest
 # Fonte: quem causou um dano, para o registro contar dano e abates por fonte.
 
+const Fabrica := preload("res://testes/apoio/fabrica.gd")
+
 
 func test_de_linha_para_as_tres_linhas() -> void:
 	assert_eq(Fonte.de_linha(FichaUnidade.Linha.INFANTARIA), Fonte.Tipo.INFANTARIA)
@@ -42,3 +44,11 @@ func test_registro_conta_dano_e_abate_na_posicao_da_fonte() -> void:
 	r.registrar_abate_por_fonte(Fonte.Tipo.ARQUEIRO)
 	assert_eq(r.dano_por_fonte, [0.0, 0.0, 12.5, 7.0] as Array[float])
 	assert_eq(r.abates_por_fonte, [0, 1, 0, 0] as Array[int])
+
+
+## #277: o herói tem fonte própria, fora das posições das listas do registro.
+func test_de_unidade_da_a_linha_ou_o_heroi() -> void:
+	assert_eq(Fonte.de_unidade(Fabrica.arqueiro()), Fonte.Tipo.ARQUEIRO)
+	assert_eq(Fonte.de_unidade(Fabrica.heroi()), Fonte.Tipo.HEROI)
+	assert_false(Fonte.Tipo.HEROI < Fonte.QUANTIDADE)
+	assert_eq(Fonte.nome(Fonte.Tipo.HEROI), "herói")

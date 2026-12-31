@@ -193,11 +193,10 @@ func test_material_e_malha_sao_compartilhados() -> void:
 
 
 ## O tracejado fica acima do alto das rotas e das travessias (a da rota 2, a mais alta) e abaixo do
-## caminho da seleção e do marco do portão, para não brigar com eles no desenho.
+## caminho da seleção, para não brigar com ele no desenho.
 func test_a_altura_do_tracejado_fica_entre_as_rotas_e_o_que_vem_por_cima() -> void:
 	var alto_da_rota := VistaDoMapa.Y_DA_ROTA + VistaDoMapa.ESPESSURA / 2.0
 	var alto_da_travessia := VistaDoMapa.Y_DA_TRAVESSIA + 2 * VistaDoMapa.DEGRAU_DA_TRAVESSIA + VistaDoMapa.ESPESSURA / 2.0
 	assert_gt(DesenhoDaRotaDaOnda.ALTURA, alto_da_rota)
 	assert_gt(DesenhoDaRotaDaOnda.ALTURA, alto_da_travessia)
 	assert_lt(DesenhoDaRotaDaOnda.ALTURA, DesenhoDaSelecao.Y_DO_CAMINHO)
-	assert_lt(DesenhoDaRotaDaOnda.ALTURA, VistaDoMapa.Y_DO_MARCO_DO_PORTAO)

@@ -11,6 +11,8 @@ extends RefCounted
 ## índice `j` (a partir de 0) da rota entra `j × duracao / n` segundos depois do começo da onda (cada
 ## rota tem o seu ritmo, e o primeiro bloco de cada rota entra no instante 0) e anda na velocidade
 ## do inimigo mais lento dele.
+##
+## O chefe (#278) não entra na mistura: fica no fim da fila da rota dele, no último bloco.
 
 
 ## Os blocos ordenados por instante e, no empate, por rota (`BlocoDaOnda.vem_antes_de`). Grupo com
@@ -65,11 +67,18 @@ static func _blocos_da_rota(onda: FichaOnda, rota: int, tamanho: int, duracao: f
 	# Os grupos da rota, na ordem da lista, e as quantidades deles.
 	var grupos: Array[int] = []
 	var quantidades: Array[int] = []
+	var chefes: Array[int] = []
 	for g in onda.grupos.size():
 		if onda.grupos[g].rota == rota and onda.grupos[g].quantidade > 0:
 			grupos.append(g)
-			quantidades.append(onda.grupos[g].quantidade)
+			var e_chefe := onda.grupos[g].inimigo != null and onda.grupos[g].inimigo.chefe
+			quantidades.append(0 if e_chefe else onda.grupos[g].quantidade)
+			if e_chefe:
+				chefes.append(grupos.size() - 1)
 	var fila := fila_misturada(quantidades)
+	for i in chefes:
+		for _k in onda.grupos[grupos[i]].quantidade:
+			fila.append(i)
 	var tamanhos := _tamanhos(fila.size(), tamanho)
 	# Quantos de cada grupo da rota já foram para os blocos anteriores: o `primeiro_k` da parte.
 	var ja_nos_blocos: Array[int] = []

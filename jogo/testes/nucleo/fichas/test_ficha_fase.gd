@@ -37,3 +37,13 @@ func test_grupo_sem_inimigos_e_recusado() -> void:
 func test_grupo_sem_inimigo_definido_e_recusado() -> void:
 	var fase := _fase([Fabrica.grupo(null, 3, 0)])
 	assert_eq(fase.problemas().size(), 1)
+
+
+## A onda pode ter o próprio tamanho de pelotão (pedido do John, 30/12/2026); sem ele, vale o da fase.
+func test_o_tamanho_do_bloco_da_onda() -> void:
+	var fase := FichaFase.new()
+	fase.tamanho_do_bloco = 12
+	var onda := FichaOnda.new()
+	assert_eq(fase.tamanho_do_bloco_da(onda), 12)
+	onda.tamanho_do_bloco = 8
+	assert_eq(fase.tamanho_do_bloco_da(onda), 8)

@@ -78,6 +78,8 @@ func atualizar(unidades: Array[Unidade], inimigos: Array[Inimigo], vista: VistaD
 				if desenhado != Vector3.INF:
 					ponto = Vector2(desenhado.x, desenhado.z)
 			var altura: float = (DesenhoDeInimigos.TAMANHOS[inimigo.ficha.linha] as Vector3).y
+			if inimigo.ficha.chefe:
+				altura *= DesenhoDeInimigos.ALTURA_DO_CHEFE
 			_acrescentar(vista.camera.unproject_position(Vector3(ponto.x, altura, ponto.y)),
 					inimigo.vida / inimigo.vida_maxima, false, escala)
 	_novos_centros_dos_contadores.clear()

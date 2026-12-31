@@ -3,14 +3,14 @@
 As artes do mapa pintado da fase `praia_de_troia` (o nome da pasta é o `id` da fase). Arte aprovada em 11/12/2026, feita no PixelLab e por roteiros, em seis lotes.
 
 - **As fontes e os roteiros ficam fora do repositório**, em `C:/sistemas/arte-pixellab/mapa-vale/` na máquina de quem gera a arte: um diretório por lote (`lote1/` a `lote6/`), os relatórios de cada lote (`loteN/RELATORIO.md`), o registro de cada chamada ao PixelLab, com o prompt, o job e o custo (`t00/registro-de-geracao.md`), e a câmera de referência (`prototipo/camera_3000.json`).
-- Aqui ficam só as cópias que o jogo lê. Os arquivos foram copiados sem mudança: o md5 de cada um é o mesmo da fonte. A exceção é o `chao.png`, repintado aqui em 12/12/2026 (seção "Campo aberto do castelo"); o md5 da fonte, antes da repintura, era `f2089170a3d2b96f0f06948e8c035ce5` (741.193 B).
+- Aqui ficam só as cópias que o jogo lê. Os arquivos foram copiados sem mudança: o md5 de cada um é o mesmo da fonte. A exceção é o `chao.png`, repintado aqui em 12/12/2026 (seção "Campo aberto do castelo") e em 22/12/2026 (seção "Gramado no lugar do calçamento do portão"); o md5 da fonte, antes da repintura, era `f2089170a3d2b96f0f06948e8c035ce5` (741.193 B).
 - Os `.json` das fontes não entram no projeto. Os números deles vão para o recurso do cenário: `lote6/textura_chao_lote6.png.json` (o retângulo do chão), `lote5/mascara_agua.json` (as três rampas da água), `prototipo/camera_3000.json` (a câmera do shader da água), `lote4/enfeites_lote3.json` (os enfeites) e `lote6/disco_sprite.json` (o disco).
 
 ## Arquivos
 
 | Arquivo | Medida | Formato do PNG | Disco | md5 | Fonte |
 |---|---|---|---|---|---|
-| `chao.png` | 760×2040 | RGBA | 786.051 B | `47f04bc29a17597a0d92f2493ae4646d` | `lote6/textura_chao_lote6.png`, repintada no campo do castelo (abaixo) |
+| `chao.png` | 760×2040 | RGBA | 769.851 B | `61c07072bb819111755203235ef639c0` | `lote6/textura_chao_lote6.png`, repintada no campo do castelo e no calçamento do portão (abaixo) |
 | `castelo.png` | 163×69 | RGBA | 14.885 B | `3fed1cd3b4c642afbe26c40394ad8a58` | `lote6/K4_castelo_163x69.png` |
 | `disco_do_ponto_de_torre.png` | 38×38 | RGBA | 834 B | `f898b4e388c487e2148e37f54b7254eb` | `lote6/disco_ponto_de_torre_chao_38x38.png` |
 | `tocha.png` | 24×40 | RGBA | 797 B | `5ef61205ab0545b3207e5cb31870a6d6` | `lote3/T1_tocha_24x40.png` |
@@ -69,6 +69,11 @@ O teste `res://testes/arte/test_artes_do_cenario.gd` confere tudo isso: medidas,
 
 Depois de trocar uma arte, rode `--import` (ou abra o projeto no Godot) e confira que os `.import` continuam com estes valores: eles entram no commit.
 
+
+## Gramado no lugar do calçamento do portão (22/12/2026, pedido do John, #301)
+
+Com o castelo em arco colado na base da tela, o calçamento de pedra que ficava sob o castelo de antes passou a aparecer acima da muralha. Ele foi trocado por gramado, só no retângulo de colunas 266 a 493 e linhas 1896 a 2015 do `chao.png`; fora dele nenhum pixel mudou, nem a transparência. O gramado foi gerado no PixelLab (`inpaint_image`, semente 3133, 10 gerações) sobre um recorte de 296×144 da própria pintura, e colado de volta por `C:/sistemas/arte-pixellab/troia-producao/marco2/castelo-parabola/chao/preparar_chao.py`, que confere as duas coisas. Antes da troca o md5 era `47f04bc29a17597a0d92f2493ae4646d` (786.051 B). A fonte fora do repositório **não** tem esta mudança (quem refizer a projeção precisa repetir esta troca e a do campo aberto).
+
 ## O recurso do cenário (`cenario.tres`)
 
 O `CenarioPintado` (`res://telas/partida/cenario_pintado.gd`) que a tela carrega pelo id da fase. Guarda a textura do chão, o retângulo do chão no mundo (de `lote6/textura_chao_lote6.png.json`: x de −29,9032 a 29,9206, z de −120,6106 a 39,9692), a cor da reserva (a grama média da pintura, `Color8(90, 122, 5)`) e uma cópia da geometria da fase em que a pintura foi feita (rotas, portão, limites, centro e raio do castelo, largura da rota).
@@ -76,7 +81,7 @@ O `CenarioPintado` (`res://telas/partida/cenario_pintado.gd`) que a tela carrega
 Guarda também (tarefa 3):
 - o castelo: desde 12/12/2026 (#264, pedido do John), `res://arte/castelo/troia_castelo.png` (a vista de dentro da cidade, com escadas e torres), com a linha da etiqueta `Castelo` na 46 de 116 e o portão do desenho em `Rect2i(107, 44, 62, 72)`; e `troia_castelo_aberto.png`, a mesma arte com o portão aberto, que aparece enquanto uma tropa em marcha está a 4 u do portão ou menos (`VistaDoMapa.atualizar_portao`). A aberta sai da fechada pelo script da sessão: a porta escura vira a passagem, com o campo embaixo e as folhas de madeira junto ao batente. A arte de antes, `castelo.png` (linha da etiqueta 32 de 69), fica na pasta, fora de uso. Largura, recuo e posição são as regras de sempre da `VistaDoMapa`;
 - o disco dos pontos de torre: `disco_do_ponto_de_torre.png` e o diâmetro (3,0 u). Um por ponto de torre da ficha, deitado no chão;
-- os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): duas tochas em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37; a tenda B em (−17,5; 20), base na 47; pixel de 0,109756 u. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as tropas paradas nas rotas (3 tropas de 10 no mesmo ponto, em 7 pontos de cada rota), as rotas, os pontos de torre (com a torre), o portão do desenho do castelo (`portao_no_castelo`) nem a etiqueta. Enfeite que cobrir sai da lista: a tenda da direita (L3-T2, em (16,5; 19), base na 49) saiu porque cobria até 1550 px de uma unidade parada no fim da rota da direita; a arte dela não entrou no projeto.
+- os enfeites (`EnfeiteDoCenario`, de `lote4/enfeites_lote3.json`): a tenda B em (−17,5; 20), base na 47; pixel de 0,109756 u. As duas tochas, em (−3,4; 37,1) e (3,4; 37,1, espelhada), base na linha 37, saíram em 22/12/2026 (pedido do John, #301: a faixa à frente do portão, onde ficavam, não existe mais); o `tocha.png` continua na pasta. O teste `test_castelo_no_mapa.gd` confere que nenhum cobre as tropas do portão, as tropas paradas nas rotas (3 tropas de 10 no mesmo ponto, em 7 pontos de cada rota), as rotas, os pontos de torre (com a torre), o portão do desenho do castelo (`portao_no_castelo`) nem a etiqueta. Enfeite que cobrir sai da lista: a tenda da direita (L3-T2, em (16,5; 19), base na 49) saiu porque cobria até 1550 px de uma unidade parada no fim da rota da direita; a arte dela não entrou no projeto.
 
 E a água animada (tarefa 5; o shader é `res://telas/partida/agua_do_cenario.gdshader`, montado por `AguaDoCenario`):
 - `agua_mascara.png`, `agua_rio.png` e `agua_queda.png`;

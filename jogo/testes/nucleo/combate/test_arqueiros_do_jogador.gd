@@ -190,23 +190,24 @@ func test_tropa_mista_as_infantarias_bloqueiam_os_arqueiros_atiram_e_ele_morre_m
 	assert_eq(partida.registro.dano_por_fonte, [40.0, 60.0, 0.0, 0.0] as Array[float])
 
 
-func test_tropa_andando_para_e_atira_quando_o_inimigo_entra_no_raio() -> void:
-	# Mudou em 12/12/2026, pedido do John (#264): o arqueiro da tropa em marcha para e atira assim
-	# que o inimigo entra no raio; a tropa segue. Antes (#157, decisão #145): andando, os arqueiros
-	# não atiravam e só atiravam na 61, já no ponto. Agora: o inimigo parado em s = 2, (0,-23), está
-	# a 8 u da tropa em s = 10 quando ela é mandada para s = 7, (0,-18). Os arqueiros andam até
-	# (±0,5;-16,05), a 7 u dele mais a folga, param e atiram na 22 e na 42. O ponto da tropa chega
-	# na 60; aí eles voltam a andar até o lugar e seguem atirando (62, 82…).
+func test_tropa_andando_nao_atira_e_atira_na_chamada_seguinte_a_chegada() -> void:
+	# Mudou em 15/12/2026, pedido do John (#280; GDD v0.11, §7.3 e §11.5): a tropa em marcha segue
+	# inteira até o destino sem atirar, e os arqueiros só atacam ao chegar. Antes (12/12/2026, #264),
+	# eles paravam em (±0,5;-16,05), a 7 u do inimigo, e atiravam na 22 e na 42, com a tropa ainda
+	# andando. Agora: o inimigo parado em s = 2, (0,-23), está a 8 u da tropa em s = 10 quando ela é
+	# mandada para s = 7, (0,-18), rumo a ele: 3 u, chega na 60. Desde a 21 ele está a 7 u ou menos
+	# dela, e ela não atira nem para: os arqueiros andam com ela. Na 61, parada no ponto, a 5 u dele,
+	# os dois atiram.
 	var tropa := _dois_arqueiros()
 	var inimigo := _parado(2.0)
 	assert_eq(partida.mover_tropa(tropa.id, Vector2(0, -18)), Recusa.NENHUMA)
-	var primeiras := [[22, inimigo.id], [22, inimigo.id]]
-	var segundas := [[42, inimigo.id], [42, inimigo.id]]
-	assert_eq(_lancamentos_ate(42), primeiras + segundas, "para e atira andando")
-	assert_almost_eq(tropa.unidades[0].pos.y, -16.05, 0.001, "segue parado no raio, atirando")
-	assert_false(partida.tropas.esta_no_ponto(tropa), "o ponto ainda não chegou")
-	_lancamentos_ate(60)
-	assert_true(partida.tropas.esta_no_ponto(tropa), "o ponto chega na 60")
+	assert_eq(_lancamentos_ate(42), [], "não para nem atira andando")
+	assert_almost_eq(tropa.unidades[0].pos.y, -17.1, 0.001, "o arqueiro anda com a tropa")
+	assert_eq(_lancamentos_ate(59), [])
+	assert_false(partida.tropas.esta_no_ponto(tropa))
+	assert_eq(_lancamentos_ate(60), [])
+	assert_true(partida.tropas.esta_no_ponto(tropa), "chega na 60")
+	assert_eq(_lancamentos_ate(61), [[61, inimigo.id], [61, inimigo.id]], "e atira na 61")
 
 
 func test_flecha_no_ar_quando_o_alvo_morre_por_outra_causa_some() -> void:

@@ -26,6 +26,8 @@ const COR_DO_DESTAQUE := Color(1, 0.9, 0.2)
 ## O número da tropa que está levando flechada de longe (GDD §11.4); vale mais que o destaque.
 const COR_SOB_FLECHAS := Color(1, 0.3, 0.25)
 const TEXTO_SOB_FLECHAS := "Flechas!"
+## A arte do herói (#277) é mais alta que a da infantaria (58 contra 46 px visíveis): o nome sobe junto.
+const ALTURA_DO_HEROI := 58.0 / 46.0
 
 ## De onde vêm as folhas (os testes põem as suas antes do primeiro `atualizar`).
 var folhas := FolhasDasUnidades.padrao()
@@ -103,7 +105,11 @@ func atualizar(tropas: Array[Tropa], agora: float) -> void:
 		var centro := soma / tropa.unidades.size()
 		# Na fileira de trás (a de menor y, a mais alta na tela): com cada linha nas suas fileiras
 		# (#264), o centro cai entre elas e o número ficava em cima das barras de vida de trás.
-		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, fundo))
+		# O herói (#277) leva o nome no lugar do número, mais alto: a arte dele é maior.
+		var rotulo := tropa.unidades[0].ficha.nome if tropa.e_heroi() else ""
+		if tropa.e_heroi():
+			mais_alta *= ALTURA_DO_HEROI
+		_desenhar_numero(tropa.id, Vector3(centro.x, mais_alta + FOLGA_DO_NUMERO, fundo), rotulo)
 	_lado.terminar_quadro(agora, tamanho_do_pixel)
 	_esconder_a_partir(_sprites, _sprites_usados)
 	_esconder_a_partir(_caixas, _caixas_usadas)
@@ -239,7 +245,7 @@ func posicao_do_numero(indice: int) -> Vector3:
 
 func _desenhar_unidade(unidade: Unidade, agora: float, tamanho_do_pixel: float) -> void:
 	var linha := unidade.ficha.linha
-	var arte := folhas.arte(FolhasDasUnidades.LADO_DO_JOGADOR, linha)
+	var arte := folhas.arte_do_jogador(unidade.ficha)
 	var peca: Node3D
 	var posicao := Vector3(unidade.pos.x, 0.0, unidade.pos.y)
 	if arte != null:
@@ -273,7 +279,7 @@ func _para_o_alvo(unidade: Unidade) -> Vector2:
 	return AnimacaoDoLado.para_o_ponto(unidade.pos, desenho_de_inimigos.ponto_desenhado(alvo))
 
 
-func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
+func _desenhar_numero(id_da_tropa: int, posicao: Vector3, rotulo := "") -> void:
 	while _numeros.size() <= _numeros_usados:
 		_numeros.append(_novo_numero())
 	var numero := _numeros[_numeros_usados]
@@ -282,7 +288,8 @@ func _desenhar_numero(id_da_tropa: int, posicao: Vector3) -> void:
 		numero.position = posicao
 		_posicoes_gravadas += 1
 	var sob_flechas := _sob_flechas.has(id_da_tropa)
-	var texto := "%d %s" % [id_da_tropa, TEXTO_SOB_FLECHAS] if sob_flechas else str(id_da_tropa)
+	var base := rotulo if rotulo != "" else str(id_da_tropa)
+	var texto := "%s %s" % [base, TEXTO_SOB_FLECHAS] if sob_flechas else base
 	if numero.text != texto:
 		numero.text = texto
 	var cor := COR_SOB_FLECHAS if sob_flechas else (COR_DO_DESTAQUE if id_da_tropa == _destacada else Color.WHITE)

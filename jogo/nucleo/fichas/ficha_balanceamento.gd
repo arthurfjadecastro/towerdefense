@@ -23,6 +23,11 @@ extends Resource
 ## Sobre o custo em Comida.
 @export var custo_das_tropas := 1.0
 
+@export_group("Vantagem entre tropas")
+## Sobre o ataque contra a linha que se vence e contra a que vence (GDD §7.5), dos dois lados.
+@export var dano_com_vantagem := 1.0
+@export var dano_com_desvantagem := 1.0
+
 @export_group("Torre")
 ## Sobre o ataque por flecha, em todos os níveis.
 @export var ataque_da_torre := 1.0
@@ -54,6 +59,9 @@ func unidade(base: FichaUnidade) -> FichaUnidade:
 		pronta.vida = base.vida * vida_das_tropas
 		pronta.ataque = base.ataque * ataque_das_tropas
 		pronta.defesa = base.defesa * defesa_das_tropas
+		pronta.vidas_das_evolucoes = _vezes(base.vidas_das_evolucoes, vida_das_tropas)
+		pronta.ataques_das_evolucoes = _vezes(base.ataques_das_evolucoes, ataque_das_tropas)
+		pronta.defesas_das_evolucoes = _vezes(base.defesas_das_evolucoes, defesa_das_tropas)
 		pronta.custo_comida = _para_cima(base.custo_comida, custo_das_tropas)
 	return pronta
 
@@ -71,6 +79,13 @@ func torre(base: FichaTorre) -> FichaTorre:
 		niveis.append(pronto)
 	pronta.niveis = niveis
 	return pronta
+
+
+static func _vezes(valores: PackedFloat32Array, multiplicador: float) -> PackedFloat32Array:
+	var prontos := PackedFloat32Array()
+	for valor in valores:
+		prontos.append(valor * multiplicador)
+	return prontos
 
 
 static func _para_cima(valor: int, multiplicador: float) -> int:

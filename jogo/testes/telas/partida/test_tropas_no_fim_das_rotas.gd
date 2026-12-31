@@ -66,7 +66,7 @@ func test_a_faixa_da_rota_na_tela_tem_um_poligono_por_trecho_junta_e_travessia_c
 func test_a_area_do_castelo_e_a_do_ponto_de_torre_na_tela() -> void:
 	var tela := await _montar(1920)
 	var fase := Catalogo.fase(&"praia_de_troia")
-	assert_true(tela.vista.area_do_castelo_na_tela().has_point(tela.vista.na_tela(fase.portao + Vector2(0, 3))))
+	assert_true(tela.vista.area_do_castelo_na_tela().encloses(tela.vista.centro_do_castelo_na_tela()))
 	for ponto in fase.pontos_de_torre.size():
 		var area := tela.vista.area_do_ponto_de_torre_na_tela(ponto)
 		assert_true(area.has_point(tela.vista.na_tela(fase.pontos_de_torre[ponto])), "o centro do ponto %d" % ponto)

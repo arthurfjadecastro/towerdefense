@@ -101,7 +101,7 @@ func _tocar(tela: TelaPartida, ponto_do_mapa: Vector2) -> void:
 
 ## O painel do castelo, aberto pelo toque no corpo dele.
 func _abrir_o_castelo(tela: TelaPartida) -> void:
-	_tocar(tela, tela.partida.mapa.portao)
+	ToqueDireto.tocar_no_castelo(tela)
 	assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO, "o toque no corpo abre o painel")
 
 
@@ -144,8 +144,8 @@ func test_com_tropa_selecionada_a_area_do_castelo_move_e_o_corpo_dele_abre_o_pai
 	assert_eq(_ordens(tela), 1, "na área do castelo")
 	assert_true(tropa.ponto_de_defesa.esta_no_castelo())
 	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(AREA_DO_CASTELO_SEM_CORPO), 0.01, "no ponto tocado")
-	var alto := tela.vista.camera.unproject_position(Vector3(0, VistaDoMapa.ALTURA_DO_CASTELO - 0.5, 3.5))
-	assert_true(tela.vista.castelo_na_tela(alto))
+	var meio := tela.vista.centro_do_castelo_na_tela()
+	var alto := Vector2(meio.get_center().x, meio.position.y + 2.0)
 	for ponto in [alto, ToqueDireto.ponto_do_castelo(tela)]:
 		tela._paineis.fechar()
 		tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
@@ -155,6 +155,33 @@ func test_com_tropa_selecionada_a_area_do_castelo_move_e_o_corpo_dele_abre_o_pai
 		assert_eq(tela.tropa_selecionada, 0, "tira a seleção em %s" % ponto)
 		assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.CASTELO, "e abre o painel em %s" % ponto)
 	assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(AREA_DO_CASTELO_SEM_CORPO), 0.01, "a tropa segue para o ponto da ordem")
+
+
+## Pedido do John em 27/12/2026: só o meio do castelo o abre. O gramado logo acima da muralha manda a tropa ao ponto
+## tocado (antes abria o castelo) e as torres dos lados mandam ao portão.
+func test_so_o_meio_do_castelo_abre_e_o_resto_manda_a_tropa() -> void:
+	var tela := await _montar()
+	var corpo := tela.vista.area_do_castelo_na_tela()
+	var meio := tela.vista.centro_do_castelo_na_tela()
+	assert_true(corpo.encloses(meio) and meio.size.x < corpo.size.x * 0.7)
+	assert_gt(corpo.position.y, tela.vista.na_tela(tela.partida.mapa.portao).y, "o portão, onde as tropas esperam, fica fora")
+	var tropa := _tropa_selecionada(tela)
+	for heroi in [false, true]:
+		for lado in [corpo.position.x + 5.0, corpo.end.x - 5.0]:
+			tela.tocar_no_mapa(Vector2(lado, corpo.get_center().y))
+			assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
+			tela._selecao.selecionar(tropa.id)
+			tela.tocar_no_mapa(Vector2(lado, corpo.get_center().y))
+			assert_eq(tela.tropa_selecionada, 0)
+			assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(tela.partida.mapa.portao), 0.01, "ao portão")
+		var gramado := tela.vista.na_tela(tela.partida.mapa.portao + Vector2(1.0, 0.8))
+		tela._selecao.selecionar(tropa.id)
+		tela.tocar_no_mapa(gramado)
+		assert_eq(tela._paineis.aberto(), DonoDosPaineis.PainelAberto.NENHUM)
+		assert_lt(tela.partida.mapa.ponto_de(tropa.ponto_de_defesa).distance_to(tela.vista.no_mapa(gramado)), 0.01, "ao ponto tocado")
+		tropa = tela.partida.heroi.tropa()
+		if tropa == null:
+			return
 
 
 func test_sem_nada_aberto_o_corpo_do_castelo_abre_o_painel_e_o_chao_da_area_nao() -> void:

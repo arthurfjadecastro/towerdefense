@@ -110,15 +110,15 @@ func test_a_descricao_da_selecao_so_e_refeita_quando_a_tropa_ou_as_unidades_muda
 	tela.tocar_no_mapa(tela.desenho_de_tropas.area_na_tela(tropa, tela.vista.camera).get_center())
 	assert_eq(tela.tropa_selecionada, tropa.id)
 	_quadros(tela, 2)
-	var selecao: SelecaoDeTropa = tela._selecao
-	var antes := selecao.descricoes_refeitas
-	var texto: String = tela.get_node("%TextoDaSelecao").text
+	var painel: PainelDeInformacao = tela.get_node("%PainelDeInformacao")
+	var antes := painel.refeitos
+	var texto := painel.descricao()
 	_quadros(tela)
-	assert_eq(selecao.descricoes_refeitas, antes)
+	assert_eq(painel.refeitos, antes)
 	tropa.unidades.pop_back()
 	_quadros(tela)
-	assert_eq(selecao.descricoes_refeitas, antes + 1)
-	assert_ne(tela.get_node("%TextoDaSelecao").text, texto, "a descrição acompanha as unidades vivas")
+	assert_eq(painel.refeitos, antes + 1)
+	assert_ne(painel.descricao(), texto, "a descrição acompanha as unidades vivas")
 
 
 func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
@@ -134,12 +134,13 @@ func test_o_painel_do_castelo_so_refaz_a_conta_quando_algo_muda() -> void:
 	assert_eq(castelo.refeitos, antes, "dez quadros iguais")
 	tela.partida.economia.comida += 7
 	_quadros(tela)
-	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: a conta de Repetir é refeita uma vez")
+	assert_eq(castelo.refeitos, antes + 1, "o saldo mudou: o contador anda uma vez (o Repetir não depende do saldo)")
 	MontagemPelaTela.montar(tela, [0, 0])
-	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Comprar tropa · 140 de Comida\nA tropa espera no portão")
+	# Mudou em 19/12/2026, pedido do John (arrumação do painel, #284): antes "Treinar tropa".
+	assert_eq(MontagemPelaTela.botao_de_comprar(tela).text, "Confirmar Tropa · 140 de Comida\nA tropa espera no portão")
 
 
-## Compras seguidas com o painel aberto: cada uma refaz a conta de Repetir uma vez (lista nova e saldo
+## Compras seguidas com o painel aberto: cada uma conta uma vez em `refeitos` (lista nova e saldo
 ## novo); entre elas, quadros iguais não refazem nada.
 func test_compras_seguidas_com_o_painel_aberto_refazem_uma_vez_por_compra() -> void:
 	var tela := await _montar()
