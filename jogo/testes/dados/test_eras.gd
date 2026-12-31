@@ -21,11 +21,12 @@ func test_a_praia_tem_as_tres_eras() -> void:
 ## Pedido do John em 26/12/2026: 50 tropas no começo, 60 com a tecnologia da Fortificação e 70 com a da Conquista.
 ## Mudou em 28/12/2026, pedido do John (derrota na onda 10 sem Ouro para a última ampliação): a de 70, antes 500, depois 300.
 ## Mudou em 29/12/2026, pedido do John (falta Ouro para a última era): a de 70, antes 300, depois 200.
+## Mudou em 31/12/2026, pedido do John ("atingi o limite de compra de tropas", na onda 10): o da Conquista, antes 70, depois 80.
 func test_o_teto_de_tropas_de_cada_era() -> void:
 	var praia := Catalogo.fase(&"praia_de_troia")
 	assert_eq(praia.teto_de_tropas, 50)
 	assert_eq(praia.eras.map(func(e: FichaEra) -> Array: return [e.teto_de_tropas, e.custo_do_teto]),
-			[[0, 0], [60, 300], [70, 200]])
+			[[0, 0], [60, 300], [80, 200]])
 
 
 func test_cada_evolucao_das_tropas_tem_nome() -> void:

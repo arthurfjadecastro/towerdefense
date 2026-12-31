@@ -283,7 +283,7 @@ O castelo é o centro da partida: treina as tropas, evolui por eras dentro da fa
 |--------------|----------|-----------------------------------------|
 | Fundação     | 50       | início da fase                          |
 | Fortificação | 60       | tecnologia da era, 300 de Ouro          |
-| Conquista    | 70       | tecnologia da era, 200 de Ouro          |
+| Conquista    | 80       | tecnologia da era, 200 de Ouro (70 até 31/12/2026) |
 
 - Cada unidade viva ocupa 1 lugar, de qualquer tipo e evolução. O herói não conta. A morte libera o lugar na hora.
 - A era só libera a tecnologia: o teto sobe quando ela é comprada, em ordem (a da Conquista pede a da Fortificação). Vale só para a fase.

@@ -57,7 +57,7 @@ Referências ao GDD v0.11 (D12).
 | Entra | GDD v0.11 |
 |---|---|
 | 3 eras do castelo (Fundação, Fortificação e Conquista), pagas com Ouro, com a aba Eras e Tecnologias só com as eras | §6.4, §6.5 |
-| Teto de tropas em campo: 50, 60 e 70, com a tecnologia da Fortificação (300 de Ouro) e a da Conquista (200); contador no HUD. As outras tecnologias seguem fora do MVP e aparecem na tela só com "Em breve" | §6.6 |
+| Teto de tropas em campo: 50, 60 e 80, com a tecnologia da Fortificação (300 de Ouro) e a da Conquista (200); contador no HUD. As outras tecnologias seguem fora do MVP e aparecem na tela só com "Em breve" | §6.6 |
 | Vantagem entre tropas: infantaria vence cavalaria, cavalaria vence arqueiro, arqueiro vence infantaria | §7.5 |
 | 1ª e 2ª evolução das 3 linhas de tropa na própria carta, +20% de Comida por evolução; bloqueio 2 na 2ª evolução de infantaria e cavalaria | §7.6, §7.7 |
 | A 2ª evolução das torres exige a Fortificação | §8.3 |
@@ -96,7 +96,7 @@ Referências ao GDD v0.11 (D12).
 | D10 | Perspectiva do jogo: 2D, 2,5D ou 3D | **2,5D**: cenário 3D com personagens 2D ou câmera inclinada; migração para 3D possível depois | ✅ Arthur e John, 2026-12-04 (#23) |
 | D11 | Versão do Godot e renderizador | **Godot 4.7.2 estável + Compatibility** (o link no celular, web, exige o Compatibility); migrar para a 4.8 quando sair estável | ✅ Arthur e John, 2026-12-04 (#24) |
 | D12 | Marcos 2 e 3 pelo GDD v0.11 | Herói, retrato no HUD e Favor passam do Marco 3 para o Marco 2, junto com catapulta, chefe Aquiles e cartas novas; venda de torre no Marco 3 (#271, #281) | ✅ John, 2026-12-15 (refinamento do Marco 2) |
-| D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 70 com a tecnologia de cada era (300 e 200 de Ouro; a de 70 custava 500 até 28/12/2026 e 300 até 29/12/2026) | ✅ John, 2026-12-26 (#284) |
+| D13 | Teto de tropas em campo entra no MVP | 50 no começo; 60 e 80 com a tecnologia de cada era (300 e 200 de Ouro; a última dava 70 até 31/12/2026, e custava 500 até 28/12/2026 e 300 até 29/12/2026) | ✅ John, 2026-12-26 (#284) |
 | D14 | Vantagem entre tropas entra no MVP | +50% de ataque contra quem se vence e −40% contra quem vence, dos dois lados; fora Heitor, Aquiles e torres | ✅ John, 2026-12-26 (#284) |
 | D15 | Som entra no MVP, em pacote pequeno | Música de base da batalha e efeitos separados (avisos, combate e, desde 27/12/2026, a voz das tropas e do herói e o toque no castelo e nas torres), cada um com o seu botão; sons dos botões e música do menu seguem fora | ✅ John, 2026-12-26 (#284) |
 | D16 | Versão âncora do equilíbrio | **`3787f47`** (`v0.1.0 · 3787f47`): é o padrão para comparar toda mudança de equilíbrio e a versão para onde voltar se uma mudança não agradar. Partida de referência (2026-12-29): vitória, 3 estrelas, 20 vidas, 9 min 46 s, 832 abates, 36 compras de tropa, 259 unidades perdidas, eras II e III, limite de 70, as 6 evoluções de tropa e 3 torres no nível máximo. Trocar de âncora só por decisão registrada aqui | ✅ John, 2026-12-29 (#284) |
